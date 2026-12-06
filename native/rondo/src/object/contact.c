@@ -50,8 +50,8 @@ bool object_contact_with_player(unsigned slot, uint8_t width, uint8_t height)
         x_offset = (uint8_t)(0u - x_offset);
     band_above = (uint8_t)(height + BAND_ABOVE);
     band_below = (uint8_t)(height - BAND_BELOW);
-    /* the offset is added to the pixel's low byte alone: its carry does not reach the high byte */
-    if (!near_distance((uint16_t)((object_px_x(o) & 0xFF00u) | (uint8_t)(object_px_x(o) + x_offset)), object_px_x(player), &across))
+    /* the offset is added to the pixel in the screen alone: its carry does not reach the screen */
+    if (!near_distance((uint16_t)(object_px_x(o) - object_px_x_in_screen(o) + (uint8_t)(object_px_x_in_screen(o) + x_offset)), object_px_x(player), &across))
         return false;
     if (width < across)
         return false;

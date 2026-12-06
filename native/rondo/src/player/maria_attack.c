@@ -366,7 +366,7 @@ void maria_crash_rise(void)
     maria_crash_recover();
     g.may_leave_top = 0;
     if (object_px_y_in_screen(o) < RISE_ROW_LIMIT)
-        player_place_y_to(o, 0);
+        object_set_px_y_in_screen(o, 0);   /* the low byte alone: her Y fraction (she is moving) and screen number are live, kept */
     maria_jump();
 }
 

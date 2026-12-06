@@ -18,7 +18,6 @@
 #define PERCENT_PAIRS 5                 /* the stage byte pairs the percentage counts */
 #define PERCENT_PER_FIRST_BIT 2
 #define PERCENT_PER_PAIR_BIT 4
-#define DECIMAL_BASE 10
 #define DISPLAYED_ITEMS 13
 
 static uint8_t events[EVENT_BYTES];     /* the event flags (the record kept them at $26D3) */
@@ -71,19 +70,19 @@ static unsigned set_bits(uint8_t byte)
 /*
  * @routine 00DE:26D CountSetBits
  * @routine 00DE:216 SlotCompletionPercent
- * WHAT IT DOES: Works out how complete a save slot is, as a decimal number for the file menu: two for each bit set in the
+ * WHAT IT DOES: Works out how complete a save slot is, as a number for the file menu: two for each bit set in the
  * slot's first byte, and four for each bit set in the OR of its five pairs of bytes at offsets $0B and $10.
- * HOW: The sum is built in decimal (the original added in decimal mode): at most 8 * 2 + 5 * 4 * 8 = 176, so three digits.
+ * HOW: A plain sum (the original added in decimal mode; its digits are made where the menu draws them): at most
+ * 8 * 2 + 5 * 4 * 8 = 176.
  */
-unsigned slot_completion_bcd(unsigned slot)
+unsigned slot_completion(unsigned slot)
 {
     const SaveSlot *s = slot_data(slot);
     unsigned percent = PERCENT_PER_FIRST_BIT * set_bits(s->character_bits);
 
     for (unsigned i = 0; i < PERCENT_PAIRS; i++)
         percent += PERCENT_PER_PAIR_BIT * set_bits((uint8_t)(s->visited[i] | s->visited[SLOT_GROUP_BYTES + i]));
-    return ((percent / (DECIMAL_BASE * DECIMAL_BASE)) << 8) | (((percent / DECIMAL_BASE) % DECIMAL_BASE) << 4) |
-           (percent % DECIMAL_BASE);
+    return percent;
 }
 
 /*

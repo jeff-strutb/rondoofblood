@@ -311,6 +311,8 @@ static void dying(unsigned slot)
             break;
         }
         o->hitbox_on = 0;
+        /* B: the Y's low byte alone, as the original; the Y screen is the twin's run-time one (it is 0 only when its homing came within 3 of
+           the core at Y $30; after $C0 frames it stops wherever it is, held within a screen above or below by hold_screens), so it stays */
         object_set_px_y_in_screen(o, 0xBC);
         restart_list(o);
         o->sprite_attr |= 0x10u;
@@ -325,6 +327,7 @@ static void dying(unsigned slot)
             if (to >= 0) {
                 sound_play(0x13);
                 object_start_at_place(KIND_DEBRIS, slot, (unsigned)to);
+                /* B: the debris took the twin's place, so its Y screen is the twin's (see above) and stays */
                 object_set_px_y_in_screen(&g.objects[to], 0xB0);
             }
         }
@@ -347,10 +350,10 @@ static void hold_screens(Object *o)
         object_set_x_screen(o, 0x01);
         return;
     }
-    if (object_y_screen(o) == 0xFE)
-        o->y = (o->y & ~0xFF0000u) | 0xFF0000u;
-    else if (object_y_screen(o) == 0x02)
-        o->y = (o->y & ~0xFF0000u) | 0x010000u;
+    if (object_y_screen(o) == 0xFE)         /* screen $FE to $FF: one screen more, the pixel and fraction as they were */
+        o->y = (o->y + 0x010000u) & OBJ_POS_MASK;
+    else if (object_y_screen(o) == 0x02)    /* screen $02 to $01: one screen less */
+        o->y = (o->y - 0x010000u) & OBJ_POS_MASK;
 }
 
 /* @routine 13FC:218: with the boss dead before its dying, it dies too. */

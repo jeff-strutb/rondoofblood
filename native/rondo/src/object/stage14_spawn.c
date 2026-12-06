@@ -37,6 +37,9 @@ static void cap_player_x_on_screen_1(void)
         return;
     if (object_px_x_in_screen(p) >= 0x36)
         return;
+    /* B: the X's low byte alone, as the original: the player's X screen byte and fraction are his own run-time state. (It is 0 from player_start
+       and every camera move keeps it, but object_copy_place from a holder and a 24-bit object_apply_velocity of his slot can write it, and the
+       holders' X screen is not bounded to 0: not proven always 0, so it is kept.) */
     object_set_px_x_in_screen(p, 0x36);
 }
 

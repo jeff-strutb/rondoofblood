@@ -607,8 +607,8 @@ void stage5_kind_33(unsigned slot)
         script_slot_start(SCRIPT_SLOT_BANNER, SCRIPT_KIND_ONE, SCRIPT_BANNER);
         banner_clear_area();
         /* only the pixels' low bytes are set: the screens and fractions are the lift platform's place it was started at (live) */
-        object_set_px_x(o, (uint16_t)((object_px_x(o) & 0xFF00u) | BANNER_X));
-        object_set_px_y(o, (uint16_t)((object_px_y(o) & 0xFF00u) | BANNER_Y));
+        object_set_px_x_in_screen(o, BANNER_X);
+        object_set_px_y_in_screen(o, BANNER_Y);
         BANNER_TEXT(o) = stage5_banner_text((uint8_t)(o->start_arg << 1));
         return;
     }

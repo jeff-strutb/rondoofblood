@@ -29,14 +29,14 @@ static uint8_t block_wait(unsigned i) { return stage6s_block_wait(i); }
 static uint8_t boss_faces(unsigned i) { return stage6s_boss_faces((uint8_t)i); }
 static uint8_t boss_damage_row(unsigned i) { return stage6s_boss_damage_row((uint8_t)i); }
 static uint8_t boss_staggers(unsigned i) { return stage6s_boss_staggers((uint8_t)i); }
-static uint8_t boss_walk_vx_high(unsigned i) { return stage6s_boss_walk_vx_high(i); }
+static int8_t boss_walk_speed(unsigned i) { return (int8_t)stage6s_boss_walk_vx_high(i); }
 static uint8_t boss_walk_length(unsigned i) { return stage6s_boss_walk_length(i); }
 static uint8_t boss_move_state(unsigned i) { return stage6s_boss_move_state(i); }
 static uint8_t boss_move_pick(unsigned i) { return stage6s_boss_move_pick((uint8_t)i); }
-static uint8_t boss_charge_step(unsigned i) { return stage6s_boss_charge_step(i); }
+static int8_t boss_charge_step(unsigned i) { return (int8_t)stage6s_boss_charge_step(i); }
 static int16_t boss_charge_run_vx(unsigned i) { return whole_speed(stage6s_boss_charge_run(i)); }
 static int16_t boss_stomp_hop_vx(unsigned i) { return whole_speed(stage6s_boss_stomp_hop(i)); }
-static uint8_t boss_jab_step(unsigned i) { return stage6s_boss_jab_step(i); }
+static int8_t boss_jab_step(unsigned i) { return (int8_t)stage6s_boss_jab_step(i); }
 static int16_t boss_struck_vx(unsigned i) { return stage6s_boss_struck_vx(i); }
 static int16_t boss_stagger_vx(unsigned i) { return whole_speed(stage6s_boss_stagger_vx_high(i)); }
 static int16_t boss_topple_vx(unsigned i) { return whole_speed(stage6s_boss_topple_vx_high(i)); }
@@ -157,15 +157,15 @@ static void emit(void)
         tg_print("%s{ 0x%02X, 0x%02X, 0x%02X },", i % 4 == 0 ? "\n        " : " ", stage6s_boss_wake_frame(i),
                  stage6s_boss_wake_script(i), stage6s_boss_wake_wait(i));
     tg_print("\n    },\n");
-    tg_u8_array("boss_walk_vx_highs", 256, boss_walk_vx_high);
+    tg_i8_array("boss_walk_speeds", 256, boss_walk_speed);
     tg_u8_array("boss_walk_lengths", 4, boss_walk_length);
     tg_u8_array("boss_move_states", 256, boss_move_state);
     tg_u8_array("boss_move_picks", 256, boss_move_pick);
     speed_array("boss_leaps", boss_leap);
-    tg_u8_array("boss_charge_steps", 256, boss_charge_step);
+    tg_i8_array("boss_charge_steps", 256, boss_charge_step);
     tg_i16_array("boss_charge_run_vxs", 256, boss_charge_run_vx);
     tg_i16_array("boss_stomp_hop_vxs", 256, boss_stomp_hop_vx);
-    tg_u8_array("boss_jab_steps", 256, boss_jab_step);
+    tg_i8_array("boss_jab_steps", 256, boss_jab_step);
     tg_i16_array("boss_struck_vxs", 128, boss_struck_vx);
     tg_i16_array("boss_stagger_vxs", 256, boss_stagger_vx);
     tg_i16_array("boss_topple_vxs", 256, boss_topple_vx);

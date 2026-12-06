@@ -362,7 +362,9 @@ static void moves_top(unsigned slot, Object *o)
     o->vy = (int16_t)(o->vy - RISE_PULL);
     if (object_px_y_in_screen(o) >= TOP_Y)
         return;
-    object_set_px_y_in_screen(o, TOP_Y);
+    /* substate 8 always follows 6 and 7: it starts at Y $B0 on screen 0 (set by the sink) and only rises, a few pixels a frame, so
+       it is still on screen 0 when its pixel first falls under $40: the low-byte write is the whole pixel; the fraction stays */
+    object_set_px_y(o, TOP_Y);
     restart_animation(o);
     o->substate++;
 }

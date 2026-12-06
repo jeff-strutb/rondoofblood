@@ -75,11 +75,13 @@ void stage2_spawn_point_from_tables(unsigned slot)
     spawned->kind = SPAWNED_KIND;
     spawned->start_arg = o->start_arg;
     point = stage2_spawn_point((uint8_t)(((POINT(o) & 0x07u) << 2) + stage2_spawn_row(o->start_arg)));
-    /* the whole pixels: the point's, with the random 0 to 7 added to the low bytes alone (no carry to the screens: the sum wraps in
-       the low byte). The slot was emptied by object_find_free, so nothing of the old place is kept but the fraction, 0. The X's random is
+    /* The point's whole pixels, then the random 0 to 7 added to each within its screen (no carry to the screens: the sum wraps in the
+       screen). The slot was emptied by object_find_free, so nothing of the old place is kept but the fraction, 0. The X's random is
        taken first, as it was. */
-    object_set_px_x(spawned, (uint16_t)((point.x & 0xFF00u) | (uint8_t)((next_random(&g.random) & 0x07u) + (point.x & 0x00FFu))));
-    object_set_px_y(spawned, (uint16_t)((point.y & 0xFF00u) | (uint8_t)((next_random(&g.random) & 0x07u) + (point.y & 0x00FFu))));
+    object_set_px_x(spawned, point.x);
+    object_add_px_x_in_screen(spawned, (int)(next_random(&g.random) & 0x07u));
+    object_set_px_y(spawned, point.y);
+    object_add_px_y_in_screen(spawned, (int)(next_random(&g.random) & 0x07u));
     POINT(spawned) = (uint8_t)(POINT(o) & 0x03u);
     POINT(o)++;
 }
@@ -101,8 +103,9 @@ void stage2_kind_2d(unsigned slot)
         TIMER(o) = object_px_y_in_screen(o);
         o->anim_step = (uint8_t)(next_random(&g.random) & 0x0Fu);
     }
-    /* $FE80 added to the fraction and low byte together; the carry does not reach the screen byte */
-    o->y = (o->y & 0xFF0000u) | ((o->y + 0xFE80u) & 0xFFFFu);
+    /* $FE80 added to the place within the screen (8.8: the pixel's low byte and the fraction); the carry does not reach the screen,
+       which stays (the sink is 49 frames of 1.5 pixels, so an object near the screen's top wraps within it as the original's did) */
+    o->y = (uint32_t)object_y_screen(o) << 16 | (uint16_t)(o->y + 0xFE80u);
     if (object_play_list(slot, stage2_sink_list()) == FRAME_LIST_ENDED)
         object_set_px_y_in_screen(o, TIMER(o));
 }

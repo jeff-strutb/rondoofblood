@@ -29,6 +29,19 @@ static inline uint8_t fixed_whole(uint16_t value)
     return (uint8_t)(value >> 8);
 }
 
+/* An 8.8 value with its whole part replaced, its fraction kept (a command that writes the integer the game keeps the run-time
+   fraction of). */
+static inline uint16_t fixed_with_whole(uint16_t value, uint8_t whole)
+{
+    return (uint16_t)(whole * 256u + value % 256u);
+}
+
+/* An 8.8 value with its fraction replaced, its whole part kept. */
+static inline uint16_t fixed_with_fraction(uint16_t value, uint8_t fraction)
+{
+    return (uint16_t)(value / 256u * 256u + fraction);
+}
+
 /* A loop of a sequence: A and B are two, each with the volume and the detune it adds while it runs. */
 typedef struct Loop {
     SongPos start;                      /* where the loop's first command is */

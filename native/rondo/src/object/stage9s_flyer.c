@@ -100,7 +100,9 @@ static void wait_for_screen(unsigned slot)
 
     if (g.game_sub_mode != 1 || g.x_hi_screen[0] != 2)
         return;
-    g.scroll_x_max = (uint16_t)((g.scroll_x_max & 0xFF00u) | 0x80u);
+    /* The limit as a whole: the only entry whose screen is 2 (the one this waits for) has x_max_high 2, and the limit's low byte is 0
+       from the entry load (nothing writes it before this), so the limit becomes screen 2, pixel $80. */
+    g.scroll_x_max = 0x0280;
     g.raster_stage = 3;
     for (unsigned n = 0x40; n < 0x44; n++)
         object_clear(n);
@@ -183,11 +185,11 @@ static bool loop_turn(unsigned slot)
     f->swing = (uint16_t)(f->swing + 0xFF90u);
     if ((uint8_t)(f->swing >> 8) == before || (uint8_t)(f->swing >> 8) != 0x80)
         return false;
-    object_set_px_y_in_screen(o, 0x40);
-    o->y &= ~0xFFu;                     /* its fraction */
-    f->swing &= 0xFF00u;
+    object_set_px_y_in_screen(o, 0x40);                 /* B: its Y screen is the level's (stream-born); only the place within it is set */
+    o->y = (uint32_t)object_px_y(o) << 8;               /* its fraction 0 */
+    f->swing = 0x8000;                                  /* the angle is $80 here (tested above), its fraction 0 */
     object_set_px_x_in_screen(o, (uint8_t)(0xB0u - scroll_px_in_screen(g.scroll_x[0])));
-    o->x &= ~0xFFu;
+    o->x = (uint32_t)object_px_x(o) << 8;               /* its fraction 0 */
     return true;
 }
 

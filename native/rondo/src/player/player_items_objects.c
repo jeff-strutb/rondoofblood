@@ -671,8 +671,10 @@ static void kind4_spawn(unsigned slot)
     FLASK_FLAMES(flame) = (uint8_t)(FLASK_FLAMES(o) + 1);
     flame->sprite_flip = o->sprite_flip;
     flame->facing_left = o->facing_left;
-    /* its place and its angle are both the angle's upper two bytes it kept when it landed, and the fraction of its X now */
-    flame->x = (object_angle(o) & ~0xFFu) | (o->x & 0xFFu);
+    /* its place and its angle are both the angle's upper two bytes it kept when it landed, and the fraction of its X now (live: the
+       flask's moving fraction, the original's mix of two sources): the flask's X with its pixel replaced by the angle's upper 16 bits */
+    flame->x = o->x;
+    object_set_px_x(flame, (uint16_t)(object_angle(o) >> 8));
     object_set_angle(flame, flame->x);
     object_set_px_y(flame, object_px_y(o));
     flame->vx = o->vx;

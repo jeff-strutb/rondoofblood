@@ -26,25 +26,25 @@ bool score_add_points(uint32_t points)
 /*
  * @routine 0045:597 AddScoreByte
  * WHAT IT DOES: Adds up to 99 points to the score, which stops at 999999, and says whether that crossed the mark the middle
- * digits watch for.
+ * digits watch for. The points are a number (the original's were packed decimal).
  */
-bool score_add_byte(uint8_t points_bcd)
+bool score_add_byte(uint8_t points)
 {
-    return score_add_points(decimal_number(points_bcd));
+    return score_add_points(points);
 }
 
 /*
  * @routine 0045:5A4 AddScoreWord
  * WHAT IT DOES: Adds up to 9999 points to the score, as AddScoreByte does.
  */
-bool score_add_word(uint16_t points_bcd)
+bool score_add_word(uint16_t points)
 {
-    return score_add_points(decimal_number(points_bcd));
+    return score_add_points(points);
 }
 
 /*
  * @routine 0519:6EC GiveExtraLife
- * WHAT IT DOES: Plays sound $52 and adds one to the player's stock (BCD, at most 99). The stock blend that shows it is the
+ * WHAT IT DOES: Plays sound $52 and adds one to the player's stock (a number, at most 99). The stock blend that shows it is the
  * stage tick's, which compares the stock shown with the stock.
  */
 void give_extra_life(void)

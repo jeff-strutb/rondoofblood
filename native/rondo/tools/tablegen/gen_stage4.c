@@ -290,8 +290,8 @@ static void a_lanterns(void)
     for (unsigned i = 0; i < 32u; i++) {        /* row = (uint8_t)(start_arg << 3): eight bytes a number */
         const uint8_t *row = speeds + 8u * i;
 
-        tg_print("\n        { %d, %d, 0x%02X, 0x%02X, 0x%02X },", (int)(int16_t)word(row[1], row[0]),
-                 (int)(int16_t)word(row[3], row[2]), row[4], row[5], row[6]);
+        tg_print("\n        { %d, %d, 0x%02X, 0x%02X, 0x%04X },", (int)(int16_t)word(row[1], row[0]),
+                 (int)(int16_t)word(row[3], row[2]), row[4], row[5], (unsigned)row[6] << 8);   /* the limit on the Y speed, whole 8.8 */
     }
     tg_print("\n    },\n");
 }

@@ -82,8 +82,11 @@ static void enter_at_random_edge(unsigned slot)
     speed = edge.speed;
     place = edge.place;
     o->vx = (int16_t)speed;
-    object_set_px_x(o, place);
-    object_set_px_y_in_screen(o, stage4_s3_edge_row(next_random(&g.random) & 0x03u));    /* the screen it is on stays */
+    /* a bat is started only by the emitter (kind $37: emptied slot, the emitter's place copied). The emitter is placed by the stream at
+       across $1E4 or $2E4 in stage 4's mode-0 sections whose camera Y is screen 1 or 2 with pixel 0 (it never moves in mode 0), and its
+       record's loop flags keep it put: its place is Y $00E4 and both fractions 0. So the bat's Y screen and fractions are 0 here. */
+    o->x = (uint32_t)place << 8;
+    o->y = (uint32_t)stage4_s3_edge_row(next_random(&g.random) & 0x03u) << 8;
     o->facing_left = object_side_of_player(slot) & 0x01u;
 }
 

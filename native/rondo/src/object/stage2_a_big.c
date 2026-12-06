@@ -105,7 +105,7 @@ static void start_state_7(unsigned slot, Object *o)
     PIECE_PLACE(o) = 4;
     speed_by_player_side(slot, o);
     o->state = 7;
-    o->vy = (int16_t)((o->vy & 0x00FF) | 0xFC00);       /* the Y speed's fraction stays: live (gravity has been adding to it) */
+    object_set_vy_whole(o, -4);     /* the Y speed's fraction stays: live (gravity has been adding to it) */
     o->substate = 0;
     reset_animation(o);
 }
@@ -116,7 +116,7 @@ static void start_state_6(unsigned slot, Object *o)
     PIECE_PLACE(o) = 2;
     speed_by_player_side(slot, o);
     o->state = 6;
-    o->vy = (int16_t)((o->vy & 0x00FF) | 0xFA00);       /* the Y speed's fraction stays: live (gravity has been adding to it) */
+    object_set_vy_whole(o, -6);     /* the Y speed's fraction stays: live (gravity has been adding to it) */
     o->substate = 0;
     reset_animation(o);
 }
@@ -427,7 +427,7 @@ static void state_4(unsigned slot, Object *o)
         o->hitbox_on = 0x02;
         o->loop_flags |= 0x40;
         o->vx = stage2_a_leap_speed(object_side_of_player(slot) & 0x01u);
-        o->vy = (int16_t)((o->vy & 0x00FF) | 0xFC00);   /* the Y speed's fraction stays: live (gravity has been adding to it) */
+        object_set_vy_whole(o, -4);     /* the Y speed's fraction stays: live (gravity has been adding to it) */
         o->substate++;
         break;
     case 2:

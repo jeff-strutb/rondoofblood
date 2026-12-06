@@ -73,7 +73,7 @@ static bool fall_to_floor(unsigned slot)
     if (object_px_y_in_screen(o) < LAND_Y)
         return false;
     /* only the pixel's low byte is set: the screen of its Y is the stream's place and may differ (live) */
-    object_set_px_y(o, (uint16_t)((object_px_y(o) & 0xFF00u) | LAND_Y));
+    object_set_px_y_in_screen(o, LAND_Y);
     return true;
 }
 
@@ -98,8 +98,8 @@ static void walk(unsigned slot)
 
     if (step_list(slot, S6B_LIST_WALK) != FRAME_CHANGED)
         return;
-    /* LIVE: the fraction is the last leap's or struck's X speed's (their tables have fractions) when it walks again */
-    o->vx = (int16_t)((o->vx & 0x00FF) | (uint16_t)stage6s_boss_walk_vx_high(own(slot)->walk_dir) << 8);
+    /* the whole part only: the fraction is the last leap's or struck's X speed's (their tables have fractions) when it walks again */
+    object_set_vx_whole(o, stage6s_boss_walk_speed(own(slot)->walk_dir));
     (void)step_x(slot);
 }
 
@@ -335,8 +335,8 @@ static void run_state(unsigned slot)
         if (step != FRAME_CHANGED || o->frame != 0x12)
             break;
         sound_play(0x2C);
-        /* LIVE: the fraction is the X speed's left by a leap or a struck throw-back (states 5 and 6 walk on with it) */
-        o->vx = (int16_t)((o->vx & 0x00FF) | (uint16_t)stage6s_boss_jab_step(o->facing_left) << 8);
+        /* the whole part only: the fraction is the X speed's left by a leap or a struck throw-back (states 5 and 6 walk on with it) */
+        object_set_vx_whole(o, stage6s_boss_jab_step(o->facing_left));
         (void)step_x(slot);
         break;
     case 9:                             /* @routine 0B4C:409 */
@@ -409,8 +409,8 @@ static void run_state(unsigned slot)
             }
             if (step != FRAME_CHANGED)
                 break;
-            /* LIVE: the fraction is the X speed's left by a leap or a struck throw-back */
-            o->vx = (int16_t)((o->vx & 0x00FF) | (uint16_t)stage6s_boss_charge_step(o->facing_left) << 8);
+            /* the whole part only: the fraction is the X speed's left by a leap or a struck throw-back */
+            object_set_vx_whole(o, stage6s_boss_charge_step(o->facing_left));
             (void)step_x(slot);
             (void)step_x(slot);
             break;
@@ -518,7 +518,7 @@ static void run_state(unsigned slot)
             /* X: the stagger set a whole speed and substate 2 only steps and negates it: the fraction is 0.
                Y: LIVE, the fraction is what the dying fall's gravity (substate 1) had added since its Y speed was zeroed */
             o->vx = stage6s_boss_topple_vx(o->facing_left);
-            o->vy = (int16_t)((o->vy & 0x00FF) | 0xFA00);
+            object_set_vy_whole(o, -6);
             restart_list(o);
             o->substate++;
             break;

@@ -169,7 +169,9 @@ static void charge_when_player_near(unsigned slot, Object *o)
         return;
     reset_animation(o);
     o->scroll_band &= 0x80;
-    o->vx = (int16_t)((o->vx & 0x00FF) | (uint16_t)stage4_a_charge_x(o->facing_left));   /* the fraction stays: live (nothing here proves the bat's X speed whole) */
+    /* Whole: state 1 is reached only from state 0 (object_load_record), the bat is started by the stream alone (an emptied slot), and
+       state 0 does not touch the speeds: its X speed is 0, fraction too, here. */
+    o->vx = stage4_a_charge_x(o->facing_left);
     o->vy = stage4_a_charge_y(o->start_arg);
     BAT_RISE_TO(o) = (uint8_t)((object_player_distance_sum(slot, false) & 0x1Fu) + 0x48u);
     o->state = 4;
@@ -194,14 +196,12 @@ static void sound_every_fourth_frame(unsigned slot, const Object *o)
 /* @routine 07DB:5FD ClampSpeedXToTwo: keeps the X speed from passing 2 pixels a frame either way. */
 static void clamp_speed_x_to_two(Object *o)
 {
-    uint8_t whole = (uint8_t)((uint16_t)o->vx >> 8);
-
-    if (whole & 0x80u) {
-        if (whole >= 0xFE)
+    if (o->vx < 0) {
+        if (o->vx >= -0x0200)           /* the whole part $FE or $FF */
             return;
         o->vx = (int16_t)0xFE00;
     } else {
-        if (whole < 2)
+        if (o->vx < 0x0200)             /* the whole part 0 or 1 */
             return;
         o->vx = 0x0200;
     }
@@ -459,7 +459,9 @@ static void walk_while_frame_changes(unsigned slot, Object *o)
 {
     if (step_facing_player_always(slot, 0) != FRAME_CHANGED)
         return;
-    o->vx = (int16_t)((o->vx & 0x00FF) | (uint16_t)stage4_a_walk_x(WALKER_WAY(o)));      /* the fraction stays: live (the walkers' hop leaves its own) */
+    /* Whole: the walker is started by the stream alone (an emptied slot) and its X speed is only ever written from the whole tables
+       (this, the hop's) or zeroed by the landing; object_apply_velocity does not change it, so its fraction is always 0. */
+    o->vx = stage4_a_walk_x(WALKER_WAY(o));
     object_apply_velocity_x(slot);
 }
 

@@ -113,14 +113,14 @@ void menu_draw_slot_name(unsigned row)
 void menu_draw_slot_percent(unsigned row)
 {
     MapPlace at = file_menu_percent_place(row);
-    unsigned percent = slot_completion_bcd(row_slot(row));
+    unsigned percent = slot_completion(row_slot(row));
 
-    if ((percent >> 8) != 0) {
+    if (percent >= 100u) {              /* the original drew "1" and "00" for any hundreds digit: 100 to 176 show as 100 */
         put_digit(&at, 1);
         at = menu_write_hex_byte(at, 0);
     } else {
         put_entry(&at, map_entry_of(DIGIT_PALETTE, BLANK_DIGIT_TILE));
-        at = menu_write_hex_byte(at, (uint8_t)percent);
+        at = menu_write_hex_byte(at, decimal_pair(percent, 0));     /* the two digits, made here where they are shown */
     }
 }
 

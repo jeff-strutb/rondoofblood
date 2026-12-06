@@ -104,7 +104,10 @@ static void walk(unsigned slot)
 
     if (step_list(slot, 0) != FRAME_CHANGED)
         return;
-    o->vx = (int16_t)((o->vx & 0x00FF) | (uint16_t)stage4s_boss_walk_vx(own(slot)->direction));   /* the fraction stays: live (dashes, flights and bounces left theirs) */
+    /* Whole: the walk (states 4 to 7) is only entered by state 3, and state 3 only by a landing (object_stop_on_landing zeroes both
+       speeds), the swoop's landing (both zeroed) or the dash's end (X speed 0, Y never moved), and nothing in states 3 to 7 gives the
+       speeds a fraction (this write is whole and object_apply_velocity_x leaves them): its X speed's fraction is 0. */
+    o->vx = stage4s_boss_walk_vx(own(slot)->direction);
     object_apply_velocity_x(slot);
 }
 
@@ -460,7 +463,7 @@ static void run_state(unsigned slot)
         switch (o->substate) {
         case 0:
             o->vx = 0;
-            o->vy = (int16_t)((o->vy & 0x00FF) | 0xFD00);   /* the fraction stays: live (the boss's Y speed before the hop is not known to be whole) */
+            o->vy = (int16_t)0xFD00;    /* whole: the hop (state 8) is picked by next_move from the walk (states 4, 5), where both speeds are 0 as above */
             o->frame = 0x21;
             o->substate++;
             break;
@@ -557,7 +560,7 @@ static void run_state(unsigned slot)
         }
         echoes_mode(STAGE4S_ECHO_COPY);
         random_flight(o);
-        o->vy = (int16_t)((o->vy & 0x00FF) | 0xF600);   /* the fraction stays: random_flight just set the Y speed with the table's fraction */
+        object_set_vy_whole(o, -10);    /* the fraction stays: random_flight just set the Y speed with the table's fraction */
         o->frame = 8;
         o->substate++;
         break;

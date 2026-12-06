@@ -87,7 +87,6 @@ typedef struct PlayerData {
     uint8_t animation_sounds[256];                                  /* byte: by frame */
     uint8_t animation_hitbox_index[256];                            /* byte: by frame */
     uint8_t animation_hitbox[256];                                  /* byte: four times the index, in a byte, plus 0 to 3 */
-    uint8_t death_piece_y_speed[PLAYER_OWN_SLOTS];                  /* by slot, 1 to 15 */
     uint8_t death_piece_x_offset[PLAYER_OWN_SLOTS];
     uint8_t death_piece_y_offset[PLAYER_OWN_SLOTS];
     uint8_t companion_place_y[4];                                   /* by (the frame tick's bit 1) | (slot less 1) of slots 1, 2 */
@@ -111,6 +110,7 @@ typedef struct PlayerData {
     uint16_t object_speeds_y[9];                                    /* by the entries the objects ask for: 1 to 6 and 8 */
     uint16_t object_speeds_x[8];                                    /* by the entries 0 to 7 */
     uint16_t death_piece_x_speed[PLAYER_OWN_SLOTS];                 /* by slot, 1 to 15 */
+    uint16_t death_piece_y_speed[PLAYER_OWN_SLOTS];                 /* by slot, 1 to 15: the whole (negative) speed, as 16 bits */
     uint16_t wall_lifts[6];                                         /* by the wall probe's column, below 6 */
     /* ---- the animations' lists, by animation: only those the game starts ---- */
     PlayerAnimList animations[PLAYER_ANIMATIONS];

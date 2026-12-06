@@ -87,7 +87,7 @@ static uint8_t heading(const ChainHead *h)
 
 static void set_heading(ChainHead *h, uint8_t angle)
 {
-    h->angle = (uint16_t)((h->angle & 0xFFu) | angle << 8);
+    h->angle = (uint16_t)(angle * 256u + h->angle % 256u);        /* the whole part replaced, the angle's fraction (run-time turning) kept */
 }
 
 static uint8_t angle_to_player(const Object *o)
@@ -476,7 +476,7 @@ static void lash_link(Object *o, ChainLink *l, const ChainLook *look)
         if (--l->timer != 0)
             break;
         l->ease = 0;
-        l->speed &= 0xFF00u;
+        l->speed = (uint16_t)((l->speed >> 8) << 8);    /* the speed's whole part kept, its fraction (what the easing steps left, run-time) cleared */
         o->state = 1;
         o->substate = 0;
         break;

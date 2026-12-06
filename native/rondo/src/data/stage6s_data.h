@@ -44,15 +44,15 @@ typedef struct Stage6sData {
     uint8_t boss_staggers[256];
     Stage6sHitbox boss_hitboxes[64];            /* by the frame less 1, at four times it in a byte */
     Stage6sWake boss_wake_steps[64];            /* by the step, at four times it in a byte */
-    uint8_t boss_walk_vx_highs[256];
+    int8_t boss_walk_speeds[256];                /* the whole part of the X speed (pixels a frame), by direction */
     uint8_t boss_walk_lengths[4];
     uint8_t boss_move_states[256];
     uint8_t boss_move_picks[256];               /* by the health's row and a random nibble, in a byte */
     Stage6sSpeed boss_leaps[64];                /* by the distance over 32, at four times it in a byte */
-    uint8_t boss_charge_steps[256];
+    int8_t boss_charge_steps[256];                /* the whole part of the X speed (pixels a frame) */
     int16_t boss_charge_run_vxs[256];
     int16_t boss_stomp_hop_vxs[256];
-    uint8_t boss_jab_steps[256];
+    int8_t boss_jab_steps[256];                   /* the whole part of the X speed (pixels a frame) */
     int16_t boss_struck_vxs[128];               /* a word by the facing, at twice it in a byte */
     int16_t boss_stagger_vxs[256];
     int16_t boss_topple_vxs[256];

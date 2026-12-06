@@ -25,17 +25,4 @@ static inline void player_place_y_add(Object *o, int pixels)
     o->y = (o->y & ~0xFFFFu) | (uint16_t)(o->y + ((uint32_t)(unsigned)pixels << 8));
 }
 
-/* Sets the pixel's low byte of the place to `pixel`, the fraction and the screen number as they are: the move that makes it so. Used
-   where the original copied or computed a low byte into a place whose other bytes are live or not known to be anything in particular
-   (each use is recorded in scratchpad/native_bytes_player.md). */
-static inline void player_place_x_to(Object *o, uint8_t pixel)
-{
-    player_place_x_add(o, (int)pixel - (int)object_px_x_in_screen(o));
-}
-
-static inline void player_place_y_to(Object *o, uint8_t pixel)
-{
-    player_place_y_add(o, (int)pixel - (int)object_px_y_in_screen(o));
-}
-
 #endif

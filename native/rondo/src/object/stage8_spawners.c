@@ -227,5 +227,7 @@ void stage8_kind_5e(unsigned slot)
         o->substate = 0;
         return;
     }
-    object_add_px_y_in_screen(o, -1);
+    /* kind $DE is placed by stage 8's stream at Y $5E (across $35E in mode-0 sections at camera Y $300: no Y scroll) and rises to $58:
+       the pixel never wraps, so the low-byte step is the whole position one pixel up */
+    o->y = (o->y - 0x100u) & OBJ_POS_MASK;
 }

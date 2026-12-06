@@ -302,8 +302,8 @@ typedef struct State {
     uint8_t fade_active;                /* $203C 1 while the stage's fade runs */
     uint8_t attract_step;               /* $203E which demo stage comes next */
     uint8_t frame_count;                /* $2047 counts vertical blanks */
-    uint16_t menu_scroll_kept;          /* the file menu's kept scroll word (its X word, then the shift); the original used the first X and Y speed bytes */
-    uint16_t scene_counter;             /* the cutscene, ending and attract scenes' frame counter (a 16-bit number) */
+    uint16_t menu_scroll_kept;          /* $3E9E and $3EA6 (the original's g.speed_x[0] and g.speed_y[0], low and high byte): the file menu's kept scroll word (its X word, then the shift); the menu never runs the stage camera's ScrollSpeedsFromBands, so nothing reads them as speeds meanwhile */
+    uint16_t scene_counter;             /* $207A and $207B (the original's wait timers 2 and 3, low and high byte): the cutscene, ending and attract scenes' frame counter, one 16-bit number; the title's own uses of those timers (title.c) run in a different mode and set them before reading */
     uint8_t wait_timer[4];              /* $2078 (4) frames or steps left in each of four waits */
     uint8_t demo_pad_last;              /* $207C the pad a demo's record gave the frame before */
     uint8_t demo_pad_frames;            /* $207D frames left of the demo record's current pad */
@@ -464,7 +464,7 @@ typedef struct State {
     uint8_t keeps_last_point;           /* $3BF7 1: a hit that takes the last of his health leaves him one point */
     uint8_t pad_history[4];             /* $3BF8 (4) the pad over the last four frames */
     uint8_t progress_character;         /* $3F40 saved to the slot's first byte */
-    uint16_t continues;                 /* $3F41 (2) continues used, BCD, low byte first */
+    uint16_t continues;                 /* $3F41 (2) continues used, a number 0 to 999 (the original kept two BCD bytes) */
     uint8_t stages_reached[SAVE_STAGE_BYTES]; /* $3F43 (10) stage bits by character */
     uint8_t stages_visited[SAVE_STAGE_BYTES]; /* $3F4D (10) the stages visited, bits by character */
     uint8_t continue_choice;            /* $3F24 what the continue screen chose */

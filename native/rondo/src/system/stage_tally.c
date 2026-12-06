@@ -318,7 +318,7 @@ static void tally_count(void)
     if (g.player_health != 0) {
         g.player_health--;
         tally_health();
-        points = 0x01;
+        points = 1;                                        /* the original's packed decimal $01 */
     } else {
         if (tally_waits())
             return;
@@ -334,7 +334,7 @@ static void tally_count(void)
         }
         g.hearts--;                                         /* SED SBC #1: one less (it is not 0 here) */
         tally_hearts();
-        points = 0x10;
+        points = 10;                                        /* the original's packed decimal $10 */
     }
     if (score_add_byte(points)) {
         stock_up_with_sound();

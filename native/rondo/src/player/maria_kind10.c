@@ -40,7 +40,9 @@ static void item4_extra_start(unsigned slot)
     }
     if (her->substate != ITEM4_STEP_THROWN)
         return;
-    player_place_x_to(o, object_px_x_in_screen(her));
+    /* the attack emptied slot 9 before giving it kind $0C, and state 0 does not move it (slots under $10 are not scrolled): its place
+       is 0, so taking her X low byte is the whole X */
+    o->x = (uint32_t)object_px_x_in_screen(her) << 8;
     maria_object_fall_start7(slot);
 }
 
@@ -59,7 +61,10 @@ static void item4_extra_follow(unsigned slot)
     maria_object_from_player(slot);
     maria_object_animation_tick(slot);
     maria_object_move(slot);
-    player_place_x_to(o, object_px_x_in_screen(her));
+    /* her low byte into the slot's X: the slot's screen number and fraction stay (the original wrote the one byte). They are run-time
+       state: the fraction is 0 (start wrote 0, vx is 0) but the screen number moves with the scroll (maria_object_move above carries
+       into it), so it is kept, not written */
+    object_set_px_x_in_screen(o, object_px_x_in_screen(her));
     maria_object_fall_capped(slot);
     if (object_y_screen(o) == BELOW_SCREEN) {
         object_clear(slot);
@@ -89,7 +94,8 @@ static void item4_extra_held(unsigned slot)
     if (her->frame != PLAYER_FRAME_HELD)
         maria_object_animation_tick(slot);
     maria_object_above_player(slot);
-    player_place_x_to(o, (uint8_t)(object_px_x_in_screen(her) - HELD_X_OFFSET(o)));
+    /* as in the follow state: the low byte only, the slot's screen number and fraction kept */
+    object_set_px_x_in_screen(o, (uint8_t)(object_px_x_in_screen(her) - HELD_X_OFFSET(o)));
     if (her->state != STATE_ITEM4 || object_y_screen(her) == BELOW_SCREEN)
         object_clear(slot);
 }

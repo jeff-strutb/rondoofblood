@@ -218,7 +218,7 @@ static void circle_body_two_below(unsigned slot)
 
     (void)object_play_list(slot, stage4_circle_list());
     object_copy_place(slot + 2u, slot);
-    o->vx = (int16_t)((o->vx & 0x00FF) | 0x3400);   /* the fraction stays: live (the last frame's halved X speed) */
+    object_set_vx_whole(o, 0x34);   /* the fraction stays: live (the last frame's halved X speed, below, which has one) */
     object_apply_velocity_x(slot);
     velocity = velocity_from_angle(PART_ANGLE(o), 0x0600);
     vx = velocity.x;
@@ -290,7 +290,7 @@ static void boss_parts_when_hit(unsigned slot)
     if (g.section_entry == 0x02) {
         uint16_t sum = (uint16_t)(object_px_x(o) + scroll_level_x(0));
 
-        hit = (sum >> 8) == 0 && (uint8_t)sum >= 0xD0;
+        hit = sum >= 0xD0 && sum < 0x100;     /* the screen 0 and the place within it $D0 or more */
     }
     if (!hit) {
         if (o->hit_status & 0x20u) {

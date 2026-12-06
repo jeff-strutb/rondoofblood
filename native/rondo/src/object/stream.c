@@ -83,7 +83,7 @@ static void place_object(const StreamRecord *r)
     o->kind = r->kind;
     scroll_x = scroll_level_x(0);
     if (g.level_axis != AXIS_VERTICAL) {
-        uint16_t across = (uint16_t)((r->arg_a | r->arg_b << 8) - (g.scroll_y_offset | g.y_hi_screen[0] << 8));
+        uint16_t across = (uint16_t)(r->across - (g.scroll_y_offset | g.y_hi_screen[0] << 8));
 
         if (g.level_axis != AXIS_HEIGHT_FIXED) {
             uint8_t sign = (scroll_px_in_screen(g.scroll_y[0]) & 0x80) ? 0xFFu : 0;
@@ -95,7 +95,7 @@ static void place_object(const StreamRecord *r)
     } else {
         scroll_y = scroll_level_y(0);
         object_set_px_y(o, (uint16_t)(r->position - scroll_y));
-        object_set_px_x(o, (uint16_t)((r->arg_a | r->arg_b << 8) - scroll_x));
+        object_set_px_x(o, (uint16_t)(r->across - scroll_x));
     }
     o->start_arg = r->start_arg;
     o->scroll_band = r->flags;
@@ -143,21 +143,21 @@ static void run_record(const StreamRecord *r)
             place_object(r);
         break;
     case HANDLER_START_SCRIPT:
-        script_slot_start(r->arg_b, 1, r->arg_a);
+        script_slot_start(r->target, 1, r->number);
         record_if_marked(r);
         break;
     case HANDLER_START_LIST_KIND2:
         if (g.level_full_walk) {
-            list_channel_start(r->arg_b, 2, r->arg_a);
+            list_channel_start(r->target, 2, r->number);
             record_if_marked(r);
         }
         break;
     case HANDLER_START_LIST_KIND3:
-        list_channel_start(r->arg_b, 3, r->arg_a);
+        list_channel_start(r->target, 3, r->number);
         record_if_marked(r);
         break;
     case HANDLER_CLEAR_OBJECT:
-        object_clear(r->arg_a);
+        object_clear(r->number);
         record_if_marked(r);
         break;
     case HANDLER_SPAWN_IF_OTHER:
@@ -177,7 +177,7 @@ static void run_record(const StreamRecord *r)
                 object_add_px_x_in_screen(&g.objects[0x41], 8);
             break;
         default:
-            fprintf(stderr, "rondo: a stream record calls overlay code ($%02X%02X): not converted yet\n", r->arg_b, r->arg_a);
+            fprintf(stderr, "rondo: a stream record calls overlay code ($%04X): not converted yet\n", r->address);
             break;
         }
         record_if_marked(r);

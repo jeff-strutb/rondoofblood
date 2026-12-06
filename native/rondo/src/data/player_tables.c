@@ -81,7 +81,6 @@ static const Bytes byte_tables[PT_BYTE_TABLES] = {
     [PT_ANIMATION_SOUNDS] = BYTES(animation_sounds),
     [PT_ANIMATION_HITBOX_INDEX] = BYTES(animation_hitbox_index),
     [PT_ANIMATION_HITBOX] = BYTES(animation_hitbox),
-    [PT_DEATH_PIECE_Y_SPEED] = BYTES(death_piece_y_speed),
     [PT_DEATH_PIECE_X_OFFSET] = BYTES(death_piece_x_offset),
     [PT_DEATH_PIECE_Y_OFFSET] = BYTES(death_piece_y_offset),
     [PT_COMPANION_PLACE_Y] = BYTES(companion_place_y),
@@ -107,6 +106,7 @@ static const Words word_tables[PT_WORD_TABLES - PT_WALK_SPEEDS] = {
     [PT_OBJECT_SPEEDS_Y - PT_WALK_SPEEDS] = WORDS(object_speeds_y),
     [PT_OBJECT_SPEEDS_X - PT_WALK_SPEEDS] = WORDS(object_speeds_x),
     [PT_DEATH_PIECE_X_SPEED - PT_WALK_SPEEDS] = WORDS(death_piece_x_speed),
+    [PT_DEATH_PIECE_Y_SPEED - PT_WALK_SPEEDS] = WORDS(death_piece_y_speed),
     [PT_WALL_LIFTS - PT_WALK_SPEEDS] = WORDS(wall_lifts)
 };
 

@@ -146,18 +146,29 @@ static void dragon_head_for_point(unsigned slot)
     (void)object_play_list(slot, stage14_list(S14_LIST_DRAGON_FLY));
     object_set_velocity_from_angle(o, own->angle, own->speed);
     object_apply_velocity(slot);
-    point_y = (uint16_t)((uint8_t)((point_y >> 8) - g.y_hi_screen[0]) << 8 | (uint8_t)((point_y & 0xFFu) - scroll_px_in_screen(g.scroll_y[0])));
+    /* The point's Y less the level Y scroll as the original takes it: the screens subtracted, and the places within the screen subtracted
+       with no borrow into the screen (the dragon's section 4 scrolls Y, so the in-screen part runs through every value and the borrow case
+       is reached). That is the whole difference with the borrow given back: one more screen when the point's place in its screen is under
+       the scroll's. */
+    {
+        uint16_t scroll = scroll_level_y(0);
+
+        point_y = (uint16_t)(point_y - scroll + ((point_y % 256u) < (scroll % 256u) ? 256u : 0u));
+    }
     aim = angle_between(object_px_x(o), object_px_y(o), point_x, point_y);
     now = (uint8_t)(turn_angle_toward(own->angle, aim, DRAGON_TURN_STEP) & DRAGON_TURN_MASK);
     own->angle = now;
     if ((uint8_t)(now - aim + 4u) < DRAGON_NEAR_POINT) {
-        if ((own->speed >> 8) >= (DRAGON_SPEED_TOP >> 8) && (own->speed & 0xFFu) >= (DRAGON_SPEED_TOP & 0xFFu))
+        /* The original compared the speed's high byte and low byte each against the top's ($02, $40). The speed starts 0 (the stream empties
+           the slot; only this routine writes it) and grows by $18 only while under the top, so it never passes $0257; in 0 to $0257 "high >= 2
+           and low >= $40" is exactly "speed >= $0240" ($0200 to $023F fail on the low byte, under $0200 on the high). */
+        if (own->speed >= DRAGON_SPEED_TOP)
             own->speed = DRAGON_SPEED_TOP;
         else
             own->speed = (uint16_t)(own->speed + DRAGON_SPEED_STEP);
         return;
     }
-    if ((own->speed >> 8) == 0 && (own->speed & 0xFFu) < DRAGON_SLOW_LEAST)
+    if (own->speed < DRAGON_SLOW_LEAST)     /* high byte 0 and low byte under $E0 is the speed under $00E0 */
         return;
     own->speed = (uint16_t)(own->speed - DRAGON_SLOW_STEP);
 }

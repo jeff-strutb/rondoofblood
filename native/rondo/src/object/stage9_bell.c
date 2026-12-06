@@ -106,6 +106,7 @@ static void debris_below(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
+    /* B: the bell fell or bobbed to here, so its Y screen and fraction are run-time state the original's Y low write leaves. */
     object_set_px_y_in_screen(o, PUSH_LINE);
     object_set_px_y_in_screen(o, PUSH_LINE + DEBRIS_BELOW);
     sound_play(DEBRIS_SOUND);
@@ -275,6 +276,7 @@ static void spawn_scattered(unsigned slot)
     t = &g.objects[to];
     THROWN_ROW(t) = (uint8_t)(next_random(&g.random) & 0x07u);
     t->sprite_attr = SCATTER_ATTR;
+    /* B: the piece's place was copied from the bell (object_start_at_place), so its X screen and fraction are the bell's. */
     object_set_px_x_in_screen(t, (uint8_t)(object_px_x_in_screen(t) + (next_random(&g.random) & 0x0Fu)));
 }
 
@@ -619,6 +621,7 @@ static void drop_or_nudge(unsigned slot)
         return;
     {
         uint8_t height = object_px_y_in_screen(o);              /* DebrisBelow0EBB from its read of the Y low on */
+        /* B: the bell's Y screen and fraction are its run-time state (it fell under gravity to here); only the low byte moves. */
 
         object_set_px_y_in_screen(o, (uint8_t)(height + DEBRIS_BELOW));
         sound_play(DEBRIS_SOUND);
@@ -717,7 +720,7 @@ static void hang_swing(unsigned slot)
     }
     before = h->rope_offset;
     h->rope_offset = (uint8_t)((uint8_t)(scale_by_sine(h->swing, HANG_SWING_DEPTH) >> 16) + HANG_TOP);
-    if ((h->ridden & 0x01u) != 0)
+    if ((h->ridden & 0x01u) != 0)     /* B: the player's X screen and fraction are his own run-time state */
         object_set_px_x_in_screen(player, (uint8_t)(object_px_x_in_screen(player) + (uint8_t)(h->rope_offset - before)));
     h->swing = (uint8_t)(h->swing + HANG_SWING_STEP);
 }
@@ -741,6 +744,7 @@ static void hang_down(unsigned slot)
     h->rope_offset = (uint8_t)(h->rope_offset + HANG_DOWN_STEP);
     if ((h->ridden & 0x01u) == 0)
         return;
+    /* B: the player's place within his screen moves; his screens and fractions are his own run-time state. */
     object_add_px_x_in_screen(player, HANG_DOWN_PLAYER_X);
     object_add_px_y_in_screen(player, HANG_DOWN_PLAYER_Y);
 }

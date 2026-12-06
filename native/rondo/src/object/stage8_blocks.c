@@ -41,15 +41,12 @@ OBJECT_OWN_FITS(EventBlock);
 static SinkingBlock *sinking(Object *o) { return OBJECT_OWN(SinkingBlock, o); }
 static MovingBlock *moving(Object *o) { return OBJECT_OWN(MovingBlock, o); }
 
-/* An object's Y pixel's low byte, set alone (no carry into the screen byte, as the original's byte store). */
-static void set_y_low(Object *o, uint8_t low)
+/* Kinds $2F and $30 are placed only by stage 8's stream, at Y $98, $A8, $B8 or $D0 on screen 0 with no fraction (sections 13, 14,
+   15 and 18, camera mode 0: no Y scroll), and move only by these steps, at most 8 pixels below where they were placed: the pixel
+   never wraps, so the original's low-byte writes are whole-position writes. */
+static void step_y(Object *o, int pixels)
 {
-    o->y = (o->y & ~0xFF00u) | (uint32_t)low << 8;
-}
-
-static void set_x_low(Object *o, uint8_t low)
-{
-    o->x = (o->x & ~0xFF00u) | (uint32_t)low << 8;
+    o->y = (uint32_t)(o->y + (uint32_t)(int32_t)(pixels * 0x100)) & OBJ_POS_MASK;
 }
 
 /* True when none of the first three columns under the player read anything (he stands on the object, not the ground). */
@@ -219,7 +216,7 @@ void stage8_kind_2f(unsigned slot)
             break;
         }
         (void)sink_block(slot);
-        set_y_low(o, (uint8_t)(object_px_y(o) + 1u));
+        step_y(o, 1);
         if ((uint8_t)object_px_y(o) != sinking(o)->rest)
             break;
         sound_play(SOUND_PRESSED);
@@ -237,7 +234,7 @@ void stage8_kind_2f(unsigned slot)
         break;
     default:
         (void)sink_block(slot);
-        set_y_low(o, (uint8_t)(object_px_y(o) - 1u));
+        step_y(o, -1);
         if ((uint8_t)((uint8_t)object_px_y(o) + SINK_DEPTH) == sinking(o)->rest) {
             o->state = 1;
             o->substate = 0;
@@ -273,7 +270,7 @@ void stage8_kind_30(unsigned slot)
         o->frame = SWITCH_FRAME;
         sinking(o)->travel = SWITCH_DEPTH;
         if (event_recorded((uint8_t)(o->event_id + 1u))) {
-            set_y_low(o, sinking(o)->rest);
+            o->y = (uint32_t)sinking(o)->rest << 8;   /* still where the stream put it: screen 0, no fraction */
             o->state += 2;
         }
         break;
@@ -283,7 +280,7 @@ void stage8_kind_30(unsigned slot)
         break;
     case 2:
         if ((--sinking(o)->travel & 0x80u) == 0) {
-            set_y_low(o, (uint8_t)(object_px_y(o) + 1u));
+            step_y(o, 1);
             (void)object_contact_with_player(slot, SWITCH_WIDTH, SWITCH_HEIGHT);
             break;
         }
@@ -456,8 +453,8 @@ void stage8_kind_32(unsigned slot)
             object_clear(slot);
             break;
         }
-        set_x_low(o, (uint8_t)((uint8_t)object_px_x(player) + moving(o)->ride_dx));
-        set_y_low(o, (uint8_t)((uint8_t)object_px_y(player) + moving(o)->ride_dy));
+        object_set_px_x_in_screen(o, (uint8_t)((uint8_t)object_px_x(player) + moving(o)->ride_dx));
+        object_set_px_y_in_screen(o, (uint8_t)((uint8_t)object_px_y(player) + moving(o)->ride_dy));
         break;
     }
 }

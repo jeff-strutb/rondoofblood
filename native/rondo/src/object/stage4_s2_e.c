@@ -61,7 +61,7 @@ void stage4_kind_30(unsigned slot)
 
     if (o->state == 0) {
         (void)object_load_record(slot);
-        object_set_emit_wait(o, (uint16_t)((object_emit_wait(o) & 0xFF00u) | 0x40u));      /* the low byte alone: the high byte stays as loaded */
+        object_set_emit_wait(o, 0x0040);        /* whole: the emitter is started by the stream alone (an emptied slot) and the record load does not write the wait, so its high byte is 0 */
         return;
     }
     if (object_emit_wait(o) != 0) {
@@ -269,7 +269,7 @@ static void follow_carrier(unsigned slot)
     if ((object_px_x(o) | object_px_y(o)) >= 0x100)
         return;
     object_copy_place(o->start_arg, slot);
-    o->vy = (int16_t)((o->vy & 0x00FF) | 0x0400);   /* the fraction stays: live (the callers' kinds also set this Y speed whole elsewhere) */
+    object_set_vy_whole(o, 4);      /* the fraction stays: live (gravity's from the bounces, and bob_slowly_on_cosine's product in the frame before) */
     object_apply_velocity_y(slot);
 }
 
@@ -382,7 +382,7 @@ static void bounce_to_rest(unsigned slot)
     object_apply_velocity(slot);
     if (object_px_y(o) >= 0x100 || object_px_y_in_screen(o) < 0xB8)
         return;
-    object_set_px_y_in_screen(o, 0xB8);
+    object_set_px_y(o, 0xB8);           /* on the first screen (tested above): the whole pixel; the fraction is gravity's (live) */
     if (RIDER_BOUNCES(o) >= 0x03) {
         o->state = 0x02;                        /* @routine 07DD:7DD StartState2_07DD */
         return;

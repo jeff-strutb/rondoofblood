@@ -46,7 +46,7 @@
 #define BOSS_GAUGE 0x04u                /* g.stage_flags: the boss gauge runs */
 #define KEEP_CD 0x10u                   /* g.stage_flags: keeps the CD playing */
 #define FADE_BITS 0x18u
-#define HIT_POINTS 0x0500               /* BCD: the points of its death */
+#define HIT_POINTS 500                  /* the points of its death (the original's packed decimal $0500) */
 #define CHANNEL_LOOK 5u                 /* the list channels and the kind its lists start as */
 #define CHANNEL_CUE 4u
 #define LIST_KIND 2u
@@ -224,7 +224,9 @@ static void enter_look(unsigned slot)
         return;
     start_at(KIND_FLICKER, slot, FLICKER_SLOT);
     sound_play(0x91);
-    object_set_px_y_in_screen(&g.objects[FLICKER_SLOT], 0x5E);
+    /* the boss has not moved since the stream put it at Y $A0 on screen 0 with no fraction (section 1, camera mode 0: no Y scroll),
+       and start_at emptied the slot and copied that place: the low-byte write is the whole Y */
+    g.objects[FLICKER_SLOT].y = (uint32_t)0x5E << 8;
     o->substate++;
 }
 
@@ -312,8 +314,11 @@ static void stir_drop(unsigned slot)
     b->wait--;
     if (b->wait != 0)
         return;
-    object_set_px_x_in_screen(o, stage16_boss_drop_x(next_random(&g.random)));
-    object_set_px_y_in_screen(o, 0x76);
+    /* state 2 is reached only from the entry and nothing in it moves the boss: it is where the stream put it (level X $180, Y $A0, no
+       fractions) with the scroll held at exactly $100 (the entry waits for it; limits $100 to $100), so X $80 and Y $A0 on screen 0,
+       or the last drop's place: the low-byte writes are the whole place */
+    o->x = (uint32_t)stage16_boss_drop_x(next_random(&g.random)) << 8;
+    o->y = (uint32_t)0x76 << 8;
     start_at(KIND_FLICKER, slot, FLICKER_SLOT);
     b->cycle++;
     o->substate++;
@@ -1046,6 +1051,8 @@ static void dying_outburst(unsigned slot)
     list_channel_start(CHANNEL_CUE, LIST_KIND, 0x8F);
     g.objects[SHADE_SLOT].state++;
     o->frame = 0x11;
+    /* B: the Y's low byte alone, as the original. Dying starts from the pace or hop states; a hop list or the sink list can end in the air
+       and a hop from there rises up to $110 pixels, which the code does not hold on screen 0: the Y screen byte and fraction are the boss's own */
     object_set_px_y_in_screen(o, 0x76);
     o->substate++;
 }

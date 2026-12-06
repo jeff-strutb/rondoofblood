@@ -138,6 +138,7 @@ static void pacing_diver(unsigned slot)
         if (argued && ++d->paces >= PACE_TURN_AFTER) {
             o->vx = stage9_diver_turn_speed(o->facing_left);
             object_apply_velocity_x(slot);
+            /* B: the diver's Y screen is the one its load set (DIVER_TOP_Y, screen 0) and its Y fraction is 0 (hops are whole speeds), but only the place within the screen is the original's write, so only that is set. */
             object_set_px_y_in_screen(o, PACE_TURN_Y);
             d->paces = 0;
             d->hop = 0;

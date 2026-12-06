@@ -284,9 +284,9 @@ static void list_strike_then_state_4(unsigned slot, Object *o)
     if (step != FRAME_CHANGED || o->frame != GUARD_LUNGE_FRAME)
         return;
     sound_play(GUARD_LUNGE_SOUND);
-    /* kept, live: the guard's X speed carries the fraction its last write left (its walks are $FC80 or $FB00, a strike's word and the
-       landing's 0 differ): only the whole part is set */
-    o->vx = (int16_t)((uint16_t)(o->vx & 0x00FF) | (uint16_t)stage11_guard_lunge(o->facing_left));
+    /* B: the guard's X speed carries the fraction its last write left (its walks are $FC80 or $FB00, a strike's word and the
+       landing's 0 differ): only the whole part is set (the table's lunge is a whole speed, low byte 0) */
+    object_set_vx_whole(o, (int8_t)(stage11_guard_lunge(o->facing_left) >> 8));
     bounce_at_walls_16(slot);
 }
 
@@ -1345,6 +1345,7 @@ static void raise_slot_67(unsigned slot, Object *o)
     object_set_px_y(raised, (uint16_t)(object_px_y(raised) - BOSS_RAISE_STEP));
     if (object_y_screen(raised) != 0 || object_px_y_in_screen(raised) >= BOSS_RAISE_STOP)
         return;
+    /* B: the raised object's Y screen and fraction are run-time state (screen 0 here, tested above); it stops at the line within the screen. */
     object_set_px_y_in_screen(raised, BOSS_RAISE_STOP);
     object_clear(slot);
 }

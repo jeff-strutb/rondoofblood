@@ -199,8 +199,10 @@ WaitRun stage_gauge_frame(void)
         if (gauge->frame == 0)
             return WAIT_DONE;
     }
-    if (object_px_x_in_screen(gauge) != OBJECT_X_STOP)
-        object_set_px_x_in_screen(gauge, (uint8_t)(object_px_x_in_screen(gauge) - 1u));
+    /* slot $55 is filled only by spawn rows 2 (the gauge) and 4 (an anchor), both emptying it: its X screen and fraction are 0,
+       its X speed 0, and nothing else writes its X; the X is a pixel of 0 to $FF, one down with the original's wrap */
+    if (object_px_x(gauge) != OBJECT_X_STOP)
+        gauge->x = (uint32_t)(uint8_t)(object_px_x(gauge) - 1u) << 8;
     gauge_timer_check();
     return WAIT_DONE;
 }

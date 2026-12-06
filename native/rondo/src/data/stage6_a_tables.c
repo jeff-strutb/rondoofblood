@@ -238,12 +238,12 @@ int16_t stage6_shot_speed(unsigned facing)
     return stage6_a_data.shot_speeds[within(facing, 2, "facing")];
 }
 
-uint8_t stage6_carry_offset_x(uint8_t frame)
+int8_t stage6_carry_offset_x(uint8_t frame)
 {
     return stage6_a_data.carry_offsets_x[(uint8_t)(frame - CARRY_FIRST_FRAME) & 0x7Fu];
 }
 
-uint8_t stage6_carry_offset_y(uint8_t frame)
+int8_t stage6_carry_offset_y(uint8_t frame)
 {
     return stage6_a_data.carry_offsets_y[(uint8_t)(frame - CARRY_FIRST_FRAME) & 0x7Fu];
 }

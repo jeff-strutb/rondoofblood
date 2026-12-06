@@ -244,7 +244,7 @@ void stage5_float_to_line(uint8_t line, unsigned slot)
         o->vy = (int16_t)(o->vy - 0x40);
         return;
     }
-    object_set_px_y(o, (uint16_t)((object_px_y(o) & 0xFF00u) | line));       /* the low byte alone: the screen it lies on stays (live) */
+    object_set_px_y_in_screen(o, line);       /* the low byte alone: the screen it lies on stays (live) */
     o->vy = 0;
 }
 
@@ -512,8 +512,8 @@ void stage5_kind_46(unsigned slot)
     (void)object_load_record(slot);
     o->sprite_attr = 0x8F;
     /* the low bytes alone: the screens it lies on stay (live: the stream's place) */
-    object_set_px_y(o, (uint16_t)((object_px_y(o) & 0xFF00u) | stage5_fish_y((uint8_t)(next_random(&g.random) & 0x03u))));
-    object_set_px_x(o, (uint16_t)((object_px_x(o) & 0xFF00u) | stage5_fish_x((uint8_t)(next_random(&g.random) & 0x07u))));
+    object_set_px_y_in_screen(o, stage5_fish_y((uint8_t)(next_random(&g.random) & 0x03u)));
+    object_set_px_x_in_screen(o, stage5_fish_x((uint8_t)(next_random(&g.random) & 0x07u)));
     o->facing_left = (uint8_t)(object_side_of_player(slot) & 0x01u);
     o->vy = -0x0980;
     FISH_PALING(o) = 0x40;

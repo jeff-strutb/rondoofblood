@@ -145,7 +145,7 @@ void stage6_follow_parent_y_or_clear(unsigned slot)
     const Object *owner = &g.objects[OWNER_SLOT(o)];
 
     /* the low byte of the pixel alone: its own screen and fraction stay (live) */
-    object_set_px_y(o, (uint16_t)((object_px_y(o) & 0xFF00u) | object_px_y_in_screen(owner)));
+    object_set_px_y_in_screen(o, object_px_y_in_screen(owner));
     if (owner->state == STATE_ARMED_PARENT_DONE)
         object_clear(slot);
 }
@@ -244,17 +244,17 @@ void stage6_carry_held_slot(unsigned slot)
     Object *held;
     unsigned carried = WALKER_CARRIED(o);
     uint8_t frame = o->frame;
-    uint8_t offset;
+    int8_t offset;
 
     if (carried == 0)
         return;
     held = &g.objects[carried];
     object_copy_place(slot, carried);
     offset = stage6_carry_offset_x(frame);
-    /* LIVE (unproven): the held object keeps the fractions of the speeds it had when it was picked up; they move it this once and are
-       cleared just below */
-    held->vx = (int16_t)((held->vx & 0x00FF) | (uint16_t)(o->facing_left != 0 ? (uint8_t)((offset ^ 0xFFu) + 1u) : offset) << 8);
-    held->vy = (int16_t)((held->vy & 0x00FF) | (uint16_t)stage6_carry_offset_y(frame) << 8);
+    /* only the whole parts of the held object's speeds are set: its fractions are what its own kind's steps left since the last carry
+       (they are cleared just below each time, and its gravity or record may add some between), and move it this once */
+    object_set_vx_whole(held, (int8_t)(o->facing_left != 0 ? -offset : offset));      /* the negation wraps in a byte: -(-128) is -128 */
+    object_set_vy_whole(held, stage6_carry_offset_y(frame));
     object_apply_velocity(carried);                     /* the carried object moved by the offset, then stopped */
     held->vx = 0;
     held->vy = 0;

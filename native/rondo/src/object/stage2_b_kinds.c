@@ -225,7 +225,7 @@ void stage2_kind_3e(unsigned slot)
     if (flags == SCROLL_BIT_WEST)
         g.scroll_x_min_screen = 0x01;
     else
-        g.scroll_x_max = (uint16_t)((g.scroll_x_max & 0x00FFu) | 0x0300u);
+        g.scroll_x_max = 0x0300;       /* whole: the limit's low byte is 0, every entry load writes it whole (x_max_high << 8) and nothing in stage 2 writes it */
     DONE_FLAG(o)++;
     g.stage_flags |= 0x80u;
     (void)record_object_event(slot);

@@ -198,22 +198,28 @@ static void load_stage_entry(uint8_t saved_screen, uint8_t saved_x)
     g.raster_stage = 0;
     if (!p->present)
         return;
+    /* Every scroll position below is written whole. Proof that the part the original's byte writes left alone is 0 on every path in:
+       every load but one (stage_init's three, stage_entry_reload's first and its raster-effect $0E/$0F ones) runs clear_scroll_state first, which
+       zeroes scroll_x, scroll_y, step_x and scroll_x_max / scroll_y_max; the one load that follows no clear (stage_entry_reload's
+       narrow-camera branch, after stage_setup_scroll_first) finds scroll_x[1..7] and scroll_y untouched by the set-up (it moves entry 0
+       only, along X), so they still hold this record's first load, and entry 0's X fraction 0 because the set-up's step is $2000
+       (whole part $20, fraction 0) and no scroll_x_add_wrap runs for the narrow modes. The camera limits are written by nothing between
+       a clear and this load. */
     a = p->x_screen;
     for (unsigned s = 0; s < SCROLL_ENTRIES; s++) {
         g.x_hi_screen[s] = a;
-        g.scroll_x[s] = scroll_with_screen(g.scroll_x[s], a & 1);
+        g.scroll_x[s] = (uint32_t)(a & 1u) << 16;
     }
+    g.scroll_x[0] = (uint32_t)((unsigned)(a & 1u) << 8 | p->x_in_screen) << 8;
     a = p->y_screen;
     g.y_hi_screen[0] = a;
-    g.scroll_y[0] = scroll_with_screen(g.scroll_y[0], a & 1);
-    g.scroll_x[0] = scroll_with_px_in_screen(g.scroll_x[0], p->x_in_screen);
-    g.scroll_y[0] = scroll_with_px_in_screen(g.scroll_y[0], p->y_in_screen);
+    g.scroll_y[0] = (uint32_t)((unsigned)(a & 1u) << 8 | p->y_in_screen) << 8;
     g.camera_mode = p->camera_mode;
     g.column_blocks[0] = p->column_blocks;
     g.scroll_x_min_screen = p->x_min_screen;
-    g.scroll_x_max = (uint16_t)((g.scroll_x_max & 0x00FF) | p->x_max_high << 8);
+    g.scroll_x_max = (uint16_t)(p->x_max_high << 8);        /* the low byte 0: cleared, nothing writes it before the entry loads */
     g.scroll_y_min_screen = p->y_min_screen;
-    g.scroll_y_max = (uint16_t)((g.scroll_y_max & 0x00FF) | p->y_max_high << 8);
+    g.scroll_y_max = (uint16_t)(p->y_max_high << 8);
     if (g.stage_flags & SKIP_BIT) {
         g.stage_flags &= (uint8_t)~SKIP_BIT;
     } else {
@@ -222,7 +228,7 @@ static void load_stage_entry(uint8_t saved_screen, uint8_t saved_x)
             object_set_px_x_in_screen(&g.objects[0], a);
         } else {
             g.x_hi_screen[0] = saved_screen;
-            g.scroll_x[0] = scroll_with_px_in_screen(scroll_with_screen(g.scroll_x[0], saved_screen & 1), saved_x);
+            g.scroll_x[0] = (uint32_t)((unsigned)(saved_screen & 1u) << 8 | saved_x) << 8;   /* the fraction 0 as above */
         }
         object_set_px_y(&g.objects[0], p->start_y);          /* the low byte set, the screen byte 0 */
         object_set_px_x(&g.objects[0], object_px_x_in_screen(&g.objects[0]));

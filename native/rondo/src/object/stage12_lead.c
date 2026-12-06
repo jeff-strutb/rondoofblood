@@ -193,7 +193,10 @@ static bool fall_to_floor(unsigned slot)
     object_apply_gravity(slot);
     if (object_px_y_in_screen(o) < LAND_FLOOR_Y)
         return false;
-    object_set_px_y_in_screen(o, LAND_FLOOR_Y);
+    /* kind $2C starts at the rush's place, Y $58 on screen 0 (no Y scroll in camera mode 0), falls to $A4 and jumps only from there
+       ($F900 or $F8C0 up with gravity $38: at most $7C pixels up, to $28): its Y screen is 0 here, so the low-byte write is the
+       whole pixel; the fraction stays */
+    object_set_px_y(o, LAND_FLOOR_Y);
     return true;
 }
 

@@ -103,15 +103,17 @@ void terrain_probe_boxes_flagged(const ProbeBox *probes, unsigned probe, unsigne
         const ProbeColumn *column = &box->column[c];
         uint8_t wanted = (uint8_t)(g.tile_hit[c] & SECOND_LOOK_WANTED);
         uint16_t y;
-        unsigned first, second;
+        uint8_t low, look;
         TerrainPoint point;
 
         if ((wanted & SECOND_LOOK_SKIP) || wanted == 0)
             continue;
         y = object_y(o, column);
-        first = (unsigned)(y & 0xFF) + SECOND_LOOK_RAISE;
-        second = 0xFF + (first & 0xFF) + (first >> 8);
-        point = probe_tile_read(object_x(o, column), (uint16_t)((y & 0xFF00) | (second & 0xFF)));
+        /* the original's byte chain: low + $F8, then that + $FF + the first carry: for low >= 8 the carry is 1 and the result is low - 8;
+           for low < 8 it is 0 and the result is low - 9 (mod 256). The screen number above the low byte stays the point's. */
+        low = (uint8_t)y;
+        look = (uint8_t)(low - 8 - (low < 8 ? 1 : 0));
+        point = probe_tile_read(object_x(o, column), (uint16_t)(y - low + look));
         if (point.answer & SECOND_LOOK_SOLID)
             g.tile_hit[c] &= SECOND_LOOK_KEEPS;
     }

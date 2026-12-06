@@ -49,8 +49,7 @@ static inline void object_set_chain_base_y(Object *o, uint8_t y) { OBJECT_OWN(St
 #define LINKS_MORE 18u
 #define LINK_STEP 0x10u
 #define SCROLL_BAND_Y 3u                /* the scroll entry the sag and shake use */
-#define SCROLL_SLOT_DOOR_X_HI 6u
-#define SCROLL_X_LO_LIMIT 0xB0u
+#define SCROLL_DOOR_X 0x06B0u
 #define SLOT_FIRST_SCAN 0x10u
 #define SLOT_END_SCAN 0x58u
 #define KIND_THROWER 0x25u
@@ -70,7 +69,7 @@ void stage4_chain_leave_when_cleared(unsigned slot)
 {
     if (g.door_ready == 0)
         return;
-    if (scroll_px(g.scroll_x[0]) < (uint16_t)(SCROLL_SLOT_DOOR_X_HI << 8 | SCROLL_X_LO_LIMIT))
+    if (scroll_px(g.scroll_x[0]) < SCROLL_DOOR_X)
         return;
     for (unsigned other = SLOT_FIRST_SCAN; other < SLOT_END_SCAN; other++)
         if (g.objects[other].kind == KIND_THROWER)
@@ -301,7 +300,9 @@ void stage4_chain_shake(unsigned slot)
         return;
     if (--CHAIN_COUNT(o) != 0)
         shake = next_random(&g.random) & 0x07u;
-    g.scroll_y[SCROLL_BAND_Y] = scroll_with_px_in_screen(g.scroll_y[SCROLL_BAND_Y], shake);
+    /* scroll entry 3's Y: zeroed by the section load and written by nothing else in stage 4 (its camera modes 0, 3, 4 and 5 leave entry 3's
+       Y alone): its screen and fraction are 0, so the shake is its whole value */
+    g.scroll_y[SCROLL_BAND_Y] = (uint32_t)shake << 8;
     object_set_px_y_in_screen(anchor_b, (uint8_t)(object_chain_base_y(anchor_b) - shake));
     object_set_px_y_in_screen(&g.objects[0], (uint8_t)(0xAA - shake));
     object_set_px_y_in_screen(anchor_a, (uint8_t)(object_chain_base_y(anchor_a) - (shake >> 1)));

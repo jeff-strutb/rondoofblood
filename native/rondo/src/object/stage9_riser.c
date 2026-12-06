@@ -94,13 +94,13 @@ static void place_at_random(Object *o)
 {
     uint8_t speed;
 
-    /* Kind $42's pieces start it at a place (the fractions come with it), so the fractions are kept: the screen and low bytes
-       become the random low byte alone, as one whole-value operation. */
-    o->x = (o->x & 0xFFu) | ((uint32_t)(uint8_t)stage9_riser_x(next_random(&g.random)) << 8);
+    /* Kind $42's pieces start it at a place (the fractions come with it), so the fractions are kept (B): the whole pixel becomes the
+       random byte (screen 0). */
+    object_set_px_x(o, (uint8_t)stage9_riser_x(next_random(&g.random)));
     speed = g.speed_x[0];
     if (speed != 0)
         object_set_px_x(o, (uint16_t)(object_px_x(o) + (uint16_t)stage9_riser_drift(speed >> 7)));
-    o->y = (o->y & 0xFFu) | ((uint32_t)(uint8_t)stage9_riser_y(next_random(&g.random)) << 8);
+    object_set_px_y(o, (uint8_t)stage9_riser_y(next_random(&g.random)));
 }
 
 /*

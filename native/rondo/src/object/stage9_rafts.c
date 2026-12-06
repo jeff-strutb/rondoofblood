@@ -156,7 +156,10 @@ void stage9_carry_player_y(unsigned slot, bool ridden)
 
     if (!ridden)
         return;
-    player->y = (player->y & ~0xFFFFu) | (uint16_t)((uint16_t)player->y + (uint16_t)o->vy);
+    /* B: the add is on his place within the screen (fraction and pixel, 16 bits, carrying no further); his Y screen is run-time state and stays */
+    uint16_t in_screen = (uint16_t)player->y;
+
+    player->y = (player->y - in_screen) + (uint16_t)(in_screen + (uint16_t)o->vy);
 }
 
 /*
@@ -227,7 +230,7 @@ static void swinging_platform(unsigned slot)
             return;
         r->swing = SWING_START_ARGUED;
     }
-    o->x &= ~0xFFu;
+    o->x = (uint32_t)object_px_x(o) << 8;       /* its X fraction 0 */
     swing_back(o);
 }
 
@@ -248,6 +251,7 @@ static void bob_by_table(unsigned slot)
         r->bob = 0;
         return;
     }
+    /* B: the raft's Y screen and fraction are run-time state (it sank and rose with the wave); the dip moves its place within the screen. */
     object_add_px_y_in_screen(o, stage9_raft_bob_step(step));
     r->bob++;
 }

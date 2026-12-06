@@ -198,7 +198,7 @@ static void from_side(unsigned slot, Object *o, Nest *n)
         object_apply_velocity(slot);
         if (object_y_screen(o) != 0 || (uint8_t)object_px_y(o) < BOUNCE_FLOOR)
             break;
-        o->y = (o->y & ~0xFF00u) | (uint32_t)BOUNCE_FLOOR << 8;
+        object_set_px_y(o, BOUNCE_FLOOR);   /* the screen byte is 0 (checked above): the whole pixel, fraction kept */
         if (n->bounces >= BOUNCES) {
             n->heading = NEST_BOUNCED_HEADING;
             o->state = NEST_OPEN;

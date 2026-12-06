@@ -143,8 +143,7 @@ static void walker_load(unsigned slot)
         side = player_x >> 7;
     object_set_px_x(o, stage9_walker_side_x(side));
     o->vx = stage9_walker_side_vx(side);
-    o->y &= ~0xFF0000u;                 /* its Y screen 0 */
-    object_set_px_y_in_screen(o, stage9_walker_height(next_random(&g.random)));
+    object_set_px_y(o, stage9_walker_height(next_random(&g.random)));     /* Y screen 0, the height; the fraction is the stream's 0 */
     o->facing_left = (uint8_t)(object_side_of_player(slot) & 0x01u);
     if (g.objects[partner].kind != 0) {
         object_clear(slot);

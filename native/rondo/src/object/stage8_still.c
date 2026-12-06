@@ -74,7 +74,7 @@ static void show_sag(Object *o, uint8_t sag)
     Object *held = held_block(o);
 
     o->frame = (uint8_t)(PLANK_FRAME - sag);
-    held->y = (held->y & ~0xFF00u) | (uint32_t)(uint8_t)((sag << 1) + plank_of(o)->held_rest) << 8;
+    object_set_px_y_in_screen(held, (uint8_t)((sag << 1) + plank_of(o)->held_rest)); /* the held block's screen byte and fraction kept */
 }
 
 /*

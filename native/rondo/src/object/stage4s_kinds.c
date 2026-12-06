@@ -19,9 +19,12 @@
 #define FREE_FIRST_SLOT 0x30u
 #define FREE_END_SLOT 0x40u
 
+/* The scroll's Y put on screen `screen` at its pixel 0. Stage 4 secret's sections load entry 0's Y at pixel 0 (screen 0) and their camera
+   mode 6 never moves it, nor does any of its objects but this: the pixel within the screen is 0, so the pixel is written whole. The
+   fraction stays (the player camera gives the scroll the player's Y fraction while a push adds to his Y). */
 static void scroll_y_screen_set(uint8_t screen)
 {
-    g.scroll_y[0] = scroll_with_screen(g.scroll_y[0], screen);
+    g.scroll_y[0] = scroll_with_px(g.scroll_y[0], (uint16_t)(screen << 8));
 }
 
 /*
@@ -308,8 +311,8 @@ void stage4s_kind_26(unsigned slot)
         e->n = (uint8_t)(slot - STAGE4S_ECHO_FIRST);
         return;
     }
-    object_set_x_screen(o, 0);
-    o->y &= ~0xFF0000u;
+    object_set_px_x(o, object_px_x_in_screen(o));       /* both screens 0: the place within each screen and the fractions stay */
+    object_set_px_y(o, object_px_y_in_screen(o));
     if ((object_x_screen(boss) | object_y_screen(boss)) != 0) {
         o->frame = 0;
         return;

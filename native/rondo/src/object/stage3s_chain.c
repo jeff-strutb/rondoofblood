@@ -185,12 +185,15 @@ static void lift_chain(unsigned slot)
     Object *o = &g.objects[slot];
 
     for (unsigned t = HEAD; t < CHAIN_END; t++) {
-        unsigned fraction = (o->y & 0xFFu) + 0xE0u;
+        /* $E0 added to the head's Y (24 bits); the pixel the add carries is not the head's but slot t's (slot t is the head itself the
+           first time, which then takes it back): the carry is the add's change of the pixel. */
+        uint32_t sum = o->y + 0xE0u;
+        unsigned carry = (sum >> 8) - (o->y >> 8);
         Object *p;
 
-        o->y = (o->y & ~0xFFu) | (fraction & 0xFFu);
+        o->y = sum - (carry << 8);
         p = &g.objects[t];
-        object_set_px_y(p, (uint16_t)(object_px_y(p) + (fraction >> 8)));
+        object_set_px_y(p, (uint16_t)(object_px_y(p) + carry));
     }
 }
 
@@ -261,9 +264,9 @@ static void attack(unsigned slot)
         object_set_px_x(o, stage3s_chain_leap_x(h->side));      /* the whole pixel: screen 0, the table's low byte; the fraction stays */
         object_set_px_y(o, 0x0110);
         start_chain(slot);
-        /* the whole parts from the table and $F7, the fractions stay: live (the head has been moved by add_vx and add_vy since it was emptied) */
-        o->vx = (int16_t)((o->vx & 0x00FF) | (uint16_t)stage3s_chain_leap_vx(h->side));
-        o->vy = (int16_t)((o->vy & 0x00FF) | 0xF700);
+        /* Whole: start_chain (072B:42E) has just cleared both speeds in full, fractions too, so the table's X speed and $F700 are all of them. */
+        o->vx = (int16_t)stage3s_chain_leap_vx(h->side);
+        o->vy = (int16_t)0xF700;
         o->frame = 0x80;
         restart_list(o);
         h->mode = 2;
@@ -493,7 +496,7 @@ static void segment_frame(unsigned slot)
     size = stage3s_segment_half_size((uint8_t)(o->frame - 1u));
     o->hitbox_half_w = size;
     o->hitbox_half_h = size;
-    if ((uint8_t)((uint16_t)o->vx >> 8) >= 0x02 && (uint8_t)((uint16_t)o->vx >> 8) < 0xFE)
+    if ((uint16_t)o->vx >= 0x0200 && (uint16_t)o->vx < 0xFE00)       /* the whole part from 2 up to $FD */
         return;
     o->frame = (uint8_t)(o->frame + 7u);
 }

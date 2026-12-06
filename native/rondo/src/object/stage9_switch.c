@@ -72,6 +72,7 @@ static void float_to_line(unsigned slot, uint8_t line)
         o->vy = (int16_t)((uint16_t)o->vy - SWITCH_EASE);
         return;
     }
+    /* B: the switch's Y screen and fraction are run-time state (it eased under its Y speed); it stands on the line within the screen. */
     object_set_px_y_in_screen(o, line);
     o->vy = 0;
 }
@@ -190,6 +191,7 @@ static void release_on_state_change(unsigned slot)
         kind = stage9_switch_release_by_item(g.item_in_hand == ITEM_7);
     object_clear(SWITCH_RELEASE_SLOT);
     object_start_at_place(kind, slot, SWITCH_RELEASE_SLOT);
+    /* B: the released kind's place was copied from the switch (object_start_at_place), so its screens and fractions are the switch's. */
     object_set_px_y_in_screen(r, (uint8_t)(object_px_y_in_screen(r) + RELEASE_DY));
     object_set_px_x_in_screen(r, (uint8_t)(object_px_x_in_screen(r) + RELEASE_DX));
     r->vy = (int16_t)(uint16_t)(RELEASE_VY_HIGH << 8);      /* the slot was just emptied: Y speed 0 */

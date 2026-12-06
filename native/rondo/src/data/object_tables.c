@@ -97,7 +97,13 @@ uint8_t hit_sound_command(ObjectOverlay overlay, uint8_t bits)
 /* Two bytes by (kind less $20) doubled in a byte: a word by the kind less $20 in seven bits. */
 uint16_t kind_score(ObjectOverlay overlay, uint8_t kind)
 {
-    return data_of(overlay)->kind_scores[(uint8_t)(kind - 0x20u) & 0x7Fu];
+    const ObjectData *d = data_of(overlay);
+    unsigned index = (uint8_t)(kind - 0x20u) & 0x7Fu;
+
+    /* a kind past the table has health bit 7 and cannot be killed by a hit, so never scores (gen_object.c score_domain_check) */
+    if (index >= d->kind_score_count)
+        outside("score for kind", (unsigned)kind);
+    return d->kind_scores[index];
 }
 
 /* The hit-reaction bits 5 to 7, not 0, less one (play_hit_sound). */
@@ -173,14 +179,9 @@ StageSpawnRow stage_spawn_row(unsigned row)
 }
 
 /* ---- stage 1's sequence object (kind $20) ---- */
-uint8_t sequence_scroll_step_low(unsigned index)
+int16_t sequence_scroll_step(unsigned index)
 {
-    return object_stage1_data.scroll_step_lows[below(index, OBJECT_SCROLL_STEPS, "scroll step")];
-}
-
-uint8_t sequence_scroll_step_high(unsigned index)
-{
-    return object_stage1_data.scroll_step_highs[below(index, OBJECT_SCROLL_STEPS, "scroll step")];
+    return object_stage1_data.scroll_steps[below(index, OBJECT_SCROLL_STEPS, "scroll step")];
 }
 
 /* ---- the stage overlays' small tables the hand-over's routines read ---- */

@@ -74,11 +74,12 @@ void maria_kind17(unsigned slot)
         return;
     }
     if (SPAWNED(o) == 0) {
-        /* Only the kind and the low bytes of the place are written; the slots are taken to be empty. */
+        /* Only the kind and the low bytes of the place are written, as the original does: crash_start empties slot 5 only, so a slot may
+           still hold one of her items in flight, whose screen number and fraction stay (run-time state, kept by the named operations). */
         for (piece = K23_FIRST; piece < K23_FIRST + K23_PIECES; piece++) {
             g.objects[piece].kind = K23_KIND;
-            player_place_y_to(&g.objects[piece], object_px_y_in_screen(o));
-            player_place_x_to(&g.objects[piece], object_px_x_in_screen(o));
+            object_set_px_y_in_screen(&g.objects[piece], object_px_y_in_screen(o));
+            object_set_px_x_in_screen(&g.objects[piece], object_px_x_in_screen(o));
         }
         SPAWNED(o)++;
     }

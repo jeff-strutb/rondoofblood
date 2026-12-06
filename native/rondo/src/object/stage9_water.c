@@ -77,6 +77,7 @@ static void ripple_under_player(RippleSet *set, unsigned slot)
         return;
     column >>= 3;
     set->bumps[column]++;
+    /* B: the player's Y screen and fraction are his own run-time state; he sinks 2 within the screen. */
     object_add_px_y_in_screen(player, 2);
     column--;
     if ((column & 0x80u) == 0)

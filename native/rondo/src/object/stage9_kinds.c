@@ -41,7 +41,7 @@ void stage9_kind_21(unsigned slot)
     switch (o->state) {
     case 0:
         (void)object_load_record(slot);
-        o->vy = (int16_t)((o->vy & ~0xFF) | 0x20);
+        o->vy = 0x20;           /* the stream made it (nothing else starts kind $21): its Y speed was 0, so $0020 whole */
         break;
     case 1:
         if (o->hit_taken < DAMAGING_HIT)
@@ -97,10 +97,9 @@ void stage9_kind_24(unsigned slot)
     object_clear((unsigned)to);
     object_start_at_place(0xA3, slot, (unsigned)to);
     n = &g.objects[to];
-    object_set_px_y_in_screen(n, 0xB8);
+    object_set_px_y_in_screen(n, 0xB8);     /* B: its Y screen and fraction were copied with the place from the bell */
     x = (uint16_t)((object_px_x(n)) + 0xFFC0u);
-    object_set_px_x_in_screen(n, (uint8_t)x);
-    object_set_x_screen(n, (uint8_t)(x >> 8));
+    object_set_px_x(n, x);                  /* the whole pixel, the copied fraction kept */
     c->count = 0x80;
 }
 
@@ -132,8 +131,7 @@ void stage9_kind_27(unsigned slot)
     t->sprite_attr = 0x10;
     c->count++;
     x = (uint16_t)((object_px_x(t)) + (next_random(&g.random) & 0x0Fu));
-    object_set_px_x_in_screen(t, (uint8_t)x);
-    object_set_x_screen(t, (uint8_t)(x >> 8));
+    object_set_px_x(t, x);                  /* the whole pixel, the fraction copied with the place kept */
 }
 
 typedef OBJECT_OWN_VIEW {
@@ -195,10 +193,8 @@ void stage9_kind_36(unsigned slot)
     }
     x = (uint16_t)((object_px_x(holder)) + dx);
     y = (uint16_t)((object_px_y(holder)) + dy);
-    object_set_px_x_in_screen(o, (uint8_t)x);
-    object_set_x_screen(o, (uint8_t)(x >> 8));
-    object_set_px_y_in_screen(o, (uint8_t)y);
-    o->y = (o->y & ~0xFF0000u) | (uint32_t)(uint8_t)(y >> 8) << 16;
+    object_set_px_x(o, x);              /* the whole pixel of both, the fractions kept */
+    object_set_px_y(o, y);
 }
 
 /*
@@ -217,6 +213,7 @@ void stage9_kind_28(unsigned slot)
         o->sprite_set = 6;
     }
     if (((scroll_px_in_screen(g.scroll_y[0]) ^ scroll_px_in_screen(g.band_y[0])) & 0x40u) != 0)
+        /* B: its Y screen and fraction are the stream's / the scroll's run-time state; it moves 1 within the screen. */
         object_add_px_y_in_screen(o, -1);
 }
 
@@ -392,6 +389,7 @@ static void hanger_falls(unsigned slot)
         object_apply_velocity_y(slot);
         return;
     }
+    /* B: the hanger fell under gravity, so its Y fraction and screen are run-time state; it is lifted out of the ground within the screen. */
     object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(o) - point.down));
     if (g.objects[HANGER_REST_SLOT].kind != 0)
         return;
@@ -446,11 +444,13 @@ void stage9_kind_30(unsigned slot)
     if (to < 0)
         return;
     object_start_at_place(stage9_hanger_shed_kind(next_random(&g.random) >> 4), slot, (unsigned)to);
+    /* B: the shed piece's place was copied from the hanger, so its screens and fractions are the hanger's. */
     object_add_px_y_in_screen(&g.objects[to], HANGER_SHED_BELOW);
     to = object_find_free(0x50, 0x54);
     if (to < 0)
         return;
     object_start_at_place(DEBRIS_KIND_9B, slot, (unsigned)to);
+    /* B: as above. */
     object_add_px_y_in_screen(&g.objects[to], HANGER_SHED_BELOW);
 }
 
@@ -696,6 +696,7 @@ void stage9_kind_47(unsigned slot)
         if ((pad_pressed(0) & PAD_UP) == 0)
             return;
         o->substate++;
+        /* B: the ring's screens and fractions are the stream's; it takes the player's place within the screen (his screen is the same: the reach test above). */
         object_set_px_x_in_screen(o, object_px_x_in_screen(player));
         object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(player) + RING_ABOVE));
         return;
@@ -812,7 +813,7 @@ void stage9_kind_2f(unsigned slot)
         (void)object_load_record(slot);
         object_set_px_x(o, FLYER_START_X);
         object_set_px_y(o, FLYER_START_Y);
-        f->arc = (uint16_t)((f->arc & 0x00FFu) | FLYER_START_ANGLE << 8);
+        f->arc = (uint16_t)(FLYER_START_ANGLE << 8);     /* the stream made it (nothing else starts this kind): its angle's fraction is 0 */
         object_clear(slot + 1u);
         g.objects[slot + 1u].kind = FLYER_PARTNER;
         g.objects[slot + 1u].start_arg = o->start_arg;
@@ -928,6 +929,7 @@ void stage9_kind_32(unsigned slot)
         o->state++;
         break;
     case RDOOR_DRIFT:                   /* @routine 0EBB:112 DriftUpThenCount0EBB in section 3 */
+        /* B: the door's screens and fraction are the stream's (it only drifts by whole pixels); it moves within the screen. */
         object_add_px_y_in_screen(o, g.section_index == ROUTE_DOOR_CATCH_SECTION ? -1 : 1);
         if (--d->wait != 0)
             break;
@@ -986,6 +988,7 @@ void stage9_kind_34(unsigned slot)
     if (object_px_y_in_screen(o) > o->start_arg) {
         o->vy = (int16_t)((uint16_t)o->vy - WEIGHT_EASE);
     } else {
+        /* B: the weight's Y screen is the stream's and its Y fraction comes from its eased speed; it is put on its line within the screen. */
         object_set_px_y_in_screen(o, o->start_arg);
         o->vy = 0;
     }
@@ -1251,6 +1254,7 @@ void stage9_kind_4b(unsigned slot)
         side = next_random(&g.random) & 0x01u;
         o->facing_left = (uint8_t)side;
         object_set_px_x(o, stage9_side_hopper_x(side));
+        /* B: the stream gave its Y screen (kept); only the place within it is set; its fraction is the stream's 0. */
         object_set_px_y_in_screen(o, (uint8_t)((uint8_t)((next_random(&g.random) & 0x1Fu) - 0x10u) + SIDE_HOP_Y_BASE));
         side_hop_launch(slot);
         return;
@@ -1311,6 +1315,7 @@ void stage9_kind_4f(unsigned slot)
         o->state++;
         break;
     default:
+        /* B: the lift's screens and fraction are the stream's (it moves by whole pixels); it sinks 2 within the screen. */
         object_add_px_y_in_screen(o, 2);
         if ((--c->count & 0x80u) == 0)
             break;

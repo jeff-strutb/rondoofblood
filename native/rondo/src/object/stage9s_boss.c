@@ -436,6 +436,7 @@ static void pull(unsigned slot)
             pulled_into_wall();
             return;
         }
+        /* B: the boss's X screen and fraction are run-time state (the stream's screen, its own speeds' fractions); it steps 1 within the screen. */
         object_add_px_x_in_screen(o, 1);
     } else {
         o->facing_left = 0;

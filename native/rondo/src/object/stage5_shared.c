@@ -363,7 +363,7 @@ void stage5_follow_parent_y_and_leave(unsigned slot)
     Object *o = &g.objects[slot];
     const Object *parent = &g.objects[PARENT_SLOT(o)];
 
-    object_set_px_y(o, (uint16_t)((object_px_y(o) & 0xFF00u) | object_px_y_in_screen(parent)));       /* the low byte alone: the screen it lies on stays its own (live) */
+    object_set_px_y_in_screen(o, object_px_y_in_screen(parent));       /* the low byte alone: the screen it lies on stays its own (live) */
     if (parent->state == STATE_GROUP_LEAVES)
         object_clear(slot);
 }
@@ -400,7 +400,7 @@ void stage5_start_charge_when_player_near(unsigned slot)
     restart_animation(o);
     o->scroll_band &= 0x80u;
     /* LIVE: the fraction is what the chase (an earlier cycle: its pull of $10, a halving) left in this walker's Y speed */
-    o->vy = (int16_t)((o->vy & 0x00FF) | SPEED_Y << 8);
+    object_set_vy_whole(o, (int8_t)SPEED_Y);      /* the whole part only: the fraction is the chase's pull and halving's (live) */
     COUNTER_RISE_HEIGHT(o) = (uint8_t)((next_random(&g.random) & WAIT_MASK) + WAIT_BASE);
     o->state = STATE_CHARGING;
     o->substate = SUBSTATE_CHARGE;
@@ -620,7 +620,7 @@ void stage5_walk_while_frame_changes(unsigned slot, unsigned entry)
     if (object_play_list(slot, stage5_shared_walk_list(entry)) != FRAME_CHANGED)
         return;
     /* LIVE: the fraction is the last leap's or hop's X speed's (the shared leap table has fractions) */
-    o->vx = (int16_t)((o->vx & 0x00FF) | (uint16_t)stage5_shared_walk_speed(WALKER_SIDE(o) & 0x01u) << 8);
+    object_set_vx_whole(o, stage5_shared_walk_speed(WALKER_SIDE(o) & 0x01u));      /* the whole part only: the fraction is the last leap's or hop's (live) */
     object_apply_velocity_x(slot);
 }
 

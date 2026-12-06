@@ -94,8 +94,8 @@ Stage6sHitbox stage6s_boss_hitbox(uint8_t frame_less_one);
 uint8_t stage6s_boss_wake_frame(unsigned step);
 uint8_t stage6s_boss_wake_script(unsigned step);
 uint8_t stage6s_boss_wake_wait(unsigned step);
-/* Its walk's X speed's high byte by its direction; its next walk's length by its count. */
-uint8_t stage6s_boss_walk_vx_high(unsigned direction);
+/* Its walk's X speed's whole part (pixels a frame) by its direction; its next walk's length by its count. */
+int8_t stage6s_boss_walk_speed(unsigned direction);
 uint8_t stage6s_boss_walk_length(unsigned count);
 /* Its next move: the row by its health and a random number, then the state the pick names. */
 uint8_t stage6s_boss_move_pick(uint8_t row_and_random);
@@ -103,11 +103,11 @@ uint8_t stage6s_boss_move_state(unsigned pick);
 /* Its leap's speeds by the distance to the player over 32. */
 Stage6sSpeed stage6s_boss_leap(unsigned distance_step);
 /* Its charge: its step's X speed and its run's, by its facing; its stomp's hop by its facing. */
-uint8_t stage6s_boss_charge_step(unsigned facing_left);
+int8_t stage6s_boss_charge_step(unsigned facing_left);
 int16_t stage6s_boss_charge_run_vx(unsigned facing_left);
 int16_t stage6s_boss_stomp_hop_vx(unsigned facing_left);
 /* Its jab's step by its facing; struck, its X speed by its facing. */
-uint8_t stage6s_boss_jab_step(unsigned facing_left);
+int8_t stage6s_boss_jab_step(unsigned facing_left);
 int16_t stage6s_boss_struck_vx(unsigned facing_left);
 /* Dying: its stagger's X speed and its topple's, by its facing; its bounces' Y speeds by its count. */
 int16_t stage6s_boss_stagger_vx(unsigned facing_left);

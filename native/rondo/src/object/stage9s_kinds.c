@@ -64,6 +64,7 @@ static void break_piece(unsigned slot, unsigned n)
         return;
     object_start_at_place(KIND_BREAK_PIECE, slot, (unsigned)to);
     p = &g.objects[to];
+    /* B: the piece's place was copied from the block (object_start_at_place): its screens and fractions are the block's. */
     object_add_px_y_in_screen(p, 0x28);
     p->start_arg = (uint8_t)(n + 3u);
     speed = stage9s_break_speed(n);
@@ -90,6 +91,7 @@ void stage9s_kind_21(unsigned slot)
     o->kind = o->start_arg;
     o->invuln_timer = 0x10;
     o->state = 0;
+    /* B: the object keeps its own screens and fraction (it became a new kind in place); 40 up within the screen. */
     object_add_px_y_in_screen(o, 0xD8);
     o->frame = 0;
     to = object_find_free(0x50, 0x54);
@@ -132,14 +134,15 @@ void stage9s_kind_25(unsigned slot)
     object_start_at_place(KIND_ROW_PIECE, slot, to);
     to++;
     object_start_at_place(KIND_ROW_PIECE, slot, to);
-    object_set_px_x_in_screen(&g.objects[to], object_px_x_in_screen(&g.objects[to]) | 0x80u);
+    /* B: each piece's place is copied from the row's object, so its screens and fractions are that object's (the stream's); the pieces
+       go half a screen (bit 7 of the pixel) and a screen (+$100) along it. */
+    object_set_px_x(&g.objects[to], (uint16_t)(object_px_x(&g.objects[to]) | 0x80u));
     to++;
     object_start_at_place(KIND_ROW_PIECE, slot, to);
-    object_set_x_screen(&g.objects[to], (uint8_t)(object_x_screen(&g.objects[to]) + 1u));
+    object_set_px_x(&g.objects[to], (uint16_t)(object_px_x(&g.objects[to]) + 0x100u));
     to++;
     object_start_at_place(KIND_ROW_PIECE, slot, to);
-    object_set_x_screen(&g.objects[to], (uint8_t)(object_x_screen(&g.objects[to]) + 1u));
-    object_set_px_x_in_screen(&g.objects[to], object_px_x_in_screen(&g.objects[to]) | 0x80u);
+    object_set_px_x(&g.objects[to], (uint16_t)((object_px_x(&g.objects[to]) + 0x100u) | 0x80u));
     object_clear(slot);
 }
 
@@ -164,8 +167,7 @@ void stage9s_kind_26(unsigned slot)
     }
     x = (uint16_t)(p->start_x + (((g.x_hi_screen[0] & 1u) << 8 | scroll_px_in_screen(g.scroll_x[0])) >> 3));
     x = (uint16_t)(x - scroll);
-    object_set_x_screen(o, (uint8_t)(x >> 8));
-    object_set_px_x_in_screen(o, (uint8_t)x);
+    object_set_px_x(o, x);              /* the whole pixel, the fraction kept */
 }
 
 /* @routine 0F6B:72F LoadRecordFrameByKindThenFall: kind $29. Its record in sprite set 4, its frame and wait by its start argument;
@@ -234,6 +236,7 @@ void stage9s_kind_2b(unsigned slot)
             (void)step_own_list(slot);
             return;
         }
+        /* B: it fell under gravity: its Y screen and fraction are run-time state; it stops on the line within the screen. */
         object_set_px_y_in_screen(o, 0xD0);
         o->hitbox_half_w = 8;
         o->hitbox_half_h = 8;
@@ -333,9 +336,11 @@ void stage9s_kind_2c(unsigned slot)
                          (uint16_t)((object_px_y(o)) + 8u));
     if ((at.answer & 0x01u) == 0)
         return;
+    /* B: it fell under gravity: its Y screen and fraction are run-time state; it is lifted out of the ground within the screen. */
     object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(o) - at.down));
     to = object_find_free(0x30, 0x40);
     if (to >= 0)
+        /* B: the spark's place was copied from the object (spark_at), so its screens and fractions are the object's. */
         object_add_px_y_in_screen(spark_at(slot, (unsigned)to), 8);
     d->count = 6;
     o->hitbox_on = 0;
@@ -391,7 +396,7 @@ void stage9s_kind_31(unsigned slot)
     o->vy = (int16_t)(o->vy + 0x10);
     vy_high = (int8_t)(o->vy >> 8);
     if (vy_high >= 3)
-        o->vy = (int16_t)(o->vy & ~0xFF);
+        o->vy = (int16_t)((o->vy >> 8) * 0x100);      /* the fall held to its whole part */
 }
 
 typedef OBJECT_OWN_VIEW {
@@ -421,6 +426,7 @@ void stage9s_kind_30(unsigned slot)
         return;
     }
     if (object_px_y_in_screen(o) >= 0xC4) {
+        /* B: it fell under gravity: its Y screen and fraction are run-time state; it stops on the line within the screen. */
         object_set_px_y_in_screen(o, 0xC4);
         o->sprite_attr = SPARK_ATTR;
         s->count = 0x10;
@@ -492,6 +498,7 @@ void stage9s_kind_2e(unsigned slot)
     floor = stage9s_piece_floor(o->start_arg);
     if (object_px_y_in_screen(o) < floor)
         return;
+    /* B: it fell under gravity: its Y screen and fraction are run-time state; it stops on its floor within the screen. */
     object_set_px_y_in_screen(o, floor);
     p->list = 0x10;
     o->sprite_attr = SPARK_ATTR;

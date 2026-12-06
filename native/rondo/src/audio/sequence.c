@@ -52,7 +52,9 @@ static void slide_start(uint16_t *step, uint8_t *target, uint8_t aim, uint8_t fr
     *step = by;
     *target = aim;
     if (aim < from)
-        *step = (uint16_t)(0xFF00 | (uint8_t)(0 - by));
+        /* the original writes the step's low byte 0 - by and its high byte 0 - 1 = $FF (the high byte was just written 0): as one
+           value that is -by for a step of 1 to 255, and $FF00 = -256 for a step of 0 */
+        *step = (uint16_t)(by != 0 ? -(int)by : -0x100);
 }
 
 /* A loop's end: after its passes, on with what it added cleared; otherwise the volume and the detune moved by the
@@ -197,10 +199,10 @@ static bool run_command(Driver *d, unsigned channel, uint8_t command, SongPos at
         c->vibrato_delay = a[0];
         c->vibrato_speed = a[1];
         c->vibrato_depth_max = a[2];
-        /* live: the grow's fraction keeps what SoundCommandVibratoGrow ($F9) gave it (a[0] << 4), the depth its whole part
-           (SoundCommandVibrato writes SoundVibratoGrowHi and SoundVibratoDepthLo only) */
-        c->vibrato_grow = (uint16_t)(a[2] * 256u + c->vibrato_grow % 256u);
-        c->vibrato_depth = (uint16_t)(c->vibrato_depth / 256u * 256u);
+        /* run-time state the original keeps: the grow's fraction is what SoundCommandVibratoGrow ($F9, a[0] << 4) gave it, the
+           depth's whole part is the running depth (SoundCommandVibrato writes SoundVibratoGrowHi and SoundVibratoDepthLo only) */
+        c->vibrato_grow = fixed_with_whole(c->vibrato_grow, a[2]);
+        c->vibrato_depth = fixed_with_fraction(c->vibrato_depth, 0);
         break;
     case 0xE5:                                  /* SoundCommandModulation: the speed and the two masks, from the start */
         c->modulation_speed = a[0];
@@ -220,12 +222,13 @@ static bool run_command(Driver *d, unsigned channel, uint8_t command, SongPos at
         loop_end(a, &c->loop_b, pos);
         break;
     case 0xEA:                                  /* SoundCommandTempo: the tempo, its fraction kept */
-        /* live: the fraction is what a tempo slide (SoundCommandTempoSlide's step added each tick) left in SoundTempoLo */
-        c->tempo = (uint16_t)(a[0] * 256u + c->tempo % 256u);
+        /* run-time state the original keeps: the fraction is what a running tempo slide (SoundCommandTempoSlide's step added each
+           tick) left in SoundTempoLo; SoundCommandTempo writes SoundTempo (the whole part) only */
+        c->tempo = fixed_with_whole(c->tempo, a[0]);
         break;
     case 0xEB:                                  /* SoundCommandTempoSlide: a step to a target tempo, from no fraction */
         c->tempo_slide_by = a[0];
-        c->tempo = (uint16_t)(c->tempo / 256u * 256u);      /* live: the whole part stays (SoundTempoLo cleared only) */
+        c->tempo = fixed_with_fraction(c->tempo, 0);        /* the whole part is the running tempo (SoundTempoLo cleared only) */
         c->tempo_target = a[1];
         break;
     case 0xEC:                                  /* SoundCommandTranspose */

@@ -49,8 +49,8 @@ OBJECT_OWN_FITS(FallVoice);
 #define SECOND_SLOT_Y_ABOVE 0xA0u       /* the pair's second slot lies this far above the first */
 #define SECOND_SLOT_Y_AT_RISE 0xF0u
 #define RISE_SPEED_STEP 0x0040          /* the rise's pull: its Y speed grows by this (8.8) each frame it is below its Y */
-#define SINK_SPEED_HIGH 0x03u           /* the pair's Y speed high byte while one sinks and the other rises */
-#define RISE_SPEED_HIGH ((uint8_t)-3)
+#define SINK_SPEED 3                    /* the whole part of the pair's Y speed (pixels a frame) of the one that sinks */
+#define RISE_SPEED (-3)                 /* ... of the one that rises */
 #define DIP_SPEED 0x01C0                /* the dip when the player lands on a risen pair */
 #define DIP_FROM_X 0x48u                /* the player's X low byte it takes the dip from */
 #define PLAYER_CARRIED_Y 0x10u          /* the player above this Y low byte is carried up: the next step of the stage */
@@ -63,7 +63,7 @@ OBJECT_OWN_FITS(FallVoice);
 #define DAMAGING_HIT 5u
 #define SHAKE_FRAMES 0x18u
 #define DROP_PULL 0x28                  /* a falling block's Y speed gains this each frame (8.8) */
-#define DROP_SPEED_HIGH 3u
+#define DROP_SPEED 3                    /* the whole part of the dropped block's Y speed (pixels a frame) */
 #define DROP_NEAR 8u                    /* it counts as having dropped on the pair within this many pixels above it */
 #define SLOT_FIRST_ENEMY 0x10u
 #define SLOT_END_SEARCH 0x50u
@@ -112,22 +112,20 @@ static void sink_pair(unsigned slot)
 
     stage6_sound_once(slot);
     /* the pixels' low bytes alone move (no carry or borrow into the screens): the screens are the stage's places (live) */
-    object_set_px_y(o, (uint16_t)((object_px_y(o) & 0xFF00u) | (uint8_t)(object_px_y_in_screen(o) + 1)));
+    object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(o) + 1));
     move_second_y(slot, 1);
-    object_set_px_y(&g.objects[partner], (uint16_t)((object_px_y(&g.objects[partner]) & 0xFF00u) | (uint8_t)(object_px_y_in_screen(&g.objects[partner]) - 1)));
+    object_set_px_y_in_screen(&g.objects[partner], (uint8_t)(object_px_y_in_screen(&g.objects[partner]) - 1));
     move_second_y(partner, -1);
-    object_set_px_x(&g.objects[SLOT_SHAKER], (uint16_t)((object_px_x(&g.objects[SLOT_SHAKER]) & 0xFF00u)
-                    | (uint8_t)(stage6_random_minus_one_to_one() + object_px_x_in_screen(&g.objects[SLOT_SHAKEN]))));
-    object_set_px_y(&g.objects[SLOT_SHAKER], (uint16_t)((object_px_y(&g.objects[SLOT_SHAKER]) & 0xFF00u)
-                    | (uint8_t)(stage6_random_minus_one_to_one() + object_px_y_in_screen(&g.objects[SLOT_SHAKEN]))));
+    object_set_px_x_in_screen(&g.objects[SLOT_SHAKER], (uint8_t)(stage6_random_minus_one_to_one() + object_px_x_in_screen(&g.objects[SLOT_SHAKEN])));
+    object_set_px_y_in_screen(&g.objects[SLOT_SHAKER], (uint8_t)(stage6_random_minus_one_to_one() + object_px_y_in_screen(&g.objects[SLOT_SHAKEN])));
 }
 
 /* The pair set moving at one speed's whole part, both slots. LIVE: the fraction is the pair's last Y speed's (the rise's pull and the dip
    leave fractions; nothing zeroes them before this). */
-static void move_pair(unsigned first, uint8_t speed_high)
+static void move_pair(unsigned first, int8_t speed)
 {
     for (unsigned slot = first; slot < first + 2u; slot++) {
-        g.objects[slot].vy = (int16_t)((g.objects[slot].vy & 0x00FF) | (uint16_t)speed_high << 8);
+        object_set_vy_whole(&g.objects[slot], speed);      /* the whole part only: the fraction is the rise's pull and the dip's (live) */
         object_apply_velocity(slot);
     }
 }
@@ -141,8 +139,8 @@ static void rise_pair(unsigned slot)
     (void)object_contact_with_player(slot, BOX_WIDTH, BOX_HEIGHT);
     if (o->start_arg == 0) {
         if (object_px_y_in_screen(o) < RISE_Y) {
-            object_set_px_y(o, (uint16_t)((object_px_y(o) & 0xFF00u) | RISE_Y));       /* the low byte alone: the screen is the stage's (live) */
-            object_set_px_y(&g.objects[slot + 1], (uint16_t)((object_px_y(&g.objects[slot + 1]) & 0xFF00u) | SECOND_SLOT_Y_AT_RISE));
+            object_set_px_y_in_screen(o, RISE_Y);       /* the low byte alone: the screen is the stage's (live) */
+            object_set_px_y_in_screen(&g.objects[slot + 1], SECOND_SLOT_Y_AT_RISE);
             o->state++;
             return;
         }
@@ -150,10 +148,10 @@ static void rise_pair(unsigned slot)
         if (PLATFORM_FREED(o) == 0)
             return;
         stage6_sound_once(slot);
-        move_pair(slot, SINK_SPEED_HIGH);
+        move_pair(slot, SINK_SPEED);
         rising = o->start_arg;
     }
-    move_pair(rising, RISE_SPEED_HIGH);
+    move_pair(rising, RISE_SPEED);
     if (object_px_y_in_screen(&g.objects[0]) >= PLAYER_CARRIED_Y)
         return;
     g.section_entry = NEXT_ENTRY;               /* the player is carried to the top: the next step of the stage */
@@ -252,13 +250,13 @@ void stage6_kind_43(unsigned slot)
     if (o->state == 2) {                        /* shakes about the next slot's place, then sits on it */
         if (--BLOCK_SHAKE(o) != 0) {
             /* the low bytes alone (live screens) */
-            object_set_px_x(o, (uint16_t)((object_px_x(o) & 0xFF00u) | (uint8_t)(stage6_random_minus_two_to_two() + object_px_x_in_screen(next))));
-            object_set_px_y(o, (uint16_t)((object_px_y(o) & 0xFF00u) | (uint8_t)(stage6_random_minus_two_to_two() + object_px_y_in_screen(next))));
+            object_set_px_x_in_screen(o, (uint8_t)(stage6_random_minus_two_to_two() + object_px_x_in_screen(next)));
+            object_set_px_y_in_screen(o, (uint8_t)(stage6_random_minus_two_to_two() + object_px_y_in_screen(next)));
             return;
         }
         o->state++;
-        object_set_px_x(o, (uint16_t)((object_px_x(o) & 0xFF00u) | object_px_x_in_screen(next)));
-        object_set_px_y(o, (uint16_t)((object_px_y(o) & 0xFF00u) | object_px_y_in_screen(next)));
+        object_set_px_x_in_screen(o, object_px_x_in_screen(next));
+        object_set_px_y_in_screen(o, object_px_y_in_screen(next));
         return;
     }
     if (BLOCK_DROPPING(o) != 0) {               /* dropped: falls until it is off the bottom */
@@ -284,7 +282,7 @@ void stage6_kind_43(unsigned slot)
     g.objects[after].state++;
     (void)record_object_event(after);
     (void)record_object_event(after + 1);
-    o->vy = (int16_t)((o->vy & 0x00FF) | DROP_SPEED_HIGH << 8);       /* LIVE: the fraction is what the fall's gravity (DROP_PULL) added */
+    object_set_vy_whole(o, DROP_SPEED);       /* the whole part only: the fraction is what the fall's gravity (DROP_PULL) added (live) */
 }
 
 /*
@@ -329,7 +327,7 @@ void stage6_rise_to_y_in_a(unsigned slot, uint8_t target)
         o->vy = (int16_t)(o->vy - RISE_SPEED_STEP);
         return;
     }
-    object_set_px_y(o, (uint16_t)((object_px_y(o) & 0xFF00u) | target));       /* the low byte alone: the screen is the stage's (live) */
+    object_set_px_y_in_screen(o, target);       /* the low byte alone: the screen is the stage's (live) */
     o->vy = 0;
     if (SOUND_ON(o) != 0) {
         adpcm_stop();

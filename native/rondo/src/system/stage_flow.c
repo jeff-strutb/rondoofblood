@@ -320,8 +320,13 @@ static WaitRun cleared_finish(void)
             return run;
         if (scroll_screen(g.scroll_x[0]) == SCROLL_END_SCREEN) {
             stage_scroll_speeds_off();
-            g.step_x[0] = step_with_whole(g.step_x[0], 0);
-            g.step_x[2] = step_with_fraction(g.step_x[2], 0);
+            /* step 0 is $0100 from this frame's write above: no camera mode writes step 0 and no object does (stage 1's
+               sequence writes step 1 only), so the whole part dropped leaves 0 */
+            g.step_x[0] = 0;
+            /* the original clears step 2's fraction byte. This overlay is the first stage's one section (camera mode $0F, see stage_flow.c's
+               header), whose stage_camera_step just ran above and wrote step 2 whole as $0040 (player_stage_camera.c, camera_mode_parallax_fixed:
+               whole part 0, fraction $40; nothing else writes entry 2's step), so with the fraction cleared the step is 0 */
+            g.step_x[2] = 0;
             sound_play(SOUND_LEAVE);
             g.exit_step++;
         }

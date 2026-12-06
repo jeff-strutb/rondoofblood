@@ -90,7 +90,7 @@ typedef struct Stage5Data {
 
     /* ---- stage5_b2_tables.c ---- */
     uint16_t b2_pulls[2];
-    uint8_t b2_slash_speeds[2];
+    int8_t b2_slash_speeds[2];                  /* the whole part of the X speed (pixels a frame) */
     FrameList b2_slash_list;
     FrameList b2_land_list;
     uint16_t b2_hop_speeds[2];
@@ -188,7 +188,7 @@ typedef struct Stage5Data {
     uint8_t shared_beat_waits[8];
     uint8_t shared_faces_player[8];
     FrameList shared_walk_lists[2];
-    uint8_t shared_walk_speeds[2];
+    int8_t shared_walk_speeds[2];                /* the whole part of the X speed (pixels a frame) */
     int16_t shared_hop_speeds[2];
     uint8_t shared_phase_timers[4];
     uint16_t shared_leap_speeds[STAGE5_LEAP_STEPS];

@@ -98,7 +98,7 @@ static uint8_t a_face_frame(unsigned i) { return stage5_face_frame((uint8_t)i); 
 static uint8_t b1_toss_kind(unsigned i) { return stage5_toss_kind((uint8_t)i); }
 
 static uint16_t b2_pull(unsigned i) { return stage5_b2_pull(i); }
-static uint8_t b2_slash_speed(unsigned i) { return stage5_b2_slash_speed((uint8_t)i); }
+static int8_t b2_slash_speed(unsigned i) { return (int8_t)stage5_b2_slash_speed((uint8_t)i); }
 static uint16_t b2_hop_speed(unsigned i) { return stage5_b2_hop_speed(i); }
 static uint8_t b2_faces_player(unsigned i) { return stage5_b2_faces_player((uint8_t)i); }
 static uint8_t b2_grabs(unsigned i) { return stage5_b2_grabs((uint8_t)i); }
@@ -149,7 +149,7 @@ static int16_t shared_sideways_speed(unsigned i) { return whole(stage5_shared_si
 static uint8_t shared_distance_state(unsigned i) { return stage5_shared_distance_state(i); }
 static uint8_t shared_beat_wait(unsigned i) { return stage5_shared_beat_wait(i); }
 static uint8_t shared_faces_player(unsigned i) { return stage5_shared_faces_player(i); }
-static uint8_t shared_walk_speed(unsigned i) { return stage5_shared_walk_speed(i); }
+static int8_t shared_walk_speed(unsigned i) { return (int8_t)stage5_shared_walk_speed(i); }
 static int16_t shared_hop_speed(unsigned i) { return whole(stage5_shared_hop_speed(i)); }
 static uint8_t shared_phase_timer(unsigned i) { return stage5_shared_phase_timer(i); }
 static uint16_t shared_leap_speed(unsigned i) { return stage5_shared_leap_speed(i); }
@@ -160,6 +160,12 @@ static uint8_t shared_box_row(unsigned i) { return stage5_shared_box_row(i); }
 static void u8s(const char *field, unsigned count, uint8_t (*at)(unsigned i))
 {
     tg_u8_array(field, count, at);
+    size_is(field, count);
+}
+
+static void i8s(const char *field, unsigned count, int8_t (*at)(unsigned i))
+{
+    tg_i8_array(field, count, at);
     size_is(field, count);
 }
 
@@ -592,7 +598,7 @@ static void emit(void)
 
     /* ---- b2 ---- */
     u16s("b2_pulls", 2, b2_pull);
-    u8s("b2_slash_speeds", 2, b2_slash_speed);
+    i8s("b2_slash_speeds", 2, b2_slash_speed);
     list_one("b2_slash_list", "b2_slash_list");
     list_one("b2_land_list", "b2_land_list");
     u16s("b2_hop_speeds", 2, b2_hop_speed);
@@ -729,7 +735,7 @@ static void emit(void)
     u8s("shared_beat_waits", 8, shared_beat_wait);
     u8s("shared_faces_player", 8, shared_faces_player);
     list_refs("shared_walk_lists", "shared_walk_list", 2);
-    u8s("shared_walk_speeds", 2, shared_walk_speed);
+    i8s("shared_walk_speeds", 2, shared_walk_speed);
     i16s("shared_hop_speeds", 2, shared_hop_speed);
     u8s("shared_phase_timers", 4, shared_phase_timer);
     u16s("shared_leap_speeds", STAGE5_LEAP_STEPS, shared_leap_speed);

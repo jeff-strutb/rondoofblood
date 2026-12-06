@@ -55,7 +55,7 @@ uint8_t stage5_shared_beat_wait(unsigned index);
 uint8_t stage5_shared_faces_player(unsigned state);
 /* $C356, $C35A (WalkWhileFrameChangesB): the frame list by entry, and the X speed (whole) by byte E. */
 FrameList stage5_shared_walk_list(unsigned entry);
-uint8_t stage5_shared_walk_speed(unsigned number);
+int8_t stage5_shared_walk_speed(unsigned number);       /* the X speed's whole part by side */
 /* $C45C (LaunchHopByF3510): the hop's X speed (whole) by byte E. */
 int16_t stage5_shared_hop_speed(unsigned number);
 /* $C4CE (NextPhaseAtRandom): the wait by the phase counter's low two bits. */

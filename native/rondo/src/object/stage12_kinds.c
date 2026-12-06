@@ -75,7 +75,10 @@ void stage12_kind_22(unsigned slot)
     o->vy = 0;
     x = (uint16_t)(SETTLE_X - scroll_level_x(0));
     object_set_px_x(o, x);
-    object_set_px_y_in_screen(o, SETTLE_Y);
+    /* kind $22 comes only from the tile piece of record $10 (kind $A2 at its one break, no speed applied), placed by the stream at
+       Y $B6 on screen 0 with no fraction (camera mode 0: no Y scroll); its ring steps are whole and, from direction 1 (the piece's
+       break count), keep it within $1C above that: the low-byte write is the whole Y */
+    o->y = (uint32_t)SETTLE_Y << 8;
 }
 
 /* ---- kind $26: the splash ---- */

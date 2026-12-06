@@ -91,12 +91,11 @@ static void start(unsigned slot, const SecretPickup *p)
     OBJECT_OWN(SecretPickupOwn, o)->timer = PICKUP_FIRST_TIMER;
     switch (p->place) {
     case PICKUP_PLACE_FIXED:
-        object_set_x_screen(o, 0);
-        object_set_px_x_in_screen(o, (uint8_t)p->x);
+        /* the whole pixel (screen 0); the fraction stays the boss's (the slot's place comes from the boss: live) */
+        object_set_px_x(o, (uint8_t)p->x);
         break;
     case PICKUP_PLACE_LESS_SCROLL:
-        object_set_x_screen(o, 0);
-        object_set_px_x_in_screen(o, (uint8_t)(p->x - scroll));
+        object_set_px_x(o, (uint8_t)(p->x - scroll));   /* screen 0, the boss's fraction kept */
         break;
     case PICKUP_PLACE_LEVEL: {
         /* the low byte less the scroll's low byte, the high byte less the scroll's level screen and the borrow */

@@ -406,7 +406,9 @@ static void dead(unsigned slot)
         break;
     case 3:                             /* sinks to Y $70 */
         (void)step_list(slot, S7B_LIST_DEATH_FLOAT);
-        object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(o) + 1u));
+        /* the circle of substate 2 leaves its Y within $20 to $C0 of the first screen ($70 less or plus $50), and this stops at $70:
+           the pixel never wraps, so the original's low-byte add is the whole position one pixel down */
+        o->y = (o->y + 0x100u) & OBJ_POS_MASK;
         if (object_px_y_in_screen(o) >= 0x70)
             o->substate++;
         break;

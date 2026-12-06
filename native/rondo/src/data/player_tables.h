@@ -71,8 +71,7 @@ typedef enum PlayerTable {
     PT_ANIMATION_SOUNDS,                /* AnimationSounds: the sound list started when the frame changes, by animation */
     PT_ANIMATION_HITBOX_INDEX,          /* AnimationHitboxIndex: by frame */
     PT_ANIMATION_HITBOX,                /* AnimationHitbox: four bytes (X, Y, half width, half height) each */
-    PT_DEATH_PIECE_Y_SPEED,             /* death piece tables (src/rondo/object/richter_objects.c) */
-    PT_DEATH_PIECE_X_OFFSET,
+    PT_DEATH_PIECE_X_OFFSET,             /* death piece tables (src/rondo/object/richter_objects.c) */
     PT_DEATH_PIECE_Y_OFFSET,
     PT_COMPANION_PLACE_Y,               /* RichterCompanion places */
     PT_COMPANION_PLACE_X,
@@ -96,6 +95,7 @@ typedef enum PlayerTable {
     PT_OBJECT_SPEEDS_Y,                 /* RichterObjectSpeedsY */
     PT_OBJECT_SPEEDS_X,                 /* RichterObjectSpeedsX */
     PT_DEATH_PIECE_X_SPEED,             /* death piece X speeds */
+    PT_DEATH_PIECE_Y_SPEED,             /* death piece Y speeds: the whole negative speed by slot */
     PT_WALL_LIFTS,                      /* RichterWallLift and RichterWallLiftHigh as one 16-bit lift by column (6) */
     PT_WORD_TABLES
 } PlayerTable;

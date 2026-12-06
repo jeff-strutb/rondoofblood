@@ -319,7 +319,7 @@ void object_stream_scroll_step(void);
 
 /* ---- wanted: owned by system/ (n-kernel's progress and stock files); a stand-in in object/wanted.c names itself once
    on stderr until the owner implements it there and deletes the stand-in ---- */
-/* @routine 0045:5A4 AddScoreWord: adds BCD points (up to 9999) to the score; true when the score crossed the mark that
+/* @routine 0045:5A4 AddScoreWord: adds points (a number, up to 9999) to the score; true when the score crossed the mark that
    gives an extra life. */
 bool score_add_word(uint16_t points);
 /* @routine 0519:6EC GiveExtraLife: sound $52 and one more in the stock (decimal, at most 99), shown. */

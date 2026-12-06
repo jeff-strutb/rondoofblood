@@ -297,7 +297,7 @@ static void effect_14(uint32_t first)
 {
     write_band(first, 4);
     work_x(0);
-    work_y((uint16_t)((scroll_px(g.band_y[0]) & 0xFF00u) | 0x2F));    /* band 0's Y high, the low byte $2F */
+    work_y((uint16_t)(scroll_screen(g.band_y[0]) * 256u + 0x2Fu));    /* band 0's Y screen (run-time), the pixel in the screen $2F */
     write_band(loc(0x6F), WORK);
     flatten_colours(loc(0x111));
 }
@@ -315,9 +315,8 @@ static void effect_15(uint32_t first)
     write_band(first, 2);
     for (unsigned step = 1; step <= 0x14; step++) {
         unsigned doubled = (uint8_t)((step - 1u) << 1);
-        unsigned py = scroll_px(g.band_y[1]);
-        /* band 1's Y with the step added to its low byte, the carry out of that byte dropped (the high byte stays), then $8F added whole */
-        unsigned stepped = (py & 0xFF00u) | ((py + doubled) & 0xFFu);
+        /* band 1's Y with the step added to its pixel in the screen, the carry out dropped (the screen stays), then $8F added whole */
+        unsigned stepped = scroll_screen(g.band_y[1]) * 256u + (uint8_t)(scroll_px_in_screen(g.band_y[1]) + doubled);
 
         work_y((uint16_t)(stepped + 0x8F));
         work_x_band1_plus_wave(raster_water_wave(wave_phase(g.frame_tick, 3, step)));
@@ -522,11 +521,8 @@ static void marked_bands(uint32_t first, unsigned limit, unsigned shift)
             work_y((uint16_t)(0x100u | y_in_screen));             /* high byte 1 */
             work_x_px(raster_deep_wave(index));
         }
-        {   /* the mark added to the pixel's low byte alone: the carry out of that byte is dropped, the high byte stays */
-            unsigned px = scroll_px(g.band_x[WORK]);
-
-            work_x_px((uint16_t)((px & 0xFF00u) | ((px + (mark & 0x7Fu)) & 0xFFu)));
-        }
+        /* the mark added to the pixel in the screen: the carry out is dropped, the screen stays */
+        g.band_x[WORK] = scroll_with_px_in_screen(g.band_x[WORK], (uint8_t)(scroll_px_in_screen(g.band_x[WORK]) + (mark & 0x7Fu)));
         write_band(line, WORK);
         line = loc(((step << shift) + 0x41u) & 0x1FFu);
     }

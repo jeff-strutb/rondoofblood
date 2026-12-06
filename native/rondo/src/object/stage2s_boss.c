@@ -440,7 +440,9 @@ static void dead(unsigned slot)
         o->substate++;
         break;
     case 2:                             /* @routine 05CB:6D0 StopAndFlag05CB: scroll entry 7's low byte 1 */
-        g.scroll_x[7] = scroll_with_px_in_screen(g.scroll_x[7], 1);
+        /* scroll entry 7 is a flag here: stage 2 secret's one section loads it as 0 (its entry's screen 0) and nothing else writes it,
+           so pixel 1 is its whole value */
+        g.scroll_x[7] = (uint32_t)0x0001 << 8;
         o->vy = 0;
         restart_list(o);
         o->substate++;

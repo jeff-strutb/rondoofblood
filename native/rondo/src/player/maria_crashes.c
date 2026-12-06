@@ -88,7 +88,9 @@ static void crash0_start(unsigned slot)
     o->hitbox_on = 1;
     HIT_KIND(o) = K13_HIT_KIND;
     maria_object_from_player(slot);
-    player_place_x_to(o, object_px_x_in_screen(MARIA));     /* only the low byte: the slot keeps the rest of its place as it had it */
+    /* crash_start emptied slot 5 before giving it this kind, state 0 does not move it and the object loop does not scroll slots under
+       $10: its place is 0, so taking her X low byte is the whole X */
+    o->x = (uint32_t)object_px_x_in_screen(MARIA) << 8;
     o->sprite_set = K13_SPRITE_SET;
     o->frame = K13_FRAME;
     maria_set_velocity_y_from_table(slot, K13_RISE_SPEED);
@@ -172,8 +174,10 @@ static void crash0_drop(unsigned slot)
     place = PIECE_PLACE(o);
     object_set_px_y(piece, maria_d4_table16(MD4_CRASH0_PIECE_PLACES, 2 * place));
     x = maria_d4_table16(MD4_CRASH0_PIECE_PLACES, 2 * place + 1);
-    /* The X low byte takes the frame count's low three bits with no carry into the high byte, as the record does. */
-    object_set_px_x(piece, (uint16_t)((x & 0xFF00u) | (uint8_t)((g.wave_counter & 7) + (uint8_t)x)));
+    /* The X low byte takes the frame count's low three bits with no carry into the high byte, as the record does. Every X in the table
+       has a low byte of $E0 or less ($20 $A0 $60 $20 $20 $40 $E0 $40 $00 $90 $C0 $30 $D0 $60 $10 $80), so adding up to 7 never
+       carries: it is the whole add. */
+    object_set_px_x(piece, (uint16_t)(x + (g.wave_counter & 7)));
     piece->sprite_set = PIECE_SPRITE_SET;
     piece->frame = PIECE_FRAME;
     maria_set_velocity_x_from_table(piece_slot, PIECE_SPEED_X);
@@ -323,7 +327,8 @@ static void crash1_start(unsigned slot)
     o->hitbox_on = 1;
     HIT_KIND(o) = K14_HIT_KIND;
     maria_object_from_player(slot);
-    player_place_y_to(o, object_px_y_in_screen(MARIA));     /* only the low byte: the slot keeps the rest of its place as it had it */
+    /* as crash 0's (crash0_start): the slot was emptied and has not moved, so taking her Y low byte is the whole Y */
+    o->y = (uint32_t)object_px_y_in_screen(MARIA) << 8;
     KEPT_Y(o) = object_px_y_in_screen(MARIA);
     KEPT_X(o) = object_px_x_in_screen(MARIA);
     o->sprite_set = K14_SPRITE_SET;

@@ -230,6 +230,9 @@ static void thrower_spiral(unsigned slot, Object *o)
     if (object_x_screen(o) != 0 || object_px_x_in_screen(o) >= THROWER_LEFT_EDGE)
         return;
     o->frame = 0;
+    /* B: the original wrote the Y's low byte alone. The Y screen byte is the thrower's run-time one: its flight (sine table, angle opening
+       $03 a frame to $8E) keeps Y on screen 0 for its first 198 frames and the stop comes sooner when the scroll is still, but how soon
+       follows the player's X scroll, which the code does not bound; so the screen and the fraction are kept as the original kept them. */
     object_set_px_y_in_screen(o, THROWER_Y);
     t->wait = THROWER_SECOND_WAIT;
     o->state++;
@@ -528,8 +531,11 @@ static void carrier_load(unsigned slot, Object *o)
     {
         uint16_t x = stage12_carrier_x(o->start_arg);
 
-        if (c->mirrored != 0)           /* only the pixel's low byte is negated; its screen byte stays */
-            x = (uint16_t)((x & 0xFF00u) | (uint8_t)(0u - (uint8_t)x));
+        /* The original negated the X's low byte alone (the screen byte stayed). The only creator is w1_start_small (stage12_walker.c): start
+           arguments 0 to 2, whose places are X $00B0, $00D0, $00F0 (screen 0, low byte not 0), so the negated low byte is the whole
+           $0100 less the X: $50, $30, $10. */
+        if (c->mirrored != 0)
+            x = (uint16_t)(0x0100u - x);
         object_set_px_x(o, x);
     }
     object_set_px_y(o, stage12_carrier_y(o->start_arg));

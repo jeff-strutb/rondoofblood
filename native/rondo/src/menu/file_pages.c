@@ -275,7 +275,7 @@ WaitRun file_slide_left(void)
     g.scroll_x[0] = (before + (uint16_t)g.step_x[0]) & OBJ_POS_MASK;       /* the step is added unsigned, 24 bits */
     g.menu_scroll_kept = scroll_px(before);
     if (scroll_screen(g.scroll_x[0]) == scroll_target)
-        g.scroll_x[0] &= 0xFF0000u;                     /* the pixel's low byte and the fraction zeroed */
+        g.scroll_x[0] = (uint32_t)scroll_screen(g.scroll_x[0]) << 16;      /* the pixel in the screen and the fraction zeroed: the screen alone */
     menu_objects_shift_by_scroll();
     if (scroll_screen(g.scroll_x[0]) != scroll_target)
         return WAIT_DONE;
@@ -312,7 +312,7 @@ WaitRun file_slide_back(void)
     scroll_step_ramp((scroll_px_in_screen(travel) & 0x80) != 0);
     travel = (travel + (uint16_t)g.step_x[0]) & OBJ_POS_MASK;          /* the step is added unsigned, 24 bits */
     if (scroll_screen(travel) != 0)
-        travel &= 0xFF0000u;                            /* cleared to a whole panel */
+        travel = (uint32_t)scroll_screen(travel) << 16;      /* cleared to a whole panel: the screen alone */
     g.menu_scroll_kept = scroll_px(g.scroll_x[0]);
     g.scroll_x[0] = (((uint32_t)scroll_target << 16) - travel) & OBJ_POS_MASK;
     menu_objects_shift_by_scroll();

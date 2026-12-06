@@ -75,7 +75,7 @@ void stage6s_debris_spurt(unsigned slot, uint8_t count)
     object_start_at_place(KIND_THROWN, slot, (unsigned)to);
     p = &g.objects[to];
     /* the screen of its Y and its fraction are the slot it starts at's (copied by start_at_place): only the pixel's low byte is set */
-    object_set_px_y(p, (uint16_t)((object_px_y(p) & 0xFF00u) | 0xBEu));
+    object_set_px_y_in_screen(p, 0xBEu);
     THROWN_NUMBER(p) = 1;
     THROWN_ROW(p) = (uint8_t)((next_random(&g.random) & 0x07u) + g.objects[slot].facing_left);
 }
@@ -172,7 +172,7 @@ static void wall_pieces(unsigned slot)
     Object *o = &g.objects[slot];
 
     /* its Y pixel's low byte moves by the hitbox offset alone (no carry into the screen); the screen is the stream's: live */
-    object_set_px_y(o, (uint16_t)((object_px_y(o) & 0xFF00u) | (uint8_t)(object_px_y_in_screen(o) + o->hitbox_dy)));
+    object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(o) + o->hitbox_dy));
     for (unsigned left = 8; left != 0; left--) {
         int to = object_find_free(0x30u, 0x40u);
         Object *p;
@@ -186,7 +186,7 @@ static void wall_pieces(unsigned slot)
         THROWN_NUMBER(p) = 1;
         THROWN_ROW(p) = (uint8_t)(left - 1u);
     }
-    object_set_px_y(o, (uint16_t)((object_px_y(o) & 0xFF00u) | (uint8_t)(object_px_y_in_screen(o) - o->hitbox_dy)));
+    object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(o) - o->hitbox_dy));
 }
 
 /*
@@ -358,7 +358,7 @@ void stage6s_kind_23(unsigned slot)
         }
         if ((gate->wait & 0x07u) != 0)
             break;
-        object_set_px_y(o, (uint16_t)((object_px_y(o) & 0xFF00u) | (uint8_t)(object_px_y_in_screen(o) + 1u)));      /* the low byte alone: live screen */
+        object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(o) + 1u));      /* the low byte alone: live screen */
         gate->place = (uint8_t)((gate->wait >> 3) + 0xC8u);
         burn_floor(gate);
         break;
@@ -430,10 +430,12 @@ void stage6s_kind_25(unsigned slot)
     }
     (void)object_play_list(slot, stage6s_list(S6_LIST_FLAME));
     object_copy_place(BOSS, slot);
-    /* LIVE (unproven): the flame is started in slot $51 without emptying it (StartObjectAtPlace), so the fractions are the slot's
-       earlier occupant's; the original writes the whole parts alone, and so does this */
-    o->vx = (int16_t)((o->vx & 0x00FF) | (stage6s_flame_vx(o->facing_left) & 0xFF00));
-    o->vy = (int16_t)((o->vy & 0x00FF) | 0x0800);
+    /* the original writes the whole parts alone. Slot $51 holds in this overlay only this flame, kind $2D after the boss's death (the slot
+       emptied first) and the released marker $9B (an emptied slot, Y speed $FF00, no X speed): the stream puts nothing there, the
+       free-slot searches stop below it but the release's ($50 to $53), and the flame's record (hit status 0) never turns it into
+       debris. No occupant ever has a speed fraction, so the fractions are 0 and the speeds are written whole. */
+    o->vx = stage6s_flame_vx(o->facing_left);      /* a whole-pixel speed (table values have no fraction) */
+    o->vy = 0x0800;
     object_apply_velocity(slot);
     o->hitbox_half_w = stage6s_flame_half_w((uint8_t)(o->frame - 1u));
     o->hitbox_half_h = stage6s_flame_half_h((uint8_t)(o->frame - 1u));

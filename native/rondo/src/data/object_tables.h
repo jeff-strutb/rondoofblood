@@ -74,7 +74,7 @@ uint8_t hit_invulnerable_frames(ObjectOverlay overlay, uint8_t hit);
 uint8_t hit_hurt_frames(ObjectOverlay overlay, uint8_t hit);
 /* ObjectHit's sound command by the death-sound bits (hit_status bits 3 and 4). */
 uint8_t hit_sound_command(ObjectOverlay overlay, uint8_t bits);
-/* ScoreForKind: the score, two bytes of BCD (low first), for an object of `kind` (from $20). */
+/* ScoreForKind: the points (a number) for an object of `kind` (from $20), by the overlay's table; the kinds past it never score. */
 uint16_t kind_score(ObjectOverlay overlay, uint8_t kind);
 
 /* PlayHitSound's command by the object's hit-sound bits less one (hit_reaction bits 5 to 7). */
@@ -119,8 +119,7 @@ typedef struct StageSpawnRow {
 StageSpawnRow stage_spawn_row(unsigned row);
 
 /* ---- stage 1's sequence object (kind $20): StepVerticalScrollTable's steps by index 1 to 9 (025B:0F0) ---- */
-uint8_t sequence_scroll_step_low(unsigned index);
-uint8_t sequence_scroll_step_high(unsigned index);
+int16_t sequence_scroll_step(unsigned index);
 
 /* ---- the stage overlays' small tables the hand-over's routines read (050D, 0720) ---- */
 uint8_t stage_step_table_byte(uint8_t index);   /* the table the stage's two counters step through */
@@ -221,12 +220,17 @@ typedef enum StreamCall {
     STREAM_CALL_PLAYER_HITBOX_ON,       /* stage 7's 0BF8:29F: LDA #$01, STA $3250 (slot 0's hit test on) */
     STREAM_CALL_MARIA_NUDGE_41          /* stage $0E's 1618:438: with Maria ($209F), slot $41's X low byte 8 on, no carry */
 } StreamCall;
-/* One 10-byte stream record: its position along the level, the handler (0 to 6) and its two arguments, the slot ($10 added), the
-   kind, the start argument, the flags and the event it belongs to. */
+/* One 10-byte stream record: its position along the level, the handler (0 to 6), what its two argument bytes are for that handler,
+   the slot ($10 added), the kind, the start argument, the flags and the event it belongs to. */
 typedef struct StreamRecord {
     uint16_t position;
-    uint8_t handler, arg_a, arg_b, slot, kind, start_arg, flags, event;
-    StreamCall call;                    /* handler 6: the code it calls (its arguments, arg_b and arg_a, are the original's address) */
+    uint8_t handler;
+    uint16_t across;                    /* handlers 0 and 5: the object's place across the level's axis */
+    uint8_t number;                     /* handlers 1 to 3: the script or list started; 4: the object slot emptied */
+    uint8_t target;                     /* handler 1: the script slot; 2 and 3: the list channel */
+    uint16_t address;                   /* handler 6: the original's address of the code it calls (named by `call`) */
+    uint8_t slot, kind, start_arg, flags, event;
+    StreamCall call;                    /* handler 6: the code it calls */
 } StreamRecord;
 /* The stage overlay's record for a stage section (SetUpObjectsBody): its stream's records, the axis the level runs along (1
    vertical, 2 horizontal with a fixed height) and whether the events' flags are cleared. The records are those of the stream up to

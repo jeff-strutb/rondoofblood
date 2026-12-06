@@ -945,8 +945,10 @@ void player_kind17_frame(unsigned slot)
  */
 static void kind18_pair(unsigned slot)
 {
-    player_place_x_to(&g.objects[slot + 1], object_px_x_in_screen(&g.objects[slot]));
-    player_place_y_to(&g.objects[slot + 1], object_px_y_in_screen(&g.objects[slot]));
+    /* the pair's slot is never given a kind or emptied here (the reaction writes the first slot's kind alone, as the original), so it
+       may still hold an item in flight: its screen numbers and fractions stay, the low bytes are copied */
+    object_set_px_x_in_screen(&g.objects[slot + 1], object_px_x_in_screen(&g.objects[slot]));
+    object_set_px_y_in_screen(&g.objects[slot + 1], object_px_y_in_screen(&g.objects[slot]));
 }
 
 /*

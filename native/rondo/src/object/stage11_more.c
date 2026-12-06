@@ -64,6 +64,7 @@ static void rise_to_line(unsigned slot, Object *o)
         o->vy = (int16_t)(o->vy - CARRIER_RISE_PULL);
         return;
     }
+    /* B: the carrier rose under its speed: its Y screen and fraction are run-time state; it is put on its line within the screen. */
     object_set_px_y_in_screen(o, c->line);
     o->vy = 0;
 }
@@ -128,6 +129,7 @@ static void carrier_platform(unsigned slot, Object *o)
             if (c->carried == 0) {
                 o->loop_flags = (uint8_t)(o->loop_flags | LOOP_STAYS);
                 o->vy = CARRIER_SINK_VY;
+                /* B: its Y screen and fraction are run-time state; it sinks 1 within the screen. */
                 object_add_px_y_in_screen(o, 1);
                 c->carried++;
                 c->settle = CARRIER_SETTLE;
@@ -803,7 +805,7 @@ static void wait_on_leader(unsigned slot, Object *o)
     if (--s->lag != 0)
         return;
     o->frame = stage11_segment_frame(s->number);
-    s->angle = (uint16_t)(SEGMENT_ANGLE_START | (s->angle & 0xFFu));
+    s->angle = SEGMENT_ANGLE_START;     /* its fraction is 0: the head cleared the slot (object_clear) and nothing writes the angle before this */
     o->state++;
 }
 

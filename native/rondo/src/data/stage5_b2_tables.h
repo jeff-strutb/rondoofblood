@@ -11,7 +11,7 @@
 #include "data/frame_list.h"
 
 uint16_t stage5_b2_pull(unsigned side);                 /* $C0BC (ChaseAndRise093D): the X speed it gains by side, a word */
-uint8_t stage5_b2_slash_speed(uint8_t number);          /* $C50A (SlashAlongList093D): the X speed high byte by byte E */
+int8_t stage5_b2_slash_speed(uint8_t number);           /* $C50A (SlashAlongList093D): the X speed's whole part by byte E */
 FrameList stage5_b2_slash_list(void);                    /* $C50C (SlashAlongList093D) */
 FrameList stage5_b2_land_list(void);                     /* $C5BA (LandThenWait093DC595) */
 uint16_t stage5_b2_hop_speed(unsigned side);            /* $C602 (HopAtPlayer093D): the X speed by side, a word */

@@ -152,7 +152,9 @@ static void w1_hit_stop(Object *o)
 static void w1_load(unsigned slot, Object *o)
 {
     (void)object_load_record(slot);
-    object_set_px_y_in_screen(o, W1_FLOOR_Y);
+    /* kind $31 is started only by the rush (kind $27) at its place, Y $58 on screen 0 with no fraction (the arena's place from the
+       stream; neither moves before, and camera mode 0 never scrolls Y): the low-byte write is the whole Y */
+    o->y = (uint32_t)W1_FLOOR_Y << 8;
     object_clear(COMPANION_SLOT);
     object_start_at_place(W1_ARM_KIND_FIRST, slot, COMPANION_SLOT);
     object_clear(W1_ARM_SLOT_SECOND);
@@ -574,7 +576,10 @@ static bool w2_fall_to_floor(unsigned slot)
     object_apply_gravity(slot);
     if (object_px_y_in_screen(o) < W2_FLOOR_Y)
         return false;
-    object_set_px_y_in_screen(o, W2_FLOOR_Y);
+    /* kind $37 starts at the rush's place, Y $58 on screen 0 (no Y scroll in camera mode 0), falls to $93 and leaps only from there
+       ($FB20 up with $20 a frame back: at most $62 pixels up, to $31): its Y screen is 0 here, so the low-byte write is the whole
+       pixel; the fraction stays */
+    object_set_px_y(o, W2_FLOOR_Y);
     return true;
 }
 
@@ -808,6 +813,8 @@ static void w2_drip(unsigned slot, Object *o)
     if (to < 0)
         return;
     object_start_at_place(W2_DRIP_KIND, slot, (unsigned)to);
+    /* B: the X's low byte alone, as the original. The piece took this walker's place, whose X screen byte moves with the X scroll (loop flags
+       bit 0 clear, scroll free between 0 and 380), so the screen byte and fraction stay the walker's */
     object_set_px_x_in_screen(&g.objects[to], stage12_walker2_drip_place(w->drip_at & W2_DRIP_PLACES_MASK));
     w->drip_at++;
 }

@@ -22,10 +22,10 @@
 /* One axis of the scroll: the object's 16-bit pixel takes off the scroll speed's sign-extended word; the fraction stays. */
 static void scroll_axis(uint32_t *position, uint8_t speed)
 {
-    uint16_t step = (speed & 0x80) ? (uint16_t)(0xFF00u | speed) : speed;
+    int16_t step = (int8_t)speed;               /* sign-extended */
     uint16_t pixel = (uint16_t)((uint16_t)(*position >> 8) - step);
 
-    *position = (uint32_t)pixel << 8 | (*position & 0xFFu);
+    *position = (uint32_t)pixel * 256u + *position % 256u;      /* the pixel replaced, the fraction kept */
 }
 
 /* The far-off-screen test of one axis: the pixel is outside the first 256 and its low byte is on the far side of the half. */

@@ -95,7 +95,9 @@ static void kind16_start(unsigned slot)
     o->hitbox_half_w = KIND16_HALF;
     o->hitbox_on = 1;
     HIT_KIND(o) = KIND16_HIT_KIND;
-    player_place_y_to(o, KIND16_PLACE_Y);
+    /* kind $10 is a crash kind: crash_start emptied slot 5 before giving it, and state 0 does not move it (slots under $10 are not
+       scrolled): its place is 0, so the low-byte write is the whole Y */
+    o->y = (uint32_t)KIND16_PLACE_Y << 8;
     object_set_px_x(o, KIND16_PLACE_X);
     o->sprite_set = SPRITE_SET_MARIA_OBJECTS;
     o->frame = KIND16_FRAME;
@@ -285,12 +287,21 @@ static void kind15_start(unsigned slot)
     o->hitbox_on = 1;
     HIT_KIND(o) = KIND15_HIT_KIND;
     index = 2u * (unsigned)(uint8_t)(slot - SLOT_FIRST);
-    if (o->facing_left != 0) {
-        player_place_x_to(o, maria_kinds_table8(MKT_KIND15_START_PLACES_LEFT, index));
-        player_place_y_to(o, maria_kinds_table8(MKT_KIND15_START_PLACES_LEFT, index + 1));
-    } else {
-        player_place_x_to(o, maria_kinds_table8(MKT_KIND15_START_PLACES, index));
-        player_place_y_to(o, maria_kinds_table8(MKT_KIND15_START_PLACES, index + 1));
+    {
+        MariaKindsTable places = o->facing_left != 0 ? MKT_KIND15_START_PLACES_LEFT : MKT_KIND15_START_PLACES;
+        uint8_t x = maria_kinds_table8(places, index);
+        uint8_t y = maria_kinds_table8(places, index + 1);
+
+        if (slot == SLOT_FIRST) {
+            /* slot 5 is the crash's (crash_start emptied it) and has not moved: its place is 0, so these are the whole place */
+            o->x = (uint32_t)x << 8;
+            o->y = (uint32_t)y << 8;
+        } else {
+            /* live: the followers (slots 6 to 8) were given the kind alone, as the original did; a slot may still hold one of her items
+               in flight, whose place stays */
+            object_set_px_x_in_screen(o, x);
+            object_set_px_y_in_screen(o, y);
+        }
     }
     index = slot - SLOT_FIRST;
     o->vx = (int16_t)maria_kinds_table16(MKT_KIND15_START_SPEEDS_X, index);

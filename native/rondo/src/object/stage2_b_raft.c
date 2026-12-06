@@ -100,9 +100,9 @@ static void swing_and_drift(unsigned slot)
     if (angle <= 0xFFFFu)
         return;
     raft_set_swing_angle(o, 0);
-    o->x &= ~0xFFu;                     /* the fraction is dropped */
+    o->x = (uint32_t)object_px_x(o) << 8;       /* the fraction is dropped */
     map_x = (uint8_t)(scroll_px_in_screen(g.scroll_x[0]) + object_px_x_in_screen(o));
-    o->vx = (int16_t)((uint16_t)(uint8_t)(0u - (uint8_t)(map_x - RAFT_KEPT_X(o))) << 8);  /* the low byte of the difference: only the kept pixel's low byte is read */
+    o->vx = (int16_t)(uint16_t)((0u - (unsigned)(map_x - RAFT_KEPT_X(o))) << 8);  /* the negated difference's low 8 bits as the whole speed: only the kept pixel's low part is read */
 }
 
 /*

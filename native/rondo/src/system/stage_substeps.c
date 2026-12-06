@@ -153,7 +153,7 @@ static WaitRun walk_out_scroll(uint8_t *at_step)
     if (object_px_x_in_screen(&g.objects[0]) != hud_walk_stop_x(route()))
         return WAIT_DONE;
     stage_scroll_speeds_off();
-    g.step_x[0] = step_with_whole(g.step_x[0], 0);
+    g.step_x[0] = 0;        /* step 0 was written whole at this frame's start (fraction 0); neither the camera nor the objects write it */
     g.exit_step++;
     return WAIT_DONE;
 }

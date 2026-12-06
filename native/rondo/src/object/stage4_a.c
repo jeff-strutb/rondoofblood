@@ -57,7 +57,7 @@ OBJECT_OWN_FITS(Lantern);
 typedef OBJECT_OWN_VIEW {
     uint16_t phase;                     /* its angle, 8.8 */
     int16_t speed;                      /* its swing's speed, 8.8 */
-    uint8_t side_before;                /* the swing speed's high byte of the frame before: its sign */
+    uint8_t side_before;                /* 1 when the swing speed of the frame before was negative (its sign; the original kept the speed's high byte and read only that) */
     uint8_t easing;                     /* what is taken off the speed's turn each frame (0 none; from $0A after a hit) */
     uint8_t passed_bottom;              /* 1 while the angle is on the far side of the bottom ($40) */
 } SwingingBall;
@@ -72,6 +72,12 @@ static inline void object_set_swing_speed(Object *o, int16_t speed) { OBJECT_OWN
 
 /* The swing's angle (the whole part of the phase), and setting it with the fraction kept. */
 static inline uint8_t swing_angle(const Object *o) { return (uint8_t)(object_swing_phase(o) >> 8); }
+/* Sets the whole part of the phase (the angle), keeping its fraction as the original did: the fraction is live (the phase takes the
+   swing speed's whole 16 bits added every frame). */
+static inline void set_swing_angle_whole(Object *o, uint8_t angle)
+{
+    object_set_swing_phase(o, (uint16_t)(angle * 256u + object_swing_phase(o) % 256u));
+}
 
 /* The history of the swinging ball's angles, newest first: the original kept it in the overlay's own memory, past its tables. */
 static uint8_t angle_history[HISTORY];
@@ -232,7 +238,7 @@ void stage4_kind_42(unsigned slot)
     if ((g.wave_counter & 0x03u) == o->start_arg)
         o->frame = 0;
     lantern = stage4_a_lantern(LANTERN_NUMBER(o));
-    if ((uint8_t)((uint16_t)o->vy >> 8) < lantern.y_limit) {
+    if ((uint16_t)o->vy < lantern.y_limit) {      /* the Y speed (read as unsigned, as the original's byte compare) under the limit */
         o->vy = (int16_t)(o->vy + lantern.y_step);
         o->vx = (int16_t)(o->vx - lantern.x_step);
     }
@@ -316,7 +322,7 @@ static void shift_angle_history(const Object *o)
 /* @routine 07DB:0ED DampSwingAtTurn07DB: when the swing speed changes sign, takes one from the easing, down to 1. */
 static void damp_swing_at_turn(Object *o)
 {
-    if ((((uint8_t)((uint16_t)object_swing_speed(o) >> 8) ^ SWING_SIDE_BEFORE(o)) & 0x80u) == 0 || SWING_EASING(o) == 0x01)
+    if ((object_swing_speed(o) < 0) == (SWING_SIDE_BEFORE(o) != 0) || SWING_EASING(o) == 0x01)
         return;
     SWING_EASING(o)--;
 }
@@ -351,11 +357,11 @@ static void clamp_swing_angle(Object *o)
     if (swing_angle(o) < 0xC0 && swing_angle(o) >= 0x40) {
         if (swing_angle(o) < 0x80)
             return;
-        object_set_swing_phase(o, (uint16_t)(0x8000u | (object_swing_phase(o) & 0x00FFu)));   /* the angle $80, the phase's fraction stays (live) */
+        set_swing_angle_whole(o, 0x80);     /* the angle $80, the phase's fraction stays (live) */
     } else {
         if ((swing_angle(o) & 0x80u) == 0)
             return;
-        object_set_swing_phase(o, (uint16_t)(object_swing_phase(o) & 0x00FFu));              /* the angle 0, the fraction stays (live) */
+        set_swing_angle_whole(o, 0);        /* the angle 0, the fraction stays (live) */
     }
     object_set_swing_speed(o, 0);
 }
@@ -386,7 +392,7 @@ void stage4_kind_47(unsigned slot)
         return;
     }
     object_copy_place(slot - 1u, slot);
-    o->vy = (int16_t)((o->vy & 0x00FF) | 0x0800);   /* the fraction stays: live (the angle's velocity of the frame before) */
+    object_set_vy_whole(o, 8);      /* the fraction stays: live (the angle's velocity of the frame before) */
     object_apply_velocity_y(slot);
     object_set_velocity_from_angle(o, swing_angle(o), 0x0800);
     object_apply_velocity(slot);
@@ -399,7 +405,7 @@ void stage4_kind_47(unsigned slot)
     shift_angle_history(o);
     damp_swing_at_turn(o);
     damp_swing_at_bottom(o);
-    SWING_SIDE_BEFORE(o) = (uint8_t)((uint16_t)object_swing_speed(o) >> 8);
+    SWING_SIDE_BEFORE(o) = object_swing_speed(o) < 0 ? 1u : 0u;
     object_set_swing_phase(o, (uint16_t)(object_swing_phase(o) + (uint16_t)object_swing_speed(o)));
     clamp_swing_angle(o);
     if (swing_angle(o) >= 0x40)

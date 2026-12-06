@@ -177,7 +177,9 @@ static void block_shed(unsigned slot)
     if (to < 0)
         return;
     object_start_at_place(BLOCK_SHED_KIND, slot, (unsigned)to);
-    object_set_px_y_in_screen(&g.objects[to], stage14_block_height(block_own(slot)->count >> 3));
+    /* the shedding blocks (states 2 and 5) have not moved: every column block starts at the stream's Y $A0 on screen 0 with no fraction
+       (section 0, camera mode $19: no Y scroll left at the frame's end), so the low-byte write is the whole Y */
+    g.objects[to].y = (uint32_t)stage14_block_height(block_own(slot)->count >> 3) << 8;
 }
 
 /*
@@ -279,8 +281,8 @@ static void block_sink(unsigned slot)
 
     if (own->started == 0) {
         if (own->count == 0) {
-            object_set_px_y_in_screen(o, SINK_Y_LOW);
-            object_add_px_x_in_screen(o, -1);
+            o->y = (uint32_t)SINK_Y_LOW << 8;   /* not moved yet: Y $A0 on screen 0 with no fraction (see block_shed) */
+            object_add_px_x_in_screen(o, -1);   /* live: its X screen follows the X scroll; at pixel 0 the original wraps in the screen */
             o->frame = 0x09;
             list_channel_start(SINK_LIST_CHANNEL, 2, (uint8_t)(((o->start_arg >> 2) & 0x03u) + SINK_LIST_BASE));
             sound_play(SINK_SOUND);
@@ -296,10 +298,12 @@ static void block_sink(unsigned slot)
     object_apply_velocity_y(slot);
     if ((own->count & SINK_FRAME_EVERY) == 0) {
         o->frame++;
+        /* from $9A00 with no Y speed, $02 more a frame: $AA40 at count $40 and $DE80 (after the 4) at count $80, so the steps never
+           wrap the pixel and are whole adds */
         if (o->frame == SINK_MID_FRAME)
-            object_add_px_y_in_screen(o, SINK_STEP_A);
+            o->y = (o->y + ((uint32_t)SINK_STEP_A << 8)) & OBJ_POS_MASK;
         else if (o->frame == SINK_LAST_FRAME)
-            object_add_px_y_in_screen(o, SINK_STEP_B);
+            o->y = (o->y + ((uint32_t)SINK_STEP_B << 8)) & OBJ_POS_MASK;
     }
     if (o->frame > SINK_LAST_FRAME) {
         object_clear(slot);
@@ -668,7 +672,10 @@ static void lift_push(unsigned slot)
     if (!object_contact_with_player(slot, LIFT_BLOCK_WIDTH, (uint8_t)(stage14_lift_reach(distance) + LIFT_BLOCK_HEIGHT_ADD)))
         return;
     g.player_push |= LIFT_PUSH_BITS;
-    g.push_x = (uint16_t)((g.push_x & 0x00FFu) | (uint16_t)stage14_lift_push_x(o->start_arg) << 8);
+    /* The push's whole part set, its fraction kept, as the original: g.push_x is 0 at the start of the frame (the player's camera clears it),
+       but a kind $24 lift or a kind $41/$42 ring or conveyor (all in section 6 with this lift) that touches the player earlier in the frame
+       writes the whole push first, and its fraction is what stays. */
+    g.push_x = (uint16_t)(stage14_lift_push_x(o->start_arg) * 256u + g.push_x % 256u);
     g.push_y = (uint16_t)o->vy;
 }
 

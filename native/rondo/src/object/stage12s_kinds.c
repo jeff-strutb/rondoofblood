@@ -111,7 +111,9 @@ void stage12s_kind_22(unsigned slot)
     o->vy = 0;
     x = (uint16_t)(0x020Cu - scroll_level_x(0));
     object_set_px_x(o, x);
-    object_set_px_y_in_screen(o, 0xA8);
+    /* as stage 12's (stage12_kind_22): the secret route's piece record $10 and stream are the same, so the low-byte write is the
+       whole Y */
+    o->y = (uint32_t)0xA8 << 8;
 }
 
 /* @routine 13FB:13D JumpByStateTable13FB13D: kind $24, the room's door. Its record and tile script 5; past the scroll's fourth

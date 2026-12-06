@@ -72,7 +72,6 @@ static void load(unsigned character, uint8_t fill)
     X(animation_sounds, PT_ANIMATION_SOUNDS, 256) \
     X(animation_hitbox_index, PT_ANIMATION_HITBOX_INDEX, 256) \
     X(animation_hitbox, PT_ANIMATION_HITBOX, 256) \
-    X(death_piece_y_speed, PT_DEATH_PIECE_Y_SPEED, 16) \
     X(death_piece_x_offset, PT_DEATH_PIECE_X_OFFSET, 16) \
     X(death_piece_y_offset, PT_DEATH_PIECE_Y_OFFSET, 16) \
     X(companion_place_y, PT_COMPANION_PLACE_Y, 4) \
@@ -107,6 +106,10 @@ static void load(unsigned character, uint8_t fill)
 
 /* The wall lift: the original's low-byte and high-byte tables (PT_WALL_LIFT, PT_WALL_LIFT_HIGH), held as one 16-bit value by column */
 static uint16_t word_wall_lifts(unsigned i) { return (uint16_t)(player_table8(PT_WALL_LIFT_HIGH, i) << 8 | player_table8(PT_WALL_LIFT, i)); }
+
+/* The death pieces' Y speeds: the original's byte table holds each speed's low byte, the high byte is always $FF (flung up): held as
+   the one negative 16-bit speed (RichterDeathPieceStart wrote $FF high and the table byte low) */
+static uint16_t word_death_piece_y_speed(unsigned i) { return (uint16_t)(0xFF00u | player_table8(PT_DEATH_PIECE_Y_SPEED, i)); }
 
 /* The lengths the header gives that are worked out from other tables (checked in emit): */
 #define ATTACK_KINDS 4u                 /* 0 (the whip) and the item attack table's values 0 to 3 */
@@ -281,6 +284,7 @@ static void emit(void)
     COST_TABLES(EMIT_BYTE)
     WORD_TABLES(EMIT_WORD)
     tg_u16_array("wall_lifts", 6, word_wall_lifts);
+    tg_u16_array("death_piece_y_speed", 16, word_death_piece_y_speed);
     tg_print("    .animations = {");
     for (unsigned a = 0; a < PLAYER_ANIMATIONS_MAX; a++) {
         if (started[a])
@@ -293,6 +297,7 @@ static void emit(void)
     COST_TABLES(CHECK_BYTE)
     WORD_TABLES(CHECK_BYTE)
     check_length("wall_lifts", 6);
+    check_length("death_piece_y_speed", 16);
 }
 
 TG_UNIT(tg_player, "player_data", "data/player_data.h", load, emit, false);

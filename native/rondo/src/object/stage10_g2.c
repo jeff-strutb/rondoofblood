@@ -43,7 +43,7 @@ static void move_with_scroll_y(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    o->y = (uint32_t)(uint16_t)(object_px_y(o) + (int16_t)(int8_t)g.speed_y[0]) << 8 | (o->y & 0xFFu);
+    object_set_px_y(o, (uint16_t)(object_px_y(o) + (int16_t)(int8_t)g.speed_y[0]));
 }
 
 /* ======================================== kind $2F: the walking shooter ======================================== */
@@ -530,6 +530,7 @@ void stage10_kind_31(unsigned slot)
         o->sprite_attr = DRIFT_ATTR;
         o->sprite_flip = DRIFT_FLIP;
         d->pick = (uint8_t)(slot & 0x03u);
+        /* B: the drifter was made by the stream or by kind $32 (screen 0, fraction 0 there); only the place within the screen is set. */
         object_set_px_y_in_screen(o, stage10_g2_drift_y((uint8_t)(slot - DRIFT_FIRST_SLOT)));
         return;
     }
@@ -542,7 +543,7 @@ void stage10_kind_31(unsigned slot)
         return;
     if ((object_px_x_in_screen(o) & 0x80u) != 0)
         return;
-    object_set_x_screen(o, DRIFT_WRAP_TO);
+    object_set_px_x(o, (uint16_t)(DRIFT_WRAP_TO << 8 | object_px_x_in_screen(o)));     /* screen $FF becomes screen 1, the place within it and the fraction kept */
 }
 
 /*
@@ -564,9 +565,10 @@ void stage10_kind_32(unsigned slot)
         object_clear(piece);
         p = &g.objects[piece];
         p->kind = DRIFT_KIND;
-        object_set_px_y_in_screen(p, DRIFT_START_Y);
+        object_set_px_y(p, DRIFT_START_Y);      /* the slot was just emptied: Y screen 0 and fraction 0 */
         object_set_px_x(p, stage10_g2_drift_place((unsigned)i));
         p->start_arg = arg;
+        /* B: the piece's X was just set whole from the table's place; the scroll's low nibble comes off its place within that place's screen (a wrap stays in the screen). */
         object_add_px_x_in_screen(p, -(int)scroll_low);
     }
     stage10_kind_31(slot);
@@ -659,6 +661,7 @@ void stage10_kind_33(unsigned slot)
         o->sprite_flip = WAVER_FLIP;
     pick = w->pick & 0x07u;
     w->list = stage10_g2_waver_list_number(pick);
+    /* B: the stream gave its Y screen (kept); only the place within it is set; its fraction is the stream's 0. */
     object_set_px_y_in_screen(o, WAVER_Y);
     object_set_px_x(o, (uint16_t)(object_px_x(o) + (uint16_t)stage10_g2_waver_offset(pick)));
     w->step = stage10_g2_waver_step(pick);
@@ -766,6 +769,7 @@ void stage10_kind_37(unsigned slot)
         o->sprite_flip = CROSS_FLIP;
         c->count = (uint8_t)((next_random(&g.random) & 0x03u) + CROSS_COUNT_BASE);
         o->substate = (uint8_t)(next_random(&g.random) & 0x03u);
+        /* B: the stream gave its Y screen (kept); only the place within it is set; its fraction is the stream's 0. */
         object_set_px_y_in_screen(o, (uint8_t)((next_random(&g.random) & 0x3Fu) + CROSS_Y_BASE));
         side = o->substate & 0x01u;
         o->facing_left = (uint8_t)side;
@@ -1034,7 +1038,7 @@ static void segment_fall(unsigned slot, Object *o, Stage10Segment *s)
     o->sprite_attr |= ATTR_FRONT;
     if (object_y_screen(o) != 0) {
         if (o->start_arg == 0)
-            g.scroll_x_max = (uint16_t)((g.scroll_x_max & 0x00FFu) | (SEG_FALL_SCREEN_STOP << 8));
+            g.scroll_x_max = (uint16_t)(SEG_FALL_SCREEN_STOP << 8);       /* the limit's low byte is 0: every entry load writes it whole, nothing in this stage writes it */
         object_clear(slot);
         return;
     }

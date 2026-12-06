@@ -32,9 +32,9 @@ void menu_event_clear(unsigned event);
 void menu_events_clear(void);
 
 /* ---- the slots (file_slots.c) ---- */
-/* @routine 00DE:216 SlotCompletionPercent: how complete slot `slot` (< MENU_SLOTS) is, as a decimal number of up to three
-   digits in BCD (two for each bit of its first byte, four for each bit of the OR of its stage bytes). */
-unsigned slot_completion_bcd(unsigned slot);
+/* @routine 00DE:216 SlotCompletionPercent: how complete slot `slot` (< MENU_SLOTS) is, a number 0 to 176
+   (two for each bit of its first byte, four for each bit of the OR of its stage bytes). */
+unsigned slot_completion(unsigned slot);
 /* @routine 00DE:7B1 SlotClearedFlags, 00DE:7A3 SlotLastClearedFlag: the highest of the 13 things the chosen slot (g.save_slot)
    has, 0 for none. */
 unsigned slot_last_cleared(void);

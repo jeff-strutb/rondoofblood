@@ -102,8 +102,8 @@ uint8_t stage6_thrown_kind(unsigned pick);                      /* $CF46 (ThrowK
 int16_t stage6_flight_speed_x(uint8_t pick, unsigned facing);   /* $D075 (SetFlightAndSpawnKind33_0A9F): four bytes, X then Y, by pick doubled and facing */
 int16_t stage6_flight_speed_y(uint8_t pick, unsigned facing);
 int16_t stage6_shot_speed(unsigned facing);                     /* $D143 (MoveAndSpawnKind33_0A9F): the whole X speed by facing */
-uint8_t stage6_carry_offset_x(uint8_t frame);                   /* $D2A0 (CarrySlotInWorkE0A9F): the X and Y offsets high bytes by frame from $9C, X then Y */
-uint8_t stage6_carry_offset_y(uint8_t frame);
+int8_t stage6_carry_offset_x(uint8_t frame);                    /* $D2A0 (CarrySlotInWorkE0A9F): the X and Y speeds' whole parts by frame from $9C, X then Y */
+int8_t stage6_carry_offset_y(uint8_t frame);
 uint8_t stage6_drop_kind(uint8_t item);                         /* $D328 (SpawnDropByField93_0A9F): the kind by the item in hand */
 int16_t stage6_walk_speed(uint8_t row, unsigned facing);        /* $D3AC (WalkUntilEdge0A9F): the X speed by row and facing */
 int16_t stage6_jump_speed_x(unsigned pick);                     /* $D3FA (JumpAtRandomThenLand0A9F): four jumps, X then Y */

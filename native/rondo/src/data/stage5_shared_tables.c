@@ -147,7 +147,7 @@ FrameList stage5_shared_walk_list(unsigned entry)
     return stage5_data.shared_walk_lists[inside(entry, 2u, "walk list")];
 }
 
-uint8_t stage5_shared_walk_speed(unsigned number)
+int8_t stage5_shared_walk_speed(unsigned number)
 {
     return stage5_data.shared_walk_speeds[number & 1u];
 }

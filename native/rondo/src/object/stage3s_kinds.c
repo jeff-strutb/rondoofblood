@@ -36,10 +36,10 @@ static void wrap_vertical(Object *o)
 {
     if (object_y_screen(o) == 0xFF) {
         if (object_px_y_in_screen(o) < 0x80)
-            o->y = (o->y & ~0xFF0000u) | 0x010000u;
+            object_set_px_y(o, (uint16_t)(0x0100u + object_px_y_in_screen(o)));     /* screen 1, the place within it and the fraction stay */
     } else if (object_y_screen(o) == 0x01) {
         if (object_px_y_in_screen(o) >= 0x81)
-            o->y = (o->y & ~0xFF0000u) | 0xFF0000u;
+            object_set_px_y(o, (uint16_t)(0xFF00u + object_px_y_in_screen(o)));     /* screen $FF, the place within it and the fraction stay */
     }
 }
 

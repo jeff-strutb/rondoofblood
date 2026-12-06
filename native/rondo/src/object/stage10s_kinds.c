@@ -45,16 +45,16 @@ void stage10s_kind_21(unsigned slot)
         break;
     default:                            /* @routine 10CD:358 */
         if (scroll_px_in_screen(g.scroll_y[0]) != 0) {
-            g.push_y = (uint16_t)((g.push_y & 0x00FFu) | 0xFF00u);
+            g.push_y = 0xFF00;          /* the push is 0 each frame (player_camera_frame clears it; nothing else in this stage writes it): low byte 0 */
             g.player_push = 0x09;
             break;
         }
-        g.scroll_y[0] &= ~0xFFu;        /* its fraction */
+        g.scroll_y[0] = (g.scroll_y[0] >> 8) << 8;      /* its fraction 0 */
         player_own()->pad_force_frames = 1;
         g.camera_mode = 0x0C;
         g.raster_effect = 0x1C;
         g.scroll_x_min_screen = 1;
-        g.scroll_x_max = (uint16_t)((g.scroll_x_max & 0x00FFu) | 0x0600u);
+        g.scroll_x_max = 0x0600;        /* the limit's low byte is 0: every entry load writes it whole (x_max_high << 8), nothing in this stage writes it */
         g.level_axis = 0;
         g.level_stream = 0xB229;
         g.stage_flags |= 0x10u;
@@ -124,12 +124,10 @@ void stage10s_kind_24(unsigned slot)
         (void)object_load_record(slot);
         pick = r->pick & 7u;
         r->list = stage10s_riser_list_number(pick);
-        object_set_px_y_in_screen(o, 0xDC);
-        o->y = (o->y & ~0xFF0000u);     /* its screen 0 */
-        object_set_px_x_in_screen(o, object_px_x_in_screen(&g.objects[PLAYER_SLOT]));
+        object_set_px_y(o, 0xDC);       /* Y screen 0, pixel $DC; the fraction is the stream's 0 */
+        object_set_px_x_in_screen(o, object_px_x_in_screen(&g.objects[PLAYER_SLOT]));      /* B: its X screen is the stream's */
         x = (uint16_t)((object_px_x(o)) + (uint16_t)stage10s_riser_dx(pick));
-        object_set_x_screen(o, (uint8_t)(x >> 8));
-        object_set_px_x_in_screen(o, (uint8_t)x);
+        object_set_px_x(o, x);
         r->turn = stage10s_riser_turn(pick);
         riser_step_list(slot);
         o->sprite_set = 6;
@@ -271,9 +269,10 @@ void stage10s_kind_28(unsigned slot)
         (void)object_load_record(slot);
         if (o->start_arg != 0) {
             /* The chip with a start argument is started (@routine 10CC:550) in the first slot of $13 to $1F whose kind is 0, with no clear,
-               so its speeds' fractions are not proven 0: only the high bytes are set, the low bytes kept. */
-            o->vx = (int16_t)((uint16_t)(o->vx & 0x00FF) | (uint16_t)stage10s_chip_step_x(o->facing_left));
-            o->vy = (int16_t)((uint16_t)(o->vy & 0x00FF) | 0xF400u);
+               so its speeds' fractions are run-time state (B): only the whole parts are set, the fractions kept
+               (the table's step is a whole speed, low byte 0). */
+            object_set_vx_whole(o, (int8_t)(stage10s_chip_step_x(o->facing_left) >> 8));
+            object_set_vy_whole(o, (int8_t)0xF4);
             object_apply_velocity(slot);
             direction = (boss->facing_left ^ 1u) & 1u;
         } else {

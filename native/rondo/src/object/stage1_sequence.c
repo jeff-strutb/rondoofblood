@@ -80,12 +80,10 @@ static void step_vertical_scroll_table(Object *o)
         return;
     }
     {
-        uint8_t low = sequence_scroll_step_low(index);
-        uint8_t high = sequence_scroll_step_high(index);
+        int16_t step = sequence_scroll_step(index);
 
-        SEQUENCE_FALL(o) = low;
-        g.scroll_y[SCROLL_B] = scroll_with_px(g.scroll_y[SCROLL_B],
-                                              (uint16_t)(scroll_px(g.scroll_y[SCROLL_B]) - (low | high << 8)));
+        SEQUENCE_FALL(o) = (uint8_t)step;   /* the original's fall takes the word's low byte: $FF, 0 or 1 for the steps -1, 0, 1 */
+        g.scroll_y[SCROLL_B] = scroll_with_px(g.scroll_y[SCROLL_B], (uint16_t)(scroll_px(g.scroll_y[SCROLL_B]) - (uint16_t)step));
     }
     SEQUENCE_STEP(o)++;
     if (index == 9)
@@ -276,13 +274,14 @@ static void state_8(unsigned slot)
     Object *player = &g.objects[0];
 
     step_vertical_scroll_table(o);
-    if ((player->state | player->substate) != 0 || (player->vy & 0xFF00) != 0 || g.column_hit[0] == 0)
+    if ((player->state | player->substate) != 0 || step_whole(player->vy) != 0 || g.column_hit[0] == 0)
         return;
     if (SEQUENCE_ARRIVED(o) == 0) {
         Object *target = &g.objects[o->start_arg];
 
         target->vx = (int16_t)(target->vx + 0x0010);
-        g.step_x[SCROLL_B] = (int16_t)((uint16_t)(g.step_x[SCROLL_B] & 0x00FF) - ((uint16_t)target->vx & 0xFF00u));   /* the fraction kept, the whole part the target's less */
+        /* the step's whole part becomes the target's whole speed negated (0 less it, wrapping in 8 bits as the original's byte), its fraction kept */
+        g.step_x[SCROLL_B] = step_with_whole(g.step_x[SCROLL_B], (int8_t)(0 - step_whole(target->vx)));
         PLAYER_PAD_FRAMES(player) = 0x10;
         g.start_pose = 2;
         PLAYER_PAD(player) = 0;

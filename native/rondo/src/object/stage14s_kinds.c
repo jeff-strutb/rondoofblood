@@ -85,7 +85,9 @@ static void slide_throw(unsigned slot)
         to = 0x40;
     object_start_at_place(KIND_THROWN, slot, (unsigned)to);
     t = &g.objects[to];
-    object_set_px_y_in_screen(t, 0xC2);
+    /* only kind $27 throws, in its state 1, where it stays at the Y its state 0 set whole ($F6 on screen 0): the item took that place,
+       so the low-byte write is the whole pixel; the fraction (the boss's, which it started from) stays */
+    object_set_px_y(t, 0xC2);
     THROWN_NUMBER(t) = 1;
     THROWN_ROW(t) = (uint8_t)(next_random(&g.random) & 0x07u);
     object_set_vx_whole(t, (uint8_t)((next_random(&g.random) & 0x1Fu) - 8u));
@@ -349,6 +351,8 @@ void stage14s_kind_26(unsigned slot)
         object_apply_velocity(slot);
         if (object_px_y_in_screen(o) < 0xB8)
             break;
+        /* B: the Y's low byte alone, as the original: the shard took the head segment's place, which comes from the boss's pursuit flight,
+           whose Y screen the code does not bound; its screen byte and fraction stay */
         object_set_px_y_in_screen(o, 0xB8);
         (void)next_random(&g.random);
         w->wait = 0x20;
@@ -419,6 +423,7 @@ void stage14s_kind_2b(unsigned slot)
     object_apply_velocity_y(slot);
     if (object_px_y_in_screen(o) < 0xB8)
         return;
+    /* B: the last drop took the dead boss's place (the pursuit flight, Y screen not bounded): the screen byte and fraction stay */
     object_set_px_y_in_screen(o, 0xB8);
     for (uint8_t n = 0; n < 6; n++) {
         to = object_find_free(0x30, 0x40);
@@ -464,6 +469,7 @@ void stage14s_kind_2c(unsigned slot)
         object_apply_velocity(slot);
         if (object_px_y_in_screen(o) < 0xBC)
             break;
+        /* B: the piece started at the last drop's place (see kind $2B's drop): its Y screen byte and fraction are run-time and stay */
         object_set_px_y_in_screen(o, 0xBC);
         w->wait = 0x40;
         o->state++;

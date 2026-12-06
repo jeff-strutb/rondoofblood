@@ -466,7 +466,7 @@ void stage6_step_and_lunge(unsigned slot)
     object_sound_if_on_first_screen(SOUND_SHOUT, slot);
     /* LIVE: the fraction is the last write of this walker's X speed (a walk's phase speed, whole, with a fraction of $80 for phases 0 and
        3, or a slowing speed, whole) */
-    o->vx = (int16_t)((o->vx & 0x00FF) | (uint16_t)(uint8_t)stage6_lunge_speed(o->facing_left) << 8);
+    object_set_vx_whole(o, stage6_lunge_speed(o->facing_left));
     stage6_bounce_with_height_4(slot);
 }
 
@@ -615,15 +615,9 @@ bool stage6_player_x_in_range(unsigned slot)
     /* the scroll's X plus the player's X low byte, the high byte the scroll's screen plus the object's screen byte: one 16-bit sum (its low
        byte is the low bytes' sum, its high byte takes the carry, as the original's byte adds did) */
     uint16_t x = (uint16_t)(((g.x_hi_screen[0] + object_x_screen(o)) << 8) + scroll_px_in_screen(g.scroll_x[0]) + object_px_x_in_screen(&g.objects[PLAYER_SLOT]));
-    uint8_t low = (uint8_t)x;
-    uint8_t high = (uint8_t)(x >> 8);
-    uint8_t to_high = (uint8_t)(range.to >> 8), from_high = (uint8_t)(range.from >> 8);
-
-    if (high >= to_high)                        /* against the high end */
-        return high == to_high && low < (uint8_t)range.to;
-    if (high < from_high)                       /* against the low end */
-        return false;
-    return high != from_high || low >= (uint8_t)range.from;
+    /* the original compared the sum's high byte against the range's, then the low; for the one start argument kind $26 is ever given (0, the
+       stream's only record: range $0420 up to $0760) that is exactly from <= x < to (checked over all 65536 values of x) */
+    return x >= range.from && x < range.to;
 }
 
 /*

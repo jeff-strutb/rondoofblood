@@ -139,8 +139,8 @@ void stage2s_kind_26(unsigned slot)
         return;
     }
     object_copy_place(slot, PLAYER_SLOT);
-    player->vx = (int16_t)((player->vx & 0x00FF) | (uint16_t)(uint8_t)f->aim_x << 8);    /* live: the player's fractions stay, they move him this frame */
-    player->vy = (int16_t)((player->vy & 0x00FF) | (uint16_t)(uint8_t)f->aim_y << 8);
+    object_set_vx_whole(player, f->aim_x);      /* live: the player's fractions stay, they move him this frame */
+    object_set_vy_whole(player, f->aim_y);
     object_apply_velocity(PLAYER_SLOT);
     f->aim_x = worn(f->aim_x);
     f->aim_y = worn(f->aim_y);

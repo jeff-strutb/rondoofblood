@@ -94,9 +94,9 @@ static void death_frame(void)
     }
     player_object_scroll_and_move(PLAYER_SLOT);
     if (object_px_x_in_screen(him) < DEATH_X_MIN)
-        player_place_x_to(him, DEATH_X_MIN);
+        object_set_px_x_in_screen(him, DEATH_X_MIN);   /* his screen number and fraction are live: kept */
     else if (object_px_x_in_screen(him) >= DEATH_X_MAX)
-        player_place_x_to(him, DEATH_X_MAX);
+        object_set_px_x_in_screen(him, DEATH_X_MAX);
     player_object_fall(PLAYER_SLOT, 6);
     if (!player_animation_ended_after_tick())
         return;
@@ -124,7 +124,7 @@ static void piece_start(unsigned slot)
         return;
     player_object_at_player(slot, (int8_t)player_table8(PT_DEATH_PIECE_X_OFFSET, slot),
                             (int8_t)player_table8(PT_DEATH_PIECE_Y_OFFSET, slot));
-    o->vy = (int16_t)(0xFF00u | player_table8(PT_DEATH_PIECE_Y_SPEED, slot));     /* flung up: a negative speed */
+    o->vy = (int16_t)player_table16(PT_DEATH_PIECE_Y_SPEED, slot);     /* flung up: a negative speed, the whole value */
     player_object_set_vx(slot, player_table16(PT_DEATH_PIECE_X_SPEED, slot));
     player_object_mark_on(slot);
     player_object_start_animation(slot, PIECE_ANIMATION);

@@ -161,7 +161,10 @@ static bool landed(unsigned slot)
     sound_fade_music();
     sound_play(0x72);
     o->substate = 7;
-    object_set_px_y_in_screen(o, 0xB6);
+    /* it lands only from its float down (substates 5 and 6), which starts at Y $16 on screen 0 (set whole at $26, then $40 frames up
+       at $40 a frame) and sways (from the sine table, every fraction) within $1720 to $B644: its Y screen is 0 here, so the low-byte
+       write is the whole pixel; the fraction stays */
+    object_set_px_y(o, 0xB6);
     own(slot)->wait = 0x20;
     return true;
 }
@@ -192,7 +195,9 @@ static void enter(unsigned slot)
             object_apply_velocity_y(slot);
             break;
         }
-        object_set_px_x_in_screen(o, 0x7C);
+        /* substate 0 passes only with the scroll at 0, which is entry 1 (limits 0 to 0: it stays there); the stream put the boss at level
+           X $80 with no fraction: its X is $80 on screen 0 here, so the low-byte write is the whole X */
+        o->x = (uint32_t)0x7C << 8;
         object_set_px_y(o, 0x0026);     /* Y screen 0, low byte $26: the whole pixel, the fraction kept */
         o->frame = 0;
         b->wait = 0x30;
@@ -350,6 +355,8 @@ static void recoil(unsigned slot)
     o->vy = (int16_t)(o->vy + 0x20);
     if (o->vy < 0 || object_px_y_in_screen(o) < 0x94)
         return;
+    /* B: the Y's low byte alone, as the original. The recoil starts wherever the pursuit flight is (points Y $50 to $A0, turn radius about $24
+       pixels at $01C0) and rises up to $40, which the code does not hold on screen 0: the Y screen byte and fraction are the boss's own */
     object_set_px_y_in_screen(o, 0x94);
     o->hitbox_on = HIT_ON;
     o->facing_left ^= 1u;

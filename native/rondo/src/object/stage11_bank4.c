@@ -68,6 +68,7 @@ static void start_at_random_speed_and_height(unsigned slot, Object *o)
     start = stage11_leaper_start(OBJECT_OWN(Stage11Leaper, o)->angle);
     o->vx = start.vx;
     object_set_px_x(o, start.x);
+    /* B: the stream gave its Y screen (kept); only the place within it is set; its fraction is the stream's 0. */
     object_set_px_y_in_screen(o, stage11_leaper_y(next_random(&g.random)));
     o->facing_left = object_side_of_player(slot) & 0x01u;
 }

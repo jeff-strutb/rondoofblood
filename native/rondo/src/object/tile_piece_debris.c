@@ -66,16 +66,18 @@ static void debris_flight_step(unsigned slot)
     BREAKS_TAKEN(o)++;
     if (BREAKS_TAKEN(o) < tile_piece_record(RECORD_OFFSET(o), FIELD_RECORD_BREAKS)) {
         step = (uint8_t)((uint8_t)(BREAKS_TAKEN(o) - 1u) * 2u + RECORD_OFFSET(o));
-        object_set_vx_whole(o, tile_piece_record(step, FIELD_RECORD_SPEEDS));        /* the fractions stay */
-        object_set_vy_whole(o, tile_piece_record(step, FIELD_RECORD_SPEEDS + 1u));
+        /* the speeds' fractions are always 0: kinds $17/$97 of stages 6 to 8 start only from the stream (slot emptied), and only
+           these writes set their speeds */
+        o->vx = (int16_t)((int8_t)tile_piece_record(step, FIELD_RECORD_SPEEDS) * 256);
+        o->vy = (int16_t)((int8_t)tile_piece_record(step, FIELD_RECORD_SPEEDS + 1u) * 256);
         object_apply_velocity(slot);
         return;
     }
     g.pieces_broken |= bit_mask(o->start_arg);
     o->kind = tile_piece_record(RECORD_OFFSET(o), FIELD_RECORD_KIND);
     o->state = 0;
-    object_set_vx_whole(o, 0);
-    object_set_vy_whole(o, 0);
+    o->vx = 0;                                          /* fractions 0, as above */
+    o->vy = 0;
 }
 
 /*

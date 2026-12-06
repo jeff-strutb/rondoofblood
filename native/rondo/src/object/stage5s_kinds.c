@@ -249,12 +249,12 @@ static void swimmer_bob(unsigned slot)
     s->angle++;
     y = (uint8_t)((uint8_t)(scale_by_sine(s->angle, 0x03FF) >> 16) + s->base_y);
     /* only the pixel's low byte is set (the screen of its Y is the stream's place: live) */
-    object_set_px_y(o, (uint16_t)((object_px_y(o) & 0xFF00u) | y));
+    object_set_px_y_in_screen(o, y);
     if (y < 0xB0) {
         uint8_t map_x = (uint8_t)(object_px_x_in_screen(o) + scroll_px_in_screen(g.scroll_x[0]));
 
         if (map_x >= 0x80 && map_x < 0xA0)
-            object_set_px_y(o, (uint16_t)((object_px_y(o) & 0xFF00u) | (uint8_t)(object_px_y_in_screen(o) + (next_random(&g.random) & 0x03u) - 1u)));
+            object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(o) + (next_random(&g.random) & 0x03u) - 1u));
     }
     object_apply_velocity(slot);
 }

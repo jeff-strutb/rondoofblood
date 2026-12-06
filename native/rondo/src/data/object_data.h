@@ -35,7 +35,8 @@ typedef struct ObjectData {
     uint8_t hit_invulnerable_frames[256];           /* by the hit */
     uint8_t hit_hurt_frames[256];
     uint8_t hit_sound_commands[4];                  /* by the death-sound bits */
-    uint16_t kind_scores[OBJECT_SCORE_KINDS];       /* by the kind less $20, in seven bits */
+    unsigned kind_score_count;                      /* the overlay's table: the kinds $20 up that have a word (the table's own length) */
+    uint16_t kind_scores[OBJECT_SCORE_KINDS];       /* by the kind less $20, in seven bits: points, a number 0 to 9999; only the first kind_score_count are real */
     uint8_t hit_play_sound_commands[OBJECT_PLAY_SOUNDS];
     uint8_t drop_chance_limits[OBJECT_DROP_ROWS];
     uint8_t drop_item_kinds[OBJECT_DROP_ITEMS];
@@ -83,8 +84,7 @@ typedef struct ObjectStage1Data {
     FrameList kind22_lists[OBJECT_KIND22_LISTS];    /* by entry: only those the stream's start arguments reach (the argument, and two on) */
     FrameList kind23_lists[OBJECT_KIND23_LISTS];    /* by start argument: only those the stream gives */
     FrameList kind25_lists[2];                      /* by `slow` */
-    uint8_t scroll_step_lows[OBJECT_SCROLL_STEPS];
-    uint8_t scroll_step_highs[OBJECT_SCROLL_STEPS];
+    int16_t scroll_steps[OBJECT_SCROLL_STEPS];      /* stage 1's sequence: the second scroll's Y step (-1, 0 or 1) */
     FrameList boss_lists[OBJECT_BOSS_LISTS];        /* by BossList */
     uint8_t boss_random_scripts[4];
     uint8_t boss_marks[OBJECT_BOSS_MARKS];

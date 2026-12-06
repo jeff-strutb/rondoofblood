@@ -70,14 +70,14 @@ static FrameStep step(unsigned slot, Stage10sBossList list)
     return object_play_list(slot, stage10s_boss_list(list));
 }
 
-static void set_y(Object *o, uint8_t screen, uint8_t low)
+static void set_y(Object *o, uint16_t pixel)
 {
-    object_set_px_y(o, (uint16_t)((uint16_t)screen << 8 | low));      /* the whole pixel, the fraction kept */
+    object_set_px_y(o, pixel);      /* the whole pixel, the fraction kept */
 }
 
-static void set_x(Object *o, uint8_t screen, uint8_t low)
+static void set_x(Object *o, uint16_t pixel)
 {
-    object_set_px_x(o, (uint16_t)((uint16_t)screen << 8 | low));      /* the whole pixel, the fraction kept */
+    object_set_px_x(o, pixel);      /* the whole pixel, the fraction kept */
 }
 
 static uint8_t angle_to(unsigned slot, uint16_t x, uint16_t y)
@@ -204,8 +204,8 @@ static void rise(unsigned slot)
         sound_play(0xE7);
         o->scroll_band = 0x80;
         o->frame = 0x1D;
-        set_x(o, 0, 0);
-        set_y(o, 0xFF, 0xE0);
+        set_x(o, 0x0000);
+        set_y(o, 0xFFE0);
         object_set_vy_whole(o, 0x06);
         object_set_vx_whole(o, 0x04);
         o->substate++;
@@ -278,14 +278,16 @@ static void fly(unsigned slot)
     target = angle_to(slot, stage10s_boss_target_x(b->target), stage10s_boss_target_y(b->target));
     b->angle = (uint8_t)(turn_angle_toward(b->angle, target, 4) & 0xFCu);
     if ((uint8_t)(b->angle - target + 4u) < 8) {
-        if ((b->speed >> 8) >= 2 && (uint8_t)b->speed >= 0x40) {
+        /* the original tests the 8.8 speed's whole part and its fraction each (not one compare: from $0400, set below, it climbs to $0440
+           before this cuts it back to $0240) */
+        if (b->speed / 256u >= 2u && b->speed % 256u >= 0x40u) {
             b->speed = 0x0240;
             return;
         }
         b->speed = (uint16_t)(b->speed + 0x10u);
         return;
     }
-    if ((b->speed >> 8) == 0 && (uint8_t)b->speed < 0xE0)
+    if (b->speed < 0x00E0u)             /* whole part 0 and fraction under $E0: one compare */
         return;
     b->speed = (uint16_t)(b->speed - 0x10u);
 }
@@ -350,8 +352,8 @@ static void descend(unsigned slot)
             break;
         o->scroll_band = 0x81;
         g.raster_stage = 4;
-        set_x(o, 0, 0x70);
-        set_y(o, 0xFF, 0xC0);
+        set_x(o, 0x0070);
+        set_y(o, 0xFFC0);
         o->vx = 0x0030;
         o->vy = 0x0400;
         o->substate++;
@@ -424,8 +426,8 @@ static void descend(unsigned slot)
             break;
         o->scroll_band = 0x80;
         g.raster_stage = 0;
-        set_x(o, 0, stage10s_boss_landing_x((g.x_hi_screen[0] >> 2) & 1u));
-        set_y(o, 0xFF, 0xC0);
+        set_x(o, stage10s_boss_landing_x((g.x_hi_screen[0] >> 2) & 1u));
+        set_y(o, 0xFFC0);
         o->frame = 0x98;
         o->state = STATE_GROUND;
         g.raster_stage = 0;
@@ -757,7 +759,7 @@ void stage10s_kind_25(unsigned slot)
     switch (o->state) {
     case STATE_START:                   /* @routine 10CB:28D: its record below the screen (Y $FFC0); scripts $82 and $AF */
         (void)object_load_record(slot);
-        set_y(o, 0xFF, 0xC0);
+        set_y(o, 0xFFC0);
         script_slot_start(5, SCRIPT_KIND, 0x82);
         script_slot_start(8, SCRIPT_KIND, 0xAF);
         break;

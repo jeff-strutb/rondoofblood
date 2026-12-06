@@ -117,8 +117,10 @@ static void spin_on_circle(unsigned slot)
     object_apply_velocity(slot);
     BOSS_ANGLE(o) = (uint8_t)(BOSS_ANGLE(o) + 2);
     if (BOSS_ANGLE(o) == 0) {
-        o->x = (o->x & 0xFF0000u) | 0xD54Cu;    /* the pixel's low byte and the fraction; its high byte stays */
-        o->y = (o->y & 0xFF0000u) | 0x2F83u;
+        /* The original writes the pixel within the screen ($D5, $2F) and the fractions ($4C, $83); the screens are the piece's own
+           (copied from the boss's place by object_start_at_place, moved by the circle only within the screen), so they are kept. */
+        o->x = (uint32_t)object_x_screen(o) << 16 | 0xD54Cu;
+        o->y = (uint32_t)object_y_screen(o) << 16 | 0x2F83u;
     }
 }
 

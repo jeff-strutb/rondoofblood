@@ -396,14 +396,13 @@ void stage10_kind_28(unsigned slot)
     c->angle = (uint8_t)(turn_angle_toward(c->angle, target, TURN_STEP) & ANGLE_MASK);
     off = (uint8_t)(c->angle - target + ON_TARGET_BIAS);
     if (off >= ON_TARGET_RANGE) {
-        uint8_t high = (uint8_t)(c->speed >> 8), low = (uint8_t)c->speed;
-
-        if (high == 0 && low < SLOW_FLOOR_LOW)
+        if (c->speed < SLOW_FLOOR_LOW)  /* whole part 0 and fraction under the floor: one compare */
             return;
         c->speed = (uint16_t)(c->speed - SLOW_STEP);
         return;
     }
-    if ((uint8_t)(c->speed >> 8) >= SPEED_TOP_HIGH && (uint8_t)c->speed >= SPEED_TOP_LOW) {
+    /* the original tests the 8.8 speed's whole part and its fraction each */
+    if (c->speed / 256u >= SPEED_TOP_HIGH && c->speed % 256u >= SPEED_TOP_LOW) {
         c->speed = (uint16_t)(SPEED_TOP_HIGH << 8 | SPEED_TOP_LOW);
         return;
     }
@@ -1033,6 +1032,7 @@ void stage10_kind_2d(unsigned slot)
         return;
     o->state++;
     o->sprite_attr = FISH_LANDED_ATTR;
+    /* B: it landed under gravity: its Y screen and fraction are run-time state; it sinks within the screen. */
     object_add_px_y_in_screen(o, FISH_SINK);
 }
 

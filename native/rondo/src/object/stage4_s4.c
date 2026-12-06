@@ -264,7 +264,9 @@ static void rise_then_become(unsigned slot)
 
     if (stage4_break_become_kind(o->start_arg) == 0x88)
         (void)object_play_list(slot, stage4_s4_list(S4S4_LIST_RISE));
-    object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(o) - 1u));
+    /* the breakable is stage 4's one stream record of kind $BA (section 0, camera mode 3, whose scroll Y ends every frame at pixel 0, so
+       nothing scrolls it along Y): placed at Y $00C8, fraction 0, and only this rise moves it. The Y is a pixel of 0 to $FF, written whole. */
+    o->y = (uint32_t)(uint8_t)(object_px_y(o) - 1u) << 8;
     if (--BREAK_WAIT(o) != 0)
         return;
     (void)record_object_event(slot);
@@ -401,7 +403,9 @@ void stage4_kind_4b(unsigned slot)
             o->state++;
         return;
     }
-    object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(o) - 2u));      /* rises 2 a frame */
+    /* rises 2 a frame. Kind $CB is placed by one stream record (across $160) in stage 4's mode-0 sections whose camera Y stays at pixel
+       $100: Y $0060, fraction 0, never scrolled along Y; only this rise moves it. Its Y is a pixel of 0 to $FF, written whole. */
+    o->y = (uint32_t)(uint8_t)(object_px_y(o) - 2u) << 8;
     if ((object_px_y_in_screen(o) & 0x80u) == 0)
         return;
     object_clear(slot);

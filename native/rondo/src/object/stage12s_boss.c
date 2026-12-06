@@ -109,7 +109,10 @@ static bool fall_to_floor(unsigned slot)
     (void)object_probe_terrain(0x22, slot, LAND_HEIGHT, PROBE_LOOK_PLAIN);
     if (object_px_y_in_screen(o) < FLOOR_Y)
         return false;
-    object_set_px_y_in_screen(o, FLOOR_Y);
+    /* kind $3C is placed by the stream at Y $58 on screen 0 (camera mode 0: no Y scroll), falls to the floor at $A8 on screen 0 (its
+       entry, tested), and leaves it only by a leap ($F700, $80 a frame back: at most $51 up) or a hop ($FC00 with gravity: at most
+       $25 up); its death falls from there: its Y screen is 0 here, so the low-byte write is the whole pixel; the fraction stays */
+    object_set_px_y(o, FLOOR_Y);
     o->vy = 0;
     return true;
 }

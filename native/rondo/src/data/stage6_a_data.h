@@ -66,8 +66,8 @@ typedef struct Stage6AData {
     uint8_t thrown_kinds[STAGE6_A_THROW_PICKS];
     Stage6Launch flight_speeds[STAGE6_A_FLIGHT_SPEEDS]; /* by twice the pick plus the facing */
     int16_t shot_speeds[2];
-    uint8_t carry_offsets_x[128];                       /* by the frame less $9C, doubled in a byte */
-    uint8_t carry_offsets_y[128];
+    int8_t carry_offsets_x[128];                        /* the whole part of the X speed (pixels), by the frame less $9C, doubled in a byte */
+    int8_t carry_offsets_y[128];                        /* the whole part of the Y speed (pixels) */
     uint8_t drop_kinds[256];
     int16_t walk_speeds[STAGE6_A_WALK_SPEEDS];          /* by four times the row plus twice the facing, in a byte, halved */
     Stage6Launch jump_speeds[4];

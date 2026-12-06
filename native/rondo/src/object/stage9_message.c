@@ -54,6 +54,7 @@ void stage9_kind_4a(unsigned slot)
         o->state++;
         script_slot_start(MESSAGE_SCRIPT_SLOT, 1, MESSAGE_SCRIPT);
         banner_clear_area();
+        /* B: the stream gave the banner's screens (kept); only the places within them are set. */
         object_set_px_x_in_screen(o, MESSAGE_X);
         object_set_px_y_in_screen(o, MESSAGE_Y);
         m->text = stage9_message_text(o->start_arg);

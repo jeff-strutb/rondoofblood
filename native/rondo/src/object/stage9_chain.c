@@ -104,15 +104,17 @@ static bool sum_x_velocity(unsigned slot)
 
     c->offset_x = sum;
     middle = (uint8_t)(c->offset_x >> 8);
-    /* As the original (@routine 0EBC:6B7): only the middle byte (bits 8..15) is replaced by the limit; the byte above it and the fraction
-       stay, whatever they hold, so nothing here depends on the offset's range. */
+    /* The original (@routine 0EBC:6B7) replaces the offset's middle byte by the limit and keeps the byte above it and the fraction.
+       The offset starts 0 (the slot was emptied) and only ever moves by the speed (+-$0080: set_off, hop) and is clamped to
+       $EE..$18 whole pixels each frame, so it is always a small signed pixel count and its byte above is that count's sign:
+       the limit is written as the whole signed pixel (sign extended to the 24 bits) with the fraction kept. */
     if ((middle & 0x80u) == 0) {
         if (middle >= CHAIN_SWING_MOST)
-            c->offset_x = (c->offset_x & 0xFF00FFu) | (uint32_t)CHAIN_SWING_MOST << 8;
+            c->offset_x = (uint32_t)((int32_t)(int8_t)CHAIN_SWING_MOST * 256 + (uint8_t)c->offset_x);
         return middle >= CHAIN_SWING_MOST;
     }
     if (middle < CHAIN_SWING_LEAST)
-        c->offset_x = (c->offset_x & 0xFF00FFu) | (uint32_t)CHAIN_SWING_LEAST << 8;
+        c->offset_x = (uint32_t)((int32_t)(int8_t)CHAIN_SWING_LEAST * 256 + (uint8_t)c->offset_x);
     return middle >= CHAIN_SWING_LEAST;
 }
 

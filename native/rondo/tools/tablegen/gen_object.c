@@ -31,7 +31,40 @@ static uint8_t w_hit_damage(unsigned i) { return hit_damage(cur, 0, (uint8_t)i);
 static uint8_t w_invulnerable(unsigned i) { return hit_invulnerable_frames(cur, (uint8_t)i); }
 static uint8_t w_hurt(unsigned i) { return hit_hurt_frames(cur, (uint8_t)i); }
 static uint8_t w_hit_sound(unsigned i) { return hit_sound_command(cur, (uint8_t)i); }
-static uint16_t w_score(unsigned i) { return kind_score(cur, (uint8_t)(0x20u + i)); }
+/* ScoreForKind's table (object/hit.c score_for_kind; the overlays' @routine nnnn:2A3): a word of four packed decimal digits (low byte
+   first) by the kind less $20 in seven bits; the generated table holds the points as numbers.
+   The table's length is what the overlay lays out: its words end where the data after them begins. Past that the words are other bytes
+   (the next structure's, which begins $1107, $110B or $1118 and then $11AA, $05AA ..., or code). The length of each overlay is below,
+   the position of that start read from the overlay's bytes; score_domain_check holds the generator to it: every counted word packed
+   decimal, the word after not a score, and no object that can die of a hit has a kind whose word lies past the count. */
+static const uint8_t score_count[OBJECT_OVERLAYS] = {
+    [OVERLAY_SECTOR_0259] = 80, [OVERLAY_SECTOR_0519] = 80, [OVERLAY_SECTOR_07D9] = 48, [OVERLAY_SECTOR_0D59] = 64,
+    [OVERLAY_SECTOR_0BF9] = 48, [OVERLAY_SECTOR_0A99] = 48, [OVERLAY_SECTOR_0939] = 41, [OVERLAY_SECTOR_0EB9] = 80,
+    [OVERLAY_SECTOR_1019] = 80, [OVERLAY_SECTOR_1179] = 80, [OVERLAY_SECTOR_12D9] = 32, [OVERLAY_SECTOR_1619] = 80,
+    [OVERLAY_SECTOR_18D9] = 80, [OVERLAY_SECTOR_05C9] = 16, [OVERLAY_SECTOR_0729] = 16, [OVERLAY_SECTOR_0889] = 16,
+    [OVERLAY_SECTOR_09E9] = 32, [OVERLAY_SECTOR_0B49] = 32, [OVERLAY_SECTOR_0CA9] = 16, [OVERLAY_SECTOR_0E09] = 16,
+    [OVERLAY_SECTOR_0F69] = 80, [OVERLAY_SECTOR_10C9] = 80, [OVERLAY_SECTOR_13F9] = 96, [OVERLAY_SECTOR_16C9] = 80,
+};
+
+static bool packed_decimal(uint16_t word)
+{
+    for (unsigned d = 0; d < 4; d++)
+        if (((word >> (4 * d)) & 0x0Fu) > 9u)
+            return false;
+    return true;
+}
+
+static uint16_t w_score(unsigned i)
+{
+    uint16_t bcd = kind_score(cur, (uint8_t)(0x20u + i));
+    uint16_t points = 0;
+
+    if (!packed_decimal(bcd))
+        tg_fail("the score word %u of overlay %d is not packed decimal ($%04X)", i, (int)cur, bcd);
+    for (unsigned d = 0, place = 1; d < 4; d++, place *= 10u)
+        points = (uint16_t)(points + ((bcd >> (4 * d)) & 0x0Fu) * place);
+    return points;
+}
 static uint8_t w_play_sound(unsigned i) { return hit_play_sound_command(cur, (uint8_t)i); }
 static uint8_t w_drop_limit(unsigned i) { return drop_chance_limit(cur, (uint8_t)i); }
 static uint8_t w_drop_item(unsigned i) { return drop_item_kind(cur, (uint8_t)i); }
@@ -40,8 +73,8 @@ static uint8_t w_step_table(unsigned i) { return stage_step_table_byte((uint8_t)
 static uint8_t w_frame_by_kind(unsigned i) { return loaded_frame_by_kind(i); }
 static uint8_t w_kind21_frame(unsigned i) { uint8_t f, y; kind21_place((uint8_t)i, &f, &y); return f; }
 static uint8_t w_kind21_y(unsigned i) { uint8_t f, y; kind21_place((uint8_t)i, &f, &y); return y; }
-static uint8_t w_scroll_low(unsigned i) { return sequence_scroll_step_low(i); }
-static uint8_t w_scroll_high(unsigned i) { return sequence_scroll_step_high(i); }
+/* the step as the word the original subtracts (its two bytes, low first) */
+static int16_t w_scroll_step(unsigned i) { return (int16_t)(uint16_t)(sequence_scroll_step_high(i) << 8 | sequence_scroll_step_low(i)); }
 static uint8_t w_boss_random(unsigned i) { return boss_random_script(i); }
 static uint8_t w_boss_mark(unsigned i) { return boss_mark(i); }
 static uint8_t w_boss_mark_script(unsigned i) { return boss_mark_script(i); }
@@ -242,6 +275,10 @@ static unsigned probes(void)
 #define STREAM_RECORDS_MAX 1024u
 #define STREAM_END 0xFFFFu              /* a section's pointer, and a record's position, that end the sections and a stream */
 #define RECORD_BYTES 10u
+#define HANDLER_SPAWN_IF_FREE 0u
+#define HANDLER_START_SCRIPT 1u
+#define HANDLER_CLEAR_OBJECT 4u
+#define HANDLER_SPAWN_IF_OTHER 5u
 #define HANDLER_CALL 6u
 
 /* The sections the overlay's table gives, to its end (pointer $FFFF); each section's records to its end mark, the mark included. A
@@ -279,10 +316,16 @@ static unsigned sections(void)
             tg_print("static const StreamRecord section_%u[] = {", count);
             for (;;) {
                 StreamRecord r = stream_record((uint16_t)(s.pointer + RECORD_BYTES * n));
-                StreamCall call = r.handler == HANDLER_CALL ? stream_call_target((uint16_t)(r.arg_b << 8 | r.arg_a)) : STREAM_CALL_UNKNOWN;
+                /* the two argument bytes by what the handler takes them as: a place across the level (0 and 5), a number and the slot
+                   or channel it goes to (1 to 4), the address of the code called (6); the end mark has none */
+                uint16_t both = (uint16_t)(r.arg_b << 8 | r.arg_a);
+                bool spawns = r.handler == HANDLER_SPAWN_IF_FREE || r.handler == HANDLER_SPAWN_IF_OTHER;
+                bool numbered = r.handler >= HANDLER_START_SCRIPT && r.handler <= HANDLER_CLEAR_OBJECT;
+                StreamCall call = r.handler == HANDLER_CALL ? stream_call_target(both) : STREAM_CALL_UNKNOWN;
 
-                tg_print("\n    { 0x%04X, %u, 0x%02X, 0x%02X, 0x%02X, 0x%02X, 0x%02X, 0x%02X, 0x%02X, %s },", r.position, r.handler,
-                         r.arg_a, r.arg_b, r.slot, r.kind, r.start_arg, r.flags, r.event, stream_call_name(call));
+                tg_print("\n    { 0x%04X, %u, 0x%04X, 0x%02X, 0x%02X, 0x%04X, 0x%02X, 0x%02X, 0x%02X, 0x%02X, 0x%02X, %s },", r.position,
+                         r.handler, spawns ? both : 0u, numbered ? r.arg_a : 0u, numbered ? r.arg_b : 0u,
+                         r.handler == HANDLER_CALL ? both : 0u, r.slot, r.kind, r.start_arg, r.flags, r.event, stream_call_name(call));
                 n++;
                 if (r.position == STREAM_END)
                     break;
@@ -319,6 +362,37 @@ static unsigned sections(void)
 #define SLOW_MODES 2u
 #define SLOW_SKIPS 32u
 
+/* The score table's domain. A kind scores only when ObjectHit (object/hit.c) lets a hit kill it: an object with health bit 7 set returns
+   before any damage or score, and the kill-outright path needs the record's loop-flags bit 6 for the attack that scores (the attack
+   flags' bit 0 clear, bit 1 set). So a kind whose word lies past the table (a kind below $20 or from $80 on reads index
+   (kind - $20) & $7F) must have a record with health bit 7 set and loop-flags bit 6 clear; the generator fails on any record that has not.
+   The kinds without a record are never loaded (object_record stops on them). The record's health is set on load; the code that sets an
+   object's health afterwards (stage 14's walker, stage 9's flyer and others) sets it on kinds whose words lie inside the table. */
+static void score_domain_check(unsigned record_total)
+{
+    unsigned count = score_count[cur];
+
+    if (count == 0 || count > 128u)
+        tg_fail("overlay %d has no score table length", (int)cur);
+    if (count < 128u) {
+        uint16_t after = kind_score(cur, (uint8_t)(0x20u + count));
+        uint16_t next = kind_score(cur, (uint8_t)(0x20u + count + 1u));
+
+        if (packed_decimal(after) && !((after & 0xFF00u) == 0x1100u && next == 0x11AAu))
+            tg_fail("the word after overlay %d's %u scores is a score-looking word, $%04X", (int)cur, count, after);
+    }
+    for (unsigned kind = 1; kind <= 0xFFu; kind++) {
+        unsigned index = (kind - 1u) & 0x7Fu;
+        ObjectRecord r;
+
+        if (index >= record_total || ((kind - 0x20u) & 0x7Fu) < count)
+            continue;
+        r = object_record(kind);
+        if (!(r.health & 0x80u) || (r.loop_flags & 0x40u))
+            tg_fail("kind $%02X of overlay %d can be killed by a hit but its score word lies past the table", kind, (int)cur);
+    }
+}
+
 /* The domains of the tables that are not indexed by a whole byte:
    - hit_sound_commands: the death-sound bits, (hit_status >> 3) & 3 (object/hit.c object_hit);
    - hit_play_sound_commands: bits 5 to 7 of the hit reaction less one, bits not 0 (play_hit_sound): 0 to 6;
@@ -329,7 +403,7 @@ static unsigned sections(void)
      mode 2: 0, 8, $10 or $18; the rows the stage files read are $18), so below 32, for the two modes the callers give;
    - debris: the dispatch gives object_kind_debris the kinds $1B to $1E (every stage's dispatch has those four cases), whose index
      (uint8_t)((uint8_t)(kind - $9B) << 1) is 0, 2, 4 or 6;
-   - kind_scores: (uint8_t)((uint8_t)(kind - $20) << 1) over words, 128 entries; the hit handlers: the 15 of the stage overlay's
+   - kind_scores: (uint8_t)((uint8_t)(kind - $20) << 1) over words, the overlay's score_count entries (score_domain_check); the hit handlers: the 15 of the stage overlay's
      table (hit_handler_kind returns none for any other kind in code, not by the table). */
 static void emit_overlay(ObjectOverlay overlay, const char *sector)
 {
@@ -346,6 +420,7 @@ static void emit_overlay(ObjectOverlay overlay, const char *sector)
         tg_frame_list(name, debris_list((uint8_t)(2u * i)));
     }
     record_total = record_count();
+    score_domain_check(record_total);
     records();
     probe_total = probes();
     section_total = sections();
@@ -359,7 +434,8 @@ static void emit_overlay(ObjectOverlay overlay, const char *sector)
     tg_u8_array("hit_invulnerable_frames", 256, w_invulnerable);
     tg_u8_array("hit_hurt_frames", 256, w_hurt);
     tg_u8_array("hit_sound_commands", 4, w_hit_sound);
-    tg_u16_array("kind_scores", 128, w_score);
+    tg_print("    .kind_score_count = %u,\n", (unsigned)score_count[overlay]);
+    tg_u16_array("kind_scores", score_count[overlay], w_score);
     tg_u8_array("hit_play_sound_commands", 7, w_play_sound);
     tg_u8_array("drop_chance_limits", 7, w_drop_limit);
     tg_u8_array("drop_item_kinds", 112, w_drop_item);
@@ -560,8 +636,7 @@ static void stage1_emit(void)
         if (kind23_entry_reached(e))
             tg_print("\n        [%u] = kind23_list_%u,", e, e);
     tg_print("\n    },\n    .kind25_lists = { kind25_list_0, kind25_list_1 },\n");
-    tg_u8_array("scroll_step_lows", 10, w_scroll_low);
-    tg_u8_array("scroll_step_highs", 10, w_scroll_high);
+    tg_i16_array("scroll_steps", 10, w_scroll_step);
     tg_print("    .boss_lists = { boss_list_0, boss_list_1, boss_list_2, boss_list_3, boss_list_4, boss_list_5, boss_list_6, boss_list_7 },\n");
     tg_u8_array("boss_random_scripts", 4, w_boss_random);
     tg_u8_array("boss_marks", 8, w_boss_mark);

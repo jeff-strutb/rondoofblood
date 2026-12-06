@@ -203,7 +203,7 @@ void object_sound_if_on_first_screen(uint8_t command, unsigned slot)
  * @routine 16C9:2A3 ScoreForKind16C9
  * @routine 18D9:2A3 ScoreForKind18D9
  * WHAT IT DOES: When the player's attack flags have bit 0 clear, adds the score the overlay's table gives for the
- * object's kind (less $20; two bytes of BCD) to the score; when that crosses the mark the score watches for, the player
+ * object's kind (less $20; a number, the original's two bytes of packed decimal) to the score; when that crosses the mark the score watches for, the player
  * gets an extra life.
  * WAITS: no.
  */

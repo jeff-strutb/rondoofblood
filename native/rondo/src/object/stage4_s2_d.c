@@ -54,7 +54,7 @@ void stage4_swing_around_next_and_sound(unsigned slot)
 
     (void)object_play_list(slot, stage4_water_list());
     object_copy_place(slot + 1u, slot);
-    o->vy = (int16_t)((o->vy & 0x00FF) | 0x2300);   /* the fraction stays: live (the last frame's halved Y speed) */
+    object_set_vy_whole(o, 0x23);   /* the fraction stays: live (the last frame's halved Y speed, below) */
     object_apply_velocity_y(slot);
     velocity = velocity_from_angle(PART_ANGLE(o), 0x1000);
     vy = velocity.y;

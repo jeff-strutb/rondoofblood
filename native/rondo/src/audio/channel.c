@@ -107,9 +107,10 @@ void channel_start_envelope(Channel *c)
  */
 void channel_start(Channel *c)
 {
-    /* live, as the four below: the original clears the low byte only (SoundStartChannel's list), so the high byte is what
-       the last sequence left (the mask's high, the pan step's sign, the vibrato's depth, the tempo's fraction) */
-    c->modulation_mask = (uint16_t)(c->modulation_mask / 256u * 256u);
+    /* The original clears the mask's low byte only (SoundStartChannel's list). The mask is read only while modulation_speed is
+       not 0 (modulate), the speed is cleared below and is set only by command $E5, which writes the whole mask (sequence.c), so
+       the old high byte is never read: the whole mask is cleared. */
+    c->modulation_mask = 0;
     c->gate_timer = 0;
     c->last_length = 0;
     c->gate = 0;
@@ -120,9 +121,13 @@ void channel_start(Channel *c)
     c->loop_a.detune = 0;
     c->loop_b.detune = 0;
     c->slide_step = 0;
-    c->pan_step = (uint16_t)(c->pan_step / 256u * 256u);
+    /* run-time state the original keeps: SoundPanStepLo is cleared, SoundPanStepHi stays - 0 or $FF, the sign of the last pan
+       slide's step (slide_start); a $FF there is a step of -256 that slide_on runs until the pan reaches its target */
+    c->pan_step = fixed_with_fraction(c->pan_step, 0);
     c->glide_frames_set = 0;
-    c->vibrato_depth = (uint16_t)(c->vibrato_depth / 256u * 256u);
+    /* run-time state the original keeps: SoundVibratoDepthLo is cleared, the depth's whole part stays (pitch_tick_plain reads
+       the depth with no check of the maximum; the next note start, note_pitch, clears it) */
+    c->vibrato_depth = fixed_with_fraction(c->vibrato_depth, 0);
     c->vibrato_depth_max = 0;
     c->vibrato_grow = 0;
     c->tremolo_depth = 0;
@@ -145,7 +150,10 @@ void channel_start(Channel *c)
     c->tempo_phase = PHASE_FULL;
     c->decay_rate = 0;
     c->release_rate = 0;
-    c->tempo = (uint16_t)(TEMPO_START * 256u + c->tempo % 256u);
+    /* The original writes SoundTempo only and keeps SoundTempoLo. That fraction is read only by tempo_slide_step, which does
+       nothing while tempo_slide_by is 0 (cleared below), and command $EB (the only setter of tempo_slide_by) clears the
+       fraction first (sequence.c): so it is never read, and the whole value is written. */
+    c->tempo = (uint16_t)(TEMPO_START * 256u);
     c->tempo_slide_by = 0;
     c->gate_set = 0;
     c->volume_default = 0;

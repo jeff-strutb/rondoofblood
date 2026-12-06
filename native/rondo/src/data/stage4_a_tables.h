@@ -47,9 +47,9 @@ Stage4LanternPlace stage4_a_lantern_place(unsigned arg);
    byte). */
 typedef struct Stage4Lantern {
     int16_t vx, vy;                     /* its speeds when it starts */
-    uint8_t y_step;                     /* added to the Y speed each frame while its high byte is under y_limit */
+    uint8_t y_step;                     /* added to the Y speed each frame while it is under y_limit (the step is under a pixel, 8.8) */
     uint8_t x_step;                     /* and taken off the X speed */
-    uint8_t y_limit;
+    uint16_t y_limit;                   /* the Y speed's limit, 8.8 (a whole number of pixels) */
 } Stage4Lantern;
 Stage4Lantern stage4_a_lantern(unsigned number);
 

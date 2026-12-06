@@ -49,8 +49,8 @@ static uint8_t fall_frame(unsigned i) { return stage6_fall_frame(i); }
 static uint8_t throw_pick(unsigned i) { return stage6_throw_pick(i); }
 static uint8_t throw_set(unsigned i) { return stage6_throw_set(i); }
 static int16_t shot_speed(unsigned i) { return whole(stage6_shot_speed(i)); }
-static uint8_t carry_offset_x(unsigned i) { return stage6_carry_offset_x((uint8_t)(i + 0x9Cu)); }
-static uint8_t carry_offset_y(unsigned i) { return stage6_carry_offset_y((uint8_t)(i + 0x9Cu)); }
+static int8_t carry_offset_x(unsigned i) { return (int8_t)stage6_carry_offset_x((uint8_t)(i + 0x9Cu)); }
+static int8_t carry_offset_y(unsigned i) { return (int8_t)stage6_carry_offset_y((uint8_t)(i + 0x9Cu)); }
 static uint8_t drop_kind(unsigned i) { return stage6_drop_kind((uint8_t)i); }
 static uint8_t faces_player_in_state(unsigned i) { return stage6_faces_player_in_state((uint8_t)i); }
 static int16_t bounce_speed(unsigned i) { return whole(stage6_bounce_speed_high(i)); }
@@ -303,8 +303,8 @@ static void emit(void)
         tg_print("\n        { %d, %d },", stage6_flight_speed_x((uint8_t)(e >> 1), e & 1u), stage6_flight_speed_y((uint8_t)(e >> 1), e & 1u));
     tg_print("\n    },\n");
     tg_i16_array("shot_speeds", 2, shot_speed);
-    tg_u8_array("carry_offsets_x", 128, carry_offset_x);
-    tg_u8_array("carry_offsets_y", 128, carry_offset_y);
+    tg_i8_array("carry_offsets_x", 128, carry_offset_x);
+    tg_i8_array("carry_offsets_y", 128, carry_offset_y);
     tg_u8_array("drop_kinds", 256, drop_kind);                  /* the item in hand, a byte */
     tg_print("    .walk_speeds = {");
     for (unsigned e = 0; e < 8u; e++)

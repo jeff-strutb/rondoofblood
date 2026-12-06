@@ -65,8 +65,10 @@ static void finish_breaking(Object *o)
     g.pieces_broken |= bit_mask(o->start_arg);
     o->kind = tile_piece_record(PIECE_RECORD(o), FIELD_RECORD_KIND);
     o->state = 0;
-    o->vx = (int16_t)(o->vx & 0x00FF);  /* the speeds' whole parts 0, the fractions stay (live: nothing proves them 0) */
-    o->vy = (int16_t)(o->vy & 0x00FF);
+    /* The speeds' whole parts 0 and their fractions are 0 too: the piece is only ever started by the stream (place_object, which
+       empties the slot), nothing in this kind adds to a speed, and break_piece writes both speeds whole. */
+    o->vx = 0;
+    o->vy = 0;
 }
 
 /* The code at $A90B: throws six pieces (kind $9A, `value` in THROWN_VALUE, their number in THROWN_PIECE_NUMBER) out from the piece. */
@@ -137,9 +139,10 @@ static void break_piece(unsigned slot)
         return;
     }
     step = (uint8_t)((uint8_t)(PIECE_BREAKS(o) - 1u) * 2u + PIECE_RECORD(o));
-    /* the whole parts from the record's two bytes, the fractions stay (live: the table is shared with the other stages' pieces) */
-    o->vx = (int16_t)((o->vx & 0x00FF) | tile_piece_record(step, FIELD_RECORD_SPEEDS) << 8);
-    o->vy = (int16_t)((o->vy & 0x00FF) | tile_piece_record(step, FIELD_RECORD_SPEEDS + 1u) << 8);
+    /* The record's two bytes are the speeds' whole parts; the fractions are 0 (the stream emptied the slot, only these two writes
+       and object_apply_velocity, which does not change a speed, touch the speeds), so the speeds are written whole. */
+    o->vx = (int16_t)(uint16_t)(tile_piece_record(step, FIELD_RECORD_SPEEDS) << 8);
+    o->vy = (int16_t)(uint16_t)(tile_piece_record(step, FIELD_RECORD_SPEEDS + 1u) << 8);
     object_apply_velocity(slot);
 }
 

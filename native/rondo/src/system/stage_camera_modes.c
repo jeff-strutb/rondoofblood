@@ -34,9 +34,12 @@ static void set_scroll_y_in_screen(unsigned entry, uint8_t low)
     g.scroll_y[entry] = scroll_with_px_in_screen(g.scroll_y[entry], low);
 }
 
-static void set_scroll_y_high(unsigned entry, uint8_t high)
+/* An entry from 1 to 6 set to a pixel row, whole. Entries 1 to 6's scroll Y is zeroed by every section load (clear_scroll_state) and,
+   within a section, written only by its own camera mode: no object or other code of the stages that run these modes writes it, and
+   none of it is ever given a fraction. So what the original wrote byte by byte is the whole value. */
+static void set_band_scroll_y(unsigned entry, uint16_t pixel)
 {
-    g.scroll_y[entry] = scroll_with_screen(g.scroll_y[entry], high);
+    g.scroll_y[entry] = (uint32_t)pixel << 8;
 }
 
 /* The scroll Y pixel of an entry set whole (low byte and high byte), its fraction kept. */
@@ -341,7 +344,7 @@ static void camera_mode_08(void)
 
     camera_mode_00_set(8, 0);
     g.y_hi_screen[1] = 2;
-    set_scroll_y_high(1, 0);
+    set_band_scroll_y(1, 0);            /* its screen byte 0: the rest is 0 (entry 1 untouched otherwise in mode 8) */
     g.column_blocks[0] = 0x10;
     half = (uint8_t)((scroll_px_in_screen(g.scroll_x[0]) >> 1) | ((g.x_hi_screen[0] & 1u) << 7));
     g.step_x[1] = (int16_t)((uint16_t)(uint8_t)(half - scroll_px_in_screen(g.scroll_x[1])) << 8);
@@ -358,8 +361,8 @@ static void camera_mode_09(void)
     g.column_blocks[0] = 8;
     step_half(0, 1);
     step_half(1, 2);
-    set_scroll_y_high(1, 1);
-    set_scroll_y_high(2, 1);
+    set_band_scroll_y(1, 0x100);        /* their screen byte 1: the rest is 0 */
+    set_band_scroll_y(2, 0x100);
     scroll_x_advance(1);
     scroll_x_advance(2);
     scroll_y_from_level_word();
@@ -371,7 +374,7 @@ static void camera_mode_0e(void)
 {
     camera_mode_00_set(8, 0);
     g.y_hi_screen[1] = 1;
-    set_scroll_y_high(1, 1);
+    set_band_scroll_y(1, 0x100);        /* its screen byte 1: the rest is 0 */
     g.column_blocks[0] = 0x10;
     step_half(0, 1);
     g.column_blocks[1] = 5;
@@ -386,11 +389,13 @@ static void camera_mode_10(void)
     set_scroll_y_in_screen(0, 0);
     g.column_blocks[0] = 8;
     step_half(0, 1);
-    g.step_x[4] = step_with_fraction(g.step_x[4], 0x80);
+    /* steps 4 to 6 have only their fractions written, here, and nothing else writes them in a mode $10 section (stage 2 secret's):
+       their whole parts are the section load's 0 */
+    g.step_x[4] = 0x0080;
     step_half(1, 2);
-    g.step_x[5] = step_with_fraction(g.step_x[5], 0x40);
+    g.step_x[5] = 0x0040;
     step_half(2, 3);
-    g.step_x[6] = step_with_fraction(g.step_x[6], 0x20);
+    g.step_x[6] = 0x0020;
     parallax_advance();
 }
 
@@ -410,9 +415,9 @@ static void camera_mode_12(void)
     step_sum(5, 2, 2);
     camera_mode_00_set(2, 0xC0);
     g.column_blocks[3] = 4;
-    set_scroll_y_in_screen(3, 0x40);
+    set_band_scroll_y(3, 0x40);
     advance_and_draw_column(3);
-    set_scroll_y_in_screen(3, 0x47);
+    set_band_scroll_y(3, 0x47);
     scroll_x_advance(1);
     scroll_x_advance(4);
     g.column_blocks[2] = 2;
@@ -434,7 +439,7 @@ static void camera_mode_13(void)
     advance_and_draw_column(2);
     scroll_y_from_level_word();
     set_scroll_y_px(0, (uint16_t)(0x100u | (g.level_y_word & 0xFFu)));     /* the level word's pixel with its high byte set to 1 */
-    set_scroll_y_in_screen(2, scroll_px_in_screen(g.scroll_y[0]));
+    set_band_scroll_y(2, scroll_px_in_screen(g.scroll_y[0]));
     scroll_x_advance(1);
 }
 
@@ -444,7 +449,7 @@ static void camera_mode_14(void)
     camera_mode_00_set(8, 0);
     set_scroll_y_in_screen(0, 0);
     g.column_blocks[0] = 8;
-    set_scroll_y_high(4, 1);
+    set_band_scroll_y(4, 0x100);        /* its screen byte 1: the rest is 0 */
     parallax_steps();
 }
 
@@ -510,13 +515,13 @@ static void camera_mode_19(void)
     step_half(2, 3);
     step_less(3, 6, 0x10);
     g.column_blocks[1] = 6;
-    set_scroll_y_in_screen(1, 0xC0);
+    set_band_scroll_y(1, 0xC0);
     advance_and_draw_column(1);
-    set_scroll_y_in_screen(1, 0);
+    set_band_scroll_y(1, 0);
     g.column_blocks[2] = 6;
-    set_scroll_y_in_screen(2, 0xA0);
+    set_band_scroll_y(2, 0xA0);
     advance_and_draw_column(2);
-    set_scroll_y_in_screen(2, 0);
+    set_band_scroll_y(2, 0);
     for (unsigned entry = 3; entry <= PARALLAX_LAST; entry++)
         scroll_x_advance(entry);
 }
@@ -527,7 +532,7 @@ static void camera_mode_1b(void)
     camera_mode_00_set(8, 0);
     set_scroll_y_in_screen(0, 0);
     g.column_blocks[0] = 8;
-    set_scroll_y_in_screen(1, 0xBF);
+    set_band_scroll_y(1, 0xBF);
     g.step_x[1] = -0x40;
     scroll_x_advance(1);
 }

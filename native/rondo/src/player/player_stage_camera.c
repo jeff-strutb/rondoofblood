@@ -115,13 +115,12 @@ static void camera_mode_parallax_fixed(void)
     unsigned i;
 
     camera_mode_level_y();
-    /* The original wrote one byte of each step, the other kept. Kept live (unproven that it is 0): the entries start at 0 (stage start and
-       reset clear g.step_x) but mode $11 of the same stage writes all six parallax steps whole (camera_parallax_steps), so the other part
-       is whatever the mode before left. Written as the whole step: entry 2's whole part kept with the fraction $40, entries 3 to 6's
-       fraction kept with their whole parts. */
-    g.step_x[FIXED_STEP_ENTRY] = (int16_t)((g.step_x[FIXED_STEP_ENTRY] & ~0xFF) | FIXED_STEP_FRACTION);
+    /* The original wrote one byte of each step. Mode $0F is the only mode of stage 0's one section; the section load clears every step,
+       and in that section nothing but these writes sets steps 2 to 6 (the stage's sequence object writes step 1 only): the other byte is
+       always 0, so each step is written whole. */
+    g.step_x[FIXED_STEP_ENTRY] = FIXED_STEP_FRACTION;
     for (i = 0; i < sizeof fixed_steps / sizeof fixed_steps[0]; i++)
-        g.step_x[FIXED_STEPS_FIRST + i] = (int16_t)((g.step_x[FIXED_STEPS_FIRST + i] & 0xFF) | fixed_steps[i]);
+        g.step_x[FIXED_STEPS_FIRST + i] = fixed_steps[i];
     camera_parallax_advance();
 }
 

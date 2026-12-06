@@ -139,9 +139,9 @@ uint8_t stage6s_boss_wake_wait(unsigned step)
     return stage6s_data.boss_wake_steps[step & 0x3Fu].wait;
 }
 
-uint8_t stage6s_boss_walk_vx_high(unsigned direction)
+int8_t stage6s_boss_walk_speed(unsigned direction)
 {
-    return stage6s_data.boss_walk_vx_highs[direction & 0xFFu];
+    return stage6s_data.boss_walk_speeds[direction & 0xFFu];
 }
 
 uint8_t stage6s_boss_walk_length(unsigned count)
@@ -165,7 +165,7 @@ Stage6sSpeed stage6s_boss_leap(unsigned distance_step)
     return stage6s_data.boss_leaps[distance_step & 0x3Fu];
 }
 
-uint8_t stage6s_boss_charge_step(unsigned facing_left)
+int8_t stage6s_boss_charge_step(unsigned facing_left)
 {
     return stage6s_data.boss_charge_steps[facing_left & 0xFFu];
 }
@@ -180,7 +180,7 @@ int16_t stage6s_boss_stomp_hop_vx(unsigned facing_left)
     return stage6s_data.boss_stomp_hop_vxs[facing_left & 0xFFu];
 }
 
-uint8_t stage6s_boss_jab_step(unsigned facing_left)
+int8_t stage6s_boss_jab_step(unsigned facing_left)
 {
     return stage6s_data.boss_jab_steps[facing_left & 0xFFu];
 }

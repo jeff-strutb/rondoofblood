@@ -370,7 +370,10 @@ void stage8_kind_47(unsigned slot)
         if ((y >> 8) == LIFT_BOTTOM_SCREEN) {
             if ((uint8_t)y != LIFT_BOTTOM_LINE)
                 break;
-            object_set_px_x_in_screen(o, LIFT_START_X);
+            /* the lifts live in sections 1 and 6 (camera mode 1, which never moves X; the scroll sits at $500, its limits): the lift's X
+               is moved only by its own speed, from $AC or $D4 on screen 0 with no fraction (the room emptied the slot), $80 a frame
+               in state 2 until the whole pixel $D4: here it is $D4 on screen 0 with no fraction, so the low-byte write is the whole X */
+            o->x = (uint32_t)LIFT_START_X << 8;
             o->state = 1;
             l->playing = 0;
             l->sent = 0;

@@ -88,6 +88,7 @@ void stage9_kind_40(unsigned slot)
         side = h->phase & 0x01u;
         o->vx = stage9_hoverer_vx(side);
         object_set_px_x(o, stage9_hoverer_x(side));
+        /* B: the stream gave its Y screen (kept); only the place within it is set; its fraction is the stream's 0. */
         object_set_px_y_in_screen(o, stage9_hoverer_y(next_random(&g.random)));
         o->facing_left = (uint8_t)(object_side_of_player(slot) & 0x01u);
         break;

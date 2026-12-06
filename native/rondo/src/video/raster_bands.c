@@ -55,7 +55,9 @@ void bands_copy_start(uint8_t effect)
 
         switch (copies[row].part) {
         case X_LOW:
-            g.band_x[band] = scroll_with_px_in_screen(g.band_x[band], scroll_px_in_screen(g.scroll_x[band]));
+            /* band 7's X is written only here and by the reset's clear: its screen and fraction are always 0, so the pixel
+               within the screen is its whole value */
+            g.band_x[band] = (uint32_t)scroll_px_in_screen(g.scroll_x[band]) << 8;
             break;
         case X_PIXEL:
             g.band_x[band] = scroll_with_px(g.band_x[band], scroll_px(g.scroll_x[band]));

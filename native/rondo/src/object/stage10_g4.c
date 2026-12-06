@@ -480,9 +480,9 @@ static void piece_follow(unsigned slot)
     if (piece_of(slot)->index != 0)
         return;
     move = g4_piece_first_move(lead->frame);
-    /* kept, live: piece 0's speeds carry the fractions its angle-velocity (piece_lead, last frame) left; only the whole parts are set */
-    o->vx = (int16_t)((uint16_t)(o->vx & 0x00FF) | (uint16_t)move.vx);
-    o->vy = (int16_t)((uint16_t)(o->vy & 0x00FF) | (uint16_t)move.vy);
+    /* B: piece 0's speeds carry the fractions its angle-velocity (piece_lead, last frame) left; the table gives whole parts only (low byte 0) */
+    object_set_vx_whole(o, (int8_t)(move.vx >> 8));
+    object_set_vy_whole(o, (int8_t)(move.vy >> 8));
     if (lead->facing_left != 0)
         object_negate_velocity_x(slot);
     object_apply_velocity(slot);
@@ -1461,7 +1461,7 @@ void stage10_kind_4a(unsigned slot)
     }
     if ((g.objects[ARENA_WATCH_A].kind | g.objects[ARENA_WATCH_B].kind | g.objects[ARENA_WATCH_C].kind) != 0)
         return;
-    g.scroll_x_max = (uint16_t)((g.scroll_x_max & 0x00FFu) | (ARENA_FREE_SCREEN << 8));
+    g.scroll_x_max = (uint16_t)(ARENA_FREE_SCREEN << 8);     /* the limit's low byte is 0: every entry load writes it whole, nothing in this stage writes it */
     (void)record_object_event(slot);
     object_clear(slot);
 }

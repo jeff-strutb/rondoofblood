@@ -22,7 +22,7 @@ static void ride_owner(unsigned slot)
     Object *o = &g.objects[slot];
     const Object *owner = &g.objects[OBJECT_OWN(Stage5Thrown, o)->owner];
 
-    object_set_px_y(o, (uint16_t)((object_px_y(o) & 0xFF00u) | object_px_y_in_screen(owner)));      /* the low byte alone: its own screen and fraction stay (live) */
+    object_set_px_y_in_screen(o, object_px_y_in_screen(owner));      /* the low byte alone: its own screen and fraction stay (live) */
     if (owner->state == 4)
         object_clear(slot);
 }

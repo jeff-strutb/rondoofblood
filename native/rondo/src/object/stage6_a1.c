@@ -112,7 +112,7 @@ void stage6_kind_2a(unsigned slot)
         return;
     }
     place = stage6_ring_place(object_player_distance_sum(slot, false) & 0x07u);
-    o->x = (o->x & 0xFFu) | (uint32_t)place.x << 8;      /* screen 0, the place's pixel; its fraction stays (live: the stream's place) */
+    object_set_px_x(o, place.x);      /* the place's whole pixel (screen 0); the x fraction stays (the stream's place) */
     object_set_px_y(o, place.y);
     stage6_drift_with_scroll_speed(slot);
     for (number = 0; number < RING_PARTS; number++) {
@@ -390,7 +390,7 @@ void stage6_rise_then_become_kind(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    object_set_px_y(o, (uint16_t)((object_px_y(o) & 0xFF00u) | (uint8_t)(object_px_y_in_screen(o) - 1)));      /* the low byte alone: no borrow into its screen (live) */
+    object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(o) - 1));      /* the low byte alone: no borrow into its screen (live) */
     if (--LIGHT_RISE(o) != 0)
         return;
     (void)record_object_event(slot);

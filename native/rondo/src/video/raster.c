@@ -120,7 +120,7 @@ static void effect_2(uint32_t first)
 {
     band_from(first, 1);
     work_x(0);
-    work_y((uint16_t)((scroll_px(g.band_y[0]) & 0xFF00u) + 0x7Fu));       /* band 0's Y high byte live, the low byte $7F */
+    work_y((uint16_t)(scroll_screen(g.band_y[0]) * 256u + 0x7Fu));       /* band 0's Y screen (run-time), the pixel in the screen $7F */
     band_from(line_of_compare(0xBF), WORK_BAND);
 }
 

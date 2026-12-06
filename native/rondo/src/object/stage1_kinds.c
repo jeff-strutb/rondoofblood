@@ -46,8 +46,11 @@ void object_kind_21(unsigned slot)
     o->frame = frame;
     if (o->scroll_band != 0)
         return;
-    object_set_px_x(o, 0x0120);
-    object_set_px_y_in_screen(o, y_in_screen);
+    /* only a kind $21 the sequence started gets here (the stream's have scroll band $86): its place is the sequence object's copied,
+       and that object's place is the stream's (Y 1, fraction 0) and never moves (stage 0's scroll Y stays 0, so no Y scroll, and nothing
+       moves it): the Y screen and both fractions are 0, so the pixels are the whole values */
+    o->x = (uint32_t)0x0120 << 8;
+    o->y = (uint32_t)y_in_screen << 8;
     o->scroll_band = (uint8_t)((o->scroll_band & 0xF0) | 0x06);
 }
 
@@ -336,8 +339,9 @@ void object_kind_31(unsigned slot)
 
     if (!object_load_if_new(slot))
         return;
-    object_set_px_x_in_screen(o, object_px_x_in_screen(&g.objects[0]));
-    object_set_px_y_in_screen(o, object_px_y_in_screen(&g.objects[0]));
+    /* kind $31 is made only by the sequence's state 8, which empties the slot first and gives it no place: screens and fractions 0 */
+    o->x = (uint32_t)object_px_x_in_screen(&g.objects[0]) << 8;
+    o->y = (uint32_t)object_px_y_in_screen(&g.objects[0]) << 8;
     o->scroll_band = (uint8_t)((o->scroll_band & 0xF0) | 0x01);
 }
 
@@ -376,7 +380,7 @@ void object_kind_2a(unsigned slot)
         if (THROW_TIMER(o) == 0) {
             o->sprite_set = 3;
             o->frame = 0;
-            o->vx = (int16_t)((o->vx & 0x00FF) | 0xFC00);   /* the fraction is live: the throw's X speed by the piece's number (0xC0, 0xC0, 0, 0xC0, 0, 0xC0, 0x30) stays */
+            object_set_vx_whole(o, -4);     /* the fraction is live: the throw's X speed by the piece's number (0xC0, 0xC0, 0, 0xC0, 0, 0xC0, 0x30) stays */
             o->vy = (int16_t)0xFF00;
             o->anim_step = 0;
             o->anim_timer = 0;

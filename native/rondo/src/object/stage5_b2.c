@@ -446,7 +446,7 @@ static void slash_along_list(unsigned slot)
         sound_play(SOUND_SLASH);
     /* LIVE: the fraction is what this walker's last X speed left: a leap's speed (the shared leap table has fractions $40 and $C0, turned
        about for a side) or the hop's */
-    o->vx = (int16_t)((o->vx & 0x00FF) | (uint16_t)stage5_b2_slash_speed(WALKER_SIDE(o)) << 8);
+    object_set_vx_whole(o, stage5_b2_slash_speed(WALKER_SIDE(o)));      /* the whole part only: the fraction is what the leap table left (live) */
     if (move_turning_at_walls(slot))
         stage5_spawn_shot_from_frame(slot);
 }

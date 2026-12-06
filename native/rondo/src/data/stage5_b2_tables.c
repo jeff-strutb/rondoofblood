@@ -15,7 +15,7 @@ uint16_t stage5_b2_pull(unsigned side)
     return stage5_data.b2_pulls[side & 1u];
 }
 
-uint8_t stage5_b2_slash_speed(uint8_t number)
+int8_t stage5_b2_slash_speed(uint8_t number)
 {
     return stage5_data.b2_slash_speeds[number & 1u];
 }

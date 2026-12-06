@@ -500,8 +500,9 @@ void stage14_kind_44(unsigned slot)
         o->state++;
         return;
     }
-    object_add_px_y_in_screen(o, -1);
-    object_add_px_y_in_screen(o, -1);
+    /* the original steps the Y low byte alone; the whole position differs only on the frame the low byte wraps under 0, where it is
+       $FE or $FF either way (bit 7 set) and the object is cleared at once: the whole step is the same */
+    o->y = (o->y - 0x200u) & OBJ_POS_MASK;
     if ((object_px_y_in_screen(o) & 0x80u) == 0)
         return;
     object_clear(slot);

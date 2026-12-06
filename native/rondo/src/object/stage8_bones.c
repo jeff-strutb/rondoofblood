@@ -74,7 +74,7 @@ static void walk(unsigned slot, Object *o)
         (void)object_stop_on_landing(slot, LAND_HEIGHT, true, false);
         return;
     }
-    if (object_step_frames(slot, stage8_bones_walk_list()) != FRAME_CHANGED)
+    if (object_play_list(slot, stage8_bones_walk_list()) != FRAME_CHANGED)
         return;
     o->vx = stage8_bones_walk_speed(o->start_arg, bones(o)->walk_left);
     (void)object_bounce_at_walls(slot, LAND_HEIGHT);
@@ -109,7 +109,7 @@ static void down(unsigned slot, Object *o)
 {
     box_by_frame(o);
     if (o->substate == 0) {
-        if (object_step_frames(slot, stage8_bones_fall_list(o->start_arg)) != FRAME_LIST_ENDED)
+        if (object_play_list(slot, stage8_bones_fall_list(o->start_arg)) != FRAME_LIST_ENDED)
             return;
         if (g.hit_attack_flags & ATTACK_MAIN)
             return;
@@ -118,7 +118,7 @@ static void down(unsigned slot, Object *o)
         o->substate++;
         return;
     }
-    if (object_step_frames(slot, stage8_bones_rise_again_list(o->start_arg)) == FRAME_LIST_ENDED) {
+    if (object_play_list(slot, stage8_bones_rise_again_list(o->start_arg)) == FRAME_LIST_ENDED) {
         o->touch_hit = 2;
         o->hitbox_half_w = TALL_HALF_W;
         o->hitbox_half_h = TALL_HALF_H;
@@ -170,7 +170,7 @@ void stage8_kind_3e(unsigned slot)
             object_sound_if_on_first_screen(SOUND_RISE, slot);
         break;
     case BONES_RISE:
-        if (object_step_frames(slot, stage8_bones_rise_list(quiet)) != FRAME_LIST_ENDED)
+        if (object_play_list(slot, stage8_bones_rise_list(quiet)) != FRAME_LIST_ENDED)
             break;
         o->hitbox_on = AWAKE_HITBOX;
         o->state++;

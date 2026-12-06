@@ -1,85 +1,64 @@
 /*
- * stage4_s4_tables.c: the tables of stage 4's fourth slice of objects (stage4_s4_tables.h), at the addresses the original's code
- * read them at, in the objects' overlay.
+ * stage4_s4_tables.c: the readers of stage 4's fourth slice's tables (stage4_s4_tables.h), over the tables as the game holds them
+ * (stage4_s4_data.h, written by tools/tablegen). Each indexes as the original's code did.
  */
-#include "data/data_internal.h"
-#include "data/object_tables.h"
+#include "data/stage4_s4_data.h"
 #include "data/stage4_s4_tables.h"
 
-#define LIST_BAT 0xD08Fu
-#define DIVES 0xD098u
-#define LIST_CANDLE 0xD344u
-#define LIST_STAND_WITH_BOX 0xD38Eu
-#define BREAK_FRAMES 0xD3EAu
-#define BREAK_WAITS 0xD3ECu
-#define BREAK_LOAD_WAITS 0xD3EEu
-#define BREAK_KINDS 0xD3F0u
-#define BREAK_SIZES 0xD3F2u
-#define BREAK_OFFSETS 0xD3F6u
-#define LIST_RISE 0xD524u
-#define CHAIN_SLOT_VALUES 0xD68Du
-#define CHAIN_TILES 0xD845u
-#define LIST_TORCH 0xD8DFu
-#define TORCH_SCRIPTS 0xD8EAu
-
-static uint8_t byte_at(unsigned address)
+FrameList stage4_s4_list(Stage4S4List which)
 {
-    return *overlay_bytes((uint16_t)address);
+    return stage4_s4_data.lists[which];
 }
 
-const uint8_t *stage4_s4_list(Stage4S4List which)
+/* Four bytes a dive at four times the dive, the dive a random number masked to three bits. */
+Stage4Dive stage4_dive_speed(unsigned dive)
 {
-    static const unsigned lists[] = { LIST_BAT, LIST_CANDLE, LIST_STAND_WITH_BOX, LIST_RISE, LIST_TORCH };
-
-    return overlay_bytes((uint16_t)lists[which]);
-}
-
-uint8_t stage4_dive_speed(uint8_t row, unsigned k)
-{
-    return byte_at(DIVES + row + k);
+    return stage4_s4_data.dives[dive & 7u];
 }
 
 uint8_t stage4_break_frame(uint8_t arg)
 {
-    return byte_at(BREAK_FRAMES + arg);
+    return stage4_s4_data.break_frames[arg];
 }
 
 uint8_t stage4_break_wait(uint8_t arg)
 {
-    return byte_at(BREAK_WAITS + arg);
+    return stage4_s4_data.break_waits[arg];
 }
 
 uint8_t stage4_break_load_wait(uint8_t arg)
 {
-    return byte_at(BREAK_LOAD_WAITS + arg);
+    return stage4_s4_data.break_load_waits[arg];
 }
 
 uint8_t stage4_break_become_kind(uint8_t arg)
 {
-    return byte_at(BREAK_KINDS + arg);
+    return stage4_s4_data.break_become_kinds[arg];
 }
 
-uint8_t stage4_break_size(uint8_t row, unsigned k)
+/* Two bytes an argument at twice the argument, in a byte. */
+Stage4BreakBox stage4_break_size(unsigned arg)
 {
-    return byte_at(BREAK_SIZES + row + k);
+    return stage4_s4_data.break_sizes[arg & 0x7Fu];
 }
 
-uint8_t stage4_break_offset(uint8_t row, unsigned k)
+Stage4BreakOffset stage4_break_offset(unsigned arg)
 {
-    return byte_at(BREAK_OFFSETS + row + k);
+    return stage4_s4_data.break_offsets[arg & 0x7Fu];
 }
 
 uint8_t stage4_torch_script(uint8_t index)
 {
-    return byte_at(TORCH_SCRIPTS + index);
+    return stage4_s4_data.torch_scripts[index & 1u];
 }
 
+/* A byte at the slot number: the chain's eighteen slots, $2D to $3E. */
 uint8_t stage4_chain_slot_value(uint8_t slot)
 {
-    return byte_at(CHAIN_SLOT_VALUES + slot);
+    return stage4_s4_data.chain_slot_values[(unsigned)(slot - STAGE4_CHAIN_FIRST_SLOT) % STAGE4_CHAIN_SLOTS];
 }
 
 uint8_t stage4_chain_tile(uint8_t index)
 {
-    return byte_at(CHAIN_TILES + index);
+    return stage4_s4_data.chain_tiles[index & 0x1Fu];
 }

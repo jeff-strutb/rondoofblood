@@ -4,17 +4,19 @@
  * entry loaded into the scroll state, the objects set up, the player placed, the music started.
  *
  * Written for the first stage's overlay (the record's 024E copy): the tables it reads lie in its overlay, which data/ reads
- * (data/system_tables.h). The other stage overlays carry the same code with other table addresses and are added as their layouts.
+ * (data/system_lists_tables.h gives its records, tools/tablegen having read them). The other stage overlays carry the same code with other table addresses and are added as their layouts.
  */
 #include <string.h>
 
 #include "audio/audio.h"
 #include "data/data.h"
+#include "data/system_lists_tables.h"
 #include "data/system_tables.h"
 #include "hud/hud_internal.h"
 #include "object/object.h"
 #include "player/player_internal.h"
 #include "system/channels.h"
+#include "system/dev_state.h"
 #include "system/reset.h"
 #include "system/stage.h"
 #include "system/state.h"
@@ -26,10 +28,29 @@
 #define FIELD_RIGHT 0x80
 #define KIND_FIRST 5
 #define KIND_SPAN 4
-#define RUN_END 0xFF
 
 /*
  * @routine 024F:277 ExpandStageLists
+ * @routine 050F:277 ExpandStageListsB
+ * @routine 05BF:277 ExpandStageListsC
+ * @routine 071F:277 ExpandStageListsD
+ * @routine 087F:277 ExpandStageListsF
+ * @routine 092F:277 ExpandStageListsG
+ * @routine 09DF:277 ExpandStageListsH
+ * @routine 0A8F:277 ExpandStageListsI
+ * @routine 0B3F:277 ExpandStageListsJ
+ * @routine 0BEF:277 ExpandStageListsK
+ * @routine 0C9F:277 ExpandStageListsL
+ * @routine 0D4F:277 ExpandStageListsM
+ * @routine 0DFF:277 ExpandStageListsN
+ * @routine 0EAF:277 ExpandStageListsO
+ * @routine 0F5F:277 ExpandStageListsP
+ * @routine 100F:277 ExpandStageListsQ
+ * @routine 10BF:277 ExpandStageListsR
+ * @routine 116F:277 ExpandStageListsS
+ * @routine 12CF:277 ExpandStageListsT
+ * @routine 160F:277 ExpandStageListsU
+ * @routine 18CF:277 ExpandStageListsV
  * WHAT IT DOES: Builds the stage's list buffer from the record of the current stage section (g.section_index): the record's
  * first eight bytes, then runs of one value stored at the places the record names.
  * HOW: data/ reads the record (a zero byte sets the destination from the word that follows; any other byte is a count of times to
@@ -42,6 +63,27 @@ static void expand_stage_lists(void)
 
 /*
  * @routine 024E:082 ExpandStageVramRuns
+ * @routine 050E:082 ExpandStageVramRunsB
+ * @routine 05BE:082 ExpandStageVramRunsC
+ * @routine 071E:082 ExpandStageVramRunsD
+ * @routine 07CE:082 ExpandStageVramRunsE
+ * @routine 087E:082 ExpandStageVramRunsF
+ * @routine 092E:082 ExpandStageVramRunsG
+ * @routine 09DE:082 ExpandStageVramRunsH
+ * @routine 0A8E:082 ExpandStageVramRunsI
+ * @routine 0B3E:082 ExpandStageVramRunsJ
+ * @routine 0BEE:082 ExpandStageVramRunsK
+ * @routine 0C9E:082 ExpandStageVramRunsL
+ * @routine 0D4E:082 ExpandStageVramRunsM
+ * @routine 0DFE:082 ExpandStageVramRunsN
+ * @routine 0EAE:082 ExpandStageVramRunsO
+ * @routine 0F5E:082 ExpandStageVramRunsP
+ * @routine 100E:082 ExpandStageVramRunsQ
+ * @routine 10BE:082 ExpandStageVramRunsR
+ * @routine 116E:082 ExpandStageVramRunsS
+ * @routine 12CE:082 ExpandStageVramRunsT
+ * @routine 160E:082 ExpandStageVramRunsU
+ * @routine 18CE:082 ExpandStageVramRunsV
  * WHAT IT DOES: Builds the stage's VRAM copy buffer from a compressed list: clears it, then fills the runs the list for the
  * current stage section holds.
  * HOW: A run starts with the buffer index it fills from; its bytes follow, each stored with bit 7 dropped, and bit 7 set on
@@ -49,30 +91,39 @@ static void expand_stage_lists(void)
  */
 void stage_vram_runs_expand(void)
 {
-    const uint8_t *p = stage_vram_runs_record(g.stage, g.section_index);
-    unsigned y = 0;
+    const StageVramRunsRecord *r = system_vram_runs_record(g.stage, g.section_index);
 
     memset(g.stage_vram_buffer, 0, sizeof g.stage_vram_buffer);
-    if (!p)
+    if (!r->present)
         return;
-    for (;;) {
-        unsigned x = p[y++];
-        bool last;
-
-        do {
-            uint8_t value = p[y++];
-
-            if (value == RUN_END)
-                return;
-            g.stage_vram_buffer[x & 0xFF] = value & 0x7F;
-            x++;
-            last = (value & 0x80) != 0;
-        } while (!last);
-    }
+    for (unsigned i = 0; i < r->count; i++)
+        g.stage_vram_buffer[r->stores[i].at] = r->stores[i].value;
 }
 
 /*
  * @routine 024E:0B1 StartStageLists
+ * @routine 050E:0B1 StartStageListsB
+ * @routine 05BE:0B1 StartStageListsC
+ * @routine 071E:0B1 StartStageListsD
+ * @routine 07CE:0B1 StartStageListsE
+ * @routine 087E:0B1 StartStageListsF
+ * @routine 092E:0B1 StartStageListsG
+ * @routine 09DE:0B1 StartStageListsH
+ * @routine 0A8E:0B1 StartStageListsI
+ * @routine 0B3E:0B1 StartStageListsJ
+ * @routine 0BEE:0B1 StartStageListsK
+ * @routine 0C9E:0B1 StartStageListsL
+ * @routine 0D4E:0B1 StartStageListsM
+ * @routine 0DFE:0B1 StartStageListsN
+ * @routine 0EAE:0B1 StartStageListsO
+ * @routine 0F5E:0B1 StartStageListsP
+ * @routine 100E:0B1 StartStageListsQ
+ * @routine 10BE:0B1 StartStageListsR
+ * @routine 116E:0B1 StartStageListsS
+ * @routine 12CE:0B1 StartStageListsT
+ * @routine 160E:0B1 StartStageListsU
+ * @routine 16BE:0B1 StartStageListsV
+ * @routine 18CE:0B1 StartStageListsW
  * WHAT IT DOES: Starts the stage's lists: the list channel for the section, the section's stage lists built into the list
  * buffer, and the section's script in script slot 6.
  */
@@ -111,6 +162,28 @@ static void clear_scroll_state(void)
 
 /*
  * @routine 024E:152 LoadStageEntry
+ * @routine 050E:152 LoadStageEntryB
+ * @routine 05BE:152 LoadStageEntryC
+ * @routine 071E:152 LoadStageEntryD
+ * @routine 07CE:152 LoadStageEntryE
+ * @routine 087E:152 LoadStageEntryF
+ * @routine 092E:152 LoadStageEntryG
+ * @routine 09DE:152 LoadStageEntryH
+ * @routine 0A8E:152 LoadStageEntryI
+ * @routine 0B3E:152 LoadStageEntryJ
+ * @routine 0BEE:152 LoadStageEntryK
+ * @routine 0C9E:152 LoadStageEntryL
+ * @routine 0D4E:152 LoadStageEntryM
+ * @routine 0DFE:152 LoadStageEntryN
+ * @routine 0EAE:152 LoadStageEntryO
+ * @routine 0F5E:152 LoadStageEntryP
+ * @routine 100E:152 LoadStageEntryQ
+ * @routine 10BE:152 LoadStageEntryR
+ * @routine 116E:152 LoadStageEntryS
+ * @routine 12CE:152 LoadStageEntryT
+ * @routine 160E:152 LoadStageEntryU
+ * @routine 16BE:152 LoadStageEntryV
+ * @routine 18CE:152 LoadStageEntryW
  * WHAT IT DOES: Loads the stage section's entry record: the scroll slots' screen and position, the camera mode and limits,
  * the player's start position and the raster effect.
  * HOW: The record is the word of the overlay's table by g.section_entry; its bytes go to the scroll state, the camera's limits
@@ -119,55 +192,51 @@ static void clear_scroll_state(void)
  */
 static void load_stage_entry(uint8_t saved_screen, uint8_t saved_x)
 {
-    const uint8_t *p = stage_entry_record(g.stage, g.section_entry);
-    unsigned y = 0;
+    const StageEntryRecord *p = system_entry_record(g.stage, g.section_entry);
     uint8_t a;
 
     g.raster_stage = 0;
-    if (!p)
+    if (!p->present)
         return;
-    a = p[y++];
+    a = p->x_screen;
     for (unsigned s = 0; s < SCROLL_ENTRIES; s++) {
         g.x_hi_screen[s] = a;
-        g.scroll_x[s] = scroll_with_high(g.scroll_x[s], a & 1);
+        g.scroll_x[s] = scroll_with_screen(g.scroll_x[s], a & 1);
     }
-    a = p[y++];
+    a = p->y_screen;
     g.y_hi_screen[0] = a;
-    g.scroll_y[0] = scroll_with_high(g.scroll_y[0], a & 1);
-    g.scroll_x[0] = scroll_with_low(g.scroll_x[0], p[y++]);
-    g.scroll_y[0] = scroll_with_low(g.scroll_y[0], p[y++]);
-    g.camera_mode = p[y++];
-    g.column_blocks[0] = p[y++];
-    g.scroll_x_min_screen = p[y++];
-    g.scroll_x_max = (uint16_t)((g.scroll_x_max & 0x00FF) | p[y++] << 8);
-    g.scroll_y_min_screen = p[y++];
-    g.scroll_y_max = (uint16_t)((g.scroll_y_max & 0x00FF) | p[y++] << 8);
+    g.scroll_y[0] = scroll_with_screen(g.scroll_y[0], a & 1);
+    g.scroll_x[0] = scroll_with_px_in_screen(g.scroll_x[0], p->x_in_screen);
+    g.scroll_y[0] = scroll_with_px_in_screen(g.scroll_y[0], p->y_in_screen);
+    g.camera_mode = p->camera_mode;
+    g.column_blocks[0] = p->column_blocks;
+    g.scroll_x_min_screen = p->x_min_screen;
+    g.scroll_x_max = (uint16_t)((g.scroll_x_max & 0x00FF) | p->x_max_high << 8);
+    g.scroll_y_min_screen = p->y_min_screen;
+    g.scroll_y_max = (uint16_t)((g.scroll_y_max & 0x00FF) | p->y_max_high << 8);
     if (g.stage_flags & SKIP_BIT) {
         g.stage_flags &= (uint8_t)~SKIP_BIT;
-        y += 2;
     } else {
-        a = p[y];
+        a = p->start_x;
         if (a != 0) {
-            y++;
-            object_set_x_low(&g.objects[0], a);
+            object_set_px_x_in_screen(&g.objects[0], a);
         } else {
             g.x_hi_screen[0] = saved_screen;
-            g.scroll_x[0] = scroll_with_low(scroll_with_high(g.scroll_x[0], saved_screen & 1), saved_x);
-            y++;
+            g.scroll_x[0] = scroll_with_px_in_screen(scroll_with_screen(g.scroll_x[0], saved_screen & 1), saved_x);
         }
-        object_set_px_y(&g.objects[0], p[y++]);          /* the low byte set, the screen byte 0 */
-        object_set_px_x(&g.objects[0], object_x_low(&g.objects[0]));
+        object_set_px_y(&g.objects[0], p->start_y);          /* the low byte set, the screen byte 0 */
+        object_set_px_x(&g.objects[0], object_px_x_in_screen(&g.objects[0]));
         if (g.character != 0) {
             unsigned kind = g.objects[0].state;
 
             if (kind >= KIND_FIRST && kind - KIND_FIRST < KIND_SPAN) {
-                object_set_x_low(&g.objects[0], (uint8_t)(object_x_low(&g.objects[0]) + stage_character_offset(kind - KIND_FIRST)));
+                object_set_px_x_in_screen(&g.objects[0], (uint8_t)(object_px_x_in_screen(&g.objects[0]) + stage_character_offset(kind - KIND_FIRST)));
             }
         }
     }
-    g.raster_effect = p[y++];
+    g.raster_effect = p->raster_effect;
     g.raster_arg = 0;
-    a = p[y++];
+    a = p->facing;
     if (!(a & FIELD_RIGHT))
         g.objects[0].facing_left = a;
 }
@@ -178,6 +247,11 @@ void stage_setup_scroll_second(void);
 
 /*
  * @routine 024E:0EC InitStage
+ * @routine 050E:0FB SetUpStageScrollTwice
+ * @routine 12CE:0FB SetUpStageScrollTwice12CE
+ * @routine 116E:0FB SetUpStageScrollTwice116E
+ * @routine 100E:0FB SetUpStageScrollTwice100E
+ * @routine 160E:0FB ResetScrollAndSetUpSection160E
  * WHAT IT DOES: Starts a stage: clears the screen and the scroll state, loads the section's entry record, and runs the
  * camera's set-up; when the section's effect has a second set-up, clears and loads again and runs that; then clears the
  * scroll state once more and loads the entry.
@@ -186,12 +260,15 @@ void stage_setup_scroll_second(void);
 WaitRun stage_init(void)
 {
     static uint8_t at;
+    STATE_KEEP_LOCAL(at);
     static uint8_t screen, x;
+    STATE_KEEP_LOCAL(screen);
+    STATE_KEEP_LOCAL(x);
     WaitRun run;
 
     if (at == 0) {
         screen = g.x_hi_screen[0];
-        x = scroll_low(g.scroll_x[0]);
+        x = scroll_px_in_screen(g.scroll_x[0]);
         at = 1;
     }
     run = screen_clear();
@@ -228,7 +305,9 @@ void player_stage_start(void);
 /* An anchor object's own state: the frames it holds (its second place). */
 typedef OBJECT_OWN_VIEW {
     uint8_t unused;
-    uint8_t hold;
+    uint8_t hold;                       /* $3510 (OBJ_WORK_E) */
+    uint8_t unused_3568;
+    uint8_t angle;                      /* $35C0 (OBJ_WORK_G, the original's angle_lo) */
 } AnchorOwn;
 OBJECT_OWN_FITS(AnchorOwn);
 #define ANCHOR_HOLD(o) (OBJECT_OWN(AnchorOwn, o)->hold)
@@ -240,6 +319,7 @@ OBJECT_OWN_FITS(AnchorOwn);
 
 /*
  * @routine 024E:353 SpawnStageObjectsRows01
+ * @routine 05BE:353 SpawnStageObjectsRows01Long
  * WHAT IT DOES: Puts the stage's first two spawn rows in their slots, sets the two stage bytes (0 and $C0), clears bit 5 of
  * g.stage_flags and starts list channel 2 with list $65.
  */
@@ -255,6 +335,7 @@ void stage_spawn_rows01(void)
 
 /*
  * @routine 024E:798 SpawnStageObjectsRows34
+ * @routine 05BE:798 SpawnStageObjectsRows34Long
  * WHAT IT DOES: Unless g.stage_flags's bit 0 is set, spawns rows 3 and 4, backs the two anchor objects' high position bytes
  * off by one, gives them speed 4 and a hold of $20, and sets the time-slowing mode to 2.
  */
@@ -266,16 +347,41 @@ void stage_spawn_rows_34(void)
     object_spawn_stage_row(4);
     g.objects[ANCHOR_X].x = (g.objects[ANCHOR_X].x - 0x10000u) & OBJ_POS_MASK;      /* the screen byte down one */
     g.objects[ANCHOR_Y].y = (g.objects[ANCHOR_Y].y - 0x10000u) & OBJ_POS_MASK;
-    object_set_vx_high(&g.objects[ANCHOR_X], 4);
-    object_set_vy_high(&g.objects[ANCHOR_Y], 4);
+    g.objects[ANCHOR_X].vx = (int16_t)(4 << 8);     /* rows 3 and 4 just emptied both slots (object_spawn_stage_row): the low bytes are 0 */
+    g.objects[ANCHOR_Y].vy = (int16_t)(4 << 8);
     ANCHOR_HOLD(&g.objects[ANCHOR_X]) = 0x20;
     ANCHOR_HOLD(&g.objects[ANCHOR_Y]) = 0x20;
+    OBJECT_OWN(AnchorOwn, &g.objects[ANCHOR_X])->angle = 0;        /* the first one's angle cleared (angle_lo, $35C0) */
     g.time_slow_mode = 2;
 }
 
 /*
  * @routine 024E:25F SetUpStageObjects
  * @routine 024E:24F StepScrollAndRunObjects
+ * @routine 050E:25F SetUpStageObjectsB
+ * @routine 05BE:25F SetUpStageObjectsC
+ * @routine 071E:25F SetUpStageObjectsD
+ * @routine 07CE:25F SetUpStageObjectsE
+ * @routine 087E:25F SetUpStageObjectsF
+ * @routine 092E:25F SetUpStageObjectsG
+ * @routine 09DE:25F SetUpStageObjectsH
+ * @routine 0A8E:25F SetUpStageObjectsI
+ * @routine 0B3E:25F SetUpStageObjectsJ
+ * @routine 0BEE:25F SetUpStageObjectsK
+ * @routine 0C9E:25F SetUpStageObjectsL
+ * @routine 0D4E:25F SetUpStageObjectsM
+ * @routine 0DFE:25F SetUpStageObjectsN
+ * @routine 0EAE:25F SetUpStageObjectsO
+ * @routine 0F5E:25F SetUpStageObjectsP
+ * @routine 100E:25F SetUpStageObjectsQ
+ * @routine 10BE:25F SetUpStageObjectsR
+ * @routine 116E:25F SetUpStageObjectsS
+ * @routine 12CE:25F SetUpStageObjectsT
+ * @routine 160E:25F SetUpStageObjectsU
+ * @routine 16BE:25F SetUpStageObjectsV
+ * @routine 18CE:25F SetUpStageObjectsW
+ * @routine 13EE:24F StepThenBank8_13EE
+ * @routine 13EE:25F LoadLevelStream13EE
  * WHAT IT DOES: Sets a stage's objects up: clears the enemy slots, places the object stream and the axis from the section's
  * record, clears the event flags when the record says to, walks the whole stream once, and then runs the objects' first frame
  * (the stream's scroll step and the objects), as its tail jump to StepScrollAndRunObjects does: before the caller moves the
@@ -291,7 +397,14 @@ void stage_objects_set_up(void)
     (void)objects_run();
 }
 
-/* The stage start's sounds and its end (src/rondo/system/stage_flow.c StageStartSound, StageStartMusic*, StageStartDone). */
+/* The stage start's sounds and its end (src/rondo/system/stage_flow.c StageStartSound, StageStartMusic*, StageStartDone).
+   @routine 024D:06A StageStartBossMusic
+   @routine 024D:06E StageStartMusicBoss
+   @routine 024D:077 StageStartMusicKeep
+   @routine 024D:079 StageStartMusicByStage
+   @routine 024D:082 StageStartSound
+   @routine 024D:087 StageStartPlain
+   @routine 024D:093 StageStartDone */
 static void start_sound(uint8_t command)
 {
     g.fade_sound = command;                         /* kept, and sent */
@@ -335,7 +448,7 @@ static void start_done(void)                        /* sub-mode 5, the forced pa
 void stage_entry_reload(void)
 {
     uint8_t screen = g.x_hi_screen[0];
-    uint8_t x = scroll_low(g.scroll_x[0]);
+    uint8_t x = scroll_px_in_screen(g.scroll_x[0]);
     uint8_t flags = g.stage_flags;
 
     clear_scroll_state();
@@ -356,6 +469,28 @@ void stage_entry_reload(void)
 
 /*
  * @routine 024D:02D StageStart
+ * @routine 05BD:02D StageStart05BD
+ * @routine 071D:02D StageStart071D
+ * @routine 087D:02D StageStart087D
+ * @routine 09DD:02D StageStart09DD
+ * @routine 0B3D:02D StageStart0B3D
+ * @routine 0C9D:02D StageStart0C9D
+ * @routine 0DFD:02D StageStart0DFD
+ * @routine 0EAD:02D StageStart0EAD
+ * @routine 0F5D:02D StageStart0F5D
+ * @routine 100D:02D StageStart100D
+ * @routine 10BD:02D StageStart10BD
+ * @routine 116D:02D StageStart116D
+ * @routine 12CD:02D StageStart12CD
+ * @routine 160D:02D StageStart160D
+ * @routine 16BD:02D StageStart16BD
+ * @routine 18CD:02D StageStart18CD
+ * @routine 050D:02D StageStart050D
+ * @routine 07CD:02D StageStart07CD
+ * @routine 092D:02D StageStart092D
+ * @routine 0A8D:02D StageStart0A8D
+ * @routine 0BED:02D StageStart0BED
+ * @routine 0D4D:02D StageStart0D4D
  * WHAT IT DOES: A stage's start: the game state wiped, its lists, VRAM runs, set-up, objects and player, then the music by
  * stage: with g.stage_flags's bit 0 clear StageStartPlain; else the secret stages the by-stage music, stage $0C the same
  * kept, stage $10 the boss music, others the card's play-again (the first stage's).
@@ -364,6 +499,7 @@ void stage_entry_reload(void)
 WaitRun stage_sub_start(void)
 {
     static uint8_t at;
+    STATE_KEEP_LOCAL(at);
     WaitRun run;
 
     if (at == 0) {

@@ -18,7 +18,7 @@
 
 static void step_fly_list(unsigned slot)
 {
-    (void)object_step_frames(slot, fireball_list(FIREBALL_LIST_FLY_STEP));
+    (void)object_play_list(slot, fireball_list(FIREBALL_LIST_FLY_STEP));
 }
 
 /*
@@ -34,7 +34,7 @@ static void state_0(unsigned slot)
     uint8_t angle;
 
     object_load_record(slot);
-    object_set_vx_high(o, 0xE0);
+    o->vx = (int16_t)0xE000;                /* whole: both starts (stage1_boss.c, stage1_boss_death.c) emptied the slot, the fraction is 0 */
     object_apply_velocity_x(slot);
     angle = angle_between_offset(object_px_x(o), object_px_y(o), object_px_x(player), object_px_y(player), 0x0000, 0xFFF0);
     object_set_velocity_from_angle(o, angle, 0x0280);
@@ -86,7 +86,7 @@ static void state_2(unsigned slot)
 static bool near_boss(const Object *o)
 {
     const Object *boss = &g.objects[BOSS_SLOT];
-    unsigned ox = object_x_low(o), oy = object_y_low(o), bx = object_x_low(boss), by = object_y_low(boss);
+    unsigned ox = object_px_x_in_screen(o), oy = object_px_y_in_screen(o), bx = object_px_x_in_screen(boss), by = object_px_y_in_screen(boss);
     unsigned dx = ox > bx ? ox - bx : bx - ox;
     unsigned dy = oy > by ? oy - by : by - oy;
 
@@ -107,7 +107,7 @@ static void state_3(unsigned slot)
     uint8_t angle;
 
     step_fly_list(slot);
-    angle = angle_between(object_px_x(o), object_px_y(o), object_x_low(boss), object_y_low(boss));
+    angle = angle_between(object_px_x(o), object_px_y(o), object_px_x_in_screen(boss), object_px_y_in_screen(boss));
     object_set_velocity_from_angle(o, angle, 0x0280);
     object_apply_velocity(slot);
     if (!near_boss(o))
@@ -117,7 +117,7 @@ static void state_3(unsigned slot)
     g.objects[BOSS_PIECE_SLOT].frame = 1;
     g.objects[BOSS_PIECE_SLOT].anim_step = 0;
     g.objects[BOSS_PIECE_SLOT].anim_timer = 0;
-    BOSS_PHASE_COUNT(boss) = fireball_hit_value(next_random(g.random) & 0x03);
+    BOSS_PHASE_COUNT(boss) = fireball_hit_value(next_random(&g.random) & 0x03);
     object_clear(slot);
 }
 
@@ -157,14 +157,14 @@ static void sub_1(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    (void)object_step_frames(slot, fireball_list(FIREBALL_LIST_FALL_STEP));
+    (void)object_play_list(slot, fireball_list(FIREBALL_LIST_FALL_STEP));
     object_apply_gravity_unlimited(slot);
     object_apply_velocity_y(slot);
-    if (object_y_low(o) < 0xB8)
+    if (object_px_y_in_screen(o) < 0xB8)
         return;
     o->sprite_set = 3;
     o->frame = 0;
-    object_set_vx_high(o, 0xFC);
+    o->vx = (int16_t)0xFC00;                /* whole: sub_0 set the X speed 0 and nothing since changed it */
     o->vy = (int16_t)0xFE00;
     o->anim_step = 0;
     o->anim_timer = 0;
@@ -178,7 +178,7 @@ static void sub_1(unsigned slot)
  */
 static void sub_2(unsigned slot)
 {
-    if (object_step_frames(slot, fireball_list(FIREBALL_LIST_END_STEP)) == FRAME_LIST_ENDED)
+    if (object_play_list(slot, fireball_list(FIREBALL_LIST_END_STEP)) == FRAME_LIST_ENDED)
         object_clear(slot);
     else
         object_apply_velocity(slot);

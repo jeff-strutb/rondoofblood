@@ -6,39 +6,21 @@
 #include "system/state.h"
 
 #define SCORE_MARK_BITS 0xA0
+#define SCORE_MAX 999999u
 #define SOUND_EXTRA_LIFE 0x52
-#define STOCK_MAX 0x99
-
-/* Two packed decimal digits and a carry, as the processor adds them in decimal mode. */
-static uint8_t add_decimal(uint8_t a, uint8_t b, bool *carry)
-{
-    unsigned low = (a & 0x0Fu) + (b & 0x0Fu) + (*carry ? 1u : 0u);
-    unsigned sum;
-
-    if (low >= 0x0A)
-        low += 0x06;
-    sum = low + (a & 0xF0u) + (b & 0xF0u);
-    if (sum >= 0xA0)
-        sum += 0x60;
-    *carry = (sum & 0xFF00u) != 0;
-    return (uint8_t)sum;
-}
+#define STOCK_MAX 99
 
 /* The sum of `low` and `middle` points on the score; past 999999 every digit becomes 9. */
-static bool add_points(uint8_t low, uint8_t middle)
+bool score_add_points(uint32_t points)
 {
-    bool carry = false;
-    uint8_t old_middle = g.score[1];
+    uint8_t old_middle = decimal_pair(g.score, 1);
 
-    g.score[0] = add_decimal(low, g.score[0], &carry);
-    g.score[1] = add_decimal(middle, g.score[1], &carry);
-    g.score[2] = add_decimal(0, g.score[2], &carry);
-    if (carry) {
-        g.score[0] = 0x99;
-        g.score[1] = 0x99;
-        g.score[2] = 0x99;
-    }
-    return ((old_middle ^ g.score[1]) & SCORE_MARK_BITS) != 0;
+    /* The original added the pairs of digits in decimal mode, the carry out of the last pair setting every digit to 9: for
+       the decimal points it is given that is the sum, held at 999999. */
+    g.score += points;
+    if (g.score > SCORE_MAX)
+        g.score = SCORE_MAX;
+    return ((old_middle ^ decimal_pair(g.score, 1)) & SCORE_MARK_BITS) != 0;
 }
 
 /*
@@ -48,7 +30,7 @@ static bool add_points(uint8_t low, uint8_t middle)
  */
 bool score_add_byte(uint8_t points_bcd)
 {
-    return add_points(points_bcd, 0);
+    return score_add_points(decimal_number(points_bcd));
 }
 
 /*
@@ -57,7 +39,7 @@ bool score_add_byte(uint8_t points_bcd)
  */
 bool score_add_word(uint16_t points_bcd)
 {
-    return add_points((uint8_t)points_bcd, (uint8_t)(points_bcd >> 8));
+    return score_add_points(decimal_number(points_bcd));
 }
 
 /*
@@ -67,12 +49,8 @@ bool score_add_word(uint16_t points_bcd)
  */
 void give_extra_life(void)
 {
-    bool carry = true;
-
     sound_play(SOUND_EXTRA_LIFE);
-    g.stock = add_decimal(g.stock, 0, &carry);
-    if (carry)
-        g.stock = STOCK_MAX;
+    g.stock = g.stock >= STOCK_MAX ? STOCK_MAX : (uint8_t)(g.stock + 1u);       /* the stock a number 0 to 99, held at 99 */
 }
 
 /*

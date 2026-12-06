@@ -1,172 +1,137 @@
 /*
- * stage3s_tables.c: the tables of stage 3's secret route's objects' overlay (stage3s_tables.h), at the addresses the original's
- * code read them at, in the objects' overlay.
+ * stage3s_tables.c: the readers of stage 3's secret route's objects' tables (stage3s_tables.h), over the tables as the game holds
+ * them (stage3s_data.h, written by tools/tablegen). Each reader indexes as the original's code did: an index in a byte where it
+ * took one, so a reader gives what the original read for every index the game can pass.
  */
-#include "data/data_internal.h"
+#include "data/stage3s_data.h"
 #include "data/stage3s_tables.h"
 
-#define RISING_BLOCK_Y 0xB144u          /* a word each (pixel low, then screen) */
-#define LEVEL_BLOCK_Y 0xB1A2u
-#define RISING_PIECE_LIST 0xB203u
-#define BREAK_SPEEDS 0xB30Fu            /* four bytes a piece: X speed, then Y speed, low bytes first */
-
-static uint16_t word_of(const uint8_t *p)
-{
-    return (uint16_t)(p[0] | p[1] << 8);
-}
-
+/* A word at twice the start argument, in a byte. */
 uint16_t stage3s_rising_block_y(unsigned arg)
 {
-    return word_of(overlay_bytes(RISING_BLOCK_Y) + (uint8_t)(arg << 1));
+    return stage3s_data.rising_block_ys[arg & 0x7Fu];
 }
 
 uint16_t stage3s_level_block_y(unsigned arg)
 {
-    return word_of(overlay_bytes(LEVEL_BLOCK_Y) + (uint8_t)(arg << 1));
+    return stage3s_data.level_block_ys[arg & 0x7Fu];
 }
 
-const uint8_t *stage3s_rising_piece_list(void)
+FrameList stage3s_rising_piece_list(void)
 {
-    return overlay_bytes(RISING_PIECE_LIST);
+    return stage3s_data.rising_piece_list;
 }
 
+/* Pieces 0 to 2: the loop over slots $3D to $3F (object/stage3s_kinds.c). */
 int16_t stage3s_break_vx(unsigned n)
 {
-    return (int16_t)word_of(overlay_bytes(BREAK_SPEEDS) + 4u * n);
+    return stage3s_data.break_speeds[n % STAGE3S_BREAK_PIECES].vx;
 }
 
 int16_t stage3s_break_vy(unsigned n)
 {
-    return (int16_t)word_of(overlay_bytes(BREAK_SPEEDS) + 4u * n + 2u);
+    return stage3s_data.break_speeds[n % STAGE3S_BREAK_PIECES].vy;
 }
 
 /* ---- the boss chain ---- */
 
-#define CHAIN_ATTR_BY_HEIGHT 0xB3CBu    /* sixteen bytes */
-#define CHAIN_PICKS 0xB84Bu             /* eight bytes */
-#define CHAIN_ORBIT_PLACES 0xB894u      /* four bytes a side: X, then Y, low bytes first */
-#define CHAIN_ORBIT_VX_ADD 0xB8E3u      /* a word a side */
-#define CHAIN_ORBIT_TURN 0xB8E7u        /* a byte a side */
-#define CHAIN_SHIFT 0xB912u             /* a word a side */
-#define CHAIN_DIVE_VX 0xB970u           /* four words */
-#define CHAIN_DIVE_VY 0xB978u           /* four words */
-#define CHAIN_HITBOX_BY_SIGN 0xB9CDu
-#define CHAIN_LEAP_X 0xBA3Eu
-#define CHAIN_LEAP_VX_HIGH 0xBA40u
-#define CHAIN_LEAP_VX_ADD 0xBA7Cu       /* a word a side */
-#define CHAIN_PATTERNS 0xBD31u          /* eight addresses */
-#define SEGMENT_LAG 0xBE24u             /* by the segment (the table's 21 bytes, then what follows them) */
-#define SEGMENT_LAG_SHORT 0xBE99u
-#define SEGMENT_FRAME 0xBE39u
-#define SEGMENT_HALF_SIZE 0xBE4Fu
-#define THROWN_VX 0xBFA2u               /* four words */
-
-static const uint16_t chain_lists[CHAIN_LISTS] = {
-    [CHAIN_LIST_RISE] = 0xB7ADu, [CHAIN_LIST_DIVE] = 0xB9B3u, [CHAIN_LIST_LAND] = 0xBA96u, [CHAIN_LIST_THROW] = 0xBAE6u,
-    [CHAIN_LIST_SINK] = 0xBB45u, [CHAIN_LIST_LEAP] = 0xBC8Au, [CHAIN_LIST_DISSOLVE] = 0xBCD9u,
-    [CHAIN_LIST_SEGMENT_STRUCK] = 0xBEFDu, [CHAIN_LIST_SEGMENT_FALL] = 0xBF4Eu, [CHAIN_LIST_THROWN_FLY] = 0xBFEFu,
-    [CHAIN_LIST_THROWN_BREAK] = 0xC010u,
-};
-
-const uint8_t *stage3s_chain_list(Stage3sChainList list)
+FrameList stage3s_chain_list(Stage3sChainList list)
 {
-    return overlay_bytes(chain_lists[list]);
+    return stage3s_data.chain_lists[list];
 }
 
 uint8_t stage3s_chain_attr_by_height(unsigned y_nibble)
 {
-    return overlay_bytes(CHAIN_ATTR_BY_HEIGHT)[y_nibble & 0x0Fu];
+    return stage3s_data.chain_attr_by_height[y_nibble & 0x0Fu];
 }
 
 uint8_t stage3s_chain_pick(unsigned count)
 {
-    return overlay_bytes(CHAIN_PICKS)[count & 7u];
+    return stage3s_data.chain_picks[count & 7u];
 }
 
 uint16_t stage3s_chain_orbit_x(unsigned side)
 {
-    return word_of(overlay_bytes(CHAIN_ORBIT_PLACES) + 4u * (side & 1u));
+    return stage3s_data.chain_orbit_places[side & 1u].x;
 }
 
 uint16_t stage3s_chain_orbit_y(unsigned side)
 {
-    return word_of(overlay_bytes(CHAIN_ORBIT_PLACES) + 4u * (side & 1u) + 2u);
+    return stage3s_data.chain_orbit_places[side & 1u].y;
 }
 
 int16_t stage3s_chain_orbit_vx_add(unsigned side)
 {
-    return (int16_t)word_of(overlay_bytes(CHAIN_ORBIT_VX_ADD) + 2u * (side & 1u));
+    return stage3s_data.chain_orbit_vx_adds[side & 1u];
 }
 
 uint8_t stage3s_chain_orbit_turn(unsigned side)
 {
-    return overlay_bytes(CHAIN_ORBIT_TURN)[side & 1u];
+    return stage3s_data.chain_orbit_turns[side & 1u];
 }
 
 int16_t stage3s_chain_shift(unsigned side)
 {
-    return (int16_t)word_of(overlay_bytes(CHAIN_SHIFT) + 2u * (side & 1u));
+    return stage3s_data.chain_shifts[side & 1u];
 }
 
 int16_t stage3s_chain_dive_vx(unsigned pick)
 {
-    return (int16_t)word_of(overlay_bytes(CHAIN_DIVE_VX) + 2u * (pick & 3u));
+    return stage3s_data.chain_dives[pick & 3u].vx;
 }
 
 int16_t stage3s_chain_dive_vy(unsigned pick)
 {
-    return (int16_t)word_of(overlay_bytes(CHAIN_DIVE_VY) + 2u * (pick & 3u));
+    return stage3s_data.chain_dives[pick & 3u].vy;
 }
 
 uint8_t stage3s_chain_hitbox_by_sign(unsigned negative)
 {
-    return overlay_bytes(CHAIN_HITBOX_BY_SIGN)[negative & 1u];
+    return stage3s_data.chain_hitbox_by_sign[negative & 1u];
 }
 
 uint8_t stage3s_chain_leap_x(unsigned side)
 {
-    return overlay_bytes(CHAIN_LEAP_X)[side & 1u];
+    return stage3s_data.chain_leap_xs[side & 1u];
 }
 
-uint8_t stage3s_chain_leap_vx_high(unsigned side)
+uint16_t stage3s_chain_leap_vx(unsigned side)
 {
-    return overlay_bytes(CHAIN_LEAP_VX_HIGH)[side & 1u];
+    return stage3s_data.chain_leap_vxs[side & 1u];
 }
 
 int16_t stage3s_chain_leap_vx_add(unsigned side)
 {
-    return (int16_t)word_of(overlay_bytes(CHAIN_LEAP_VX_ADD) + 2u * (side & 1u));
+    return stage3s_data.chain_leap_vx_adds[side & 1u];
 }
 
-/* @routine 072C:5A5 (the dissolve's table at $BD31, 072C:5C1's address stepped as a whole word) */
+/* Patterns 0 to 7 and words 0 to 63: the loops of object/stage3s_chain.c. */
 TileWord stage3s_chain_pattern_word(unsigned pattern, unsigned word)
 {
-    uint16_t address = (uint16_t)(word_of(overlay_bytes((uint16_t)(CHAIN_PATTERNS + 2u * pattern))) + word);
-
-    return tile_word_of(address);
+    return stage3s_data.chain_patterns[pattern % STAGE3S_CHAIN_PATTERNS][word % STAGE3S_CHAIN_PATTERN_WORDS];
 }
 
 uint8_t stage3s_segment_lag(unsigned segment)
 {
-    return overlay_bytes(SEGMENT_LAG)[segment & 0xFFu];
+    return stage3s_data.segment_lags[segment & 0xFFu];
 }
 
 uint8_t stage3s_segment_lag_short(unsigned segment)
 {
-    return overlay_bytes(SEGMENT_LAG_SHORT)[segment & 0xFFu];
+    return stage3s_data.segment_lags_short[segment & 0xFFu];
 }
 
 uint8_t stage3s_segment_frame(unsigned segment)
 {
-    return overlay_bytes(SEGMENT_FRAME)[segment & 0xFFu];
+    return stage3s_data.segment_frames[segment & 0xFFu];
 }
 
 uint8_t stage3s_segment_half_size(unsigned frame_less_one)
 {
-    return overlay_bytes(SEGMENT_HALF_SIZE)[frame_less_one & 0xFFu];
+    return stage3s_data.segment_half_sizes[frame_less_one & 0xFFu];
 }
 
 int16_t stage3s_thrown_vx(unsigned n)
 {
-    return (int16_t)word_of(overlay_bytes(THROWN_VX) + 2u * (n & 0xFFu));
+    return stage3s_data.thrown_vxs[n & 0xFFu];
 }

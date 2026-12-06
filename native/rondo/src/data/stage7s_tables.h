@@ -1,6 +1,6 @@
 /*
- * stage7s_tables.h: the tables of stage 7's secret route's objects' overlay (sector 0CA9) its own kinds read, at the addresses the
- * original's code read them at. A frame list is a pointer for object_step_frames; a reader says which routine reads it.
+ * stage7s_tables.h: the tables of stage 7's secret route's objects' overlay (sector 0CA9) its own kinds read, held in
+ * data/stage7s_data.h. A frame list is a FrameList for object_play_list; a reader says which routine reads it.
  */
 #ifndef RONDO_STAGE7S_TABLES_H
 #define RONDO_STAGE7S_TABLES_H
@@ -8,6 +8,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "data/frame_list.h"
 #include "data/video_tables.h"
 
 typedef enum Stage7sList {
@@ -19,12 +20,12 @@ typedef enum Stage7sList {
     S7_LIST_CAGE_ROLL,                  /* $C191 */
     S7_LISTS
 } Stage7sList;
-const uint8_t *stage7s_list(Stage7sList list);
+FrameList stage7s_list(Stage7sList list);
 /* The lists by a number: kind $28's three, kind $26's three, kind $2B's eight (by start argument), kind $2C's eight. */
-const uint8_t *stage7s_sounded_list(unsigned n);
-const uint8_t *stage7s_drifter_list(unsigned n);
-const uint8_t *stage7s_ring_list(unsigned arg);
-const uint8_t *stage7s_orbit_list(unsigned n);
+FrameList stage7s_sounded_list(unsigned n);
+FrameList stage7s_drifter_list(unsigned n);
+FrameList stage7s_ring_list(unsigned arg);
+FrameList stage7s_orbit_list(unsigned n);
 
 typedef struct Stage7sSpeed {
     int16_t vx, vy;
@@ -35,10 +36,10 @@ uint8_t stage7s_block_wait(unsigned arg);
 /* @routine 0CAB:882 FollowAndFacePlayer: whether the eye shows at the boss's frame. */
 uint8_t stage7s_eye_shows(uint8_t boss_frame);
 /* @routine 0CAB:8EF StartSoundedPiece: its X speed's high byte by its facing, its sound by its number. */
-uint8_t stage7s_sounded_vx_high(unsigned facing_left);
+int16_t stage7s_sounded_vx(unsigned facing_left);
 uint8_t stage7s_sounded_sound(unsigned n);
 /* @routine 0CAB:94E StartSideDrifter: its X speed's high byte by its facing, its speeds by its number. */
-uint8_t stage7s_drifter_vx_high(unsigned facing_left);
+int16_t stage7s_drifter_vx(unsigned facing_left);
 Stage7sSpeed stage7s_drifter_speed(unsigned n);
 /* @routine 0CAC:3C1: the shard's speed words (pick 0 to 7): its first step's, then its X and Y speeds. */
 int16_t stage7s_shard_step(unsigned pick);
@@ -46,7 +47,7 @@ int16_t stage7s_shard_vx(unsigned pick);
 int16_t stage7s_shard_vy(unsigned pick);
 /* @routine 0CAC:47A: the bouncer's X speed's high byte by its facing, its speed (pick 0 to 7), its angle by its start argument, its
    half height by its frame less $17. */
-uint8_t stage7s_bouncer_vx_high(unsigned facing_left);
+int16_t stage7s_bouncer_vx(unsigned facing_left);
 uint16_t stage7s_bouncer_speed(unsigned pick);
 uint8_t stage7s_bouncer_angle(unsigned arg);
 uint8_t stage7s_bouncer_half_h(unsigned frame_less_17);
@@ -78,7 +79,7 @@ typedef enum Stage7sBossList {
     S7B_LIST_DEATH_FALL,                /* $BA0D */
     S7B_LISTS
 } Stage7sBossList;
-const uint8_t *stage7s_boss_list(Stage7sBossList list);
+FrameList stage7s_boss_list(Stage7sBossList list);
 /* The list channel 5 list (less $81) its frame names; 0 none. */
 uint8_t stage7s_boss_frame_list(uint8_t frame);
 /* Its hitbox by its frame less 1: whether it has one, and the box. */

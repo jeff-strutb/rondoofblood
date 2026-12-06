@@ -1,79 +1,130 @@
 /*
- * stage5_d_tables.c: the tables of zStage 5's objects of stage05_objects_d (stage5_d_tables.h), at the addresses the original's code
- * read them at, in the objects' overlay.
+ * stage5_d_tables.c: the readers of zStage 5's objects of stage05_objects_d's tables (stage5_d_tables.h), over the tables as the
+ * game holds them (stage5_data.h, written by tools/tablegen). Each reader indexes as the original's code did: an index in a byte
+ * where it took one; a facing as the one bit it is.
  */
-#include "data/data_internal.h"
-#include "data/object_tables.h"
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "data/stage5_d_tables.h"
+#include "data/stage5_data.h"
 
-#define WALK_SPEEDS 0xD135u
-#define WALK_LIST 0xD137u
-#define NEXT_ATTACKS 0xD1C0u
-#define SLASH_LIST 0xD200u
-#define SLASH_SPEEDS 0xD219u
-#define BACKSTEP_LIST 0xD23Du
-#define BACKSTEP_SPEEDS 0xD24Au
-#define THRUST_SPEEDS 0xD283u
-#define THRUST_LIST 0xD285u
-#define THROW_LIST 0xD30Au
-#define ATTACK_PAUSES 0xD340u
-#define RAIN_LIST 0xD386u
-#define RAIN_COUNTS 0xD3CBu
-#define RAIN_SPEEDS 0xD3D3u
-#define STRIP_PLACES 0xD465u
-#define DAGGER_SPEEDS 0xD4DDu
-#define DAGGER_LIST 0xD511u
-#define DAGGER_BOXES 0xD71Du
-#define HOP_SPEEDS 0xD565u
-#define SHIELD_BOXES 0xD691u
-#define WAITS 0xD770u
-#define WALK_PAUSE_LISTS 0xD7D3u        /* a word per argument: the address of a list */
-
-#define BOX_BYTES 4u                    /* a hit box's row: X offset, Y offset, half width, half height */
-
-static uint8_t byte_at(unsigned address)
+/* An index the tables have no entry for: one no caller of the game passes (tools/tablegen gen_stage5.c). */
+static void outside(const char *what, unsigned index)
 {
-    return *overlay_bytes((uint16_t)address);
+    fprintf(stderr, "rondo: stage 5 has no %s %u\n", what, index);
+    exit(1);
 }
 
-static uint16_t word_at(unsigned address)
+static FrameList present(FrameList list, const char *what, unsigned index)
 {
-    return (uint16_t)(byte_at(address) | byte_at(address + 1u) << 8);
+    if (!list)
+        outside(what, index);
+    return list;
 }
 
-uint8_t stage5_d_walk_speed(uint8_t direction) { return byte_at(WALK_SPEEDS + direction); }
-const uint8_t *stage5_d_walk_list(void) { return overlay_bytes(WALK_LIST); }
-uint8_t stage5_d_next_attack(uint8_t row) { return byte_at(NEXT_ATTACKS + row); }
-const uint8_t *stage5_d_slash_list(void) { return overlay_bytes(SLASH_LIST); }
-uint8_t stage5_d_slash_speed(uint8_t facing) { return byte_at(SLASH_SPEEDS + facing); }
-const uint8_t *stage5_d_backstep_list(void) { return overlay_bytes(BACKSTEP_LIST); }
-uint8_t stage5_d_backstep_speed(uint8_t facing) { return byte_at(BACKSTEP_SPEEDS + facing); }
-uint8_t stage5_d_thrust_speed(uint8_t facing) { return byte_at(THRUST_SPEEDS + facing); }
-const uint8_t *stage5_d_thrust_list(void) { return overlay_bytes(THRUST_LIST); }
-const uint8_t *stage5_d_throw_list(void) { return overlay_bytes(THROW_LIST); }
-uint8_t stage5_d_attack_pause(uint8_t row) { return byte_at(ATTACK_PAUSES + row); }
-const uint8_t *stage5_d_rain_list(void) { return overlay_bytes(RAIN_LIST); }
-uint8_t stage5_d_rain_count(uint8_t row) { return byte_at(RAIN_COUNTS + row); }
-uint8_t stage5_d_rain_speed(uint8_t row, unsigned k) { return byte_at(RAIN_SPEEDS + row * 2u + k); }
-TileWord stage5_d_strip_place(unsigned strip) { return tile_word_of(word_at(STRIP_PLACES + strip * 2u)); }
-uint8_t stage5_d_dagger_speed(uint8_t facing) { return byte_at(DAGGER_SPEEDS + facing); }
-const uint8_t *stage5_d_dagger_list(void) { return overlay_bytes(DAGGER_LIST); }
+/* The walk's direction is 0 (left) or 1 (right) (stage5_d.c). */
+int16_t stage5_d_walk_speed(uint8_t direction)
+{
+    return stage5_data.d_walk_speeds[direction & 1u];
+}
 
+FrameList stage5_d_walk_list(void) { return stage5_data.d_walk_list; }
+
+uint8_t stage5_d_next_attack(uint8_t row)
+{
+    return stage5_data.d_next_attacks[row & 7u];
+}
+
+FrameList stage5_d_slash_list(void) { return stage5_data.d_slash_list; }
+
+int16_t stage5_d_slash_speed(uint8_t facing)
+{
+    return stage5_data.d_slash_speeds[facing & 1u];
+}
+
+FrameList stage5_d_backstep_list(void) { return stage5_data.d_backstep_list; }
+
+int16_t stage5_d_backstep_speed(uint8_t facing)
+{
+    return stage5_data.d_backstep_speeds[facing & 1u];
+}
+
+int16_t stage5_d_thrust_speed(uint8_t facing)
+{
+    return stage5_data.d_thrust_speeds[facing & 1u];
+}
+
+FrameList stage5_d_thrust_list(void) { return stage5_data.d_thrust_list; }
+FrameList stage5_d_throw_list(void) { return stage5_data.d_throw_list; }
+
+uint8_t stage5_d_attack_pause(uint8_t row)
+{
+    return stage5_data.d_attack_pauses[row & 3u];
+}
+
+FrameList stage5_d_rain_list(void) { return stage5_data.d_rain_list; }
+
+/* The eight counts the rain's loop reads: rows 0 to 7. */
+uint8_t stage5_d_rain_count(uint8_t row)
+{
+    if (row >= 8u)
+        outside("rain row", row);
+    return stage5_data.d_rain_counts[row];
+}
+
+int16_t stage5_d_rain_speed(uint8_t row, unsigned k)
+{
+    if (row >= 8u)
+        outside("rain row", row);
+    return stage5_data.d_rain_speeds[row][k & 1u];
+}
+
+/* The ten strips the dissolve's loop reads. */
+TileWord stage5_d_strip_place(unsigned strip)
+{
+    if (strip >= STAGE5_D_STRIPS)
+        outside("dissolve strip", strip);
+    return stage5_data.d_strip_places[strip];
+}
+
+int16_t stage5_d_dagger_speed(uint8_t facing)
+{
+    return stage5_data.d_dagger_speeds[facing & 1u];
+}
+
+FrameList stage5_d_dagger_list(void) { return stage5_data.d_dagger_list; }
+
+/* Four bytes a row at four times the row, in a byte. */
 uint8_t stage5_d_dagger_box(uint8_t row, unsigned k)
 {
-    return byte_at(DAGGER_BOXES + (uint8_t)(row * BOX_BYTES) + k);
+    return stage5_data.d_dagger_boxes[row & (STAGE5_D_DAGGER_BOXES - 1u)][k & 3u];
 }
 
-uint16_t stage5_d_hop_speed(uint8_t facing) { return word_at(HOP_SPEEDS + facing * 2u); }
+uint16_t stage5_d_hop_speed(uint8_t facing)
+{
+    return stage5_data.d_hop_speeds[facing & 1u];
+}
 
+/* The shield's rows are 0 to $22 (the holder's frame less 1, the last row kept). */
 uint8_t stage5_d_shield_box(uint8_t row, unsigned k)
 {
-    return byte_at(SHIELD_BOXES + (uint8_t)(row * BOX_BYTES) + k);
+    if (row >= STAGE5_D_SHIELD_BOXES)
+        outside("shield box", row);
+    return stage5_data.d_shield_boxes[row][k & 3u];
 }
 
-uint8_t stage5_d_wait(uint8_t argument) { return byte_at(WAITS + argument); }
-
-const uint8_t *stage5_d_walk_pause_list(uint8_t argument)
+/* Kind $3C's start argument is three random bits (object/stage5_e.c DripEmitter0940 starts it with the random byte masked to 7). */
+uint8_t stage5_d_wait(uint8_t argument)
 {
-    return overlay_bytes(word_at(WALK_PAUSE_LISTS + argument * 2u));
+    if (argument >= STAGE5_D_ARGUMENTS)
+        outside("walker argument", argument);
+    return stage5_data.d_waits[argument];
+}
+
+FrameList stage5_d_walk_pause_list(uint8_t argument)
+{
+    if (argument >= STAGE5_D_ARGUMENTS)
+        outside("walker argument", argument);
+    return present(stage5_data.d_walk_pause_lists[argument], "walk pause list", argument);
 }

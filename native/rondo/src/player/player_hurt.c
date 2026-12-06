@@ -20,6 +20,7 @@
 #include "player/player_hurt.h"
 #include "player/player_internal.h"
 #include "player/player_state.h"
+#include "player/player_place.h"
 
 enum {
     /* the objects Richter's overlay keeps beside him, slots 1 and 2 */
@@ -41,9 +42,9 @@ enum {
     FRAME_CROUCHED = 0x0E, FRAME_KNOCKED_UP = 0x46, FRAME_SLIDE = 0x72, SLIDE_FRAMES = 8, RESUME_FRAMES = 0x20,
     ANIM_DOWN = 0x1E, ANIM_THROWN = 0x1F, ANIM_THROWN_LAND_STOPPED = 0x20, ANIM_THROWN_LAND = 0x21,
     ANIMATION_STOPPED = 0xFF,
-    /* speeds (8.8); the *_HI ones are the speed's high byte alone, written as the original does with the fraction left */
+    /* speeds (8.8); the *_WHOLE ones are the speed's whole part (pixels a frame), set with the fraction left (set_fall_whole) */
     KNOCK_UP = 0xFC00, IN_AIR_UP = -0x0300, KIND_FIVE_UP = -0x0500, THROWN_AIR_UP = 0xFE50, THROWN_GROUND_UP = 0xFC50,
-    THROWN_FOUR_UP = 0xF980, THROWN_FOUR_RIGHT = 0x0380, HELD_FALL_HI = 0x02, HURT_FALL_HI = 0x07,
+    THROWN_FOUR_UP = 0xF980, THROWN_FOUR_RIGHT = 0x0380, HELD_FALL_WHOLE = 0x02, HURT_FALL_WHOLE = 0x07,
     FIRST_CLIMB_STATE = 5, WAVE_EVERY_EIGHTH = 0x07
 };
 
@@ -374,7 +375,7 @@ static bool floor_under_or_below(bool read_first)
         player_read_columns();
     if (player_floor_check(NULL))
         return true;
-    object_set_y_low(o, (uint8_t)(object_y_low(o) + 1));
+    player_place_y_add(o, 1);
     player_read_columns();
     return player_floor_check(NULL);
 }
@@ -411,7 +412,7 @@ static void hurt_start(void)
         if (object_px_x(hitter) >= 0x100) {
             if (object_px_x(hitter) & 0x8000)
                 KNOCK_RIGHT(o) = 1;
-        } else if (object_x_low(hitter) < object_x_low(o)) {
+        } else if (object_px_x_in_screen(hitter) < object_px_x_in_screen(o)) {
             KNOCK_RIGHT(o) = 1;
         }
     }
@@ -467,7 +468,7 @@ static void hurt_thrown(void)
         player_animation_tick();
         return;
     }
-    object_set_y_low(o, (uint8_t)(object_y_low(o) - g.column_row[column]));
+    player_place_y_add(o, -(int)g.column_row[column]);
     o->vy = 0;
     player_replace_slots_one_two();
     if (ANIMATION_TIMER(o) == ANIMATION_STOPPED) {
@@ -570,6 +571,13 @@ static void hurt_down_step(void)
         player_stand();
 }
 
+/* Sets the whole part of the Y speed (8.8) to `whole`, the fraction kept: live here, for the speed has been falling (gravity adds to
+   its fraction every frame), and the original wrote the high byte alone: kept live. */
+static void set_fall_whole(Object *o, int whole)
+{
+    o->vy = (int16_t)(whole * 0x100 + (o->vy & 0xFF));
+}
+
 /*
  * @routine 01BB:534 RichterHurtLandOnMarked
  * WHAT IT DOES: The knock lands on a marked floor: held, Y speed $0200 and the landing's sound (sounded twice, as the
@@ -581,12 +589,12 @@ static void hurt_land_on_marked(void)
     Object *o = richter();
 
     if (g.held != 0) {
-        object_set_vy_high(o, HELD_FALL_HI);
+        set_fall_whole(o, HELD_FALL_WHOLE);
         hurt_land_sound();
         hurt_land_sound();
         return;
     }
-    object_set_vy_high(o, HURT_FALL_HI);
+    set_fall_whole(o, HURT_FALL_WHOLE);
     player_land_on_marked();
 }
 
@@ -601,12 +609,12 @@ static void hurt_land_on_marked_feet(uint8_t row)
     Object *o = richter();
 
     if (g.held != 0) {
-        object_set_vy_high(o, HELD_FALL_HI);
+        set_fall_whole(o, HELD_FALL_WHOLE);
         hurt_land_sound();
         hurt_land_sound();
         return;
     }
-    object_set_vy_high(o, HURT_FALL_HI);
+    set_fall_whole(o, HURT_FALL_WHOLE);
     player_land_on_marked_feet(row);
 }
 
@@ -628,11 +636,11 @@ static void hurt_knocked(void)
         player_read_columns();
         if (player_floor_check(&column) && !player_solid_under_column(column)) {
             if (g.held == 0) {
-                object_set_vy_high(o, HURT_FALL_HI);
+                set_fall_whole(o, HURT_FALL_WHOLE);
                 player_land_on_column(column);
                 return;
             }
-            object_set_vy_high(o, HELD_FALL_HI);
+            set_fall_whole(o, HELD_FALL_WHOLE);
             player_land_on_column(column);
             hurt_land_sound();
             return;

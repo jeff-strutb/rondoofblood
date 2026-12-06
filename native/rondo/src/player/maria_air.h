@@ -48,7 +48,7 @@ void maria_land_on_marked_back(void);
 /* @routine 01DE:36B MariaLedgePose: gives her the hold on a ledge for a pose. */
 void maria_ledge_pose(uint8_t pose);
 /* @routine 01DE:37E MariaLedgeHoldAt: puts her Y at the ledge's, her animation stopped, step 0; returns her facing. */
-uint8_t maria_ledge_hold_at(uint8_t y_low);
+uint8_t maria_ledge_hold_at(void);
 /* @routine 01DE:3E2 MariaLedgeFloorBelow: the read $16 below her at her X; its bit 2 (0 or 4). */
 uint8_t maria_ledge_floor_below(void);
 

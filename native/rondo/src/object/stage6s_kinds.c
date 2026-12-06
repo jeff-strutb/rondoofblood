@@ -51,15 +51,16 @@ void stage6s_send_scatter(unsigned slot)
         p = &g.objects[to];
         own = OBJECT_OWN(Stage6sScatterOwn, p);
         own->index = s.index;
-        object_set_vx_high(p, s.step_vx_high);
-        object_set_vy_high(p, s.step_vy_high);
+        p->vx = s.step_vx;              /* find_free emptied the slot: the speeds' fractions were 0 */
+        p->vy = s.step_vy;
         own->vx = s.vx;
         own->vy = s.vy;
     }
 }
 
 /* @routine 0B4D:BBB: on every fourth count, sound $19 and a thrown item (kind $9A, number 1, a row of its facing plus 0 to 7) at Y $BE
-   from slot $30. */
+   from slot $30.
+   @routine 0B4C:5BB MaybeSound19AndSpawnPiece */
 void stage6s_debris_spurt(unsigned slot, uint8_t count)
 {
     Object *p;
@@ -73,9 +74,10 @@ void stage6s_debris_spurt(unsigned slot, uint8_t count)
         return;
     object_start_at_place(KIND_THROWN, slot, (unsigned)to);
     p = &g.objects[to];
-    object_set_y_low(p, 0xBE);
+    /* the screen of its Y and its fraction are the slot it starts at's (copied by start_at_place): only the pixel's low byte is set */
+    object_set_px_y(p, (uint16_t)((object_px_y(p) & 0xFF00u) | 0xBEu));
     THROWN_NUMBER(p) = 1;
-    THROWN_ROW(p) = (uint8_t)((next_random(g.random) & 0x07u) + g.objects[slot].facing_left);
+    THROWN_ROW(p) = (uint8_t)((next_random(&g.random) & 0x07u) + g.objects[slot].facing_left);
 }
 
 /* @routine 0B4A:4A8 LoadRecordFlingThenFall: kind $28. Its record, its first step, its speeds and frame; then it falls (no limit). */
@@ -106,6 +108,9 @@ OBJECT_OWN_FITS(Stage6sColumn);
 
 /*
  * @routine 0B4A:4DC JumpByStateTable0B4A4DC
+ * @routine 0B4A:4F4 LoadRecordFacingLeftRising
+ * @routine 0B4A:507 SoundBAAtScreen2
+ * @routine 0B4A:517 PulseWaterLevelAndScatter
  * WHAT IT DOES: Kind $29. Its record (facing left, frame $15, a Y speed of -16). At screen 2, sound $BA. Then, the player held in his
  * starting pose with his pad empty, the level shakes and it spurts debris; every $11 frames sound $19 and it rises a step; after the
  * fourth, tile script 1 is drawn, the shake stops, its event is recorded and it is cleared.
@@ -120,7 +125,7 @@ void stage6s_kind_29(unsigned slot)
         (void)object_load_record(slot);
         o->facing_left = 1;
         o->frame = 0x15;
-        object_set_vy_high(o, 0xF0);
+        o->vy = (int16_t)0xF000;        /* the stream emptied the slot, and nothing else writes this kind's Y speed: the fraction is 0 */
         break;
     case 1:
         if (g.x_hi_screen[0] != 2)
@@ -166,7 +171,8 @@ static void wall_pieces(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    object_set_y_low(o, (uint8_t)(object_y_low(o) + o->hitbox_dy));
+    /* its Y pixel's low byte moves by the hitbox offset alone (no carry into the screen); the screen is the stream's: live */
+    object_set_px_y(o, (uint16_t)((object_px_y(o) & 0xFF00u) | (uint8_t)(object_px_y_in_screen(o) + o->hitbox_dy)));
     for (unsigned left = 8; left != 0; left--) {
         int to = object_find_free(0x30u, 0x40u);
         Object *p;
@@ -175,16 +181,18 @@ static void wall_pieces(unsigned slot)
             break;
         object_start_at_place(KIND_THROWN, slot, (unsigned)to);
         p = &g.objects[to];
-        object_set_vx_high(p, stage6s_wall_piece_vx_high(left & 1u));
+        p->vx = stage6s_wall_piece_vx(left & 1u);       /* find_free emptied the slot: the fraction was 0 */
         object_apply_velocity_x((unsigned)to);
         THROWN_NUMBER(p) = 1;
         THROWN_ROW(p) = (uint8_t)(left - 1u);
     }
-    object_set_y_low(o, (uint8_t)(object_y_low(o) - o->hitbox_dy));
+    object_set_px_y(o, (uint16_t)((object_px_y(o) & 0xFF00u) | (uint8_t)(object_px_y_in_screen(o) - o->hitbox_dy)));
 }
 
 /*
  * @routine 0B4A:573 JumpByStateTable0B4A573
+ * @routine 0B4A:58B LoadRecordThenDrawTileScript2
+ * @routine 0B4A:650 ClearWhenHurtThenWait
  * WHAT IT DOES: Kind $2A. Gone once the boss is beaten. Its record, a hitbox $18 up, tile script 2. Off the first screen it keeps
  * redrawing its tile script; struck by a hit of 5 exactly it cracks (tile script, sound $19, pieces); the third crack frees what it
  * held. Then a touch (a hit of 1 to 4) gives the player full health and it goes, or, with his health full, it becomes kind $9F.
@@ -323,14 +331,14 @@ void stage6s_kind_23(unsigned slot)
             o->state++;
             break;
         }
-        object_set_vx_high(o, 0x04);
+        o->vx = 0x0400;                 /* state 1 runs once (state 5 goes on to 2 to 4) and no write of its X speed came before: the fraction was 0 */
         gate->wait = 0x10;
         (void)record_object_event(slot);
         gate->pushed++;
         o->state = 5;
         break;
     case 2:
-        if (object_step_frames(slot, stage6s_list(S6_LIST_GATE_OPEN)) != FRAME_LIST_ENDED)
+        if (object_play_list(slot, stage6s_list(S6_LIST_GATE_OPEN)) != FRAME_LIST_ENDED)
             break;
         o->state++;
         gate->wait = 0x10;
@@ -350,7 +358,7 @@ void stage6s_kind_23(unsigned slot)
         }
         if ((gate->wait & 0x07u) != 0)
             break;
-        object_set_y_low(o, (uint8_t)(object_y_low(o) + 1u));
+        object_set_px_y(o, (uint16_t)((object_px_y(o) & 0xFF00u) | (uint8_t)(object_px_y_in_screen(o) + 1u)));      /* the low byte alone: live screen */
         gate->place = (uint8_t)((gate->wait >> 3) + 0xC8u);
         burn_floor(gate);
         break;
@@ -384,8 +392,8 @@ void stage6s_kind_2b(unsigned slot)
 
             if (b->kind != KIND_BOSS)
                 continue;
-            if (b->frame == 0x11 && object_x_low(b) >= 0xB8 && object_x_screen(b) == 0
-                && object_x_low(&g.objects[0]) >= 0xC0)
+            if (b->frame == 0x11 && object_px_x_in_screen(b) >= 0xB8 && object_x_screen(b) == 0
+                && object_px_x_in_screen(&g.objects[0]) >= 0xC0)
                 o->state++;
             break;
         }
@@ -393,7 +401,7 @@ void stage6s_kind_2b(unsigned slot)
     case 2:
         add_vy(o, 0x0020);
         object_apply_velocity(slot);
-        if (object_y_low(o) < 0xBC)
+        if (object_px_y_in_screen(o) < 0xBC)
             break;
         o->vy = (int16_t)0xFE00;
         sound_play(0x2C);
@@ -420,10 +428,12 @@ void stage6s_kind_25(unsigned slot)
         (void)object_load_record(slot);
         return;
     }
-    (void)object_step_frames(slot, stage6s_list(S6_LIST_FLAME));
+    (void)object_play_list(slot, stage6s_list(S6_LIST_FLAME));
     object_copy_place(BOSS, slot);
-    object_set_vx_high(o, stage6s_flame_vx_high(o->facing_left));
-    object_set_vy_high(o, 0x08);
+    /* LIVE (unproven): the flame is started in slot $51 without emptying it (StartObjectAtPlace), so the fractions are the slot's
+       earlier occupant's; the original writes the whole parts alone, and so does this */
+    o->vx = (int16_t)((o->vx & 0x00FF) | (stage6s_flame_vx(o->facing_left) & 0xFF00));
+    o->vy = (int16_t)((o->vy & 0x00FF) | 0x0800);
     object_apply_velocity(slot);
     o->hitbox_half_w = stage6s_flame_half_w((uint8_t)(o->frame - 1u));
     o->hitbox_half_h = stage6s_flame_half_h((uint8_t)(o->frame - 1u));
@@ -469,8 +479,8 @@ void stage6s_kind_27(unsigned slot)
         Stage6sSpeed s;
 
         (void)object_load_record(slot);
-        object_set_vx_high(o, stage6s_leap_vx_high(o->facing_left));
-        object_set_vy_high(o, 0xE0);
+        o->vx = stage6s_leap_vx(o->facing_left);        /* a fresh slot: the fractions are 0 (the speeds are replaced below) */
+        o->vy = (int16_t)0xE000;
         object_apply_velocity(slot);
         s = stage6s_leap_speed(OBJECT_OWN(Stage6sScatterOwn, o)->index);
         o->vx = s.vx;
@@ -498,7 +508,9 @@ void stage6s_kind_2d(unsigned slot)
 }
 
 /* @routine 0B4D:013 JumpByStateTable0B4D013: kind $2E. Its record; at the boss's frame $39 a count of $2E; then it stands 128 above
-   the boss, blinking, the level shaking, until its count runs out. */
+   the boss, blinking, the level shaking, until its count runs out.
+   @routine 0B4D:02B StartOnSlot16Frame0B4D
+   @routine 0B4D:03B WaterByLeader0B4D */
 void stage6s_kind_2e(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -531,7 +543,10 @@ void stage6s_kind_2e(unsigned slot)
 }
 
 /* @routine 0B4D:08F JumpByStateTable0B4D08F: kind $2C. Its record; once the boss is in state $0F its event is recorded and it waits
-   by its start argument; then at frame 5 it draws tile script 6 plus its start argument and falls through its list. */
+   by its start argument; then at frame 5 it draws tile script 6 plus its start argument and falls through its list.
+   @routine 0B4D:0CD CountThenDraw0B4D
+   @routine 0B4D:0A9 RecordEventWhenSlot10InState0F
+   @routine 0B4D:0E5 ListFallMove0B4D */
 void stage6s_kind_2c(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -556,7 +571,7 @@ void stage6s_kind_2c(unsigned slot)
         o->state++;
         break;
     case 3:
-        (void)object_step_frames(slot, stage6s_list(S6_LIST_FALLING_BLOCK));
+        (void)object_play_list(slot, stage6s_list(S6_LIST_FALLING_BLOCK));
         object_apply_gravity_unlimited(slot);
         object_apply_velocity(slot);
         break;
@@ -595,7 +610,9 @@ static void dissolve(uint8_t step)
 }
 
 /* @routine 0B4D:0FF JumpByStateTable0B4D0FF: kind $30. Its record at frame $4D with a wait of $C0; every other frame it dissolves a
-   step; at the wait's end the pickup (kind $21) starts in slot $11 and it goes. */
+   step; at the wait's end the pickup (kind $21) starts in slot $11 and it goes.
+   @routine 0B4D:115 LoadFrame4DWait0B4D_115
+   @routine 0B4D:13F CountThenStart21_0B4D */
 void stage6s_kind_30(unsigned slot)
 {
     Object *o = &g.objects[slot];

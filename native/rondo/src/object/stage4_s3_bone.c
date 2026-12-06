@@ -7,7 +7,7 @@
 #include "object/stage4_s3.h"
 
 #define SOUND_BONE 0x25u
-#define BONE_RISE_HI 0xF5u              /* the bone starts a step up: a Y speed of -$0B00 for one move */
+#define BONE_RISE 0xF500u               /* the bone starts a step up: a Y speed of -$0B00 for one move */
 #define BAT_STATE_ENTER 0u
 #define BAT_STATE_SWOOP 1u
 #define BAT_STATE_FALL 2u
@@ -27,15 +27,15 @@ void stage4_kind_2f(unsigned slot)
     uint16_t speed;
 
     if (o->state != 0) {
-        (void)object_step_frames(slot, stage4_s3_list(S4S3_LIST_BONE));
+        (void)object_play_list(slot, stage4_s3_list(S4S3_LIST_BONE));
         object_apply_velocity_x(slot);
         return;
     }
     object_sound_if_on_first_screen(SOUND_BONE, slot);
     (void)object_load_record(slot);
-    object_set_vy_high(o, BONE_RISE_HI);
+    o->vy = (int16_t)BONE_RISE;         /* whole: started in a slot object_find_free emptied (stage4_s3_ghost.c), the fraction is 0 */
     object_apply_velocity_y(slot);
-    speed = stage4_s3_word(S4S3_BONE_SPEEDS, o->facing_left);
+    speed = stage4_s3_bone_speed(o->facing_left);
     o->vx = (int16_t)speed;
 }
 
@@ -71,17 +71,19 @@ static void enter_at_random_edge(unsigned slot)
     Object *o = &g.objects[slot];
     uint8_t pick;
     unsigned side;
+    Stage4S3Edge edge;
     uint16_t speed, place;
 
     (void)object_load_record(slot);
-    pick = next_random(g.random);
+    pick = next_random(&g.random);
     BAT_PHASE(o) = pick;
     side = pick & 0x01u;
-    speed = stage4_s3_word(S4S3_EDGE_SIDES, 2u * side);
-    place = stage4_s3_word(S4S3_EDGE_SIDES, 2u * side + 1u);
+    edge = stage4_s3_edge_side(side);
+    speed = edge.speed;
+    place = edge.place;
     o->vx = (int16_t)speed;
     object_set_px_x(o, place);
-    object_set_y_low(o, stage4_s3_byte(S4S3_EDGE_ROWS, next_random(g.random) & 0x03u));    /* the screen it is on stays */
+    object_set_px_y_in_screen(o, stage4_s3_edge_row(next_random(&g.random) & 0x03u));    /* the screen it is on stays */
     o->facing_left = object_side_of_player(slot) & 0x01u;
 }
 

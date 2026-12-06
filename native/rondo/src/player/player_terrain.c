@@ -62,7 +62,7 @@ static TerrainPoint nothing_read(uint8_t x, uint8_t row)
  */
 TerrainPoint player_read_below(uint8_t x, uint8_t dy)
 {
-    unsigned sum = (unsigned)object_y_low(richter()) + dy;
+    unsigned sum = (unsigned)object_px_y_in_screen(richter()) + dy;
     uint8_t row = (uint8_t)sum;
 
     if (sum > 0xFF)
@@ -78,7 +78,7 @@ TerrainPoint player_read_below(uint8_t x, uint8_t dy)
  */
 TerrainPoint player_read_above(uint8_t x, uint8_t dy)
 {
-    unsigned sum = (unsigned)object_y_low(richter()) + dy;
+    unsigned sum = (unsigned)object_px_y_in_screen(richter()) + dy;
     uint8_t row = (uint8_t)sum;
 
     if (sum <= 0xFF)
@@ -125,7 +125,7 @@ uint8_t player_column_offset(unsigned column)
 /* One column's point read `below` rows under him: its offset from his X, then the read. */
 static TerrainPoint column_point(unsigned column, uint8_t below)
 {
-    uint8_t x = (uint8_t)(object_x_low(richter()) + player_column_offset(column));
+    uint8_t x = (uint8_t)(object_px_x_in_screen(richter()) + player_column_offset(column));
 
     return player_read_below(x, below);
 }
@@ -137,7 +137,7 @@ static TerrainPoint column_point(unsigned column, uint8_t below)
  */
 TerrainPoint player_read_under_feet(void)
 {
-    return player_read_below(object_x_low(richter()), BELOW_SOLES);
+    return player_read_below(object_px_x_in_screen(richter()), BELOW_SOLES);
 }
 
 /* ---- the five columns ------------------------------------------------------------------------------------------------- */
@@ -214,7 +214,7 @@ PlayerWallProbe player_wall(uint8_t side)
     }
     if (g.player_push & player_table8(PT_WALL_PUSH_BITS, side))
         return wall_pushed();
-    x = (uint8_t)(object_x_low(o) + player_table8(PT_WALL_REACH, side));
+    x = (uint8_t)(object_px_x_in_screen(o) + player_table8(PT_WALL_REACH, side));
     if (o->state == STATE_AIR || o->state == STATE_FALL)
         column = WALL_FIRST_IN_AIR;
     else if (o->state == STATE_CROUCH)
@@ -222,7 +222,7 @@ PlayerWallProbe player_wall(uint8_t side)
     else
         column = WALL_FIRST_STANDING;
     for (; column < WALL_COLUMNS; column++) {
-        uint16_t lift = (uint16_t)((player_table8(PT_WALL_LIFT_HIGH, column) << 8) | player_table8(PT_WALL_LIFT, column));
+        uint16_t lift = player_table16(PT_WALL_LIFTS, column);
         uint16_t y = (uint16_t)(object_px_y(o) + lift);
         TerrainPoint point = read_if_on_page(x, y);
 
@@ -440,14 +440,14 @@ bool player_ladder_check(void)
         return false;
     if (g.camera_mode == CAMERA_LADDER)
         return true;
-    if (object_px_y(o) >= 0x100 || object_y_low(o) >= LADDER_LOWEST_Y)
+    if (object_px_y(o) >= 0x100 || object_px_y_in_screen(o) >= LADDER_LOWEST_Y)
         return false;
     for (;;) {
-        unsigned y = object_y_low(o) + reach;
+        unsigned y = object_px_y_in_screen(o) + reach;
 
         if ((y >> 8) != 0)
             return false;
-        point = stage_tile_read(object_x_low(o), (uint16_t)y);
+        point = stage_tile_read(object_px_x_in_screen(o), (uint16_t)y);
         if (point.answer & TILE_SOLID) {
             if (first)
                 return false;
@@ -458,7 +458,7 @@ bool player_ladder_check(void)
             return false;
         first = false;
     }
-    point = stage_tile_read(object_x_low(o), (uint16_t)(object_y_low(o) + reach - LADDER_STEP));
+    point = stage_tile_read(object_px_x_in_screen(o), (uint16_t)(object_px_y_in_screen(o) + reach - LADDER_STEP));
     return (point.answer & TILE_LADDER_BITS) == 0;
 }
 

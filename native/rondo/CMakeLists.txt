@@ -1,6 +1,6 @@
 # Rondo of Blood on NativePCE: tools/npce-build PLATFORM native/rondo builds it (NPCE_ROOT set by the tool, or by the
 # caller with -DNPCE_ROOT=path/to/nativepce). Every .c under src/ is a source, so later stages add files without
-# editing this one. assets/ is written by tools/extract_assets.py and is never committed.
+# editing this one. assets/ and gen/ are written by tools/extract_assets.py and are never committed.
 cmake_minimum_required(VERSION 3.16)
 if(NOT TARGET npce)
   project(rondo C)
@@ -11,6 +11,9 @@ if(NOT TARGET npce)
 endif()
 include(${NPCE_ROOT}/cmake/NpceGame.cmake)
 file(GLOB_RECURSE RONDO_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/*.c)
+# gen/ is written with assets/ by tools/extract_assets.py (tools/tablegen: the game's tables, from the disc) and is never committed
+file(GLOB RONDO_GEN CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/gen/*.c)
+list(APPEND RONDO_SOURCES ${RONDO_GEN})
 set(RONDO_ICON "")
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/icon/icon.png)
   set(RONDO_ICON ICON icon/icon.png)

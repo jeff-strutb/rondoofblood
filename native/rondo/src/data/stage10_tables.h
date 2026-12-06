@@ -1,5 +1,5 @@
 /*
- * stage10_tables.h: the tables of stage 10's objects' overlay (sector 1019), read where the original's code read them.
+ * stage10_tables.h: the tables of stage 10's objects' overlay (sector 1019), held in data/stage10_data.h.
  */
 #ifndef RONDO_DATA_STAGE10_TABLES_H
 #define RONDO_DATA_STAGE10_TABLES_H

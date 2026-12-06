@@ -42,8 +42,8 @@ static ColumnThrower *column(Object *o) { return OBJECT_OWN(ColumnThrower, o); }
 #define HITBOX_LAST_FRAME 0x62          /* from this frame on it has no hit box */
 #define THROWN_FIRST_SLOT 0x30
 #define THROWN_END_SLOT 0x40
-#define THROW_SPEED_HIGH 0xF8
-#define THROW_TURNED_SPEED_HIGH 0xEE
+#define THROW_SPEED ((int16_t)0xF800)
+#define THROW_TURNED_SPEED ((int16_t)0xEE00)
 #define STAND_FRAME 0x5C
 #define STAND_FRAME_TURNED 0x5F
 
@@ -55,7 +55,7 @@ static void restart_animation(Object *o)
 
 static unsigned random_pick(void)
 {
-    return next_random(g.random);
+    return next_random(&g.random);
 }
 
 /* @routine 0BFD:0D6 RandomWaitDE0BFD: one of four waits at random. */
@@ -103,11 +103,12 @@ static void start_column(unsigned slot, Object *o)
     arg = o->start_arg & 0x7Fu;
     o->start_arg = arg;
     o->facing_left = (uint8_t)((arg & 1u) ^ 1u);
-    object_set_vx_high(o, stage7_column_side_step(arg));
-    object_set_vy_high(o, (uint8_t)-(uint8_t)(arg << 4));
+    /* The column's slot was emptied when it started (both speeds 0), and nothing writes its speed before this: whole speeds. */
+    o->vx = stage7_column_side_step(arg);
+    o->vy = (int16_t)((uint16_t)(uint8_t)-(uint8_t)(arg << 4) << 8);
     object_apply_velocity(slot);
-    object_set_vx_high(o, 0);
-    object_set_vy_high(o, 0);
+    o->vx = 0;
+    o->vy = 0;
     random_wait(o);
     random_steps(o);
 }
@@ -191,16 +192,16 @@ static void throw(unsigned slot, Object *o)
         thrown->facing_left = o->facing_left;
         OBJECT_OWN(Stage7Thrown, thrown)->owner = (uint8_t)slot;
         if (column(o)->way == 0) {
-            object_set_vx_high(thrown, THROW_SPEED_HIGH);
+            thrown->vx = THROW_SPEED;     /* the slot was emptied by object_find_free: low byte 0 */
         } else {
-            object_set_vx_high(thrown, THROW_TURNED_SPEED_HIGH);
+            thrown->vx = THROW_TURNED_SPEED;
             thrown->facing_left ^= 1u;
         }
         o->substate++;
         break;
     }
     case 2:
-        if (object_step_frames(slot, stage7_column_throw_list(column(o)->pick, column(o)->way)) == FRAME_LIST_ENDED)
+        if (object_play_list(slot, stage7_column_throw_list(column(o)->pick, column(o)->way)) == FRAME_LIST_ENDED)
             o->substate++;
         break;
     case 3:
@@ -225,7 +226,7 @@ static void leave_and_renumber(unsigned slot, Object *o)
 {
     uint8_t number = 0, leader = 0;
 
-    if (object_step_frames(slot, stage7_column_leave_list(column(o)->round)) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage7_column_leave_list(column(o)->round)) != FRAME_LIST_ENDED)
         return;
     for (unsigned part = column(o)->leader; part < (unsigned)(uint8_t)(column(o)->last + 1u); part++) {
         Object *p = &g.objects[part % OBJECT_SLOTS];
@@ -314,7 +315,7 @@ void stage7_kind_3c(unsigned slot)
     case 0: start_column(slot, o); break;
     case 1: count_wait_and_steps(o); break;
     case 2:
-        if (object_step_frames(slot, stage7_column_stand_list(column(o)->round)) == FRAME_LIST_ENDED) {
+        if (object_play_list(slot, stage7_column_stand_list(column(o)->round)) == FRAME_LIST_ENDED) {
             column(o)->round++;
             o->state = 1;
         }

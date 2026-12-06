@@ -1,79 +1,121 @@
 /*
- * player_object_tables.c: the tables of Richter's objects, read from the player overlay by their places in it. This is the one
- * file that knows where each lies (player_object_tables.h).
- *
- * The overlay is the one data/player_tables.c loads (16 KB run at $A000 to $DFFF); it hands it out through
- * player_overlay_image(). A table lies at the offset its run address gives from the base.
+ * player_object_tables.c: the tables of Richter's objects (player_object_tables.h), over the tables as the game holds them
+ * (player_object_data.h, written by tools/tablegen/gen_player_object.c from the player overlay). This file knows no address and
+ * no place on the disc: it maps each table to its array, and an index past the array's end (an index the game cannot give; see
+ * player_object_data.h) ends the run.
  */
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "data/player_object_data.h"
 #include "data/player_object_tables.h"
-#include "data/player_tables.h"
 
-enum { OBJECT_ANIMATION_LISTS = 0xDA99, KIND13_LISTS = 0xDD48, OVERLAY_BYTES = 8 * 2048 };
+typedef struct Bytes {
+    const char *name;
+    const uint8_t *at;
+    unsigned count;
+} Bytes;
 
-/* Each byte table's run address, in the enum's order. */
-static const uint16_t byte_at[POT_BYTE_TABLES] = {
-    [POT_COMPANION_PLACES] = 0xC386, [POT_COMPANION_PLACE_BY_STATE] = 0xC396, [POT_KIND3_DEFLECT_SPEEDS] = 0xC7C7,
-    [POT_KIND3_EDGE_SCREENS] = 0xC7FD, [POT_KIND3_ANIMATIONS] = 0xC7FF, [POT_KIND3_TOP_SPEEDS] = 0xC813,
-    [POT_KIND6_PLACES] = 0xCA87, [POT_KIND6_TIMERS] = 0xCAB7, [POT_KIND7_FRAMES] = 0xCB5F,
-    [POT_KIND11_WOBBLE] = 0xCF57, [POT_KIND11_WOBBLE_STEPS] = 0xCF5F, [POT_KIND11_ANGLES] = 0xCFFF,
-    [POT_KIND6_ANGLES] = 0xD025, [POT_KIND8_DELAYS] = 0xD133, [POT_KIND15_FRAMES] = 0xD569,
-    [POT_KIND14_DROPS] = 0xD56D, [POT_KIND17_ATTRIBUTES] = 0xD6EA, [POT_KIND18_SOUNDS] = 0xD843,
-    [POT_KIND20_ANGLES] = 0xDA2F
+typedef struct Words {
+    const char *name;
+    const uint16_t *at;
+    unsigned count;
+} Words;
+
+#define BYTES(field) { #field, player_object_data.field, (unsigned)(sizeof player_object_data.field / sizeof player_object_data.field[0]) }
+#define WORDS(field) BYTES(field)
+
+static const Bytes byte_tables[POT_BYTE_TABLES] = {
+    [POT_COMPANION_PLACES] = BYTES(companion_places),
+    [POT_COMPANION_PLACE_BY_STATE] = BYTES(companion_place_by_state),
+    [POT_KIND3_EDGE_SCREENS] = BYTES(kind3_edge_screens),
+    [POT_KIND3_ANIMATIONS] = BYTES(kind3_animations),
+    [POT_KIND3_TOP_SPEEDS] = BYTES(kind3_top_speeds),
+    [POT_KIND6_TIMERS] = BYTES(kind6_timers),
+    [POT_KIND7_FRAMES] = BYTES(kind7_frames),
+    [POT_KIND11_WOBBLE] = BYTES(kind11_wobble),
+    [POT_KIND11_WOBBLE_STEPS] = BYTES(kind11_wobble_steps),
+    [POT_KIND11_ANGLES] = BYTES(kind11_angles),
+    [POT_KIND6_ANGLES] = BYTES(kind6_angles),
+    [POT_KIND8_DELAYS] = BYTES(kind8_delays),
+    [POT_KIND15_FRAMES] = BYTES(kind15_frames),
+    [POT_KIND17_ATTRIBUTES] = BYTES(kind17_attributes),
+    [POT_KIND18_SOUNDS] = BYTES(kind18_sounds),
+    [POT_KIND20_ANGLES] = BYTES(kind20_angles)
 };
 
-static const uint16_t word_at[POT_WORD_TABLES - POT_KIND3_EASES] = {
-    [POT_KIND3_EASES - POT_KIND3_EASES] = 0xC80F, [POT_KIND5_SPEEDS_Y - POT_KIND3_EASES] = 0xC866,
-    [POT_BOUNCE_SPEEDS_X - POT_KIND3_EASES] = 0xC98D, [POT_KIND4_WALL_REACH - POT_KIND3_EASES] = 0xCE0F,
-    [POT_KIND12_ACROSS - POT_KIND3_EASES] = 0xD0A0, [POT_KIND12_DROPS - POT_KIND3_EASES] = 0xD0A4,
-    [POT_KIND13_REACH_A - POT_KIND3_EASES] = 0xD392, [POT_KIND13_REACH_B - POT_KIND3_EASES] = 0xD396,
-    [POT_KIND19_PULLS - POT_KIND3_EASES] = 0xD8D4
+static const Words word_tables[POT_WORD_TABLES - POT_KIND3_EASES] = {
+    [POT_KIND3_EASES - POT_KIND3_EASES] = WORDS(kind3_eases),
+    [POT_KIND5_SPEEDS_Y - POT_KIND3_EASES] = WORDS(kind5_speeds_y),
+    [POT_BOUNCE_SPEEDS_X - POT_KIND3_EASES] = WORDS(bounce_speeds_x),
+    [POT_KIND4_WALL_REACH - POT_KIND3_EASES] = WORDS(kind4_wall_reach),
+    [POT_KIND12_ACROSS - POT_KIND3_EASES] = WORDS(kind12_across),
+    [POT_KIND12_DROPS - POT_KIND3_EASES] = WORDS(kind12_drops),
+    [POT_KIND13_REACH_A - POT_KIND3_EASES] = WORDS(kind13_reach_a),
+    [POT_KIND13_REACH_B - POT_KIND3_EASES] = WORDS(kind13_reach_b),
+    [POT_KIND19_PULLS - POT_KIND3_EASES] = WORDS(kind19_pulls)
 };
 
-/* The byte at a run address of the overlay. */
-static uint8_t at(unsigned address)
+static void outside(const char *name, unsigned index, unsigned count)
 {
-    unsigned base;
-    const uint8_t *image = player_overlay_image(&base);
-
-    if (address < base || address - base >= OVERLAY_BYTES) {
-        fprintf(stderr, "player: a read outside the player overlay\n");
-        exit(1);
-    }
-    return image[address - base];
+    fprintf(stderr, "rondo: the table %s of Richter's objects has %u elements, none at %u (tools/tablegen/gen_player_object.c says which the game gives)\n",
+            name, count, index);
+    exit(1);
 }
 
 uint8_t player_object_table8(PlayerObjectTable table, unsigned index)
 {
-    return at(byte_at[table] + index);
+    const Bytes *t = &byte_tables[table];
+
+    if (index >= t->count)
+        outside(t->name, index, t->count);
+    return t->at[index];
 }
 
 uint16_t player_object_table16(PlayerObjectTable table, unsigned index)
 {
-    unsigned address = word_at[table - POT_KIND3_EASES] + 2 * index;
+    const Words *t = &word_tables[table - POT_KIND3_EASES];
 
-    return (uint16_t)(at(address) | at(address + 1) << 8);
+    if (index >= t->count)
+        outside(t->name, index, t->count);
+    return t->at[index];
 }
 
-/* A pointer into the overlay for the word-table entry at `entry`. */
-static const uint8_t *pointed_by(unsigned entry)
+PlayerAnimList player_object_animation_list(unsigned animation)
 {
-    unsigned base;
-    const uint8_t *image = player_overlay_image(&base);
-    unsigned address = (unsigned)(at(entry) | at(entry + 1) << 8);
+    PlayerAnimList list = animation < PLAYER_OBJECT_ANIMATIONS ? player_object_data.animations[animation] : (PlayerAnimList){ 0, 0 };
 
-    at(address);
-    return &image[address - base];
+    if (!list.steps) {
+        fprintf(stderr, "rondo: Richter's objects have no animation %u (tools/tablegen/gen_player_object.c names those they start)\n",
+                animation);
+        exit(1);
+    }
+    return list;
 }
 
-const uint8_t *player_object_animation_list(unsigned animation)
+Kind13List player_object_kind13_list(unsigned index)
 {
-    return pointed_by(OBJECT_ANIMATION_LISTS + 2 * animation);
+    Kind13List list = index < PLAYER_KIND13_LISTS ? player_object_data.kind13_lists[index] : (Kind13List){ 0, 0 };
+
+    if (!list.pieces) {
+        fprintf(stderr, "rondo: kind $0D has no piece list %u (tools/tablegen/gen_player_object.c names the frames it shows)\n", index);
+        exit(1);
+    }
+    return list;
 }
 
-const uint8_t *player_object_kind13_list(unsigned index)
+static unsigned in_table(const char *name, unsigned index, unsigned count)
 {
-    return pointed_by(KIND13_LISTS + 2 * index);
+    if (index >= count)
+        outside(name, index, count);
+    return index;
 }
+
+#define ELEMENTS(field) (unsigned)(sizeof player_object_data.field / sizeof player_object_data.field[0])
+#define AT(field, index) player_object_data.field[in_table(#field, index, ELEMENTS(field))]
+
+int16_t player_object_kind3_deflect_speed(unsigned facing) { return AT(kind3_deflect_speeds, facing); }
+uint16_t player_object_kind6_place_x(unsigned index) { return AT(kind6_places_x, index & (PLAYER_KIND6_PLACES - 1u)); }
+uint16_t player_object_kind6_place_y(unsigned index) { return AT(kind6_places_y, index & (PLAYER_KIND6_PLACES - 1u)); }
+uint16_t player_object_kind14_drop_y(unsigned place) { return AT(kind14_drops_y, place); }
+uint16_t player_object_kind14_drop_x(unsigned place) { return AT(kind14_drops_x, place); }

@@ -9,6 +9,7 @@
 #ifndef RONDO_OBJECT_H
 #define RONDO_OBJECT_H
 
+#include "data/frame_list.h"
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -27,34 +28,34 @@ static inline uint16_t object_px_y(const Object *o) { return (uint16_t)(o->y >> 
 static inline void object_set_px_x(Object *o, uint16_t pixel) { o->x = (uint32_t)pixel << 8 | (o->x & 0xFFu); }
 static inline void object_set_px_y(Object *o, uint16_t pixel) { o->y = (uint32_t)pixel << 8 | (o->y & 0xFFu); }
 
-/* The bytes of an object's pixel, as the original's routines read and write them: the low byte alone (a write of it leaves
-   the screen it lies on, the pixel's high byte, as it was: no carry or borrow reaches it). object_px_x and object_px_y give the
-   whole pixel. */
-static inline uint8_t object_x_low(const Object *o) { return (uint8_t)(o->x >> 8); }
-static inline uint8_t object_y_low(const Object *o) { return (uint8_t)(o->y >> 8); }
-static inline uint8_t object_x_screen(const Object *o) { return (uint8_t)(o->x >> 16); }
-static inline uint8_t object_y_screen(const Object *o) { return (uint8_t)(o->y >> 16); }
-static inline void object_set_x_low(Object *o, uint8_t low) { o->x = (o->x & ~0xFF00u) | (uint32_t)low << 8; }
-static inline void object_set_y_low(Object *o, uint8_t low) { o->y = (o->y & ~0xFF00u) | (uint32_t)low << 8; }
+/* An object's place within its screen: the pixel modulo the 256-pixel screen it lies on, and the screen. The original placed and moved
+   objects within a screen in this way: setting or moving the pixel within the screen leaves the screen and the fraction as they were
+   (a move wraps within the screen, never reaching the next one). */
+static inline uint8_t object_px_x_in_screen(const Object *o) { return (uint8_t)(object_px_x(o) % 256u); }
+static inline uint8_t object_px_y_in_screen(const Object *o) { return (uint8_t)(object_px_y(o) % 256u); }
+static inline uint8_t object_x_screen(const Object *o) { return (uint8_t)(object_px_x(o) / 256u); }
+static inline uint8_t object_y_screen(const Object *o) { return (uint8_t)(object_px_y(o) / 256u); }
+static inline void object_set_px_x_in_screen(Object *o, uint8_t px)
+{
+    object_set_px_x(o, (uint16_t)(object_px_x(o) - object_px_x_in_screen(o) + px));
+}
+static inline void object_set_px_y_in_screen(Object *o, uint8_t px)
+{
+    object_set_px_y(o, (uint16_t)(object_px_y(o) - object_px_y_in_screen(o) + px));
+}
+static inline void object_add_px_x_in_screen(Object *o, int delta) { object_set_px_x_in_screen(o, (uint8_t)(object_px_x_in_screen(o) + delta)); }
+static inline void object_add_px_y_in_screen(Object *o, int delta) { object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(o) + delta)); }
 
-/* Writes the high byte of an object's speed (8.8) alone, as the original does: the fraction stays. */
-static inline void object_set_vx_high(Object *o, uint8_t high) { o->vx = (int16_t)((uint16_t)(o->vx & 0xFF) | (uint16_t)high << 8); }
-static inline void object_set_vy_high(Object *o, uint8_t high) { o->vy = (int16_t)((uint16_t)(o->vy & 0xFF) | (uint16_t)high << 8); }
-
-/* Writes the low byte of an object's speed (the fraction) alone: the high byte (the whole part) stays. */
-static inline void object_set_vx_low(Object *o, uint8_t low) { o->vx = (int16_t)((uint16_t)(o->vx & ~0xFF) | low); }
-static inline void object_set_vy_low(Object *o, uint8_t low) { o->vy = (int16_t)((uint16_t)(o->vy & ~0xFF) | low); }
-
-/* An object's pixel low byte moved by `delta` alone, as the original's byte INC and DEC did: it wraps with no carry or borrow into
-   the screen byte. */
-static inline void object_add_x_low(Object *o, int delta) { object_set_x_low(o, (uint8_t)(object_x_low(o) + delta)); }
-static inline void object_add_y_low(Object *o, int delta) { object_set_y_low(o, (uint8_t)(object_y_low(o) + delta)); }
+/* Sets the whole part of an object's speed (8.8), keeping its fraction, as the original did where the fraction is live. */
+static inline void object_set_vx_whole(Object *o, int8_t whole) { o->vx = (int16_t)(whole * 256 + (o->vx & 0xFF)); }
+static inline void object_set_vy_whole(Object *o, int8_t whole) { o->vy = (int16_t)(whole * 256 + (o->vy & 0xFF)); }
 
 /* Writes the screen of an object's X, the pixel's high byte, alone: the low byte and the fraction stay. */
 static inline void object_set_x_screen(Object *o, uint8_t screen) { o->x = (o->x & ~0xFF0000u) | (uint32_t)screen << 16; }
 
 /*
  * @routine 093D:016 HalveVelocity093D
+ * @routine 07DB:553 HalveVelocity07DB
  * WHAT IT DOES: Halves both speeds, keeping their signs (stage 4's walkers and stage 5's kinds both do it).
  */
 static inline void object_halve_velocity(Object *o)
@@ -126,6 +127,8 @@ void object_start_at_place(uint8_t kind, unsigned from, unsigned to);
 /* @routine 0047:18A StepObjectFrames: steps the object's animation along `list`, pairs of (frames to hold, frame)
    ended by a hold of 0; an ended list starts over from nothing. */
 FrameStep object_step_frames(unsigned slot, const uint8_t *list);
+/* The same, over a list as the tables hold it. */
+FrameStep object_play_list(unsigned slot, FrameList list);
 
 /* @routine 0045:640 SetVelocityFromAngle: the object's velocity (8.8) along `angle` at `speed`. */
 void object_set_velocity_from_angle(Object *o, uint8_t angle, uint16_t speed);
@@ -222,7 +225,7 @@ uint8_t object_player_distance_sum(unsigned slot, bool carry_in);
 /* ---- hitboxes and hits (hit.c) ---- */
 /* Where the hit object's hitbox centre lies (low bytes), as the hit test works it out for the handlers. */
 typedef struct HitSpot {
-    uint8_t x_low, y_low;
+    uint8_t x_in_screen, y_in_screen;
 } HitSpot;
 /* A hit handler: `object` was hit by the slot `hit` (of the other side). The handlers the stages' tables name by the
    hit's kind (the hitting slot's HIT_KIND, from 1). */

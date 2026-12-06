@@ -40,6 +40,45 @@ uint8_t stage_tile_attribute(uint8_t page, uint8_t index)
  * @routine 10C0:482 TileNudgeAt9C82 (TILE_HANDLER_NUDGE)
  * @routine 10C0:487 TileLift7At9C87 to 10C0:4C3 TileLift1At9CC3 (TILE_HANDLER_LIFT_7 to _1: the row that many higher)
  * @routine 10C0:293 TileHalfStepAAt9A93, 10C0:2A7 TileHalfStepBAt9AA7 (the half steps: a pair of bytes by tile, one per half)
+ * @routine 12D0:264 TileColumnAdd12D0_264
+ * @routine 12D0:271 TileRowStep12D0_271
+ * @routine 12D0:282 TileRowStep12D0_282
+ * @routine 12D0:2C0 TileColumnAdd12D0_2C0
+ * @routine 12D0:2CD TileRowStep12D0_2CD
+ * @routine 12D0:2DE TileRowStep12D0_2DE
+ * @routine 12D0:431 TileRowStep12D0_431
+ * @routine 12D0:439 TileRowFromIndex12D0
+ * @routine 12D0:43D TileRowStore12D0
+ * @routine 10C0:491 TileLift6At9C91
+ * @routine 10C0:49B TileLift5At9C9B
+ * @routine 10C0:4A5 TileLift4At9CA5
+ * @routine 10C0:4AF TileLift3At9CAF
+ * @routine 10C0:4B9 TileLift2At9CB9
+ * @routine 050F:752 TileStepC
+ * @routine 050F:75F TileRowA
+ * @routine 050F:770 TileRowB
+ * @routine 050F:781 TileHalfStepA
+ * @routine 050F:795 TileHalfStepB
+ * @routine 050F:7A9 TileNudgeA
+ * @routine 050F:7AE TileStepD
+ * @routine 050F:7BB TileRowC
+ * @routine 050F:7CC TileRowD
+ * @routine 0510:0FD TileStepTwice
+ * @routine 0510:106 TileRowOffset
+ * @routine 0510:114 TileStepOffset
+ * @routine 0510:11F TileRowE
+ * @routine 0510:170 TileNudgeB
+ * @routine 0510:175 TileLift7
+ * @routine 0510:17F TileLift6
+ * @routine 0510:189 TileLift5
+ * @routine 0510:193 TileLift4
+ * @routine 0510:19D TileLift3
+ * @routine 0510:1A7 TileLift2
+ * @routine 0510:1B1 TileLift1
+ * @routine 12D0:40F TileAddRowByColumnByte12D0
+ * @routine 12D0:418 TileIndexRowColumn12D0
+ * @routine 12D0:426 TileAddRowAtColumn12D0
+ * @routine 12D0:428 TileAddRow12D0
  * WHAT IT DOES: What a slope handler does to the row (0 to 7) of the point in the tile, by the tile's attribute and the point's column.
  * WAITS: no.
  */

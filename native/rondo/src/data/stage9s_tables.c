@@ -1,126 +1,61 @@
 /*
- * stage9s_tables.c: the tables of stage 9's secret route's objects' overlay (stage9s_tables.h), at the addresses the original's
- * code read them at, in the objects' overlay.
+ * stage9s_tables.c: the readers of stage 9's secret route's objects' tables (stage9s_tables.h), over the tables as the game holds
+ * them (stage9s_data.h, written by tools/tablegen). Each reader indexes as the original's code did: an index in a byte where it
+ * took one, so a reader gives what the original read for every index the game can pass.
  */
-#include "data/data_internal.h"
+#include <stdio.h>
+#include <stdlib.h>
+
+#include "data/stage9s_data.h"
 #include "data/stage9s_tables.h"
 
-static uint16_t word_of(const uint8_t *p)
+/* A list a number reaches that the tables have none for: a number no code of the game gives (tools/tablegen gen_stage9s.c names the
+   numbers each table is written for). */
+static FrameList present(FrameList list, const char *what, unsigned index)
 {
-    return (uint16_t)(p[0] | p[1] << 8);
+    if (!list) {
+        fprintf(stderr, "rondo: stage 9's secret route has no %s list %u\n", what, index);
+        exit(1);
+    }
+    return list;
 }
 
-#define LISTS 0xBA0Au                   /* a list's address by its index */
-#define BREAK_VX 0xB18Au                /* words */
-#define BREAK_VY 0xB192u
-#define HANGING_FRAMES 0xB76Cu
-#define HANGING_WAITS 0xB771u
-#define DROP_LISTS 0xB919u
-#define DROP_FACINGS 0xB91Du
-#define DROP_STEPS_X 0xB921u
-#define DROP_VX 0xB925u                 /* words */
-#define DROP_VY 0xB92Du
-#define DROP_SPARK_VX_HIGH 0xB90Du
-#define SHARD_FRAMES 0xBA03u
-#define SHARD_STEPS_X 0xB9D9u
-#define SHARD_STEPS_Y 0xB9E0u
-#define SHARD_VX 0xB9E7u                /* words */
-#define SHARD_VY 0xB9F5u
-#define PIECE_FRAMES 0xC4AAu
-#define PIECE_VX 0xC4ACu                /* words */
-#define PIECE_VY 0xC4B0u
-#define PIECE_FLOORS 0xC4B4u
-#define RISING_VY 0xC513u               /* words */
-#define RISING_VX 0xC51Bu
-#define BOSS_LISTS 0xC585u              /* a list's address by its index */
-#define BOSS_HITTABLE 0xBBB0u
-#define BOSS_BOX_BY_FRAME 0xC545u       /* the box's number by the frame */
-#define BOSS_BOXES 0xC575u              /* four bytes a box: half width, half height, X and Y offsets */
-#define BOSS_TURN_STEPS 0xBD60u
-#define BOSS_WALL_DX 0xC357u            /* words */
-#define BOSS_HOP_VX 0xBFC2u             /* words */
-#define BOSS_THROW_SLOWING 0xBE61u      /* words */
-#define BOSS_LUNGE_SLOWING 0xC160u
-#define BOSS_HURT_SLOWING 0xC222u
-
-const uint8_t *stage9s_list(unsigned index)
+/* The word at the number doubled, in a byte. */
+FrameList stage9s_list(unsigned index)
 {
-    return overlay_bytes(word_of(overlay_bytes(LISTS) + (uint8_t)(index << 1)));
+    return present(stage9s_data.lists[index & 0x7Fu], "kind", index & 0x7Fu);
 }
 
-Stage9sSpeed stage9s_break_speed(unsigned piece)
-{
-    uint8_t at = (uint8_t)(piece << 1);
-    Stage9sSpeed s = { (int16_t)word_of(overlay_bytes(BREAK_VX) + at), (int16_t)word_of(overlay_bytes(BREAK_VY) + at) };
+/* The two word tables by the piece doubled, in a byte. */
+Stage9sSpeed stage9s_break_speed(unsigned piece) { return stage9s_data.break_speeds[piece & 0x7Fu]; }
+uint8_t stage9s_hanging_frame(unsigned arg) { return stage9s_data.hanging_frames[arg & 0xFFu]; }
+uint8_t stage9s_hanging_wait(unsigned arg) { return stage9s_data.hanging_waits[arg & 0xFFu]; }
+uint8_t stage9s_drop_list(unsigned arg) { return stage9s_data.drop_lists[arg & 0xFFu]; }
+uint8_t stage9s_drop_facing(unsigned arg) { return stage9s_data.drop_facings[arg & 0xFFu]; }
+int16_t stage9s_drop_step_x(unsigned arg) { return stage9s_data.drop_steps_x[arg & 0xFFu]; }
+Stage9sSpeed stage9s_drop_speed(unsigned arg) { return stage9s_data.drop_speeds[arg & 0x7Fu]; }
+int16_t stage9s_drop_spark_vx(unsigned arg) { return stage9s_data.drop_spark_vxs[arg & 0xFFu]; }
+uint8_t stage9s_shard_frame(unsigned arg) { return stage9s_data.shard_frames[arg & 0xFFu]; }
+int16_t stage9s_shard_step_x(unsigned arg) { return stage9s_data.shard_steps_x[arg & 0xFFu]; }
+int16_t stage9s_shard_step_y(unsigned arg) { return stage9s_data.shard_steps_y[arg & 0xFFu]; }
+Stage9sSpeed stage9s_shard_speed(unsigned arg) { return stage9s_data.shard_speeds[arg & 0x7Fu]; }
+uint8_t stage9s_piece_frame(unsigned arg) { return stage9s_data.piece_frames[arg & 0xFFu]; }
+Stage9sSpeed stage9s_piece_speed(unsigned arg) { return stage9s_data.piece_speeds[arg & 0x7Fu]; }
+uint8_t stage9s_piece_floor(unsigned arg) { return stage9s_data.piece_floors[arg & 0xFFu]; }
+Stage9sSpeed stage9s_rising_speed(unsigned pick) { return stage9s_data.rising_speeds[pick & 3u]; }
 
-    return s;
+FrameList stage9s_boss_list(unsigned index)
+{
+    return present(stage9s_data.boss_lists[index & 0x7Fu], "boss", index & 0x7Fu);
 }
 
-uint8_t stage9s_hanging_frame(unsigned arg) { return overlay_bytes(HANGING_FRAMES)[arg & 0xFFu]; }
-uint8_t stage9s_hanging_wait(unsigned arg) { return overlay_bytes(HANGING_WAITS)[arg & 0xFFu]; }
-uint8_t stage9s_drop_list(unsigned arg) { return overlay_bytes(DROP_LISTS)[arg & 0xFFu]; }
-uint8_t stage9s_drop_facing(unsigned arg) { return overlay_bytes(DROP_FACINGS)[arg & 0xFFu]; }
-uint8_t stage9s_drop_step_x(unsigned arg) { return overlay_bytes(DROP_STEPS_X)[arg & 0xFFu]; }
+uint8_t stage9s_boss_hittable(unsigned state) { return stage9s_data.boss_hittable[state & 0xFFu]; }
+Stage9sBox stage9s_boss_box(uint8_t frame) { return stage9s_data.boss_boxes[frame]; }
+uint8_t stage9s_boss_turns_at(uint8_t step) { return stage9s_data.boss_turns[step]; }
 
-Stage9sSpeed stage9s_drop_speed(unsigned arg)
-{
-    uint8_t at = (uint8_t)(arg << 1);
-    Stage9sSpeed s = { (int16_t)word_of(overlay_bytes(DROP_VX) + at), (int16_t)word_of(overlay_bytes(DROP_VY) + at) };
-
-    return s;
-}
-
-uint8_t stage9s_drop_spark_vx_high(unsigned arg) { return overlay_bytes(DROP_SPARK_VX_HIGH)[arg & 0xFFu]; }
-uint8_t stage9s_shard_frame(unsigned arg) { return overlay_bytes(SHARD_FRAMES)[arg & 0xFFu]; }
-uint8_t stage9s_shard_step_x(unsigned arg) { return overlay_bytes(SHARD_STEPS_X)[arg & 0xFFu]; }
-uint8_t stage9s_shard_step_y(unsigned arg) { return overlay_bytes(SHARD_STEPS_Y)[arg & 0xFFu]; }
-
-Stage9sSpeed stage9s_shard_speed(unsigned arg)
-{
-    uint8_t at = (uint8_t)(arg << 1);
-    Stage9sSpeed s = { (int16_t)word_of(overlay_bytes(SHARD_VX) + at), (int16_t)word_of(overlay_bytes(SHARD_VY) + at) };
-
-    return s;
-}
-
-uint8_t stage9s_piece_frame(unsigned arg) { return overlay_bytes(PIECE_FRAMES)[arg & 0xFFu]; }
-
-Stage9sSpeed stage9s_piece_speed(unsigned arg)
-{
-    uint8_t at = (uint8_t)(arg << 1);
-    Stage9sSpeed s = { (int16_t)word_of(overlay_bytes(PIECE_VX) + at), (int16_t)word_of(overlay_bytes(PIECE_VY) + at) };
-
-    return s;
-}
-
-uint8_t stage9s_piece_floor(unsigned arg) { return overlay_bytes(PIECE_FLOORS)[arg & 0xFFu]; }
-
-Stage9sSpeed stage9s_rising_speed(unsigned pick)
-{
-    uint8_t at = (uint8_t)((pick & 3u) << 1);
-    Stage9sSpeed s = { (int16_t)word_of(overlay_bytes(RISING_VX) + at), (int16_t)word_of(overlay_bytes(RISING_VY) + at) };
-
-    return s;
-}
-
-const uint8_t *stage9s_boss_list(unsigned index)
-{
-    return overlay_bytes(word_of(overlay_bytes(BOSS_LISTS) + (uint8_t)(index << 1)));
-}
-
-uint8_t stage9s_boss_hittable(unsigned state) { return overlay_bytes(BOSS_HITTABLE)[state & 0xFFu]; }
-
-Stage9sBox stage9s_boss_box(uint8_t frame)
-{
-    const uint8_t *r = overlay_bytes(BOSS_BOXES) + (uint8_t)(overlay_bytes(BOSS_BOX_BY_FRAME)[frame] << 2);
-    Stage9sBox box = { r[0], r[1], r[2], r[3] };
-
-    return box;
-}
-
-uint8_t stage9s_boss_turns_at(uint8_t step) { return overlay_bytes(BOSS_TURN_STEPS)[step]; }
-int16_t stage9s_boss_wall_dx(unsigned index) { return (int16_t)word_of(overlay_bytes(BOSS_WALL_DX) + (index & 0xFFu)); }
-int16_t stage9s_boss_hop_vx(unsigned band) { return (int16_t)word_of(overlay_bytes(BOSS_HOP_VX) + ((band & 3u) << 1)); }
-int16_t stage9s_boss_throw_slowing(unsigned facing_left) { return (int16_t)word_of(overlay_bytes(BOSS_THROW_SLOWING) + (uint8_t)(facing_left << 1)); }
-int16_t stage9s_boss_lunge_slowing(unsigned facing_left) { return (int16_t)word_of(overlay_bytes(BOSS_LUNGE_SLOWING) + (uint8_t)(facing_left << 1)); }
-int16_t stage9s_boss_hurt_slowing(unsigned facing_left) { return (int16_t)word_of(overlay_bytes(BOSS_HURT_SLOWING) + (uint8_t)(facing_left << 1)); }
+/* A word at the byte offset the index gives (a byte), so an odd offset reads across two words. */
+int16_t stage9s_boss_wall_dx(unsigned index) { return stage9s_data.boss_wall_dx[index & 0xFFu]; }
+int16_t stage9s_boss_hop_vx(unsigned band) { return stage9s_data.boss_hop_vx[band & 3u]; }
+int16_t stage9s_boss_throw_slowing(unsigned facing_left) { return stage9s_data.boss_throw_slowing[facing_left & 0x7Fu]; }
+int16_t stage9s_boss_lunge_slowing(unsigned facing_left) { return stage9s_data.boss_lunge_slowing[facing_left & 0x7Fu]; }
+int16_t stage9s_boss_hurt_slowing(unsigned facing_left) { return stage9s_data.boss_hurt_slowing[facing_left & 0x7Fu]; }

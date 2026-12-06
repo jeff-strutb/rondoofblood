@@ -96,8 +96,8 @@ static void roam(unsigned slot, Object *o)
     }
     o->frame = (uint8_t)((r->angle >> 5) + FRAME_BASE);
     if (r->frames == 0) {
-        r->frames = (uint8_t)((next_random(g.random) & 0x1Fu) + CHASE_FRAMES_BASE);
-        r->point = (uint8_t)(next_random(g.random) & 0x07u);
+        r->frames = (uint8_t)((next_random(&g.random) & 0x1Fu) + CHASE_FRAMES_BASE);
+        r->point = (uint8_t)(next_random(&g.random) & 0x07u);
     }
     r->frames--;
     object_set_velocity_from_angle(o, r->angle, SPEED);

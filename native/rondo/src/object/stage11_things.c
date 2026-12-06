@@ -27,15 +27,15 @@ void stage11_kind_27(unsigned slot)
     Object *o = &g.objects[slot];
 
     if (o->state != 0) {
-        (void)object_step_frames(slot, stage11_bytes(S11_LAUNCH_LIST));
+        (void)object_play_list(slot, stage11_launch_list());
         object_apply_velocity_x(slot);
         return;
     }
     sound_play(LAUNCH_SOUND);
     (void)object_load_record(slot);
-    object_set_vy_high(o, LAUNCH_VY_HIGH);
+    o->vy = (int16_t)(uint16_t)(LAUNCH_VY_HIGH << 8);      /* state 0 of a slot started emptied: Y speed 0 */
     object_apply_velocity_y(slot);
-    o->vx = (int16_t)object_table_word(stage11_bytes(S11_LAUNCH_SPEEDS) + (o->facing_left << 1));
+    o->vx = stage11_launch_speed(o->facing_left);
 }
 
 /* Kind $2A's own state: the angle of its swing. */
@@ -62,7 +62,7 @@ OBJECT_OWN_FITS(Stage11Passer);
 static void start_from_screen_edge(unsigned slot, Object *o)
 {
     const Object *player = &g.objects[PLAYER_SLOT];
-    uint8_t player_x = object_x_low(player);
+    uint8_t player_x = object_px_x_in_screen(player);
 
     (void)object_load_record(slot);
     if (player_x >= PASS_HIGH_FROM && (player_x >= PASS_HIGH_BOTH || player->facing_left != 0)) {
@@ -101,7 +101,7 @@ void stage11_kind_2a(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    (void)object_step_frames(slot, stage11_bytes(S11_PASS_LIST));
+    (void)object_play_list(slot, stage11_pass_list());
     switch (o->state) {
     case 0: start_from_screen_edge(slot, o); break;
     case 1: swing_on_cosine(slot, o); break;
@@ -126,7 +126,7 @@ void stage11_kind_30(unsigned slot)
 {
     Object *o = &g.objects[slot];
     const Object *lead = &g.objects[slot - 1u];
-    const uint8_t *box;
+    Stage11Box box;
     uint8_t frame;
 
     if (o->state == 0) {
@@ -144,11 +144,11 @@ void stage11_kind_30(unsigned slot)
         o->hitbox_half_h = 0;
         return;
     }
-    box = stage11_bytes(S11_SHIELD_BOXES) + (uint8_t)(frame << 2);
-    o->hitbox_dx = box[0];
-    o->hitbox_dy = box[1];
-    o->hitbox_half_w = box[2];
-    o->hitbox_half_h = box[3];
+    box = stage11_shield_box(frame);
+    o->hitbox_dx = box.dx;
+    o->hitbox_dy = box.dy;
+    o->hitbox_half_w = box.half_w;
+    o->hitbox_half_h = box.half_h;
     o->facing_left = lead->facing_left;
     o->hitbox_on = lead->hitbox_on;
     if (lead->kind == SHIELD_LEADER_KIND)

@@ -140,10 +140,8 @@ static void restart_animation(Object *o)
 /* The object's X on the map: the camera's plus its own, a word. */
 static unsigned map_x(const Object *o)
 {
-    unsigned low = (unsigned)scroll_low(g.scroll_x[0]) + object_x_low(o);
-    uint8_t high = (uint8_t)(g.x_hi_screen[0] + object_x_screen(o) + (low > 0xFFu));
-
-    return (unsigned)(high << 8 | (low & 0xFFu));
+    /* one 16-bit sum: the carry from the pixel byte into the screen byte is the word add's own */
+    return (uint16_t)(object_px_x(o) + scroll_level_x(0));
 }
 
 /* ---- the carrier's walk ---- */
@@ -180,9 +178,9 @@ static void step_and_pick_speed(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (object_step_frames(slot, stage5_d_walk_list()) != FRAME_CHANGED)
+    if (object_play_list(slot, stage5_d_walk_list()) != FRAME_CHANGED)
         return;
-    object_set_vx_high(o, stage5_d_walk_speed(WALK_DIRECTION(o)));       /* the fraction stays */
+    o->vx = stage5_d_walk_speed(WALK_DIRECTION(o));       /* every write of this kind's X speed is a whole part (and its negates keep that): the fraction is 0 */
     move_turning_at_walls(slot);
 }
 
@@ -291,7 +289,7 @@ static void pick_next_attack(unsigned slot)
     Object *o = &g.objects[slot];
 
     restart_animation(o);
-    THROWS_LEFT(o) = (uint8_t)(next_random(g.random) & REPEAT_MASK);
+    THROWS_LEFT(o) = (uint8_t)(next_random(&g.random) & REPEAT_MASK);
     o->substate = stage5_d_next_attack(ATTACK_ORDER_INDEX(o) & ATTACK_COUNT_MASK);
     ATTACK_ORDER_INDEX(o)++;
 }
@@ -305,7 +303,7 @@ static void pick_next_attack(unsigned slot)
 static void slash_forward(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    FrameStep step = object_step_frames(slot, stage5_d_slash_list());
+    FrameStep step = object_play_list(slot, stage5_d_slash_list());
 
     if (step == FRAME_LIST_ENDED) {
         COUNT(o) = ATTACK_WAIT;
@@ -318,7 +316,7 @@ static void slash_forward(unsigned slot)
         sound_play(SOUND_SLASH_A);
         sound_play(SOUND_SLASH_B);
     }
-    object_set_vx_high(o, stage5_d_slash_speed(o->facing_left));       /* the fraction stays */
+    o->vx = stage5_d_slash_speed(o->facing_left);       /* the fraction is 0, as in step_and_pick_speed */
     move_turning_at_walls(slot);
 }
 
@@ -331,8 +329,8 @@ static void back_step_waiting(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (object_step_frames(slot, stage5_d_backstep_list()) == FRAME_CHANGED) {
-        object_set_vx_high(o, stage5_d_backstep_speed(o->facing_left));       /* the fraction stays */
+    if (object_play_list(slot, stage5_d_backstep_list()) == FRAME_CHANGED) {
+        o->vx = stage5_d_backstep_speed(o->facing_left);       /* the fraction is 0, as in step_and_pick_speed */
         move_turning_at_walls(slot);
     }
     if (--COUNT(o) != 0)
@@ -348,7 +346,7 @@ static void back_step_waiting(unsigned slot)
 static void thrust_forward(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    FrameStep step = object_step_frames(slot, stage5_d_thrust_list());
+    FrameStep step = object_play_list(slot, stage5_d_thrust_list());
 
     if (step == FRAME_LIST_ENDED) {
         COUNT(o) = ATTACK_WAIT;
@@ -361,7 +359,7 @@ static void thrust_forward(unsigned slot)
         sound_play(SOUND_SLASH_A);
         sound_play(SOUND_THRUST_B);
     }
-    object_set_vx_high(o, stage5_d_thrust_speed(o->facing_left));       /* the fraction stays */
+    o->vx = stage5_d_thrust_speed(o->facing_left);       /* the fraction is 0, as in step_and_pick_speed */
     move_turning_at_walls(slot);
 }
 
@@ -374,7 +372,7 @@ static void thrust_forward(unsigned slot)
 static void throw_repeatedly(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    FrameStep step = object_step_frames(slot, stage5_d_throw_list());
+    FrameStep step = object_play_list(slot, stage5_d_throw_list());
     int thrown;
 
     if (step == FRAME_LIST_ENDED) {
@@ -451,8 +449,8 @@ static void rain_at_counts(unsigned slot)
         return;
     object_start_at_place(KIND_DROP, slot, (unsigned)drop);
     sound_play(SOUND_DROP);
-    object_set_vx_high(&g.objects[drop], stage5_d_rain_speed((uint8_t)row, 0));       /* the fractions stay as the slot had them */
-    object_set_vy_high(&g.objects[drop], stage5_d_rain_speed((uint8_t)row, 1));
+    g.objects[drop].vx = stage5_d_rain_speed((uint8_t)row, 0);       /* find_free emptied the slot: the fractions are 0 */
+    g.objects[drop].vy = stage5_d_rain_speed((uint8_t)row, 1);
     object_apply_velocity((unsigned)drop);
 }
 
@@ -465,7 +463,7 @@ static void rain_down(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (object_step_frames(slot, stage5_d_rain_list()) == FRAME_LIST_ENDED) {
+    if (object_play_list(slot, stage5_d_rain_list()) == FRAME_LIST_ENDED) {
         o->substate++;
         COUNT(o) = RAIN_WAIT;
         return;
@@ -549,7 +547,7 @@ static void fly_dagger(unsigned slot)
     Object *o = &g.objects[slot];
     uint8_t row;
 
-    if (object_step_frames(slot, stage5_d_dagger_list()) == FRAME_LIST_ENDED) {
+    if (object_play_list(slot, stage5_d_dagger_list()) == FRAME_LIST_ENDED) {
         object_clear(slot);
         return;
     }
@@ -575,8 +573,8 @@ void stage5_kind_3b(unsigned slot)
         return;
     }
     (void)object_load_record(slot);
-    object_set_vx_high(o, stage5_d_dagger_speed(o->facing_left));       /* the fractions stay as the record gave them */
-    object_set_vy_high(o, DAGGER_THROW_SPEED_Y);
+    o->vx = stage5_d_dagger_speed(o->facing_left);       /* a started slot: the fractions are 0 */
+    o->vy = (int16_t)(DAGGER_THROW_SPEED_Y << 8);
     object_apply_velocity(slot);
 }
 
@@ -607,7 +605,7 @@ static void hop_from_facing(unsigned slot)
         return;
     }
     o->vx = (int16_t)stage5_d_hop_speed(o->facing_left);
-    object_set_vy_high(o, HOP_SPEED_Y);       /* the fraction stays */
+    o->vy = (int16_t)(HOP_SPEED_Y << 8);       /* nothing wrote this kind's Y speed before its hop (gravity runs after it): the fraction is 0 */
     o->loop_flags = (uint8_t)(o->loop_flags & ~LOOP_FLAG_HELD);
     o->substate++;
 }
@@ -662,7 +660,7 @@ static void walk_left_on_landing(unsigned slot)
     if ((object_stop_on_landing(slot, PROBE_HEIGHT_WALKER, true, false) & PROBE_FLOOR) == 0)
         return;
     o->state++;
-    object_set_vx_high(o, WALK_LEFT_SPEED);       /* the fraction stays */
+    o->vx = (int16_t)(WALK_LEFT_SPEED << 8);       /* every write of this kind's X speed is a whole part (negated or not): the fraction is 0 */
 }
 
 /*
@@ -689,7 +687,7 @@ static void walk_and_pause(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (object_step_frames(slot, stage5_d_walk_pause_list(o->start_arg)) == FRAME_CHANGED
+    if (object_play_list(slot, stage5_d_walk_pause_list(o->start_arg)) == FRAME_CHANGED
         && o->frame != HOLD_FRAME_A && o->frame != HOLD_FRAME_B) {
         unsigned hits = object_move_and_land(slot, PROBE_HEIGHT_WALKER);
 
@@ -698,7 +696,7 @@ static void walk_and_pause(unsigned slot)
             return;
         }
         if ((hits & PROBE_FLOOR) == 0) {
-            object_set_vx_high(o, 0);       /* the fraction stays */
+            o->vx = 0;       /* the fraction is 0, as above */
             o->state = STATE_WALKER_LEFT;
             return;
         }

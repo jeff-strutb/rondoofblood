@@ -11,7 +11,7 @@ outside --out (default native/rondo/assets, never committed).
 Written:
   data/*.bin            the sector ranges tools/assets.csv names, and every read of every scene's op list
   adpcm/*.adpcm         ADPCM sounds, raw (two 4-bit codes a byte, the high four first), by sound number
-  cdda/trackNN.flac     the 20 CD audio tracks (01 and 03 to 21), each from its INDEX 01 to its end
+  cdda/trackNN.flac     the 20 CD audio tracks (01 and 03 to 21), each from its INDEX 01 to the end its CD track table entry gives
   stages.csv            the stages' scenes, ADPCM and CD tracks (StageLoad's tables)
   cdda/tracks.csv       the game's CD track table: entry, start and end, the file, and the start as a frame of it
   font/16.bin, 12.bin   the glyphs of the game's text (tools/strings.csv, and any added by hand in tools/glyphs.csv) from the
@@ -62,6 +62,7 @@ class Disc:
         if disc.sha1(cue) != disc.PINNED[disc.CUE]:
             fail(f"{disc.CUE}: SHA-1 is not the Redump set's")
         self.tracks = disc.parse_cue(cue)
+        self.cdda_ends = {}                 # track number: the lengths (sectors) the CD track table plays it for (do_cdda)
         if len(self.tracks) != 22:
             fail(f"the cue has {len(self.tracks)} tracks, not 22")
         lba = 0
@@ -267,6 +268,10 @@ def do_cdda(d, out, row):
             fail(f"CD track entry {i}: start {s} is on no audio track")
         t, frame = home
         lines.append(f"{i},{s},{e},{t['num']:02d},track{t['num']:02d}.flac,{frame}")
+        # where the drive stops (CdPlayOnce) or seeks back from (CdPlayRepeat): the entry's end, which do_flac makes the file's
+        # end, since the player plays a file to its end (track 03's file holds 7 sectors past its entry)
+        if frame == 0:
+            d.cdda_ends.setdefault(t["num"], set()).add(e - s)
     out.put("cdda/tracks.csv", ("\n".join(lines) + "\n").encode(), "the game's CD track table", row["source"])
 
 
@@ -297,13 +302,18 @@ def do_flac(d, out_root, no_audio):
         p = subprocess.Popen([flac, "--silent", "--best", "--force", "--endian=little", "--channels=2", "--bps=16",
                               "--sample-rate=44100", "--sign=signed", "--force-raw-format", "-o", dest, "-"],
                              stdin=subprocess.PIPE)
+        ends = d.cdda_ends.get(t["num"], set())
+        if len(ends) > 1:
+            fail(f"track {t['num']:02d}: the CD track table ends it in {len(ends)} places")
+        left = (min(ends) if ends else t["sectors"] - t["index01"]) * RAW
         with open(t["path"], "rb") as f:
             f.seek(t["index01"] * RAW)
-            while True:
-                chunk = f.read(RAW * 1024)
+            while left > 0:
+                chunk = f.read(min(RAW * 1024, left))
                 if not chunk:
                     break
                 p.stdin.write(chunk)
+                left -= len(chunk)
         p.stdin.close()
         if p.wait() != 0:
             fail(f"flac failed on track {t['num']:02d}")
@@ -471,6 +481,37 @@ def do_font(card, out, path, d, strings_path):
         print(f"font/{size}.bin: {len(codes)} glyphs, {len(refused[size])} codes refused")
 
 
+def npce_root():
+    """The nativepce checkout: NPCE_ROOT, else a nativepce folder beside this checkout or one above it."""
+    if os.environ.get("NPCE_ROOT"):
+        return os.environ["NPCE_ROOT"]
+    d = TOP
+    while d != os.path.dirname(d):
+        c = os.path.join(os.path.dirname(d), "nativepce")
+        if os.path.isfile(os.path.join(c, "include", "npce", "npce.h")):
+            return c
+        d = os.path.dirname(d)
+    fail("set NPCE_ROOT to the nativepce checkout (tools/tablegen includes its npce.h)")
+
+
+def do_tables(assets_dir, gen_dir):
+    """The game's tables as typed C (tools/tablegen/tablegen.h): the generator built for this machine with CC (default cc) and
+    run on the assets just written; it writes gen/, which the game's build compiles. Nothing in gen/ is committed."""
+    tg = os.path.join(HERE, "tablegen")
+    srcs = sorted(os.path.join(tg, f) for f in os.listdir(tg) if f.endswith(".c"))
+    srcs += sorted(os.path.join(tg, "read", "data", f) for f in os.listdir(os.path.join(tg, "read", "data")) if f.endswith(".c"))
+    build = os.path.join(TOP, "build", "tablegen")
+    os.makedirs(build, exist_ok=True)
+    exe = os.path.join(build, "tablegen")
+    subprocess.run([os.environ.get("CC", "cc"), "-std=gnu11", "-Wall", "-Wextra", "-Werror", "-O1", "-I", tg, "-I",
+                    os.path.join(tg, "read"), "-I", os.path.join(npce_root(), "include"), "-o", exe] + srcs, check=True)
+    if os.path.isdir(gen_dir):
+        shutil.rmtree(gen_dir)
+    os.makedirs(gen_dir)
+    subprocess.run([exe, assets_dir, gen_dir], check=True, timeout=600)
+    print(f"{len(os.listdir(gen_dir))} table files in {gen_dir}")
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     flags = [a for a in sys.argv[1:] if a.startswith("--")]
@@ -513,6 +554,7 @@ def main():
         w.writerow(["file", "bytes", "what", "source"])
         w.writerows(out.rows)
     print(f"{len(out.rows)} manifest rows in {out_dir}")
+    do_tables(out_dir, os.path.join(TOP, "native", "rondo", "gen"))
     return 0
 
 

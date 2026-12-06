@@ -21,6 +21,7 @@
 #include "player/maria_input.h"
 #include "player/maria_internal.h"
 #include "player/maria_state.h"
+#include "player/player_place.h"
 
 /* The kind $9A objects of the burst: the value they were given, and their number in the burst (0 to 5). */
 #define BURST_VALUE(o) (MARIA_OBJECT_OWN(o)->burst_value)
@@ -73,7 +74,7 @@ void maria_state_walk(void)
 
     maria_read_columns();
     if (!maria_floor_check(NULL)) {
-        object_set_y_low(o, (uint8_t)(object_y_low(o) + 1));
+        player_place_y_add(o, 1);
         maria_read_columns();
         if (!maria_floor_check(NULL)) {
             maria_to_fall();
@@ -127,6 +128,7 @@ static void face_by_pad(uint8_t pad)
 
 /*
  * @routine 01DE:102 MariaCrouchAttack
+ * @routine 01DD:5DC MariaStepIndex
  * WHAT IT DOES: Her attack from the crouch: what the attack button said (maria_attack); if it started her attack's object, step 1
  * and animation $21.
  * WAITS: no.
@@ -368,7 +370,7 @@ void maria_bit3_burst(void)
  */
 static uint8_t read_ahead(uint8_t distance)
 {
-    return (uint8_t)(maria_read_below((uint8_t)(object_x_low(maria()) + distance), AHEAD_BELOW).answer & TILE_AHEAD_BLOCKS);
+    return (uint8_t)(maria_read_below((uint8_t)(object_px_x_in_screen(maria()) + distance), AHEAD_BELOW).answer & TILE_AHEAD_BLOCKS);
 }
 
 /*
@@ -385,7 +387,7 @@ bool maria_slide_check(void)
 
     face_by_pad(g.pad_held);
     if (maria_jump_pressed()) {
-        bool inside = o->facing_left != 0 ? object_x_low(o) > EDGE_LEFT : object_x_low(o) < EDGE_RIGHT;
+        bool inside = o->facing_left != 0 ? object_px_x_in_screen(o) > EDGE_LEFT : object_px_x_in_screen(o) < EDGE_RIGHT;
 
         if (inside && read_ahead(maria_table8(MT_SLIDE_AHEAD, o->facing_left)) == 0)
             return true;
@@ -397,7 +399,7 @@ bool maria_slide_check(void)
 /* The tile at her X, `below` rows down, has bit 3. */
 static bool bit3_below(uint8_t below)
 {
-    return (maria_read_below(object_x_low(maria()), below).answer & TILE_BIT3) != 0;
+    return (maria_read_below(object_px_x_in_screen(maria()), below).answer & TILE_BIT3) != 0;
 }
 
 /*

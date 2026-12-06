@@ -45,9 +45,7 @@
 #define CELL_HEARTS_UNITS 0x22u
 #define BLOCK_WORDS 0x40u               /* ClearVramBlocks12CF: a block is $40 words */
 #define DIGIT_ROWS 0x5D80u              /* the first ten columns' glyphs: rows from video memory $5D80 */
-#define DIGIT_PICTURE 0xC034u           /* their glyphs, 32 bytes each: 16 high bytes, then 16 low bytes */
 #define CELL_ROWS 0x5008u               /* the other cells: rows of eight words from $5008 */
-#define CELL_PICTURE 0xBF54u            /* their glyphs, 8 bytes each */
 #define WAIT_REVEAL_END 0x40
 #define WAIT_PAUSE 0x40
 #define WAIT_COUNT_END 0xC0
@@ -94,13 +92,15 @@ static void vram_put(uint16_t address, uint16_t word)
     tile_words_put(address / 16u, address % 16u, &word, 1);
 }
 
-/* @routine 12CF:671 ClearVramBlocks12CF: `blocks` blocks of $40 words of video memory from `address` cleared. */
+/* @routine 12CF:671 ClearVramBlocks12CF: `blocks` blocks of $40 words of video memory from `address` cleared.
+   @routine 12CF:698 SetVramWriteAddress12CF */
 static void clear_blocks(uint16_t address, unsigned blocks)
 {
     tile_words_fill(address / 16u, address % 16u, 0, blocks * BLOCK_WORDS);
 }
 
-/* @routine 152F:40A StageSplitTens152D: tens and units by subtracts of ten. */
+/* @routine 152F:40A StageSplitTens152D: tens and units by subtracts of ten.
+   @routine 12CF:684 SplitTens12CF */
 static void split_tens(uint8_t value, uint8_t *tens, uint8_t *units)
 {
     *tens = (uint8_t)(value / 10u);
@@ -117,9 +117,9 @@ static void tally_digits(void)
     if (tens != 0)
         cells()[CELL_HEALTH_TENS] = (uint8_t)(tens + 1u);
     cells()[CELL_HEALTH_UNITS] = (uint8_t)(units + 1u);
-    if ((uint8_t)((hearts >> 4) + 1u) != 1u)
-        cells()[CELL_HEARTS_TENS] = (uint8_t)((hearts >> 4) + 1u);
-    cells()[CELL_HEARTS_UNITS] = (uint8_t)((hearts & 0x0Fu) + 1u);
+    if ((uint8_t)(hearts / 10u + 1u) != 1u)            /* the digits are made where they are shown */
+        cells()[CELL_HEARTS_TENS] = (uint8_t)(hearts / 10u + 1u);
+    cells()[CELL_HEARTS_UNITS] = (uint8_t)(hearts % 10u + 1u);
 }
 
 /*
@@ -133,11 +133,11 @@ static void tally_cell(uint8_t index, uint8_t value)
     uint8_t place = (uint8_t)(((cell >> 1) & 0x1Cu) | ((cell & 0x04u) ? 0x20u : 0u) | (cell & 0x03u));
     uint8_t row = (uint8_t)(place >> 1);
     uint16_t address = (uint16_t)(CELL_ROWS + ((value >> 2) & 0x30u) + ((row & 0x03u) << 6) + ((unsigned)(row >> 2) << 8));
-    uint16_t picture = (uint16_t)(CELL_PICTURE + (((value - 1u) & GLYPH_MASK) << 3));
+    unsigned picture = (value - 1u) & GLYPH_MASK;                  /* the glyph of the picture at $BF54, eight bytes each */
 
     for (unsigned k = 0; k < 8; k++) {
         uint16_t word = vram_word((uint16_t)(address + k));
-        uint8_t glyph = tally_picture_byte((uint16_t)(picture + k));
+        uint8_t glyph = tally_cell_glyph_byte(picture, k);
 
         if ((place & 0x01u) == 0)
             word = (uint16_t)((word & 0x00FFu) | glyph << 8);
@@ -172,26 +172,25 @@ static void tally_health(void)
         clear_blocks(0x5440u, 1);
 }
 
-/* @routine 12CF:5DD TallyHearts12CF: the hearts as the health, the tens from $10 up (BCD). */
+/* @routine 12CF:5DD TallyHearts12CF: the hearts as the health, the tens from 10 up. */
 static void tally_hearts(void)
 {
     tally_digits();
     tally_digit_cell(CELL_HEARTS_UNITS);
-    if (g.hearts >= 0x10)
+    if (g.hearts >= 10)
         tally_digit_cell(CELL_HEARTS_TENS);
     else
         clear_blocks(0x5540u, 1);
 }
 
-/* @routine 12CF:597: a life (SED, the stock one up in BCD, $99 at its top) and sound $52. */
+#define STOCK_TOP 99                   /* the stock's most */
+/* @routine 12CF:597: a life (the stock one up, 99 at its top) and sound $52. */
 static void stock_up_with_sound(void)
 {
     uint8_t stock = g.stock;
 
-    if (stock >= 0x99)
-        stock = 0x99;
-    else if ((stock & 0x0Fu) == 0x09)
-        stock = (uint8_t)((stock & 0xF0u) + 0x10u);
+    if (stock >= STOCK_TOP)
+        stock = STOCK_TOP;
     else
         stock = (uint8_t)(stock + 1u);
     g.stock = stock;
@@ -272,7 +271,7 @@ static void tally_reveal(void)
         return;
     }
     for (;;) {
-        index = next_random(g.random) & GLYPH_MASK;
+        index = next_random(&g.random) & GLYPH_MASK;
         if (index >= TALLY_CELLS)
             continue;
         if (cells()[index] != 0)
@@ -287,11 +286,10 @@ static void tally_reveal(void)
     }
     {
         uint16_t address = (uint16_t)(DIGIT_ROWS + ((old >> 2) & 0x30u) + ((index & 0x03u) << 6) + ((unsigned)(index >> 2) << 8));
-        uint16_t picture = (uint16_t)(DIGIT_PICTURE + (((old - 1u) & GLYPH_MASK) << 5));
+        unsigned picture = (old - 1u) & GLYPH_MASK;                /* the glyph of the picture at $C034, 32 bytes each */
 
         for (unsigned k = 0; k < 16; k++) {
-            uint16_t word = (uint16_t)(tally_picture_byte((uint16_t)(picture + 0x10u + k))
-                                       | tally_picture_byte((uint16_t)(picture + k)) << 8);
+            uint16_t word = tally_digit_glyph_word(picture, k);
 
             vram_put((uint16_t)(address + k), word);
         }
@@ -334,7 +332,7 @@ static void tally_count(void)
             tally_next();
             return;
         }
-        g.hearts = (uint8_t)((g.hearts & 0x0Fu) != 0 ? g.hearts - 1u : g.hearts - 0x07u);   /* SED SBC #1: BCD one less */
+        g.hearts--;                                         /* SED SBC #1: one less (it is not 0 here) */
         tally_hearts();
         points = 0x10;
     }

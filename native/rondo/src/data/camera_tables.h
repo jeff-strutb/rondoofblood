@@ -1,8 +1,9 @@
 /*
- * camera_tables.h: the stage's camera overlay's tables the layers' drawing reads (the stage scene's sixth-and-on read, bank 7 at $A000).
- * The camera code is the same in every stage's overlay; the stages at overlay sectors $12CD and $10BD hold it moved a little ($389 and
- * $390 bytes on), and each overlay has its own block tables, named by the immediates of its SelectBlockTables. Where each table lies is
- * found once the stage is loaded and written only in camera_tables.c.
+ * camera_tables.h: the stage's camera overlay's tables the layers' drawing reads (the stage scene's sixth-and-on read, bank 7 at $A000,
+ * and the block graphics' banks). The camera code is the same in every stage's overlay and each overlay has its own offset table,
+ * effect blocks and block tables. They are generated at build time for each stage the game runs (camera_data.h,
+ * tools/tablegen/gen_camera.c) and each reader gives them for the stage the game holds (g.stage). A reader stops with a message for
+ * a stage the game has no tables for.
  */
 #ifndef RONDO_CAMERA_TABLES_H
 #define RONDO_CAMERA_TABLES_H
@@ -11,20 +12,15 @@
 
 #include "npce/npce.h"
 
-/* Finds the tables of the camera overlay the stage's scene just read: the offset table and the effect blocks by the bytes they begin with,
-   the block tables by the immediates of SelectBlockTables' code, which follows the offset table at the same distance in every copy. An
-   overlay that holds none of it gives the first stage's places. The readers below find them at their first use if this was not called. */
-void camera_tables_select(void);
-
 /* The scroll offset word `index` (0 or 1) as the layers add it to a scroll position: its low and its high byte (the table holds the two
    low bytes of its two words, then their high bytes). */
 typedef struct CameraOffset {
     uint8_t low, high;
 } CameraOffset;
-CameraOffset camera_scroll_offset(unsigned index);
+CameraOffset camera_scroll_offset(unsigned index);        /* index 0 or 1 */
 
 /* The column blocks the second set-up of raster effect `effect` draws (the table by effect). */
-uint8_t camera_effect_blocks(unsigned effect);
+uint8_t camera_effect_blocks(unsigned effect);            /* effect is the raster effect, a byte */
 
 /* What a screen map byte selects (SelectBlockTables): the bank of each of the screen's 64 blocks as one bit each (8 bytes), and its 64 block
    numbers. */

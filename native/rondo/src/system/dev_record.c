@@ -112,14 +112,14 @@ static void objects(uint8_t *ram)
 
 static void globals(uint8_t *ram)
 {
-    for (unsigned i = 0; i < sizeof g.random; i++)
-        put(ram, 0x2020 + i, g.random[i]);
+    for (unsigned i = 0; i < 4; i++)
+        put(ram, 0x2020 + i, (uint8_t)(g.random >> (8 * i)));    /* the RAM image keeps the four bytes, low first */
     put(ram, 0x2030, g.game_mode);
     put(ram, 0x2031, g.game_sub_mode);
     put(ram, 0x2032, g.frame_tick);
     put(ram, 0x2035, g.game_running);
     put(ram, 0x2093, g.item_in_hand);
-    put(ram, 0x2094, g.hearts);
+    put(ram, 0x2094, decimal_pair(g.hearts, 0));        /* the RAM image keeps BCD */
     put(ram, 0x2098, g.player_health);
     put(ram, 0x20C0, g.pad_held);
     put(ram, 0x20C1, g.pad_pressed);

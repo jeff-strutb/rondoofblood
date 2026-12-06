@@ -47,7 +47,7 @@ void stage2_fall_and_clear_below(unsigned slot)
  */
 void stage2_random_timer10(unsigned slot)
 {
-    TIMER(&g.objects[slot]) = (uint8_t)((next_random(g.random) & 0x0Fu) + 0x10u);
+    TIMER(&g.objects[slot]) = (uint8_t)((next_random(&g.random) & 0x0Fu) + 0x10u);
 }
 
 /*
@@ -63,7 +63,7 @@ void stage2_spawn_point_from_tables(unsigned slot)
     Object *o = &g.objects[slot];
     Object *spawned;
     int found;
-    uint8_t index;
+    Stage2Point point;
 
     if (--TIMER(o) != 0)
         return;
@@ -74,12 +74,12 @@ void stage2_spawn_point_from_tables(unsigned slot)
     spawned = &g.objects[found];
     spawned->kind = SPAWNED_KIND;
     spawned->start_arg = o->start_arg;
-    index = (uint8_t)(((POINT(o) & 0x07u) << 2) + stage2_spawn_row(o->start_arg));
-    object_set_px_x(spawned, (uint16_t)(stage2_spawn_place(index, 0) | stage2_spawn_place(index, 1) << 8));
-    object_set_px_y(spawned, (uint16_t)(stage2_spawn_place(index, 2) | stage2_spawn_place(index, 3) << 8));
-    /* the random 0 to 7 is added to the low bytes alone: no carry to the screens */
-    object_set_x_low(spawned, (uint8_t)((next_random(g.random) & 0x07u) + object_x_low(spawned)));
-    object_set_y_low(spawned, (uint8_t)((next_random(g.random) & 0x07u) + object_y_low(spawned)));
+    point = stage2_spawn_point((uint8_t)(((POINT(o) & 0x07u) << 2) + stage2_spawn_row(o->start_arg)));
+    /* the whole pixels: the point's, with the random 0 to 7 added to the low bytes alone (no carry to the screens: the sum wraps in
+       the low byte). The slot was emptied by object_find_free, so nothing of the old place is kept but the fraction, 0. The X's random is
+       taken first, as it was. */
+    object_set_px_x(spawned, (uint16_t)((point.x & 0xFF00u) | (uint8_t)((next_random(&g.random) & 0x07u) + (point.x & 0x00FFu))));
+    object_set_px_y(spawned, (uint16_t)((point.y & 0xFF00u) | (uint8_t)((next_random(&g.random) & 0x07u) + (point.y & 0x00FFu))));
     POINT(spawned) = (uint8_t)(POINT(o) & 0x03u);
     POINT(o)++;
 }
@@ -98,13 +98,13 @@ void stage2_kind_2d(unsigned slot)
     if (o->state == 0) {
         (void)object_load_record(slot);
         o->sprite_flip = 0x80;
-        TIMER(o) = object_y_low(o);
-        o->anim_step = (uint8_t)(next_random(g.random) & 0x0Fu);
+        TIMER(o) = object_px_y_in_screen(o);
+        o->anim_step = (uint8_t)(next_random(&g.random) & 0x0Fu);
     }
     /* $FE80 added to the fraction and low byte together; the carry does not reach the screen byte */
     o->y = (o->y & 0xFF0000u) | ((o->y + 0xFE80u) & 0xFFFFu);
-    if (object_step_frames(slot, stage2_sink_list()) == FRAME_LIST_ENDED)
-        object_set_y_low(o, TIMER(o));
+    if (object_play_list(slot, stage2_sink_list()) == FRAME_LIST_ENDED)
+        object_set_px_y_in_screen(o, TIMER(o));
 }
 
 /*
@@ -128,18 +128,18 @@ void stage2_kind_3c(unsigned slot)
         return;
     }
     if (o->substate == 0) {
-        if (object_y_low(player) != 0xAA || object_x_low(player) >= 0xD4 || object_x_low(player) < 0xCC || (g.pad_pressed & 0x10u) == 0)
+        if (object_px_y_in_screen(player) != 0xAA || object_px_x_in_screen(player) >= 0xD4 || object_px_x_in_screen(player) < 0xCC || (g.pad_pressed & 0x10u) == 0)
             return;
         o->substate++;
         o->anim_step = 0;
         o->anim_timer = 0;
-        object_set_x_low(o, object_x_low(player));      /* the low bytes alone, as they are the place's */
-        object_set_y_low(o, (uint8_t)(object_y_low(player) + 0xD8u));
+        object_set_px_x_in_screen(o, object_px_x_in_screen(player));      /* the low bytes alone, as they are the place's */
+        object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(player) + 0xD8u));
         return;
     }
     PLAYER_PAD_FORCE_FRAMES(player) = 0xC0;
     PLAYER_PAD_FORCED(player) = 0x10;
-    step = object_step_frames(slot, stage2_wait_list());
+    step = object_play_list(slot, stage2_wait_list());
     if (step == FRAME_LIST_ENDED) {
         o->substate = 0;
         o->frame = 0;

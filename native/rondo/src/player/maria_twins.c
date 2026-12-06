@@ -114,13 +114,15 @@ void maria_clear_work(void)
 void maria_clear_keep_place(void)
 {
     Object *o = richter();
-    uint8_t x = object_x_low(o);
-    uint8_t y = object_y_low(o);
+    uint8_t x = object_px_x_in_screen(o);
+    uint8_t y = object_px_y_in_screen(o);
     uint8_t facing = o->facing_left;
 
     object_clear(PLAYER_SLOT);
-    object_set_x_low(o, x);
-    object_set_y_low(o, y);
+    /* object_clear emptied the slot (ClearObject zeroes the screen byte, the low byte and the fraction of X and of Y), so the place is
+       the two low bytes alone */
+    o->x = (uint32_t)x << 8;
+    o->y = (uint32_t)y << 8;
     o->facing_left = facing;
 }
 
@@ -170,7 +172,7 @@ bool maria_on_marked_floor(void)
 {
     uint8_t marks;
 
-    if (object_y_low(richter()) < FLOOR_MARK_FROM)
+    if (object_px_y_in_screen(richter()) < FLOOR_MARK_FROM)
         return false;
     marks = g.column_hit[0] & FLOOR_MARKS;
     if (marks == 0)

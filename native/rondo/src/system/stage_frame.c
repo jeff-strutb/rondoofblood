@@ -5,6 +5,7 @@
 #include "object/object.h"
 #include "player/player_internal.h"
 #include "data/tally_tables.h"
+#include "system/dev_state.h"
 #include "system/overlay.h"
 #include "system/stage.h"
 #include "system/state.h"
@@ -31,6 +32,7 @@ WaitRun stage_camera_step(void);        /* @routine 024D:0BF StageCameraStep */
 static WaitRun run_stage_frame(void)
 {
     static uint8_t at;
+    STATE_KEEP_LOCAL(at);
     WaitRun run;
 
     switch (at) {
@@ -130,6 +132,7 @@ static const Overlay overlay = {
     { stage_dispatch, 0, 0, 0, 0 },
     { stage_effects_frame, stage_channels_frame, 0 }
 };
+STATE_TARGET(overlay);
 
 const Overlay *stage_overlay(void)
 {

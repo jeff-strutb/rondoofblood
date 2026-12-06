@@ -15,6 +15,7 @@
 #include "math/math.h"
 #include "object/object.h"
 #include "player/maria_d4.h"
+#include "player/player_place.h"
 
 /* Maria is object 0. */
 #define MARIA (&g.objects[0])
@@ -43,7 +44,7 @@ enum {
 
     /* item 3, kind 3 */
     I3_ACROSS = -0x10, I3_DOWN = -0x10, I3_HITBOX_DY = 4, I3_HITBOX_DX = 5, I3_HALF_H = 0x20, I3_HALF_W = 0x10,
-    I3_HIT_KIND = 0x0C, I3_SPEED_HI = 2, I3_ANIMATION = 8, I3_HIT_KIND_LATE = 0x0D, I3_SPEED_STEP = 0x30,
+    I3_HIT_KIND = 0x0C, I3_SPEED = 0x0200, I3_ANIMATION = 8, I3_HIT_KIND_LATE = 0x0D, I3_SPEED_STEP = 0x30,
     I3_TURN_EVERY = 7, I3_EDGE_LEFT = 0x30, I3_EDGE_RIGHT = 0xD0,
 
     /* item 6, kind 6, and its pieces, kind 20 */
@@ -75,6 +76,7 @@ static void object_set_fall(unsigned slot, uint8_t pull)
 
 /*
  * @routine 01E2:52B MariaObjectKind9
+ * @routine 01E2:59E MariaObjectClearAfterSpeeds
  * WHAT IT DOES: The handler of kind 9, four pieces in slots 5 to 8. State 0: the piece in slot 5 first empties slots 6 to 8
  * and makes them kind 9 too; each starts from her (her facing and flip, then facing right) where she is, with its X speed by
  * slot (the table of four), the even slots also Y speed entry 0, its timer $20, frame $0D on by slot, sprite set 1, state 1.
@@ -214,7 +216,7 @@ static void item3_start(unsigned slot)
     o->hitbox_on = 1;
     HIT_KIND(o) = I3_HIT_KIND;
     OBJECT_FLY_ANGLE(o) = maria_d4_table8(MD4_ITEM3_ANGLES, o->facing_left);
-    object_set_fly_speed(o, I3_SPEED_HI << 8);
+    object_set_fly_speed(o, I3_SPEED);
     maria_object_start_animation(slot, I3_ANIMATION);
 }
 
@@ -257,7 +259,7 @@ static void item3_rush(unsigned slot)
         OBJECT_FLY_ANGLE(o) = (uint8_t)(OBJECT_FLY_ANGLE(o) + maria_d4_table8(MD4_ITEM3_TURNS, o->facing_left + 2u));
     maria_object_velocity_from_work(slot);
     maria_object_move(slot);
-    if (object_px_x(o) >= 0x100 && object_x_low(o) >= I3_EDGE_LEFT && object_x_low(o) < I3_EDGE_RIGHT)
+    if (object_px_x(o) >= 0x100 && object_px_x_in_screen(o) >= I3_EDGE_LEFT && object_px_x_in_screen(o) < I3_EDGE_RIGHT)
         object_clear(slot);
 }
 
@@ -329,7 +331,7 @@ void maria_item6_piece(unsigned slot)
     }
     o->facing_left = maria_d4_table8(MD4_PIECE_FACINGS, index);
     object_set_fall_pull(o, P6_FALL);
-    o->vy = (int16_t)(maria_d4_table8(MD4_PIECE_VY_HI, index) << 8 | maria_d4_table8(MD4_PIECE_VY_LO, index));
+    o->vy = maria_d4_piece_vy(index);
     maria_set_velocity_x_from_table(slot, maria_d4_table8(MD4_PIECE_VX, index));
     maria_object_facing_velocity(slot);
     maria_item6_piece_hitbox(slot);
@@ -381,7 +383,7 @@ void maria_item6(unsigned slot)
             found = maria_object_probe_below_any(slot, I6_PROBE_DOWN, &depth);
             if (found != 0 && maria_object_probe_below(slot, 0) == 0) {
                 found = maria_object_probe_below_any(slot, I6_PROBE_DOWN, &depth);
-                object_set_y_low(o, (uint8_t)(object_y_low(o) - depth));
+                player_place_y_add(o, -(int)depth);
                 maria_object_stop(slot);
                 o->y &= ~0xFFu;
                 if (found & I6_LAND_BIT)

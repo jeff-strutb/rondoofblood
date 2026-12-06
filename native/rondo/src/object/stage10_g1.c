@@ -34,7 +34,7 @@ static uint16_t player_level_x(void)
 {
     const Object *player = &g.objects[PLAYER_SLOT];
 
-    return (uint16_t)((object_x_screen(player) << 8 | object_x_low(player)) + (g.x_hi_screen[0] << 8 | scroll_low(g.scroll_x[0])));
+    return (uint16_t)(object_px_x(player) + scroll_level_x(0));
 }
 
 /* ---- kind $23: the walker that scatters ---- */
@@ -112,8 +112,8 @@ static void scatterer_walk(unsigned slot, Object *o)
 {
     G1Scatterer *s = OBJECT_OWN(G1Scatterer, o);
 
-    if (object_step_frames(slot, stage10_g1_walk_list()) == FRAME_CHANGED) {
-        object_set_vx_high(o, stage10_g1_walk_speed_high(s->side));
+    if (object_play_list(slot, stage10_g1_walk_list()) == FRAME_CHANGED) {
+        o->vx = stage10_g1_walk_speed(s->side);      /* only this sets the scatterer's X speed, in a slot started emptied: its fraction is 0 */
         object_apply_velocity_x(slot);
         if (--s->steps == 0) {
             s->steps = o->start_arg;
@@ -137,7 +137,7 @@ static void scatterer_walk(unsigned slot, Object *o)
  */
 static void scatterer_wait(unsigned slot, Object *o)
 {
-    if (object_step_frames(slot, stage10_g1_wait_list()) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage10_g1_wait_list()) != FRAME_LIST_ENDED)
         return;
     o->state = STATE_WALK;
     o->substate = 0;
@@ -350,7 +350,7 @@ static void chaser_settle(Object *o)
 
     if ((c->settled | object_y_screen(o)) != 0)
         return;
-    if (object_y_low(o) >= SETTLE_BELOW_Y)
+    if (object_px_y_in_screen(o) >= SETTLE_BELOW_Y)
         return;
     c->settled++;
     o->sprite_attr = 0;
@@ -380,12 +380,12 @@ void stage10_kind_28(unsigned slot)
         object_set_px_y(o, CHASER_START_Y);
         return;
     }
-    (void)object_step_frames(slot, stage10_g1_chase_list());
+    (void)object_play_list(slot, stage10_g1_chase_list());
     chaser_settle(o);
     o->facing_left = (uint8_t)(object_side_of_player(slot) & 0x01u);
     if (c->wait == 0) {
-        c->wait = (uint8_t)((next_random(g.random) & PICK_WAIT_MASK) + PICK_WAIT_BASE);
-        c->pick = (uint8_t)(next_random(g.random) & (PICKS - 1u));
+        c->wait = (uint8_t)((next_random(&g.random) & PICK_WAIT_MASK) + PICK_WAIT_BASE);
+        c->pick = (uint8_t)(next_random(&g.random) & (PICKS - 1u));
     }
     c->wait--;
     object_set_velocity_from_angle(o, c->angle, c->speed);
@@ -468,7 +468,8 @@ OBJECT_OWN_FITS(G1Fish);
 #define WALKER_BAND 0xBFu               /* loop_flags bit 6 cleared while it waits */
 #define WAKE_FLAG 0x40u
 
-/* The hit box and the record's first two bytes the animation frame names. */
+/* The hit box and the record's first two bytes the animation frame names.
+   @routine 101B:7ED HitBoxByFrameRow101B */
 static void set_frame_box(Object *o)
 {
     Stage10G1FrameBox box = stage10_g1_frame_box(o->frame);
@@ -488,7 +489,7 @@ static void set_frame_box(Object *o)
  */
 static FrameStep list_by_row(unsigned slot, uint8_t row)
 {
-    FrameStep step = object_step_frames(slot, stage10_g1_row_list(row));
+    FrameStep step = object_play_list(slot, stage10_g1_row_list(row));
 
     set_frame_box(&g.objects[slot]);
     return step;
@@ -538,7 +539,7 @@ static void leap_low(unsigned slot, Object *o)
     OBJECT_OWN(G1Walker, o)->piece_place = PLACE_LOW;
     speed_by_player_side(slot, o);
     o->state = STATE_LEAP_LOW;
-    object_set_vy_high(o, RISE_LOW);    /* the Y speed's fraction stays */
+    object_set_vy_whole(o, RISE_LOW);    /* the Y speed's fraction stays */
     o->substate = 0;
     restart_animation(o);
 }
@@ -549,7 +550,7 @@ static void leap_high(unsigned slot, Object *o)
     OBJECT_OWN(G1Walker, o)->piece_place = PLACE_HIGH;
     speed_by_player_side(slot, o);
     o->state = STATE_LEAP_HIGH;
-    object_set_vy_high(o, RISE_HIGH);   /* the Y speed's fraction stays */
+    object_set_vy_whole(o, RISE_HIGH);   /* the Y speed's fraction stays */
     o->substate = 0;
     restart_animation(o);
 }
@@ -718,7 +719,7 @@ static void wake_before_level_x(unsigned slot, Object *o)
     o->hitbox_on = 0x02;
     o->loop_flags |= WAKE_FLAG;
     o->vx = stage10_g1_leap_speed(object_side_of_player(slot) & 0x01u);
-    object_set_vy_high(o, RISE_HIGH);   /* the Y speed's fraction stays */
+    o->vy = (int16_t)(RISE_HIGH << 8);   /* the walker has only waited (state 4 from its load, never moved): its Y fraction is 0 */
     o->substate++;
 }
 
@@ -1018,7 +1019,7 @@ void stage10_kind_2d(unsigned slot)
     }
     if ((f->timer & 0x01u) == 0)
         return;
-    if (object_step_frames(slot, stage10_g1_fish_list(o->start_arg)) == FRAME_LIST_ENDED) {
+    if (object_play_list(slot, stage10_g1_fish_list(o->start_arg)) == FRAME_LIST_ENDED) {
         object_clear(slot);
         return;
     }
@@ -1032,7 +1033,7 @@ void stage10_kind_2d(unsigned slot)
         return;
     o->state++;
     o->sprite_attr = FISH_LANDED_ATTR;
-    object_add_y_low(o, FISH_SINK);
+    object_add_px_y_in_screen(o, FISH_SINK);
 }
 
 /* ---- kind $2E: the fish's spit ---- */
@@ -1058,6 +1059,6 @@ void stage10_kind_2e(unsigned slot)
         return;
     }
     object_apply_velocity_y(slot);
-    if (object_step_frames(slot, stage10_g1_spit_list()) == FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage10_g1_spit_list()) == FRAME_LIST_ENDED)
         object_clear(slot);
 }

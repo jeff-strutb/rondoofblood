@@ -74,7 +74,7 @@ static TerrainPoint nothing_read(uint8_t x, uint8_t row)
  */
 TerrainPoint maria_read_below(uint8_t x, uint8_t dy)
 {
-    unsigned sum = (unsigned)object_y_low(richter()) + dy;
+    unsigned sum = (unsigned)object_px_y_in_screen(richter()) + dy;
     uint8_t row = (uint8_t)sum;
 
     if (sum > 0xFF)
@@ -90,7 +90,7 @@ TerrainPoint maria_read_below(uint8_t x, uint8_t dy)
  */
 TerrainPoint maria_read_above(uint8_t x, uint8_t dy)
 {
-    unsigned sum = (unsigned)object_y_low(richter()) + dy;
+    unsigned sum = (unsigned)object_px_y_in_screen(richter()) + dy;
     uint8_t row = (uint8_t)sum;
 
     if (sum <= 0xFF)
@@ -137,7 +137,7 @@ uint8_t maria_column_offset(unsigned column)
 /* One column's point read `below` rows under her: its offset from her X, then the read. */
 static TerrainPoint column_point(unsigned column, uint8_t below)
 {
-    uint8_t x = (uint8_t)(object_x_low(richter()) + maria_column_offset(column));
+    uint8_t x = (uint8_t)(object_px_x_in_screen(richter()) + maria_column_offset(column));
 
     return maria_read_below(x, below);
 }
@@ -149,7 +149,7 @@ static TerrainPoint column_point(unsigned column, uint8_t below)
  */
 TerrainPoint maria_read_under_feet(void)
 {
-    return maria_read_below(object_x_low(richter()), BELOW_SOLES);
+    return maria_read_below(object_px_x_in_screen(richter()), BELOW_SOLES);
 }
 
 /* ---- the five columns -------------------------------------------------------------------------------------------------- */
@@ -236,9 +236,9 @@ PlayerWallProbe maria_wall(uint8_t side)
     }
     if (g.player_push & maria_table8(MT_WALL_PUSH_BITS, side))
         return wall_pushed();
-    x = (uint8_t)(object_x_low(o) + maria_table8(MT_WALL_REACH, side));
+    x = (uint8_t)(object_px_x_in_screen(o) + maria_table8(MT_WALL_REACH, side));
     for (column = wall_first_column(o->state); column < WALL_COLUMNS; column++) {
-        uint16_t lift = (uint16_t)((maria_table8(MT_WALL_LIFT_HIGH, column) << 8) | maria_table8(MT_WALL_LIFT, column));
+        uint16_t lift = maria_table16(MT_WALL_LIFTS, column);
         uint16_t y = (uint16_t)(object_px_y(o) + lift);
         TerrainPoint point = read_if_on_page(x, y);
 
@@ -451,14 +451,14 @@ bool maria_ladder_check(void)
         return false;
     if (g.camera_mode == CAMERA_LADDER)
         return true;
-    if (object_px_y(o) >= 0x100 || object_y_low(o) >= LADDER_LOWEST_Y)
+    if (object_px_y(o) >= 0x100 || object_px_y_in_screen(o) >= LADDER_LOWEST_Y)
         return false;
     for (;;) {
-        unsigned y = object_y_low(o) + reach;
+        unsigned y = object_px_y_in_screen(o) + reach;
 
         if ((y >> 8) != 0)
             return false;
-        point = stage_tile_read(object_x_low(o), (uint16_t)y);
+        point = stage_tile_read(object_px_x_in_screen(o), (uint16_t)y);
         if (point.answer & TILE_SOLID) {
             if (first)
                 return false;
@@ -469,7 +469,7 @@ bool maria_ladder_check(void)
             return false;
         first = false;
     }
-    point = stage_tile_read(object_x_low(o), (uint16_t)(object_y_low(o) + reach - LADDER_STEP));
+    point = stage_tile_read(object_px_x_in_screen(o), (uint16_t)(object_px_y_in_screen(o) + reach - LADDER_STEP));
     return (point.answer & TILE_LADDER_BITS) == 0;
 }
 
@@ -589,7 +589,7 @@ static int marked_column(bool above, uint8_t rows)
 
         if (above && offset != 0)
             offset = (offset & 0x80) ? (uint8_t)(offset + 1) : (uint8_t)(offset - 1);
-        x = (uint8_t)(object_x_low(richter()) + offset);
+        x = (uint8_t)(object_px_x_in_screen(richter()) + offset);
         point = above ? maria_read_above(x, rows) : maria_read_below(x, rows);
         if (point.answer & TILE_MARKED)
             return column;

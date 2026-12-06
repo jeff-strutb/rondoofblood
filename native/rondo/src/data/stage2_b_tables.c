@@ -1,76 +1,76 @@
 /*
- * stage2_b_tables.c: stage 2's object overlay tables for slice B's kinds (src/rondo/object/stage02_objects_d.c). Each table's place
- * is the address the original's code reads it at, in the stage overlay's address space (data/object_tables.h).
+ * stage2_b_tables.c: the readers of stage 2's slice B tables (stage2_b_tables.h; the kinds of src/rondo/object/stage02_objects_d.c),
+ * over the tables as the game holds them (stage2_data.h, written by tools/tablegen). Each indexes as the original's code did.
  */
-#include "data/data_internal.h"
-#include "data/object_tables.h"
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "data/stage2_b_tables.h"
+#include "data/stage2_data.h"
 
-#define RUBBLE_LISTS 0xC38Cu            /* FallingRubble: list addresses by start argument */
-#define PUFF_LIST 0xC3F4u               /* RisingPuff */
-#define PICTURE_LISTS 0xC4A1u           /* StepListByStartArg: list addresses */
-#define FLICKER_SCRIPTS 0xC4B6u         /* FlickerColoursThenDrawWater: sixteen script numbers */
-#define DOOR_SCRIPTS 0x9C1Au            /* StartScriptWhenOtherAdvances: a script per stage part and character (the stage overlay's) */
-#define WATER_BANK 0x14u                /* the water's tiles, counted from the first RAM bank, which the original mapped at $8000 */
-#define RAFT_LIST 0xC64Bu               /* RaftOnWater */
-#define RAFT_BOB 0xC7E6u                /* SinkAndThrowOnTouch: Y by bob step */
-
-static const uint8_t *list_at_word(uint16_t table, unsigned offset)
+/* A list a start argument reaches that the tables have none for: an argument no object of stage 2 has (tools/tablegen
+   gen_stage2.c names the arguments each list is written for). */
+static FrameList present(FrameList list, const char *what, unsigned index)
 {
-    const uint8_t *at = overlay_bytes((uint16_t)(table + offset));
-
-    return overlay_bytes((uint16_t)(at[0] | at[1] << 8));
+    if (!list) {
+        fprintf(stderr, "rondo: stage 2 has no %s list %u\n", what, index);
+        exit(1);
+    }
+    return list;
 }
 
-const uint8_t *rubble_list(uint8_t start_arg)
+/* The word at the argument doubled, in a byte. */
+FrameList rubble_list(uint8_t start_arg)
 {
-    return list_at_word(RUBBLE_LISTS, (uint8_t)(start_arg << 1));
+    return present(stage2_data.b_rubble_lists[start_arg & 0x7Fu], "rubble", start_arg & 0x7Fu);
 }
 
-const uint8_t *puff_list(void)
+FrameList puff_list(void)
 {
-    return overlay_bytes(PUFF_LIST);
+    return stage2_data.b_puff_list;
 }
 
-const uint8_t *picture_list(uint8_t start_arg)
+FrameList picture_list(uint8_t start_arg)
 {
-    return list_at_word(PICTURE_LISTS, start_arg);
+    return present(stage2_data.b_picture_lists[start_arg], "picture", start_arg);
 }
 
 uint8_t flicker_script(unsigned row)
 {
-    return overlay_bytes(FLICKER_SCRIPTS)[row & 0x0Fu];
+    return stage2_data.b_flicker_scripts[row & 0x0Fu];
 }
 
 uint8_t door_script(uint8_t row)
 {
-    return stage_overlay_byte((uint16_t)(DOOR_SCRIPTS + row));
+    return stage2_data.b_door_scripts[row];
 }
 
-#define WATER_WAVE_PAGE 0x80u           /* the water's tile rows lie from $8000 of their bank, a page to a wave place */
-#define WATER_MERGE_PAGE 0x90u          /* and the merged ones from $9000 */
-
-static const uint8_t *water_tiles(uint16_t address)
+/* The wave place is 0 to 15 (its caller's (level >> 1) & $0F xor $0F); the moving row is the row's low three bits. */
+const Stage2WaterRow *water_wave_row(uint8_t wave, unsigned row)
 {
-    return object_bank_window(WATER_BANK) + (address & 0x1FFFu);
+    if (wave >= 16u) {
+        fprintf(stderr, "rondo: stage 2's water has no wave place %u\n", wave);
+        exit(1);
+    }
+    return &stage2_data.b_water_wave_rows[wave][row & 0x07u];
 }
 
-const uint8_t *water_wave_row(uint8_t wave, unsigned row)
+const Stage2WaterRow *water_merge_row(uint8_t wave)
 {
-    return water_tiles((uint16_t)((WATER_WAVE_PAGE + wave) << 8 | (uint8_t)((row & 0x07u) << 5)));
+    return &stage2_data.b_water_merge_rows[wave & 0x03u];
 }
 
-const uint8_t *water_merge_row(uint8_t wave)
+FrameList raft_list(void)
 {
-    return water_tiles((uint16_t)(WATER_MERGE_PAGE << 8 | (uint8_t)((wave & 0x03u) << 5)));
+    return stage2_data.b_raft_list;
 }
 
-const uint8_t *raft_list(void)
-{
-    return overlay_bytes(RAFT_LIST);
-}
-
+/* The bob's step runs 1 to 15 (the raft's RAFT_BOB resets at $10 before it reads). */
 uint8_t raft_bob_y(uint8_t step)
 {
-    return overlay_bytes(RAFT_BOB)[step];
+    if (step >= 16u) {
+        fprintf(stderr, "rondo: stage 2's raft has no bob step %u\n", step);
+        exit(1);
+    }
+    return stage2_data.b_raft_bob_ys[step];
 }

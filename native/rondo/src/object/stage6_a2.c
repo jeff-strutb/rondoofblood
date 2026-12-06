@@ -72,17 +72,12 @@
 #define LEAPER_CHOICE_BY_FACING 1u
 #define LEAPER_CHOICE_LAST 2u
 
-/* The position of the object on the stage's map, in two parts (its screen byte and its low byte): the pixel plus the scroll. */
-static uint8_t map_x_low(const Object *o)
+/* The position of the object on the stage's map: its pixel plus the scroll, one 16-bit sum. (The original added the low bytes and then the
+   screen bytes with the carry; the 16-bit sum of the whole pixel and the whole scroll has the same low byte and the same high byte, the
+   carry going into the high byte, which wraps in 8 bits as the 16 do.) */
+static uint16_t map_x(const Object *o)
 {
-    return (uint8_t)(object_x_low(o) + scroll_low(g.scroll_x[0]));
-}
-
-static uint8_t map_x_screen(const Object *o)
-{
-    unsigned low = (unsigned)object_x_low(o) + scroll_low(g.scroll_x[0]);
-
-    return (uint8_t)(object_x_screen(o) + g.x_hi_screen[0] + (low > 0xFFu ? 1u : 0u));
+    return (uint16_t)(object_px_x(o) + scroll_level_x(0));
 }
 
 /* A turn of one object's angle toward another point's: the place of the object `o` and the point, 16 bits each. */
@@ -115,11 +110,11 @@ void stage6_kind_4b(unsigned slot)
         return;
     }
     stage6_wait_for_slot_then_find(slot);
-    (void)object_step_frames(slot, stage6_a_list(STAGE6_A_LIST_STEER));
+    (void)object_play_list(slot, stage6_a_list(STAGE6_A_LIST_STEER));
     o->facing_left = object_side_of_player(slot) & 0x01u;
     if (STEER_WAIT(o) == 0) {
-        STEER_WAIT(o) = (uint8_t)((next_random(g.random) & 0x0Fu) + STEER_WAIT_BASE);
-        STEER_POINT(o) = next_random(g.random) & 0x07u;
+        STEER_WAIT(o) = (uint8_t)((next_random(&g.random) & 0x0Fu) + STEER_WAIT_BASE);
+        STEER_POINT(o) = next_random(&g.random) & 0x07u;
     }
     STEER_WAIT(o)--;
     object_set_velocity_from_angle(o, STEER_ANGLE(o), object_steer_speed(o));
@@ -266,7 +261,7 @@ void stage6_play_list_sound_then_spawn(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (object_step_frames(slot, stage6_a_list(STAGE6_A_LIST_SPAWN_SOUND)) == FRAME_LIST_ENDED) {
+    if (object_play_list(slot, stage6_a_list(STAGE6_A_LIST_SPAWN_SOUND)) == FRAME_LIST_ENDED) {
         stage6_spawn_next_kind(slot);
         return;
     }
@@ -284,7 +279,7 @@ void stage6_play_list_sound_then_spawn(unsigned slot)
  */
 void stage6_start_random_kind(unsigned slot, unsigned piece)
 {
-    stage6_start_kind_in_y_guarded(slot, piece, stage6_random_kind(next_random(g.random) & 0x07u));
+    stage6_start_kind_in_y_guarded(slot, piece, stage6_random_kind(next_random(&g.random) & 0x07u));
 }
 
 /*
@@ -306,7 +301,7 @@ void stage6_kind_3a(unsigned slot)
     }
     if (o->state != 1)
         return;
-    (void)object_step_frames(slot, stage6_a_list(STAGE6_A_LIST_BREAK));
+    (void)object_play_list(slot, stage6_a_list(STAGE6_A_LIST_BREAK));
     if (o->hit_taken < FIFTH_HIT)
         return;
     piece = object_find_free(FREE_FIRST, FREE_END);
@@ -369,7 +364,7 @@ void stage6_kind_3c(unsigned slot)
  */
 int stage6_random_minus_one_to_one(void)
 {
-    return (int)((next_random(g.random) & 0x01u) + (g.wave_counter & 0x01u)) - 1;
+    return (int)((next_random(&g.random) & 0x01u) + (g.wave_counter & 0x01u)) - 1;
 }
 
 /*
@@ -400,7 +395,7 @@ void stage6_return_after_sound(void)
  */
 int stage6_random_minus_two_to_two(void)
 {
-    return (int)((next_random(g.random) & 0x03u) + (g.wave_counter & 0x01u)) - 2;
+    return (int)((next_random(&g.random) & 0x03u) + (g.wave_counter & 0x01u)) - 2;
 }
 
 /*
@@ -422,7 +417,7 @@ void stage6_kind_27(unsigned slot)
     }
     (void)object_load_record(slot);
     object_set_px_y(o, (uint16_t)(object_px_y(player) + FLIER_ROW_OFFSET));
-    x = object_x_low(player);
+    x = object_px_x_in_screen(player);
     if (!(x < FLIER_NEAR_LOW || (x < FLIER_FAR_LOW && player->facing_left == 0))) {
         o->facing_left = 1;                             /* at the left edge, moving right */
         object_set_px_x(o, FLIER_EDGE_LEFT);
@@ -448,7 +443,7 @@ void stage6_bob_along_cosine(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (object_step_frames(slot, stage6_a_list(STAGE6_A_LIST_BOB)) == FRAME_CHANGED && o->vy < 0)
+    if (object_play_list(slot, stage6_a_list(STAGE6_A_LIST_BOB)) == FRAME_CHANGED && o->vy < 0)
         o->frame = (uint8_t)(o->frame + FLIER_STAGGER_FRAME_STEP);
     object_apply_velocity_x(slot);
     o->vy = (int16_t)(scale_by_cosine((uint8_t)(object_flier_phase(o) >> 8), FLIER_BOB_SIZE) >> 8);
@@ -508,7 +503,7 @@ void stage6_play_face_until_near(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    (void)object_step_frames(slot, stage6_a_list(STAGE6_A_LIST_FACE_UNTIL_NEAR));
+    (void)object_play_list(slot, stage6_a_list(STAGE6_A_LIST_FACE_UNTIL_NEAR));
     o->facing_left = object_side_of_player(slot) & 0x01u;
     if (object_distance_x(slot).distance < LEAPER_NEAR)
         o->state = LEAPER_STATE_CHOOSE;
@@ -526,9 +521,9 @@ void stage6_move_until_far_and_past(unsigned slot)
 
     object_apply_velocity(slot);
     if (object_distance_x(slot).distance >= LEAPER_FAR) {
-        if (map_x_screen(o) < LEAPER_LINE_SCREEN)
+        if ((map_x(o) >> 8) < LEAPER_LINE_SCREEN)
             return;
-        if (map_x_low(o) < LEAPER_LINE_LOW)
+        if ((map_x(o) & 0xFFu) < LEAPER_LINE_LOW)
             return;
     }
     o->state++;

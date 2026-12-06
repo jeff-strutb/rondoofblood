@@ -30,7 +30,7 @@ void stage8_keep_owner_y(unsigned slot)
     Object *o = &g.objects[slot];
     const Object *owner = &g.objects[OBJECT_OWN(Stage8Follower, o)->owner];
 
-    object_set_y_low(o, object_y_low(owner));
+    object_set_px_y_in_screen(o, object_px_y_in_screen(owner));
     if (owner->state == OWNER_LEAVING)
         object_clear(slot);
 }
@@ -91,7 +91,7 @@ void stage8_kind_53(unsigned slot)
         stage8_keep_owner_y(slot);
         break;
     case 2:
-        (void)object_step_frames(slot, stage8_flier_list(f->pick));
+        (void)object_play_list(slot, stage8_flier_list(f->pick));
         object_apply_velocity(slot);
         if (f->pick == FLIER_FALLING_PICK)
             o->vy = (int16_t)(o->vy + FLIER_FALL);
@@ -138,7 +138,7 @@ void stage8_kind_54(unsigned slot)
             OBJECT_OWN(Stage8Follower, &g.objects[flame])->pick = BURNER_FLAME_PICK;
             OBJECT_OWN(Stage8Follower, &g.objects[flame])->owner = f->owner;
         }
-        object_set_vx_high(o, stage8_burner_step(o->facing_left));
+        o->vx = stage8_burner_step(o->facing_left);   /* the slot started empty: vx 0 (the first step's negation of 0 is 0) */
         object_apply_velocity_x(slot);
         break;
     case 1:
@@ -150,7 +150,7 @@ void stage8_kind_54(unsigned slot)
         }
         break;
     case 2:
-        (void)object_step_frames(slot, stage8_burner_list());
+        (void)object_play_list(slot, stage8_burner_list());
         box = stage8_burner_box(o->frame);
         o->hitbox_dx = box.dx;
         o->hitbox_dy = box.dy;

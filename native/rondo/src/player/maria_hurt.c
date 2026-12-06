@@ -19,6 +19,7 @@
 #include "data/maria_hurt_tables.h"
 #include "player/maria_hurt.h"
 #include "player/player_internal.h"
+#include "player/player_place.h"
 
 #define KNOCK_FORWARD(o) (OBJECT_OWN(PlayerOwn, o)->knock_forward)     /* 1 when the hit knocks her the way she faces */
 
@@ -42,10 +43,10 @@ enum {
     FRAME_CROUCHED = 0x1B, FRAME_SLIDE = 0x16, FRAME_CLIMB_HIT = 0x2C, SLIDE_FRAMES = 8, RESUME_FRAMES = 0x20,
     ANIMATION_KNOCKED = 0x22, ANIMATION_DOWN = 0x1A, ANIMATION_THROWN = 0x1B, ANIMATION_THROWN_LAND = 0x1D,
     ANIMATION_THROWN_HELD = 0x24, ANIMATION_STOPPED = 0xFF,
-    /* speeds (8.8): the landings' are the speed's high byte alone, in pixels a frame */
+    /* speeds (8.8): the *_WHOLE landings' are the speed's whole part, in pixels a frame, set with the fraction left (set_fall_whole) */
     KNOCK_UP = -0x400, IN_AIR_UP = -0x200, KIND_FIVE_UP = -0x500, THROWN_AIR_UP = -0x1B0,
-    THROWN_GROUND_UP = -0x3B0, THROWN_FOUR_UP = -0x700, THROWN_FOUR_RIGHT = 0x0480, HELD_FALL_HI = 0x02,
-    HURT_FALL_HI = 0x07, WAVE_EVERY_EIGHTH = 0x07
+    THROWN_GROUND_UP = -0x3B0, THROWN_FOUR_UP = -0x700, THROWN_FOUR_RIGHT = 0x0480, HELD_FALL_WHOLE = 0x02,
+    HURT_FALL_WHOLE = 0x07, WAVE_EVERY_EIGHTH = 0x07
 };
 
 /*
@@ -85,7 +86,7 @@ void maria_hurt_side(void)
             if (object_px_x(hitter) >= 0x100) {
                 if (object_px_x(hitter) & 0x8000u)
                     KNOCK_RIGHT(o) = 1;
-            } else if (object_x_low(hitter) < object_x_low(o)) {
+            } else if (object_px_x_in_screen(hitter) < object_px_x_in_screen(o)) {
                 KNOCK_RIGHT(o) = 1;
             }
         }
@@ -339,7 +340,7 @@ static bool floor_under_or_below(bool read_first)
         maria_read_columns();
     if (maria_floor_check(NULL))
         return true;
-    object_set_y_low(o, (uint8_t)(object_y_low(o) + 1));
+    player_place_y_add(o, 1);
     maria_read_columns();
     return maria_floor_check(NULL);
 }
@@ -402,6 +403,13 @@ static void hurt_start(void)
     }
 }
 
+/* Sets the whole part of the Y speed (8.8) to `whole`, the fraction kept: live here, for the speed has been falling (gravity adds to
+   its fraction every frame), and the original wrote the high byte alone: kept live. */
+static void set_fall_whole(Object *o, int whole)
+{
+    o->vy = (int16_t)(whole * 0x100 + (o->vy & 0xFF));
+}
+
 /* The tail of MariaHurtKnocked at $B5D5 (@routine 01DF:593): slots 1 and 2 as kind 5, then sound $4A. */
 static void hurt_land_sound(void)
 {
@@ -420,7 +428,7 @@ static void hurt_land_sound(void)
  */
 static void hurt_held_landing(void)
 {
-    object_set_vy_high(richter(), HELD_FALL_HI);
+    set_fall_whole(richter(), HELD_FALL_WHOLE);
 }
 
 /*
@@ -434,7 +442,7 @@ static void hurt_land_on_marked(void)
         hurt_held_landing();
         return;
     }
-    object_set_vy_high(richter(), HURT_FALL_HI);
+    set_fall_whole(richter(), HURT_FALL_WHOLE);
     maria_land_on_marked();
 }
 
@@ -450,7 +458,7 @@ static void hurt_land_on_marked_feet(uint8_t row)
         hurt_held_landing();
         return;
     }
-    object_set_vy_high(richter(), HURT_FALL_HI);
+    set_fall_whole(richter(), HURT_FALL_WHOLE);
     maria_land_on_marked_feet(row);
 }
 
@@ -473,12 +481,12 @@ static void hurt_knocked(void)
         maria_read_columns();
         if (maria_floor_check(&column) && !maria_solid_under_column(column)) {
             if (g.held != 0) {
-                object_set_vy_high(o, HELD_FALL_HI);
+                set_fall_whole(o, HELD_FALL_WHOLE);
                 maria_jump_land(column);
                 hurt_land_sound();
                 return;
             }
-            object_set_vy_high(o, HURT_FALL_HI);
+            set_fall_whole(o, HURT_FALL_WHOLE);
             maria_jump_land(column);
             return;
         }
@@ -514,7 +522,7 @@ static void hurt_thrown(void)
         if (maria_floor_check(&column) && !maria_solid_under_column(column)) {
             uint8_t animation;
 
-            object_set_y_low(o, (uint8_t)(object_y_low(o) - g.column_row[column]));
+            player_place_y_add(o, -(int)g.column_row[column]);
             o->vy = 0;
             maria_replace_slots_one_two_kind5();
             if (ANIMATION_TIMER(o) == ANIMATION_STOPPED) {

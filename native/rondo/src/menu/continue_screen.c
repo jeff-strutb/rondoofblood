@@ -10,9 +10,8 @@
  * pattern is copied into g.stage_mask_buffer as two planes of eight 16-byte rows, stretched about its middle column by
  * the letter's step count, its 8 by 8 tiles transposed before and after, and written out.
  *
- * The object fields the screen keeps its counts in (LETTER_COUNT, SCREEN_FRAMES, SCREEN_ROUNDS, FADE_COUNT and BLINK_STEP
- * below): a letter's state and its count; object 0's are the screen's timer in frames and in rounds, and the fade's step
- * count.
+ * The object fields the screen keeps its counts in (LETTER_COUNT, SCREEN_FRAMES, FADE_COUNT and BLINK_STEP
+ * below): a letter's state and its count; object 0's are the screen's timer in frames, and the fade's step count.
  */
 #include <stdbool.h>
 #include <stdint.h>
@@ -102,14 +101,12 @@ typedef OBJECT_OWN_VIEW {
         uint8_t fade_count;
         uint8_t blink_step;
     };
-    uint8_t screen_frames;
-    uint8_t screen_rounds;
+    uint16_t screen_frames;             /* the screen's timer in frames (the original's frame and round counters, columns 1 and 2) */
 } ContinueObject;
 OBJECT_OWN_FITS(ContinueObject);
 #define SOUND_COMMAND_STOP 0xFF        /* the sound command that stops every channel */
 #define LETTER_COUNT(o) (OBJECT_OWN(ContinueObject, o)->letter_count)
 #define SCREEN_FRAMES(o) (OBJECT_OWN(ContinueObject, o)->screen_frames)
-#define SCREEN_ROUNDS(o) (OBJECT_OWN(ContinueObject, o)->screen_rounds)
 #define FADE_COUNT(o) (OBJECT_OWN(ContinueObject, o)->fade_count)
 #define BLINK_STEP(o) (OBJECT_OWN(ContinueObject, o)->blink_step)
 
@@ -138,17 +135,17 @@ static void begin(void)
     tile_words_fill(letter_tile(0), 0, 0, MESSAGE_WORDS);
 }
 
-/* The screen's timer: one round of `frames` frames, in object 0's counters. */
+/* The screen's timer: `frames` frames (the original counted the frames down through zero once for its one round, so a count of 0
+   is 256 frames). */
 static void set_screen_timer(uint8_t frames)
 {
-    SCREEN_ROUNDS(screen_object()) = 1;
-    SCREEN_FRAMES(screen_object()) = frames;
+    SCREEN_FRAMES(screen_object()) = frames != 0 ? frames : 0x100;
 }
 
 /*
  * @routine 004D:11F LetterPlace
  * WHAT IT DOES: A letter's places: its tiles (tile $6E0 plus four a letter, letter_tile) and its pattern
- * (CONTINUE_LETTER_BYTES bytes a letter, continue_letter_pattern). The original also mapped the patterns' banks.
+ * (CONTINUE_LETTER_WORDS words a letter, continue_letter_pattern). The original also mapped the patterns' banks.
  */
 
 /*
@@ -156,10 +153,10 @@ static void set_screen_timer(uint8_t frames)
  * WHAT IT DOES: Writes one word of a stepping letter: at the letter's first word plus the column less its step count, the word
  * of its pattern at that index.
  */
-static void write_letter_word(unsigned letter, const uint8_t *pattern, unsigned column)
+static void write_letter_word(unsigned letter, const uint16_t *pattern, unsigned column)
 {
     unsigned index = (uint8_t)(column - LETTER_COUNT(&g.objects[letter]));
-    uint16_t word = (uint16_t)(pattern[2 * index] | pattern[2 * index + 1] << 8);
+    uint16_t word = pattern[index];
 
     tile_words_put(letter_tile(letter), index, &word, 1);
 }
@@ -179,19 +176,19 @@ static void richter_letter_step(unsigned letter)
             o->state++;
             return;
         }
-        object_add_x_low(o, RICHTER_STEP_PIXELS);
+        o->x += (uint32_t)RICHTER_STEP_PIXELS << 8;     /* from $48 by at most 14 steps of 8: $B8, no carry out of the low byte */
         LETTER_COUNT(o)--;
         return;
     }
     if (LETTER_COUNT(o) >= RICHTER_LAST_STEP)
         return;
     {
-        const uint8_t *pattern = continue_letter_pattern(false, letter);
+        const uint16_t *pattern = continue_letter_pattern(false, letter);
 
         for (unsigned quarter = 1; quarter <= RICHTER_COLUMNS; quarter++)
             write_letter_word(letter, pattern, quarter * CONTINUE_LETTER_WORDS / RICHTER_COLUMNS - 1);
     }
-    object_add_y_low(o, 1);
+    o->y += 0x100;                                      /* from $59 by at most $10 steps: no carry out of the low byte */
     LETTER_COUNT(o)++;
 }
 
@@ -211,22 +208,20 @@ static void start_richter(void)
         LETTER_COUNT(o) = (uint8_t)(letter << 1);
         o->frame = (uint8_t)(letter + LETTER_FIRST_FRAME);
         o->sprite_set = LETTER_SPRITE_SET;
-        object_set_x_low(o, LETTER_X);          /* a cleared object: the screens are 0 */
-        object_set_y_low(o, RICHTER_LETTER_Y);
+        o->x = (uint32_t)LETTER_X << 8;         /* object_clear above: screens and fractions 0 */
+        o->y = (uint32_t)RICHTER_LETTER_Y << 8;
     }
     script_slot_start(0, SCRIPT_KIND_PALETTE_LIST, MESSAGE_SCRIPT);
     set_screen_timer(RICHTER_WAIT_FRAMES);
     g.game_sub_mode++;
 }
 
-/* The screen's timer once the message is done: the frames counted down, then the rounds; when both run out, the next sub-mode. */
+/* The screen's timer once the message is done: the frames counted down; when they run out, the next sub-mode. */
 static void count_down(void)
 {
     Object *screen = screen_object();
 
     if (--SCREEN_FRAMES(screen) != 0)
-        return;
-    if (--SCREEN_ROUNDS(screen) != 0)
         return;
     g.mode_step = 0;
     g.game_sub_mode++;
@@ -268,9 +263,9 @@ static void start_maria(void)
 
         object_clear((unsigned)letter);
         o->frame = (uint8_t)(letter + LETTER_FIRST_FRAME);
-        object_set_x_low(o, (uint8_t)((letter << MARIA_LETTER_SPACING_SHIFT) + LETTER_X));
+        o->x = (uint32_t)((letter << MARIA_LETTER_SPACING_SHIFT) + LETTER_X) << 8;      /* object_clear above; at most $B8 */
         o->sprite_set = LETTER_SPRITE_SET;
-        object_set_y_low(o, MARIA_LETTER_Y);
+        o->y = (uint32_t)MARIA_LETTER_Y << 8;
     }
     script_slot_start(0, SCRIPT_KIND_PALETTE_LIST, MESSAGE_SCRIPT);
     set_screen_timer(MARIA_WAIT_FRAMES);
@@ -397,14 +392,14 @@ static void turn_letter_planes(uint8_t step)
 static void maria_letter_reveal(unsigned letter)
 {
     Object *o = &g.objects[letter];
-    const uint8_t *pattern = continue_letter_pattern(true, letter);
+    const uint16_t *pattern = continue_letter_pattern(true, letter);
     uint16_t words[CONTINUE_LETTER_WORDS];
     unsigned at = 0;
     uint8_t amount;
 
     for (unsigned y = 0; y < PLANE_BYTES; y += 2) {
-        *plane(PLANE_LOW + at) = pattern[y];
-        *plane(PLANE_HIGH + at) = pattern[y + 1];
+        *plane(PLANE_LOW + at) = (uint8_t)(pattern[y / 2] & 0xFFu);
+        *plane(PLANE_HIGH + at) = (uint8_t)(pattern[y / 2] >> 8);
         at++;
         if (((y + 2) & (TILE_GROUP_BYTES - 1)) == 0)
             at += PLANE_ROW;
@@ -447,11 +442,11 @@ static void maria_letter_step(unsigned letter)
 /* A letter's pattern written whole, as the pattern holds it: the words, low byte first. */
 static void write_whole_letter(unsigned letter)
 {
-    const uint8_t *pattern = continue_letter_pattern(true, letter);
+    const uint16_t *pattern = continue_letter_pattern(true, letter);
     uint16_t words[CONTINUE_LETTER_WORDS];
 
     for (unsigned i = 0; i < CONTINUE_LETTER_WORDS; i++)
-        words[i] = (uint16_t)(pattern[2 * i] | pattern[2 * i + 1] << 8);
+        words[i] = pattern[i];
     tile_words_put(letter_tile(letter), 0, words, CONTINUE_LETTER_WORDS);
 }
 
@@ -535,7 +530,8 @@ static void fade(void)
 /* The cursor on the row of the choice. */
 static void place_cursor(void)
 {
-    object_set_y_low(&g.objects[CURSOR], continue_cursor_row(g.continue_choice));
+    /* the cursor was cleared in clear_for_menu and nothing moves it but this: screen and fraction 0 */
+    g.objects[CURSOR].y = (uint32_t)continue_cursor_row(g.continue_choice) << 8;
 }
 
 /*
@@ -550,10 +546,8 @@ static void clear_for_menu(void)
     g.extra_life_taken = 0;
     g.spare_2091 = 0;
     g.raster_effect = 0;
-    g.scroll_x[0] = scroll_with_low(g.scroll_x[0], 0);
-    g.scroll_x[0] = scroll_with_high(g.scroll_x[0], 0);
-    g.scroll_y[0] = scroll_with_low(g.scroll_y[0], 0);
-    g.scroll_y[0] = scroll_with_high(g.scroll_y[0], 0);
+    g.scroll_x[0] = scroll_with_px(g.scroll_x[0], 0);
+    g.scroll_y[0] = scroll_with_px(g.scroll_y[0], 0);
     object_clear(CURSOR);
     for (unsigned slot = CLEARED_FIRST; slot < OBJECT_END; slot++)
         object_clear(slot);
@@ -561,7 +555,7 @@ static void clear_for_menu(void)
     list_channel_start(0, 2, MENU_LIST);
     g.objects[CURSOR].frame = CURSOR_FRAME;
     g.objects[CURSOR].sprite_set = CURSOR_SPRITE_SET;
-    object_set_x_low(&g.objects[CURSOR], CURSOR_X);      /* a cleared object: the screens are 0 */
+    g.objects[CURSOR].x = (uint32_t)CURSOR_X << 8;       /* object_clear above: screens and fractions 0 */
     g.continue_choice = 0;
     place_cursor();
 }

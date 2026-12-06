@@ -100,7 +100,7 @@ static void start(unsigned slot, Object *o)
  */
 static void walk(unsigned slot, Object *o)
 {
-    (void)object_step_frames(slot, stage8_thrower_list(STAGE8_THROWER_WALK));
+    (void)object_play_list(slot, stage8_thrower_list(STAGE8_THROWER_WALK));
     o->vx = stage8_thrower_walk_speed(thrower(o)->walk_left);
     (void)object_bounce_at_walls(slot, LAND_HEIGHT);
 }
@@ -157,7 +157,7 @@ static void pick_move(unsigned slot, Object *o)
  */
 static void throw_axe(unsigned slot, Object *o, Stage8ThrowerList list)
 {
-    unsigned step = object_step_frames(slot, stage8_thrower_list(list));
+    unsigned step = object_play_list(slot, stage8_thrower_list(list));
     int axe;
 
     if (step == FRAME_LIST_ENDED) {
@@ -181,7 +181,7 @@ static void throw_axe(unsigned slot, Object *o, Stage8ThrowerList list)
  */
 static void stride(unsigned slot, Object *o)
 {
-    if (object_step_frames(slot, stage8_thrower_list(STAGE8_THROWER_STRIDE)) == FRAME_LIST_ENDED) {
+    if (object_play_list(slot, stage8_thrower_list(STAGE8_THROWER_STRIDE)) == FRAME_LIST_ENDED) {
         back_to_walking_away(o);
         return;
     }
@@ -210,8 +210,8 @@ static void piece_on_count(unsigned slot, Object *o)
         object_start_at_place(KIND_PIECE, slot, (unsigned)piece);
         object_sound_if_on_first_screen(SOUND_PIECE, slot);
         kick = stage8_thrower_piece_kick(index);
-        object_set_vx_high(&g.objects[piece], (uint8_t)kick.vx_high);
-        object_set_vy_high(&g.objects[piece], (uint8_t)kick.vy_high);
+        g.objects[piece].vx = kick.vx;  /* the slot was emptied by object_find_free: both speeds were 0 */
+        g.objects[piece].vy = kick.vy;
         object_apply_velocity((unsigned)piece);
         return;
     }
@@ -224,7 +224,7 @@ static void piece_on_count(unsigned slot, Object *o)
  */
 static void dying(unsigned slot, Object *o)
 {
-    (void)object_step_frames(slot, stage8_thrower_list(STAGE8_THROWER_DYING));
+    (void)object_play_list(slot, stage8_thrower_list(STAGE8_THROWER_DYING));
     if (--thrower(o)->wait == 0) {
         object_clear(slot);
         return;
@@ -319,11 +319,12 @@ void stage8_kind_36(unsigned slot)
         return;
     object_copy_place(slot, at);
     kick = stage8_thrower_part_kick(o->frame);
-    object_set_vx_high(part, (uint8_t)kick.vx_high);
-    object_set_vy_high(part, (uint8_t)kick.vy_high);
+    /* The part's speeds are written only here while it is in its first two states (no gravity yet), and whole: their fractions are 0. */
+    part->vx = kick.vx;
+    part->vy = kick.vy;
     part->facing_left = o->facing_left;
     if (o->facing_left)
-        object_set_vx_high(part, (uint8_t)-kick.vx_high);
+        part->vx = (int16_t)-kick.vx;
     object_apply_velocity(at);
 }
 
@@ -331,7 +332,7 @@ void stage8_kind_36(unsigned slot)
 
 #define AXE_FLIGHT 0x48
 #define AXE_LOB 2
-#define AXE_LOB_RISE_HIGH 0xFB
+#define AXE_LOB_RISE ((int16_t)0xFB00)
 #define AXE_LOB_PULL 0x1C
 
 /*
@@ -345,15 +346,15 @@ static void start_axe(unsigned slot, Object *o)
     Stage8Kick kick = stage8_axe_first_kick(axe_of(o)->throw_kind);
 
     (void)object_load_record(slot);
-    object_set_vx_high(o, (uint8_t)kick.vx_high);
-    object_set_vy_high(o, (uint8_t)kick.vy_high);
+    o->vx = kick.vx;                    /* the slot started empty: both speeds were 0 */
+    o->vy = kick.vy;
     if (o->facing_left)
         object_negate_velocity_x(slot);
     object_apply_velocity(slot);
     axe_of(o)->frames = AXE_FLIGHT;
     if (axe_of(o)->throw_kind == AXE_LOB) {
         o->vx = stage8_axe_lob_speed(object_distance_x(slot).distance >> 5);
-        object_set_vy_high(o, AXE_LOB_RISE_HIGH);
+        o->vy = AXE_LOB_RISE;           /* vy was the first kick's whole speed (fraction 0) */
     } else {
         o->vx = stage8_axe_speed(axe_of(o)->throw_kind);
         o->vy = 0;
@@ -381,7 +382,7 @@ void stage8_kind_37(unsigned slot)
         start_axe(slot, o);
         return;
     }
-    (void)object_step_frames(slot, stage8_thrower_list(STAGE8_AXE_SPIN));
+    (void)object_play_list(slot, stage8_thrower_list(STAGE8_AXE_SPIN));
     object_apply_velocity(slot);
     switch (o->state) {
     case 1:
@@ -406,7 +407,7 @@ void stage8_kind_37(unsigned slot)
 #define WORN_HEALTH 8                   /* the thrower's health under which the part leaps loose */
 #define PACE_KEPT_WORN 0xFCu
 #define LOOP_HELD_FAR 0x02u
-#define PART_LEAP_RISE_HIGH 0xFE
+#define PART_LEAP_RISE ((int16_t)0xFE00)
 
 /*
  * @routine 0D5E:0A6 ActByState0D5E_0A6
@@ -436,8 +437,8 @@ void stage8_kind_38(unsigned slot)
         o->state++;
         break;
     case 2:
-        object_set_vy_high(o, PART_LEAP_RISE_HIGH);
-        object_set_vx_high(o, stage8_part_leap_high(thrower->facing_left));
+        o->vy = PART_LEAP_RISE;         /* the part was kicked by whole speeds only: fractions 0 */
+        o->vx = stage8_part_leap_speed(thrower->facing_left);
         o->state++;
         break;
     case 3:

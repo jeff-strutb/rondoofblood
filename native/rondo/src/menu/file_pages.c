@@ -14,6 +14,7 @@
 #include "menu/file_menu.h"
 #include "menu/menu_internal.h"
 #include "system/channels.h"
+#include "system/dev_state.h"
 #include "system/state.h"
 #include "video/video.h"
 
@@ -58,14 +59,12 @@ static const MapPlace SCORE_LINE = { 22, 21 };      /* and where the record's pr
 #define PAGE_ROW_SEVEN 7                /* the object's page 7 shows the entry 14's price */
 #define ENTRY_PRICE_LAST 14
 #define SCORE_GROUP_BYTES 3
-#define SLOT_SCORE_AT 0x1F              /* the slot's score total, three bytes, low first */
-#define SLOT_BOUGHT_AT 0x22             /* the slot's bought bits, two bytes */
-#define SLOT_FLAGS_AT 1                 /* the slot's flag bytes */
-#define SLOT_FLAGS_SECOND 6
 #define MARK_BCD_ADJUST 0x06            /* a mark number over 9 is made BCD: 10 becomes $10 */
 
 static uint8_t scroll_target;           /* the scroll's high byte a page slides to */
+STATE_KEEP(scroll_target);
 static uint32_t travel;                 /* the distance slid back, 24 bits (16.8 like the scroll) */
+STATE_KEEP(travel);
 
 #define OBJ(n) (g.objects[n])
 
@@ -83,7 +82,7 @@ void menu_draw_slot_mark(void)
     if (number >= 0x0A)
         number = (number + MARK_BCD_ADJUST) & 0xFF;
     (void)menu_write_hex_byte(MARK_NUMBER, (uint8_t)number);
-    menu_draw_glyph_text(file_menu_mark_text(mark));
+    menu_draw_file_text(file_menu_mark_text(mark));
 }
 
 /* Whether the selected slot has reached entry `entry` of the record list: entry 13 is bit 0 of the slot's first byte; the
@@ -94,23 +93,23 @@ void menu_draw_slot_mark(void)
  */
 bool menu_slot_entry_reached(unsigned entry)
 {
-    const uint8_t *slot = slot_bytes(g.save_slot);
+    const SaveSlot *slot = slot_data(g.save_slot);
 
     if (entry == ENTRY_LAST_SPECIAL)
-        return (slot[0] & BIT_HAS_DATA) != 0;
+        return (slot->character_bits & BIT_HAS_DATA) != 0;
     {
         unsigned at = file_menu_entry_offset(entry);
 
-        return ((slot[SLOT_FLAGS_AT + at] | slot[SLOT_FLAGS_SECOND + at]) & file_menu_entry_mask(entry)) != 0;
+        return ((slot->reached[at] | slot->reached[SLOT_GROUP_BYTES + at]) & file_menu_entry_mask(entry)) != 0;
     }
 }
 
 /* Whether the selected slot has bought entry `entry`: its bit in the slot's byte $22 (entries 0 to 7) or $23. */
 bool menu_slot_entry_bought(unsigned entry)
 {
-    unsigned at = SLOT_BOUGHT_AT + (entry >= ENTRY_SECOND_FLAG_BYTE ? 1u : 0u);
+    unsigned at = entry >= ENTRY_SECOND_FLAG_BYTE ? 1u : 0u;
 
-    return (slot_bytes(g.save_slot)[at] & file_menu_bought_mask(entry)) != 0;
+    return (slot_data(g.save_slot)->bought[at] & file_menu_bought_mask(entry)) != 0;
 }
 
 /*
@@ -120,15 +119,9 @@ bool menu_slot_entry_bought(unsigned entry)
  */
 bool menu_slot_score_reaches(unsigned entry)
 {
-    const uint8_t *score = slot_bytes(g.save_slot) + SLOT_SCORE_AT;
-    unsigned price = file_menu_record_score(entry);
-    unsigned high = (price >> 8) & 0xFF;
-
-    if (score[2] != 0)
-        return true;
-    if (score[1] == high)
-        return score[0] >= (price & 0xFF);
-    return score[1] > high;
+    /* the price is a packed decimal word; the original compared the third byte, then the second and first with the price's high and low:
+       for decimal digits that is the numbers compared */
+    return slot_data(g.save_slot)->score_total >= decimal_number(file_menu_record_score(entry));
 }
 
 /*
@@ -187,13 +180,13 @@ void menu_draw_slot_record(unsigned object)
  * WHAT IT DOES: Draws the name of entry `entry` (or the string of an entry not reached) at its place: twelve tiles, each
  * with `attribute` as its high byte.
  */
-static void draw_entry_tiles(unsigned entry, const uint8_t *tiles, unsigned attribute)
+static void draw_entry_tiles(unsigned entry, const FileMenuEntryName *name, unsigned attribute)
 {
     npce_map_entry entries[ENTRY_TILES];
     MapPlace at = file_menu_entry_place(entry);
 
     for (unsigned i = 0; i < ENTRY_TILES; i++)
-        entries[i] = map_entry_of((uint8_t)attribute, tiles[i]);
+        entries[i] = map_entry_of((uint8_t)attribute, name->tiles[i]);
     map_put_row(at.column, at.row, entries, ENTRY_TILES);
 }
 
@@ -250,15 +243,19 @@ void menu_draw_used_slot_rows(void)
 /* The scroll's step along X grown by $40, or shrunk by $40 with the high byte counted up on a borrow too. */
 static void scroll_step_ramp(bool shrink)
 {
-    uint8_t low = step_low(g.step_x[0]);
+    int step = g.step_x[0];
 
     if (!shrink) {
-        g.step_x[0] = (int16_t)(g.step_x[0] + RAMP_STEP);
+        g.step_x[0] = (int16_t)(step + RAMP_STEP);
         return;
     }
-    g.step_x[0] = step_with_low(g.step_x[0], (uint8_t)(low - RAMP_STEP));
-    if (low < RAMP_STEP)
-        g.step_x[0] = step_with_high(g.step_x[0], (uint8_t)(step_high(g.step_x[0]) + 1));
+    /* The low byte takes $40 off (it wraps) and, on a borrow, the high byte goes UP one (the original's quirk): the low byte's new
+       value is the whole step less $40 either way, and the high byte is one more than the whole subtraction's on a borrow (which
+       lowers it by one), so a borrow adds $200 to the whole result. */
+    step -= RAMP_STEP;
+    if (step_fraction(g.step_x[0]) < RAMP_STEP)
+        step += 0x200;
+    g.step_x[0] = (int16_t)step;
 }
 
 /*
@@ -273,15 +270,14 @@ WaitRun file_slide_left(void)
 
     menu_animate_character_choice();
     menu_cursor_jitter();
-    scroll_step_ramp((scroll_low(g.scroll_x[0]) & 0x80) != 0);
+    scroll_step_ramp((scroll_px_in_screen(g.scroll_x[0]) & 0x80) != 0);
     before = g.scroll_x[0];
     g.scroll_x[0] = (before + (uint16_t)g.step_x[0]) & OBJ_POS_MASK;       /* the step is added unsigned, 24 bits */
-    g.speed_x[0] = scroll_low(before);
-    g.speed_y[0] = scroll_high(before);
-    if (scroll_high(g.scroll_x[0]) == scroll_target)
+    g.menu_scroll_kept = scroll_px(before);
+    if (scroll_screen(g.scroll_x[0]) == scroll_target)
         g.scroll_x[0] &= 0xFF0000u;                     /* the pixel's low byte and the fraction zeroed */
     menu_objects_shift_by_scroll();
-    if (scroll_high(g.scroll_x[0]) != scroll_target)
+    if (scroll_screen(g.scroll_x[0]) != scroll_target)
         return WAIT_DONE;
     menu_step_advance();
     return WAIT_DONE;
@@ -296,7 +292,7 @@ WaitRun file_slide_back_start(void)
 {
     g.step_x[0] = 0;
     travel = 0;
-    scroll_target = scroll_high(g.scroll_x[0]);
+    scroll_target = scroll_screen(g.scroll_x[0]);
     menu_cursor_set_value(0);
     menu_cursor_jitter();
     menu_step_advance();
@@ -313,15 +309,14 @@ WaitRun file_slide_back(void)
 {
     menu_animate_character_choice();
     menu_cursor_jitter();
-    scroll_step_ramp((scroll_low(travel) & 0x80) != 0);
+    scroll_step_ramp((scroll_px_in_screen(travel) & 0x80) != 0);
     travel = (travel + (uint16_t)g.step_x[0]) & OBJ_POS_MASK;          /* the step is added unsigned, 24 bits */
-    if (scroll_high(travel) != 0)
+    if (scroll_screen(travel) != 0)
         travel &= 0xFF0000u;                            /* cleared to a whole panel */
-    g.speed_x[0] = scroll_low(g.scroll_x[0]);
-    g.speed_y[0] = scroll_high(g.scroll_x[0]);
+    g.menu_scroll_kept = scroll_px(g.scroll_x[0]);
     g.scroll_x[0] = (((uint32_t)scroll_target << 16) - travel) & OBJ_POS_MASK;
     menu_objects_shift_by_scroll();
-    if (scroll_high(travel) == 0)
+    if (scroll_screen(travel) == 0)
         return WAIT_DONE;
     menu_step_advance();
     return WAIT_DONE;
@@ -427,7 +422,7 @@ WaitRun file_list_start(void)
     unsigned list = g.menu_chosen_item < SLOT_ITEMS_END ? LIST_MARKS + (g.menu_show_records & 0xFFu) : LIST_ITEMS;
 
     list_channel_start(0, 2, (uint8_t)list);
-    scroll_target = (uint8_t)(scroll_high(g.scroll_x[0]) + 1);
+    scroll_target = (uint8_t)(scroll_screen(g.scroll_x[0]) + 1);
     menu_cursor_set_value(0);
     menu_cursor_jitter();
     menu_step_advance();
@@ -508,9 +503,9 @@ WaitRun file_slide_start(void)
     unsigned list = file_menu_list_by_item(chosen);
 
     if (list == 0)
-        list = (slot_bytes(chosen - 1)[0] & BIT_HAS_DATA) != 0 ? LIST_SLOT_DATA : LIST_SLOT_NEW;
+        list = (slot_data(chosen - 1)->character_bits & BIT_HAS_DATA) != 0 ? LIST_SLOT_DATA : LIST_SLOT_NEW;
     list_channel_start(0, 2, (uint8_t)list);
-    scroll_target = (uint8_t)(scroll_high(g.scroll_x[0]) + 1);
+    scroll_target = (uint8_t)(scroll_screen(g.scroll_x[0]) + 1);
     menu_cursor_set_value(0);
     menu_cursor_jitter();
     menu_step_advance();
@@ -525,7 +520,7 @@ WaitRun file_slide_start(void)
 void menu_slot_pictures(unsigned slot)
 {
     unsigned character = g.menu_slot_character[slot];
-    unsigned bits = slot_bytes(slot)[0];
+    unsigned bits = slot_data(slot)->character_bits;
 
     OBJ(CHARACTER_OBJECT).start_arg = (uint8_t)character;
     PORTRAIT_SHOWN(&OBJ(CHARACTER_OBJECT)) = (uint8_t)character;
@@ -546,7 +541,8 @@ void menu_slot_pictures(unsigned slot)
  * WHAT IT DOES: Draws the next panel of the chosen item off to the side: item 7 the copy rows, items 4 to 6 their list ($14
  * to $16) and the used slots' rows, items 1 to 3 the slot (its number made g.save_slot): list $1C when its first flag byte
  * has no bit 2, its details, name and percentage; then the item's objects (list 3 or 5 for a slot with and without data, or
- * the item's kind), and the slot's character picture and marks. The scroll's step is cleared and the step goes on.
+ * the item's kind), and the slot's character picture and marks. The scroll's step is cleared, the cursor shakes
+ * (JitterCursorObjects) and the step goes on.
  */
 WaitRun file_slide_draw(void)
 {
@@ -559,7 +555,7 @@ WaitRun file_slide_draw(void)
     } else if (chosen >= ITEM_RECORDS_FIRST) {
         list_channel_start(0, 2, (uint8_t)(chosen + LIST_COMMANDS));
         menu_draw_used_slot_rows();
-    } else if ((slot_bytes(chosen - 1)[SLOT_FLAGS_AT] & BIT_FULL) == 0) {
+    } else if ((slot_data(chosen - 1)->reached[0] & BIT_FULL) == 0) {
         list_channel_start(0, 2, LIST_NOT_FULL);
         not_full = true;
     }
@@ -573,13 +569,14 @@ WaitRun file_slide_draw(void)
     }
     kind = file_menu_kind_by_item(chosen);
     if (kind == 0)
-        kind = (slot_bytes(chosen - 1)[0] & BIT_HAS_DATA) != 0 ? OBJECTS_SLOT_DATA : OBJECTS_SLOT_NEW;
+        kind = (slot_data(chosen - 1)->character_bits & BIT_HAS_DATA) != 0 ? OBJECTS_SLOT_DATA : OBJECTS_SLOT_NEW;
     menu_place_object_list(kind);
     if (not_full)
         OBJ(NOT_FULL_OBJECT).frame = 0;
     if (file_menu_kind_by_item(chosen) == 0)
         menu_slot_pictures(chosen - 1);
     g.step_x[0] = 0;
+    menu_cursor_jitter();
     menu_step_advance();
     return WAIT_DONE;
 }

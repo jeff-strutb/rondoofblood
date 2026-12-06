@@ -15,6 +15,8 @@
 
 /*
  * @routine 05CC:4D8 LoadFrameByArg05CC
+ * @routine 18DD:271 StartFrameByArgSet6_18DD
+ * @routine 12DF:087 StartFrameByArgSet6_12DF
  * WHAT IT DOES: Kind $20. In state 0 loads its record, takes its start argument as its frame, in sprite set 6.
  */
 void stage2s_kind_20(unsigned slot)
@@ -66,7 +68,7 @@ void stage2s_kind_21(unsigned slot)
 
 #define LEADER 0x10u
 #define FOLLOWER_FIRST 0x11u
-#define FOLLOWER_START_VY_HIGH 0x1A
+#define FOLLOWER_START_VY 0x1A00        /* 26 pixels a frame, whole */
 #define SUB_MODE_STILL 4                /* the sub-mode it does nothing in */
 #define LEADER_HOLDS 4                  /* the leader's state while it holds */
 #define TAKE_HOLD_HITBOX 2
@@ -85,7 +87,7 @@ OBJECT_OWN_FITS(Stage2sFollower);
 /* @routine 05CC:362 CarryIfOffSides05CC: whether it is off the first screen, or within 16 pixels of its sides. */
 static bool off_sides(const Object *o)
 {
-    return object_x_screen(o) != 0 || object_x_low(o) >= EDGE_HIGH || object_x_low(o) < EDGE_LOW;
+    return object_x_screen(o) != 0 || object_px_x_in_screen(o) >= EDGE_HIGH || object_px_x_in_screen(o) < EDGE_LOW;
 }
 
 static int8_t worn(int8_t aim)
@@ -112,13 +114,13 @@ void stage2s_kind_26(unsigned slot)
 
     if (o->state == 0) {
         (void)object_load_record(slot);
-        object_set_vy_high(o, FOLLOWER_START_VY_HIGH);
+        o->vy = FOLLOWER_START_VY;      /* whole: the slot was emptied, the fraction is 0 (the original wrote the high byte alone) */
         return;
     }
     if (g.game_sub_mode == SUB_MODE_STILL)
         return;
     object_copy_place(LEADER, slot);
-    object_set_vx_high(o, stage2s_follow_vx_high((uint8_t)(((slot - FOLLOWER_FIRST) << 1) + leader->facing_left)));
+    o->vx = stage2s_follow_vx((uint8_t)(((slot - FOLLOWER_FIRST) << 1) + leader->facing_left));   /* whole: nothing but this line writes its X speed, the fraction stays 0 */
     object_apply_velocity(slot);
     if (f->aimed == 0) {
         if (leader->state != LEADER_HOLDS || (leader->substate != 2 && leader->substate != 3))
@@ -126,8 +128,8 @@ void stage2s_kind_26(unsigned slot)
         o->hitbox_on = TAKE_HOLD_HITBOX;
         if (o->hit_taken == 0 || o->hit_taken >= 5)
             return;
-        f->aim_x = (int8_t)(uint8_t)(object_x_low(player) - object_x_low(o));
-        f->aim_y = (int8_t)(uint8_t)(object_y_low(player) - object_y_low(o));
+        f->aim_x = (int8_t)(uint8_t)(object_px_x_in_screen(player) - object_px_x_in_screen(o));
+        f->aim_y = (int8_t)(uint8_t)(object_px_y_in_screen(player) - object_px_y_in_screen(o));
         f->aimed = 1;
         return;
     }
@@ -137,8 +139,8 @@ void stage2s_kind_26(unsigned slot)
         return;
     }
     object_copy_place(slot, PLAYER_SLOT);
-    object_set_vx_high(player, (uint8_t)f->aim_x);
-    object_set_vy_high(player, (uint8_t)f->aim_y);
+    player->vx = (int16_t)((player->vx & 0x00FF) | (uint16_t)(uint8_t)f->aim_x << 8);    /* live: the player's fractions stay, they move him this frame */
+    player->vy = (int16_t)((player->vy & 0x00FF) | (uint16_t)(uint8_t)f->aim_y << 8);
     object_apply_velocity(PLAYER_SLOT);
     f->aim_x = worn(f->aim_x);
     f->aim_y = worn(f->aim_y);
@@ -149,8 +151,8 @@ void stage2s_kind_26(unsigned slot)
 
 /* ---- kind $25: the bouncer ---- */
 
-#define BOUNCER_LAUNCH_VY_HIGH 0x08
-#define BOUNCER_AFTER_VY_HIGH 0x06
+#define BOUNCER_LAUNCH_VY 0x0800
+#define BOUNCER_AFTER_VY 0x0600
 #define BOUNCER_FLOOR 0xC4              /* it bounces from here, put back to BOUNCER_BOUNCE_AT */
 #define BOUNCER_BOUNCE_AT 0xC2
 #define BOUNCER_FALL_GAIN 0x0012        /* its Y speed's gain a frame as it falls */
@@ -162,11 +164,12 @@ static void bouncer_launch(unsigned slot)
     Object *o = &g.objects[slot];
 
     (void)object_load_record(slot);
-    object_set_vx_high(o, stage2s_bouncer_launch_vx_high(o->facing_left));
-    object_set_vy_high(o, BOUNCER_LAUNCH_VY_HIGH);
+    /* whole speeds: state 0 of an emptied slot, the fractions are 0 (the Y speed's low byte is still 0 when the second Y speed is set) */
+    o->vx = stage2s_bouncer_launch_vx(o->facing_left);
+    o->vy = BOUNCER_LAUNCH_VY;
     object_apply_velocity(slot);
     o->vx = stage2s_bouncer_vx_after(o->facing_left);
-    object_set_vy_high(o, BOUNCER_AFTER_VY_HIGH);
+    o->vy = BOUNCER_AFTER_VY;
 }
 
 /* @routine 05CC:134 StepListBounceOffFloorAtRandom: its list plays and it moves; at Y $C4 it is put back to $C2 with a random speed
@@ -175,13 +178,13 @@ static void bouncer_bounce(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    (void)object_step_frames(slot, stage2s_bouncer_list());
+    (void)object_play_list(slot, stage2s_bouncer_list());
     object_apply_velocity(slot);
-    if (object_y_low(o) < BOUNCER_FLOOR)
+    if (object_px_y_in_screen(o) < BOUNCER_FLOOR)
         return;
-    object_set_y_low(o, BOUNCER_BOUNCE_AT);
-    o->vx = stage2s_bouncer_vx(next_random(g.random) & 0x0Fu);
-    o->vy = stage2s_bouncer_vy(next_random(g.random) & 0x07u);
+    object_set_px_y_in_screen(o, BOUNCER_BOUNCE_AT);
+    o->vx = stage2s_bouncer_vx(next_random(&g.random) & 0x0Fu);
+    o->vy = stage2s_bouncer_vy(next_random(&g.random) & 0x07u);
     o->anim_step = 0;
     o->anim_timer = 0;
     o->state++;
@@ -193,16 +196,16 @@ static void bouncer_fall(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    (void)object_step_frames(slot, stage2s_bouncer_fall_list());
+    (void)object_play_list(slot, stage2s_bouncer_fall_list());
     object_apply_velocity(slot);
     if (object_x_screen(o) != 0) {
         object_clear(slot);
         return;
     }
     o->vy = (int16_t)(uint16_t)((uint16_t)o->vy + BOUNCER_FALL_GAIN);
-    if (object_y_low(o) < BOUNCER_FLOOR)
+    if (object_px_y_in_screen(o) < BOUNCER_FLOOR)
         return;
-    object_set_y_low(o, BOUNCER_FLOOR);
+    object_set_px_y_in_screen(o, BOUNCER_FLOOR);
     o->hitbox_on = 0;
     o->anim_step = 0;
     o->anim_timer = 0;
@@ -220,7 +223,7 @@ void stage2s_kind_25(unsigned slot)
     case 1: bouncer_bounce(slot); break;
     case 2: bouncer_fall(slot); break;
     case 3:
-        if (object_step_frames(slot, stage2s_bouncer_end_list()) == FRAME_LIST_ENDED)
+        if (object_play_list(slot, stage2s_bouncer_end_list()) == FRAME_LIST_ENDED)
             object_clear(slot);
         break;
     default: break;
@@ -237,7 +240,7 @@ void stage2s_kind_25(unsigned slot)
 #define KIND_BURST 0x9C
 #define BURST_FIRST_SLOT 0x50u
 #define BURST_END_SLOT 0x54u
-#define BURST_VY_HIGH 0xFA
+#define BURST_VY 0xFA00u
 
 /*
  * @routine 05CB:0E3 LoadRecordThenRecordEventAtFifth
@@ -259,7 +262,7 @@ void stage2s_kind_27(unsigned slot)
         o->hitbox_half_h = STRUCK_HALF_HEIGHT;
         return;
     }
-    (void)object_step_frames(slot, stage2s_struck_list());
+    (void)object_play_list(slot, stage2s_struck_list());
     if (o->hit_taken < STRUCK_HITS)
         return;
     (void)record_object_event(slot);
@@ -271,15 +274,15 @@ void stage2s_kind_27(unsigned slot)
         return;
     object_start_at_place(KIND_BURST, slot, (unsigned)to);
     burst = &g.objects[to];
-    object_set_vy_high(burst, BURST_VY_HIGH);
+    burst->vy = (int16_t)BURST_VY;      /* whole: object_find_free emptied the slot, the fraction is 0 */
     object_apply_velocity_y((unsigned)to);
-    object_set_vy_high(burst, 0);
+    burst->vy = 0;
 }
 
 /* ---- kind $28: the runner ---- */
 
-#define LAUNCH_VY_HIGH 0x08
-#define AFTER_VY_HIGH 0x04
+#define LAUNCH_VY 0x0800
+#define AFTER_VY 0x0400
 #define LANDS_AT 0xC8
 #define STANDS_AT 0xC7
 #define SPAWN_SOUND 0x19
@@ -299,12 +302,12 @@ static void runner_launch(unsigned slot)
     Object *o = &g.objects[slot];
 
     (void)object_load_record(slot);
-    object_set_vx_high(o, stage2s_launch_vx_high(o->facing_left));
-    object_set_vy_high(o, LAUNCH_VY_HIGH);
+    /* whole speeds: state 0 of an emptied slot, the fractions are 0; the second X speed's low byte is cleared, so it is whole too */
+    o->vx = stage2s_launch_vx(o->facing_left);
+    o->vy = LAUNCH_VY;
     object_apply_velocity(slot);
-    object_set_vx_high(o, stage2s_launch_vx_high_after(o->facing_left));
-    object_set_vx_low(o, 0);
-    object_set_vy_high(o, AFTER_VY_HIGH);
+    o->vx = stage2s_launch_vx_after(o->facing_left);
+    o->vy = AFTER_VY;
 }
 
 /* @routine 05CC:3BA StepListFallThenTurnToPlayer: its list plays and it moves; at Y $C8 it faces the player's side, takes the speed
@@ -312,17 +315,16 @@ static void runner_launch(unsigned slot)
 static void runner_fall(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint8_t side, speed;
+    uint8_t side;
 
-    (void)object_step_frames(slot, stage2s_fall_list());
+    (void)object_play_list(slot, stage2s_fall_list());
     object_apply_velocity(slot);
-    if (object_y_low(o) < LANDS_AT)
+    if (object_px_y_in_screen(o) < LANDS_AT)
         return;
     side = object_side_of_player(slot) & 1u;
     o->facing_left = side;
-    speed = stage2s_turn_speed_byte(side);
-    o->vx = (int16_t)object_word(speed, speed);
-    object_set_y_low(o, STANDS_AT);
+    o->vx = stage2s_turn_speed(side);
+    object_set_px_y_in_screen(o, STANDS_AT);
     o->frame = 0;
     o->state++;
 }
@@ -345,7 +347,7 @@ static void runner_send(unsigned slot)
 /* @routine 05CC:3FA StepListSpawnAndMoveXOrClear: its list plays, it sends, it moves along X; off the first screen it is cleared. */
 static void runner_run(unsigned slot)
 {
-    (void)object_step_frames(slot, stage2s_run_list());
+    (void)object_play_list(slot, stage2s_run_list());
     runner_send(slot);
     object_apply_velocity_x(slot);
     if (object_x_screen(&g.objects[slot]) != 0)
@@ -387,9 +389,9 @@ void stage2s_kind_29(unsigned slot)
         Stage2sSpeed speed;
 
         (void)object_load_record(slot);
-        o->frame = (uint8_t)(FLUNG_FIRST_FRAME + (next_random(g.random) & 0x01u));
-        object_set_y_low(&g.objects[RECORD_LEAVES_Y], FLUNG_WRITTEN_Y);
-        speed = stage2s_fling(next_random(g.random) & 0x07u);
+        o->frame = (uint8_t)(FLUNG_FIRST_FRAME + (next_random(&g.random) & 0x01u));
+        object_set_px_y_in_screen(&g.objects[RECORD_LEAVES_Y], FLUNG_WRITTEN_Y);
+        speed = stage2s_fling(next_random(&g.random) & 0x07u);
         o->vx = speed.vx;
         o->vy = speed.vy;
         return;

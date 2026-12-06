@@ -1,66 +1,102 @@
 /*
  * stage2_a_tables.h: the tables of stage 2's kinds of the first slice (the record's stage02_objects_a.c, _b.c, enemies_l6_stage04.c,
- * the objects' overlay at sector 051B to 051C). They lie in the banks the stage's scenes loaded and are read by what they are; a
- * place never leaves this area. A list is the animation list a kind steps (pairs of a hold and a frame, ended by a hold of 0).
+ * the objects' overlay at sector 051B to 051C), held in data/stage2_data.h (written by tools/tablegen/gen_stage2.c). A reader says
+ * which kind reads it and by what; each indexes as the original's code did, in a byte where it took one, so a reader gives what
+ * the original read for every index the game can pass. A list is the animation list a kind steps (data/frame_list.h).
  */
 #ifndef RONDO_DATA_STAGE2_A_TABLES_H
 #define RONDO_DATA_STAGE2_A_TABLES_H
 
 #include <stdint.h>
 
-typedef enum Stage2ATable {
+#include "data/frame_list.h"
+
+/* The lists the kinds step that no table picks, by the kind. */
+typedef enum Stage2AList {
     S2A_LIST_THROWN_PIECE,      /* kind $30's list */
     S2A_LIST_BREAK_AT_FIVE,     /* kind $31's */
-    S2A_RELEASE_SPEEDS,         /* kind $33's rows of four bytes: X speed low and high, Y speed low and high, by its timer */
-    S2A_FALL_LISTS,             /* kind $33's list words by its timer */
-    S2A_BOUNCE_SPEEDS,          /* kind $3D's rows of four */
     S2A_LIST_FALL_OR_LEAVE,     /* kind $3D's list */
-    S2A_SPAWN_TIMERS,           /* kind $21's four timers (low, high) */
     S2A_LIST_WALK_START,        /* kind $22's lists */
     S2A_LIST_JUMP_LAND,
-    S2A_SIDE_SPEEDS,
     S2A_LIST_WALK_STEP,
-    S2A_TURN_LISTS,
     S2A_LIST_THROW,
-    S2A_THROW_KINDS,
-    S2A_THROW_SPEEDS,
     S2A_LIST_WALK_NEAR,
-    S2A_WALK_NEAR_SPEEDS,
     S2A_LIST_TO_STATE_2,
-    S2A_LIST_FOLLOW,            /* kind $32's lists and the speeds it takes on landing */
-    S2A_LAND_SPEEDS,
+    S2A_LIST_FOLLOW,            /* kind $32's lists */
     S2A_LIST_COUNT_OUT,
-    S2A_LIST_SWAY,              /* kind $24's lists, speeds and orders */
-    S2A_SWAY_SPEEDS,
-    S2A_ATTACK_ORDER,
+    S2A_LIST_SWAY,              /* kind $24's lists */
     S2A_LIST_DROP_THREE,
     S2A_LIST_SOUND_AT_NINE,
-    S2A_DRIP_TIMES,
-    S2A_DRIP_SPEEDS,
     S2A_LIST_FOLLOW_BELOW,      /* kind $25's list */
-    S2A_WATER_LEVELS,           /* and its water levels, a word each by the distance and count */
-    S2A_LAUNCH_ANGLES,          /* kind $43's angles by start argument */
-    S2A_LIST_FLY,
+    S2A_LIST_FLY,               /* kind $43's lists */
     S2A_LIST_CLEAR,
     S2A_LIST_STEP_46,           /* kind $46's list */
-    S2A_BURST,                  /* kind $4E: the two pieces it bursts into, six bytes each of two (argument, count, X high, X low, Y high, Y low) */
-    S2A_SLOW_STEPS,             /* the X speed it loses by facing (low, high) */
-    S2A_PLAYER_SIDE_SPEEDS,     /* its X speed words by the player's side and its count */
-    S2A_LEAP_SPEEDS,            /* the leap's X speed words by the player's side */
-    S2A_BOX_DX,                 /* the hit box, byte C and byte B by row (six rows) */
-    S2A_BOX_DY,
-    S2A_BOX_HALF_W,
-    S2A_BOX_HALF_H,
-    S2A_BOX_WORK_C,
-    S2A_BOX_WORK_B,
-    S2A_BOX_ROWS,               /* the row by the frame less $29 */
-    S2A_NUMBER_LISTS,           /* the animation lists by number (a word each) */
-    S2A_TABLE_COUNT
-} Stage2ATable;
+    S2A_LIST_COUNT
+} Stage2AList;
 
-/* The bytes at the table's place; read them by index. */
-const uint8_t *stage2_a_bytes(Stage2ATable table);
-/* The list a word of a table of list addresses names (`index` counts words). */
-const uint8_t *stage2_a_list_by_word(Stage2ATable table, unsigned index);
+/* An X and a Y speed (8.8): a row of four bytes, X low and high, Y low and high. */
+typedef struct Stage2ASpeed {
+    int16_t vx, vy;
+} Stage2ASpeed;
+/* Two speed bytes (whole pixels): X, then Y. */
+typedef struct Stage2APair {
+    uint8_t x, y;
+} Stage2APair;
+/* One of the two pieces kind $4E bursts into (the original's table keeps each of its six values apart, by piece): the start
+   argument and the count of kind $4F, and its X and Y speeds. */
+typedef struct Stage2ABurst {
+    uint8_t start_arg, count;
+    int16_t vx, vy;
+} Stage2ABurst;
+/* The hit box of kind $4E by its frame (the original's tables keep each byte apart, by row): offset, half size, and the two
+   bytes of the record's first (touch_hit, touch_value). */
+typedef struct Stage2ABox {
+    uint8_t dx, dy, half_w, half_h, touch_hit, touch_value;
+} Stage2ABox;
+
+FrameList stage2_a_list(Stage2AList list);
+
+/* Kind $33 (the walker's pieces), by its number 0 to 3 (PIECE_NUMBER): its list (the table of list words), and its two speeds
+   (the rows of four bytes, by the number doubled twice in a byte). */
+FrameList stage2_a_fall_list(unsigned number);
+Stage2ASpeed stage2_a_release_speed(unsigned number);
+/* Kind $3D: the speeds of the row a random number's low three bits pick. */
+Stage2ASpeed stage2_a_bounce_speed(unsigned pick);
+/* Kind $21: the timer (a word) a random number's low two bits pick. */
+uint16_t stage2_a_spawn_timer(unsigned pick);
+
+/* Kind $22 (the walker): the list its side and facing pick (a word each, by the sum's low seven bits); the X speed by side
+   (state 4's landing, a word each) and by WALK_SIDE (state 5, a word each); the kind and speeds of the throw THROW_NUMBER counts
+   through (a byte of the kind and two bytes of the speeds per throw). */
+FrameList stage2_a_turn_list(unsigned way);
+int16_t stage2_a_side_speed(unsigned side);
+int16_t stage2_a_walk_near_speed(unsigned side);
+uint8_t stage2_a_throw_kind(unsigned throw_number);
+Stage2APair stage2_a_throw_speed(unsigned throw_number);
+
+/* Kind $32: the speeds it takes on landing, by BLOCK_BOUNCES (rows of four bytes, the number doubled twice in a byte). */
+Stage2ASpeed stage2_a_land_speed(unsigned bounces);
+
+/* Kind $24: the X speed byte by SWAY_SIDE; the order of its attacks by ATTACK_NEXT (its low three bits); the wave counter's low
+   six bits at which it drips (eight of them), and the speed bytes of that drip. */
+uint8_t stage2_a_sway_speed(unsigned side);
+uint8_t stage2_a_attack_order(unsigned next);
+uint8_t stage2_a_drip_time(unsigned row);
+Stage2APair stage2_a_drip_speed(unsigned row);
+
+/* Kind $25: the water level word at the byte `row` (always even: the distance's high nibble and twice the clock's low bits). */
+uint16_t stage2_a_water_level(uint8_t row);
+/* Kind $43: its angle, by its start argument. */
+uint8_t stage2_a_launch_angle(uint8_t start_arg);
+
+/* Kind $4E (the big walker): the two pieces it bursts into; the X speed word by the player's side xor PIECE_PLACE (seven bits);
+   the X speed it loses by facing, and the leap's X speed by the player's side; the hit box by frame (the table of rows by the
+   frame less $29, then each byte by row); the animation list by the number a state names, which is twice the list's place. */
+Stage2ABurst stage2_a_burst(unsigned piece);
+int16_t stage2_a_player_side_speed(unsigned side_xor_place);
+int16_t stage2_a_slow_step(unsigned facing);
+int16_t stage2_a_leap_speed(unsigned side);
+Stage2ABox stage2_a_box_by_frame(uint8_t frame);
+FrameList stage2_a_number_list(unsigned number);
 
 #endif

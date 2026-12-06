@@ -1,18 +1,18 @@
 /*
  * player_tables.h: Richter's tables, as typed readers.
  *
- * Richter's code and data are an overlay of 16 KB (eight sectors) that the original loaded with scene 0 (the first character's
- * scene) and ran at $A000 to $DFFF. Where each table lies in it is written once, in player_tables.c; the rest of the game asks
- * for a table by what it is and reads its elements. Each table's comment names the record's symbol (src/rondo/include/ram.h)
- * and the routine that read it.
+ * Richter's tables were in an overlay of 16 KB that the original ran at $A000 to $DFFF. They are now generated at build time as
+ * typed arrays (player_data.h, written by tools/tablegen/gen_player.c) and player_tables.c indexes those: nothing here is an
+ * address, and no reader hands out the overlay. The game asks for a table by what it is and reads its elements. Each table's
+ * comment names the record's symbol (src/rondo/include/ram.h) and the routine that read it.
  */
 #ifndef RONDO_PLAYER_TABLES_H
 #define RONDO_PLAYER_TABLES_H
 
 #include <stdint.h>
 
-/* The tables of the player's overlay (slot 0, Richter). An element is a byte or a 16-bit word (low byte first), as noted;
-   an index counts elements. */
+/* The tables of Richter (slot 0). An element is a byte or a 16-bit word, as noted; an index counts elements. A table has as
+   many elements as the game can ask for (player_data.h says why for each); an index past them ends the run with a message. */
 typedef enum PlayerTable {
     /* bytes */
     PT_FOOT_Y_BY_STATE,                 /* PlayerFootYByState: how far above his position the spike probe reads */
@@ -56,7 +56,7 @@ typedef enum PlayerTable {
     PT_INVINCIBLE_SCRIPTS,              /* RichterInvincibleScripts (6) */
     PT_INVINCIBLE_MARKS,                /* RichterInvincibleMarks (6) */
     PT_PROBE_OFFSETS,                   /* RichterProbeOffsets: (X, Y) pairs */
-    PT_ITEM_COSTS,                      /* RichterItemCosts: hearts (BCD) an item costs (9) */
+    PT_ITEM_COSTS,                      /* RichterItemCosts: hearts (a number) an item costs (9) */
     PT_ITEM_CRASH_LISTS,                /* RichterItemCrashLists (9) */
     PT_ITEM_CRASH_SCRIPTS,              /* RichterItemCrashScripts (9) */
     PT_ITEM_THIRD_COSTS,                /* RichterItemThirdCosts (9) */
@@ -67,8 +67,6 @@ typedef enum PlayerTable {
     PT_ITEM_ATTACKS,                    /* RichterItemAttacks: attack kind of each item (9) */
     PT_COLUMN_OFFSETS,                  /* RichterColumnOffsets: probe column X offset (5 columns x 2 facings) */
     PT_WALL_REACH,                      /* RichterWallReach (2) */
-    PT_WALL_LIFT,                       /* RichterWallLift (6) */
-    PT_WALL_LIFT_HIGH,                  /* RichterWallLiftHigh (6) */
     PT_WALL_PUSH_BITS,                  /* RichterWallPushBits (2) */
     PT_ANIMATION_SOUNDS,                /* AnimationSounds: the sound list started when the frame changes, by animation */
     PT_ANIMATION_HITBOX_INDEX,          /* AnimationHitboxIndex: by frame */
@@ -98,6 +96,7 @@ typedef enum PlayerTable {
     PT_OBJECT_SPEEDS_Y,                 /* RichterObjectSpeedsY */
     PT_OBJECT_SPEEDS_X,                 /* RichterObjectSpeedsX */
     PT_DEATH_PIECE_X_SPEED,             /* death piece X speeds */
+    PT_WALL_LIFTS,                      /* RichterWallLift and RichterWallLiftHigh as one 16-bit lift by column (6) */
     PT_WORD_TABLES
 } PlayerTable;
 
@@ -105,12 +104,29 @@ typedef enum PlayerTable {
 uint8_t player_table8(PlayerTable table, unsigned index);
 uint16_t player_table16(PlayerTable table, unsigned index);
 
-/* The list of animation `animation` (AnimationLists, a word each): pairs of (frames, frame); the first byte $FF stops it and
-   $FE starts it over. Valid until the next call. */
-const uint8_t *player_animation_list(unsigned animation);
+/* One step of an animation's list: how many frames to hold the frame. A hold of $FF stops the animation (its timer is left at
+   $FF) and one of $FE starts the list over; the frame of those two is not used. */
+#define PLAYER_ANIMATION_STOP 0xFF
+#define PLAYER_ANIMATION_LOOP 0xFE
+typedef struct PlayerAnimStep {
+    uint8_t hold;
+    uint8_t frame;
+} PlayerAnimStep;
 
-/* For the readers of other data/ files only (never game code): the player overlay's 16 KB as the original ran it, and the
-   address it ran its first byte at. A table of the overlay not named above lies at its run address less `*base`. */
-const uint8_t *player_overlay_image(unsigned *base);
+#define PLAYER_ANIMATION_STEPS 128u     /* a list's step is read at twice the step, in a byte */
+
+/* An animation's list (AnimationLists, a word each): the 128 steps the walk can read from its start (the walk stops at a hold of
+   $FF and starts over at $FE; a step carried over from a longer list reads on past that mark, as the original did). */
+typedef struct PlayerAnimList {
+    const PlayerAnimStep *steps;
+    unsigned count;
+} PlayerAnimList;
+
+/* The list of animation `animation` (a byte: the animations the game starts have lists, no other does and one asked for ends
+   the run with a message). */
+PlayerAnimList player_animation_list(unsigned animation);
+
+/* Step `at` of a list, the step taken in seven bits as the original's doubling in a byte did. */
+PlayerAnimStep player_animation_step(PlayerAnimList list, unsigned at);
 
 #endif

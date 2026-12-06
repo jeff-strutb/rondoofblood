@@ -1,7 +1,8 @@
 /*
  * player_camera_tables.h: the two tables of the resident kernel that the player's camera code reads.
  *
- * Both lie in the kernel's code, not in the player's overlay; where they lie is written once, in player_camera_tables.c.
+ * Both lie in the kernel's code, not in the player's overlay. They are generated at build time as typed arrays
+ * (player_camera_data.h, written by tools/tablegen/gen_player_camera.c) that player_camera_tables.c indexes.
  */
 #ifndef RONDO_PLAYER_CAMERA_TABLES_H
 #define RONDO_PLAYER_CAMERA_TABLES_H

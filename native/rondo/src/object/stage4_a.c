@@ -44,12 +44,13 @@ OBJECT_OWN_FITS(Stage4Counts);
 #define END_WAIT(o) (OBJECT_OWN(Stage4Counts, o)->first)
 /* Kind $42, the floating lanterns. */
 typedef OBJECT_OWN_VIEW {
-    uint8_t row;                        /* its row of the speed table: its number times 8 */
+    uint8_t number;                     /* its number in the speed table: the start argument's low five bits (the original kept the
+                                           argument times 8 in a byte) */
     uint8_t home_x;                     /* the X low it returns to */
     uint8_t home_y;                     /* the Y low it returns to */
 } Lantern;
 OBJECT_OWN_FITS(Lantern);
-#define LANTERN_ROW(o) (OBJECT_OWN(Lantern, o)->row)
+#define LANTERN_NUMBER(o) (OBJECT_OWN(Lantern, o)->number)
 #define LANTERN_HOME_X(o) (OBJECT_OWN(Lantern, o)->home_x)
 #define LANTERN_HOME_Y(o) (OBJECT_OWN(Lantern, o)->home_y)
 /* Kind $47, the swinging ball. */
@@ -71,7 +72,6 @@ static inline void object_set_swing_speed(Object *o, int16_t speed) { OBJECT_OWN
 
 /* The swing's angle (the whole part of the phase), and setting it with the fraction kept. */
 static inline uint8_t swing_angle(const Object *o) { return (uint8_t)(object_swing_phase(o) >> 8); }
-static inline void set_swing_angle(Object *o, uint8_t angle) { object_set_swing_phase(o, (uint16_t)(angle << 8 | (object_swing_phase(o) & 0xFFu))); }
 
 /* The history of the swinging ball's angles, newest first: the original kept it in the overlay's own memory, past its tables. */
 static uint8_t angle_history[HISTORY];
@@ -82,18 +82,10 @@ static void reset_animation(Object *o)
     o->anim_timer = 0;
 }
 
-/* The water level from a table of words by the count's low three bits. */
-static void water_level(Stage4ATable levels, uint8_t count)
+/* A step list, then gravity without a limit and the move (the handlers end in ApplyVelocity). */
+static void fall_on_list(unsigned slot, FrameList list)
 {
-    const uint8_t *row = stage4_a_bytes(levels) + ((count & 0x07u) << 1);
-
-    g.level_y_word = (uint16_t)(row[0] | row[1] << 8);
-}
-
-/* A step list chosen by a word table, then gravity without a limit and the move (the handlers end in ApplyVelocity). */
-static void fall_on_list(unsigned slot, Stage4ATable lists, unsigned number)
-{
-    object_step_frames(slot, stage4_a_list_by_word(lists, number & 0x7Fu));
+    object_play_list(slot, list);
     object_apply_gravity_unlimited(slot);
     object_apply_velocity(slot);
 }
@@ -106,23 +98,21 @@ static void fall_on_list(unsigned slot, Stage4ATable lists, unsigned number)
  */
 static void throw_shards(void)
 {
-    const uint8_t *table = stage4_a_bytes(S4A_SHARDS);
-
     for (unsigned shard = 0; shard < SHARDS; shard++) {
         int to = object_find_free(SLOT_FIRST_FREE_20, SLOT_END_FREE);
-        const uint8_t *row = table + (shard << 3);
+        Stage4Shard row = stage4_a_shard(shard);
         Object *p;
 
         if (to < 0)
             return;
         p = &g.objects[to];
         p->kind = 0x3F;
-        FALL_LIST(p) = row[0];
-        p->x = (uint32_t)row[1] << 8;           /* a slot object_find_free emptied: the rest of the place is zero */
-        p->y = (uint32_t)row[2] << 8;
-        p->vx = (int16_t)object_word(row[3], row[4]);
-        p->vy = (int16_t)object_word(row[5], row[6]);
-        FALL_WAIT(p) = row[7];
+        FALL_LIST(p) = row.list;
+        p->x = (uint32_t)row.x << 8;            /* a slot object_find_free emptied: the rest of the place is zero */
+        p->y = (uint32_t)row.y << 8;
+        p->vx = row.vx;
+        p->vy = row.vy;
+        FALL_WAIT(p) = row.wait;
     }
 }
 
@@ -166,7 +156,7 @@ void stage4_kind_3e(unsigned slot)
         break;
     case 2:
         if (--SCENE_WAIT(o) != 0) {
-            water_level(S4A_SHATTER_LEVELS, SCENE_WAIT(o));
+            g.level_y_word = stage4_a_shatter_level(SCENE_WAIT(o));
             break;
         }
         draw_tile_script(0x03, 0);
@@ -176,7 +166,7 @@ void stage4_kind_3e(unsigned slot)
         break;
     case 3:
         if (--SCENE_WAIT(o) != 0) {
-            water_level(S4A_DROP_LEVELS, SCENE_WAIT(o));
+            g.level_y_word = stage4_a_drop_level(SCENE_WAIT(o));
             break;
         }
         g.level_y_word = 0;
@@ -206,7 +196,7 @@ void stage4_kind_3f(unsigned slot)
         FALL_WAIT(o)--;
         return;
     }
-    fall_on_list(slot, S4A_FALL_LISTS, FALL_LIST(o));
+    fall_on_list(slot, stage4_a_fall_list(FALL_LIST(o)));
 }
 
 /*
@@ -219,22 +209,21 @@ void stage4_kind_3f(unsigned slot)
 void stage4_kind_42(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    const uint8_t *speeds = stage4_a_bytes(S4A_LANTERN_SPEEDS);
-    const uint8_t *places = stage4_a_bytes(S4A_LANTERN_PLACES);
-    unsigned row;
+    Stage4Lantern lantern;
 
     if (o->state == 0) {
+        Stage4LanternPlace place = stage4_a_lantern_place(o->start_arg);
+
         object_load_record(slot);
         record_object_event(slot);
-        row = (uint8_t)(o->start_arg << 3);
-        LANTERN_ROW(o) = (uint8_t)row;
-        o->vx = (int16_t)object_word(speeds[row + 1u], speeds[row]);
-        o->vy = (int16_t)object_word(speeds[row + 3u], speeds[row + 2u]);
-        row = (uint8_t)(o->start_arg << 1);
-        object_set_px_x(o, places[row]);                /* screen 0 */
-        object_set_px_y(o, (uint16_t)(0xFF00u | places[row + 1u]));     /* screen $FF: above */
-        LANTERN_HOME_X(o) = places[row];
-        LANTERN_HOME_Y(o) = places[row + 1u];
+        LANTERN_NUMBER(o) = (uint8_t)(o->start_arg & 0x1Fu);
+        lantern = stage4_a_lantern(LANTERN_NUMBER(o));
+        o->vx = lantern.vx;
+        o->vy = lantern.vy;
+        object_set_px_x(o, place.x);                    /* screen 0 */
+        object_set_px_y(o, (uint16_t)(0xFF00u | place.y));      /* screen $FF: above */
+        LANTERN_HOME_X(o) = place.x;
+        LANTERN_HOME_Y(o) = place.y;
         if (g.section_entry != 0)
             o->sprite_flip = 0x80;
         return;
@@ -242,10 +231,10 @@ void stage4_kind_42(unsigned slot)
     o->frame = 0x29;
     if ((g.wave_counter & 0x03u) == o->start_arg)
         o->frame = 0;
-    row = LANTERN_ROW(o);
-    if ((uint8_t)((uint16_t)o->vy >> 8) < speeds[row + 6u]) {
-        o->vy = (int16_t)(o->vy + speeds[row + 4u]);
-        o->vx = (int16_t)(o->vx - speeds[row + 5u]);
+    lantern = stage4_a_lantern(LANTERN_NUMBER(o));
+    if ((uint8_t)((uint16_t)o->vy >> 8) < lantern.y_limit) {
+        o->vy = (int16_t)(o->vy + lantern.y_step);
+        o->vx = (int16_t)(o->vx - lantern.x_step);
     }
     object_apply_velocity(slot);
     if (object_px_y(o) < 0x120u || object_px_y(o) >= 0x200u)    /* Y's screen is 1 and its low byte $20 or more */
@@ -289,18 +278,18 @@ void stage4_kind_44(unsigned slot)
 void stage4_kind_45(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    const uint8_t *speeds = stage4_a_bytes(S4A_SHARD_SPEEDS);
-    unsigned row;
 
     switch (o->state) {
-    case 0:
+    case 0: {
+        Stage4Velocity speed = stage4_a_shard_speed(o->start_arg);
+
         object_load_record(slot);
-        o->frame = stage4_a_bytes(S4A_SHARD_FRAMES)[o->start_arg];
+        o->frame = stage4_a_shard_frame(o->start_arg);
         SHARD_WAIT(o) = 0x28;
-        row = (uint8_t)(o->start_arg << 2);
-        o->vx = (int16_t)object_word(speeds[row + 1u], speeds[row]);
-        o->vy = (int16_t)object_word(speeds[row + 3u], speeds[row + 2u]);
+        o->vx = speed.vx;
+        o->vy = speed.vy;
         break;
+    }
     case 1:
         if (g.boss_beaten != 0 || --SHARD_WAIT(o) != 0)
             break;
@@ -310,7 +299,7 @@ void stage4_kind_45(unsigned slot)
             sound_play(0x4E);
         break;
     case 2:
-        fall_on_list(slot, S4A_ARG_LISTS, o->start_arg);
+        fall_on_list(slot, stage4_a_arg_list(o->start_arg));
         break;
     default: break;
     }
@@ -362,11 +351,11 @@ static void clamp_swing_angle(Object *o)
     if (swing_angle(o) < 0xC0 && swing_angle(o) >= 0x40) {
         if (swing_angle(o) < 0x80)
             return;
-        set_swing_angle(o, 0x80);
+        object_set_swing_phase(o, (uint16_t)(0x8000u | (object_swing_phase(o) & 0x00FFu)));   /* the angle $80, the phase's fraction stays (live) */
     } else {
         if ((swing_angle(o) & 0x80u) == 0)
             return;
-        set_swing_angle(o, 0);
+        object_set_swing_phase(o, (uint16_t)(object_swing_phase(o) & 0x00FFu));              /* the angle 0, the fraction stays (live) */
     }
     object_set_swing_speed(o, 0);
 }
@@ -384,7 +373,7 @@ void stage4_kind_47(unsigned slot)
 
     if (o->state == 0) {
         object_load_record(slot);
-        set_swing_angle(o, 0x40);
+        object_set_swing_phase(o, 0x4000);      /* whole: state 0 of an emptied slot, the fraction is 0 */
         for (unsigned i = 0; i < HISTORY; i++)
             angle_history[i] = 0x40;
         for (unsigned link = 0; link < 7; link++) {
@@ -397,14 +386,14 @@ void stage4_kind_47(unsigned slot)
         return;
     }
     object_copy_place(slot - 1u, slot);
-    object_set_vy_high(o, 0x08);
+    o->vy = (int16_t)((o->vy & 0x00FF) | 0x0800);   /* the fraction stays: live (the angle's velocity of the frame before) */
     object_apply_velocity_y(slot);
     object_set_velocity_from_angle(o, swing_angle(o), 0x0800);
     object_apply_velocity(slot);
     if (o->hit_taken != 0) {
         sound_play(0x12);
         o->invuln_timer = 0x20;
-        object_set_swing_speed(o, (int16_t)(object_swing_speed(o) + (stage4_a_bytes(S4A_ORBIT_KICKS)[object_side_of_player(slot) & 0x01u] << 8)));    /* the kick is added to the speed's high byte */
+        object_set_swing_speed(o, (int16_t)(object_swing_speed(o) + stage4_a_orbit_kick(object_side_of_player(slot) & 0x01u)));    /* the kick is added to the speed's whole part */
         SWING_EASING(o) = 0x0A;
     }
     shift_angle_history(o);
@@ -432,11 +421,11 @@ void stage4_kind_48(unsigned slot)
 
     if (o->state == 0) {
         object_load_record(slot);
-        object_set_vy_high(o, stage4_a_bytes(S4A_LINK_DROPS)[LINK_NUMBER(o)]);
+        o->vy = stage4_a_link_drop(LINK_NUMBER(o));     /* whole: the link was started in a slot object_clear emptied, the fraction is 0 */
         object_apply_velocity_y(slot);
         return;
     }
-    LINK_ANGLE(o) = angle_history[stage4_a_bytes(S4A_LINK_DELAYS)[LINK_NUMBER(o)] & (HISTORY - 1u)];
+    LINK_ANGLE(o) = angle_history[stage4_a_link_delay(LINK_NUMBER(o)) & (HISTORY - 1u)];
     if (LINK_NUMBER(o) == 0)
         return;
     object_copy_place(slot - 1u, slot);
@@ -462,19 +451,19 @@ void stage4_kind_49(unsigned slot)
         object_load_record(slot);
         break;
     case 1:
-        object_step_frames(slot, stage4_a_bytes(S4A_LIST_BOB));
+        object_play_list(slot, stage4_a_bob_list());
         product = scale_by_cosine(BOB_ANGLE(o), 0x80u);
         o->vy = (int16_t)(uint16_t)(product >> 8);
         object_apply_velocity_y(slot);
         BOB_ANGLE(o)++;
         break;
     case 2:
-        object_step_frames(slot, stage4_a_bytes(S4A_LIST_BOB));
+        object_play_list(slot, stage4_a_bob_list());
         o->vy = 0x0140;
         object_apply_velocity_y(slot);
-        if (object_y_low(o) < 0xBC)
+        if (object_px_y_in_screen(o) < 0xBC)
             break;
-        object_set_y_low(o, 0xBC);
+        object_set_px_y_in_screen(o, 0xBC);
         o->state++;
         break;
     default: break;
@@ -500,14 +489,14 @@ void stage4_kind_4a(unsigned slot)
         object_load_record(slot);
         break;
     case 1:
-        object_step_frames(slot, stage4_a_bytes(S4A_LIST_WAIT_PLAYER));
+        object_play_list(slot, stage4_a_wait_player_list());
         if (g.objects[0].substate != 0x01)
             break;
         reset_animation(o);
         o->state++;
         break;
     case 2:
-        if (object_step_frames(slot, stage4_a_bytes(S4A_LIST_FADE_CD)) != FRAME_LIST_ENDED)
+        if (object_play_list(slot, stage4_a_fade_list()) != FRAME_LIST_ENDED)
             break;
         music_fade(STAGE_FADE);
         o->state++;

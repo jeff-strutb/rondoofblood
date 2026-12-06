@@ -3,13 +3,15 @@
  * sector 0251, src/rondo/menu/effect_slots_b.c). The stage overlay's per-frame effect step: the script slots' kinds 1 to 7 stepped
  * from the last down, each playing lists of packed palettes, darkening palettes, writing a colour, flashing, or keeping and
  * restoring the colours. The same kinds as the front end's (menu/effects.c), with the tables of the stage's own copy of the code
- * (data/system_tables.h): the colours are the palette's nine-bit words, blue in bits 0 to 2, red 3 to 5, green 6 to 8.
+ * (data/system_lists_tables.h): the colours are the palette's nine-bit words, blue in bits 0 to 2, red 3 to 5, green 6 to 8.
  */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "data/system_lists_tables.h"
 #include "data/system_tables.h"
+#include "system/dev_state.h"
 #include "system/stage.h"
 #include "system/state.h"
 #include "video/video.h"
@@ -34,8 +36,11 @@
 #define ROUNDS(s) ((s)->field_24)
 
 static uint16_t saved_background[BACKGROUND_COLOURS];
+STATE_KEEP(saved_background);
 static uint16_t saved_sprites[SPRITE_COLOURS];
+STATE_KEEP(saved_sprites);
 static uint16_t saved_all[COLOURS];
+STATE_KEEP(saved_all);
 
 static void clear_slot(ScriptSlot *s)
 {
@@ -58,15 +63,16 @@ static unsigned down(unsigned component, unsigned amount)
 
 /*
  * @routine 0251:4BF LoadPackedPalette
- * WHAT IT DOES: Loads a packed palette from a list entry: the colour to start at (two bytes), and a pointer to the blocks (two bytes):
- * a count less one, then for each block a byte of ninth bits (top first) and eight colours' low bytes. The colours go to the palette in
- * order.
+ * WHAT IT DOES: Loads a packed palette from a list entry: the colour to start at, and the blocks of eight colours (the original's
+ * entry held a pointer to blocks of a ninth-bit byte, top first, and eight colours' low bytes; the tables hold the nine-bit words).
+ * The colours go to the palette in order.
  */
-static void load_packed_palette(const uint8_t *entry)
+static void load_packed_palette(const PackedPalette *p)
 {
-    unsigned first = (entry[0] | entry[1] << 8) & (COLOURS - 1);
+    unsigned first = p->first & (COLOURS - 1);
 
-    palette_load_packed((uint16_t)first, stage_effect_blocks(entry + 2));
+    for (unsigned block = 0; block < p->blocks; block++)
+        palette_write((uint16_t)((first + 8 * block) & (COLOURS - 1)), 8, p->colours + 8 * block);
 }
 
 /*
@@ -78,27 +84,27 @@ static void load_packed_palette(const uint8_t *entry)
 static void effect_list(ScriptSlot *s)
 {
     for (;;) {
-        const uint8_t *list;
+        const EffectPaletteList *list;
 
         if (s->timer != 0) {
             s->timer--;
             return;
         }
-        list = stage_effect_list(s->script);
-        s->timer = list[0];
+        list = system_effect_list(s->script);
+        s->timer = list->hold;
         for (;;) {
-            uint8_t at = (uint8_t)((CURSOR(s) << 2) + 2);
-
-            if (list[at] != LIST_END) {
-                load_packed_palette(list + at);
+            /* the original took the entry at (cursor << 2) + 2 in a byte: its lists have at most 63 entries (tools/tablegen/
+               gen_system_lists.c stops on more), so the cursor is below the count, or at it, where the list's end mark was */
+            if (CURSOR(s) < list->count) {
+                load_packed_palette(&list->palettes[CURSOR(s)]);
                 CURSOR(s)++;
                 break;
             }
             ROUNDS(s)++;
             CURSOR(s) = 0;
-            if (list[1] & 0x80)
+            if (list->rounds & 0x80)
                 continue;
-            if ((list[1] & 0x7F) >= ROUNDS(s))
+            if ((list->rounds & 0x7F) >= ROUNDS(s))
                 continue;
             clear_slot(s);
             return;
@@ -108,13 +114,24 @@ static void effect_list(ScriptSlot *s)
 
 /*
  * @routine 0251:362 EffectFade0251
+ * @routine 0511:362 EffectFade0511
+ * @routine 0721:362 EffectFade0721
+ * @routine 07D1:362 EffectFade07D1
+ * @routine 0881:362 EffectFade0881
+ * @routine 0931:362 EffectFade0931
+ * @routine 0B41:362 EffectFade0B41
+ * @routine 0BF1:362 EffectFade0BF1
+ * @routine 0EB1:362 EffectFade0EB1
+ * @routine 10C1:362 EffectFade10C1
+ * @routine 12D1:362 EffectFade12D1
+ * @routine 1611:362 EffectFade1611
+ * @routine 16C1:362 EffectFade16C1
  * WHAT IT DOES: Kind 2: once its hold has run down it counts a round, gives the slot back after the eighth, and otherwise takes the
  * list's palettes (a colour address each) and darkens every colour of them by one step in each of its three components.
  */
 static void effect_fade(ScriptSlot *s)
 {
-    const uint8_t *list;
-    unsigned at;
+    const EffectFadeList *list;
 
     if (s->timer != 0) {
         s->timer--;
@@ -124,10 +141,10 @@ static void effect_fade(ScriptSlot *s)
         clear_slot(s);
         return;
     }
-    list = stage_effect_fade_list(s->script);
-    s->timer = list[0];
-    for (at = 1; list[at] != LIST_END; at += 2) {
-        unsigned first = (list[at] | list[at + 1] << 8) & (COLOURS - 1);
+    list = system_effect_fade_list(s->script);
+    s->timer = list->hold;
+    for (unsigned at = 0; at < list->count; at++) {
+        unsigned first = list->firsts[at] & (COLOURS - 1);
         uint16_t colours[PALETTE_SIZE];
 
         palette_read((uint16_t)first, PALETTE_SIZE, colours);
@@ -139,56 +156,40 @@ static void effect_fade(ScriptSlot *s)
 
 /*
  * @routine 0251:40B EffectShade0251
- * WHAT IT DOES: Kind 3: once its hold has run down it counts a round (the slot is given back after the eighth), and takes the list's
- * palettes (a colour address and a pointer to blocks of packed colours); each colour is written with each of its three components
- * taken down by 7 less the round, not below zero.
+ * WHAT IT DOES: Kind 3: a slot of this kind plays a list of packed palettes darkening by a shrinking amount. No code of the stage
+ * starts a slot of kind 3 (every script_slot_start and script_slot_set gives 1, 2, 4 or 5: tools/tablegen/gen_system_lists.c), so
+ * its lists are not in the tables, and one found here is a start the tables do not know.
  */
 static void effect_shade(ScriptSlot *s)
 {
-    const uint8_t *list;
-    unsigned at, step;
-
-    if (s->timer != 0) {
-        s->timer--;
-        return;
-    }
-    if (++ROUNDS(s) >= SHADE_ROUNDS) {
-        clear_slot(s);
-        return;
-    }
-    step = ROUNDS(s) ^ 7;
-    list = stage_effect_shade_list(s->script);
-    s->timer = list[0];
-    for (at = 1; list[at] != LIST_END; at += 4) {
-        unsigned first = (list[at] | list[at + 1] << 8) & (COLOURS - 1);
-        const uint8_t *blocks = stage_effect_blocks(list + at + 2);
-        unsigned count = blocks[0] + 1u;
-
-        for (unsigned block = 0; block < count; block++) {
-            const uint8_t *data = blocks + 9 * block + 1;
-            uint16_t colours[8];
-
-            for (unsigned i = 0; i < 8; i++) {
-                uint16_t colour = (uint16_t)(data[1 + i] | (((data[0] >> (7 - i)) & 1) << 8));
-
-                colours[i] = colour_of(down(blue(colour), step), down(red(colour), step), down(green(colour), step));
-            }
-            palette_write((uint16_t)((first + 8 * block) & (COLOURS - 1)), 8, colours);
-        }
-    }
+    fprintf(stderr, "rondo: a stage script slot of kind 3 (script %02X) was started, which no site of the stage does\n", s->script);
+    exit(1);
 }
 
 /*
  * @routine 0251:4FF EffectColour0251
+ * @routine 0511:4FF EffectColour0511
+ * @routine 05C1:4FF EffectColour05C1
+ * @routine 0721:4FF EffectColour0721
+ * @routine 07D1:4FF EffectColour07D1
+ * @routine 0881:4FF EffectColour0881
+ * @routine 0931:4FF EffectColour0931
+ * @routine 0B41:4FF EffectColour0B41
+ * @routine 0BF1:4FF EffectColour0BF1
+ * @routine 0EB1:4FF EffectColour0EB1
+ * @routine 10C1:4FF EffectColour10C1
+ * @routine 12D1:4FF EffectColour12D1
+ * @routine 1611:4FF EffectColour1611
+ * @routine 16C1:4FF EffectColour16C1
  * WHAT IT DOES: Kind 4: writes one colour of a table (the list number picks four bytes: a colour address, and the colour's two
  * bytes) and gives the slot back.
  */
 static void effect_colour(ScriptSlot *s)
 {
-    const uint8_t *entry = stage_effect_colour(s->script);
-    uint16_t colour = (uint16_t)((entry[2] | entry[3] << 8) & 0x1FF);
+    const EffectColour *entry = system_effect_colour(s->script);
+    uint16_t colour = (uint16_t)(entry->colour & 0x1FF);
 
-    palette_write((uint16_t)((entry[0] | entry[1] << 8) & (COLOURS - 1)), 1, &colour);
+    palette_write((uint16_t)(entry->at & (COLOURS - 1)), 1, &colour);
     clear_slot(s);
 }
 
@@ -203,7 +204,7 @@ static void effect_flash(ScriptSlot *s)
 {
     unsigned round, at;
     uint16_t fill[PALETTE_SIZE];
-    const uint8_t *palettes;
+    StageFlashPalettes palettes;
 
     g.fade_active = 1;
     if (ROUNDS(s) == 0) {
@@ -226,8 +227,8 @@ static void effect_flash(ScriptSlot *s)
             fill[i] = colour;
     }
     palettes = stage_effect_flash_palettes();
-    for (at = 0; palettes[at] != LIST_END; at += 2)
-        palette_write((uint16_t)((palettes[at] | palettes[at + 1] << 8) & (COLOURS - 1)), PALETTE_SIZE, fill);
+    for (at = 0; at < palettes.count; at++)
+        palette_write((uint16_t)(palettes.at[at] & (COLOURS - 1)), PALETTE_SIZE, fill);
 }
 
 /* @routine 0251:539 EffectVceSave0251: Kind 6: keeps all 512 colours. */
@@ -271,6 +272,8 @@ static void effect_dispatch(unsigned slot)
 /*
  * @routine 0251:29F RunScriptSlotsByPause
  * @routine 0251:2B3 RunAllScriptSlots
+ * @routine 0251:2A8 RunScriptSlotIfUsed
+ * @routine 0251:2AE RunScriptSlot3Flash
  * WHAT IT DOES: One frame of the stage's palette effects: while the game is paused (bit 0 of g.paused) only slots 2 and $0B run;
  * otherwise, if slot 3 holds kind 5 only that runs; else every slot from $0B down to 0 that has a kind is run.
  */

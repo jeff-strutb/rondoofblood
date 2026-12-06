@@ -20,12 +20,7 @@ enum {
     COMMAND_PLACE_TITLE_A = 9,
     COMMAND_PLACE_WORKED = 17,
     COMMAND_BRANCH_ON_PROGRESS = 18,
-    OPERAND = 3,                        /* the first operand's place in a command */
-    PLACE_X_LO = 4,                     /* an object's place follows its number: X low and high, Y low and high */
-    PLACE_X_HI = 5,
-    PLACE_Y_LO = 6,
-    PLACE_Y_HI = 7,
-    AFTER_PLACE = 8,
+    SCRIPT_BRANCH = 1,                  /* the overlay's second script (data/scene_after_tables.h scene_after_branch_script) */
     KIND_WORKED = 4,
     TITLE_OBJECT_A = 0x2E,
     TITLE_Y_LOW = 0x40,
@@ -38,8 +33,7 @@ enum {
 };
 
 /* Object $10's six X speeds as low and high bytes: left, right, left, right, left, then away to the left. */
-static const uint8_t SWING_LOW[6] = { 0xF0, 0x10, 0xF0, 0x10, 0xF0, 0xA0 };
-static const uint8_t SWING_HIGH[6] = { 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0xFF };
+static const int16_t SWING_SPEED[6] = { -16, 16, -16, 16, -16, -96 };   /* the six X speeds (8.8) */
 
 /*
  * @routine 267B:014 Scene58Begin
@@ -50,7 +44,7 @@ static WaitRun begin(void)
 {
     if (game_reset() == WAIT_ON)
         return WAIT_ON;
-    cutscene_start(scene_after_script(AFTER_58));
+    cutscene_start(AFTER_58, 0);
     return WAIT_DONE;
 }
 
@@ -59,19 +53,19 @@ static WaitRun begin(void)
  * WHAT IT DOES: Command 17: an object placed at the script's X and Y, its AFTER_LIST, sprite set, start argument and SCENE_TIMER from
  * the script, kind 4 (the slide that then plays a frame list).
  */
-static void place_worked(const uint8_t *script)
+static void place_worked(const CutsceneStep *step)
 {
-    unsigned object = script[OPERAND];
+    unsigned object = step->place.object;
     Object *o;
 
     object_clear(object);
     o = &g.objects[object];
-    object_set_px_x(o, (uint16_t)(script[PLACE_X_LO] | script[PLACE_X_HI] << 8));   /* a cleared object: the fractions are zero */
-    object_set_px_y(o, (uint16_t)(script[PLACE_Y_LO] | script[PLACE_Y_HI] << 8));
-    AFTER_LIST(o) = script[AFTER_PLACE];
-    o->sprite_set = script[AFTER_PLACE + 1];
-    o->start_arg = script[AFTER_PLACE + 2];
-    SCENE_TIMER(o) = script[AFTER_PLACE + 3];
+    object_set_px_x(o, step->place.x);   /* a cleared object: the fractions are zero */
+    object_set_px_y(o, step->place.y);
+    AFTER_LIST(o) = step->place.after[0];
+    o->sprite_set = step->place.after[1];
+    o->start_arg = step->place.after[2];
+    SCENE_TIMER(o) = step->place.after[3];
     o->kind = KIND_WORKED;
 }
 
@@ -84,7 +78,7 @@ static void branch_on_progress(void)
 {
     if ((g.progress_character & PROGRESS_BITS) != PROGRESS_BITS)
         return;
-    cutscene_jump(scene_after_branch_script());
+    cutscene_jump(SCRIPT_BRANCH);
     g.raster_stage = 0;
 }
 
@@ -93,33 +87,33 @@ static void branch_on_progress(void)
  * WHAT IT DOES: Command 9 in this overlay: slot $2E emptied and started (kind 1) with the four operands as start argument and
  * the glyph object's string and waits, Y low $40 and the screen byte of X stepped down one. (No script of the overlay uses it.)
  */
-static void place_title_object_low(const uint8_t *script)
+static void place_title_object_low(const CutsceneStep *step)
 {
     Object *o;
 
     object_clear(TITLE_OBJECT_A);
     o = &g.objects[TITLE_OBJECT_A];
     o->kind++;
-    o->start_arg = script[3];
-    GLYPH_STRING(o) = script[4];
-    GLYPH_WAIT_LOW(o) = script[5];
-    GLYPH_WAIT_HIGH(o) = script[6];
-    object_set_y_low(o, TITLE_Y_LOW);
-    object_set_px_x(o, (uint16_t)(object_px_x(o) - 0x100));
+    o->start_arg = step->title.start_arg;
+    GLYPH_STRING(o) = step->title.string;
+    GLYPH_WAIT(o) = step->title.wait;
+    /* object_clear above: the position is 0 with no fraction, so Y is the low byte alone and X the screen before 0 ($FF00) */
+    o->y = (uint32_t)TITLE_Y_LOW << 8;
+    object_set_px_x(o, 0xFF00);
 }
 
 /*
  * (the engine's hook for this overlay's commands: the tags of the commands are on their functions above)
  * WHAT IT DOES: Runs commands 17 and 18, and command 9's version of this overlay. Returns whether it ran the command.
  */
-static bool command(unsigned number, const uint8_t *script)
+static bool command(unsigned number, const CutsceneStep *step)
 {
     switch (number) {
     case COMMAND_PLACE_TITLE_A:
-        place_title_object_low(script);
+        place_title_object_low(step);
         return true;
     case COMMAND_PLACE_WORKED:
-        place_worked(script);
+        place_worked(step);
         return true;
     case COMMAND_BRANCH_ON_PROGRESS:
         branch_on_progress();
@@ -181,7 +175,7 @@ static void spawn_cycle_first(unsigned object)
 
 static void swing(unsigned object)
 {
-    after_swing(object, SWING_LOW, SWING_HIGH);
+    after_swing(object, SWING_SPEED);
 }
 
 /* The kinds, by number: 1 text, 2 play a list once, 3 slide, 4 slide then list, 5 shake, 6 cycle the lists, 7 sparkles, 8 a

@@ -1,287 +1,243 @@
 /*
- * stage4_s2_tables.c: the tables of stage 4's second slice of objects (stage4_s2_tables.h), at the addresses the original's code
- * read them at, in the objects' overlay.
+ * stage4_s2_tables.c: the readers of stage 4's second slice's tables (stage4_s2_tables.h), over the tables as the game holds them
+ * (stage4_s2_data.h, written by tools/tablegen). A row a reader takes is the byte the original's caller computed (doubled for a
+ * table of words); the reader gives the entry that byte names, for every value the callers can pass.
  */
-#include "data/data_internal.h"
-#include "data/object_tables.h"
+#include <stdio.h>
+#include <stdlib.h>
+
+#include "data/stage4_s2_data.h"
 #include "data/stage4_s2_tables.h"
 
-#define SHOT_LEVEL 0xBEC9u
-#define SHOT_HOP 0xBECDu
-#define SHOT_START 0xBEF9u
-#define SHOT_LIST 0xBF2Fu
-#define STEER 0xBF78u
-#define LEAP 0xC00Cu
-#define BOSS_PLACES 0xC0D7u
-#define CIRCLE_LIST 0xC11Au
-#define SPARK_TIMES 0xC166u
-#define SPARK_SPEEDS 0xC176u
-#define WATER_LIST 0xC21Au
-#define WATER_LEVELS 0xC21Fu
-#define TAIL_BOBS 0xC360u
-#define TAIL_SPEEDS 0xC362u
-#define TAIL_LIST 0xC366u
-#define BURNING_LIST 0xC3B4u
-#define BURNING_LEVELS 0xC3C1u
-#define BURNING_TIMES 0xC3F5u
-#define EMBER_SPEEDS 0xC3FDu
-#define SPAWN_WAITS 0xC445u
-#define ENTER_PLACES 0xC4C6u
-#define WALK_SPEEDS 0xC4EAu
-#define WALK_LISTS 0xC544u
-#define SPARK_LIST 0xC573u
-#define EMIT_WAITS 0xC5E7u
-#define STEP_LIST 0xC610u
-#define CHAIN_POWERS 0xC740u
-#define RIDER_PLACES 0xC7A9u
-#define BOUNCE_SPEEDS 0xC7E3u
-#define THROWER_FACES 0xBAF4u
-#define THROWER_WALK_SPEEDS 0xBBD4u
-#define THROWER_WALK_LIST 0xBBD8u
-#define THROWER_WAITS 0xBC16u
-#define THROWER_MOVES 0xBCA5u
-#define THROWER_LIST_A 0xBCF7u
-#define THROWER_LIST_B 0xBD3Bu
-#define THROWER_LIST_C 0xBD59u
-#define THROWER_DASH_LIST 0xBD98u
-#define THROWER_DASH_SPEEDS 0xBDB1u
-#define THROWER_BOUNCES 0xBDF5u
-#define THROWER_BURNING_LIST 0xBE03u
-#define THROWER_SPARK_TIMES 0xBE46u
-#define THROWER_SPARK_SPEEDS 0xBE4Eu
-#define THROWER_THROWS 0xBFCCu
-#define RAISE_LIST 0xC8BCu
-#define HOMING_LIST 0xC922u
-
-static uint8_t byte_at(unsigned address)
+/* A list a row reaches that the tables have none for: an argument no record of the stream gives (tools/tablegen gen_stage4.c). */
+static FrameList present(FrameList list, const char *what, unsigned index)
 {
-    return *overlay_bytes((uint16_t)address);
+    if (!list) {
+        fprintf(stderr, "rondo: stage 4 has no %s list %u\n", what, index);
+        exit(1);
+    }
+    return list;
 }
-
-static uint16_t word_at(unsigned address)
-{
-    return (uint16_t)(byte_at(address) | byte_at(address + 1u) << 8);
-}
-
 
 uint16_t stage4_shot_level_speed(uint8_t number)
 {
-    return word_at(SHOT_LEVEL + 2u * number);
+    return stage4_s2_data.shot_level_speeds[number % 2u];
 }
 
+/* Words at twice the distance over 32, in a byte; the distance is a byte, so eight. */
 uint16_t stage4_shot_hop_speed(uint8_t row)
 {
-    return word_at(SHOT_HOP + row);
+    return stage4_s2_data.shot_hop_speeds[(row >> 1) & 7u];
 }
 
-uint8_t stage4_shot_start(uint8_t row, unsigned k)
+Stage4Speed stage4_shot_start(unsigned number)
 {
-    return byte_at(SHOT_START + row + k);
+    return stage4_s2_data.shot_starts[number % 3u];
 }
 
-const uint8_t *stage4_shot_list(void)
+FrameList stage4_shot_list(void)
 {
-    return overlay_bytes(SHOT_LIST);
+    return stage4_s2_data.shot_list;
 }
 
-uint8_t stage4_steer(uint8_t row, unsigned k)
+Stage4Steer stage4_steer(unsigned row)
 {
-    return byte_at(STEER + row + k);
+    return stage4_s2_data.steers[row & 1u];
 }
 
-uint8_t stage4_leap_speed(uint8_t facing)
+int16_t stage4_leap_vx(uint8_t facing)
 {
-    return byte_at(LEAP + facing);
+    return stage4_s2_data.leap_vxs[facing & 1u];
 }
 
 uint16_t stage4_boss_place(uint8_t row)
 {
-    return word_at(BOSS_PLACES + row);
+    return stage4_s2_data.boss_places[(row >> 1) & 0x7Fu];
 }
 
-const uint8_t *stage4_circle_list(void)
+FrameList stage4_circle_list(void)
 {
-    return overlay_bytes(CIRCLE_LIST);
+    return stage4_s2_data.circle_list;
 }
 
 uint8_t stage4_spark_time(uint8_t index)
 {
-    return byte_at(SPARK_TIMES + index);
+    return stage4_s2_data.spark_times[index & 0x0Fu];
 }
 
-uint8_t stage4_spark_speed(uint8_t index)
+int16_t stage4_spark_vx(uint8_t index)
 {
-    return byte_at(SPARK_SPEEDS + index);
+    return stage4_s2_data.spark_vxs[index & 0x0Fu];
 }
 
-const uint8_t *stage4_water_list(void)
+FrameList stage4_water_list(void)
 {
-    return overlay_bytes(WATER_LIST);
+    return stage4_s2_data.water_list;
 }
 
 uint16_t stage4_water_level(uint8_t row)
 {
-    return word_at(WATER_LEVELS + row);
+    return stage4_s2_data.water_levels[(row >> 1) & 0x7Fu];
 }
 
 uint8_t stage4_tail_bob(uint8_t phase)
 {
-    return byte_at(TAIL_BOBS + phase);
+    return stage4_s2_data.tail_bobs[phase & 1u];
 }
 
 uint16_t stage4_tail_speed(uint8_t row)
 {
-    return word_at(TAIL_SPEEDS + row);
+    return stage4_s2_data.tail_speeds[(row >> 1) & 1u];
 }
 
-const uint8_t *stage4_tail_list(void)
+FrameList stage4_tail_list(void)
 {
-    return overlay_bytes(TAIL_LIST);
+    return stage4_s2_data.tail_list;
 }
 
-const uint8_t *stage4_burning_list(void)
+FrameList stage4_burning_list(void)
 {
-    return overlay_bytes(BURNING_LIST);
+    return stage4_s2_data.burning_list;
 }
 
 uint16_t stage4_burning_level(uint8_t row)
 {
-    return word_at(BURNING_LEVELS + row);
+    return stage4_s2_data.burning_levels[(row >> 1) & 7u];
 }
 
 uint8_t stage4_burning_time(uint8_t index)
 {
-    return byte_at(BURNING_TIMES + index);
+    return stage4_s2_data.burning_times[index & 7u];
 }
 
-uint8_t stage4_ember_speed(uint8_t row, unsigned k)
+Stage4Speed stage4_ember_speed(unsigned row)
 {
-    return byte_at(EMBER_SPEEDS + row + k);
+    return stage4_s2_data.ember_speeds[row & 7u];
 }
 
 uint8_t stage4_spawn_wait(uint8_t row)
 {
-    return byte_at(SPAWN_WAITS + row);
+    return stage4_s2_data.spawn_waits[row];
 }
 
 uint16_t stage4_enter_place(uint8_t row)
 {
-    return word_at(ENTER_PLACES + row);
+    return stage4_s2_data.enter_places[(row >> 1) & 0x7Fu];
 }
 
 uint16_t stage4_walk_speed(uint8_t row)
 {
-    return word_at(WALK_SPEEDS + row);
+    return stage4_s2_data.walk_speeds[(row >> 1) & 1u];
 }
 
-const uint8_t *stage4_walk_list(uint8_t row)
+/* A word at the argument doubled, in a byte. */
+FrameList stage4_walk_list(uint8_t row)
 {
-    return overlay_bytes(word_at(WALK_LISTS + row));
+    return present(stage4_s2_data.walk_lists[(row >> 1) & 0x7Fu], "walker", (unsigned)(row >> 1) & 0x7Fu);
 }
 
-const uint8_t *stage4_spark_list(void)
+FrameList stage4_spark_list(void)
 {
-    return overlay_bytes(SPARK_LIST);
+    return stage4_s2_data.spark_list;
 }
 
-uint8_t stage4_emit_wait(uint8_t row, unsigned k)
+uint16_t stage4_emit_wait(unsigned number)
 {
-    return byte_at(EMIT_WAITS + row + k);
+    return stage4_s2_data.emit_waits[number & 3u];
 }
 
-const uint8_t *stage4_step_list(void)
+FrameList stage4_step_list(void)
 {
-    return overlay_bytes(STEP_LIST);
+    return stage4_s2_data.step_list;
 }
 
 uint8_t stage4_chain_power(uint8_t link)
 {
-    return byte_at(CHAIN_POWERS + link);
+    return stage4_s2_data.chain_powers[link % 6u];
 }
 
 uint8_t stage4_rider_place(uint8_t argument)
 {
-    return byte_at(RIDER_PLACES + argument);
+    return stage4_s2_data.rider_places[argument & 0x7Fu];
 }
 
 uint16_t stage4_bounce_speed(uint8_t row)
 {
-    return word_at(BOUNCE_SPEEDS + row);
+    return stage4_s2_data.bounce_speeds[(row >> 1) % 3u];
 }
 
-const uint8_t *stage4_raise_list(void)
+FrameList stage4_raise_list(void)
 {
-    return overlay_bytes(RAISE_LIST);
+    return stage4_s2_data.raise_list;
 }
 
-const uint8_t *stage4_homing_list(void)
+FrameList stage4_homing_list(void)
 {
-    return overlay_bytes(HOMING_LIST);
+    return stage4_s2_data.homing_list;
 }
 
 uint8_t stage4_thrower_faces(uint8_t state)
 {
-    return byte_at(THROWER_FACES + state);
+    return stage4_s2_data.thrower_faces[state % 6u];
 }
 
 uint16_t stage4_thrower_walk_speed(uint8_t row)
 {
-    return word_at(THROWER_WALK_SPEEDS + row);
+    return stage4_s2_data.thrower_walk_speeds[(row >> 1) & 1u];
 }
 
-const uint8_t *stage4_thrower_walk_list(void)
+FrameList stage4_thrower_walk_list(void)
 {
-    return overlay_bytes(THROWER_WALK_LIST);
+    return stage4_s2_data.thrower_walk_list;
 }
 
 uint8_t stage4_thrower_wait(uint8_t row)
 {
-    return byte_at(THROWER_WAITS + row);
+    return stage4_s2_data.thrower_waits[row];
 }
 
 uint8_t stage4_thrower_move(uint8_t row)
 {
-    return byte_at(THROWER_MOVES + row);
+    return stage4_s2_data.thrower_moves[row];
 }
 
-const uint8_t *stage4_thrower_list(unsigned which)
+FrameList stage4_thrower_list(unsigned which)
 {
-    static const unsigned lists[3] = { THROWER_LIST_A, THROWER_LIST_B, THROWER_LIST_C };
-
-    return overlay_bytes((uint16_t)lists[which]);
+    return stage4_s2_data.thrower_lists[which % 3u];
 }
 
-const uint8_t *stage4_thrower_dash_list(void)
+FrameList stage4_thrower_dash_list(void)
 {
-    return overlay_bytes(THROWER_DASH_LIST);
+    return stage4_s2_data.thrower_dash_list;
 }
 
 uint16_t stage4_thrower_dash_speed(uint8_t row)
 {
-    return word_at(THROWER_DASH_SPEEDS + row);
+    return stage4_s2_data.thrower_dash_speeds[(row >> 1) & 1u];
 }
 
 uint16_t stage4_thrower_bounce(uint8_t row)
 {
-    return word_at(THROWER_BOUNCES + row);
+    return stage4_s2_data.thrower_bounces[(row >> 1) % 7u];
 }
 
-const uint8_t *stage4_thrower_burning_list(void)
+FrameList stage4_thrower_burning_list(void)
 {
-    return overlay_bytes(THROWER_BURNING_LIST);
+    return stage4_s2_data.thrower_burning_list;
 }
 
 uint8_t stage4_thrower_spark_time(uint8_t index)
 {
-    return byte_at(THROWER_SPARK_TIMES + index);
+    return stage4_s2_data.thrower_spark_times[index & 7u];
 }
 
-uint8_t stage4_thrower_spark_speed(uint8_t row, unsigned k)
+Stage4Speed stage4_thrower_spark_speed(unsigned row)
 {
-    return byte_at(THROWER_SPARK_SPEEDS + row + k);
+    return stage4_s2_data.thrower_spark_speeds[row & 7u];
 }
 
-uint8_t stage4_thrower_throw_speed(uint8_t row, unsigned k)
+/* Two bytes a frame at twice the frame less 1, in a byte. */
+Stage4Speed stage4_thrower_throw_speed(unsigned frame_less_1)
 {
-    return byte_at(THROWER_THROWS + row + k);
+    return stage4_s2_data.thrower_throws[frame_less_1 & 0x7Fu];
 }

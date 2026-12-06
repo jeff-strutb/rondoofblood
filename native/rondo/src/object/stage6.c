@@ -13,6 +13,7 @@
 #include "object/stage6.h"
 #include "object/stage6_b.h"
 #include "object/tile_piece.h"
+#include "system/dev_state.h"
 
 #define KINDS 256u
 
@@ -110,3 +111,4 @@ static void dispatch(unsigned slot)
 }
 
 const ObjectStage stage6_objects = { OVERLAY_SECTOR_0A99, dispatch };
+STATE_TARGET(stage6_objects);

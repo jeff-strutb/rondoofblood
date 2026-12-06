@@ -84,7 +84,7 @@ static void restart_list(Object *o)
 
 static FrameStep step(unsigned slot, Stage16BossList list)
 {
-    return object_step_frames(slot, stage16_boss_list(list));
+    return object_play_list(slot, stage16_boss_list(list));
 }
 
 static void to_state(Object *o, uint8_t state)
@@ -118,7 +118,7 @@ static void spawn_at_random(unsigned slot)
 {
     int to;
 
-    if ((next_random(g.random) & 0x1Fu) != 0)
+    if ((next_random(&g.random) & 0x1Fu) != 0)
         return;
     to = object_find_free(FREE_FIRST, FREE_END);
     if (to >= 0)
@@ -187,7 +187,7 @@ static void enter_scroll_stop(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (g.x_hi_screen[0] != STOPPED_AT_SCREEN || scroll_low(g.scroll_x[0]) != 0)
+    if (g.x_hi_screen[0] != STOPPED_AT_SCREEN || scroll_px_in_screen(g.scroll_x[0]) != 0)
         return;
     g.scroll_x_max = (uint16_t)((g.scroll_x_max & 0x00FFu) | STOPPED_AT_SCREEN << 8);
     own(slot)->wait = 0x60;
@@ -224,7 +224,7 @@ static void enter_look(unsigned slot)
         return;
     start_at(KIND_FLICKER, slot, FLICKER_SLOT);
     sound_play(0x91);
-    object_set_y_low(&g.objects[FLICKER_SLOT], 0x5E);
+    object_set_px_y_in_screen(&g.objects[FLICKER_SLOT], 0x5E);
     o->substate++;
 }
 
@@ -312,8 +312,8 @@ static void stir_drop(unsigned slot)
     b->wait--;
     if (b->wait != 0)
         return;
-    object_set_x_low(o, stage16_boss_drop_x(next_random(g.random)));
-    object_set_y_low(o, 0x76);
+    object_set_px_x_in_screen(o, stage16_boss_drop_x(next_random(&g.random)));
+    object_set_px_y_in_screen(o, 0x76);
     start_at(KIND_FLICKER, slot, FLICKER_SLOT);
     b->cycle++;
     o->substate++;
@@ -551,7 +551,7 @@ static void leap_rise(unsigned slot)
 
     object_apply_velocity_y(slot);
     o->vy = (int16_t)(o->vy - 0x0C);
-    if (object_y_low(o) >= ARRIVE_Y)
+    if (object_px_y_in_screen(o) >= ARRIVE_Y)
         return;
     o->substate++;
 }
@@ -708,8 +708,8 @@ static void arm_sink(unsigned slot)
     }
     object_apply_velocity_y(slot);
     o->vy = (int16_t)(o->vy + 0x0C);
-    if (object_y_screen(o) == 0 && object_y_low(o) >= FLOOR_Y)
-        object_set_y_low(o, FLOOR_Y);
+    if (object_y_screen(o) == 0 && object_px_y_in_screen(o) >= FLOOR_Y)
+        object_set_px_y(o, FLOOR_Y);    /* the Y screen is 0 (tested above): the whole pixel is $00 FLOOR_Y */
 }
 
 /*
@@ -788,8 +788,8 @@ static void hop(unsigned slot)
     spawn_in_row(slot);
     o->vy = (int16_t)(o->vy + 0x1D);
     object_apply_velocity(slot);
-    if (object_y_screen(o) == 0 && object_y_low(o) >= FLOOR_Y) {
-        object_set_y_low(o, FLOOR_Y);
+    if (object_y_screen(o) == 0 && object_px_y_in_screen(o) >= FLOOR_Y) {
+        object_set_px_y(o, FLOOR_Y);    /* the Y screen is 0 (tested above) */
         o->vx = 0;
         o->vy = 0;
     }
@@ -812,7 +812,7 @@ static void walk_choose(unsigned slot)
 
     o->facing_left = object_side_of_player(slot) & 0x01u;
     edge = o->facing_left == 0 ? EDGE_LEFT : EDGE_RIGHT;
-    if (object_x_screen(o) == 0 && object_x_low(o) < edge) {
+    if (object_x_screen(o) == 0 && object_px_x_in_screen(o) < edge) {
         b->rounds = 0;
         o->substate = stage16_boss_choice(b->choices);
         b->choices++;
@@ -890,7 +890,7 @@ static void walk_along(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (object_x_screen(o) == 0 && object_x_low(o) < WALK_TO && object_x_low(o) >= WALK_FROM) {
+    if (object_x_screen(o) == 0 && object_px_x_in_screen(o) < WALK_TO && object_px_x_in_screen(o) >= WALK_FROM) {
         (void)step(slot, S16B_LIST_PACE);
         o->vx = stage16_boss_walk_vx(o->facing_left);
         object_apply_velocity_x(slot);
@@ -1046,7 +1046,7 @@ static void dying_outburst(unsigned slot)
     list_channel_start(CHANNEL_CUE, LIST_KIND, 0x8F);
     g.objects[SHADE_SLOT].state++;
     o->frame = 0x11;
-    object_set_y_low(o, 0x76);
+    object_set_px_y_in_screen(o, 0x76);
     o->substate++;
 }
 

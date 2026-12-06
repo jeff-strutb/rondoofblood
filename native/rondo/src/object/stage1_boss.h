@@ -14,13 +14,8 @@
 
 /* The boss's own state. */
 typedef OBJECT_OWN_VIEW {
-    union {
-        uint16_t timer;                 /* its 16-bit timer */
-        struct {
-            uint8_t count;              /* frames left of the phase: the timer's low byte, counted alone */
-            uint8_t timer_high;         /* the timer's high byte, set alone where its count is not known */
-        };
-    };
+    uint16_t timer;                     /* frames left of the phase (BOSS_COUNT: always set whole before it is counted down, never below
+                                           0 before it is tested), and the 16-bit countdowns of states 1 and 9 and of the death's sub-state 8 */
     uint8_t clock;                      /* counted up every frame; its low five bits time the random script */
     uint8_t angle;                      /* the angle of its circle */
     uint8_t swing_angle;                /* the angle its swing in Y takes the cosine of */
@@ -33,8 +28,7 @@ typedef OBJECT_OWN_VIEW {
     uint16_t radius;                    /* the radius of its spiral out, 8.8 */
 } Stage1Boss;
 OBJECT_OWN_FITS(Stage1Boss);
-#define BOSS_TIMER_HIGH(o) (OBJECT_OWN(Stage1Boss, o)->timer_high)
-#define BOSS_COUNT(o) (OBJECT_OWN(Stage1Boss, o)->count)
+#define BOSS_COUNT(o) (OBJECT_OWN(Stage1Boss, o)->timer)
 #define BOSS_CLOCK(o) (OBJECT_OWN(Stage1Boss, o)->clock)
 #define BOSS_ANGLE(o) (OBJECT_OWN(Stage1Boss, o)->angle)
 #define BOSS_SWING_ANGLE(o) (OBJECT_OWN(Stage1Boss, o)->swing_angle)

@@ -14,7 +14,7 @@
 
 typedef OBJECT_OWN_VIEW {
     uint8_t glyphs;                     /* place 0 (work_d): glyphs written, the next one's place */
-    uint16_t text;                      /* places 1 and 2 (work_e low, work_f high): its place in its text */
+    uint16_t text;                      /* places 1 and 2 (work_e low, work_f high): its text's number (the original's place in it moved with `glyphs`) */
     uint8_t end_wait;                   /* place 3 (work_g): frames it waits after its last glyph */
 } Stage9Message;
 OBJECT_OWN_FITS(Stage9Message);
@@ -54,15 +54,15 @@ void stage9_kind_4a(unsigned slot)
         o->state++;
         script_slot_start(MESSAGE_SCRIPT_SLOT, 1, MESSAGE_SCRIPT);
         banner_clear_area();
-        object_set_x_low(o, MESSAGE_X);
-        object_set_y_low(o, MESSAGE_Y);
+        object_set_px_x_in_screen(o, MESSAGE_X);
+        object_set_px_y_in_screen(o, MESSAGE_Y);
         m->text = stage9_message_text(o->start_arg);
         return;
     }
     if (o->state == 1) {
         if ((g.wave_counter & 0x07u) != 0)
             return;
-        code = stage9_message_code(m->text);
+        code = stage9_message_code(m->text, m->glyphs);
         if ((code >> 8) == 0) {
             m->end_wait = MESSAGE_END_WAIT;
             o->state++;
@@ -72,7 +72,6 @@ void stage9_kind_4a(unsigned slot)
             sound_play(GLYPH_SOUND);
         banner_write_glyph(code, stage9_message_glyph_place(m->glyphs));
         m->glyphs++;
-        m->text = stage9_message_next(m->text);
         return;
     }
     if (--m->end_wait == 0)

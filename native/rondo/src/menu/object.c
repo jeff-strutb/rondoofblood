@@ -14,5 +14,5 @@
  */
 FrameStep object_frame_list(unsigned object, unsigned list)
 {
-    return object_step_frames(object, menu_frame_list(list));
+    return object_play_list(object, menu_frame_list(list));
 }

@@ -56,17 +56,12 @@
 #define SIDE_LEFT 0x01u
 #define TILE_WORDS_PER_TILE TILE_WORDS
 
-/* The position of the object on the stage's map, in two parts (its screen byte and its low byte): the pixel plus the scroll. */
-static uint8_t map_x_low(const Object *o)
+/* The position of the object on the stage's map: its pixel plus the scroll, one 16-bit sum. (The original added the low bytes and then the
+   screen bytes with the carry; the 16-bit sum of the whole pixel and the whole scroll has the same low byte and the same high byte, the
+   carry going into the high byte, which wraps in 8 bits as the 16 do.) */
+static uint16_t map_x(const Object *o)
 {
-    return (uint8_t)(object_x_low(o) + scroll_low(g.scroll_x[0]));
-}
-
-static uint8_t map_x_screen(const Object *o)
-{
-    unsigned low = (unsigned)object_x_low(o) + scroll_low(g.scroll_x[0]);
-
-    return (uint8_t)(object_x_screen(o) + g.x_hi_screen[0] + (low > 0xFFu ? 1u : 0u));
+    return (uint16_t)(object_px_x(o) + scroll_level_x(0));
 }
 
 static void restart_animation(Object *o)
@@ -98,8 +93,8 @@ void stage6_wait_fall_land(unsigned slot)
         BOSS_WAIT(o)--;
         return;
     }
-    (void)object_step_frames(slot, stage6_a_list(STAGE6_A_LIST_WAIT_FALL));
-    if (map_x_screen(o) >= STOP_SCREEN && map_x_low(o) >= STOP_LOW)
+    (void)object_play_list(slot, stage6_a_list(STAGE6_A_LIST_WAIT_FALL));
+    if ((map_x(o) >> 8) >= STOP_SCREEN && (map_x(o) & 0xFFu) >= STOP_LOW)
         o->vx = 0;
     if ((object_stop_on_landing(slot, PROBE_HEIGHT_BOSS, true, false) & PROBE_FLOOR) == 0)
         return;
@@ -116,7 +111,7 @@ void stage6_wait_fall_land(unsigned slot)
  */
 void stage6_play_list_then_next_round(unsigned slot)
 {
-    if (object_step_frames(slot, stage6_a_list(STAGE6_A_LIST_NEXT_ROUND)) == FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage6_a_list(STAGE6_A_LIST_NEXT_ROUND)) == FRAME_LIST_ENDED)
         stage6_next_round_to_state_4(slot);
 }
 
@@ -130,7 +125,7 @@ void stage6_quarter_work_e_then_state_5(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (object_step_frames(slot, stage6_a_list(STAGE6_A_LIST_QUARTER)) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage6_a_list(STAGE6_A_LIST_QUARTER)) != FRAME_LIST_ENDED)
         return;
     BOSS_ROUND_WAIT(o) = (uint8_t)(BOSS_ROUND_WAIT(o) >> 2);
     restart_animation(o);
@@ -154,7 +149,7 @@ void stage6_land_then_wipe(unsigned slot)
         stage6_wipe_step_then_open_doors(slot);
         return;
     }
-    if (object_step_frames(slot, stage6_a_list(STAGE6_A_LIST_LAND_WIPE)) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage6_a_list(STAGE6_A_LIST_LAND_WIPE)) != FRAME_LIST_ENDED)
         return;
     BOSS_WAIT(o) = WIPE_WAIT;
     o->substate++;
@@ -194,11 +189,11 @@ void stage6_kind_38(unsigned slot)
         return;
     }
     (void)object_load_record(slot);
-    object_set_vx_high(o, stage6_hop_first_speed(o->facing_left));
-    object_set_vy_high(o, HOP_LIFT);
+    o->vx = stage6_hop_first_speed(o->facing_left);     /* a fresh slot: the fractions are 0 (the X speed is replaced below) */
+    o->vy = (int16_t)(HOP_LIFT << 8);
     object_apply_velocity(slot);
     o->vx = stage6_hop_speed(object_distance_x(slot).distance >> HOP_BAND_SHIFT);
-    object_set_vy_high(o, HOP_SPEED_Y_HIGH);
+    o->vy = (int16_t)(HOP_SPEED_Y_HIGH << 8);       /* the whole part just written with fraction 0 */
     if (o->facing_left != 0)
         object_negate_velocity_x(slot);
 }
@@ -210,7 +205,7 @@ void stage6_kind_38(unsigned slot)
  */
 void stage6_fly_list_with_gravity_0aa0(unsigned slot)
 {
-    (void)object_step_frames(slot, stage6_a_list(STAGE6_A_LIST_HOP_FLY));
+    (void)object_play_list(slot, stage6_a_list(STAGE6_A_LIST_HOP_FLY));
     object_apply_gravity_unlimited(slot);
     object_apply_velocity(slot);
 }
@@ -265,7 +260,7 @@ void stage6_follow_two_back_or_hand_off(unsigned slot)
 {
     Object *o = &g.objects[slot];
     const Object *holder = &g.objects[slot - 2u];
-    uint8_t offset;
+    int16_t offset_x;
     int to;
 
     if (holder->state == STATE_HAND_HELD) {
@@ -281,10 +276,12 @@ void stage6_follow_two_back_or_hand_off(unsigned slot)
     }
     if (holder->frame >= HAND_FRAME_END)
         return;
-    offset = stage6_hand_offset_x(holder->frame);
+    offset_x = stage6_hand_offset_x(holder->frame);
     o->facing_left = holder->facing_left;
-    object_set_vx_high(o, o->facing_left != 0 ? (uint8_t)((offset ^ 0xFFu) + 1u) : offset);
-    object_set_vy_high(o, stage6_hand_offset_y(holder->frame));
+    /* only these writes touch this follower's speeds (the hand it hands off to is a fresh slot): the fractions are 0. The turned speed is the
+       whole speed negated, which is what the byte's two's complement was. */
+    o->vx = o->facing_left != 0 ? (int16_t)(0u - (uint16_t)offset_x) : offset_x;
+    o->vy = stage6_hand_offset_y(holder->frame);
     object_copy_place(slot - 2u, slot);
     object_apply_velocity(slot);
     (void)object_contact_with_player(slot, BOX_HAND_WIDTH, BOX_HAND_HEIGHT);
@@ -408,7 +405,7 @@ void stage6_play_list_then_arm(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (object_step_frames(slot, stage6_a_list(STAGE6_A_LIST_ARM)) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage6_a_list(STAGE6_A_LIST_ARM)) != FRAME_LIST_ENDED)
         return;
     o->hitbox_on = 0x02u;
     restart_animation(o);
@@ -426,7 +423,7 @@ void stage6_turn_toward_player_speed_up(unsigned slot)
     Object *o = &g.objects[slot];
     uint16_t speed;
 
-    (void)object_step_frames(slot, stage6_a_list(STAGE6_A_LIST_TURN_CHASE));
+    (void)object_play_list(slot, stage6_a_list(STAGE6_A_LIST_TURN_CHASE));
     o->facing_left = object_side_of_player(slot) & SIDE_LEFT;
     CHASE_ANGLE(o) = turn_angle_toward(CHASE_ANGLE(o), angle_to_player(o), CHASE_TURN);
     speed = object_chase_speed(o);

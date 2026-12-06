@@ -105,11 +105,9 @@ static void title_set_up(void)
     list_channel_start(0, 2, 0);
     script_slot_start(0, 1, 0);
     g.raster_effect = 1;
-    g.scroll_x[TITLE_LAYER] = scroll_with_low(g.scroll_x[TITLE_LAYER], 0);
-    g.scroll_x[TITLE_LAYER] = scroll_with_high(g.scroll_x[TITLE_LAYER], 3);
+    g.scroll_x[TITLE_LAYER] = scroll_with_px(g.scroll_x[TITLE_LAYER], 0x0300);      /* low byte 0, high byte 3: one whole pixel */
     g.raster_arg = TITLE_RASTER_LINE;
-    g.scroll_y[TITLE_LAYER] = scroll_with_low(g.scroll_y[TITLE_LAYER], 0);
-    g.scroll_y[TITLE_LAYER] = scroll_with_high(g.scroll_y[TITLE_LAYER], 0);
+    g.scroll_y[TITLE_LAYER] = scroll_with_px(g.scroll_y[TITLE_LAYER], 0);
     g.game_sub_mode++;
 }
 
@@ -156,9 +154,11 @@ static void title_last_script(void)
 static void title_scroll_in(void)
 {
     title_tile_rows();
-    g.scroll_x[TITLE_LAYER] = scroll_with_high(g.scroll_x[TITLE_LAYER], 2);
-    g.scroll_x[TITLE_LAYER] = scroll_with_low(g.scroll_x[TITLE_LAYER], (uint8_t)(scroll_low(g.scroll_x[TITLE_LAYER]) - SCROLL_IN_STEP));
-    if (scroll_low(g.scroll_x[TITLE_LAYER]) == 0) {
+    /* The pixel starts at $0300 (title_set_up) and the original wrote high byte 2 and took 8 off the low byte alone each frame: from
+       low byte 0 that is $02F8, $02F0 ... $0200, the same as taking 8 off the whole pixel (no borrow reaches the high byte before
+       the low byte is 0, where the step ends). */
+    g.scroll_x[TITLE_LAYER] = scroll_with_px(g.scroll_x[TITLE_LAYER], (uint16_t)(scroll_px(g.scroll_x[TITLE_LAYER]) - SCROLL_IN_STEP));
+    if (scroll_px(g.scroll_x[TITLE_LAYER]) == 0x0200) {
         WAIT_BLINK = BLINK_COUNT;
         g.game_sub_mode++;
     }

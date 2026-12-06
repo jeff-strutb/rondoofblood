@@ -118,7 +118,7 @@ static void orbit(unsigned slot, Object *o)
 {
     uint16_t speed;
 
-    (void)object_step_frames(slot, stage7_list(STAGE7_LIST_ORBIT));
+    (void)object_play_list(slot, stage7_list(STAGE7_LIST_ORBIT));
     object_copy_place(ORBIT_CENTRE, slot);
     speed = (uint16_t)(scale_by_sine(orbit_of(o)->pulse, ORBIT_SWELL) >> 8);
     orbit_of(o)->pulse++;
@@ -197,7 +197,7 @@ void stage7_kind_33(unsigned slot)
     }
     if (g.objects[SPAWN_HELD_SLOT].frame == SPAWN_HELD_FRAME)
         return;
-    if (g.x_hi_screen[0] == SPAWN_HELD_SCREEN && scroll_low(g.scroll_x[0]) == 0)
+    if (g.x_hi_screen[0] == SPAWN_HELD_SCREEN && scroll_px_in_screen(g.scroll_x[0]) == 0)
         return;
     if (s->wait != 0) {
         s->wait--;

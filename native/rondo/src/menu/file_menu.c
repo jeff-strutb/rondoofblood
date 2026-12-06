@@ -9,6 +9,7 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
+#include <string.h>
 
 #include "audio/audio.h"
 #include "data/file_menu_tables.h"
@@ -18,6 +19,7 @@
 #include "menu/menu.h"
 #include "menu/menu_internal.h"
 #include "system/channels.h"
+#include "system/dev_state.h"
 #include "system/pad.h"
 #include "system/reset.h"
 #include "system/save.h"
@@ -45,7 +47,6 @@
 #define ERASE_FILL_WORDS 8
 #define ERASE_SOUND 0x3C
 #define REFUSED_SOUND 0x41
-#define SLOT_INTRO_SEEN 0x24            /* a slot's byte: 1 once its first game has been started */
 #define EVENT_INTRO 0x08                /* bit 3 of g.mode_events: the intro scenes (mode 10) */
 #define HELD_PAD_2 0x8E                 /* the code on pad 2 that picks the other start stages */
 #define CHARACTER_OBJECT 0x33           /* the character picture, with $34 beside it */
@@ -65,6 +66,7 @@
 #define SLOT_COMMAND_PALETTE_ON 1
 
 static uint8_t erase_timer;             /* frames left before a slot is erased */
+STATE_KEEP(erase_timer);
 
 uint8_t menu_trigger(void)
 {
@@ -139,8 +141,7 @@ static WaitRun read_save(void)
         return WAIT_ON;
     ready = save_read();
     if (!ready) {
-        for (unsigned i = 0; i < SAVE_FILE_BYTES; i++)
-            g.save_file.bytes[i] = 0;
+        memset(&g.save_file, 0, sizeof g.save_file);
         ready = save_write();
     }
     if (!ready) {
@@ -220,7 +221,7 @@ void menu_draw_slot_menu(void)
     unsigned used_count = 0;
 
     for (unsigned slot = 0; slot < MENU_SLOTS; slot++) {
-        unsigned used = slot_bytes(slot)[1] & 0x01;
+        unsigned used = slot_data(slot)->reached[0] & 0x01;
 
         if (used == 0) {
             menu_event_clear(slot + 1);
@@ -573,7 +574,7 @@ static void animate_character_portrait(unsigned object)
         PORTRAIT_SHOWN(o) = arg;
         o->start_arg = arg;
     }
-    step = object_step_frames(object, file_menu_portrait_list(arg));
+    step = object_play_list(object, file_menu_portrait_list(arg));
     if (step == FRAME_LIST_ENDED) {
         arg = (uint8_t)(o->start_arg - 2);
         if ((arg & 0x80) == 0) {
@@ -600,7 +601,7 @@ void menu_animate_character_choice(void)
 {
     Object *flash = &g.objects[FLASH_OBJECT];
 
-    if (object_y_low(&g.objects[CHARACTER_OBJECT]) == 0)
+    if (object_px_y_in_screen(&g.objects[CHARACTER_OBJECT]) == 0)
         return;
     animate_character_portrait(CHARACTER_OBJECT);
     if (FLASH_STATE(flash) == 0)
@@ -610,7 +611,7 @@ void menu_animate_character_choice(void)
         flash->anim_step = 0;
         FLASH_STATE(flash)--;
     }
-    if (object_step_frames(FLASH_OBJECT, file_menu_flash_list(g.objects[CHARACTER_OBJECT].start_arg & 1)) ==
+    if (object_play_list(FLASH_OBJECT, file_menu_flash_list(g.objects[CHARACTER_OBJECT].start_arg & 1)) ==
         FRAME_LIST_ENDED)
         FLASH_STATE(flash) = 0;
 }
@@ -649,7 +650,7 @@ static WaitRun character_page(void)
             return WAIT_DONE;
         }
         if (item == ITEM_START) {
-            uint8_t *bytes = slot_bytes(slot);
+            SaveSlot *saved = slot_data(slot);
 
             progress = g.menu_slot_progress[slot];
             if (g.menu_slot_character[slot] != 0 && progress == 0) {
@@ -660,8 +661,8 @@ static WaitRun character_page(void)
             g.stage = menu_start_stage(progress, false);
             if (((pad_held(0) | pad_held(2)) & 0xFE) == 0 && pad_held(1) == HELD_PAD_2)
                 g.stage = menu_start_stage(progress, true);
-            if (bytes[SLOT_INTRO_SEEN] == 0) {
-                bytes[SLOT_INTRO_SEEN]++;
+            if (saved->intro_seen == 0) {
+                saved->intro_seen++;
                 /* The record asks for the intro scenes here (g.mode_events bit 3: mode 4 then loads the screens' scenes and
                    goes to mode 10, the cutscene overlay). That overlay is not converted, so until it is the byte is set
                    and the bit is not: the game plays as a slot whose intro has been seen (STANDINS.md). */
@@ -682,8 +683,8 @@ static WaitRun character_page(void)
     }
     menu_cursor_move_by_pad(ITEM_MENU_CHARACTER);
     menu_cursor_jitter();
-    if ((g.frame_tick & 0x1F) == 0 && (next_random(g.random) & 0x0F) == 0) {
-        unsigned object = TURN_FIRST_OBJECT + (next_random(g.random) & 0x03u);
+    if ((g.frame_tick & 0x1F) == 0 && (next_random(&g.random) & 0x0F) == 0) {
+        unsigned object = TURN_FIRST_OBJECT + (next_random(&g.random) & 0x03u);
 
         g.objects[object].facing_left ^= 1;
     }
@@ -702,6 +703,32 @@ static const Step pick_empty_steps[] = { pick_empty };
 static const Step pick_used_steps[] = { pick_used };
 static const Step erase_steps[] = { erase_start, erase_wait };
 static const Step copy_steps[] = { copy_pick_from, copy_draw_rows, copy_pick_to, copy_make };
+
+/*
+ * @routine 00C3:3D2 FileMenuCopyPage
+ * @routine 00C3:255 FileMenuReadSavePage
+ * @routine 00C3:341 FileMenuErasePage
+ * @routine 00C3:58E FileMenuNamePage
+ * @routine 00C4:058 FileMenuListPage
+ * @routine 00C4:130 FileMenuSlidePage
+ * @routine 00C4:307 FileMenuBackPage
+ * @routine 00C4:337 FileMenuBackToStartPage
+ * @routine 00C4:424 FileMenuOpenPage
+ * @routine 00C4:5F4 MenuStepDispatch
+ * @routine 00DE:59B FileMenuMapPage
+ * @routine 00DF:712 FileMenuShopPage
+ * @routine 00E0:514 FileMenuNoticePage
+ * WHAT IT DOES: Page 6: copying a slot; the cursor shakes each frame, then the page's step by g.mode_step.
+ */
+static WaitRun copy_page(void)
+{
+    menu_cursor_jitter();
+    if (g.mode_step >= sizeof copy_steps / sizeof copy_steps[0])
+        return WAIT_DONE;
+    return copy_steps[g.mode_step]();
+}
+
+static const Step copy_page_steps[] = { copy_page };
 static const Step character_steps[] = { character_page };
 static const Step to_start_steps[] = { file_slide_prepare, file_slide_back, file_back_to_start };
 static const Step list_steps[] = { file_list_start, file_list_draw, file_slide_left, file_list_leave };
@@ -732,7 +759,7 @@ static const StepTable pages[] = {
     [PAGE_PICK_EMPTY] = ONE_ROUTINE(pick_empty_steps),
     [PAGE_PICK_USED] = ONE_ROUTINE(pick_used_steps),
     [PAGE_ERASE] = STEPS(erase_steps),
-    [PAGE_COPY] = STEPS(copy_steps),
+    [PAGE_COPY] = ONE_ROUTINE(copy_page_steps),
     [PAGE_CHARACTER] = ONE_ROUTINE(character_steps),
     [PAGE_BACK_TO_START] = STEPS(to_start_steps),
     [PAGE_LIST] = STEPS(list_steps),

@@ -1,6 +1,9 @@
 /*
  * object.c: emptying slots, moving objects, copying places, finding free slots and starting an object from its record.
  */
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "data/object_tables.h"
 #include "math/math.h"
 #include "object/object.h"
@@ -155,6 +158,36 @@ FrameStep object_step_frames(unsigned slot, const uint8_t *list)
 }
 
 /*
+ * @routine 0047:18A StepObjectFrames
+ * The same step over a list as the tables hold it (data/frame_list.h): the pair the object's step names, the step counted in a
+ * byte as the original's (step << 1) was, so a step past 127 comes round to the list's start as it did.
+ */
+FrameStep object_play_list(unsigned slot, FrameList list)
+{
+    Object *o = &g.objects[slot];
+    const FrameHold *at;
+
+    if (o->anim_timer != 0) {
+        o->anim_timer--;
+        return FRAME_HELD;
+    }
+    /* A step carried over from a longer list reads on past the list's end mark, as the original's did: a list in the stage's banks
+       holds the 128 pairs it read from its start (tools/tablegen tg_frame_list); a list from an overlay image holds pairs to its
+       mark, and its objects never carry a step over. */
+    at = &list[o->anim_step & 0x7Fu];
+    if (at->hold == 0) {
+        o->anim_step = 0;
+        o->anim_timer = 0;
+        return FRAME_LIST_ENDED;
+    }
+    o->anim_timer = at->hold;
+    o->frame = at->frame;
+    o->anim_step++;
+    o->anim_timer--;
+    return FRAME_CHANGED;
+}
+
+/*
  * @routine 0047:3C8 FindFreeSlotFrom30
  * @routine 0047:3DB FindFreeSlotFrom20
  * @routine 0047:3DF FindFreeSlotFrom50
@@ -234,6 +267,7 @@ bool object_load_then_record_event(unsigned slot)
 
 /*
  * @routine 0720:4ED LoadRecordThenFrameByKind
+ * @routine 12D0:4ED LoadFrameByArg12D0
  * WHAT IT DOES: Loads the object's record, then gives it frame 0 or 1 of a two byte table by bit 0 of its start argument.
  * WAITS: no.
  */

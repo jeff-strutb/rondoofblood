@@ -151,7 +151,7 @@ static void next_state_on_timer(Object *o, ChainHead *h, const ChainLook *look)
         h->wait--;
         return;
     }
-    h->wait = chain_wait(look->overlay, next_random(g.random));
+    h->wait = chain_wait(look->overlay, next_random(&g.random));
     o->state = chain_next_state(look->overlay, h->step);
     o->substate = 0;
     h->step++;
@@ -172,7 +172,7 @@ static void drag_chain_and_move(unsigned slot, Object *o, const ChainHead *h, co
         object_apply_velocity(link);
     }
     object_copy_place((slot + 1u) % OBJECT_SLOTS, slot);
-    object_set_vx_high(o, DRAG_SPEED_HIGH);
+    object_set_vx_whole(o, DRAG_SPEED_HIGH);
     object_apply_velocity_x(slot);
     object_set_velocity_from_angle(o, (uint8_t)(heading(h) + look->angle_offset), h->speed);
     object_apply_velocity(slot);
@@ -200,7 +200,7 @@ static void sway(unsigned slot, Object *o, ChainHead *h, const ChainLook *look)
     h->phase = (uint16_t)phase;
     if (phase <= 0xFFFFu)
         return;
-    h->row = next_random(g.random) & 3u;
+    h->row = next_random(&g.random) & 3u;
     h->angle = 0;
     h->phase = 0;
 }
@@ -526,7 +526,7 @@ static void launch_and_land(unsigned slot, Object *o, ChainLink *l, const ChainL
             o->frame = chain_link_flicker_frame(look->overlay, l->flicker);
             break;
         }
-        object_set_vy_high(o, LINK_RISE_HIGH);
+        o->vy = (int16_t)(LINK_RISE_HIGH << 8);      /* it landed (object_stop_on_landing zeroed vy) and the flicker leaves vy alone: low byte 0 */
         object_apply_velocity_y(slot);
         o->vy = LINK_STILL_SPEED;
         o->kind = l->becomes;
@@ -602,13 +602,13 @@ void chain_shot(unsigned slot, const ChainLook *look)
             o->state++;
         break;
     case 2:
-        (void)object_step_frames(slot, chain_shot_list(look->overlay));
+        (void)object_play_list(slot, chain_shot_list(look->overlay));
         if (g.objects[owner].state == STATE_BEATEN) {
             object_clear(slot);
             break;
         }
         object_copy_place(owner, slot);
-        if (object_step_frames(owner, chain_firing_list(look->overlay)) != FRAME_LIST_ENDED)
+        if (object_play_list(owner, chain_firing_list(look->overlay)) != FRAME_LIST_ENDED)
             break;
         angle = angle_between(object_px_x(o), object_px_y(o), object_px_x(player), object_px_y(player));
         if (angle < SHOT_LOW_ANGLE || angle >= SHOT_HIGH_ANGLE) {
@@ -624,7 +624,7 @@ void chain_shot(unsigned slot, const ChainLook *look)
             object_clear(slot);
             break;
         }
-        (void)object_step_frames(slot, chain_shot_list(look->overlay));
+        (void)object_play_list(slot, chain_shot_list(look->overlay));
         object_apply_velocity(slot);
         break;
     case 4:

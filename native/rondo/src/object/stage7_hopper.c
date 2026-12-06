@@ -19,7 +19,7 @@ OBJECT_OWN_FITS(Hopper);
 static Hopper *hopper(Object *o) { return OBJECT_OWN(Hopper, o); }
 #define AWAKE_HITBOX 2
 #define WOBBLE_STEPS 0x20
-#define LEAP_FIRST_HIGH 0xFA            /* its leap's Y speed high byte */
+#define LEAP_FIRST ((int16_t)0xFA00)    /* its leap's first Y speed */
 #define LAND_HEIGHT 8
 #define SOUND_LANDED 0x4A
 #define LANDED_FRAME 0x27
@@ -50,12 +50,13 @@ static void wake_when_player_near(unsigned slot, Object *o)
  */
 static void wobble_then_leap(unsigned slot, Object *o)
 {
-    object_set_vx_high(o, stage7_hopper_wobble(hopper(o)->wobbles));
+    /* vx is 0 here: the slot started empty, and every leap ends in object_stop_on_landing, which zeroes both speeds. */
+    o->vx = stage7_hopper_wobble(hopper(o)->wobbles);
     object_apply_velocity_x(slot);
     if (--hopper(o)->wobbles != 0)
         return;
     o->vx = stage7_hopper_leap_speed(object_distance_x(slot).distance);
-    object_set_vy_high(o, LEAP_FIRST_HIGH);
+    o->vy = LEAP_FIRST;                 /* vy is 0 here too (empty slot, or zeroed by the landing) */
     o->state++;
     o->facing_left = object_side_of_player(slot) & 1u;
     if (o->facing_left)
@@ -68,7 +69,7 @@ static void wobble_then_leap(unsigned slot, Object *o)
  */
 static void animate_until_landed(unsigned slot, Object *o)
 {
-    (void)object_step_frames(slot, stage7_hopper_list());
+    (void)object_play_list(slot, stage7_hopper_list());
     if ((object_stop_on_landing(slot, LAND_HEIGHT, true, false) & PROBE_FLOOR) == 0)
         return;
     sound_play(SOUND_LANDED);
@@ -84,13 +85,13 @@ static void animate_until_landed(unsigned slot, Object *o)
  */
 static void debris_above_and_below(unsigned slot, Object *o)
 {
-    object_set_vy_high(o, DEBRIS_UP);
+    object_set_vy_whole(o, DEBRIS_UP);
     object_apply_velocity_y(slot);
     start_debris_burst(slot, 1);
-    object_set_vy_high(o, DEBRIS_DOWN);
+    object_set_vy_whole(o, DEBRIS_DOWN);
     object_apply_velocity_y(slot);
     start_debris_burst(slot, 1);
-    object_set_vy_high(o, DEBRIS_UP);
+    object_set_vy_whole(o, DEBRIS_UP);
     object_apply_velocity_y(slot);
     object_clear(slot);
 }

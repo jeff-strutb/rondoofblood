@@ -4,6 +4,7 @@
  */
 #include "player/maria_kinds.h"
 #include "player/player_internal.h"
+#include "player/player_place.h"
 
 /* Maria's object columns by the use these kinds make of them. */
 #define HELD_X_OFFSET(o) (MARIA_OBJECT_OWN(o)->held_x_offset)  /* kind 12: her X less its own when it was caught above her */
@@ -18,7 +19,7 @@ enum {
     STATE_RISE = 1, STATE_TURN = 2, STATE_FALLING = 3,
     SEQ_HIT_KIND = 0x0D, SEQ_HALF_H = 6, SEQ_HALF_W = 0x0F, SEQ_DY = 3, SEQ_DX = 0x0F,
     SEQ_START_FRAME = 0x11, SEQ_STOP_FRAME = 0x47, SEQ_FLY_FRAME = 0x46, SEQ_LAST_FRAME = 0x12,
-    SEQ_TIMER = 0x20, SEQ_FALL_LO = 0x24,
+    SEQ_TIMER = 0x20, SEQ_FALL_PULL = 0x24,
     SEQ_SPEED_X_START = 3, SEQ_SPEED_X_FLY = 5, SEQ_SPEED_Y_FLY = 3, SEQ_ANIMATION = 0
 };
 
@@ -39,7 +40,7 @@ static void item4_extra_start(unsigned slot)
     }
     if (her->substate != ITEM4_STEP_THROWN)
         return;
-    object_set_x_low(o, object_x_low(her));
+    player_place_x_to(o, object_px_x_in_screen(her));
     maria_object_fall_start7(slot);
 }
 
@@ -58,7 +59,7 @@ static void item4_extra_follow(unsigned slot)
     maria_object_from_player(slot);
     maria_object_animation_tick(slot);
     maria_object_move(slot);
-    object_set_x_low(o, object_x_low(her));
+    player_place_x_to(o, object_px_x_in_screen(her));
     maria_object_fall_capped(slot);
     if (object_y_screen(o) == BELOW_SCREEN) {
         object_clear(slot);
@@ -69,7 +70,7 @@ static void item4_extra_follow(unsigned slot)
     if (!maria_object_near_player(slot))
         return;
     maria_object_above_player(slot);
-    HELD_X_OFFSET(o) = (uint8_t)(object_x_low(her) - object_x_low(o));
+    HELD_X_OFFSET(o) = (uint8_t)(object_px_x_in_screen(her) - object_px_x_in_screen(o));
     maria_object_next_state(slot);
 }
 
@@ -88,7 +89,7 @@ static void item4_extra_held(unsigned slot)
     if (her->frame != PLAYER_FRAME_HELD)
         maria_object_animation_tick(slot);
     maria_object_above_player(slot);
-    object_set_x_low(o, (uint8_t)(object_x_low(her) - HELD_X_OFFSET(o)));
+    player_place_x_to(o, (uint8_t)(object_px_x_in_screen(her) - HELD_X_OFFSET(o)));
     if (her->state != STATE_ITEM4 || object_y_screen(her) == BELOW_SCREEN)
         object_clear(slot);
 }
@@ -188,7 +189,7 @@ static void sequence_object_turn(unsigned slot)
     maria_set_velocity_x_from_table(slot, SEQ_SPEED_X_FLY);
     maria_object_facing_velocity(slot);
     maria_set_velocity_y_from_table(slot, SEQ_SPEED_Y_FLY);
-    object_set_fall_pull(o, SEQ_FALL_LO);
+    object_set_fall_pull(o, SEQ_FALL_PULL);
     o->hitbox_on = 0;
     maria_object_next_state(slot);
 }

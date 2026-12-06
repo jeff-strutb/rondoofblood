@@ -78,6 +78,8 @@ static void write_entries(TileWord from, int kind, unsigned row_a, unsigned row_
 
 /*
  * @routine 024E:584 BlendStageTileRows
+ * @routine 024E:687 SetStageTileVramAddress
+ * @routine 05BE:687 SetStageTileVramAddressLong
  * WHAT IT DOES: Writes five tile values into the map words of one tile step of the stage, taken from one row of the
  * stage's tile rows, or, while a blend runs, from that row and a second one, BLEND_STEP entries along.
  * HOW: An even step packs each value into the words' middle bits (kind 1); an odd one writes the first of its two
@@ -130,9 +132,7 @@ static void row_changes_blend(unsigned step, uint8_t new_byte, uint8_t old_byte)
  */
 void stage_score_state_clear(void)
 {
-    SHOWN_SCORE_LOW = 0;
-    SHOWN_SCORE_MID = 0;
-    SHOWN_SCORE_HIGH = 0;
+    SHOWN_SCORE = 0;
     BLEND_STEP = 0;
 }
 
@@ -150,7 +150,7 @@ void stock_blend(void)
     if (SCORE_BLEND_ON == 0) {
         BLEND_RUNNING = 0;
         SHOWN_STOCK = g.stock;
-        row_pair_blend(STOCK_STEP, g.stock, OTHER_ROW);
+        row_pair_blend(STOCK_STEP, decimal_pair(g.stock, 0), OTHER_ROW);
         return;
     }
     if (SHOWN_STOCK != g.stock && g.game_sub_mode == SUB_MODE_STOCK) {
@@ -170,8 +170,8 @@ void score_add_blend(void)
     if (SCORE_BLEND_ON != 0)
         return;
     BLEND_RUNNING = 0;
-    row_pair_blend(SCORE_ADD_LOW_STEP, g.score_add[0], OTHER_ROW);
-    row_pair_blend(SCORE_ADD_HIGH_STEP, g.score_add[1], OTHER_ROW);
+    row_pair_blend(SCORE_ADD_LOW_STEP, decimal_pair(g.score_add, 0), OTHER_ROW);       /* the digits are made where they are shown */
+    row_pair_blend(SCORE_ADD_HIGH_STEP, decimal_pair(g.score_add, 1), OTHER_ROW);
 }
 
 /*
@@ -194,24 +194,21 @@ void score_blend(void)
 
         if (g.game_sub_mode == SUB_MODE_TALLY || (g.paused & PAUSED_SEQUENCE) != 0)
             BLEND_STEP = BLEND_NONE;
-        low_or_mid_differs = SHOWN_SCORE_LOW != g.score[0] || SHOWN_SCORE_MID != g.score[1];
+        /* the low and middle pairs of digits are the number below 10000 */
+        low_or_mid_differs = SHOWN_SCORE % 10000u != g.score % 10000u;
         if (!low_or_mid_differs) {
-            if (SHOWN_SCORE_HIGH == g.score[2])
+            if (SHOWN_SCORE == g.score)
                 return;
             BLEND_STEP++;
-            SCORE_COPY_LOW = g.score[0];
-            SCORE_COPY_MID = g.score[1];
-            SCORE_COPY_HIGH = g.score[2];
+            SCORE_COPY = g.score;
         }
     }
-    row_changes_blend(SCORE_LOW_STEP, g.score[0], SHOWN_SCORE_LOW);
-    row_changes_blend(SCORE_MID_STEP, g.score[1], SHOWN_SCORE_MID);
-    row_changes_blend(SCORE_HIGH_STEP, g.score[2], SHOWN_SCORE_HIGH);
+    row_changes_blend(SCORE_LOW_STEP, decimal_pair(g.score, 0), decimal_pair(SHOWN_SCORE, 0));
+    row_changes_blend(SCORE_MID_STEP, decimal_pair(g.score, 1), decimal_pair(SHOWN_SCORE, 1));
+    row_changes_blend(SCORE_HIGH_STEP, decimal_pair(g.score, 2), decimal_pair(SHOWN_SCORE, 2));
     if (++BLEND_STEP == BLEND_STEPS) {
         BLEND_STEP = 0;
-        SHOWN_SCORE_LOW = g.score[0];
-        SHOWN_SCORE_MID = g.score[1];
-        SHOWN_SCORE_HIGH = g.score[2];
+        SHOWN_SCORE = g.score;
     }
 }
 

@@ -29,8 +29,7 @@ typedef OBJECT_OWN_VIEW {
     uint8_t angle;                      /* place 0: its heading */
     uint16_t speed;                     /* places 1 (high) and 2 (low): 8.8 */
     uint8_t point;                      /* place 3: the point about the boss it wanders to */
-    uint8_t count_high;                 /* place 4: with place 5, its lunge's count; else 0 */
-    uint8_t count;                      /* place 5: its waits */
+    uint16_t count;                     /* places 4 (high) and 5 (low): its waits (a byte's worth), and its lunge's count ($0100 down) */
     uint8_t wander;                     /* place 6: frames before it picks another point */
     uint8_t phase;                      /* place 7: counts every frame */
     uint8_t pick;                       /* place 8: the attack the boss's roar picked */
@@ -40,7 +39,7 @@ OBJECT_OWN_FITS(Stage12sTwin);
 /* What differs between the two. */
 typedef struct TwinSide {
     bool armed;                         /* twin B: start argument 1 */
-    uint8_t entry_step_x;               /* its entry's step's X speed's high byte */
+    int16_t entry_step_x;               /* its entry's step's X speed (8.8, whole pixels) */
     Stage12sTwinList rise_list;
     uint8_t rise_top;                   /* the Y it rises to */
     uint8_t wander_top, wander_accel, wander_slow;
@@ -48,8 +47,8 @@ typedef struct TwinSide {
     uint16_t lunge_dx, lunge_dy;        /* its lunge's aim, offset from the player */
 } TwinSide;
 
-static const TwinSide TWIN_A = { false, 0xF4, S12T_LIST_RISE_A, 0x20, 6, 0x20, 0x20, 0x0C, 0x04, 0x0010, 0xFFE0 };
-static const TwinSide TWIN_B = { true, 0x0C, S12T_LIST_RISE_B, 0x40, 4, 0x40, 0x20, 0x0A, 0x02, 0xFFF0, 0x0020 };
+static const TwinSide TWIN_A = { false, (int16_t)0xF400, S12T_LIST_RISE_A, 0x20, 6, 0x20, 0x20, 0x0C, 0x04, 0x0010, 0xFFE0 };
+static const TwinSide TWIN_B = { true, 0x0C00, S12T_LIST_RISE_B, 0x40, 4, 0x40, 0x20, 0x0A, 0x02, 0xFFF0, 0x0020 };
 
 static Stage12sTwin *own(unsigned slot)
 {
@@ -64,17 +63,17 @@ static void restart_list(Object *o)
 
 static FrameStep step(unsigned slot, Stage12sTwinList list)
 {
-    return object_step_frames(slot, stage12s_twin_list(list));
+    return object_play_list(slot, stage12s_twin_list(list));
 }
 
 static uint16_t px16(const Object *o)
 {
-    return (uint16_t)(object_x_screen(o) << 8 | object_x_low(o));
+    return object_px_x(o);
 }
 
 static uint16_t py16(const Object *o)
 {
-    return (uint16_t)(object_y_screen(o) << 8 | object_y_low(o));
+    return object_px_y(o);
 }
 
 static void fly(unsigned slot)
@@ -131,8 +130,8 @@ static void wander(unsigned slot, const TwinSide *side)
     Stage12sTwin *t = own(slot);
 
     if (t->wander == 0) {
-        t->wander = (uint8_t)((next_random(g.random) & 0x3Fu) + 0x50u);
-        t->point = (uint8_t)(next_random(g.random) & 0x07u);
+        t->wander = (uint8_t)((next_random(&g.random) & 0x3Fu) + 0x50u);
+        t->point = (uint8_t)(next_random(&g.random) & 0x07u);
     }
     t->wander--;
     fly_to_point(slot, side->wander_top, side->wander_accel, side->wander_slow);
@@ -180,7 +179,6 @@ static void attack(unsigned slot, const TwinSide *side)
     Object *o = &g.objects[slot];
     Stage12sTwin *t = own(slot);
     const Object *p = &g.objects[PLAYER_SLOT];
-    uint16_t count;
     FrameStep s;
 
     switch (o->substate) {
@@ -196,8 +194,7 @@ static void attack(unsigned slot, const TwinSide *side)
         o->hitbox_on = HIT_ON;
         o->touch_hit = 0x12;
         t->speed = 0;
-        t->count_high = 1;
-        t->count = 0;
+        t->count = 0x0100;
         o->substate++;
         break;
     case 2:                             /* @routine 13FC:468 (twin B: 13FD:208): it lunges at the player turning 2 at a time; a
@@ -211,11 +208,10 @@ static void attack(unsigned slot, const TwinSide *side)
         steer(slot, angle_between_offset(object_px_x(o), object_px_y(o), object_px_x(p), object_px_y(p), side->lunge_dx,
                                          side->lunge_dy),
               2, 0xFE, 2, side->lunge_accel, side->lunge_slow);
-        /* places 4 and 5 count down as one word here; elsewhere place 5 counts alone */
-        count = (uint16_t)((t->count_high << 8 | t->count) - 1u);
-        t->count_high = (uint8_t)(count >> 8);
-        t->count = (uint8_t)count;
-        if (count != 0)
+        /* places 4 and 5 count down as one word here; elsewhere place 5 counts alone. Every other use sets the count to a nonzero byte
+           value just before it counts down to 0 and stops there, so the one 16-bit count gives the byte count's results. */
+        t->count--;
+        if (t->count != 0)
             break;
         o->hitbox_on = 0;
         o->touch_hit = 2;
@@ -308,14 +304,14 @@ static void dying(unsigned slot)
         break;
     case 2:                             /* @routine 13FD:05B: it orbits the core on its list by its start argument (X only); with the
                                            core gone it drops to Y $BC blinking, a wait of $60 */
-        (void)object_step_frames(slot, stage12s_twin_dying_list(o->start_arg));
+        (void)object_play_list(slot, stage12s_twin_dying_list(o->start_arg));
         if (g.objects[CORE_SLOT].kind != 0) {
             orbit_velocity(slot);
             object_apply_velocity_x(slot);
             break;
         }
         o->hitbox_on = 0;
-        object_set_y_low(o, 0xBC);
+        object_set_px_y_in_screen(o, 0xBC);
         restart_list(o);
         o->sprite_attr |= 0x10u;
         t->count = 0x60;
@@ -324,12 +320,12 @@ static void dying(unsigned slot)
     default:                            /* @routine 13FD:0E9: it burns (now and then sound $13 and debris 16 up from the floor in a
                                            free slot from $20); then it goes */
         (void)step(slot, S12T_LIST_FLOAT);
-        if ((next_random(g.random) & 0x07u) == 0) {     /* @routine 13FD:100 */
+        if ((next_random(&g.random) & 0x07u) == 0) {     /* @routine 13FD:100 */
             to = object_find_free(0x20, 0x40);
             if (to >= 0) {
                 sound_play(0x13);
                 object_start_at_place(KIND_DEBRIS, slot, (unsigned)to);
-                object_set_y_low(&g.objects[to], 0xB0);
+                object_set_px_y_in_screen(&g.objects[to], 0xB0);
             }
         }
         if (--t->count == 0)
@@ -399,14 +395,14 @@ static void twin_frame(unsigned slot, const TwinSide *side)
             /* half a turn from the next slot's (its twin's) phase */
             t->phase = (uint8_t)(OBJECT_OWN(Stage12sTwin, &g.objects[slot + 1u])->phase + 0x80u);
         }
-        object_set_vx_high(o, side->entry_step_x);
+        o->vx = side->entry_step_x;     /* the twin's slot was emptied by object_clear before it started: the speed's low byte is 0 */
         object_apply_velocity_x(slot);
         o->vy = (int16_t)0xFE80;
         break;
     case STATE_RISE:                   /* @routine 13FC:275 (twin B: 13FD:15F): it rises to its top */
         (void)step(slot, side->rise_list);
         object_apply_velocity_y(slot);
-        if (object_y_low(o) >= side->rise_top)
+        if (object_px_y_in_screen(o) >= side->rise_top)
             break;
         restart_list(o);
         o->state++;

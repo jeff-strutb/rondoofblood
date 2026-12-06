@@ -32,6 +32,7 @@
 #include "object/stage16_boss.h"
 #include "object/stage2.h"
 #include "object/stage2s.h"
+#include "system/dev_state.h"
 
 #define KINDS 256u
 
@@ -100,3 +101,4 @@ static void dispatch(unsigned slot)
 }
 
 const ObjectStage stage16_objects = { OVERLAY_SECTOR_18D9, dispatch };
+STATE_TARGET(stage16_objects);

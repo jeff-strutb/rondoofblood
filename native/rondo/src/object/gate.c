@@ -51,6 +51,7 @@ static void gate_show(unsigned slot)
 
 /*
  * @routine 0250:1EF StageDoorTouched
+ * @routine 12D0:501 StruckDoor12D0 (stage 12's copy, state 1 of its kind $19)
  * WHAT IT DOES: A door the player can go through: while he is ready for it and the door is not held, a hit of 1 or 2 takes him:
  * the door's argument gives the stage's way out, the camera modes 1 and $18 reset, sub step 3, the door's opening started; an
  * argument with a high nibble also stops the raster effect and, but for $F0, starts a list on channel 6; one with a zero high

@@ -1,79 +1,51 @@
 /*
- * stage5_e_tables.c: the tables of zStage 5's objects of stage05_objects_e (stage5_e_tables.h), at the addresses the
- * original's code read them at, in the objects' overlay.
+ * stage5_e_tables.c: the readers of zStage 5's objects of stage05_objects_e's tables (stage5_e_tables.h), over the tables as the
+ * game holds them (stage5_data.h, written by tools/tablegen). Each reader indexes as the original's code did: an index in a byte
+ * where it took one.
  */
-#include "data/data_internal.h"
-#include "data/object_tables.h"
+#include "data/stage5_data.h"
 #include "data/stage5_e_tables.h"
 
-#define MINION_KINDS 0xD86Du
-#define SPLASH_LIST 0xD904u
-#define SPLASH_DX 0xD925u
-#define TRAIL_LIST 0xD963u
-#define TRAIL_OFFSETS 0xD98Cu
-#define DRIFT_LIST 0xDB15u
-#define DRIFT_ENDS 0xDB1Eu
-#define FISH_YS 0xDD3Eu
-#define FISH_XS 0xDD42u
-#define FISH_FLIGHT_LIST 0xDDADu
-#define FISH_SINK_LIST 0xDDD9u
-
-static uint8_t byte_at(unsigned address)
-{
-    return *overlay_bytes((uint16_t)address);
-}
-
+/* The summoner's pick is one random bit. */
 uint8_t stage5_minion_kind(uint8_t pick)
 {
-    return byte_at(MINION_KINDS + pick);
+    return stage5_data.e_minion_kinds[pick & 1u];
 }
 
-const uint8_t *stage5_splash_list(void)
-{
-    return overlay_bytes(SPLASH_LIST);
-}
+FrameList stage5_splash_list(void) { return stage5_data.e_splash_list; }
 
+/* By the frame less $8A, a byte. */
 uint8_t stage5_splash_dx(uint8_t row)
 {
-    return byte_at(SPLASH_DX + row);
+    return stage5_data.e_splash_dx[row];
 }
 
-const uint8_t *stage5_trail_list(void)
-{
-    return overlay_bytes(TRAIL_LIST);
-}
+FrameList stage5_trail_list(void) { return stage5_data.e_trail_list; }
 
+/* Two bytes a row, at twice the (frame less $8E) in a byte: the row is the offset over two. */
 uint8_t stage5_trail_offset(uint8_t row, unsigned k)
 {
-    return byte_at(TRAIL_OFFSETS + row + k);
+    return stage5_data.e_trail_offsets[row >> 1][k & 1u];
 }
 
-const uint8_t *stage5_drift_list(void)
-{
-    return overlay_bytes(DRIFT_LIST);
-}
+FrameList stage5_drift_list(void) { return stage5_data.e_drift_list; }
 
+/* By the platform's start argument, a byte. */
 uint8_t stage5_drift_end_frame(uint8_t start_arg)
 {
-    return byte_at(DRIFT_ENDS + start_arg);
+    return stage5_data.e_drift_end_frames[start_arg];
 }
 
+/* The fish's Y is picked by two random bits, its X by three. */
 uint8_t stage5_fish_y(uint8_t pick)
 {
-    return byte_at(FISH_YS + pick);
+    return stage5_data.e_fish_ys[pick & 3u];
 }
 
 uint8_t stage5_fish_x(uint8_t pick)
 {
-    return byte_at(FISH_XS + pick);
+    return stage5_data.e_fish_xs[pick & 7u];
 }
 
-const uint8_t *stage5_fish_flight_list(void)
-{
-    return overlay_bytes(FISH_FLIGHT_LIST);
-}
-
-const uint8_t *stage5_fish_sink_list(void)
-{
-    return overlay_bytes(FISH_SINK_LIST);
-}
+FrameList stage5_fish_flight_list(void) { return stage5_data.e_fish_flight_list; }
+FrameList stage5_fish_sink_list(void) { return stage5_data.e_fish_sink_list; }

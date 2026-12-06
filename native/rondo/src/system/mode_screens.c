@@ -8,6 +8,7 @@
 
 #include "audio/audio.h"
 #include "data/data.h"
+#include "system/dev_state.h"
 #include "system/mode.h"
 #include "system/mode_screens.h"
 #include "system/overlay.h"
@@ -25,12 +26,9 @@
 #define STAGE_RESTART 0x40
 #define STAGE_RETRY_FROM 0x43
 #define STAGE_RETRY_TO 0x42
-#define CONTINUES_CAP_HI 0x0A
-#define CONTINUES_MAX_LO 0x99
-#define CONTINUES_MAX_HI 0x09
+#define CONTINUES_MOST 999
 #define CONTINUE_TO_TITLE 1
 #define CHOICE_OTHER_CHARACTER 2
-#define SAVE_BONUS_SEEN 0x25            /* the slot's byte that is 1 once its game has seen the bonus stage */
 #define SCREEN_FIELD_95 5
 #define SCREEN_START 3
 #define SCREEN_FLAGS_8E 1
@@ -42,22 +40,6 @@
 /* The continue screen's frame (menu/continue_screen.c): one call a frame, g.mode_done set when it is done. */
 WaitRun continue_screen_frame(void);
 
-/* A decimal byte plus one, as the processor's decimal mode adds; `carry` is set when it passes 99. */
-static uint8_t bcd_increment(uint8_t value, bool *carry)
-{
-    unsigned low = (value & 0x0F) + 1;
-    unsigned high = value >> 4;
-
-    if (low > 9) {
-        low -= 10;
-        high++;
-    }
-    *carry = high > 9;
-    if (high > 9)
-        high -= 10;
-    return (uint8_t)(high << 4 | low);
-}
-
 /*
  * @routine 0045:34E ModeDead
  * WHAT IT DOES: Mode 7: the continue screen's frame. Then counts a continue used, in BCD up to 999, saves, and goes back into
@@ -67,23 +49,18 @@ static uint8_t bcd_increment(uint8_t value, bool *carry)
 WaitRun mode_dead(void)
 {
     static uint8_t at;
+    STATE_KEEP_LOCAL(at);
     WaitRun run;
 
     if (at == 0) {
-        bool carry;
-        uint8_t low;
-
         run = continue_screen_frame();
         if (run == WAIT_ON)
             return run;
         if (g.mode_done == 0)
             return WAIT_DONE;
-        low = bcd_increment((uint8_t)g.continues, &carry);
-        g.continues = (uint16_t)((g.continues & 0xFF00) | low);
-        if (carry)
-            g.continues = (uint16_t)(g.continues + 0x0100);
-        if ((g.continues >> 8) == CONTINUES_CAP_HI)
-            g.continues = (uint16_t)(CONTINUES_MAX_HI << 8 | CONTINUES_MAX_LO);
+        g.continues++;                                   /* the continues used, a number: one more, held at 999 (the original's third digit stopped at 9) */
+        if (g.continues > CONTINUES_MOST)
+            g.continues = CONTINUES_MOST;
         if (!(g.save_slot & 0x80))
             (void)save_score();
         if (g.continue_choice == CONTINUE_TO_TITLE) {
@@ -134,7 +111,9 @@ WaitRun mode_dead(void)
 WaitRun mode_game_over_wait(void)
 {
     static bool going;
+    STATE_KEEP_LOCAL(going);
     static bool restart;
+    STATE_KEEP_LOCAL(restart);
     WaitRun run;
 
     if (!going) {
@@ -166,6 +145,7 @@ WaitRun mode_game_over_wait(void)
 WaitRun mode_screen(void)
 {
     static uint8_t at;
+    STATE_KEEP_LOCAL(at);
     WaitRun run;
 
     if (at == 0) {
@@ -191,7 +171,7 @@ WaitRun mode_screen(void)
         } else if (g.stage == STAGE_BONUS) {
             if (!(g.save_slot & 0x80)) {
                 (void)save_read();
-                g.save_file.bytes[save_slot_offset(g.save_slot) + SAVE_BONUS_SEEN] = 1;
+                g.save_file.slots[g.save_slot % SAVE_SLOTS].bonus_seen = 1;
                 (void)save_write();
             }
             at = SCREEN_BONUS;
@@ -236,6 +216,7 @@ WaitRun mode_screen(void)
 WaitRun mode_ending(void)
 {
     static uint8_t at;
+    STATE_KEEP_LOCAL(at);
     WaitRun run;
 
     if (at == 0) {

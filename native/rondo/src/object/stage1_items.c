@@ -30,7 +30,7 @@ void stock_blend(void);
 #define HEALTH_MEAT 0x28u
 #define MEAT_SCORE_TIMER 3u             /* the score marker a meat becomes when the health is full: the 3rd entry of its table */
 #define EXTRA_LIFE_SCORE_TIMER 4u
-#define BCD_CAP 0x99u
+#define STOCK_MOST 99u
 
 /* The screen flash object: the frames it has left. */
 typedef OBJECT_OWN_VIEW { uint8_t count; } ScreenFlash;
@@ -91,6 +91,7 @@ static void potion(unsigned slot)
 
 /*
  * @routine 0259:6B0 StagePickupMeat (no routine in the record: written from the disc's bytes at $A6B0)
+ * @routine 09E9:6B0 HealAndClear
  * WHAT IT DOES: The meat taken: with the health full it is a score marker instead (sound $0B, kind $9F, the third points entry);
  * otherwise it gives $28 health, at most the full health, and goes.
  * WAITS: no.
@@ -128,8 +129,8 @@ static void extra_life(unsigned slot)
     o->state = 0;
     g.extra_life_taken = 1;
     sound_play(SOUND_EXTRA_LIFE);
-    stock = (g.stock & 0x0Fu) == 9 ? (unsigned)(g.stock & 0xF0u) + 0x10u : (unsigned)g.stock + 1u;
-    g.stock = (stock > 0x99u) ? BCD_CAP : (uint8_t)stock;
+    stock = (unsigned)g.stock + 1u;
+    g.stock = (stock > STOCK_MOST) ? STOCK_MOST : (uint8_t)stock;       /* the stock a number, held at 99 */
     stock_blend();
 }
 

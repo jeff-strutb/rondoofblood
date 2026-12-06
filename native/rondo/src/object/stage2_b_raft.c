@@ -30,13 +30,7 @@
 /* The raft's own state. */
 typedef OBJECT_OWN_VIEW {
     uint16_t swing_angle;               /* the swing's angle (a turn is $10000) */
-    union {
-        uint16_t kept_x;                /* its map X pixel, kept from its start: the swing's drift is corrected to it */
-        struct {
-            uint8_t kept_x_low;
-            uint8_t kept_x_screen;      /* the screen it lay on */
-        };
-    };
+    uint16_t kept_x;                    /* its map X pixel, kept from its start: the swing's drift is corrected to it (its low byte alone is read) */
     uint8_t unused;
     uint8_t touching;                   /* 1 while the player touches it */
     uint8_t bob;                        /* the step of the bob it sinks by (0 not bobbing, to BOB_END) */
@@ -45,8 +39,7 @@ typedef OBJECT_OWN_VIEW {
     uint8_t pieces;                     /* the pieces thrown so far */
 } Raft;
 OBJECT_OWN_FITS(Raft);
-#define RAFT_KEPT_X(o) (OBJECT_OWN(Raft, o)->kept_x_low)
-#define RAFT_KEPT_X_SCREEN(o) (OBJECT_OWN(Raft, o)->kept_x_screen)
+#define RAFT_KEPT_X(o) (OBJECT_OWN(Raft, o)->kept_x)
 #define RAFT_TOUCHING(o) (OBJECT_OWN(Raft, o)->touching)
 #define RAFT_TOUCHED_BEFORE(o) (OBJECT_OWN(Raft, o)->touched_before)
 #define RAFT_TOUCH_BEGAN(o) (OBJECT_OWN(Raft, o)->touch_began)
@@ -59,7 +52,7 @@ static inline void raft_set_swing_angle(Object *o, uint16_t angle) { OBJECT_OWN(
 static void start_piece(unsigned slot, unsigned to, uint8_t kind)
 {
     g.objects[to].kind = kind;
-    object_set_y_low(&g.objects[to], object_y_low(&g.objects[slot]));
+    g.objects[to].y = (uint32_t)object_px_y_in_screen(&g.objects[slot]) << 8;    /* whole: both callers emptied the slot, so the screen and the fraction are 0 */
     object_set_px_x(&g.objects[to], object_px_x(&g.objects[slot]));
 }
 
@@ -108,8 +101,8 @@ static void swing_and_drift(unsigned slot)
         return;
     raft_set_swing_angle(o, 0);
     o->x &= ~0xFFu;                     /* the fraction is dropped */
-    map_x = (uint8_t)(scroll_low(g.scroll_x[0]) + object_x_low(o));
-    o->vx = (int16_t)((uint16_t)(uint8_t)(0u - (uint8_t)(map_x - RAFT_KEPT_X(o))) << 8);
+    map_x = (uint8_t)(scroll_px_in_screen(g.scroll_x[0]) + object_px_x_in_screen(o));
+    o->vx = (int16_t)((uint16_t)(uint8_t)(0u - (uint8_t)(map_x - RAFT_KEPT_X(o))) << 8);  /* the low byte of the difference: only the kept pixel's low byte is read */
 }
 
 /*
@@ -155,7 +148,7 @@ static void sink_and_throw_on_touch(unsigned slot)
             RAFT_BOB(o) = 0;
             return;
         }
-        object_set_y_low(o, raft_bob_y(RAFT_BOB(o)));
+        object_set_px_y_in_screen(o, raft_bob_y(RAFT_BOB(o)));
         RAFT_BOB(o)++;
         return;
     }
@@ -187,13 +180,13 @@ void stage2_kind_2b(unsigned slot)
     if (object_load_if_new(slot)) {
         o->sprite_set = SPRITE_SET_RAFT;
         o->frame = FRAME_RAFT;
-        map_x = (unsigned)scroll_low(g.scroll_x[0]) + object_x_low(o);
-        RAFT_KEPT_X(o) = (uint8_t)map_x;
-        RAFT_KEPT_X_SCREEN(o) = (uint8_t)(g.x_hi_screen[0] + object_x_screen(o) + (map_x > 0xFFu));
+        map_x = (unsigned)scroll_px_in_screen(g.scroll_x[0]) + object_px_x_in_screen(o);
+        /* the map X as one word: the screens added over the pixel bytes added, the carry into the screen, wrapping in sixteen bits */
+        RAFT_KEPT_X(o) = (uint16_t)(((g.x_hi_screen[0] + object_x_screen(o)) << 8) + map_x);
         return;
     }
     if (o->anim_step != 0)
-        (void)object_step_frames(slot, raft_list());
+        (void)object_play_list(slot, raft_list());
     if (RAFT_PIECES(o) >= PIECES_TO_BREAK) {
         break_into_six(slot);
         return;

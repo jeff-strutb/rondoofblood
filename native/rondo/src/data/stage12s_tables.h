@@ -1,22 +1,23 @@
 /*
- * stage12s_tables.h: the tables of stage 12's secret route's objects' overlay (sector 13F9) its own kinds read, at the addresses the
- * original's code read them at. A frame list is a pointer for object_step_frames; a reader says which routine reads it.
+ * stage12s_tables.h: the tables of stage 12's secret route's objects' overlay (sector 13F9) its own kinds read, held in
+ * data/stage12s_data.h. A frame list is a FrameList for object_play_list; a reader says which routine reads it.
  */
 #ifndef RONDO_STAGE12S_TABLES_H
 #define RONDO_STAGE12S_TABLES_H
 
 #include <stdint.h>
 
+#include "data/frame_list.h"
 #include "data/video_tables.h"
 
 /* @routine 13FA:636 SpewAndSettle13FA: its step's X and Y speeds' high bytes by its direction (0 to 7). */
-uint8_t stage12s_spew_step_x(unsigned direction);
-uint8_t stage12s_spew_step_y(unsigned direction);
+int16_t stage12s_spew_step_x(unsigned direction);
+int16_t stage12s_spew_step_y(unsigned direction);
 /* @routine 13FC:14D LoadScatter13FC: its first step's X speed's high byte by slot $10's facing, its Y speed by a random pick, and
    its list. */
-uint8_t stage12s_scatter_step_x(unsigned facing_left);
+int16_t stage12s_scatter_step_x(unsigned facing_left);
 int16_t stage12s_scatter_vy(unsigned pick);
-const uint8_t *stage12s_scatter_list(void);
+FrameList stage12s_scatter_list(void);
 /* @routine 13FD:3F2: the raster stage by its phase's top bit. */
 uint8_t stage12s_glow_raster(unsigned top_bit);
 
@@ -36,7 +37,7 @@ typedef enum Stage12sBossList {
     S12B_LIST_RISE,                     /* $B8C2 */
     S12B_LISTS
 } Stage12sBossList;
-const uint8_t *stage12s_boss_list(Stage12sBossList list);
+FrameList stage12s_boss_list(Stage12sBossList list);
 /* its walk's, its leap's and its hop's X speeds by its direction */
 int16_t stage12s_boss_walk_vx(unsigned direction);
 int16_t stage12s_boss_leap_vx(unsigned facing_left);
@@ -60,9 +61,9 @@ typedef enum Stage12sTwinList {
     S12T_LIST_RISE_B,                   /* $C17E */
     S12T_LISTS
 } Stage12sTwinList;
-const uint8_t *stage12s_twin_list(Stage12sTwinList list);
+FrameList stage12s_twin_list(Stage12sTwinList list);
 /* its dying orbit's list by its start argument (0 to 3) */
-const uint8_t *stage12s_twin_dying_list(unsigned arg);
+FrameList stage12s_twin_dying_list(unsigned arg);
 /* the point about slot $10 it wanders to (0 to 8) */
 int16_t stage12s_twin_point_dx(unsigned n);
 int16_t stage12s_twin_point_dy(unsigned n);

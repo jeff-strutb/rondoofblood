@@ -63,7 +63,7 @@ void stage2_face_player_by_place(unsigned slot)
     bool left;
 
     if (object_px_x(o) < 0x100)
-        left = object_x_low(o) >= object_x_low(&g.objects[0]);
+        left = object_px_x_in_screen(o) >= object_px_x_in_screen(&g.objects[0]);
     else
         left = (object_px_x(o) & 0x8000u) == 0;
     o->facing_left = left ? 1 : 0;

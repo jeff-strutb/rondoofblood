@@ -57,7 +57,7 @@ OBJECT_OWN_FITS(Stage14CrawlerOwn);
 static FrameStep crawler_face_and_animate(unsigned slot, unsigned list)
 {
     g.objects[slot].facing_left = object_side_of_player(slot) & 1u;
-    return object_step_frames(slot, stage14_face_list(list));
+    return object_play_list(slot, stage14_face_list(list));
 }
 
 /*
@@ -72,7 +72,9 @@ static void crawler_animate_then_drift(unsigned slot)
 
     if (crawler_face_and_animate(slot, FACE_LIST_DRIFT) != FRAME_CHANGED)
         return;
-    object_set_vx_high(o, stage14_drift_speed(OBJECT_OWN(Stage14CrawlerOwn, o)->side));
+    /* The crawler's X speed is written only whole (here and in the leap, the latter with a low byte 0) from an emptied slot: its low
+       byte is 0, so the whole speed is the table's. */
+    o->vx = stage14_drift_speed(OBJECT_OWN(Stage14CrawlerOwn, o)->side);
     object_apply_velocity_x(slot);
 }
 
@@ -197,7 +199,7 @@ static void crawler_leap_across(unsigned slot)
     case 0:
         if (crawler_face_and_animate(slot, FACE_LIST_LEAP) != FRAME_LIST_ENDED)
             return;
-        o->vx = (int16_t)((uint16_t)stage14_leap_across_speed((uint8_t)((object_x_low(o) >> 7) ^ 1u)) << 8);
+        o->vx = stage14_leap_across_speed((uint8_t)((object_px_x_in_screen(o) >> 7) ^ 1u));
         o->vy = (int16_t)((uint16_t)LEAP_ACROSS_VY_HIGH << 8);
         o->anim_step = 0;
         o->anim_timer = 0;
@@ -303,13 +305,13 @@ void stage14_kind_36(unsigned slot)
     Object *o = &g.objects[slot];
 
     if (o->state != 0) {
-        (void)object_step_frames(slot, stage14_list(S14_LIST_LEAP));
+        (void)object_play_list(slot, stage14_list(S14_LIST_LEAP));
         o->vy = (int16_t)((uint16_t)o->vy + LEAP_FALL);
         object_apply_velocity(slot);
         return;
     }
     (void)object_load_record(slot);
-    object_set_vy_high(o, LEAP_STEP_UP_HIGH);
+    o->vy = (int16_t)(LEAP_STEP_UP_HIGH << 8);   /* started in a slot object_find_free emptied: the low byte is 0 */
     object_apply_velocity_y(slot);
     o->vx = stage14_leap_vx(object_distance_x(slot).distance >> 5);
     o->vy = (int16_t)((uint16_t)LEAP_RISE_HIGH << 8 | LEAP_RISE_LOW);
@@ -341,7 +343,7 @@ void stage14_kind_37(unsigned slot)
         o->state = 0;
         return;
     }
-    (void)object_step_frames(slot, stage14_toss_list(t->list));
+    (void)object_play_list(slot, stage14_toss_list(t->list));
     object_apply_gravity_unlimited(slot);
     object_apply_velocity(slot);
 }

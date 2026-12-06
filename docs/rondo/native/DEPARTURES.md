@@ -89,3 +89,21 @@ Places where the native port deliberately does not do what the record does. Ther
   with cd_pause (`music_pause`, audio.c:262) is not let go by the pause's end; a track played while the game is paused is held
   at once (`music_track`, audio.c:236-238), and lets go when the pause ends.
 - Status: applied.
+
+## The bonus stage's end: stale slots through the ending copy's tables (applied)
+
+- Kind: change by Jeff's choice. Jeff, 2026-12-05, on option 1 (clear the slots and channels when the bonus stage ends, before
+  the $5C/$5D loads): "Yes, option 1".
+- Routines: ModeStageDone 0045:229 (system/stage_modes.c stage_done), FrameInterrupt 0043:177 (src/rondo/system/interrupt.c:208-213:
+  MPR4 mapped to bank 4, then OverlayEntry1 $8003 and OverlayEntry0 $8000 called), Scene5CBegin 25D3:00B (src/rondo/menu/scene_5c.c:
+  ResetGameState first).
+- Record: nothing on the bonus stage's end clears the script slots or the list channels. Once scene $5D's read has put its copy of
+  the effect and list code (sector $25D7) in bank 4, the next frame's two calls run every slot and channel the stage left through
+  that copy's tables, before Scene5CBegin's ResetGameState wipes them. That copy's low tables hold 2 palette lists and its $89C3
+  holds no list words (zeros and picture bytes), so a leftover reads memory that is no table: the boss's script $82, for example,
+  a list at $0000. Which slots are live is decided by play (kind 1 lists that repeat for ever, kind 2 channels started on the
+  stage's last frame: an item, a boss cue, the player's animation sound).
+- Native: the twelve script slots and the list channels are cleared when the bonus stage ends, before the loads (`stage_done`,
+  native/rondo/src/system/stage_modes.c), as ResetGameState then did, one frame earlier. The stage's clear ($58/$5A) needs nothing:
+  stage $10's tally runs ResetGameState before those loads (stage_tally.c tally_board).
+- Status: applied.

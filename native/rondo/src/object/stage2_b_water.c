@@ -30,13 +30,9 @@ OBJECT_OWN_FITS(Water);
  * WHAT IT DOES: Copies the eight words at `source` to the first eight words of tile $180 plus `row`.
  * WAITS: no.
  */
-static void copy_eight_words(unsigned row, const uint8_t *source)
+static void copy_eight_words(unsigned row, const Stage2WaterRow *source)
 {
-    uint16_t words[ROW_WORDS];
-
-    for (unsigned i = 0; i < ROW_WORDS; i++)
-        words[i] = (uint16_t)(source[2 * i] | source[2 * i + 1] << 8);
-    tile_words_put(WATER_FIRST_TILE + row, 0, words, ROW_WORDS);
+    tile_words_put(WATER_FIRST_TILE + row, 0, source->words, ROW_WORDS);
 }
 
 /*
@@ -45,18 +41,19 @@ static void copy_eight_words(unsigned row, const uint8_t *source)
  * words of tile $18A plus `row`, each word keeping the high byte it had.
  * WAITS: no.
  */
-static void merge_eight_words(unsigned row, const uint8_t *source)
+static void merge_eight_words(unsigned row, const Stage2WaterRow *source)
 {
     uint16_t words[ROW_WORDS];
     unsigned tile = WATER_MERGE_FIRST_TILE + row;
 
     for (unsigned i = 0; i < ROW_WORDS; i++)
-        words[i] = (uint16_t)((tile_word(tile, i) & 0xFF00u) | source[2 * i]);
+        words[i] = (uint16_t)((tile_word(tile, i) & 0xFF00u) | (source->words[i] & 0x00FFu));
     tile_words_put(tile, 0, words, ROW_WORDS);
 }
 
 /*
  * @routine 051D:4F5 DrawWaterTiles051B
+ * @routine 051D:4E8 CopyScrollToTimer
  * WHAT IT DOES: Picks a wave place from the camera's movement and draws the water's tiles: eight and two of the
  * moving rows, then five merged rows.
  * WAITS: no.
@@ -67,11 +64,11 @@ static void draw_water_tiles(unsigned slot)
     uint8_t level = WATER_CAMERA_X(o);
     uint8_t wave;
 
-    if (step_low(g.step_x[SCROLL_ENTRY_WATER]) != step_high(g.step_x[SCROLL_ENTRY_WATER]))
-        level = (uint8_t)((next_random(g.random) & 0x03u) + level);
+    if (step_fraction(g.step_x[SCROLL_ENTRY_WATER]) != (uint8_t)step_whole(g.step_x[SCROLL_ENTRY_WATER]))   /* the original compares the step's two bytes */
+        level = (uint8_t)((next_random(&g.random) & 0x03u) + level);
     wave = (uint8_t)(((level >> 1) & 0x0Fu) ^ 0x0Fu);
     /* CopyScrollToTimer (051D:4E8): the object's timer takes the camera entry's X low byte for the next frame */
-    WATER_CAMERA_X(o) = scroll_low(g.scroll_x[SCROLL_ENTRY_CAMERA]);
+    WATER_CAMERA_X(o) = scroll_px_in_screen(g.scroll_x[SCROLL_ENTRY_CAMERA]);
     for (unsigned row = 0; row < PLAIN_ROWS; row++) {
         copy_eight_words(row, water_wave_row(wave, row));
     }
@@ -93,7 +90,7 @@ void stage2_kind_34(unsigned slot)
     script_slot_start(SCRIPT_SLOT_COLOURS, SCRIPT_KIND_PALETTE, script);
     script_slot_start(SCRIPT_SLOT_COLOURS + 1, SCRIPT_KIND_PALETTE, (uint8_t)(script + 1));
     if (object_load_if_new(slot)) {
-        WATER_CAMERA_X(&g.objects[slot]) = scroll_low(g.scroll_x[SCROLL_ENTRY_CAMERA]);
+        WATER_CAMERA_X(&g.objects[slot]) = scroll_px_in_screen(g.scroll_x[SCROLL_ENTRY_CAMERA]);
         return;
     }
     draw_water_tiles(slot);

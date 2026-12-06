@@ -30,6 +30,7 @@
 #include "object/stage2.h"
 #include "object/stage2s.h"
 #include "object/stage4s.h"
+#include "system/dev_state.h"
 
 #define KINDS 256u
 
@@ -46,6 +47,7 @@ static void unconverted(unsigned slot)
 
 /*
  * @routine 0889:313 DispatchByKind0889 (the table is at $AA35; kind 0 does nothing)
+ * @routine 088A:01D TilePieceObject088A
  * WHAT IT DOES: Sends an object to the code its kind names (the overlay's table holds one address per kind, kind 1 first).
  * WAITS: no.
  */
@@ -110,3 +112,4 @@ static void dispatch(unsigned slot)
 }
 
 const ObjectStage stage4s_objects = { OVERLAY_SECTOR_0889, dispatch };
+STATE_TARGET(stage4s_objects);

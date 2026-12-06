@@ -56,7 +56,7 @@ bool player_try_item_crash(void)
             script = player_table8(PT_ITEM_CRASH_SCRIPTS, item);
             if (script != 0)
                 script_slot_start(ITEM_SCRIPT_SLOT, SCRIPT_KIND, script);
-            HEARTS = player_bcd_subtract(HEARTS, cost);
+            HEARTS = player_hearts_subtract(HEARTS, cost);
             return true;
         }
     }
@@ -92,7 +92,7 @@ static void use_item_pay(void)
     uint8_t item = ITEM_IN_HAND;
 
     g.attack_kind = player_table8(PT_ITEM_ATTACKS, item);
-    HEARTS = player_bcd_subtract(HEARTS, player_table8(PT_ITEM_USE_COSTS, item));
+    HEARTS = player_hearts_subtract(HEARTS, player_table8(PT_ITEM_USE_COSTS, item));
 }
 
 /*

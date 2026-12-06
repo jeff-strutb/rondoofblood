@@ -84,7 +84,12 @@ void voice_play(uint8_t sound);
 void adpcm_stop(void);
 /* ad_stat's playing: whether the game's own count says the ADPCM unit is still playing. */
 bool adpcm_playing(void);
-/* ad_read: `bytes` of ADPCM memory from `address` into `out`, as the game loaded them; returns how many. */
-uint32_t adpcm_memory_read(uint32_t address, void *out, uint32_t bytes);
+
+/* Save states (a development aid, system/dev_state.c): the sound's part asked for as the key is pressed, ready once the audio
+   thread has given its own, then written to `out`; and a loaded state's part taken, false if it is not this build's. */
+void audio_state_ask(void);
+bool audio_state_ready(void);
+uint32_t audio_state_save(uint8_t *out, uint32_t max);
+bool audio_state_load(const uint8_t *in, uint32_t bytes);
 
 #endif

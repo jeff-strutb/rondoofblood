@@ -18,6 +18,7 @@
 #include "menu/overlay_tables.h"
 #include "menu/menu_internal.h"
 #include "system/channels.h"
+#include "system/dev_state.h"
 #include "system/reset.h"
 #include "system/state.h"
 
@@ -40,12 +41,6 @@ enum {
     COMMAND_PLACE_NEXT = 13,
     COMMAND_PLACE_TIMED = 14,
     COMMAND_LOAD_BANKS = 15,
-    OPERAND = 3,                        /* the first operand's place in a command */
-    PLACE_X_LO = 4,                     /* an object's place follows its number: X low and high, Y low and high */
-    PLACE_X_HI = 5,
-    PLACE_Y_LO = 6,
-    PLACE_Y_HI = 7,
-    AFTER_PLACE = 8,
     TITLE_OBJECT_A = 0x2E,
     TITLE_OBJECT_B = 0x2F,
     TITLE_Y_A = 0xC8,
@@ -56,14 +51,14 @@ enum {
     SCRIPT_KIND_2 = 2,
     SCRIPT_KIND_3 = 3,
     LIST_CHANNEL_KIND_2 = 2,
-    COUNTER_START = 0xFF,
-    TIMER_LOW = 2,                      /* g.wait_timer[2] and [3]: the scene's frame counter, two bytes */
-    TIMER_HIGH = 3
 };
 
-static const uint8_t *script;           /* the script's next command */
+static uint16_t script_at;              /* the script's next command: its place in the script (ending_data.h) */
+STATE_KEEP(script_at);
 static bool clearing;                   /* the start-list-and-clear command's wait is running */
+STATE_KEEP(clearing);
 static bool frame_running;              /* this frame's counting is done: a command's wait is running */
+STATE_KEEP(frame_running);
 
 /*
  * @routine 010D:00B EndingBegin
@@ -75,9 +70,8 @@ static WaitRun begin(void)
 {
     if (game_reset() == WAIT_ON)
         return WAIT_ON;
-    script = ending_script();
-    g.wait_timer[TIMER_LOW] = COUNTER_START;
-    g.wait_timer[TIMER_HIGH] = COUNTER_START;
+    script_at = 0;
+    g.scene_counter = 0xFFFFu;
     g.game_sub_mode++;
     return WAIT_DONE;
 }
@@ -88,8 +82,7 @@ static WaitRun begin(void)
  */
 static void frame_tick(void)
 {
-    if (++g.wait_timer[TIMER_LOW] == 0)
-        g.wait_timer[TIMER_HIGH]++;
+    g.scene_counter++;
 }
 
 /*
@@ -107,13 +100,13 @@ static void clear_objects(void)
  * WHAT IT DOES: Empties the object the command names and gives it the place the command holds (the overlay's copy of
  * ScriptPlaceObject). Returns the object.
  */
-static unsigned place_object(void)
+static unsigned place_object(const CutsceneStep *c)
 {
-    unsigned object = script[OPERAND];
+    unsigned object = c->place.object;
 
     object_clear(object);
-    object_set_px_x(&g.objects[object], (uint16_t)(script[PLACE_X_LO] | script[PLACE_X_HI] << 8));   /* a cleared object: the fractions are zero */
-    object_set_px_y(&g.objects[object], (uint16_t)(script[PLACE_Y_LO] | script[PLACE_Y_HI] << 8));
+    object_set_px_x(&g.objects[object], c->place.x);   /* a cleared object: the fractions are zero */
+    object_set_px_y(&g.objects[object], c->place.y);
     return object;
 }
 
@@ -124,15 +117,14 @@ static unsigned place_object(void)
  * $2E) or $D8 (the second, object $2F). The ending's script has neither command, and kind 1 has no code in this overlay (its
  * table entry is zero), so nothing ever runs these.
  */
-static void place_title_object(unsigned object, uint8_t y)
+static void place_title_object(const CutsceneStep *c, unsigned object, uint8_t y)
 {
     object_clear(object);
     g.objects[object].kind++;
-    g.objects[object].start_arg = script[OPERAND];
-    GLYPH_STRING(&g.objects[object]) = script[OPERAND + 1];
-    GLYPH_WAIT_LOW(&g.objects[object]) = script[OPERAND + 2];
-    GLYPH_WAIT_HIGH(&g.objects[object]) = script[OPERAND + 3];
-    object_set_y_low(&g.objects[object], y);
+    g.objects[object].start_arg = c->title.start_arg;
+    GLYPH_STRING(&g.objects[object]) = c->title.string;
+    GLYPH_WAIT(&g.objects[object]) = c->title.wait;
+    g.objects[object].y = (uint32_t)y << 8;     /* object_clear above: screen and fraction 0 */
 }
 
 /*
@@ -167,18 +159,18 @@ static void place_title_object(unsigned object, uint8_t y)
  * WAITS: yes, in command 0 (the screen's blanking waits a frame).
  * The blanking is the game's (screen_clear); the original's block move that zeroes the scroll block after the objects are
  * emptied is the same block the blanking has just zeroed, and nothing between wrote it, so it is not done twice.
- * Command 15 is the shared menu_load_banks_from_adpcm (cutscene.c): the native game keeps the ADPCM memory it loaded (audio.c),
- * so the banks are filled as the record fills them.
+ * Command 15 filled RAM banks from the loaded sound for the VRAM lists; those lists are generated with its bytes, so it does nothing.
  */
-static WaitRun run_command(unsigned command, bool *advance)
+static WaitRun run_command(const CutsceneStep *c, bool *advance)
 {
+    unsigned command = c->command;
     unsigned object;
 
     *advance = true;
     switch (command) {
     case COMMAND_START_LIST_AND_CLEAR:
         if (!clearing) {
-            list_channel_start(0, LIST_CHANNEL_KIND_2, script[OPERAND]);
+            list_channel_start(0, LIST_CHANNEL_KIND_2, c->operand);
             clearing = true;
         }
         if (screen_clear() == WAIT_ON)
@@ -187,60 +179,60 @@ static WaitRun run_command(unsigned command, bool *advance)
         clear_objects();
         break;
     case COMMAND_START_LIST:
-        list_channel_start(0, LIST_CHANNEL_KIND_2, script[OPERAND]);
+        list_channel_start(0, LIST_CHANNEL_KIND_2, c->operand);
         break;
     case COMMAND_START_SCRIPT_1:
-        script_slot_start(0, SCRIPT_KIND_1, script[OPERAND]);
+        script_slot_start(0, SCRIPT_KIND_1, c->operand);
         break;
     case COMMAND_START_SCRIPT_2:
-        script_slot_start(0, SCRIPT_KIND_2, script[OPERAND]);
+        script_slot_start(0, SCRIPT_KIND_2, c->operand);
         break;
     case COMMAND_START_SCRIPT_3:
-        script_slot_start(0, SCRIPT_KIND_3, script[OPERAND]);
+        script_slot_start(0, SCRIPT_KIND_3, c->operand);
         break;
     case COMMAND_END:
         g.mode_done--;
         *advance = false;
         break;
     case COMMAND_PLACE_KIND:
-        object = place_object();
-        g.objects[object].kind = script[AFTER_PLACE];
+        object = place_object(c);
+        g.objects[object].kind = c->place.after[0];
         break;
     case COMMAND_PLACE_FRAME:
-        object = place_object();
-        g.objects[object].frame = script[AFTER_PLACE];
-        g.objects[object].sprite_set = script[AFTER_PLACE + 1];
+        object = place_object(c);
+        g.objects[object].frame = c->place.after[0];
+        g.objects[object].sprite_set = c->place.after[1];
         break;
     case COMMAND_PLACE_NEXT:
-        object = place_object();
-        g.objects[object].start_arg = script[AFTER_PLACE];
-        g.objects[object].sprite_set = script[AFTER_PLACE + 1];
+        object = place_object(c);
+        g.objects[object].start_arg = c->place.after[0];
+        g.objects[object].sprite_set = c->place.after[1];
         g.objects[object].kind = KIND_WAIT_FOR_LIST;
         break;
     case COMMAND_PLACE_TIMED:
-        object = place_object();
-        g.objects[object].frame = script[AFTER_PLACE];
-        g.objects[object].sprite_set = script[AFTER_PLACE + 1];
-        g.objects[object].start_arg = script[AFTER_PLACE + 2];
-        SCENE_TIMER(&g.objects[object]) = script[AFTER_PLACE + 3];
+        object = place_object(c);
+        g.objects[object].frame = c->place.after[0];
+        g.objects[object].sprite_set = c->place.after[1];
+        g.objects[object].start_arg = c->place.after[2];
+        SCENE_TIMER(&g.objects[object]) = c->place.after[3];
         g.objects[object].kind = KIND_FLY_OFF;
         break;
     case COMMAND_SKIP:
         break;
     case COMMAND_CD_PLAY:
-        music_track(script[OPERAND], false);
+        music_track(c->operand, false);
         break;
     case COMMAND_PLACE_TITLE_A:
-        place_title_object(TITLE_OBJECT_A, TITLE_Y_A);
+        place_title_object(c, TITLE_OBJECT_A, TITLE_Y_A);
         break;
     case COMMAND_PLACE_TITLE_B:
-        place_title_object(TITLE_OBJECT_B, TITLE_Y_B);
+        place_title_object(c, TITLE_OBJECT_B, TITLE_Y_B);
         break;
     case COMMAND_SUB_MODE_TWO:
         g.game_sub_mode = 2;
         break;
-    case COMMAND_LOAD_BANKS:
-        menu_load_banks_from_adpcm();
+    case COMMAND_LOAD_BANKS:            /* command 15 read the loaded sound into RAM banks $10 up, for its VRAM lists to read:
+                                           those lists are generated with those bytes (tools/tablegen), so nothing is left to do */
         break;
     default:
         menu_unconverted("a command of the ending's script past the sixteen its table has");
@@ -260,16 +252,16 @@ static WaitRun run_command(unsigned command, bool *advance)
 static WaitRun script_step(void)
 {
     for (;;) {
-        unsigned command = script[0];
+        const CutsceneStep *c = ending_script() + script_at;
         bool advance;
 
-        if (script[1] != g.wait_timer[TIMER_LOW] || script[2] != g.wait_timer[TIMER_HIGH])
+        if (c->time != g.scene_counter)
             return WAIT_DONE;
-        if (run_command(command, &advance) == WAIT_ON)
+        if (run_command(c, &advance) == WAIT_ON)
             return WAIT_ON;
         if (!advance)
             return WAIT_DONE;
-        script += ending_command_length(command);
+        script_at++;
     }
 }
 
@@ -326,14 +318,21 @@ WaitRun ending_step(void)
     }
 }
 
-/* The tables the palette effects and the list channels read in the ending's bank: kinds 1 and 2 of the effects and the lists
-   of video-memory lists, which the ending's scripts use; the others it does not start. */
+/* The tables the palette effects and the list channels read in the ending's bank: kinds 1 and 2 of the effects and the
+   video-memory lists, which the ending's scripts and objects use; the others it does not start (the one list of copies it
+   starts, ending_objects.c start_list_3, has no generated table: gen_ending.c says why). */
 static const OverlayTables ending_tables = {
-    ending_effect_list, ending_effect_fade_list, 0, 0, ending_effect_blocks, 0, 0, ending_channel_list, 0, 0, ending_vram_list
+    ending_effect_list, ending_effect_fade_list, 0, 0, 0, 0, 0, ending_vram_list
 };
 
 /*
  * @routine 0111:003 EndingEffectEntry (the palette effects' step of the ending's bank)
+ * @routine 0111:548 EffectVceSave0111
+ * @routine 0111:552 EffectVceRestore0111
+ * @routine 0111:2AE EndingEffectStep
+ * @routine 0111:2DA EndingEffectDispatch
+ * @routine 0111:2F8 EndingEffectList
+ * @routine 0111:371 EndingEffectFade
  * WHAT IT DOES: The palette effects' step with the ending's tables (the code is the title's, effects.c).
  */
 static WaitRun ending_effects_frame(void)
@@ -367,6 +366,7 @@ static const Overlay ending = {
     { ending_step, 0, 0, 0, 0 },
     { ending_effects_frame, ending_list_channels_frame, 0 }
 };
+STATE_TARGET(ending);
 
 const Overlay *ending_overlay(uint8_t scene)
 {

@@ -1,176 +1,155 @@
 /*
- * stage2_c_tables.c: the tables of stage 2's objects of slice C (stage2_c_tables.h), at the addresses the original's code
- * read them at, in the two banks of the stage's object overlay.
+ * stage2_c_tables.c: the readers of stage 2's slice C tables (stage2_c_tables.h), over the tables as the game holds them
+ * (stage2_data.h, written by tools/tablegen). Each indexes as the original's code did: an index in a byte where it took one, so a
+ * reader gives what the original read for every index the game can pass.
  */
-#include "data/data_internal.h"
-#include "data/object_tables.h"
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "data/stage2_c_tables.h"
+#include "data/stage2_data.h"
 
-/* The overlay's byte at a run address from $A000 to $DFFF: the banks the stage's scenes loaded (object_tables.c). */
-static const uint8_t *at(uint16_t address)
+/* The piece's place is its start argument times sixteen in a byte, so a multiple of sixteen: a record of sixteen bytes. */
+Stage2PieceRecord stage2_piece_record(uint8_t place)
 {
-    return overlay_bytes(address);
+    return stage2_data.c_piece_records[place >> 4];
 }
 
-static uint8_t byte_at(uint16_t address)
+/* The speed pair at the byte `speeds`, which is twice (hits less one) plus the place, in a byte: both even, so always even. */
+Stage2PieceSpeed stage2_piece_speed(uint8_t speeds)
 {
-    return *at(address);
-}
-
-static uint16_t word_at(uint16_t address)
-{
-    return (uint16_t)(byte_at(address) | byte_at((uint16_t)(address + 1u)) << 8);
-}
-
-#define PIECE_RECORDS 0xB07Fu
-#define PIECE_TAKES 0xB0DEu
-#define PIECE_SLOT_FRAMES 0xC85Eu
-#define PIECE_SLOT_X_SPEEDS 0xC864u
-#define PIECE_SLOT_Y_SPEEDS 0xC870u
-#define BUBBLE_ROWS 0xC97Cu
-#define BUBBLE_MOTION 0xCAE4u
-#define BUBBLE_SWING 0xCB04u
-#define BUBBLE_LIST 0xCAD9u
-#define CHAIN_PIECES 0xCE67u
-#define CHAIN_FRAMES 0xCE6Fu
-#define HEAD_LISTS 0xCEBBu
-#define SEGMENT_WAITS 0xD2A6u
-#define SEGMENT_KINDS 0xD2AEu
-#define SEGMENT_SOUNDS 0xD2D6u
-#define REMAINS_PLACES 0xD2B6u
-#define WOBBLING_LIST 0xCE9Fu
-#define WOBBLING_DRIFT 0xD386u
-#define FLIER_LISTS_FIRST 0xD4C4u
-#define FLIER_LISTS_SECOND 0xD4C9u
-#define FLIER_LISTS_THIRD 0xD4D0u
-#define BUBBLE_PICTURE_LIST 0xD4DBu
-#define DRIP_OFFSETS 0xD72Cu
-#define SPAWN_ROWS 0xC97Au
-#define SPAWN_PLACES 0xCA99u
-#define SINK_LIST 0xC8D0u
-#define WAIT_LIST 0xD443u
-
-uint8_t stage2_piece_record_byte(int offset, uint8_t place)
-{
-    return byte_at((uint16_t)(PIECE_RECORDS + offset + place));
+    return stage2_data.c_piece_speeds[speeds >> 1];
 }
 
 bool stage2_piece_takes_hit(uint8_t row)
 {
-    return byte_at((uint16_t)(PIECE_TAKES + row)) != 0;
+    return stage2_data.c_piece_takes_hit[row] != 0;
 }
 
 uint8_t stage2_piece_slot_frame(uint8_t index)
 {
-    return byte_at((uint16_t)(PIECE_SLOT_FRAMES + index));
+    return stage2_data.c_piece_slot_frames[index];
 }
 
 uint16_t stage2_piece_slot_speed_x(uint8_t index)
 {
-    return word_at((uint16_t)(PIECE_SLOT_X_SPEEDS + 2u * index));
+    return stage2_data.c_piece_slot_speeds_x[index];
 }
 
 uint16_t stage2_piece_slot_speed_y(uint8_t index)
 {
-    return word_at((uint16_t)(PIECE_SLOT_Y_SPEEDS + 2u * index));
+    return stage2_data.c_piece_slot_speeds_y[index];
 }
 
 uint8_t stage2_bubble_first_row(uint8_t start_arg)
 {
-    return byte_at((uint16_t)(BUBBLE_ROWS + start_arg));
+    return stage2_data.c_bubble_first_rows[start_arg];
 }
 
-uint8_t stage2_bubble_motion(uint8_t row, unsigned k)
+Stage2BubbleMotion stage2_bubble_motion(uint8_t row)
 {
-    return byte_at((uint16_t)(BUBBLE_MOTION + row + k));
+    return stage2_data.c_bubble_motions[row];
 }
 
-uint8_t stage2_bubble_swing(uint8_t row, unsigned k)
+/* The word at the place doubled in a byte, so at an even byte. */
+uint16_t stage2_bubble_swing(uint8_t row)
 {
-    return byte_at((uint16_t)(BUBBLE_SWING + row + k));
+    return stage2_data.c_bubble_swings[row >> 1];
 }
 
-const uint8_t *stage2_bubble_list(void)
+FrameList stage2_bubble_list(void)
 {
-    return at(BUBBLE_LIST);
+    return stage2_data.c_bubble_list;
 }
 
 uint8_t stage2_chain_piece(uint8_t index)
 {
-    return byte_at((uint16_t)(CHAIN_PIECES + index));
+    return stage2_data.c_chain_pieces[index];
 }
 
 uint8_t stage2_chain_frame(uint8_t index)
 {
-    return byte_at((uint16_t)(CHAIN_FRAMES + index));
+    return stage2_data.c_chain_frames[index];
 }
 
-const uint8_t *stage2_head_list(uint8_t row)
+/* The head's list number is 0, then 1 and 2 as the head moves on (object/stage2_c_chain.c head_attacks, once each): `row` is it
+   doubled in a byte. */
+FrameList stage2_head_list(uint8_t row)
 {
-    return at(word_at((uint16_t)(HEAD_LISTS + row)));
+    unsigned number = (unsigned)(row >> 1);
+
+    if (number >= STAGE2_C_HEAD_LISTS) {
+        fprintf(stderr, "rondo: stage 2's head has no list %u\n", number);
+        exit(1);
+    }
+    return stage2_data.c_head_lists[number];
 }
 
 uint8_t stage2_segment_wait(uint8_t index)
 {
-    return byte_at((uint16_t)(SEGMENT_WAITS + index));
+    return stage2_data.c_segment_waits[index];
 }
 
 uint8_t stage2_segment_kind(uint8_t index)
 {
-    return byte_at((uint16_t)(SEGMENT_KINDS + index));
+    return stage2_data.c_segment_kinds[index];
 }
 
 uint8_t stage2_segment_sound(uint8_t index)
 {
-    return byte_at((uint16_t)(SEGMENT_SOUNDS + index));
+    return stage2_data.c_segment_sounds[index];
 }
 
-uint8_t stage2_remains_place(uint8_t row, unsigned k)
+/* Four bytes a place at the count times four in a byte: the X word, then the Y word. */
+Stage2Point stage2_remains_place(uint8_t row)
 {
-    return byte_at((uint16_t)(REMAINS_PLACES + row + k));
+    return stage2_data.c_remains_places[row >> 2];
 }
 
-const uint8_t *stage2_wobbling_list(void)
+FrameList stage2_wobbling_list(void)
 {
-    return at(WOBBLING_LIST);
+    return stage2_data.c_wobbling_list;
 }
 
-uint8_t stage2_wobbling_drift(uint8_t row, unsigned k)
+/* The word at the slot's low two bits doubled, so at 0, 2, 4 or 6. */
+uint16_t stage2_wobbling_drift(uint8_t row)
 {
-    return byte_at((uint16_t)(WOBBLING_DRIFT + row + k));
+    return stage2_data.c_wobbling_drifts[(row >> 1) & 3u];
 }
 
-const uint8_t *stage2_flier_list(unsigned which)
+/* The original took the third list for any number past 1. */
+FrameList stage2_flier_list(unsigned which)
 {
-    return at(which == 0 ? FLIER_LISTS_FIRST : which == 1 ? FLIER_LISTS_SECOND : FLIER_LISTS_THIRD);
+    return stage2_data.c_flier_lists[which > 2u ? 2u : which];
 }
 
-const uint8_t *stage2_bubble_picture_list(void)
+FrameList stage2_bubble_picture_list(void)
 {
-    return at(BUBBLE_PICTURE_LIST);
+    return stage2_data.c_bubble_picture_list;
 }
 
-uint8_t stage2_drip_offset(uint8_t row, unsigned k)
+/* The word at a random number's low three bits doubled. */
+uint16_t stage2_drip_offset(uint8_t row)
 {
-    return byte_at((uint16_t)(DRIP_OFFSETS + row + k));
+    return stage2_data.c_drip_offsets[(row >> 1) & 7u];
 }
 
 uint8_t stage2_spawn_row(uint8_t start_arg)
 {
-    return byte_at((uint16_t)(SPAWN_ROWS + start_arg));
+    return stage2_data.c_spawn_rows[start_arg];
 }
 
-uint8_t stage2_spawn_place(uint8_t index, unsigned k)
+Stage2Point stage2_spawn_point(uint8_t index)
 {
-    return byte_at((uint16_t)(SPAWN_PLACES + index + k));
+    return stage2_data.c_spawn_points[index];
 }
 
-const uint8_t *stage2_sink_list(void)
+FrameList stage2_sink_list(void)
 {
-    return at(SINK_LIST);
+    return stage2_data.c_sink_list;
 }
 
-const uint8_t *stage2_wait_list(void)
+FrameList stage2_wait_list(void)
 {
-    return at(WAIT_LIST);
+    return stage2_data.c_wait_list;
 }

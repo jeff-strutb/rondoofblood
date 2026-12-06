@@ -17,6 +17,7 @@
 #include "player/maria_internal.h"
 #include "player/maria_twins.h"
 #include "player/player_camera_internal.h"
+#include "player/player_place.h"
 
 enum {
     ANIM_LANDED = 0x10, ANIM_SECOND_JUMP = 0x0C, ANIM_SECOND_JUMP_UP = 0x14, ANIM_HOVER = 0x11,
@@ -26,12 +27,12 @@ enum {
     SOUND_LANDED = 2,
     HARD_LANDING_SPEED = 6,             /* Y speed (high byte) from which a landing is hard */
     LANDING_SPEED_TOP = 7,              /* the fastest the fall goes: the landing on a mark makes a noise at it */
-    SECOND_JUMP_VY_HI = 0xFD,
+    SECOND_JUMP_VY = -0x300,          /* 8.8 */
     LIGHT_PULL = 0x30, FALL_PULL = 0x48, FALL_TOP_SPEED = 7,
     MARK_FROM_ROW = 0x10,               /* ground under the feet counts once she is this far down the screen */
     MARK_BITS = 0x24, MARK_ALWAYS = 0x20,
     FEET_ROW_LIMIT = 3,                 /* a mark whose read met the tile this far down is landed on; above it she keeps falling */
-    FEET_FALL_VY_HI = 3,
+    FEET_FALL_VY = 0x300,               /* 8.8 */
     LEDGE_BIT = 0x04,
     LEDGE_ACROSS = 8, LEDGE_BACK = 0xF8, LEDGE_NEAR_BELOW = 0x0E, LEDGE_FAR_BELOW = 0x1E, LEDGE_FLOOR_BELOW = 0x16,
     HOLD_STOPPED = 0xFF,                /* the animation timer's value for an animation that has stopped */
@@ -89,7 +90,7 @@ bool maria_feet_on_marked_floor(uint8_t *row)
     TerrainPoint under;
     uint8_t marks;
 
-    if (object_y_low(o) < MARK_FROM_ROW)
+    if (object_px_y_in_screen(o) < MARK_FROM_ROW)
         return false;
     under = maria_read_under_feet();
     *row = under.down;
@@ -100,7 +101,7 @@ bool maria_feet_on_marked_floor(uint8_t *row)
         return false;
     if (under.down >= FEET_ROW_LIMIT)
         return true;
-    o->vy = FEET_FALL_VY_HI * 0x100;
+    o->vy = FEET_FALL_VY;
     return false;
 }
 
@@ -188,15 +189,14 @@ void maria_jump_land(uint8_t column)
 
 /*
  * @routine 01DE:37E MariaLedgeHoldAt
- * WHAT IT DOES: Puts her Y's low byte at the ledge's (`y_low`), her animation stopped and step 0; returns her facing, which the callers pose
- * her by.
+ * WHAT IT DOES: Holds her at the ledge: her animation stopped and step 0 (her Y was moved to the ledge's by the caller, a move of her
+ * place on the screen by whole pixels); returns her facing, which the callers pose her by.
  * WAITS: no.
  */
-uint8_t maria_ledge_hold_at(uint8_t y_low)
+uint8_t maria_ledge_hold_at(void)
 {
     Object *o = maria();
 
-    object_set_y_low(o, y_low);
     ANIMATION_TIMER(o) = HOLD_STOPPED;
     SUBSTATE(o) = 0;
     return o->facing_left;
@@ -226,7 +226,7 @@ uint8_t maria_ledge_floor_below(void)
 {
     Object *o = maria();
 
-    return (uint8_t)(maria_read_below(object_x_low(o), LEDGE_FLOOR_BELOW).answer & LEDGE_BIT);
+    return (uint8_t)(maria_read_below(object_px_x_in_screen(o), LEDGE_FLOOR_BELOW).answer & LEDGE_BIT);
 }
 
 /* The hold on a ledge by tables of nudges: X and Y moved by the entries of the pixel across column 0's tile, her pose by her
@@ -235,15 +235,15 @@ static void ledge_hold(MariaTable nudge_x, MariaTable nudge_y, uint8_t pose_base
 {
     Object *o = maria();
     uint8_t column = g.column_x[0];
-    uint8_t y = (uint8_t)(maria_table8(nudge_y, column) + object_y_low(o));
     uint8_t pose;
 
-    object_set_x_low(o, (uint8_t)(maria_table8(nudge_x, column) + object_x_low(o)));
-    pose = maria_ledge_hold_at(y);
+    player_place_x_add(o, maria_table8(nudge_x, column));
+    player_place_y_add(o, maria_table8(nudge_y, column));     /* the original set the Y low byte to its sum with the table's byte */
+    pose = maria_ledge_hold_at();
     maria_ledge_pose((uint8_t)(pose + pose_base));
     if (maria_ledge_floor_below() != 0)
         return;
-    object_set_y_low(o, (uint8_t)(object_y_low(o) - maria_table8(nudge_y, column)));
+    player_place_y_add(o, -(int)(maria_table8(nudge_y, column)));
 }
 
 /* The ledge ahead: nudged by the pixel column 0 read across its tile, held, posed, and set back when nothing is below. */
@@ -255,7 +255,7 @@ static void ledge_ahead(void)
 /* A read of the ledge's edge behind her (8 pixels back), `below` rows down: its bit 2. */
 static bool edge_behind(uint8_t below)
 {
-    return (maria_read_below((uint8_t)(object_x_low(maria()) + LEDGE_BACK), below).answer & LEDGE_BIT) != 0;
+    return (maria_read_below((uint8_t)(object_px_x_in_screen(maria()) + LEDGE_BACK), below).answer & LEDGE_BIT) != 0;
 }
 
 /*
@@ -288,7 +288,7 @@ static void land_on_mark(void)
     maria_stop_moving();
     o->x &= ~0xFFu;
     o->y &= ~0xFFu;
-    if (maria_read_below((uint8_t)(object_x_low(o) + LEDGE_ACROSS), LEDGE_NEAR_BELOW).answer & LEDGE_BIT) {
+    if (maria_read_below((uint8_t)(object_px_x_in_screen(o) + LEDGE_ACROSS), LEDGE_NEAR_BELOW).answer & LEDGE_BIT) {
         ledge_ahead();
         return;
     }
@@ -305,7 +305,7 @@ void maria_land_on_marked_feet(uint8_t row)
 {
     Object *o = maria();
 
-    object_set_y_low(o, (uint8_t)(object_y_low(o) + 8 - row));
+    player_place_y_add(o, (int)(8 - row));
     land_on_mark();
 }
 
@@ -318,7 +318,7 @@ void maria_land_on_marked(void)
 {
     Object *o = maria();
 
-    object_set_y_low(o, (uint8_t)(object_y_low(o) - g.column_row[0]));
+    player_place_y_add(o, -(int)g.column_row[0]);
     land_on_mark();
 }
 
@@ -361,7 +361,7 @@ void maria_second_jump(void)
     o->state = MARIA_STATE_JUMP;
     SUBSTATE(o) = STEP_SECOND_JUMP;
     maria_stop_moving();
-    o->vy = (int16_t)(SECOND_JUMP_VY_HI * 0x100);
+    o->vy = SECOND_JUMP_VY;
     maria_animation_set(ANIM_SECOND_JUMP);
     if (g.pad_held & PAD_RIGHT_BIT) {
         facing = 0;

@@ -1,0 +1,136 @@
+/*
+ * stage9_data.h: zStage 9's objects' tables as the game holds them: the schema of gen/stage9_data.c, which tools/tablegen writes
+ * from the disc. data/stage9_tables.c reads them for the rest of the game (stage9_tables.h says what each is). An array's length
+ * is every index its reader can give: the reader's own index in a byte, as the original indexed it, or the values the game's own
+ * code and tables can pass where an index has no bound of its own (tools/tablegen/gen_stage9.c says which).
+ */
+#ifndef RONDO_STAGE9_DATA_H
+#define RONDO_STAGE9_DATA_H
+
+#include <stdint.h>
+
+#include "data/frame_list.h"
+#include "data/stage9_tables.h"
+#include "data/video_tables.h"
+
+#define STAGE9_SHARDS 11                /* object/stage9_chain.c SHARDS: the shards a shattering chain puts up */
+#define STAGE9_RIDER_ACTS 5             /* object/stage9_walkers.c: the rider's hops 0 to 4 */
+#define STAGE9_MESSAGES 4               /* object/stage9_switch.c: kind $4A's start argument is the switches so far, 0 to 3 */
+#define STAGE9_RIPPLE_SET_A 23          /* object/stage9_water.c: the columns of the first set (kind $31) */
+#define STAGE9_RIPPLE_SET_B 20          /* and of the second (kind $33) */
+
+typedef struct Stage9Pair {
+    uint8_t first, second;
+} Stage9Pair;
+typedef struct Stage9Speed {
+    int16_t vx, vy;
+} Stage9Speed;
+typedef struct Stage9Side {             /* a side's X and its X speed */
+    uint16_t x;
+    int16_t vx;
+} Stage9Side;
+
+/* A ripple column's cell as map words, in order (at most STAGE9_RIPPLE_CELLS_MAX, as the caller reads them). */
+typedef struct Stage9Cells {
+    uint8_t count;
+    uint16_t words[STAGE9_RIPPLE_CELLS_MAX];
+} Stage9Cells;
+typedef struct Stage9Ripple {
+    uint16_t dx, dy;                    /* the column's point from the object */
+    Stage9Cells up, down;               /* its cell drawn pressed (up), or raised (down) */
+} Stage9Ripple;
+
+/* A message's Shift-JIS pairs, high byte first, through the pair whose high byte is 0 (it ends the text). */
+typedef struct Stage9Text {
+    const uint16_t *codes;              /* NULL for a text no start argument reaches */
+} Stage9Text;
+
+typedef struct Stage9Data {
+    FrameList toss_lists[128];                  /* by the piece's list byte, in a byte of words; only the lists a burst's pieces give */
+    FrameList chain_hang_list, chain_end_list, chain_swing_list;
+    Stage9Shard shards[STAGE9_SHARDS];
+    uint8_t shard_frames[256];
+    FrameList hanger_list;
+    uint8_t hanger_shed_kinds[16];
+    int16_t walker_vxs[128];                    /* by its facing, in a byte of words */
+    FrameList walker_list;
+    uint8_t side_waits[256];
+    int16_t side_rise_speeds[256];            /* the whole Y speed (the table byte is the high byte; the low byte is 0) */
+    FrameList side_list;
+    int16_t raft_wave_steps[16];
+    uint8_t raft_bob_steps[256];
+    uint16_t raft_swing_amplitudes[128];
+    uint16_t raft_swing_rates[128];
+    FrameList bell_list;
+    uint16_t bell_slopes[128];
+    uint16_t bell_path_ends[128];
+    FrameList flyer_spin_list, flyer_wait_list;
+    FrameList walker_end_list;
+    Stage9Side walker_sides[2];
+    uint8_t walker_heights[8];
+    FrameList rider_watch_list;
+    uint8_t rider_acts[16];
+    Stage9Speed rider_speeds[256][STAGE9_RIDER_ACTS];   /* by facing in a byte, then act */
+    uint8_t rider_frames[2];
+    uint8_t door_frames[256];
+    int16_t leap_vxs[128];
+    FrameList leap_list;
+    uint16_t diver_spots[4];
+    FrameList diver_pace_lists[2];              /* without a start argument, with one */
+    Stage9Pair diver_boxes[128];                /* X and Y of the hitbox centre, by two bytes a frame step */
+    int16_t diver_pace_speeds[256];
+    int16_t diver_turn_speeds[256];
+    int16_t diver_hop_speeds[256];
+    int16_t diver_dive_speeds[256];
+    int16_t diver_drift_speeds[256];
+    FrameList diver_lists[4];                   /* by the caller's pick 0 to 3 */
+    uint8_t diver_waits[4];
+    int16_t diver_leap_speeds[2];
+    Stage9Piece diver_pieces[32];               /* eight bytes a piece, in a byte */
+    FrameList ambusher_list;
+    Stage9Box hopper_boxes[64];                 /* four bytes a row, in a byte */
+    FrameList hopper_watch_list;
+    uint8_t hopper_phases[16];
+    FrameList hopper_air_lists[128];            /* by the hop, in a byte of words; only 0 far and 1 near */
+    FrameList hopper_rest_lists[2];
+    Stage9Spark swooper_sparks[64];             /* four bytes a spark, in a byte */
+    FrameList swooper_lists[128];               /* by the caller's pick, in a byte of words; only the picks the callers give */
+    uint8_t swooper_states[16];
+    Stage9Speed swooper_rows[64];               /* four bytes a row, in a byte */
+    int16_t swooper_pulls[2];
+    int16_t swooper_aways[2];
+    uint8_t swooper_delays[8];
+    Stage9Side hoverer_sides[2];                /* X and X speed by side */
+    uint8_t hoverer_heights[4];
+    FrameList hoverer_list;
+    Stage9Speed hoverer_swoops[8];
+    FrameList fall_clear_list;
+    uint8_t riser_weaves[4];
+    uint8_t riser_xs[8];
+    uint8_t riser_ys[4];
+    int16_t riser_drifts[2];
+    uint16_t riser_long_waits[8];               /* by an even pick of 0 to 14 */
+    FrameList riser_weave_list, riser_rise_list, riser_walk_list;
+    int16_t riser_walk_vxs[128];                /* by facing, in a byte of words */
+    uint8_t riser_choices[16];
+    int16_t riser_slide_vxs[128];
+    FrameList riser_spawn_list;
+    int16_t riser_bounce_vys[128];
+    int16_t riser_drags[128];
+    FrameList side_hopper_list;
+    uint16_t side_hopper_xs[2];
+    int16_t side_hopper_drags[128];
+    FrameList switch_step_list;
+    uint8_t switch_release_kinds[256];
+    uint8_t switch_release_by_item[2];
+    Stage9Ripple ripple_a[STAGE9_RIPPLE_SET_A];
+    Stage9Ripple ripple_b[STAGE9_RIPPLE_SET_B];
+    Stage9Text message_texts[128];              /* by start argument, in a byte of words; only 0 to STAGE9_MESSAGES less one */
+    TileWord message_glyph_places[128];
+    FrameList ring_list;
+    uint8_t piece_kinds[8];
+} Stage9Data;
+
+extern const Stage9Data stage9_data;
+
+#endif

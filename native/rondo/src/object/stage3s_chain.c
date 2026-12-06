@@ -82,7 +82,7 @@ static void attr_by_head(unsigned slot)
     if (head->sprite_attr == FLASH_ATTR)
         o->sprite_attr = FLASH_ATTR;
     else if (head->state == 2)
-        o->sprite_attr = stage3s_chain_attr_by_height(object_y_low(o) >> 4);
+        o->sprite_attr = stage3s_chain_attr_by_height(object_px_y_in_screen(o) >> 4);
     else
         o->sprite_attr = 0;
 }
@@ -98,7 +98,7 @@ static void face_and_layer(unsigned slot)
     o->sprite_flip = 0;
     if ((moving & head_own(HEAD)->layer_mask) == 0 || object_y_screen(o) != 0)
         return;
-    if (object_y_low(o) >= 0x74 && object_y_low(o) < 0xB0)
+    if (object_px_y_in_screen(o) >= 0x74 && object_px_y_in_screen(o) < 0xB0)
         o->sprite_flip = BEHIND;
 }
 
@@ -128,12 +128,13 @@ static void hitbox_by_sign(Object *o)
     o->hitbox_on = stage3s_chain_hitbox_by_sign(o->vy < 0 ? 1u : 0u);
 }
 
-/* Near the bottom of the first screen (Y $E0 to $EF): sound $23 and a burst of debris. */
+/* Near the bottom of the first screen (Y $E0 to $EF): sound $23 and a burst of debris.
+   @routine 072C:656 BurstAtHeightE0 */
 static void edge_debris(unsigned slot)
 {
     const Object *o = &g.objects[slot];
 
-    if (object_y_screen(o) != 0 || (object_y_low(o) & 0xF0u) != 0xE0u)
+    if (object_y_screen(o) != 0 || (object_px_y_in_screen(o) & 0xF0u) != 0xE0u)
         return;
     sound_play(EDGE_SOUND);
     start_debris_burst(slot, 0);
@@ -147,7 +148,7 @@ static void edge_debris(unsigned slot)
 static void rise(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    FrameStep step = object_step_frames(slot, stage3s_chain_list(CHAIN_LIST_RISE));
+    FrameStep step = object_play_list(slot, stage3s_chain_list(CHAIN_LIST_RISE));
 
     if (step == FRAME_LIST_ENDED) {
         o->hitbox_on = HIT_ON;
@@ -212,7 +213,7 @@ static void attack(unsigned slot)
         h->mode = 1;
         h->layer_mask = 2;
         o->frame = 0x10;
-        h->side = next_random(g.random) & 0x01u;
+        h->side = next_random(&g.random) & 0x01u;
         object_set_px_x(o, stage3s_chain_orbit_x(h->side));
         object_set_px_y(o, stage3s_chain_orbit_y(h->side));
         start_chain(slot);
@@ -232,19 +233,18 @@ static void attack(unsigned slot)
         h->layer_mask = 2;
         sound_play(0x89);
         restart_list(o);
-        object_set_x_screen(o, 0);
-        object_set_x_low(o, next_random(g.random));
+        object_set_px_x(o, next_random(&g.random));      /* the whole pixel: screen 0, a random low byte; the fraction stays */
         object_set_px_y(o, 0x0110);
         start_chain(slot);
-        o->vx = stage3s_chain_dive_vx(next_random(g.random) & 0x03u);
-        o->vy = stage3s_chain_dive_vy(next_random(g.random) & 0x03u);
+        o->vx = stage3s_chain_dive_vx(next_random(&g.random) & 0x03u);
+        o->vy = stage3s_chain_dive_vy(next_random(&g.random) & 0x03u);
         o->substate++;
         if (object_side_of_player(slot) & 0x01u)
             object_negate_velocity_x(slot);
         break;
     }
     case 4:                             /* @routine 072C:180 StepFallingPieceStream: over and down out of the screen */
-        (void)object_step_frames(slot, stage3s_chain_list(CHAIN_LIST_DIVE));
+        (void)object_play_list(slot, stage3s_chain_list(CHAIN_LIST_DIVE));
         hitbox_by_sign(o);
         lift_chain(slot);
         add_vy(o, 0x002C);
@@ -257,13 +257,13 @@ static void attack(unsigned slot)
     case 5:                             /* @routine 072C:1F0 StartPieceStreamC: a leap up from below on a side */
         h->layer_mask = 3;
         h->thrown = 0;
-        h->side = next_random(g.random) & 0x01u;
-        object_set_x_low(o, stage3s_chain_leap_x(h->side));
-        object_set_x_screen(o, 0);
+        h->side = next_random(&g.random) & 0x01u;
+        object_set_px_x(o, stage3s_chain_leap_x(h->side));      /* the whole pixel: screen 0, the table's low byte; the fraction stays */
         object_set_px_y(o, 0x0110);
         start_chain(slot);
-        object_set_vx_high(o, stage3s_chain_leap_vx_high(h->side));
-        object_set_vy_high(o, 0xF7);
+        /* the whole parts from the table and $F7, the fractions stay: live (the head has been moved by add_vx and add_vy since it was emptied) */
+        o->vx = (int16_t)((o->vx & 0x00FF) | (uint16_t)stage3s_chain_leap_vx(h->side));
+        o->vy = (int16_t)((o->vy & 0x00FF) | 0xF700);
         o->frame = 0x80;
         restart_list(o);
         h->mode = 2;
@@ -280,13 +280,13 @@ static void attack(unsigned slot)
         o->substate++;
         break;
     case 7:                             /* @routine 072C:280 StepThenCount */
-        if (object_step_frames(slot, stage3s_chain_list(CHAIN_LIST_LAND)) != FRAME_LIST_ENDED)
+        if (object_play_list(slot, stage3s_chain_list(CHAIN_LIST_LAND)) != FRAME_LIST_ENDED)
             break;
         h->count = 0x80;
         o->substate++;
         break;
     case 8: {                           /* @routine 072C:29F StepPieceEmitter: throws up to four pieces from step $10 at frame $13 */
-        FrameStep step = object_step_frames(slot, stage3s_chain_list(CHAIN_LIST_THROW));
+        FrameStep step = object_play_list(slot, stage3s_chain_list(CHAIN_LIST_THROW));
 
         if (step == FRAME_LIST_ENDED) {
             o->substate++;
@@ -304,7 +304,7 @@ static void attack(unsigned slot)
         break;
     }
     case 9:                             /* @routine 072C:329 StepThenStop */
-        if (object_step_frames(slot, stage3s_chain_list(CHAIN_LIST_SINK)) != FRAME_LIST_ENDED)
+        if (object_play_list(slot, stage3s_chain_list(CHAIN_LIST_SINK)) != FRAME_LIST_ENDED)
             break;
         h->mode = 4;
         o->vy = 0;
@@ -322,7 +322,9 @@ static void attack(unsigned slot)
 }
 
 /* @routine 072C:5A5 (the dissolve, as stage 2 secret's boss's): of each of its 8 patterns' 64 words, every fourth from the row the
-   step's high bits name loses the bit its low bits name. */
+   step's high bits name loses the bit its low bits name.
+   @routine 072C:35D JumpByPhaseKeepingPoint072C35D
+   @routine 072C:4E6 EachOfPatterns072C_4E6 */
 static void dissolve(uint8_t step)
 {
     unsigned row = step >> 4;
@@ -397,7 +399,7 @@ static void dead(unsigned slot)
             sound_play(EDGE_SOUND);
             start_debris_burst(slot, 0);
         }
-        (void)object_step_frames(slot, stage3s_chain_list(CHAIN_LIST_LEAP));
+        (void)object_play_list(slot, stage3s_chain_list(CHAIN_LIST_LEAP));
         add_vy(o, 0x002C);
         object_apply_velocity(slot);
         if (o->vy < 0)
@@ -409,7 +411,7 @@ static void dead(unsigned slot)
         o->substate++;
         break;
     case 4:                             /* @routine 072C:495 DissolveFall072C, 072C:4B9 FallThenBecome22_072C */
-        (void)object_step_frames(slot, stage3s_chain_list(CHAIN_LIST_DISSOLVE));
+        (void)object_play_list(slot, stage3s_chain_list(CHAIN_LIST_DISSOLVE));
         if ((h->frames & 0x03u) != 0)
             break;
         h->dissolve = (uint8_t)((h->dissolve + 0x13u) & 0x3Fu);
@@ -428,6 +430,9 @@ static void dead(unsigned slot)
 
 /*
  * @routine 072B:348 RunDriftObject
+ * @routine 072C:004 JumpByPhaseTable072C004
+ * @routine 072C:6B5 FallAndGo072C
+ * @routine 072C:6C4 LaunchByPattern072C
  * WHAT IT DOES: Kind $24. Counts its frames; once dead (and not yet in state 3) goes to state 3; its attribute and facing; its
  * state (its record and event, the rise, the attacks, the death); then its speed goes to the front of the history its segments
  * follow.
@@ -461,7 +466,10 @@ void stage3s_kind_24(unsigned slot)
 
 /* ---- the segments: kind $25 ---- */
 
-/* @routine 072C:58B (from $BDD0): the speed the head had `lag` + 4 frames ago, moved by. */
+/* @routine 072C:58B (from $BDD0)
+ * @routine 072C:5D0 FollowPathAndShow
+ * @routine 072C:66E JumpToFollowPathAndShow (one JMP to it)
+ * the speed the head had `lag` + 4 frames ago, moved by. */
 static void follow_history(unsigned slot, uint8_t lag)
 {
     Object *o = &g.objects[slot];
@@ -473,7 +481,8 @@ static void follow_history(unsigned slot, uint8_t lag)
 }
 
 /* (from $BDF5) The edge's debris; its frame by its number and its hitbox by its frame; moving slower than 2 pixels across, the
-   frame 7 on. */
+   frame 7 on.
+   @routine 072C:5F5 ShowByVelocity */
 static void segment_frame(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -491,6 +500,13 @@ static void segment_frame(unsigned slot)
 
 /*
  * @routine 072C:58B CheckedJump072C58B
+ * @routine 072C:5A7 LoadRecordA06
+ * @routine 072C:708 FlyPatternUnlessHeld072C
+ * @routine 072C:5AB JumpByStageStep
+ * @routine 072C:5CD SetHitboxThenFollowPath
+ * @routine 072C:671 FollowPathB
+ * @routine 072C:6AE StopVerticalSpeed
+ * @routine 072C:6BF HideThenFall072C
  * WHAT IT DOES: Kind $25. Its attribute and facing; in state 0 its record; then by the head's mode: following the head's speeds
  * (with a hitbox by its direction, plainly, or closer behind), stopped, falling, still in a list, or falling off once the head is
  * gone.
@@ -534,7 +550,7 @@ void stage3s_kind_25(unsigned slot)
         edge_debris(slot);
         break;
     case 6:
-        (void)object_step_frames(slot, stage3s_chain_list(CHAIN_LIST_SEGMENT_STRUCK));
+        (void)object_play_list(slot, stage3s_chain_list(CHAIN_LIST_SEGMENT_STRUCK));
         o->hitbox_on = HIT_ON;
         follow_history(slot, stage3s_segment_lag(index));
         edge_debris(slot);
@@ -543,7 +559,7 @@ void stage3s_kind_25(unsigned slot)
         o->hitbox_on = 0;
         if ((head_own(HEAD)->frames & 0x03u) != 0)
             break;
-        (void)object_step_frames(slot, stage3s_chain_list(CHAIN_LIST_SEGMENT_FALL));
+        (void)object_play_list(slot, stage3s_chain_list(CHAIN_LIST_SEGMENT_FALL));
         follow_history(slot, stage3s_segment_lag(index));
         edge_debris(slot);
         if (object_y_screen(o) != 0)
@@ -558,6 +574,9 @@ void stage3s_kind_25(unsigned slot)
 
 /*
  * @routine 072C:763 JumpByStateTable072C763
+ * @routine 072C:77B StartDriftingPiece
+ * @routine 072C:7AA DropAndBurst
+ * @routine 072C:7F4 StepFallAfterFour
  * WHAT IT DOES: Kind $26. Its record, an X speed by its number and a Y speed of 4; with the head facing left its X speed reversed and
  * sound $25. It flies through its list down to Y $7F, where it breaks: sound $23, debris, a larger hitbox, a hop up; from step 4 of
  * its breaking list it is no longer hit-tested and falls.
@@ -570,18 +589,18 @@ void stage3s_kind_26(unsigned slot)
     case 0:
         (void)object_load_record(slot);
         o->vx = stage3s_thrown_vx(OBJECT_OWN(Stage3sChainPart, o)->index);
-        object_set_vy_high(o, 0x04);
+        o->vy = 0x0400;                 /* whole: started in an emptied slot (stage3s_chain.c object_find_free), the fraction is 0 */
         if (g.objects[HEAD].facing_left != 0) {
             object_negate_velocity_x(slot);
             sound_play(0x25);
         }
         break;
     case 1:
-        (void)object_step_frames(slot, stage3s_chain_list(CHAIN_LIST_THROWN_FLY));
+        (void)object_play_list(slot, stage3s_chain_list(CHAIN_LIST_THROWN_FLY));
         object_apply_velocity(slot);
-        if (object_y_low(o) < 0x7F)
+        if (object_px_y_in_screen(o) < 0x7F)
             break;
-        object_set_y_low(o, 0x7F);
+        object_set_px_y_in_screen(o, 0x7F);
         sound_play(EDGE_SOUND);
         start_debris_burst(slot, 0);
         o->hitbox_half_w = 0x10;
@@ -592,7 +611,7 @@ void stage3s_kind_26(unsigned slot)
         o->state++;
         break;
     case 2:
-        (void)object_step_frames(slot, stage3s_chain_list(CHAIN_LIST_THROWN_BREAK));
+        (void)object_play_list(slot, stage3s_chain_list(CHAIN_LIST_THROWN_BREAK));
         if (o->anim_step < 4)
             break;
         o->hitbox_on = 0;

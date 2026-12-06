@@ -55,7 +55,7 @@ void stage2_kind_30(unsigned slot)
         o->hitbox_half_h = 0x16;
         return;
     }
-    object_step_frames(slot, stage2_a_bytes(S2A_LIST_THROWN_PIECE));
+    object_play_list(slot, stage2_a_list(S2A_LIST_THROWN_PIECE));
     if (o->hit_taken < HIT_BREAK)
         return;
     piece = break_into_piece(slot, 0x9C);
@@ -82,7 +82,7 @@ void stage2_kind_31(unsigned slot)
         o->frame = 7;
         return;
     }
-    object_step_frames(slot, stage2_a_bytes(S2A_LIST_BREAK_AT_FIVE));
+    object_play_list(slot, stage2_a_list(S2A_LIST_BREAK_AT_FIVE));
     if (o->hit_taken < HIT_BREAK)
         return;
     sound_play(0x82);
@@ -99,18 +99,18 @@ void stage2_kind_31(unsigned slot)
 void stage2_kind_33(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    unsigned row;
+    Stage2ASpeed speed;
 
     if (o->state != 0) {
-        object_step_frames(slot, stage2_a_list_by_word(S2A_FALL_LISTS, PIECE_NUMBER(o)));
+        object_play_list(slot, stage2_a_fall_list(PIECE_NUMBER(o)));
         object_apply_gravity_unlimited(slot);
         object_apply_velocity(slot);
         return;
     }
     object_load_record(slot);
-    row = (uint8_t)(PIECE_NUMBER(o) << 2);
-    o->vx = (int16_t)object_table_word(stage2_a_bytes(S2A_RELEASE_SPEEDS) + row);
-    o->vy = (int16_t)object_table_word(stage2_a_bytes(S2A_RELEASE_SPEEDS) + row + 2u);
+    speed = stage2_a_release_speed(PIECE_NUMBER(o));
+    o->vx = speed.vx;
+    o->vy = speed.vy;
 }
 
 /*
@@ -123,17 +123,18 @@ void stage2_kind_33(unsigned slot)
 void stage2_kind_3d(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    unsigned row;
 
     if (o->state == 0) {
+        Stage2ASpeed speed;
+
         object_load_record(slot);
         o->sprite_set = 4;
-        row = (uint8_t)((next_random(g.random) & 0x07u) << 2);
-        o->vx = (int16_t)object_table_word(stage2_a_bytes(S2A_BOUNCE_SPEEDS) + row);
-        o->vy = (int16_t)object_table_word(stage2_a_bytes(S2A_BOUNCE_SPEEDS) + row + 2u);
+        speed = stage2_a_bounce_speed(next_random(&g.random) & 0x07u);
+        o->vx = speed.vx;
+        o->vy = speed.vy;
         return;
     }
-    object_step_frames(slot, stage2_a_bytes(S2A_LIST_FALL_OR_LEAVE));
+    object_play_list(slot, stage2_a_list(S2A_LIST_FALL_OR_LEAVE));
     if (object_y_screen(o) != 0 && (object_y_screen(o) & 0x80) == 0) {
         object_clear(slot);
         return;
@@ -153,7 +154,6 @@ void stage2_kind_21(unsigned slot)
 {
     Object *o = &g.objects[slot];
     unsigned at;
-    unsigned index;
 
     if (o->state == 0) {
         object_load_record(slot);
@@ -175,6 +175,5 @@ void stage2_kind_21(unsigned slot)
         return;
     object_clear(at);
     object_start_at_place(0x22, slot, at);
-    index = (uint8_t)((next_random(g.random) & 0x03u) << 1);
-    stage2_a_set_wait(o, object_table_word(stage2_a_bytes(S2A_SPAWN_TIMERS) + index));
+    stage2_a_set_wait(o, stage2_a_spawn_timer(next_random(&g.random) & 0x03u));
 }

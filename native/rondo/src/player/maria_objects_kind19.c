@@ -157,7 +157,7 @@ static void kind19_aim(unsigned slot)
     maria_object_animation_tick(slot);
     aim_at_place(slot);
     maria_object_move_by_velocity(slot);
-    if (object_y_low(o) >= maria_kinds_table8(MKT_KIND19_TARGETS_Y, index))
+    if (object_px_y_in_screen(o) >= maria_kinds_table8(MKT_KIND19_TARGETS_Y, index))
         return;
     if (slot == SLOT_LAST) {
         sound_play(KIND19_SOUND);

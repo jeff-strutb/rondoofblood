@@ -133,7 +133,7 @@ static void restart_animation(Object *o)
 static FrameStep face_and_animate(unsigned slot, enum SwooperList list)
 {
     g.objects[slot].facing_left = (uint8_t)(object_side_of_player(slot) & 0x01u);
-    return object_step_frames(slot, stage9_swooper_list(list));
+    return object_play_list(slot, stage9_swooper_list(list));
 }
 
 /*
@@ -156,8 +156,8 @@ static void start_six(unsigned slot)
         s = OBJECT_OWN(Stage9Spark3E, p);
         s->wait = spark.wait;
         s->life = spark.life;
-        object_set_vx_high(p, spark.vx_high);
-        object_set_vy_high(p, spark.vy_high);
+        p->vx = spark.vx;       /* the slot was emptied by object_find_free: both fractions are 0 */
+        p->vy = spark.vy;
     }
 }
 
@@ -184,7 +184,8 @@ static void halve_speeds(Object *o)
     o->vy = (int16_t)(o->vy >> 1);
 }
 
-/* The overlay's $D3A8: on every fourth of its frames, sound $22. */
+/* The overlay's $D3A8: on every fourth of its frames, sound $22.
+   @routine 0EBF:3A8 SoundEveryFourthFrame0EBF */
 static void wing_sound(unsigned slot)
 {
     if ((swooper_of(slot)->frames & 0x03u) == 0)
@@ -207,8 +208,8 @@ static void swooper_watch(unsigned slot)
         return;
     restart_animation(o);
     o->scroll_band &= SCROLL_BAND_KEEP;
-    object_set_vy_high(o, DIVE_VY_HIGH);
-    swooper_of(slot)->climb_to = (uint8_t)((next_random(g.random) & 0x7Fu) + CLIMB_BASE);
+    o->vy = (int16_t)(DIVE_VY_HIGH << 8);      /* in the watching state the swooper has not moved by speed: it was born emptied, Y speed 0 */
+    swooper_of(slot)->climb_to = (uint8_t)((next_random(&g.random) & 0x7Fu) + CLIMB_BASE);
     o->state = SW_COURSE;
     o->substate = 0x02;
 }
@@ -256,7 +257,7 @@ static void swooper_away(unsigned slot)
         return;
     }
     o->vx = stage9_swooper_away(object_side_of_player(slot));
-    w->count = stage9_swooper_delay(next_random(g.random));
+    w->count = stage9_swooper_delay(next_random(&g.random));
     restart_animation(o);
     w->courses++;
     o->substate++;
@@ -295,7 +296,7 @@ static void swoop_and_climb(unsigned slot)
     wing_sound(slot);
     if (object_y_screen(o) != 0)
         return;
-    if (object_y_low(o) >= swooper_of(slot)->climb_to)
+    if (object_px_y_in_screen(o) >= swooper_of(slot)->climb_to)
         return;
     o->substate++;
 }
@@ -334,7 +335,7 @@ static void swooper_course(unsigned slot)
             break;
         sound_play(SWOOPER_COURSE_SOUND);
         speed_row(slot);
-        w->climb_to = (uint8_t)((next_random(g.random) & 0x7Fu) + COURSE_CLIMB_BASE);
+        w->climb_to = (uint8_t)((next_random(&g.random) & 0x7Fu) + COURSE_CLIMB_BASE);
         restart_animation(o);
         o->substate++;
         break;
@@ -347,7 +348,7 @@ static void swooper_course(unsigned slot)
         object_apply_velocity(slot);
         if (object_y_screen(o) != 0)
             break;
-        if (object_y_low(o) >= LEVEL_TOP) {
+        if (object_px_y_in_screen(o) >= LEVEL_TOP) {
             if ((w->frames & 0x01u) != 0)
                 break;
             halve_speeds(o);

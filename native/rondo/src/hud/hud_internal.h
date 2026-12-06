@@ -17,11 +17,11 @@
 /* Slot 86's own state: the numbers as shown, and the blend's step. Kept in the slot, as the original kept it, so that the
    clears of every slot (the attract, the continue screen, the ending) clear it too. */
 typedef OBJECT_OWN_VIEW {
-    uint8_t shown_score[3];             /* the score as the tile rows show it: BCD, low byte first, as g.score */
+    uint32_t shown_score;               /* the score as the tile rows show it, a number as g.score */
     uint8_t shown_stock;
     uint8_t blend_running;              /* nonzero while a blend slides one row into another */
     uint8_t blend_step;                 /* the score blend's step, 0 to 5 */
-    uint8_t score_copy[3];              /* the score when its blend began (kept, never read back here) */
+    uint32_t score_copy;                /* the score when its blend began (kept, never read back here) */
 } HudShown;
 OBJECT_OWN_FITS(HudShown);
 /* Slot 87's own state: the opening sequence and the blends' switches. */
@@ -36,15 +36,11 @@ OBJECT_OWN_FITS(HudSequence);
 #define HUD_SHOWN OBJECT_OWN(HudShown, &g.objects[86])
 #define HUD_SEQUENCE OBJECT_OWN(HudSequence, &g.objects[87])
 
-#define SHOWN_SCORE_LOW (HUD_SHOWN->shown_score[0])
-#define SHOWN_SCORE_MID (HUD_SHOWN->shown_score[1])
-#define SHOWN_SCORE_HIGH (HUD_SHOWN->shown_score[2])
+#define SHOWN_SCORE (HUD_SHOWN->shown_score)
 #define SHOWN_STOCK (HUD_SHOWN->shown_stock)
 #define BLEND_RUNNING (HUD_SHOWN->blend_running)
 #define BLEND_STEP (HUD_SHOWN->blend_step)
-#define SCORE_COPY_LOW (HUD_SHOWN->score_copy[0])
-#define SCORE_COPY_MID (HUD_SHOWN->score_copy[1])
-#define SCORE_COPY_HIGH (HUD_SHOWN->score_copy[2])
+#define SCORE_COPY (HUD_SHOWN->score_copy)
 #define SEQUENCE_COUNT (HUD_SEQUENCE->sequence_count)
 #define SCRIPT_SHOWN (HUD_SEQUENCE->script_shown)
 #define SEQUENCE_FLAG (HUD_SEQUENCE->sequence_flag)

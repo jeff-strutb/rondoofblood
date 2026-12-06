@@ -1,13 +1,15 @@
 /*
  * chain_tables.h: the tables of the chain, the head that drags nine links (object/chain.c), in each stage overlay that has one:
  * stage 7's (sectors 0BFD and 0BFE, the record's stage07_*) and stage 8's (sectors 0D5B and 0D5C, the record's stage08_*). The
- * overlay names which copy; each reader says which routine reads it.
+ * overlay names which copy; each reader says which routine reads it. They are read over the tables as the game holds them
+ * (chain_data.h, written by tools/tablegen).
  */
 #ifndef RONDO_CHAIN_TABLES_H
 #define RONDO_CHAIN_TABLES_H
 
 #include <stdint.h>
 
+#include "data/frame_list.h"
 #include "data/object_tables.h"
 
 /* The head's sway rows by row number, each a phase step and a cosine scale (ScaleByLinkRow0BFD, ScaleByRecordWords0D5B). */
@@ -36,7 +38,7 @@ uint8_t chain_link_flicker_frame(ObjectOverlay overlay, unsigned bit);
 #define CHAIN_PIECE_COUNTS 8
 uint8_t chain_piece_count(ObjectOverlay overlay, unsigned index);
 /* The shot's own list, and the list the head plays while it fires it (ShotFromOwner0BFE, LaunchWhenOwnerAnimEnds0D5C). */
-const uint8_t *chain_shot_list(ObjectOverlay overlay);
-const uint8_t *chain_firing_list(ObjectOverlay overlay);
+FrameList chain_shot_list(ObjectOverlay overlay);
+FrameList chain_firing_list(ObjectOverlay overlay);
 
 #endif

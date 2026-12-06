@@ -20,6 +20,20 @@ uint32_t adpcm_rate_mhz(uint8_t rate)
     return NPCE_ADPCM_BASE_MHZ / (16u - (rate & 15u));
 }
 
+/* The original's frame: its master clock (236,250,000 / 11 Hz) over the 358,995 clocks of a frame (59.826 Hz). */
+#define FRAME_HZ_NUM 236250000ull
+#define FRAME_HZ_DEN (11ull * 358995ull)
+
+/*
+ * How many of the original's frames a voice holds the unit for: the whole frames it plays through, counted at the
+ * original's frame rate. The frame it ends in is free (a voice is over in the frame where it ends), whatever point in
+ * that frame the game asks for the next one at.
+ */
+uint32_t voice_frames(uint32_t codes, uint32_t rate_mhz)
+{
+    return (uint32_t)((uint64_t)codes * 1000u * FRAME_HZ_NUM / ((uint64_t)rate_mhz * FRAME_HZ_DEN));
+}
+
 uint32_t play_updates(uint32_t codes, uint32_t rate_mhz, uint32_t update_hz)
 {
     return (uint32_t)(((uint64_t)codes * 1000u * update_hz + rate_mhz - 1) / rate_mhz);

@@ -26,6 +26,25 @@
 /*
  * @routine 024F:5AB TerrainLookupB
  * @routine 050F:5AB TerrainLookup (and the other overlays' copies)
+ * @routine 050F:60B TerrainLookupAlt
+ * @routine 07CF:5AB TerrainLookupC
+ * @routine 07CF:60B TerrainLookupAltC
+ * @routine 092F:5AB TerrainLookupD
+ * @routine 092F:60B TerrainLookupAltD
+ * @routine 0A8F:5AB TerrainLookupE
+ * @routine 0A8F:60B TerrainLookupAltE
+ * @routine 0BEF:5AB TerrainLookupF
+ * @routine 0BEF:60B TerrainLookupAltF
+ * @routine 0D4F:5AB TerrainLookupG
+ * @routine 0D4F:60B TerrainLookupAltG
+ * @routine 0EAF:5AB TerrainLookupH
+ * @routine 0EAF:60B TerrainLookupAltH
+ * @routine 100F:5AB TerrainLookupI
+ * @routine 100F:60B TerrainLookupAltI
+ * @routine 116F:5AB TerrainLookupJ
+ * @routine 116F:60B TerrainLookupAltJ
+ * @routine 160F:5AB TerrainLookupK
+ * @routine 160F:60B TerrainLookupAltK
  * WHAT IT DOES: Reads the terrain at the four columns of a probe around an object: the attribute (g.tile_hit), and how far into the
  * tile across and down (g.tile_depth_x, g.tile_depth_y), for each. A column the probe marks absent reads as nothing.
  * WAITS: no.

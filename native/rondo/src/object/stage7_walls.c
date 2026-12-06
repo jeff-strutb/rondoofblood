@@ -16,6 +16,7 @@
 #include "object/stage7.h"
 #include "player/player.h"
 #include "system/channels.h"
+#include "system/save.h"
 #include "system/tile_script.h"
 #include "video/video.h"
 
@@ -114,7 +115,7 @@ void stage7_kind_2f(unsigned slot)
     switch (o->state) {
     case 0:
         (void)object_load_record(slot);
-        object_set_y_low(o, (uint8_t)(object_y_low(o) - scroll_low(g.scroll_y[0])));
+        object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(o) - scroll_px_in_screen(g.scroll_y[0])));
         break;
     case 1:
         if (g.door_ready == 0 || o->hit_taken == 0 || o->hit_taken >= 3)
@@ -152,7 +153,6 @@ void stage7_kind_2f(unsigned slot)
 #define GATE_WALL_ROW 16
 #define GATE_WALL_TILE 0x19
 #define GATE_OPEN 3
-#define GATE_SAVE_BYTE 0x4C             /* the byte of the save file the opened gate clears */
 #define GATE_TILE_ITEM 0x0C
 
 /*
@@ -169,7 +169,7 @@ static bool gate_may_open(const Object *o)
 /* The gate opened: the save file's byte cleared and its tiles drawn. */
 static void open_gate(void)
 {
-    g.save_file.bytes[GATE_SAVE_BYTE] = 0;
+    save_gate_mark_clear();                 /* the byte $4C of the save file */
     draw_tile_script(GATE_TILE_ITEM, 0);
 }
 
@@ -200,7 +200,7 @@ void stage7_kind_30(unsigned slot)
         }
         break;
     case 2:
-        if (object_step_frames(slot, stage7_wall_list(STAGE7_WALL_GATE)) == FRAME_LIST_ENDED)
+        if (object_play_list(slot, stage7_wall_list(STAGE7_WALL_GATE)) == FRAME_LIST_ENDED)
             o->state++;
         break;
     default:
@@ -229,7 +229,7 @@ void stage7_kind_30(unsigned slot)
  */
 static void door_rest(Object *o)
 {
-    object_set_y_low(o, DOOR_REST_Y);
+    object_set_px_y_in_screen(o, DOOR_REST_Y);
     o->state++;
     draw_tile_script(DOOR_TILE_ITEM, 0);
 }
@@ -263,10 +263,10 @@ void stage7_kind_31(unsigned slot)
         o->state++;
         break;
     case 2:
-        (void)object_step_frames(slot, stage7_wall_list(STAGE7_WALL_DOOR_DROP));
+        (void)object_play_list(slot, stage7_wall_list(STAGE7_WALL_DOOR_DROP));
         o->vy = (int16_t)(o->vy + DOOR_FALL);
         object_apply_velocity(slot);
-        if (object_y_low(o) >= DOOR_REST_Y)
+        if (object_px_y_in_screen(o) >= DOOR_REST_Y)
             door_rest(o);
         break;
     default:
@@ -338,7 +338,7 @@ void stage7_kind_32(unsigned slot)
         (void)stood_on(slot);
         o->vy = (int16_t)(o->vy + SINK_FALL);
         object_apply_velocity(slot);
-        if (object_y_low(o) >= SINK_SLOW_FROM) {
+        if (object_px_y_in_screen(o) >= SINK_SLOW_FROM) {
             o->state++;
             o->vy = SINK_SLOW_SPEED;
         }
@@ -346,7 +346,7 @@ void stage7_kind_32(unsigned slot)
     default:
         (void)stood_on(slot);
         object_apply_velocity(slot);
-        if (object_y_low(o) < SINK_LOW)
+        if (object_px_y_in_screen(o) < SINK_LOW)
             break;
         if (object_y_screen(o) != 0) {
             object_clear(slot);
@@ -368,7 +368,7 @@ void stage7_kind_43(unsigned slot)
     if (g.objects[slot].state == 0)
         (void)object_load_record(slot);
     else
-        (void)object_step_frames(slot, stage7_wall_list(STAGE7_WALL_PLAIN));
+        (void)object_play_list(slot, stage7_wall_list(STAGE7_WALL_PLAIN));
 }
 
 /*
@@ -383,7 +383,7 @@ void stage7_kind_49(unsigned slot)
         (void)object_load_record(slot);
         o->sprite_set = PICTURE_SPRITES;
     }
-    (void)object_step_frames(slot, stage7_wall_list(STAGE7_WALL_ANIMATED));
+    (void)object_play_list(slot, stage7_wall_list(STAGE7_WALL_ANIMATED));
 }
 
 /*
@@ -400,8 +400,7 @@ void stage7_kind_4f(unsigned slot)
 
 #define PIT(o) ((o)->start_arg)         /* the slot of the pit it sinks him into */
 #define SOUND_GRAB 0xAE
-#define GRAB_SINK_HIGH 0x01
-#define GRAB_SINK_LOW 0x80
+#define GRAB_SINK_SPEED 0x0180          /* its sink's Y speed, 8.8 */
 #define KIND_PIT 0xA0
 #define HELD_PAD_FRAMES 0x10
 
@@ -446,7 +445,7 @@ void stage7_kind_44(unsigned slot)
         o->facing_left = o->start_arg & 1u;
         return;
     }
-    (void)object_step_frames(slot, stage7_wall_list(STAGE7_WALL_GRABBER));
+    (void)object_play_list(slot, stage7_wall_list(STAGE7_WALL_GRABBER));
     if (state == 1) {
         if (o->hit_taken == 0 || o->hit_taken >= 3)
             return;
@@ -455,7 +454,7 @@ void stage7_kind_44(unsigned slot)
     } else if (state == 2) {
         object_clear(pit);
         g.objects[PLAYER_SLOT].hitbox_on = 0;
-        o->vy = (int16_t)(GRAB_SINK_HIGH << 8 | GRAB_SINK_LOW);
+        o->vy = GRAB_SINK_SPEED;
         g.objects[pit].vy = o->vy;
         object_start_at_place(KIND_PIT, PLAYER_SLOT, pit);
         o->state++;
@@ -490,7 +489,7 @@ void stage7_kind_45(unsigned slot)
             o->state++;
         break;
     case 2:
-        if (object_step_frames(slot, stage7_wall_list(STAGE7_WALL_AWAIT)) == FRAME_LIST_ENDED)
+        if (object_play_list(slot, stage7_wall_list(STAGE7_WALL_AWAIT)) == FRAME_LIST_ENDED)
             o->state++;
         break;
     default:
@@ -531,7 +530,7 @@ void stage7_kind_4c(unsigned slot)
         (void)object_load_record(slot);
         return;
     }
-    if (o->start_arg != 0 && (g.x_hi_screen[0] >= FLIP_FROM_SCREEN || scroll_low(g.scroll_x[0]) >= FLIP_FROM_LOW))
+    if (o->start_arg != 0 && (g.x_hi_screen[0] >= FLIP_FROM_SCREEN || scroll_px_in_screen(g.scroll_x[0]) >= FLIP_FROM_LOW))
         flip = 0;
     g.objects[PLAYER_SLOT].sprite_flip = flip;
 }
@@ -610,7 +609,7 @@ void stage7_kind_50(unsigned slot)
         o->frame = FADE_FRAME;
         break;
     case 1:
-        if (object_y_low(&g.objects[PLAYER_SLOT]) != FADE_PLAYER_Y)
+        if (object_px_y_in_screen(&g.objects[PLAYER_SLOT]) != FADE_PLAYER_Y)
             break;
         music_fade(CD_FADE);
         o->state++;
@@ -663,14 +662,12 @@ void stage7_kind_51(unsigned slot)
 
 void score_add_blend(void);             /* hud/number_blend.c: BlendStageScoreAddRows */
 
-/* A two-digit decimal byte (BCD) with `add` added, held at 99. */
-static uint8_t decimal_add_capped(uint8_t bcd, unsigned add)
+/* A number with `add` added, held at 99. */
+static uint8_t decimal_add_capped(uint8_t number, unsigned add)
 {
-    unsigned value = (bcd >> 4) * 10u + (bcd & 0x0Fu) + add;
+    unsigned value = number + add;
 
-    if (value > HEARTS_MOST)
-        value = HEARTS_MOST;
-    return (uint8_t)((value / 10u) << 4 | (value % 10u));
+    return (uint8_t)(value > HEARTS_MOST ? HEARTS_MOST : value);
 }
 
 /*
@@ -688,7 +685,7 @@ void stage7_kind_4d(unsigned slot)
             return;
         }
         (void)object_load_record(slot);
-        object_set_y_low(o, HEARTS_Y_LOW);
+        object_set_px_y_in_screen(o, HEARTS_Y_LOW);
         return;
     }
     if (o->hit_taken == 0 || o->hit_taken >= 5)
@@ -704,16 +701,17 @@ void stage7_kind_4d(unsigned slot)
 #define WALL_TILES 0x09
 #define WALL_BROKEN_TILES 0x0A
 #define SOUND_WALL_BROKEN 0x19
-#define WALL_BURST_UP 0xF0
-#define WALL_BURST_DOWN 0x10
-#define WALL_BURST_RIGHT 0x04
-#define WALL_BURST_LEFT 0xF8
+/* The wall's own speeds are written only here, so their fractions are 0 throughout: the bursts' speeds are whole. */
+#define WALL_BURST_UP ((int16_t)0xF000)
+#define WALL_BURST_DOWN ((int16_t)0x1000)
+#define WALL_BURST_RIGHT ((int16_t)0x0400)
+#define WALL_BURST_LEFT ((int16_t)0xF800)
 
 /* One debris burst after a move by whole pixels. */
-static void burst_after_move(unsigned slot, Object *o, uint8_t right, uint8_t down)
+static void burst_after_move(unsigned slot, Object *o, int16_t right, int16_t down)
 {
-    object_set_vx_high(o, right);
-    object_set_vy_high(o, down);
+    o->vx = right;
+    o->vy = down;
     object_apply_velocity(slot);
     start_debris_burst(slot, 1);
 }
@@ -745,7 +743,7 @@ void stage7_kind_52(unsigned slot)
         return;
     draw_tile_script(WALL_BROKEN_TILES, 0);
     sound_play(SOUND_WALL_BROKEN);
-    object_set_vy_high(o, WALL_BURST_UP);
+    o->vy = WALL_BURST_UP;
     object_apply_velocity_y(slot);
     start_debris_burst(slot, 1);
     burst_after_move(slot, o, WALL_BURST_RIGHT, WALL_BURST_DOWN);

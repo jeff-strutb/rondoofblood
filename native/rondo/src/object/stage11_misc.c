@@ -46,7 +46,7 @@ void stage11_kind_2c(unsigned slot)
 {
     Object *o = &g.objects[slot];
     const Object *lead = &g.objects[slot - 1u];
-    const uint8_t *box;
+    Stage11Box box;
     uint8_t row;
 
     if (o->state == 0) {
@@ -58,11 +58,11 @@ void stage11_kind_2c(unsigned slot)
     row = (uint8_t)(lead->frame - FOLLOW_BASE_FRAME);
     if (row > FOLLOW_LAST_ROW)
         row = FOLLOW_LAST_ROW;
-    box = stage11_bytes(S11_FOLLOW_BOXES) + (uint8_t)(row << 2);
-    o->hitbox_dx = box[0];
-    o->hitbox_dy = box[1];
-    o->hitbox_half_w = box[2];
-    o->hitbox_half_h = box[3];
+    box = stage11_follow_box(row);
+    o->hitbox_dx = box.dx;
+    o->hitbox_dy = box.dy;
+    o->hitbox_half_w = box.half_w;
+    o->hitbox_half_h = box.half_h;
     o->facing_left = lead->facing_left;
 }
 
@@ -84,7 +84,7 @@ OBJECT_OWN_FITS(Stage11Faller);
  */
 static void land_on_row_then_debris(unsigned slot)
 {
-    if ((object_y_low(&g.objects[slot]) & 0xF0u) != FALLER_LAND_ROW)
+    if ((object_px_y_in_screen(&g.objects[slot]) & 0xF0u) != FALLER_LAND_ROW)
         return;
     sound_play(FALLER_LAND_SOUND);
     start_debris_burst(slot, 0);
@@ -105,7 +105,7 @@ void stage11_kind_2d(unsigned slot)
 
     if (o->state == 0) {
         (void)object_load_record(slot);
-        o->frame = stage11_bytes(S11_FALL_FRAMES)[f->picture];
+        o->frame = stage11_fall_frame(f->picture);
         if ((object_side_of_player(slot) & 0x01u) != 0)
             object_negate_velocity_x(slot);
         return;
@@ -161,24 +161,24 @@ void stage11_kind_2e(unsigned slot)
 void stage11_kind_36(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    const uint8_t *box;
+    Stage11Box box;
 
     if (o->state == 0) {
         (void)object_load_record(slot);
-        object_set_vx_high(o, stage11_bytes(S11_SPIN_SPEEDS)[o->facing_left]);
-        object_set_vy_high(o, SPIN_VY_HIGH);
+        o->vx = stage11_spin_speed(o->facing_left);        /* state 0 of a slot started emptied: both speeds were 0 */
+        o->vy = (int16_t)(SPIN_VY_HIGH << 8);
         object_apply_velocity(slot);
         return;
     }
-    if (object_step_frames(slot, stage11_bytes(S11_SPIN_LIST)) == FRAME_LIST_ENDED) {
+    if (object_play_list(slot, stage11_spin_list()) == FRAME_LIST_ENDED) {
         object_clear(slot);
         return;
     }
-    box = stage11_bytes(S11_SPIN_BOXES) + (uint8_t)((uint8_t)(o->frame - SPIN_FIRST_FRAME) << 2);
-    o->hitbox_dx = box[0];
-    o->hitbox_dy = box[1];
-    o->hitbox_half_w = box[2];
-    o->hitbox_half_h = box[3];
+    box = stage11_spin_box((uint8_t)(o->frame - SPIN_FIRST_FRAME));
+    o->hitbox_dx = box.dx;
+    o->hitbox_dy = box.dy;
+    o->hitbox_half_w = box.half_w;
+    o->hitbox_half_h = box.half_h;
 }
 
 #define ARM_LEADER_KIND 0x34
@@ -196,7 +196,7 @@ void stage11_kind_37(unsigned slot)
 {
     Object *o = &g.objects[slot];
     const Object *lead = &g.objects[slot - 1u];
-    const uint8_t *box;
+    Stage11Box box;
     uint8_t row;
 
     if (o->state == 0) {
@@ -211,17 +211,16 @@ void stage11_kind_37(unsigned slot)
     row = (uint8_t)(lead->frame - ARM_FIRST_FRAME);
     if (row >= ARM_LAST_ROW)
         row = ARM_LAST_ROW;
-    box = stage11_bytes(S11_ARM_BOXES) + (uint8_t)(row << 2);
-    o->hitbox_dx = box[0];
-    o->hitbox_dy = box[1];
-    o->hitbox_half_w = box[2];
-    o->hitbox_half_h = box[3];
+    box = stage11_arm_box(row);
+    o->hitbox_dx = box.dx;
+    o->hitbox_dy = box.dy;
+    o->hitbox_half_w = box.half_w;
+    o->hitbox_half_h = box.half_h;
     o->facing_left = lead->facing_left;
     o->hitbox_on = lead->hitbox_on;
 }
 
 #define COPY_AT 0x10u                   /* the stage lists' buffer's byte (the original's $7D10) */
-#define COPY_BYTES 0xF0u
 
 /*
  * @routine 117B:3C0 CopyRowsThenClear117B
@@ -231,10 +230,8 @@ void stage11_kind_37(unsigned slot)
  */
 void stage11_kind_39(unsigned slot)
 {
-    const uint8_t *rows = stage11_bytes(S11_COPY_ROWS);
-
-    for (unsigned i = 0; i < COPY_BYTES; i++)
-        stage_lists_fill(COPY_AT + i, 1, rows[i]);
+    for (unsigned i = 0; i < STAGE11_COPY_BYTES; i++)
+        stage_lists_fill(COPY_AT + i, 1, stage11_copy_byte(i));
     object_clear(slot);
 }
 

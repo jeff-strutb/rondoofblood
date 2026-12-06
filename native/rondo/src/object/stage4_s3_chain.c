@@ -55,8 +55,8 @@ static void segment_wait_for_body(unsigned slot)
         return;
     if (--SEGMENT_DELAY(o) != 0)
         return;
-    o->frame = stage4_s3_byte(S4S3_SEGMENT_FRAMES, SEGMENT_NUMBER(o));
-    object_set_segment_angle(o, (uint16_t)(SEGMENT_START_ANGLE << 8 | (object_segment_angle(o) & 0xFFu)));     /* the whole part alone */
+    o->frame = stage4_s3_segment_frame(SEGMENT_NUMBER(o));
+    object_set_segment_angle(o, (uint16_t)(SEGMENT_START_ANGLE << 8));     /* whole: the angle's fraction is first written below (line of the swing), after this state: 0 here (the segment was emptied) */
     o->state++;
 }
 
@@ -105,7 +105,7 @@ static void segment_swing(unsigned slot)
         object_set_segment_radius(o, (uint16_t)(object_segment_radius(o) + 0x08u));
     product = scale_by_cosine((uint8_t)(object_segment_phase(o) >> 8), PEND_SCALE);
     object_set_segment_angle(o, (uint16_t)(object_segment_angle(o) + (uint16_t)(product >> 8)));
-    pull = stage4_s3_word(S4S3_SEGMENT_PULLS, SEGMENT_SWINGS(o) & 0x03u);
+    pull = stage4_s3_segment_pull(SEGMENT_SWINGS(o) & 0x03u);
     total = (uint32_t)object_segment_phase(o) + pull;
     object_set_segment_phase(o, (uint16_t)total);
     if (total <= 0xFFFFu)
@@ -177,7 +177,7 @@ static void emit_one_of_eight(unsigned slot)
     to = object_find_free(SLOT_EMIT_FIRST, SLOT_EMIT_END);
     if (to < 0)
         return;
-    object_start_at_place((uint8_t)stage4_s3_byte(S4S3_EMIT_KINDS, EMITTER_COUNT(o) & EMIT_KIND_MASK), slot, (unsigned)to);
+    object_start_at_place(stage4_s3_emit_kind(EMITTER_COUNT(o) & EMIT_KIND_MASK), slot, (unsigned)to);
     EMITTER_WAIT(o) = o->start_arg;
 }
 

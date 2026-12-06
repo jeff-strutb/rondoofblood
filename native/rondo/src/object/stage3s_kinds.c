@@ -25,7 +25,7 @@ void stage3s_kind_21(unsigned slot)
         (void)object_load_record(slot);
         return;
     }
-    list_channel_start(4, 2, (uint8_t)((scroll_low(g.scroll_y[0]) & 0x0Fu) + 0xAEu));
+    list_channel_start(4, 2, (uint8_t)((scroll_px_in_screen(g.scroll_y[0]) & 0x0Fu) + 0xAEu));
 }
 
 /* ---- kinds $27 and $28: the drifting blocks ---- */
@@ -35,10 +35,10 @@ void stage3s_kind_21(unsigned slot)
 static void wrap_vertical(Object *o)
 {
     if (object_y_screen(o) == 0xFF) {
-        if (object_y_low(o) < 0x80)
+        if (object_px_y_in_screen(o) < 0x80)
             o->y = (o->y & ~0xFF0000u) | 0x010000u;
     } else if (object_y_screen(o) == 0x01) {
-        if (object_y_low(o) >= 0x81)
+        if (object_px_y_in_screen(o) >= 0x81)
             o->y = (o->y & ~0xFF0000u) | 0xFF0000u;
     }
 }
@@ -118,14 +118,14 @@ void stage3s_kind_29(unsigned slot)
         o->frame = 0x14;
         break;
     case 1:
-        (void)object_step_frames(slot, stage3s_rising_piece_list());
+        (void)object_play_list(slot, stage3s_rising_piece_list());
         drop_every_32(slot);
         object_copy_place(slot - PARENT_BEFORE, slot);
         if (object_contact_with_player(slot, CARRY_WIDTH, CARRY_HEIGHT))
             o->state++;
         break;
     case 2:
-        (void)object_step_frames(slot, stage3s_rising_piece_list());
+        (void)object_play_list(slot, stage3s_rising_piece_list());
         drop_every_32(slot);
         object_apply_velocity_y(slot);
         if (!carry_player(slot))
@@ -223,7 +223,7 @@ void stage3s_kind_2d(unsigned slot)
 
     if (o->state == 0) {
         (void)object_load_record(slot);
-        o->frame = (uint8_t)(0x19u + (next_random(g.random) & 0x01u));
+        o->frame = (uint8_t)(0x19u + (next_random(&g.random) & 0x01u));
         return;
     }
     object_apply_gravity_unlimited(slot);
@@ -246,8 +246,8 @@ void stage3s_kind_2e(unsigned slot)
         return;
     (void)object_load_record(slot);
     o->sprite_flip = g.objects[0x10].sprite_flip;
-    object_set_vx_high(o, (uint8_t)((next_random(g.random) & 0x0Fu) - 8u));
-    object_set_vy_high(o, 0xE0);
+    o->vx = (int16_t)(((int)(next_random(&g.random) & 0x0Fu) - 8) * 0x100);   /* whole: started in an emptied slot (stage3s_chain.c object_find_free), the fractions are 0 */
+    o->vy = (int16_t)0xE000;
     object_apply_velocity(slot);
     o->vx = 0;
     o->vy = 0x0200;

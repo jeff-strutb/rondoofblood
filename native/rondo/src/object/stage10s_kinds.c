@@ -26,7 +26,8 @@ static uint8_t angle_to_player(unsigned slot)
 /* @routine 10CD:319 JumpByStateTable10CD319: kind $21, the stage's way out. Its record; with the scroll at its third screen down
    and under Y $30, and the player standing, his pad taken ($40 frames of $10); then while the scroll is not at its top he is pushed
    up; at the top the stage's next section is set up (camera mode $0C, raster effect $1C, the scroll from screen 1 to 6, the object
-   stream at $B229 across), the CD kept and the music faded, it is recorded and goes. */
+   stream at $B229 across), the CD kept and the music faded, it is recorded and goes.
+   @routine 10CD:331 LoadRecordTail10CD_331 */
 void stage10s_kind_21(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -37,13 +38,13 @@ void stage10s_kind_21(unsigned slot)
         (void)object_load_record(slot);
         break;
     case 1:                             /* @routine 10CD:334 */
-        if (g.y_hi_screen[0] != 2 || scroll_low(g.scroll_y[0]) >= 0x30 || (p->state | p->substate) != 0)
+        if (g.y_hi_screen[0] != 2 || scroll_px_in_screen(g.scroll_y[0]) >= 0x30 || (p->state | p->substate) != 0)
             break;
         player_force_pad(0x40, 0x10);
         o->state++;
         break;
     default:                            /* @routine 10CD:358 */
-        if (scroll_low(g.scroll_y[0]) != 0) {
+        if (scroll_px_in_screen(g.scroll_y[0]) != 0) {
             g.push_y = (uint16_t)((g.push_y & 0x00FFu) | 0xFF00u);
             g.player_push = 0x09;
             break;
@@ -86,14 +87,14 @@ void stage10s_kind_23(unsigned slot)
         (void)object_load_record(slot);
         return;
     }
-    if (screen >= 0 && (screen != 0 || object_y_low(p) >= 0xF0) && s->wait == 0) {
+    if (screen >= 0 && (screen != 0 || object_px_y_in_screen(p) >= 0xF0) && s->wait == 0) {
         to = object_find_free(0x30, 0x40);  /* @routine 10CD:3D9 */
         if (to >= 0) {
             object_clear((unsigned)to);
             object_start_at_place(KIND_RISER, slot, (unsigned)to);
             OBJECT_OWN(Stage10sRiser, &g.objects[to])->pick = s->sent;
             g.objects[to].facing_left = o->start_arg;
-            s->wait = (uint8_t)((next_random(g.random) & 0x0Fu) + 6u);
+            s->wait = (uint8_t)((next_random(&g.random) & 0x0Fu) + 6u);
             s->sent++;
             return;
         }
@@ -105,12 +106,13 @@ void stage10s_kind_23(unsigned slot)
 /* @routine 10CD:439: its list stepped. */
 static void riser_step_list(unsigned slot)
 {
-    (void)object_step_frames(slot, stage10s_riser_list(OBJECT_OWN(Stage10sRiser, &g.objects[slot])->list));
+    (void)object_play_list(slot, stage10s_riser_list(OBJECT_OWN(Stage10sRiser, &g.objects[slot])->list));
 }
 
 /* @routine 10CD:3F5 LoadAboveByWork10CD: kind $24. Its record at Y $DC by the player's X (offset by its pick), its list and sway's
    turn by its pick, sprite set 6; it rises ($01C0 a frame) drifting back and swaying ($20 by the sine of its sway's angle); off the
-   screen's top part or its middle band it goes. */
+   screen's top part or its middle band it goes.
+   @routine 10CD:451 FlutterUpUntilOff10CD */
 void stage10s_kind_24(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -122,19 +124,19 @@ void stage10s_kind_24(unsigned slot)
         (void)object_load_record(slot);
         pick = r->pick & 7u;
         r->list = stage10s_riser_list_number(pick);
-        object_set_y_low(o, 0xDC);
+        object_set_px_y_in_screen(o, 0xDC);
         o->y = (o->y & ~0xFF0000u);     /* its screen 0 */
-        object_set_x_low(o, object_x_low(&g.objects[PLAYER_SLOT]));
-        x = (uint16_t)((object_x_screen(o) << 8 | object_x_low(o)) + (uint16_t)stage10s_riser_dx(pick));
+        object_set_px_x_in_screen(o, object_px_x_in_screen(&g.objects[PLAYER_SLOT]));
+        x = (uint16_t)((object_px_x(o)) + (uint16_t)stage10s_riser_dx(pick));
         object_set_x_screen(o, (uint8_t)(x >> 8));
-        object_set_x_low(o, (uint8_t)x);
+        object_set_px_x_in_screen(o, (uint8_t)x);
         r->turn = stage10s_riser_turn(pick);
         riser_step_list(slot);
         o->sprite_set = 6;
         return;
     }
-    if ((int8_t)object_y_screen(o) < 0 || object_y_low(o) < 0x68
-        || (object_x_screen(o) != 0 && object_x_low(o) < 0xD0 && object_x_low(o) >= 0x30)) {
+    if ((int8_t)object_y_screen(o) < 0 || object_px_y_in_screen(o) < 0x68
+        || (object_x_screen(o) != 0 && object_px_x_in_screen(o) < 0xD0 && object_px_x_in_screen(o) >= 0x30)) {
         object_clear(slot);
         return;
     }
@@ -161,7 +163,7 @@ static uint8_t bat_angle_by_side(unsigned slot)
 {
     unsigned side = object_side_of_player(slot) & 0x01u;
 
-    return (uint8_t)((next_random(g.random) & 0x7Fu) + stage10s_bat_angle_base(side));
+    return (uint8_t)((next_random(&g.random) & 0x7Fu) + stage10s_bat_angle_base(side));
 }
 
 /* @routine 10CD:019 JumpByStateTable10CD019: kind $26. Its record with a random angle (above when armed, else on the player's side),
@@ -176,13 +178,13 @@ void stage10s_kind_26(unsigned slot)
     case 0:                             /* @routine 10CD:035 */
         (void)object_load_record(slot);
         if (o->start_arg != 0) {
-            b->angle = (uint8_t)((next_random(g.random) & 0x3Fu) + 0xA0u);
-            b->count = stage10s_bat_count_armed(next_random(g.random) & 0x03u);
+            b->angle = (uint8_t)((next_random(&g.random) & 0x3Fu) + 0xA0u);
+            b->count = stage10s_bat_count_armed(next_random(&g.random) & 0x03u);
         } else {
             b->angle = bat_angle_by_side(slot);
-            b->count = stage10s_bat_count(next_random(g.random) & 0x03u);
+            b->count = stage10s_bat_count(next_random(&g.random) & 0x03u);
         }
-        b->speed = stage10s_bat_speed(next_random(g.random) & 0x03u);
+        b->speed = stage10s_bat_speed(next_random(&g.random) & 0x03u);
         break;
     case 1:                             /* @routine 10CD:09A */
         object_set_velocity_from_angle(o, b->angle, b->speed);
@@ -197,9 +199,9 @@ void stage10s_kind_26(unsigned slot)
         o->state++;
         break;
     case 2:                             /* @routine 10CD:0C6 */
-        if (object_step_frames(slot, stage10s_list(S10_LIST_BAT_WAKE)) != FRAME_LIST_ENDED)
+        if (object_play_list(slot, stage10s_list(S10_LIST_BAT_WAKE)) != FRAME_LIST_ENDED)
             break;
-        if ((next_random(g.random) & 0x01u) != 0)
+        if ((next_random(&g.random) & 0x01u) != 0)
             b->angle = bat_angle_by_side(slot);
         else
             b->angle = angle_to_player(slot);
@@ -208,7 +210,7 @@ void stage10s_kind_26(unsigned slot)
         o->state++;
         break;
     case 3:                             /* @routine 10CD:126 StepListC170ThenMoveAlongAngle */
-        (void)object_step_frames(slot, stage10s_list(S10_LIST_BAT_FLY));
+        (void)object_play_list(slot, stage10s_list(S10_LIST_BAT_FLY));
         object_set_velocity_from_angle(o, b->angle, b->speed);
         object_apply_velocity(slot);
         b->speed = (uint16_t)(b->speed + 0x000Cu);
@@ -220,14 +222,15 @@ void stage10s_kind_26(unsigned slot)
         o->state++;
         break;
     default:                            /* @routine 10CD:181 */
-        if (object_step_frames(slot, stage10s_list(S10_LIST_BAT_END)) == FRAME_LIST_ENDED)
+        if (object_play_list(slot, stage10s_list(S10_LIST_BAT_END)) == FRAME_LIST_ENDED)
             object_clear(slot);
         break;
     }
 }
 
 /* @routine 10CD:1A1 LoadAimScattered10CD: kind $27. Its record and a random speed at the player, scattered up to $20 either way;
-   its list moving (hit-tested from frame $70); at its end it goes. */
+   its list moving (hit-tested from frame $70); at its end it goes.
+   @routine 10CD:1D8 ListMoveUntil10CD */
 void stage10s_kind_27(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -238,12 +241,12 @@ void stage10s_kind_27(unsigned slot)
     if (o->state == 0) {
         (void)object_load_record(slot);
         aim = angle_to_player(slot);
-        speed = stage10s_spore_speed(next_random(g.random) & 0x03u);
-        scatter = (uint8_t)((next_random(g.random) & 0x3Fu) - 0x20u);
+        speed = stage10s_spore_speed(next_random(&g.random) & 0x03u);
+        scatter = (uint8_t)((next_random(&g.random) & 0x3Fu) - 0x20u);
         object_set_velocity_from_angle(o, (uint8_t)(aim + scatter), speed);
         return;
     }
-    if (object_step_frames(slot, stage10s_list(S10_LIST_SPORE)) == FRAME_LIST_ENDED) {
+    if (object_play_list(slot, stage10s_list(S10_LIST_SPORE)) == FRAME_LIST_ENDED) {
         object_clear(slot);
         return;
     }
@@ -254,7 +257,9 @@ void stage10s_kind_27(unsigned slot)
 
 /* @routine 10CC:7A4 LaunchByArg10CC: kind $28. Its record; armed, a first step by its facing and the boss's facing turned, else the
    boss's direction along X; a speed of $0440 at a random angle about that direction's base; then its list falling, and it goes at
-   the list's end. */
+   the list's end.
+   @routine 10CC:7CB LaunchByMotion10CC
+   @routine 10CC:7F2 ListThenFall10CC */
 void stage10s_kind_28(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -265,19 +270,21 @@ void stage10s_kind_28(unsigned slot)
     if (o->state == 0) {
         (void)object_load_record(slot);
         if (o->start_arg != 0) {
-            object_set_vx_high(o, stage10s_chip_step_x(o->facing_left));
-            object_set_vy_high(o, 0xF4);
+            /* The chip with a start argument is started (@routine 10CC:550) in the first slot of $13 to $1F whose kind is 0, with no clear,
+               so its speeds' fractions are not proven 0: only the high bytes are set, the low bytes kept. */
+            o->vx = (int16_t)((uint16_t)(o->vx & 0x00FF) | (uint16_t)stage10s_chip_step_x(o->facing_left));
+            o->vy = (int16_t)((uint16_t)(o->vy & 0x00FF) | 0xF400u);
             object_apply_velocity(slot);
             direction = (boss->facing_left ^ 1u) & 1u;
         } else {
             direction = boss->vx < 0 ? 1u : 0u;
         }
-        angle = (uint8_t)((next_random(g.random) & 0x3Fu) - 0x20u + stage10s_chip_angle_base(direction));
+        angle = (uint8_t)((next_random(&g.random) & 0x3Fu) - 0x20u + stage10s_chip_angle_base(direction));
         object_set_velocity_from_angle(o, angle, 0x0440);
         o->state++;
         return;
     }
-    if (object_step_frames(slot, stage10s_list(S10_LIST_CHIP)) == FRAME_LIST_ENDED) {
+    if (object_play_list(slot, stage10s_list(S10_LIST_CHIP)) == FRAME_LIST_ENDED) {
         object_clear(slot);
         return;
     }
@@ -386,7 +393,8 @@ OBJECT_OWN_FITS(Stage10sSeeker);
 
 /* @routine 10CD:23E LoadArcBySlot10CD: kind $2E. Its record, a first step and angle by its slot (from $13), speed 3; then it flies
    on its list turning at the player 4 at a time: aimed within 8 it speeds up $10 a frame (held at $03C0), else slows $10 down to
-   $0050. */
+   $0050.
+   @routine 10CD:28D HomeArc10CD */
 void stage10s_kind_2e(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -397,8 +405,8 @@ void stage10s_kind_2e(unsigned slot)
 
     if (o->state == 0) {
         (void)object_load_record(slot);
-        object_set_vx_high(o, stage10s_seeker_step_x(n));
-        object_set_vy_high(o, stage10s_seeker_step_y(n));
+        o->vx = stage10s_seeker_step_x(n);          /* state 0 of a seeker started in an emptied slot: both speeds 0 */
+        o->vy = stage10s_seeker_step_y(n);
         s->angle = stage10s_seeker_angle(n);
         if (o->facing_left != 0)
             object_negate_velocity_x(slot);
@@ -406,7 +414,7 @@ void stage10s_kind_2e(unsigned slot)
         s->speed = 0x0300;
         return;
     }
-    (void)object_step_frames(slot, stage10s_list(S10_LIST_SEEKER));
+    (void)object_play_list(slot, stage10s_list(S10_LIST_SEEKER));
     object_set_velocity_from_angle(o, s->angle, s->speed);
     object_apply_velocity(slot);
     target = angle_to_player(slot);
@@ -427,7 +435,8 @@ void stage10s_kind_2e(unsigned slot)
 }
 
 /* @routine 10CC:631 LoadAimByFacing10CC: kind $2F. Its record at frame 1, a speed by its facing and 6 up; once the boss is in its
-   third step on, frame $12, falling. */
+   third step on, frame $12, falling.
+   @routine 10CC:659 FallWhenSlot16Ready10CC */
 void stage10s_kind_2f(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -436,7 +445,7 @@ void stage10s_kind_2f(unsigned slot)
         (void)object_load_record(slot);
         o->frame = 1;
         o->vx = stage10s_hopper_vx(o->facing_left);
-        object_set_vy_high(o, 0xFA);
+        o->vy = (int16_t)0xFA00;        /* state 0 of a half started in an emptied slot: Y speed 0 */
         return;
     }
     if (g.objects[BOSS_SLOT].substate < 3)
@@ -453,10 +462,10 @@ void stage10s_kind_30(unsigned slot)
 
     if (o->state == 0) {
         (void)object_load_record(slot);
-        object_set_vy_high(o, 0xF6);
+        o->vy = (int16_t)0xF600;        /* state 0 of a half started in an emptied slot: Y speed 0 */
         return;
     }
-    (void)object_step_frames(slot, stage10s_list(S10_LIST_DROP));
+    (void)object_play_list(slot, stage10s_list(S10_LIST_DROP));
     object_apply_gravity(slot);
     object_apply_velocity_y(slot);
 }

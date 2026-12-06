@@ -14,6 +14,7 @@
 #include "object/stage10_g3.h"
 #include "object/stage10_g4.h"
 #include "object/stage2.h"
+#include "system/dev_state.h"
 
 #define KINDS 256u
 
@@ -106,3 +107,4 @@ static void dispatch(unsigned slot)
 }
 
 const ObjectStage stage10_objects = { OVERLAY_SECTOR_1019, dispatch };
+STATE_TARGET(stage10_objects);

@@ -221,36 +221,71 @@ typedef struct ListChannel {
 } ListChannel;
 
 /* ---- the save file (system/disc_load.c BackupRead/BackupWrite, system/game_mode.c SaveProgress) -----------------
-   The backup file as the original kept it in RAM, SAVE_FILE_BYTES bytes (saved as the one native save). A slot lies
-   save_slot_offset(slot) (data/data.h) bytes in. Named offsets inside a slot, from the routines that read and write them: */
-#define SAVE_CHARACTER 0x00             /* the character (ProgressCharacter) */
-#define SAVE_STAGES_REACHED 0x01        /* SAVE_STAGE_BYTES bytes (StagesReached) */
-#define SAVE_STAGES_VISITED 0x0B        /* SAVE_STAGE_BYTES bytes (StagesVisited); SaveProgress copies $14 bytes from StagesReached */
-#define SAVE_CONTINUES 0x1D             /* continues used, 2 bytes BCD low first */
-#define SAVE_SCORE_TOTAL 0x1F           /* total score, 3 bytes BCD low first */
-#define SAVE_BONUS_SEEN 0x25            /* SaveBonusSeen (game_mode.c:45): score total plus 6 */
+   The backup file as the original kept it in RAM: SAVE_SLOTS slots of SAVE_SLOT_BYTES bytes each on the disk. Here each slot is a
+   typed struct; the disk bytes are made from it and read into it explicitly (system/save.c save_pack, save_unpack), so the file stays
+   byte for byte the original's. The numbers (the continues, the score total) are numbers here and packed decimal on the disk. */
+typedef struct SaveSlot {
+    uint8_t character_bits;             /* disk +$00 the progress character and the flags of what the slot has (bit 0 data, bit 2 a game begun...) */
+    uint8_t reached[SAVE_STAGE_BYTES];  /* +$01 StagesReached: the stage bits by character (the bit 0 of the first is "used") */
+    uint8_t visited[SAVE_STAGE_BYTES];  /* +$0B StagesVisited (SaveProgress copies the $14 bytes of both) */
+    uint8_t name[8];                    /* +$15 the name, eight tile numbers */
+    uint16_t continues;                 /* +$1D the continues used, a number 0 to 999 (two packed decimal bytes on the disk, low first) */
+    uint32_t score_total;               /* +$1F the total score, a number 0 to 999999 (three packed decimal bytes, low first) */
+    uint8_t bought[2];                  /* +$22 the bought bits of the shop's entries (entries 0 to 7, then 8 and up) */
+    uint8_t intro_seen;                 /* +$24 1 once its first game has been started */
+    uint8_t bonus_seen;                 /* +$25 SaveBonusSeen: 1 once its game has seen the bonus stage */
+    uint8_t spare[10];                  /* +$26 to +$2F nothing names them (stage 12 and the stage 14 blocks write marks over the file's bytes here) */
+} SaveSlot;
+#define SAVE_SLOT_BYTES 0x30
 typedef struct SaveFile {
-    uint8_t bytes[SAVE_FILE_BYTES];     /* $7D00 (144) */
+    SaveSlot slots[SAVE_SLOTS];
 } SaveFile;
 
 /* ---- scroll and band positions ------------------------------------------------------------------------------------
    A scroll entry's X or Y and a raster band's X or Y are 16.8 values like an object's position: bits 8 to 23 the pixel, bits
-   0 to 7 its fraction. The pixel's low byte is the place on the screen, its high byte the screen (the original's low and high
-   bytes). The original often wrote one byte alone, leaving the others as they were; these read and write them so. A step is
-   8.8, signed (int16_t): its high byte is the whole pixels a frame, its low byte the fraction. */
+   0 to 7 its fraction. The pixel lies on a 256-pixel screen: its place within the screen and the screen. The original often set
+   the place within the screen, or the screen, leaving the rest as it was; these read and write them so, as whole-value
+   arithmetic. A step is 8.8, signed (int16_t): its whole pixels a frame and its fraction. */
 static inline uint16_t scroll_px(uint32_t pos) { return (uint16_t)(pos >> 8); }
-static inline uint8_t scroll_low(uint32_t pos) { return (uint8_t)(pos >> 8); }
-static inline uint8_t scroll_high(uint32_t pos) { return (uint8_t)(pos >> 16); }
-static inline uint8_t scroll_fraction(uint32_t pos) { return (uint8_t)pos; }
-static inline uint32_t scroll_with_px(uint32_t pos, uint16_t pixel) { return ((uint32_t)pixel << 8) | (pos & 0xFFu); }
-static inline uint32_t scroll_with_low(uint32_t pos, uint8_t low) { return (pos & ~0xFF00u) | ((uint32_t)low << 8); }
-static inline uint32_t scroll_with_high(uint32_t pos, uint8_t high) { return (pos & ~0xFF0000u) | ((uint32_t)high << 16); }
-static inline uint32_t scroll_with_fraction(uint32_t pos, uint8_t fraction) { return (pos & ~0xFFu) | fraction; }
-/* A step's high byte alone and its low byte alone. */
-static inline uint8_t step_high(int16_t step) { return (uint8_t)((uint16_t)step >> 8); }
-static inline uint8_t step_low(int16_t step) { return (uint8_t)step; }
-static inline int16_t step_with_high(int16_t step, uint8_t high) { return (int16_t)(((uint16_t)step & 0xFFu) | ((uint16_t)high << 8)); }
-static inline int16_t step_with_low(int16_t step, uint8_t low) { return (int16_t)(((uint16_t)step & 0xFF00u) | low); }
+static inline uint8_t scroll_px_in_screen(uint32_t pos) { return (uint8_t)(scroll_px(pos) % 256u); }
+static inline uint8_t scroll_screen(uint32_t pos) { return (uint8_t)(scroll_px(pos) / 256u); }
+static inline uint8_t scroll_fraction(uint32_t pos) { return (uint8_t)(pos % 256u); }
+static inline uint32_t scroll_with_px(uint32_t pos, uint16_t pixel) { return (uint32_t)pixel * 256u + scroll_fraction(pos); }
+static inline uint32_t scroll_with_px_in_screen(uint32_t pos, uint8_t px)
+{
+    return scroll_with_px(pos, (uint16_t)(scroll_screen(pos) * 256u + px));
+}
+static inline uint32_t scroll_with_screen(uint32_t pos, uint8_t screen)
+{
+    return scroll_with_px(pos, (uint16_t)(screen * 256u + scroll_px_in_screen(pos)));
+}
+static inline uint32_t scroll_with_fraction(uint32_t pos, uint8_t fraction) { return pos - scroll_fraction(pos) + fraction; }
+/* A step's whole pixels and its fraction, read and set apart. */
+static inline int8_t step_whole(int16_t step) { return (int8_t)(step >> 8); }
+static inline uint8_t step_fraction(int16_t step) { return (uint8_t)(step & 0xFF); }
+static inline int16_t step_with_whole(int16_t step, int8_t whole) { return (int16_t)(whole * 256 + step_fraction(step)); }
+static inline int16_t step_with_fraction(int16_t step, uint8_t fraction) { return (int16_t)(step_whole(step) * 256 + fraction); }
+
+/* A score or a count is a number; its decimal digits matter only where it is shown or written to the save. The pair of digits n (0 the
+   units and tens, 1 the hundreds and thousands, 2 the tens of thousands and up) of a number as the original's packed byte held them. */
+static inline uint8_t decimal_pair(uint32_t value, unsigned n)
+{
+    unsigned pair;
+
+    for (; n != 0; n--)
+        value /= 100u;
+    pair = (unsigned)(value % 100u);
+    return (uint8_t)((pair / 10u) << 4 | (pair % 10u));
+}
+/* The number of packed decimal digits (a table's or a file's BCD bytes, the low byte first in the low bits). */
+static inline uint32_t decimal_number(uint32_t bcd)
+{
+    uint32_t value = 0;
+
+    for (unsigned place = 1; bcd != 0; bcd >>= 4, place *= 10u)
+        value += (bcd & 0x0Fu) * place;
+    return value;
+}
 
 /* ---- the whole state --------------------------------------------------------------------------------------------- */
 typedef struct State {
@@ -267,6 +302,8 @@ typedef struct State {
     uint8_t fade_active;                /* $203C 1 while the stage's fade runs */
     uint8_t attract_step;               /* $203E which demo stage comes next */
     uint8_t frame_count;                /* $2047 counts vertical blanks */
+    uint16_t menu_scroll_kept;          /* the file menu's kept scroll word (its X word, then the shift); the original used the first X and Y speed bytes */
+    uint16_t scene_counter;             /* the cutscene, ending and attract scenes' frame counter (a 16-bit number) */
     uint8_t wait_timer[4];              /* $2078 (4) frames or steps left in each of four waits */
     uint8_t demo_pad_last;              /* $207C the pad a demo's record gave the frame before */
     uint8_t demo_pad_frames;            /* $207D frames left of the demo record's current pad */
@@ -276,10 +313,10 @@ typedef struct State {
     uint8_t cd_track;                   /* $209C the last CD track asked for */
     uint8_t fade_sound;                 /* $209D the sound the fade sends at its end */
     uint8_t music_wanted;               /* $20A2 set to hex FF at start */
-    uint8_t random[4];                  /* $2020 (4) the generator's state, low byte first (math/next_random) */
+    uint32_t random;                    /* $2020 (4) the generator's state, a 32-bit number (the original's four bytes, low first; math/next_random) */
 
     /* -- stage: which stage, who plays, what the player holds (system/stage_*.c) -- */
-    uint8_t score[3];                   /* $2024 (3) the score, BCD, low byte first */
+    uint32_t score;                     /* $2024 (3) the score, a number 0 to 999999 (the original kept it as three BCD bytes, low first) */
     uint8_t save_slot;                  /* $2027 the save slot in use; negative none */
     uint8_t mode_step;                  /* $2080 the step of the mode's part that runs: the stage death's step, the file menu page's step, the continue screen's fade mark; cleared on entering a stage */
     uint8_t stage;                      /* $2081 the stage; bit 7 secret; bit 6 asks for a restart */
@@ -300,9 +337,9 @@ typedef struct State {
     uint8_t spare_2091;                 /* $2091 only ever cleared (entering a stage, the continue screen); the original reads it only in code nothing loads */
     uint8_t boss_beaten;                /* $2092 stage 4: 1 once its boss is beaten (the shards wait while it is not 0); 0 at the section's start; cleared on entering a stage; the second room keeps the ADPCM when it is 4 */
     uint8_t item_in_hand;               /* $2093 0 and 1 the whip, 2 to 5 a thrown item, 6 to 8 a special; cleared with the score */
-    uint8_t hearts;                     /* $2094 hearts, BCD; set when the player starts */
+    uint8_t hearts;                     /* $2094 hearts, a number 0 to 99 (the original kept BCD); set when the player starts */
     uint8_t hearts_shown;               /* $2095 the hearts as the stage's tile rows last drew them; set to 5 on entering a stage */
-    uint8_t score_add[2];               /* $2096 (2) score to add to the save, BCD, low first */
+    uint16_t score_add;                 /* $2096 (2) score to add to the save, a number 0 to 9999 (the original kept two BCD bytes, low first) */
     uint8_t player_health;              /* $2098 the player's health */
     uint8_t health_shown;               /* $2099 the health as the stage's bar last drew it (counts toward player_health); cleared on entering a stage */
     uint8_t character;                  /* $209F which character plays */
@@ -460,5 +497,10 @@ typedef struct State {
 } State;
 
 extern State g;
+
+/* The level position along X or Y of a scroll entry: its screen number (x_hi_screen / y_hi_screen, a value of its own that
+ * the scroll advance counts) with the scroll's pixel byte; derived on each read. */
+static inline uint16_t scroll_level_x(unsigned entry) { return (uint16_t)(g.x_hi_screen[entry] << 8 | scroll_px_in_screen(g.scroll_x[entry])); }
+static inline uint16_t scroll_level_y(unsigned entry) { return (uint16_t)(g.y_hi_screen[entry] << 8 | scroll_px_in_screen(g.scroll_y[entry])); }
 
 #endif

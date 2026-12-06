@@ -11,6 +11,7 @@
 
 #include "npce/npce.h"
 #include "data/data.h"
+#include "data/video_places.h"
 
 #define SCREEN_MODES 2          /* the timing tables hold a word for each of two modes */
 
@@ -36,50 +37,41 @@ ScreenSetup screen_setup(unsigned mode);
 #define SCREEN_MAP_COLUMNS 64           /* the map's width in every screen after the boot mode (ex_scrsiz 5, 64 x 64): the tables' map
                                            entries, counted along the rows, are places at this width */
 
-typedef struct MapPlace {               /* an entry of the background map */
-    unsigned column, row;
-} MapPlace;
-
-typedef struct TileWord {               /* a word of a tile of the pattern store (`word` may pass 15, on into the next tiles) */
-    unsigned tile, word;
-} TileWord;
-
 /* A map entry from the word the original's data holds it in (the tile in bits 0 to 11, the palette in 12 to 15), and the word of an entry. */
 npce_map_entry map_entry_from_word(uint16_t word);
 uint16_t map_entry_word(npce_map_entry entry);
 
 /* ---- the raster effects' tables (the resident kernel's, RasterEffect*, src/rondo/system/raster.c) ----
-   Each effect reads its bands, Y adds and lines by the step it is at (a table of bytes; the Y adds of some are words, low byte then
-   high), and a wave is a table of words by the wave's phase. */
-typedef enum RasterTable {
-    RASTER_EFFECT6_BANDS,
-    RASTER_EFFECT6_Y_ADDS,
-    RASTER_EFFECT6_LINES,
-    RASTER_EFFECT7_Y_ADDS,
-    RASTER_EFFECT8_BANDS,
-    RASTER_EFFECT8_Y_ADDS,
-    RASTER_EFFECT8_LINES,
-    RASTER_FLICKER_MASKS,
-    RASTER_EFFECT12_BANDS,
-    RASTER_EFFECT12_Y_ADDS,
-    RASTER_EFFECT12_LINES,
-    RASTER_EFFECT13_BANDS,
-    RASTER_EFFECT13_Y_ADDS,
-    RASTER_EFFECT13_LINES,
-    RASTER_WATER_WAVE,
-    RASTER_EFFECT16_BANDS,
-    RASTER_EFFECT16_Y_ADDS,
-    RASTER_EFFECT16_LINES,
-    RASTER_EFFECT17_BANDS,
-    RASTER_EFFECT17_Y_ADDS,
-    RASTER_EFFECT17_LINES,
-    RASTER_DEEP_WAVE,
-    RASTER_EFFECT30_BANDS,
-    RASTER_EFFECT30_Y_ADDS,
-    RASTER_EFFECT30_LINES,
-} RasterTable;
-/* Byte `index` of table `table`. */
-uint8_t raster_table_byte(RasterTable table, unsigned index);
+   Each many-band effect reads its bands, Y adds and lines by the step it is at, from 1 (the Y adds of some are words); a wave is a
+   table of words by the wave's phase. data/video_data.h holds them; a step or word outside what the effect's code reads stops. */
+#define RASTER_WAVE_WORDS 8u            /* a wave's phase: three bits */
+
+typedef struct RasterSteps {            /* an effect's tables by step: a byte or a word of Y add */
+    const uint8_t *bands, *lines, *y_adds;
+    const uint16_t *y_add_words;
+    uint8_t steps;                      /* the last step its code reads */
+} RasterSteps;
+
+typedef enum RasterStepTable {
+    RASTER_STEPS_6,
+    RASTER_STEPS_7,                     /* effect 6's bands and lines, its Y adds words */
+    RASTER_STEPS_8,
+    RASTER_STEPS_12,
+    RASTER_STEPS_13,
+    RASTER_STEPS_16,
+    RASTER_STEPS_17,
+    RASTER_STEPS_30
+} RasterStepTable;
+
+uint8_t raster_step_band(RasterStepTable table, unsigned step);
+uint8_t raster_step_line(RasterStepTable table, unsigned step);
+uint8_t raster_step_y_add(RasterStepTable table, unsigned step);
+uint16_t raster_step_y_add_word(RasterStepTable table, unsigned step);
+/* Effect 8's flicker mask by the frame count's bit 0. */
+uint8_t raster_flicker_mask(unsigned bit);
+/* Word `word` (< RASTER_WAVE_WORDS) of the water wave (effect 15) and the deep wave (effects 24, 26, 27). */
+uint16_t raster_water_wave(unsigned word);
+uint16_t raster_deep_wave(unsigned word);
 
 /* ---- the list channels' lists of copies (RunListChannel, src/rondo/system/list_channels.c) ----
    A kind 3 channel steps a list of copies inside video memory. Each entry is a step; the channel keeps `place` (a 16-bit value only
@@ -103,25 +95,6 @@ typedef struct CopyStep {
     uint16_t next;                  /* the place of the entry after this one */
 } CopyStep;
 
-/* ---- the VRAM lists (VramListRun and its command streams, src/rondo/system/vram_update.c, the 00C5 build) ----
-   A list is entries, each naming a block of the game's loaded graphics or a stream of commands and the video memory address it
-   writes to. Here they are read as the uploads they come to: map entries to a place in the map, or words of tiles. */
-typedef struct VramUpload {
-    bool in_map;                        /* map entries (`entries` from `map`), or tile words (`words` from `tile`) */
-    MapPlace map;
-    TileWord tile;
-    unsigned count;                     /* the entries or words */
-    const npce_map_entry *entries;      /* good until the callback returns */
-    const uint16_t *words;
-} VramUpload;
-
-typedef void (*VramUploadFn)(const VramUpload *upload);
-
-/* Calls `put` for each upload the list makes, in order, until its end; `map_columns` is the map's width now, the width the list's map entry numbers are made places at. `idle` is the idle flag's bit 0, which changes the banks an
-   entry names (a source in banks $28 to $2F is lowered unless it is set, and bank 0 is replaced when it is). An entry whose source
-   lies outside the loaded banks is said once on stderr and skipped. */
-void vram_list_uploads(VramList list, bool idle, unsigned map_columns, VramUploadFn put);
-
 /* ---- the object sprites' tables (WriteObjectSprites and EmitObjectSprites, src/rondo/system/layer_draw.c) ----
    They lie in the sprite code's bank, whose pointers count from the window's address. A sprite set has a table of frames, a frame a
    description of its parts; each part is five bytes. */
@@ -144,5 +117,7 @@ uint8_t sprite_mirror_x(unsigned wide);
 uint8_t sprite_least_x(unsigned wide);
 /* The draw order for the stage value `value`: the objects in the order their sprites are put. False when the table names none. */
 bool sprite_draw_order(uint8_t value, uint8_t order[SPRITE_ORDER_ENTRIES]);
+/* Says a scene was loaded for `character`: if it reads the sprite tables, the readers above use its tables from now on. */
+void sprite_tables_scene_loaded(uint8_t scene, unsigned character);
 
 #endif

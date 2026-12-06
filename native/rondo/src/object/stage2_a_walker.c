@@ -117,7 +117,7 @@ static void load_then_state_by_kind_byte(unsigned slot, Object *o)
 /* @routine 051B:368 StepListB37FThenNext: steps the walking list; when it ends the animation restarts and the substate moves on. */
 static void step_walk_start(unsigned slot, Object *o)
 {
-    if (object_step_frames(slot, stage2_a_bytes(S2A_LIST_WALK_START)) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage2_a_list(S2A_LIST_WALK_START)) != FRAME_LIST_ENDED)
         return;
     reset_animation(o);
     o->substate++;
@@ -126,7 +126,7 @@ static void step_walk_start(unsigned slot, Object *o)
 /* @routine 051B:392 StepListB3B8ThenLand: steps the jump's list and stops on landing; landed it takes X speed $FEE0 and moves on. */
 static void step_jump_then_land(unsigned slot, Object *o)
 {
-    object_step_frames(slot, stage2_a_bytes(S2A_LIST_JUMP_LAND));
+    object_play_list(slot, stage2_a_list(S2A_LIST_JUMP_LAND));
     if ((object_stop_on_landing(slot, HEIGHT_PROBE, true, false) & PROBE_FLOOR) == 0)
         return;
     o->vx = (int16_t)0xFEE0;
@@ -137,7 +137,7 @@ static void step_jump_then_land(unsigned slot, Object *o)
 /* @routine 051B:3C3 StepListB37FUnlessFar: beyond the first screen, or when the walking list ends, to the next state. */
 static void step_walk_unless_far(unsigned slot, Object *o)
 {
-    if (object_px_x(o) < 0x100 && object_step_frames(slot, stage2_a_bytes(S2A_LIST_WALK_START)) != FRAME_LIST_ENDED)
+    if (object_px_x(o) < 0x100 && object_play_list(slot, stage2_a_list(S2A_LIST_WALK_START)) != FRAME_LIST_ENDED)
         return;
     reset_animation(o);
     o->state++;
@@ -162,7 +162,7 @@ static void walk_turn_or_jump(unsigned slot, Object *o)
         o->state = 3;
         return;
     }
-    if (object_step_frames(slot, stage2_a_bytes(S2A_LIST_WALK_STEP)) != FRAME_CHANGED)
+    if (object_play_list(slot, stage2_a_list(S2A_LIST_WALK_STEP)) != FRAME_CHANGED)
         return;
     hits = object_move_and_land(slot, HEIGHT_PROBE);
     if (hits & PROBE_WALL) {
@@ -190,7 +190,7 @@ static void walk_turn_or_jump(unsigned slot, Object *o)
 static void turn_then_state_2(unsigned slot, Object *o)
 {
     set_hitbox_by_frame(o);
-    if (object_step_frames(slot, stage2_a_list_by_word(S2A_TURN_LISTS, (WALK_SIDE(o) ^ o->facing_left) & 0x7Fu)) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage2_a_turn_list(WALK_SIDE(o) ^ o->facing_left)) != FRAME_LIST_ENDED)
         return;
     set_hitbox_0c18(o);
     o->state = 2;
@@ -230,7 +230,7 @@ static void state_4(unsigned slot, Object *o)
         o->substate++;
         break;
     case 1:
-        if (object_px_x(o) >= 0x100 || (uint8_t)(object_x_low(o) >> 4) >= (uint8_t)(o->start_arg & 0x0Fu))
+        if (object_px_x(o) >= 0x100 || (uint8_t)(object_px_x_in_screen(o) >> 4) >= (uint8_t)(o->start_arg & 0x0Fu))
             break;
         draw_tile_script((uint8_t)(((o->start_arg & 0x70u) >> 4) + 1u), 0);
         object_clear(slot + 1u);
@@ -247,7 +247,7 @@ static void state_4(unsigned slot, Object *o)
             break;
         bits = object_side_of_player(slot) & 0x01u;
         o->facing_left = (uint8_t)bits;
-        o->vx = (int16_t)object_table_word(stage2_a_bytes(S2A_SIDE_SPEEDS) + (bits << 1));
+        o->vx = stage2_a_side_speed(bits);
         WALK_SIDE(o) = 0;
         o->state = 2;
         o->substate = 0;
@@ -288,14 +288,14 @@ static void state_5(unsigned slot, Object *o)
         }
         if (WALK_CLOCK(o) == 0)
             WALK_SIDE(o) ^= 0x01;
-        if (object_step_frames(slot, stage2_a_bytes(S2A_LIST_WALK_NEAR)) != FRAME_CHANGED)
+        if (object_play_list(slot, stage2_a_list(S2A_LIST_WALK_NEAR)) != FRAME_CHANGED)
             break;
-        o->vx = (int16_t)object_table_word(stage2_a_bytes(S2A_WALK_NEAR_SPEEDS) + (WALK_SIDE(o) << 1));
+        o->vx = stage2_a_walk_near_speed(WALK_SIDE(o));
         object_apply_velocity_x(slot);
         break;
     }
     case 2:
-        if (object_step_frames(slot, stage2_a_bytes(S2A_LIST_TO_STATE_2)) != FRAME_LIST_ENDED)
+        if (object_play_list(slot, stage2_a_list(S2A_LIST_TO_STATE_2)) != FRAME_LIST_ENDED)
             break;
         o->vx = (int16_t)0xFEE0;
         WALK_SIDE(o) = 0;
@@ -335,7 +335,7 @@ static void state_6(unsigned slot, Object *o)
             o->substate++;
         break;
     case 2:
-        step = object_step_frames(slot, stage2_a_bytes(S2A_LIST_THROW));
+        step = object_play_list(slot, stage2_a_list(S2A_LIST_THROW));
         if (step == FRAME_LIST_ENDED) {
             object_clear(slot);
             break;
@@ -347,10 +347,10 @@ static void state_6(unsigned slot, Object *o)
             break;
         sound_play(0x15);
         throw_number = THROW_NUMBER(o);
-        object_start_at_place(stage2_a_bytes(S2A_THROW_KINDS)[throw_number], slot, (unsigned)to);
+        object_start_at_place(stage2_a_throw_kind(throw_number), slot, (unsigned)to);
         /* the thrown object is new: its speeds are whole pixels, the table's bytes */
-        g.objects[to].vx = (int16_t)(stage2_a_bytes(S2A_THROW_SPEEDS)[throw_number << 1] << 8);
-        g.objects[to].vy = (int16_t)(stage2_a_bytes(S2A_THROW_SPEEDS)[(throw_number << 1) + 1u] << 8);
+        g.objects[to].vx = (int16_t)(stage2_a_throw_speed(throw_number).x << 8);
+        g.objects[to].vy = (int16_t)(stage2_a_throw_speed(throw_number).y << 8);
         object_apply_velocity((unsigned)to);
         THROW_NUMBER(o)++;
         break;
@@ -360,6 +360,7 @@ static void state_6(unsigned slot, Object *o)
 
 /*
  * @routine 051B:2E7 CountCheckThenByState051B
+ * @routine 051B:350 JumpByPhaseTable051B350
  * WHAT IT DOES: Counts WALK_CLOCK up, sends a hit object to state 6, and runs the handler of the object's state: 0 start, 1 walking
  * (by phase), 2 walk or jump, 3 turn, 4 waiting as scenery, 5 on guard, 6 hurt.
  * WAITS: no.
@@ -417,7 +418,7 @@ static void follow_block(unsigned slot, Object *o)
 static void land_with_speeds(unsigned slot, Object *o)
 {
     unsigned hits = object_stop_on_landing(slot, HEIGHT_PROBE_BLOCK, true, false);
-    unsigned row;
+    Stage2ASpeed speed;
 
     if (hits & PROBE_WALL) {
         o->hit_status |= 0x80;
@@ -425,9 +426,9 @@ static void land_with_speeds(unsigned slot, Object *o)
     }
     if ((hits & PROBE_FLOOR) == 0)
         return;
-    row = (uint8_t)(BLOCK_BOUNCES(o) << 2);
-    o->vx = (int16_t)object_table_word(stage2_a_bytes(S2A_LAND_SPEEDS) + row);
-    o->vy = (int16_t)object_table_word(stage2_a_bytes(S2A_LAND_SPEEDS) + row + 2u);
+    speed = stage2_a_land_speed(BLOCK_BOUNCES(o));
+    o->vx = speed.vx;
+    o->vy = speed.vy;
     if (BLOCK_BOUNCES(o) >= 5)
         return;
     if (BLOCK_BOUNCES(o) == 0)
@@ -437,6 +438,10 @@ static void land_with_speeds(unsigned slot, Object *o)
 
 /*
  * @routine 051B:730 HitThenByState051B730
+ * @routine 051B:76A LoadRecordB04
+ * @routine 051B:7AC StartJumpUpLeft
+ * @routine 051B:7C4 StepListB819
+ * @routine 051C:052 StepThenCountOutOrLand051B
  * WHAT IT DOES: Under state 4, a hit restarts its animation, sets BLOCK_COUNT $20 and state 4; then the handler of its state: 0 loads the
  * record, 1 follows the walker, 2 jumps up and left ($FE80, $FC80), 3 steps and lands, 4 steps, counts BLOCK_COUNT out and lands.
  * WAITS: no.
@@ -459,12 +464,12 @@ void stage2_kind_32(unsigned slot)
         o->state++;
         break;
     case 3:
-        object_step_frames(slot, stage2_a_bytes(S2A_LIST_FOLLOW));
+        object_play_list(slot, stage2_a_list(S2A_LIST_FOLLOW));
         land_with_speeds(slot, o);
         break;
     case 4:
         o->hitbox_on = 0;
-        object_step_frames(slot, stage2_a_bytes(S2A_LIST_COUNT_OUT));
+        object_play_list(slot, stage2_a_list(S2A_LIST_COUNT_OUT));
         if (--BLOCK_COUNT(o) == 0) {
             object_clear(slot);
             break;

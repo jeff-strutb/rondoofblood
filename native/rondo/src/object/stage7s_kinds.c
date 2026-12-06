@@ -53,6 +53,10 @@ void stage7s_kind_21(unsigned slot)
 
 /*
  * @routine 0CAD:0BC ShatterOnHits
+ * @routine 0CAD:11F ShatterStartParts0CAD
+ * @routine 0CAD:135 ShatterLaterStates0CAD
+ * @routine 0CAD:12A StepPartList
+ * @routine 0CAD:15F DoNothing
  * WHAT IT DOES: Kind $22. Its record (sprite set 6, frame 1, X speed 4). A hit of 5 or more records its event and turns it into the
  * item the player's stock picks, hopping up, unhittable for $16 frames, with a burst (kind $9B) from slot $50. Else it shakes until
  * the scroll's X passes $80, shakes again, then rolls until it reaches the X of the slot its start argument names or leaves the
@@ -68,7 +72,7 @@ void stage7s_kind_22(unsigned slot)
         (void)object_load_record(slot);
         o->sprite_set = 6;
         o->frame = 1;
-        object_set_vx_high(o, 0x04);
+        o->vx = 0x0400;                 /* an emptied slot: vx 0 before */
         return;
     }
     if (o->hit_taken >= 5) {
@@ -87,20 +91,20 @@ void stage7s_kind_22(unsigned slot)
     }
     switch (o->state) {
     case 1:
-        (void)object_step_frames(slot, stage7s_list(S7_LIST_CAGE_SHAKE));
-        if ((scroll_low(g.scroll_x[0]) & 0x80u) == 0)
+        (void)object_play_list(slot, stage7s_list(S7_LIST_CAGE_SHAKE));
+        if ((scroll_px_in_screen(g.scroll_x[0]) & 0x80u) == 0)
             break;
         restart_list(o);
         o->state++;
         /* fall through: the original branches on into state 2's step */
     case 2:
-        if (object_step_frames(slot, stage7s_list(S7_LIST_CAGE_SHAKE)) == FRAME_LIST_ENDED)
+        if (object_play_list(slot, stage7s_list(S7_LIST_CAGE_SHAKE)) == FRAME_LIST_ENDED)
             o->state++;
         break;
     default:
-        (void)object_step_frames(slot, stage7s_list(S7_LIST_CAGE_ROLL));
+        (void)object_play_list(slot, stage7s_list(S7_LIST_CAGE_ROLL));
         object_apply_velocity(slot);
-        if (object_x_low(&g.objects[o->start_arg]) == object_x_low(o) || object_x_screen(o) != 0) {
+        if (object_px_x_in_screen(&g.objects[o->start_arg]) == object_px_x_in_screen(o) || object_x_screen(o) != 0) {
             (void)record_object_event(slot);
             object_clear(slot);
         }
@@ -109,7 +113,10 @@ void stage7s_kind_22(unsigned slot)
 }
 
 /* @routine 0CAB:12F: kind $23. Its record and its wait by its start argument (the first draws tile script 6); after the wait tile
-   script 7 plus its start argument, and it falls (no limit) through its list. */
+   script 7 plus its start argument, and it falls (no limit) through its list.
+   @routine 0CAB:147 StartTileScriptByKind
+   @routine 0CAB:161 CountThenTileScript
+   @routine 0CAB:175 FallingWithGravity */
 void stage7s_kind_23(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -129,7 +136,7 @@ void stage7s_kind_23(unsigned slot)
         o->state++;
         break;
     case 2:
-        (void)object_step_frames(slot, stage7s_list(S7_LIST_BLOCK));
+        (void)object_play_list(slot, stage7s_list(S7_LIST_BLOCK));
         object_apply_gravity_unlimited(slot);
         object_apply_velocity(slot);
         break;
@@ -139,7 +146,8 @@ void stage7s_kind_23(unsigned slot)
 }
 
 /* @routine 0CAB:882 FollowAndFacePlayer: kind $25. Its record; then hidden, or, at the boss's frames that show it, at the boss's
-   place in the boss's attribute looking at the player (frames $29 to $30 by the angle's eighth). */
+   place in the boss's attribute looking at the player (frames $29 to $30 by the angle's eighth).
+   @routine 0CAC:282 FollowAndFacePlayer */
 void stage7s_kind_25(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -160,7 +168,9 @@ void stage7s_kind_25(unsigned slot)
 }
 
 /* @routine 0CAB:94E StartSideDrifter: kind $26. Its record, a step of its facing, the speeds its number gives (turned for facing
-   left); then its list and it moves. */
+   left); then its list and it moves.
+   @routine 0CAC:34E StartSideDrifter
+   @routine 0CAC:397 StepListAndMove */
 void stage7s_kind_26(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -170,7 +180,7 @@ void stage7s_kind_26(unsigned slot)
         Stage7sSpeed s;
 
         (void)object_load_record(slot);
-        object_set_vx_high(o, stage7s_drifter_vx_high(o->facing_left));
+        o->vx = stage7s_drifter_vx(o->facing_left);   /* a state-0 start of an emptied slot: vx 0 before */
         object_apply_velocity_x(slot);
         s = stage7s_drifter_speed(n);
         o->vx = s.vx;
@@ -179,12 +189,15 @@ void stage7s_kind_26(unsigned slot)
             object_negate_velocity_x(slot);
         return;
     }
-    (void)object_step_frames(slot, stage7s_drifter_list(n));
+    (void)object_play_list(slot, stage7s_drifter_list(n));
     object_apply_velocity(slot);
 }
 
 /*
  * @routine 0CAC:47A JumpByStateTable0CAC47A
+ * @routine 0CAC:492 StartThrownPiece
+ * @routine 0CAC:4EB BounceSparkOffWalls
+ * @routine 0CAC:57C StepCountClear
  * WHAT IT DOES: Kind $27. Its record, hittable (bit 7), a step of its facing and 24 down, a random speed along the angle its start
  * argument names (turned for facing left). It bounces through its list (its half height by its frame), falling 8 a frame: off a wall
  * its X speed halves and turns, on a floor it stops for $40 frames and goes; off the first screen it goes.
@@ -198,15 +211,15 @@ void stage7s_kind_27(unsigned slot)
     case 0:
         (void)object_load_record(slot);
         o->hitbox_on |= 0x80u;
-        object_set_vx_high(o, stage7s_bouncer_vx_high(o->facing_left));
-        object_set_vy_high(o, 0x18);
+        o->vx = stage7s_bouncer_vx(o->facing_left);   /* a state-0 start of an emptied slot: vx 0 before */
+        o->vy = 0x1800;
         object_apply_velocity(slot);
-        object_set_velocity_from_angle(o, stage7s_bouncer_angle(o->start_arg), stage7s_bouncer_speed(next_random(g.random) & 0x07u));
+        object_set_velocity_from_angle(o, stage7s_bouncer_angle(o->start_arg), stage7s_bouncer_speed(next_random(&g.random) & 0x07u));
         if (o->facing_left != 0)
             object_negate_velocity_x(slot);
         break;
     case 1:
-        (void)object_step_frames(slot, stage7s_list(S7_LIST_BOUNCER));
+        (void)object_play_list(slot, stage7s_list(S7_LIST_BOUNCER));
         if (object_y_screen(o) != 0) {
             object_clear(slot);
             break;
@@ -226,7 +239,7 @@ void stage7s_kind_27(unsigned slot)
         o->state++;
         break;
     case 2:
-        (void)object_step_frames(slot, stage7s_list(S7_LIST_BOUNCER));
+        (void)object_play_list(slot, stage7s_list(S7_LIST_BOUNCER));
         if (--w->n == 0) {
             object_clear(slot);
             break;
@@ -239,7 +252,9 @@ void stage7s_kind_27(unsigned slot)
 }
 
 /* @routine 0CAB:8EF StartSoundedPiece: kind $28. Its record, the sound its number gives, a step of its facing (then facing right);
-   then its number's list, cleared at its end. */
+   then its number's list, cleared at its end.
+   @routine 0CAC:2EF StartSoundedPiece
+   @routine 0CAC:315 StepOrClearByKind */
 void stage7s_kind_28(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -248,31 +263,32 @@ void stage7s_kind_28(unsigned slot)
     if (o->state == 0) {
         (void)object_load_record(slot);
         sound_play(stage7s_sounded_sound(n));
-        object_set_vx_high(o, stage7s_sounded_vx_high(o->facing_left));
+        o->vx = stage7s_sounded_vx(o->facing_left);   /* a state-0 start of an emptied slot: vx 0 before */
         object_apply_velocity_x(slot);
         o->facing_left = 0;
         return;
     }
-    if (object_step_frames(slot, stage7s_sounded_list(n)) == FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage7s_sounded_list(n)) == FRAME_LIST_ENDED)
         object_clear(slot);
 }
 
 /* @routine 0CAC:3C1 StartScatteringPiece: kind $29. Its record, a random first step, then random speeds; then its list (cleared at
-   its end) and it moves. */
+   its end) and it moves.
+   @routine 0CAC:45C StepMoveOrClear */
 void stage7s_kind_29(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
     if (o->state == 0) {
         (void)object_load_record(slot);
-        o->vx = stage7s_shard_step(next_random(g.random) & 0x07u);
-        o->vy = stage7s_shard_step(next_random(g.random) & 0x07u);
+        o->vx = stage7s_shard_step(next_random(&g.random) & 0x07u);
+        o->vy = stage7s_shard_step(next_random(&g.random) & 0x07u);
         object_apply_velocity(slot);
-        o->vx = stage7s_shard_vx(next_random(g.random) & 0x07u);
-        o->vy = stage7s_shard_vy(next_random(g.random) & 0x07u);
+        o->vx = stage7s_shard_vx(next_random(&g.random) & 0x07u);
+        o->vy = stage7s_shard_vy(next_random(&g.random) & 0x07u);
         return;
     }
-    if (object_step_frames(slot, stage7s_list(S7_LIST_SHARD)) == FRAME_LIST_ENDED) {
+    if (object_play_list(slot, stage7s_list(S7_LIST_SHARD)) == FRAME_LIST_ENDED) {
         object_clear(slot);
         return;
     }
@@ -324,7 +340,9 @@ static void hunter_step(unsigned slot)
 }
 
 /* @routine 0CAC:59D JumpByStateTable0CAC59D: kind $2A. Its record, a random angle and turn, at a random X below the screen, a wait of
-   $C0; it hunts its mark, turning; after the wait it flies at the player and goes on. */
+   $C0; it hunts its mark, turning; after the wait it flies at the player and goes on.
+   @routine 0CAC:5B5 StartFallingSpark
+   @routine 0CAC:5E5 TrackThenAimAtPlayer */
 void stage7s_kind_2a(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -334,10 +352,9 @@ void stage7s_kind_2a(unsigned slot)
     switch (o->state) {
     case 0:
         (void)object_load_record(slot);
-        h->angle = next_random(g.random);
-        h->turn = stage7s_hunter_turn(next_random(g.random) & 0x03u);
-        object_set_x_screen(o, 0);
-        object_set_x_low(o, next_random(g.random));
+        h->angle = next_random(&g.random);
+        h->turn = stage7s_hunter_turn(next_random(&g.random) & 0x03u);
+        object_set_px_x(o, next_random(&g.random));    /* screen 0, then the low byte: the whole pixel */
         object_set_px_y(o, 0x0100);
         h->wait = 0xC0;
         break;
@@ -369,7 +386,10 @@ OBJECT_OWN_FITS(Stage7sRing);
 
 /* @routine 0CAC:6C3 JumpByStateTable0CAC6C3: kind $2B. Its record, a wait of $80 and an angle by its start argument; then from X
    $80, Y $70 it spirals out, its speed growing $80 a frame and its angle turning one, until its speed passes $50, when it flies off
-   at 4 along its angle turned half round. */
+   at 4 along its angle turned half round.
+   @routine 0CAC:6DD StartFromTable
+   @routine 0CAC:703 OrbitThenLeave
+   @routine 0CAC:6FA CountdownNextStateD */
 void stage7s_kind_2b(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -386,7 +406,7 @@ void stage7s_kind_2b(unsigned slot)
             o->state++;
         break;
     case 2:
-        (void)object_step_frames(slot, stage7s_ring_list(o->start_arg));
+        (void)object_play_list(slot, stage7s_ring_list(o->start_arg));
         set_place(o, 0x0080, 0x0070);
         object_set_velocity_from_angle(o, r->angle, r->speed);
         object_apply_velocity(slot);
@@ -406,7 +426,10 @@ void stage7s_kind_2b(unsigned slot)
 }
 
 /* @routine 0CAC:7BE JumpByStateTable0CAC7BE: kind $2C. Its record, $50 out from X $80, Y $70 along the angle its number gives; it plays
-   its list until the boss's step is 4; then it spirals in, its distance falling and its angle turning one a frame, and goes. */
+   its list until the boss's step is 4; then it spirals in, its distance falling and its angle turning one a frame, and goes.
+   @routine 0CAD:00D ListByWorkDThenSlot16_0CAD
+   @routine 0CAD:03A CircleFromCentre0CAD
+   @routine 0CAC:7D6 LoadOnCircle0CAC */
 void stage7s_kind_2c(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -423,7 +446,7 @@ void stage7s_kind_2c(unsigned slot)
         object_apply_velocity(slot);
         break;
     case 1:
-        (void)object_step_frames(slot, stage7s_orbit_list(n));
+        (void)object_play_list(slot, stage7s_orbit_list(n));
         if (g.objects[BOSS].substate == 4)
             o->state++;
         break;
@@ -448,13 +471,14 @@ void stage7s_kind_2d(unsigned slot)
 
     if (o->state == 0) {
         (void)object_load_record(slot);
-        object_set_vx_high(o, (uint8_t)((next_random(g.random) & 0x1Fu) - 0x10u));
-        object_set_vy_high(o, (uint8_t)((next_random(g.random) & 0x1Fu) - 0x10u));
+        /* an emptied slot: both speeds 0 before; a step of ((random & $1F) - $10) whole pixels each */
+        o->vx = (int16_t)(((next_random(&g.random) & 0x1Fu) - 0x10u) * 0x100);
+        o->vy = (int16_t)(((next_random(&g.random) & 0x1Fu) - 0x10u) * 0x100);
         object_apply_velocity(slot);
         o->vy = (int16_t)0xFE00;
         return;
     }
-    if (object_step_frames(slot, stage7s_list(S7_LIST_SPARK)) == FRAME_LIST_ENDED) {
+    if (object_play_list(slot, stage7s_list(S7_LIST_SPARK)) == FRAME_LIST_ENDED) {
         object_clear(slot);
         return;
     }

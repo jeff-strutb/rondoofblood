@@ -35,16 +35,17 @@
 static void shove_to_edge_when_hit(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    unsigned low, screen;
+    uint16_t map_x;
 
     (void)object_contact_with_player(slot, SHOVE_WIDTH, SHOVE_HEIGHT);
     if (o->hit_taken == 0 || o->hit_taken >= HIT_DAMAGING)
         return;
     o->vx = stage7_shove_speed(object_side_of_player(slot) & 1u);
     object_apply_velocity_x(slot);
-    low = (unsigned)scroll_low(g.scroll_x[0]) + object_x_low(o);
-    screen = ((unsigned)g.x_hi_screen[0] + object_x_screen(o) + (low >> 8)) & 0xFFu;
-    if ((screen << 8 | (low & 0xFFu)) != SHOVE_EDGE)
+    /* the screen X as one word: the screens added (a byte) over the pixel bytes added, the low sum's carry into the screen,
+       all wrapping in sixteen bits as the two byte adds did */
+    map_x = (uint16_t)(((g.x_hi_screen[0] + object_x_screen(o)) << 8) + scroll_px_in_screen(g.scroll_x[0]) + object_px_x_in_screen(o));
+    if (map_x != SHOVE_EDGE)
         return;
     sound_play(SOUND_SHOVED_HOME);
     (void)record_object_event(slot);
@@ -100,7 +101,7 @@ void stage7_kind_27(unsigned slot)
         player->hitbox_on = 0;
         o->sprite_flip = CARRY_FLIP;
         shoved(o)->carry_left = CARRY_FRAMES;
-        object_set_vy_low(o, CARRY_FALL_LOW);
+        o->vy = CARRY_FALL_LOW;   /* the slot was emptied when it started (vy 0): the whole speed is the low byte alone */
         return;
     }
     if (--shoved(o)->carry_left == 0) {
@@ -198,7 +199,7 @@ static void fall_then_clear_low(unsigned slot)
 
     object_apply_gravity_unlimited(slot);
     object_apply_velocity(slot);
-    if (object_y_screen(o) != 1 || (object_y_low(o) & 0x80u) == 0)
+    if (object_y_screen(o) != 1 || (object_px_y_in_screen(o) & 0x80u) == 0)
         return;
     if (g.objects[(slot + OBJECT_SLOTS - 1u) % OBJECT_SLOTS].start_arg != 0)
         sound_play(SOUND_FALLEN);

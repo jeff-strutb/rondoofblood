@@ -62,7 +62,7 @@ static FrameStep step_facing_player(unsigned slot, unsigned number)
     Object *o = &g.objects[slot];
 
     o->facing_left = object_side_of_player(slot) & 0x01u;
-    return object_step_frames(slot, stage11_list_by_word(S11_BAT_LISTS, number >> 1));
+    return object_play_list(slot, stage11_bat_list(number >> 1));
 }
 
 /*
@@ -73,9 +73,8 @@ static FrameStep step_facing_player(unsigned slot, unsigned number)
  */
 static void spawn_six_pieces(unsigned slot)
 {
-    const uint8_t *table = stage11_bytes(S11_BAT_SIX_PIECES);
-
     for (unsigned piece = 0; piece < PIECES; piece++) {
+        Stage11BatBurst row = stage11_bat_piece(piece);
         int found = object_find_free(SLOT_FIRST_FREE, SLOT_END_FREE);
         Object *p;
         Stage11BatPiece *view;
@@ -85,10 +84,10 @@ static void spawn_six_pieces(unsigned slot)
         object_start_at_place(PIECE_KIND, slot, (unsigned)found);
         p = &g.objects[found];
         view = OBJECT_OWN(Stage11BatPiece, p);
-        view->wait = table[piece << 2];
-        view->life = table[(piece << 2) + 1u];
-        object_set_vx_high(p, table[(piece << 2) + 2u]);
-        object_set_vy_high(p, table[(piece << 2) + 3u]);
+        view->wait = row.wait;
+        view->life = row.life;
+        p->vx = row.vx;         /* object_find_free emptied the slot: both fractions 0 */
+        p->vy = row.vy;
     }
 }
 
@@ -125,8 +124,9 @@ static void charge_when_player_near(unsigned slot, Object *o)
         return;
     restart_animation(o);
     o->scroll_band &= 0x80;
-    object_set_vx_high(o, stage11_bytes(S11_BAT_CHARGE_X)[o->facing_left]);
-    object_set_vy_high(o, 0x02);
+    /* State 1 (waiting) is entered from the load only and the bat has not moved by speed: both speeds are 0 */
+    o->vx = stage11_bat_charge_x(o->facing_left);
+    o->vy = 0x0200;
     OBJECT_OWN(Stage11Bat, o)->rise_to = (uint8_t)((object_player_distance_sum(slot, false) & 0x1Fu) + 0x48u);
     o->state = BAT_COURSE;
     o->substate = COURSE_SWOOP;
@@ -149,7 +149,7 @@ static void pick_state_by_distance(unsigned slot, Object *o)
         o->state = BAT_COURSE;
         return;
     }
-    o->state = stage11_bytes(S11_BAT_STATE_BY_DISTANCE)[object_player_distance_sum(slot, false) & 0x0Fu];
+    o->state = stage11_bat_state_by_distance(object_player_distance_sum(slot, false));
 }
 
 /*
@@ -161,10 +161,10 @@ static void pick_state_by_distance(unsigned slot, Object *o)
 static void pick_speed_and_turn(unsigned slot, Object *o)
 {
     Stage11Bat *b = OBJECT_OWN(Stage11Bat, o);
-    const uint8_t *row = stage11_bytes(S11_BAT_PICK_SPEEDS) + (uint8_t)(b->speed_row << 2);
+    Stage11Speed row = stage11_bat_pick_speed(b->speed_row);
 
-    o->vx = (int16_t)object_word(row[1], row[0]);
-    o->vy = (int16_t)object_word(row[3], row[2]);
+    o->vx = row.vx;
+    o->vy = row.vy;
     b->beats++;
     if (object_side_of_player(slot) & 0x01u)
         object_negate_velocity_x(slot);
@@ -172,6 +172,7 @@ static void pick_speed_and_turn(unsigned slot, Object *o)
 
 /*
  * @routine 117B:68D TurnAround117B
+ * @routine 117B:722 HalveSpeeds117B
  * WHAT IT DOES: Keeps its facing in work_k, takes work_i from the low nibble of the player's distance sum, takes that row's speeds
  * (PickSpeedAndTurnFromTable), turns both back, halves them, waits $0C and goes on to the next substate.
  * WAITS: no.
@@ -265,12 +266,11 @@ static void cap_rise_speed(Object *o)
  */
 static void swoop_and_climb(unsigned slot, Object *o)
 {
-    const uint8_t *pulls = stage11_bytes(S11_BAT_PULLS);
     unsigned side;
 
     object_apply_velocity(slot);
     side = object_side_of_player(slot) & 0x01u;
-    o->vx = (int16_t)(o->vx + object_word(pulls[(side << 1) + 1u], pulls[side << 1]));
+    o->vx = (int16_t)(o->vx + stage11_bat_pull(side));
     clamp_speed_x(o);
     o->vy = (int16_t)(o->vy - 0x10);
     if (o->vy >= 0) {
@@ -284,7 +284,7 @@ static void swoop_and_climb(unsigned slot, Object *o)
     sound_every_fourth_frame(o);
     if (object_y_screen(o) != 0)
         return;
-    if (object_y_low(o) >= OBJECT_OWN(Stage11Bat, o)->rise_to)
+    if (object_px_y_in_screen(o) >= OBJECT_OWN(Stage11Bat, o)->rise_to)
         return;
     o->substate++;
 }
@@ -302,7 +302,7 @@ static void fly_till_level(unsigned slot, Object *o)
     object_apply_velocity(slot);
     if (object_y_screen(o) != 0)
         return;
-    if (object_y_low(o) >= 0x10) {
+    if (object_px_y_in_screen(o) >= 0x10) {
         if (OBJECT_OWN(Stage11Bat, o)->ticks & 0x01u)
             return;
         object_halve_velocity(o);
@@ -324,13 +324,10 @@ static void fly_till_level(unsigned slot, Object *o)
 static void walk_on_random_beat(unsigned slot, Object *o)
 {
     Stage11Bat *b = OBJECT_OWN(Stage11Bat, o);
-    const uint8_t *speeds = stage11_bytes(S11_BAT_WALK_SPEEDS);
 
     if (o->substate == 0) {
-        unsigned y = (unsigned)(object_side_of_player(slot) & 0x01u) << 1;
-
-        o->vx = (int16_t)object_word(speeds[y], speeds[y + 1u]);
-        b->wait = stage11_bytes(S11_BAT_WALK_TIMERS)[next_random(g.random) & 0x07u];
+        o->vx = stage11_bat_walk_speed(object_side_of_player(slot) & 0x01u);
+        b->wait = stage11_bat_walk_timer(next_random(&g.random));
         restart_animation(o);
         b->beats++;
         o->substate++;

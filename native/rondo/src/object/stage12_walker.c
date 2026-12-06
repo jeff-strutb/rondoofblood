@@ -152,7 +152,7 @@ static void w1_hit_stop(Object *o)
 static void w1_load(unsigned slot, Object *o)
 {
     (void)object_load_record(slot);
-    object_set_y_low(o, W1_FLOOR_Y);
+    object_set_px_y_in_screen(o, W1_FLOOR_Y);
     object_clear(COMPANION_SLOT);
     object_start_at_place(W1_ARM_KIND_FIRST, slot, COMPANION_SLOT);
     object_clear(W1_ARM_SLOT_SECOND);
@@ -173,13 +173,13 @@ static void w1_wait_arms(unsigned slot, Object *o)
     const Object *arm = &g.objects[W1_ARM_SLOT_SECOND];
 
     if (o->substate == 0) {
-        if (object_y_screen(arm) != 0 || object_y_low(arm) < W1_ARMS_DROP_Y)
+        if (object_y_screen(arm) != 0 || object_px_y_in_screen(arm) < W1_ARMS_DROP_Y)
             return;
         sound_play(W1_ARMS_SOUND);
         o->substate++;
         return;
     }
-    if (object_step_frames(slot, stage12_walker1_arms_list()) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage12_walker1_arms_list()) != FRAME_LIST_ENDED)
         return;
     o->hitbox_on = W1_ON_BOX;
     o->state++;
@@ -213,7 +213,7 @@ static void w1_walk(unsigned slot, Object *o)
 {
     unsigned ahead;
 
-    if (object_step_frames(slot, stage12_walker1_walk_list(o->state)) != FRAME_CHANGED)
+    if (object_play_list(slot, stage12_walker1_walk_list(o->state)) != FRAME_CHANGED)
         return;
     o->vx = stage12_walker1_walk_speed(OBJECT_OWN(Stage12Walker1, o)->way);
     object_apply_velocity_x(slot);
@@ -292,7 +292,7 @@ static void w1_next(unsigned slot, Object *o)
  */
 static void w1_roar(unsigned slot, Object *o)
 {
-    FrameStep step = object_step_frames(slot, stage12_walker1_roar_list());
+    FrameStep step = object_play_list(slot, stage12_walker1_roar_list());
 
     if (step == FRAME_LIST_ENDED) {
         o->state = W1_STATE_FAR;
@@ -339,7 +339,7 @@ static void w1_start_small(unsigned slot, const Object *o)
  */
 static void w1_small(unsigned slot, Object *o)
 {
-    FrameStep step = object_step_frames(slot, stage12_walker1_small_list());
+    FrameStep step = object_play_list(slot, stage12_walker1_small_list());
 
     if (step == FRAME_LIST_ENDED) {
         g.raster_effect = 0;
@@ -376,7 +376,7 @@ static void w1_start_big(unsigned slot)
  */
 static void w1_big(unsigned slot, Object *o)
 {
-    FrameStep step = object_step_frames(slot, stage12_walker1_big_list());
+    FrameStep step = object_play_list(slot, stage12_walker1_big_list());
 
     if (step == FRAME_LIST_ENDED) {
         o->state = W1_STATE_NEAR;
@@ -413,11 +413,11 @@ static void w1_moves(unsigned slot, Object *o)
  */
 static void w1_shoot(unsigned slot)
 {
-    if (object_step_frames(slot, stage12_walker1_shoot_list()) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage12_walker1_shoot_list()) != FRAME_LIST_ENDED)
         return;
     object_clear(W1_SHOT_SLOT);
     object_start_at_place(W1_SHOT_KIND, slot, W1_SHOT_SLOT);
-    object_set_vy_high(&g.objects[W1_SHOT_SLOT], W1_SHOT_VY_HIGH);
+    g.objects[W1_SHOT_SLOT].vy = (int16_t)(W1_SHOT_VY_HIGH << 8);     /* the slot was emptied just above: the low byte is 0 */
     object_clear(slot);
 }
 
@@ -572,9 +572,9 @@ static bool w2_fall_to_floor(unsigned slot)
     (void)object_probe_terrain(W2_LAND_REQUEST, slot, W2_LAND_HEIGHT, PROBE_LOOK_PLAIN);
     object_apply_velocity(slot);
     object_apply_gravity(slot);
-    if (object_y_low(o) < W2_FLOOR_Y)
+    if (object_px_y_in_screen(o) < W2_FLOOR_Y)
         return false;
-    object_set_y_low(o, W2_FLOOR_Y);
+    object_set_px_y_in_screen(o, W2_FLOOR_Y);
     return true;
 }
 
@@ -619,7 +619,7 @@ static void w2_move_bounce(unsigned slot, Object *o)
  */
 static void w2_walk(unsigned slot, Object *o)
 {
-    if (object_step_frames(slot, stage12_walker2_walk_list()) != FRAME_CHANGED)
+    if (object_play_list(slot, stage12_walker2_walk_list()) != FRAME_CHANGED)
         return;
     w2_move_bounce(slot, o);
 }
@@ -715,7 +715,7 @@ static void w2_chase(unsigned slot, Object *o)
     Stage12Walker2 *w = OBJECT_OWN(Stage12Walker2, o);
 
     if (--w->wait != 0) {
-        if (object_step_frames(slot, stage12_walker2_chase_list()) != FRAME_CHANGED)
+        if (object_play_list(slot, stage12_walker2_chase_list()) != FRAME_CHANGED)
             return;
         w2_move_bounce(slot, o);
         o->facing_left = object_side_of_player(slot) & 0x01u;
@@ -735,7 +735,7 @@ static void w2_chase(unsigned slot, Object *o)
  */
 static void w2_strike(unsigned slot, Object *o)
 {
-    FrameStep step = object_step_frames(slot, stage12_walker2_strike_list());
+    FrameStep step = object_play_list(slot, stage12_walker2_strike_list());
 
     if (step != FRAME_LIST_ENDED) {
         if (step != FRAME_CHANGED)
@@ -761,7 +761,7 @@ static void w2_strike(unsigned slot, Object *o)
  */
 static void w2_leap(unsigned slot, Object *o)
 {
-    if (object_step_frames(slot, stage12_walker2_leap_list()) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage12_walker2_leap_list()) != FRAME_LIST_ENDED)
         return;
     o->vx = 0;
     o->vy = (int16_t)W2_LEAP_VY;
@@ -776,7 +776,7 @@ static void w2_leap(unsigned slot, Object *o)
  */
 static void w2_crash(unsigned slot, Object *o)
 {
-    (void)object_step_frames(slot, stage12_walker2_crash_list());
+    (void)object_play_list(slot, stage12_walker2_crash_list());
     if (!w2_fall_to_floor(slot)) {
         o->vy = (int16_t)(o->vy - W2_CRASH_PULL);
         return;
@@ -808,7 +808,7 @@ static void w2_drip(unsigned slot, Object *o)
     if (to < 0)
         return;
     object_start_at_place(W2_DRIP_KIND, slot, (unsigned)to);
-    object_set_x_low(&g.objects[to], stage12_walker2_drip_place(w->drip_at & W2_DRIP_PLACES_MASK));
+    object_set_px_x_in_screen(&g.objects[to], stage12_walker2_drip_place(w->drip_at & W2_DRIP_PLACES_MASK));
     w->drip_at++;
 }
 
@@ -832,7 +832,7 @@ static void w2_quake(unsigned slot, Object *o)
 {
     w2_drip(slot, o);
     w2_level_y(o);
-    if (object_step_frames(slot, stage12_walker2_quake_list()) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage12_walker2_quake_list()) != FRAME_LIST_ENDED)
         return;
     g.level_y_word = 0;
     o->state = W2_STATE_FAR;
@@ -847,7 +847,7 @@ static void w2_quake(unsigned slot, Object *o)
  */
 static void w2_shoot(unsigned slot, Object *o)
 {
-    if (object_step_frames(slot, stage12_walker2_shoot_list()) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage12_walker2_shoot_list()) != FRAME_LIST_ENDED)
         return;
     sound_play(W2_SHOOT_SOUND);
     object_clear(W2_SHOOT_SLOT);
@@ -900,7 +900,7 @@ static void w2_dissolve(Object *o, unsigned first, unsigned end)
 static void w2_dead_fall(unsigned slot, Object *o)
 {
     (void)w2_fall_to_floor(slot);
-    if (object_step_frames(slot, stage12_walker2_fall_list()) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage12_walker2_fall_list()) != FRAME_LIST_ENDED)
         return;
     OBJECT_OWN(Stage12Walker2, o)->wait = W2_DEATH_WAIT;
     o->substate++;

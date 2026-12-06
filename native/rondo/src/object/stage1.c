@@ -8,6 +8,7 @@
 #include "object/gate.h"
 #include "object/object.h"
 #include "object/stage2.h"
+#include "system/dev_state.h"
 
 #define KINDS 256u
 
@@ -76,3 +77,4 @@ static void dispatch(unsigned slot)
 }
 
 const ObjectStage stage1_objects = { OVERLAY_SECTOR_0259, dispatch };
+STATE_TARGET(stage1_objects);

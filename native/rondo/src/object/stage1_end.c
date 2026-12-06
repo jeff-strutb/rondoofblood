@@ -44,12 +44,10 @@ void stage1_kind_2b(unsigned slot)
     case 0:
         (void)object_load_record(slot);
         o->frame = (uint8_t)(arg + 0x1Eu);
-        object_set_x_low(o, stage1_figure_x_low(arg));
-        object_set_x_screen(o, stage1_figure_x_screen(arg));
-        object_set_y_low(o, stage1_figure_y_low(arg));
-        o->y = (o->y & ~0xFF0000u) | (uint32_t)stage1_figure_y_screen(arg) << 16;
-        object_set_vx_high(o, stage1_figure_vx_high(arg));
-        object_set_vy_high(o, stage1_figure_vy_high(arg));
+        object_set_px_x(o, stage1_figure_x(arg));   /* the whole pixel; the fraction stays: the place was copied from a slot 0 to 4 (player) */
+        object_set_px_y(o, stage1_figure_y(arg));
+        o->vx = stage1_figure_vx(arg);  /* whole: the figure is started in an emptied slot (stage1_sequence.c state_0) and its state 0 */
+        o->vy = stage1_figure_vy(arg);  /* runs once, nothing wrote the fractions before */
         f->wait = stage1_figure_wait(arg);
         break;
     case 1:                             /* @routine 025B:3B3 */
@@ -127,8 +125,8 @@ static void shed(unsigned slot)
         object_start_at_place(KIND_BURNING, slot, (unsigned)to);
         sound_play(0x18);
         p = &g.objects[to];
-        object_set_vx_high(p, stage1_flyer_shed_vx_high(n));
-        object_set_vy_high(p, stage1_flyer_shed_vy_high(n));
+        p->vx = stage1_flyer_shed_vx(n);    /* whole: object_find_free emptied the slot, the fractions are 0 */
+        p->vy = stage1_flyer_shed_vy(n);
         object_apply_velocity((unsigned)to);
         return;
     }
@@ -136,6 +134,7 @@ static void shed(unsigned slot)
 
 /*
  * @routine 025C:6B9
+ * @routine 025C:6D6 StartScriptByWaveBit
  * WHAT IT DOES: Kind $2D, a flyer. Every frame script $8F or $90 (by the count) in slot 4. Its record (sound $1C); at slot $19's
  * place its entry list, then away at angle $68, speed 4, hittable; it flies leaving a trail; dead it falls, slowing along X and
  * shedding burning pieces.
@@ -153,14 +152,14 @@ void stage1_kind_2d(unsigned slot)
         break;
     case 1:                             /* @routine 025C:6EE */
         object_copy_place(TRAIL_SLOT, slot);
-        if (object_step_frames(slot, stage1_flyer_list(S1F_LIST_ENTER)) != FRAME_LIST_ENDED)
+        if (object_play_list(slot, stage1_flyer_list(S1F_LIST_ENTER)) != FRAME_LIST_ENDED)
             break;
         object_set_velocity_from_angle(o, 0x68, 0x0400);
         o->hitbox_on = 2;
         o->state++;
         break;
     case 2:                             /* @routine 025C:757 */
-        (void)object_step_frames(slot, stage1_flyer_list(S1F_LIST_FLY));
+        (void)object_play_list(slot, stage1_flyer_list(S1F_LIST_FLY));
         object_apply_velocity(slot);
         trail(slot);
         if ((o->hit_status & 0x80u) == 0)
@@ -173,7 +172,7 @@ void stage1_kind_2d(unsigned slot)
         o->state++;
         break;
     default:                            /* @routine 025C:7A8 */
-        (void)object_step_frames(slot, stage1_flyer_list(S1F_LIST_FALL));
+        (void)object_play_list(slot, stage1_flyer_list(S1F_LIST_FALL));
         o->vx = (int16_t)(o->vx - 8);
         o->vy = (int16_t)(o->vy + 0x20);
         object_apply_velocity(slot);

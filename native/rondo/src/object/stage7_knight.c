@@ -38,7 +38,7 @@ static Knight *knight(Object *o) { return OBJECT_OWN(Knight, o); }
 #define PLAYER_JUMPING_STATE 3
 #define GUARD_FRAME 0x89
 #define GUARD_FRAMES 0x28
-#define HOP_RISE_HIGH 0xFB
+#define HOP_RISE ((int16_t)0xFB00)
 #define BEATEN_FLIGHT 0x40
 #define FALLING_ATTRIBUTE 0x10
 #define FLIGHT_FRAMES 0x70
@@ -73,8 +73,8 @@ static bool land_front_column(unsigned slot)
  */
 static void step_while_landed(unsigned slot, Object *o)
 {
-    if (object_step_frames(slot, stage7_knight_list(STAGE7_KNIGHT_WALK)) == FRAME_CHANGED)
-        object_set_vx_high(o, stage7_knight_step_speed(knight(o)->way));
+    if (object_play_list(slot, stage7_knight_list(STAGE7_KNIGHT_WALK)) == FRAME_CHANGED)
+        o->vx = stage7_knight_step_speed(knight(o)->way);   /* vx is 0 here: every state that precedes the walk ends with vx 0 (a landing or an explicit 0) */
     (void)land(slot);
     o->vx = 0;
 }
@@ -137,7 +137,7 @@ static void back_slide(unsigned slot, Object *o, Stage7KnightList list)
     (void)land(slot);
     if (knight(o)->slide != 0)
         knight(o)->slide = (int16_t)(knight(o)->slide + stage7_knight_slide_slowing(o->facing_left));
-    if (object_step_frames(slot, stage7_knight_list(list)) == FRAME_LIST_ENDED) {
+    if (object_play_list(slot, stage7_knight_list(list)) == FRAME_LIST_ENDED) {
         o->state = STATE_BACK_OFF;
         o->substate = 0;
     }
@@ -195,7 +195,7 @@ static void attack(unsigned slot, Object *o)
         if (object_distance_x(slot).distance >= GUARD_NEAR)
             break;
         knight(o)->slide = stage7_knight_slide_speed(o->facing_left);
-        o->substate = (uint8_t)(((object_y_low(o) >> 1) & 1u) + ATTACK_SLIDE_A);
+        o->substate = (uint8_t)(((object_px_y_in_screen(o) >> 1) & 1u) + ATTACK_SLIDE_A);
         break;
     case ATTACK_SLIDE_A: back_slide(slot, o, STAGE7_KNIGHT_SLIDE_A); break;
     case ATTACK_SLIDE_B: back_slide(slot, o, STAGE7_KNIGHT_SLIDE_B); break;
@@ -212,7 +212,7 @@ static void attack(unsigned slot, Object *o)
         break;
     case ATTACK_RECOVER:
     case ATTACK_RECOVER_AFTER_HOP:
-        if (object_step_frames(slot, stage7_knight_list(STAGE7_KNIGHT_RECOVER)) == FRAME_LIST_ENDED) {
+        if (object_play_list(slot, stage7_knight_list(STAGE7_KNIGHT_RECOVER)) == FRAME_LIST_ENDED) {
             restart_animation(o);
             o->state = STATE_ADVANCE;
             o->substate = 0;
@@ -220,7 +220,7 @@ static void attack(unsigned slot, Object *o)
         break;
     case ATTACK_HOP:
         o->vx = stage7_knight_hop_speed(object_distance_x(slot).distance);
-        object_set_vy_high(o, HOP_RISE_HIGH);
+        o->vy = HOP_RISE;               /* vy is 0: the walk's landing zeroed it */
         start_leap(slot, o);
         break;
     case ATTACK_HOP_LAND:
@@ -265,7 +265,7 @@ static void beaten(unsigned slot, Object *o)
         break;
     case 1:
         (void)land(slot);
-        if (object_step_frames(slot, stage7_knight_list(STAGE7_KNIGHT_FALL)) != FRAME_LIST_ENDED)
+        if (object_play_list(slot, stage7_knight_list(STAGE7_KNIGHT_FALL)) != FRAME_LIST_ENDED)
             break;
         weapon->kind = KIND_FREED;
         weapon->state = 0;
@@ -334,7 +334,7 @@ void stage7_kind_46(unsigned slot)
             o->state++;
         break;
     case STATE_RISE:
-        if (object_step_frames(slot, stage7_knight_list(STAGE7_KNIGHT_RISE)) == FRAME_LIST_ENDED) {
+        if (object_play_list(slot, stage7_knight_list(STAGE7_KNIGHT_RISE)) == FRAME_LIST_ENDED) {
             o->hitbox_on = KNIGHT_HITBOX;
             o->state++;
         }

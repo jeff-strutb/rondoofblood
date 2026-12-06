@@ -13,6 +13,7 @@
 #include "object/stage14.h"
 #include "player/player.h"
 #include "system/channels.h"
+#include "system/save.h"
 #include "system/tile_script.h"
 #include "video/video.h"
 
@@ -76,21 +77,21 @@ static void block_draw_column(unsigned slot)
 {
     const Object *o = &g.objects[slot];
     MapPlace first = block_cell(slot, 0, 0);
-    unsigned row = stage14_byte(S14_T_COLUMN_FIRST, block_own(slot)->picture);
+    unsigned row = stage14_column_first(block_own(slot)->picture);
 
     if ((map_entry_word(map_get(first.column, first.row)) & 0xFFu) == DRAWN_MARK)
         return;
     if (object_x_screen(o) != 0xFF)
         return;
-    if ((object_x_low(o) & 0x80u) == 0)
+    if ((object_px_x_in_screen(o) & 0x80u) == 0)
         return;
     for (unsigned r = 0; r < BLOCK_MAP_ROWS; r++) {
-        unsigned tile = stage14_byte(S14_T_COLUMN_ROWS, (uint8_t)(row + r));
+        unsigned tile = stage14_column_row((uint8_t)(row + r));
 
         for (unsigned across = 0; across < BLOCK_MAP_COLUMNS; across++) {
             MapPlace at = block_cell(slot, r, across);
 
-            map_put(at.column, at.row, map_entry_of(COLUMN_ATTR, stage14_byte(S14_T_COLUMN_TILES, (uint8_t)(tile + across))));
+            map_put(at.column, at.row, map_entry_of(COLUMN_ATTR, stage14_column_tile((uint8_t)(tile + across))));
         }
     }
 }
@@ -176,7 +177,7 @@ static void block_shed(unsigned slot)
     if (to < 0)
         return;
     object_start_at_place(BLOCK_SHED_KIND, slot, (unsigned)to);
-    object_set_y_low(&g.objects[to], stage14_byte(S14_T_BLOCK_HEIGHTS, block_own(slot)->count >> 3));
+    object_set_px_y_in_screen(&g.objects[to], stage14_block_height(block_own(slot)->count >> 3));
 }
 
 /*
@@ -232,8 +233,6 @@ static void block_record(unsigned slot)
 #define SINK_SOUND 0x86
 #define SINK_Y_LOW 0x9A
 #define SINK_ARG_NEGATIVE 0x80
-#define SAVE_CLEAR_FIRST 0x6Bu          /* the backup file's bytes $6B to $6E, which this clears */
-#define SAVE_CLEAR_END 0x6Fu
 #define SINK_BOX_SLOPED_DX 0x07
 #define SINK_BOX_DX 0x04
 #define SINK_LAST_FRAME 0x0B
@@ -280,14 +279,13 @@ static void block_sink(unsigned slot)
 
     if (own->started == 0) {
         if (own->count == 0) {
-            object_set_y_low(o, SINK_Y_LOW);
-            object_add_x_low(o, -1);
+            object_set_px_y_in_screen(o, SINK_Y_LOW);
+            object_add_px_x_in_screen(o, -1);
             o->frame = 0x09;
             list_channel_start(SINK_LIST_CHANNEL, 2, (uint8_t)(((o->start_arg >> 2) & 0x03u) + SINK_LIST_BASE));
             sound_play(SINK_SOUND);
             if ((own->argument & SINK_ARG_NEGATIVE) != 0) {
-                for (unsigned i = SAVE_CLEAR_FIRST; i < SAVE_CLEAR_END; i++)
-                    g.save_file.bytes[i] = 0;
+                save_block_marks_clear();           /* the backup file's bytes $6B to $6E */
             }
         }
         if (own->count == 1)
@@ -299,9 +297,9 @@ static void block_sink(unsigned slot)
     if ((own->count & SINK_FRAME_EVERY) == 0) {
         o->frame++;
         if (o->frame == SINK_MID_FRAME)
-            object_add_y_low(o, SINK_STEP_A);
+            object_add_px_y_in_screen(o, SINK_STEP_A);
         else if (o->frame == SINK_LAST_FRAME)
-            object_add_y_low(o, SINK_STEP_B);
+            object_add_px_y_in_screen(o, SINK_STEP_B);
     }
     if (o->frame > SINK_LAST_FRAME) {
         object_clear(slot);
@@ -411,8 +409,8 @@ static void block_spawn_sink(unsigned slot)
             uint8_t across, down;
 
             object_start_at_place(BLOCK_SHED_KIND, slot, (unsigned)to);
-            across = (uint8_t)((next_random(g.random) & 0x0Fu) + SPAWN_SHED_ACROSS);
-            down = (uint8_t)((next_random(g.random) & 0x0Fu) + SPAWN_SHED_DOWN);
+            across = (uint8_t)((next_random(&g.random) & 0x0Fu) + SPAWN_SHED_ACROSS);
+            down = (uint8_t)((next_random(&g.random) & 0x0Fu) + SPAWN_SHED_DOWN);
             object_set_px_x(t, (uint16_t)(object_px_x(t) + across));
             object_set_px_y(t, (uint16_t)(object_px_y(t) + down));
         }
@@ -458,11 +456,11 @@ void stage14_kind_22(unsigned slot)
         (void)object_load_record(slot);
         o->sprite_set = RISER_SPRITE_SET;
         o->frame = RISER_FRAME;
-        object_set_vy_high(o, (uint8_t)((uint8_t)(o->vy >> 8) - 1u));
+        o->vy = (int16_t)((uint16_t)o->vy - 0x100u);    /* the high byte one down, the low byte as it is: the 16-bit value less $100 */
         return;
     }
     object_apply_velocity(slot);
-    if (object_step_frames(slot, stage14_list(S14_LIST_RISER)) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage14_list(S14_LIST_RISER)) != FRAME_LIST_ENDED)
         return;
     object_clear(slot);
 }
@@ -519,10 +517,10 @@ void stage14_kind_3f(unsigned slot)
         return;
     }
     if (o->state == 2) {
-        if (object_step_frames(slot, stage14_list(S14_LIST_CRYSTAL_UP)) != FRAME_CHANGED)
+        if (object_play_list(slot, stage14_list(S14_LIST_CRYSTAL_UP)) != FRAME_CHANGED)
             return;
         if (own->cells != CRYSTAL_CELLS) {
-            unsigned address = stage14_word(S14_T_CRYSTAL_ADDRESSES, own->cells);
+            unsigned address = stage14_word(S14_W_CRYSTAL_ADDRESSES, own->cells);
 
             for (unsigned i = 0; i < 2; i++)
                 map_put((address + i) % SCREEN_MAP_COLUMNS, address / SCREEN_MAP_COLUMNS, map_entry_of(CRYSTAL_ENTRY_ATTR, CRYSTAL_ENTRY_TILE));
@@ -543,7 +541,7 @@ void stage14_kind_3f(unsigned slot)
     } else {
         if (object_y_screen(o) != 0xFF)
             return;
-        if ((object_y_low(o) & 0x80u) == 0)
+        if ((object_px_y_in_screen(o) & 0x80u) == 0)
             return;
     }
     draw_tile_script(CRYSTAL_SCRIPT, 0);
@@ -551,8 +549,8 @@ void stage14_kind_3f(unsigned slot)
 
 #define FALL_SPRITE_SET 6
 #define FALL_FRAME 0x36
-#define FALL_VX_HIGH 0xFE
-#define FALL_VY_HIGH 0xFE
+#define FALL_VX 0xFE00
+#define FALL_VY 0xFE00
 
 /*
  * @routine 161E:773 LoadDriftOrFall161E
@@ -568,13 +566,14 @@ void stage14_kind_40(unsigned slot)
         (void)object_load_record(slot);
         o->sprite_set = FALL_SPRITE_SET;
         o->frame = FALL_FRAME;
-        object_set_vx_high(o, FALL_VX_HIGH);
-        object_set_vy_high(o, FALL_VY_HIGH);
+        /* Kind $40 is placed by the stream into an emptied slot: both speeds' low bytes are 0. */
+        o->vx = (int16_t)FALL_VX;
+        o->vy = (int16_t)FALL_VY;
         return;
     }
     object_apply_gravity(slot);
     object_apply_velocity(slot);
-    (void)object_step_frames(slot, stage14_list(S14_LIST_CRYSTAL_UP));
+    (void)object_play_list(slot, stage14_list(S14_LIST_CRYSTAL_UP));
 }
 
 /* Kind $42's own state. */
@@ -625,7 +624,7 @@ void stage14_kind_42(unsigned slot)
     if ((side & 1u) == 0)
         pick = (uint8_t)(pick + 2u);
     distance = (uint8_t)(object_distance_x(slot).distance + g.character + g.character);
-    reach = stage14_byte(S14_T_CONVEYOR_REACH, pick);
+    reach = stage14_conveyor_reach(pick);
     if (distance == reach) {
         conveyor_note_side(slot);
     } else if (distance > reach) {
@@ -633,7 +632,7 @@ void stage14_kind_42(unsigned slot)
         return;
     }
     g.player_push |= CONVEYOR_PUSH_BIT;
-    g.push_x = (uint16_t)(stage14_byte(S14_T_CONVEYOR_PUSH, own->side) | stage14_byte(S14_T_CONVEYOR_PUSH, own->side + 1u) << 8);
+    g.push_x = stage14_word(S14_W_CONVEYOR_PUSH, own->side >> 1);       /* its side is 2 or 4 here: the word at that byte place */
 }
 
 /* Kind $45's own state. */
@@ -666,15 +665,16 @@ static void lift_push(unsigned slot)
 
     if (distance >= LIFT_NEAR)
         return;
-    if (!object_contact_with_player(slot, LIFT_BLOCK_WIDTH, (uint8_t)(stage14_byte(S14_T_LIFT_REACH, distance) + LIFT_BLOCK_HEIGHT_ADD)))
+    if (!object_contact_with_player(slot, LIFT_BLOCK_WIDTH, (uint8_t)(stage14_lift_reach(distance) + LIFT_BLOCK_HEIGHT_ADD)))
         return;
     g.player_push |= LIFT_PUSH_BITS;
-    g.push_x = (uint16_t)((g.push_x & 0x00FFu) | (uint16_t)stage14_byte(S14_T_LIFT_PUSH_X, o->start_arg) << 8);
+    g.push_x = (uint16_t)((g.push_x & 0x00FFu) | (uint16_t)stage14_lift_push_x(o->start_arg) << 8);
     g.push_y = (uint16_t)o->vy;
 }
 
 /*
  * @routine 161E:650 BobbingLift161E
+ * @routine 161F:052 StepList161F_052
  * WHAT IT DOES: Kind $45, a lift that carries the player, going up and down. State 0: its record, its position $50 and its Y speed by
  * its direction (the table at $CEB4: -$80 going up, +$80 down). After that: its move along Y; lift_push; its list ($D045 when its start
  * argument is not 0, else $D05D); every other frame its position counts (down going up, up going down); at 0 going up it turns down, at $A0
@@ -692,7 +692,7 @@ void stage14_kind_45(unsigned slot)
     } else {
         object_apply_velocity_y(slot);
         lift_push(slot);
-        (void)object_step_frames(slot, stage14_list(o->start_arg != 0 ? S14_LIST_CRYSTAL_UP : S14_LIST_CRYSTAL_DOWN));
+        (void)object_play_list(slot, stage14_list(o->start_arg != 0 ? S14_LIST_CRYSTAL_UP : S14_LIST_CRYSTAL_DOWN));
         own->phase ^= 0x80u;
         if (own->phase == 0)
             return;
@@ -708,7 +708,7 @@ void stage14_kind_45(unsigned slot)
             own->direction = LIFT_DOWN;
         }
     }
-    o->vy = (int16_t)stage14_word(S14_T_LIFT_VY, own->direction >> 1);
+    o->vy = (int16_t)stage14_word(S14_W_LIFT_VY, own->direction >> 1);
 }
 
 #define BOX_FIRST_FRAME 0x57
@@ -723,7 +723,7 @@ void stage14_kind_4e(unsigned slot)
 {
     Object *o = &g.objects[slot];
     const Object *before = &g.objects[slot - 1u];
-    unsigned entry = (uint8_t)((uint8_t)(before->frame - BOX_FIRST_FRAME) << 2);
+    Stage14BlockBox box = stage14_block_partner_box((uint8_t)(before->frame - BOX_FIRST_FRAME));
 
     if (o->state == 0) {
         (void)object_load_record(slot);
@@ -731,10 +731,10 @@ void stage14_kind_4e(unsigned slot)
     }
     object_copy_place(slot - 1u, slot);
     o->facing_left = before->facing_left;
-    o->hitbox_dx = stage14_byte(S14_T_PARTNER_BOXES, entry);
-    o->hitbox_dy = stage14_byte(S14_T_PARTNER_BOXES, entry + 1u);
-    o->hitbox_half_w = stage14_byte(S14_T_PARTNER_BOXES, entry + 2u);
-    o->hitbox_half_h = stage14_byte(S14_T_PARTNER_BOXES, entry + 3u);
+    o->hitbox_dx = box.dx;
+    o->hitbox_dy = box.dy;
+    o->hitbox_half_w = box.half_w;
+    o->hitbox_half_h = box.half_h;
 }
 
 /* Kind $4F's own state. */
@@ -766,7 +766,7 @@ void stage14_kind_4f(unsigned slot)
     if (o->state == 0) {
         (void)object_load_record(slot);
         o->sprite_attr = DELAY_ATTR;
-        own->wait = stage14_byte(S14_T_DELAY_WAITS, o->start_arg);
+        own->wait = stage14_delay_wait(o->start_arg);
         o->frame = (uint8_t)(o->start_arg + DELAY_FRAME_BASE);
         return;
     }
@@ -783,8 +783,9 @@ void stage14_kind_4f(unsigned slot)
         return;
     object_start_at_place(DELAY_SHED_KIND, slot, (unsigned)to);
     g.objects[to].facing_left = o->facing_left;
-    object_set_vx_high(&g.objects[to], stage14_byte(S14_T_FALL_OFFSETS, (unsigned)o->start_arg * 2u));
-    object_set_vy_high(&g.objects[to], stage14_byte(S14_T_FALL_OFFSETS, (unsigned)o->start_arg * 2u + 1u));
+    /* The piece's slot was emptied by object_find_free: its speeds' low bytes are 0. */
+    g.objects[to].vx = stage14_fall_offset(o->start_arg).vx;
+    g.objects[to].vy = stage14_fall_offset(o->start_arg).vy;
     if (g.objects[to].facing_left != 0)
         object_negate_velocity_x((unsigned)to);
     object_apply_velocity((unsigned)to);
@@ -818,8 +819,9 @@ void stage14_kind_53(unsigned slot)
         o->sprite_set = DRIFT_SPRITE_SET;
         o->frame = DRIFT_FRAME;
         own->laps = DRIFT_LAPS;
-        object_set_vx_low(o, DRIFT_FRACTION);
-        object_set_vy_low(o, DRIFT_FRACTION);
+        /* Kind $53 is placed by the stream into an emptied slot and nothing else touches its speeds: the high bytes are 0. */
+        o->vx = DRIFT_FRACTION;
+        o->vy = DRIFT_FRACTION;
         return;
     }
     if (o->state != 1)
@@ -866,19 +868,17 @@ void stage14_kind_55(unsigned slot)
     if (o->state == 0) {
         (void)object_load_record(slot);
         object_set_px_y(o, (uint16_t)(object_px_y(player) + BIRD_BELOW_PLAYER));
-        if ((object_x_low(player) & BIRD_SIDE_SPLIT) != 0) {
+        if ((object_px_x_in_screen(player) & BIRD_SIDE_SPLIT) != 0) {
             o->facing_left = 1;
-            object_set_x_screen(o, 0xFF);
-            object_set_x_low(o, BIRD_FROM_LEFT_X);
+            object_set_px_x(o, (uint16_t)(0xFF00u | BIRD_FROM_LEFT_X));
             o->vx = BIRD_FROM_LEFT_VX;
         } else {
-            object_set_x_screen(o, 0x01);
-            object_set_x_low(o, BIRD_FROM_RIGHT_X);
+            object_set_px_x(o, (uint16_t)(0x0100u | BIRD_FROM_RIGHT_X));
             o->vx = BIRD_FROM_RIGHT_VX;
         }
         return;
     }
-    if (object_step_frames(slot, stage14_list(S14_LIST_BIRD)) == FRAME_CHANGED) {
+    if (object_play_list(slot, stage14_list(S14_LIST_BIRD)) == FRAME_CHANGED) {
         if (o->vy < 0)
             o->frame = (uint8_t)(o->frame + 2u);
     }

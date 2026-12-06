@@ -37,17 +37,17 @@ OBJECT_OWN_FITS(Stage1Small);
 void object_kind_21(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint8_t frame, y_low;
+    uint8_t frame, y_in_screen;
 
     if (!object_load_if_new(slot))
         return;
     o->sprite_set = 6;
-    kind21_place(o->start_arg, &frame, &y_low);
+    kind21_place(o->start_arg, &frame, &y_in_screen);
     o->frame = frame;
     if (o->scroll_band != 0)
         return;
     object_set_px_x(o, 0x0120);
-    object_set_y_low(o, y_low);
+    object_set_px_y_in_screen(o, y_in_screen);
     o->scroll_band = (uint8_t)((o->scroll_band & 0xF0) | 0x06);
 }
 
@@ -64,7 +64,7 @@ void object_kind_22(unsigned slot)
     unsigned entry = o->start_arg;
 
     if (object_load_if_new(slot))
-        object_set_x_screen(o, (uint8_t)(object_x_screen(o) - 1));      /* one screen ($100 pixels) to the left */
+        o->x = (o->x - 0x10000u) & OBJ_POS_MASK;      /* one screen ($100 pixels) to the left: the screen byte less one, wrapping in its byte */
     if (LIST_SWITCHED(o) == 0) {
         if (g.objects[WATCHED_SLOT].state >= WATCHED_STATE_STARTED) {
             o->anim_step = 0;
@@ -74,7 +74,7 @@ void object_kind_22(unsigned slot)
             entry += 2;
         }
     }
-    (void)object_step_frames(slot, kind22_list(entry));
+    (void)object_play_list(slot, kind22_list(entry));
 }
 
 /*
@@ -88,9 +88,9 @@ void object_kind_23(unsigned slot)
     Object *o = &g.objects[slot];
 
     if (object_load_if_new(slot))
-        object_set_x_screen(o, (uint8_t)(object_x_screen(o) - 1));      /* one screen ($100 pixels) to the left */
-    object_set_y_low(o, (uint8_t)(object_y_low(o) + SEQUENCE_FALL(&g.objects[WATCHED_SLOT])));
-    (void)object_step_frames(slot, kind23_list(o->start_arg));
+        o->x = (o->x - 0x10000u) & OBJ_POS_MASK;      /* one screen ($100 pixels) to the left: the screen byte less one, wrapping in its byte */
+    object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(o) + SEQUENCE_FALL(&g.objects[WATCHED_SLOT])));
+    (void)object_play_list(slot, kind23_list(o->start_arg));
 }
 
 /*
@@ -105,9 +105,9 @@ void object_kind_24(unsigned slot)
 
     if (object_load_if_new(slot)) {
         o->frame = 6;
-        object_set_x_screen(o, (uint8_t)(object_x_screen(o) - 1));      /* one screen ($100 pixels) to the left */
+        o->x = (o->x - 0x10000u) & OBJ_POS_MASK;      /* one screen ($100 pixels) to the left: the screen byte less one, wrapping in its byte */
     }
-    object_set_y_low(o, (uint8_t)(object_y_low(o) + SEQUENCE_FALL(&g.objects[WATCHED_SLOT])));
+    object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(o) + SEQUENCE_FALL(&g.objects[WATCHED_SLOT])));
 }
 
 /*
@@ -124,7 +124,7 @@ void object_kind_25(unsigned slot)
     unsigned watched;
 
     if (object_load_if_new(slot)) {
-        object_set_x_screen(o, (uint8_t)(object_x_screen(o) - 1));      /* one screen ($100 pixels) to the left */
+        o->x = (o->x - 0x10000u) & OBJ_POS_MASK;      /* one screen ($100 pixels) to the left: the screen byte less one, wrapping in its byte */
         return;
     }
     if (o->state == 1) {
@@ -137,11 +137,11 @@ void object_kind_25(unsigned slot)
             WAIT_COUNT(o) = 0x0A;
             return;
         }
-        if (watched == 3 && LIST_SWITCHED(o) == 0 && (scroll_low(g.scroll_x[1]) & 0x7F) == 0)
+        if (watched == 3 && LIST_SWITCHED(o) == 0 && (scroll_px_in_screen(g.scroll_x[1]) & 0x7F) == 0)
             sound = true;
         slow = LIST_SWITCHED(o) != 0 || sound;
         if (!slow) {
-            (void)object_step_frames(slot, kind25_list(false));
+            (void)object_play_list(slot, kind25_list(false));
             return;
         }
         if (sound) {
@@ -150,7 +150,7 @@ void object_kind_25(unsigned slot)
             o->anim_timer = 0;
             LIST_SWITCHED(o)++;
         }
-        if (object_step_frames(slot, kind25_list(true)) == FRAME_LIST_ENDED)
+        if (object_play_list(slot, kind25_list(true)) == FRAME_LIST_ENDED)
             LIST_SWITCHED(o) = 0;
         return;
     }
@@ -162,8 +162,8 @@ void object_kind_25(unsigned slot)
         }
         return;
     }
-    object_set_y_low(o, (uint8_t)(object_y_low(o) + 1));
-    if ((object_x_low(o) & 0x80) != 0 || object_px_x(o) < 0x8000)
+    object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(o) + 1));
+    if ((object_px_x_in_screen(o) & 0x80) != 0 || object_px_x(o) < 0x8000)
         return;
     list_channel_start(5, 2, 0x82);
     object_clear(slot);
@@ -181,8 +181,8 @@ void object_kind_26(unsigned slot)
     Object *o = &g.objects[slot];
 
     if (object_load_if_new(slot)) {
-        object_set_vx_high(o, 0xE8);
-        object_set_vy_high(o, 0x0C);
+        o->vx = (int16_t)0xE800;        /* whole: the slot was emptied (spawn row), its speeds' fractions are 0 */
+        o->vy = 0x0C00;
         return;
     }
     if (g.objects[WATCHED_SLOT].state < WATCHED_STATE_STARTED || o->start_arg != 0)
@@ -193,14 +193,14 @@ void object_kind_26(unsigned slot)
         return;
     }
     object_apply_velocity(slot);
-    if ((object_x_low(o) & 0x80) != 0 && (object_px_x(o) & 0x8000) != 0) {
+    if ((object_px_x_in_screen(o) & 0x80) != 0 && (object_px_x(o) & 0x8000) != 0) {
         o->x = (o->x + 0x10000u) & OBJ_POS_MASK;    /* the pixel's high byte up one */
-        object_set_x_low(o, (uint8_t)(object_x_low(o) + (next_random(g.random) & 0x0F)));
+        object_set_px_x_in_screen(o, (uint8_t)(object_px_x_in_screen(o) + (next_random(&g.random) & 0x0F)));
     }
-    if ((object_y_low(o) & 0x80) != 0 || object_px_y(o) < 0x100)
+    if ((object_px_y_in_screen(o) & 0x80) != 0 || object_px_y(o) < 0x100)
         return;
     o->y = (o->y - 0x10000u) & OBJ_POS_MASK;       /* the pixel's high byte down one */
-    object_set_y_low(o, (uint8_t)(object_y_low(o) - (next_random(g.random) & 0x0F)));
+    object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(o) - (next_random(&g.random) & 0x0F)));
 }
 
 /*
@@ -215,8 +215,8 @@ void object_kind_2c(unsigned slot)
         object_load_record(slot);
         return;
     }
-    if (object_x_low(&g.objects[0]) >= 0xC0)
-        object_set_x_low(&g.objects[0], 0xBF);
+    if (object_px_x_in_screen(&g.objects[0]) >= 0xC0)
+        object_set_px_x_in_screen(&g.objects[0], 0xBF);
 }
 
 /*
@@ -247,7 +247,7 @@ void object_kind_28(unsigned slot)
         o->frame = entry;
         return;
     }
-    (void)object_step_frames(slot, kind28_list(entry & 0x0F));
+    (void)object_play_list(slot, kind28_list(entry & 0x0F));
 }
 
 /*
@@ -263,11 +263,11 @@ void object_kind_2f(unsigned slot)
     if (o->state == 0) {
         object_load_record(slot);
         o->vy = (int16_t)0xFE80;
-        object_set_vx_high(o, 0xFC);
+        o->vx = (int16_t)0xFC00;        /* whole: started in a slot object_find_free emptied (stage1_boss.c, stage1_end.c), the fraction is 0 */
         o->sprite_attr = kind2f_attribute(PIECE_NUMBER(o));
         return;
     }
-    if (object_step_frames(slot, kind2f_list()) == FRAME_LIST_ENDED) {
+    if (object_play_list(slot, kind2f_list()) == FRAME_LIST_ENDED) {
         object_clear(slot);
         return;
     }
@@ -289,15 +289,15 @@ void object_kind_30(unsigned slot)
         AngleVelocity v;
 
         object_load_record(slot);
-        object_set_vy_high(o, (uint8_t)((next_random(g.random) & 0x1F) - 0x10));
-        object_set_vx_high(o, 0x18);
+        o->vy = (int16_t)(((int)(next_random(&g.random) & 0x1F) - 0x10) * 0x100);   /* whole: started in an emptied slot (stage1_end.c trail), the fractions are 0 */
+        o->vx = 0x1800;
         object_apply_velocity(slot);
         v = velocity_from_angle(0x68, 0x0100);
         o->vx = (int16_t)v.x;
         o->vy = (int16_t)v.y;
         return;
     }
-    if (object_step_frames(slot, kind30_list()) == FRAME_LIST_ENDED) {
+    if (object_play_list(slot, kind30_list()) == FRAME_LIST_ENDED) {
         object_clear(slot);
         return;
     }
@@ -336,8 +336,8 @@ void object_kind_31(unsigned slot)
 
     if (!object_load_if_new(slot))
         return;
-    object_set_x_low(o, object_x_low(&g.objects[0]));
-    object_set_y_low(o, object_y_low(&g.objects[0]));
+    object_set_px_x_in_screen(o, object_px_x_in_screen(&g.objects[0]));
+    object_set_px_y_in_screen(o, object_px_y_in_screen(&g.objects[0]));
     o->scroll_band = (uint8_t)((o->scroll_band & 0xF0) | 0x01);
 }
 
@@ -345,6 +345,7 @@ void object_kind_31(unsigned slot)
  * @routine 025C:534 LoadRecordThrowByNumber
  * @routine 025C:58E FallThenTurnAtTimerEnd
  * @routine 025C:5B8 StepListCBThenMoveOrClear
+ * @routine 025C:51C JumpByStateTable025C51C
  * WHAT IT DOES: A piece thrown from the boss, three states (the overlay's table at $BD2E). State 0 loads the record, then gives it the
  * speed (both axes) and the timer the overlay's tables hold for its number, and the frame $28 plus the number.
  * State 1 pulls it down and moves it; when its timer counts down to zero it takes sprite set 3, frame 0, the speed X -$0400, Y -$0100,
@@ -375,7 +376,7 @@ void object_kind_2a(unsigned slot)
         if (THROW_TIMER(o) == 0) {
             o->sprite_set = 3;
             o->frame = 0;
-            object_set_vx_high(o, 0xFC);
+            o->vx = (int16_t)((o->vx & 0x00FF) | 0xFC00);   /* the fraction is live: the throw's X speed by the piece's number (0xC0, 0xC0, 0, 0xC0, 0, 0xC0, 0x30) stays */
             o->vy = (int16_t)0xFF00;
             o->anim_step = 0;
             o->anim_timer = 0;
@@ -383,7 +384,7 @@ void object_kind_2a(unsigned slot)
         }
         break;
     case 2:
-        if (object_step_frames(slot, kind2a_list()) == FRAME_LIST_ENDED)
+        if (object_play_list(slot, kind2a_list()) == FRAME_LIST_ENDED)
             object_clear(slot);
         else
             object_apply_velocity(slot);
@@ -418,6 +419,6 @@ void object_kind_debris(unsigned slot)
     }
     object_apply_velocity_y(slot);
     o->sprite_attr = 0;
-    if (object_step_frames(slot, debris_list(index)) == FRAME_LIST_ENDED)
+    if (object_play_list(slot, debris_list(index)) == FRAME_LIST_ENDED)
         object_clear(slot);
 }

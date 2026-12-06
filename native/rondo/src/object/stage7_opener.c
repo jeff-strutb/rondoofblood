@@ -103,12 +103,12 @@ static void rise_at_screen_3(Object *o)
 static void rise_to_list_end(unsigned slot, Object *o)
 {
     object_apply_velocity_y(slot);
-    if (object_step_frames(slot, stage7_list(STAGE7_LIST_RISE)) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage7_list(STAGE7_LIST_RISE)) != FRAME_LIST_ENDED)
         return;
     o->vy = RISEN_SPEED;
     o->sprite_set = RISEN_SPRITES;
     o->frame = 0;
-    object_set_y_low(o, RISEN_Y_LOW);
+    object_set_px_y_in_screen(o, RISEN_Y_LOW);
     restart_animation(o);
     o->state++;
 }
@@ -135,7 +135,7 @@ static void start_guards(unsigned slot)
 static void open_and_start_guards(unsigned slot, Object *o)
 {
     object_apply_velocity_y(slot);
-    if (object_step_frames(slot, stage7_list(STAGE7_LIST_OPEN)) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage7_list(STAGE7_LIST_OPEN)) != FRAME_LIST_ENDED)
         return;
     sound_play(SOUND_OPEN);
     start_guards(slot);
@@ -155,7 +155,7 @@ static void steer_toward_player(unsigned slot, Object *o)
     const Object *player = &g.objects[PLAYER_SLOT];
     uint8_t target;
 
-    (void)object_step_frames(slot, stage7_list(STAGE7_LIST_STEER));
+    (void)object_play_list(slot, stage7_list(STAGE7_LIST_STEER));
     target = angle_between_offset(object_px_x(o), object_px_y(o), object_px_x(player), object_px_y(player), 0x0000,
                                   (uint16_t)STEER_ABOVE);
     opener(o)->angle = turn_angle_toward(opener(o)->angle, target, STEER_TURN);
@@ -208,8 +208,9 @@ static void piece_on_count(unsigned slot, Object *o)
         return;
     object_start_at_place(KIND_PIECE, slot, (unsigned)piece);
     sound_play(SOUND_PIECE);
-    object_set_vx_high(&g.objects[piece], (uint8_t)stage7_piece_speed_x(index));
-    object_set_vy_high(&g.objects[piece], (uint8_t)stage7_piece_speed_y(index));
+    /* object_find_free emptied the slot and object_start_at_place copies only the place: both speeds were 0. */
+    g.objects[piece].vx = stage7_piece_speed_x(index);
+    g.objects[piece].vy = stage7_piece_speed_y(index);
     object_apply_velocity((unsigned)piece);
 }
 
@@ -243,7 +244,7 @@ static void defeat(unsigned slot, Object *o)
         object_apply_velocity_y(slot);
         opener(o)->count--;
         piece_on_count(slot, o);
-        if (object_y_screen(o) != 1 || object_y_low(o) >= SCROLL_OPENED_ABOVE)
+        if (object_y_screen(o) != 1 || object_px_y_in_screen(o) >= SCROLL_OPENED_ABOVE)
             break;
         g.stage_flags |= OPEN_SCROLL_FLAG;
         hold_scroll_x(OPEN_SCROLL_FROM, OPEN_SCROLL_TO);
@@ -310,8 +311,9 @@ void stage7_kind_2c(unsigned slot)
         if (held->kind != KIND_GUARD || held->state >= GUARD_DOWN_STATE)
             continue;
         object_copy_place(slot, guard);
-        object_set_vx_high(held, (uint8_t)stage7_guard_offset_x(index));
-        object_set_vy_high(held, (uint8_t)stage7_guard_offset_y(index));
+        /* A held guard's fractions are 0: nothing writes its vx, and its vy is set to 0 whenever it stops falling. */
+        held->vx = stage7_guard_offset_x(index);
+        held->vy = stage7_guard_offset_y(index);
         object_apply_velocity(guard);
     }
 }

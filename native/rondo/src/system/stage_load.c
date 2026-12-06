@@ -7,6 +7,7 @@
 #include "audio/audio.h"
 #include "data/data.h"
 #include "data/system_tables.h"
+#include "system/dev_state.h"
 #include "system/overlay.h"
 #include "system/reset.h"
 #include "system/dev_start.h"
@@ -28,30 +29,22 @@
 #define KEPT_FIRST_TILE (63u * 512u / 16u)  /* the tile words kept: the last 512 of the sprite cells' range, from this tile */
 
 static uint16_t kept[KEPT_WORDS];
+STATE_KEEP(kept);
 
 const uint16_t *stage_kept_vram(void)
 {
     return kept;
 }
 
-#define KEPT_BANK 0                     /* the base RAM bank (zRamBaseBank), mapped at $8000 */
-#define KEPT_OFFSET 0x1C00u             /* $9C00 in it: the stage's VRAM list reads it back at $BC00 of bank 0 into $7E00 */
-
 /*
  * @routine 0048:60A SaveVramToRam
- * WHAT IT DOES: Keeps the $400 bytes of video memory from $7E00 (512 pattern words) in the base RAM bank at $9C00, low byte first,
- * for the stage's VRAM list to put back ("bank 0, to $7E00, from $BC00, 32 blocks").
+ * WHAT IT DOES: Keeps the 512 pattern words of video memory from $7E00, for the stage's VRAM list to put back (its kept pieces,
+ * vram_pieces_run).
  */
 static void save_vram(void)
 {
-    uint8_t bytes[KEPT_WORDS * 2u];
-
-    for (unsigned i = 0; i < KEPT_WORDS; i++) {
+    for (unsigned i = 0; i < KEPT_WORDS; i++)
         kept[i] = tile_word(KEPT_FIRST_TILE, i);
-        bytes[2u * i] = (uint8_t)kept[i];
-        bytes[2u * i + 1u] = (uint8_t)(kept[i] >> 8);
-    }
-    loaded_bank_put(KEPT_BANK, KEPT_OFFSET, bytes, sizeof bytes);
 }
 
 /* A stage's request turned into the stage to run where its end leads elsewhere (the record's stage_redirect); true when
@@ -107,6 +100,7 @@ static bool redirect(uint8_t stage)
 WaitRun stage_load(void)
 {
     static uint8_t at;
+    STATE_KEEP_LOCAL(at);
     unsigned index = g.stage & STAGE_INDEX_MASK;
     bool secret = (g.stage & STAGE_SECRET_BIT) != 0;
     uint8_t base = stage_scene_base(index, secret);
@@ -146,7 +140,6 @@ WaitRun stage_load(void)
         overlay_set(stage_overlay());               /* from here the frame is the stage's */
         objects_stage_bind(index, secret);              /* the object core binds its tables to the stage's banks */
         layers_select(g.stage);                         /* the camera's tables are those of this stage's overlay */
-        stage_effect_select(g.stage);                   /* and the effect and list channel steps read this stage's copy of their code */
         at = 0;
     }
     return WAIT_DONE;
@@ -162,6 +155,7 @@ WaitRun stage_load(void)
 WaitRun stage_enter(void)
 {
     static uint8_t at;
+    STATE_KEEP_LOCAL(at);
     WaitRun run;
 
     if (at == 0) {

@@ -18,15 +18,6 @@
 #define TRIGGER_ANGLE(o) (OBJECT_OWN(Stage2Trigger, o)->angle)
 #define TRIGGER_COUNT(o) (OBJECT_OWN(Stage2Trigger, o)->count)
 
-/* One ROL of a byte with a carry in. */
-static uint8_t rol(uint8_t a, bool *carry)
-{
-    uint8_t out = (uint8_t)((a << 1) | (*carry ? 1u : 0u));
-
-    *carry = (a & 0x80u) != 0;
-    return out;
-}
-
 /*
  * WHAT IT DOES: The first frame of both triggers: the record is loaded, the hit box byte has $80 added, the number is the start
  * argument's low bits (TRIGGER_NUMBER), its angle (TRIGGER_ANGLE) the two bits three ROLs of it bring to the bottom (the carry of the hit box add
@@ -35,28 +26,21 @@ static uint8_t rol(uint8_t a, bool *carry)
 static void load_trigger(unsigned slot, uint8_t number_mask, bool takes_count)
 {
     Object *o = &g.objects[slot];
-    unsigned sum;
-    bool carry;
-    uint8_t a;
-
     object_load_record(slot);
-    sum = RECORD_FLAG + (unsigned)o->hitbox_on;
-    o->hitbox_on = (uint8_t)sum;
-    carry = sum > 0xFFu;
+    o->hitbox_on = (uint8_t)(RECORD_FLAG + (unsigned)o->hitbox_on);
     TRIGGER_NUMBER(o) = (uint8_t)(o->start_arg & number_mask);
-    a = o->start_arg;
-    a = rol(a, &carry);
-    a = rol(a, &carry);
-    a = rol(a, &carry);
-    TRIGGER_ANGLE(o) = (uint8_t)(a & TWO_BITS);
+    /* The original rotates the start argument left through the carry (the hit box add's, in) three times and takes the low two bits,
+       then twice more and takes them again. A rotation through the carry is a 9-bit ring; the carry in only reaches bit 2 of the first
+       result and bit 4 of the second, above the two bits taken, so the angle is the argument's bits 7 and 6 and the count its bits 5
+       and 4 (checked over every argument and both carries). */
+    TRIGGER_ANGLE(o) = (uint8_t)((o->start_arg >> 6) & TWO_BITS);
     if (!takes_count)
         return;
-    a = rol(a, &carry);
-    a = rol(a, &carry);
-    TRIGGER_COUNT(o) = (uint8_t)(a & TWO_BITS);
+    TRIGGER_COUNT(o) = (uint8_t)((o->start_arg >> 4) & TWO_BITS);
 }
 
-/* A hit under five, with a number: the stage's two numbers are handed over and a step started. */
+/* A hit under five, with a number: the stage's two numbers are handed over and a step started.
+   @routine 092E:2D1 ClearHitsTaken */
 static bool hit_to_start(Object *o)
 {
     if (o->hit_taken == 0 || o->hit_taken >= HIT_LIMIT) {

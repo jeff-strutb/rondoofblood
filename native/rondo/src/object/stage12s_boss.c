@@ -51,7 +51,7 @@ static void restart_list(Object *o)
 
 static FrameStep step(unsigned slot, Stage12sBossList list)
 {
-    return object_step_frames(slot, stage12s_boss_list(list));
+    return object_play_list(slot, stage12s_boss_list(list));
 }
 
 static void to_state(Object *o, uint8_t state)
@@ -74,7 +74,7 @@ static void set_vx(unsigned slot, int16_t vx)
 /* Its X on the level, low byte and screen. */
 static uint16_t level_x(const Object *o)
 {
-    return (uint16_t)((object_x_screen(o) << 8 | object_x_low(o)) + (g.x_hi_screen[0] << 8 | scroll_low(g.scroll_x[0])));
+    return (uint16_t)(object_px_x(o) + scroll_level_x(0));
 }
 
 /* @routine 13FB:493 (from 13FB:48C at list step $12): every other count a scatterer (kind $3E) in a free slot from $30: its slot,
@@ -107,9 +107,9 @@ static bool fall_to_floor(unsigned slot)
     object_apply_velocity(slot);
     object_apply_gravity(slot);
     (void)object_probe_terrain(0x22, slot, LAND_HEIGHT, PROBE_LOOK_PLAIN);
-    if (object_y_low(o) < FLOOR_Y)
+    if (object_px_y_in_screen(o) < FLOOR_Y)
         return false;
-    object_set_y_low(o, FLOOR_Y);
+    object_set_px_y_in_screen(o, FLOOR_Y);
     o->vy = 0;
     return true;
 }
@@ -145,7 +145,7 @@ static void react(unsigned slot)
     }
     b->pace_wait >>= 1;
     b->hop = 0;
-    if ((next_random(g.random) & 0x01u) != 0) {
+    if ((next_random(&g.random) & 0x01u) != 0) {
         x = level_x(o);
         if ((x >> 8) == 3 && (x & 0x80u) != 0)
             b->hop = 1;
@@ -203,10 +203,10 @@ static void enter(unsigned slot)
         break;
     case 3:                             /* @routine 13FB:3FF: it falls to the floor (sound $72), the band off */
         object_apply_velocity_y(slot);
-        if (object_y_screen(o) != 0 || object_y_low(o) < FLOOR_Y)
+        if (object_y_screen(o) != 0 || object_px_y_in_screen(o) < FLOOR_Y)
             break;
         sound_play(0x72);
-        object_set_y_low(o, FLOOR_Y);
+        object_set_px_y(o, FLOOR_Y);    /* the Y screen is 0 (tested above) */
         g.raster_effect = 0;
         g.raster_arg = 0;
         o->substate++;
@@ -290,6 +290,9 @@ static void after_image(unsigned slot)
         object_start_at_place(KIND_IMAGE, slot, (unsigned)to);
 }
 
+/*
+ * @routine 13FB:57D BySubstate13FB
+ */
 static void leap(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -315,7 +318,7 @@ static void leap(unsigned slot)
         object_apply_velocity(slot);
         (void)object_probe_terrain(0x22, slot, LAND_HEIGHT, PROBE_LOOK_PLAIN);
         o->vy = (int16_t)(o->vy + 0x80);
-        if (o->vy < 0 || object_y_low(o) < FLOOR_Y)
+        if (o->vy < 0 || object_px_y_in_screen(o) < FLOOR_Y)
             break;
         o->hitbox_on = HIT_ON;
         o->facing_left ^= 1u;
@@ -382,7 +385,8 @@ static void roar(unsigned slot)
 
 /* ---- state 5: dead ---- */
 
-/* @routine 13FB:7CE: it drifts toward the room's middle ($3D to $43 on the level's screen 3), half a pixel a frame. */
+/* @routine 13FB:7CE: it drifts toward the room's middle ($3D to $43 on the level's screen 3), half a pixel a frame.
+   @routine 13FB:7AF CheckThenJump13FB7AF */
 static void drift_to_middle(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -438,10 +442,8 @@ static void dead(unsigned slot)
         object_clear(CORE_SLOT);
         object_start_at_place(KIND_CORE, slot, CORE_SLOT);
         core = &g.objects[CORE_SLOT];
-        object_set_x_screen(core, object_x_screen(p));
-        object_set_x_low(core, object_x_low(p));
-        core->y &= ~0xFF0000u;
-        object_set_y_low(core, 0x30);
+        object_set_px_x(core, object_px_x(p));      /* the player's pixel X, screen and low byte */
+        object_set_px_y(core, 0x0030);              /* Y screen 0, low byte $30 */
         core->start_arg = 1;
         o->hitbox_on = 0;
         o->vx = 0;
@@ -507,8 +509,7 @@ void stage12s_kind_3c(unsigned slot)
     switch (o->state) {
     case STATE_START:                   /* @routine 13FB:384: its record above the screen (Y $FFC0), pace wait $80, script $90 */
         (void)object_load_record(slot);
-        o->y = (o->y & ~0xFF0000u) | 0xFF0000u;
-        object_set_y_low(o, 0xC0);
+        object_set_px_y(o, 0xFFC0);                 /* Y screen $FF, low byte $C0 */
         b->pace_wait = 0x80;
         script_slot_start(4, SCRIPT_KIND, 0x90);
         break;

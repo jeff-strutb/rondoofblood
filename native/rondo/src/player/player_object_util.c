@@ -363,14 +363,15 @@ void player_object_scroll_and_move(unsigned slot)
 uint8_t player_object_probe(unsigned slot, uint16_t across, uint16_t down, uint8_t *depth)
 {
     Object *o = &g.objects[slot];
-    unsigned low = (unsigned)object_y_low(o) + (down & 0xFF);
+    unsigned low = (unsigned)object_px_y_in_screen(o) + (down & 0xFF);
     TerrainPoint point;
 
     *depth = (uint8_t)low;
     if (low > 0xFF)
         return 0;
-    point = stage_tile_read((uint16_t)(player_object_x(slot) + across),
-                            (uint16_t)((uint8_t)(object_y_screen(o) + (down >> 8)) << 8 | (uint8_t)low));
+    /* no carry out of the low byte (checked above), so the pixel's Y plus `down` as one 16-bit add is the original's low-byte add and
+       the screen's add without that carry */
+    point = stage_tile_read((uint16_t)(player_object_x(slot) + across), (uint16_t)(object_px_y(o) + down));
     *depth = point.down;
     return point.answer;
 }
@@ -407,19 +408,17 @@ uint8_t player_angle_to_object(unsigned slot, unsigned target)
     return angle_between(player_object_x(slot), player_object_y(slot), player_object_x(target), player_object_y(target));
 }
 
-/* The entry of the step in play: how long, then which frame; a first byte of $FE starts the list over. False at the end mark. */
+/* The entry of the step in play: how long, then which frame; a hold of $FE starts the list over. False at the end mark. */
 static bool read_entry(Object *o)
 {
     for (;;) {
-        const uint8_t *list = player_object_animation_list(ANIMATION(o));
-        unsigned at = 2u * ANIMATION_AT(o);
-        uint8_t time = list[at];
+        PlayerAnimStep step = player_animation_step(player_object_animation_list(ANIMATION(o)), ANIMATION_AT(o));
 
-        ANIMATION_TIMER(o) = time;
-        if (time == ANIMATION_STOPPED)
+        ANIMATION_TIMER(o) = step.hold;
+        if (step.hold == ANIMATION_STOPPED)
             return false;
-        if (time != ANIMATION_LOOPS) {
-            o->frame = list[at + 1];
+        if (step.hold != ANIMATION_LOOPS) {
+            o->frame = step.frame;
             return true;
         }
         ANIMATION_AT(o) = 0;
@@ -452,7 +451,7 @@ static uint8_t step_animation(Object *o)
         if (!read_entry(o))
             return 0;
     } else {
-        o->frame = player_object_animation_list(ANIMATION(o))[2u * ANIMATION_AT(o) + 1];
+        o->frame = player_animation_step(player_object_animation_list(ANIMATION(o)), ANIMATION_AT(o)).frame;
     }
     return o->frame;
 }

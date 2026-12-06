@@ -9,6 +9,7 @@
  */
 #include "audio/audio.h"
 #include "player/player_objects_internal.h"
+#include "player/player_place.h"
 
 enum {
     /* kind 2 */
@@ -85,11 +86,11 @@ static void kind2_fly(unsigned slot)
         object_clear(slot);
         return;
     }
-    if (object_y_screen(o) != 0xFF && object_y_low(o) >= 0xF0) {
+    if (object_y_screen(o) != 0xFF && object_px_y_in_screen(o) >= 0xF0) {
         object_clear(slot);
         return;
     }
-    if (object_px_x(o) >= 0x100 && object_x_low(o) >= 0x10 && object_x_low(o) < 0xF0) {
+    if (object_px_x(o) >= 0x100 && object_px_x_in_screen(o) >= 0x10 && object_px_x_in_screen(o) < 0xF0) {
         object_clear(slot);
         return;
     }
@@ -210,11 +211,9 @@ static void kind3_out(unsigned slot)
     Object *o = &g.objects[slot];
 
     if (HIT_RESULT(o) == HIT_DEFLECTED) {
-        uint8_t speed = player_object_table8(POT_KIND3_DEFLECT_SPEEDS, o->facing_left);
-
         BOOMERANG_COUNT(o) = KIND3_OUT_COUNT;
         o->anim_timer = KIND3_OUT_TIMER;
-        o->vx = (int16_t)(speed << 8 | speed);
+        o->vx = player_object_kind3_deflect_speed(o->facing_left);
         HIT_RESULT(o) = 0;
         sound_play(SOUND_ITEM_DEFLECTED);
     }
@@ -524,7 +523,7 @@ static void kind4_land(unsigned slot, uint8_t depth)
     Object *o = &g.objects[slot];
 
     sound_play(SOUND_KIND4_LAND);
-    object_set_y_low(o, (uint8_t)(object_y_low(o) - depth));
+    player_place_y_add(o, -(int)depth);
     player_object_stop(slot);
     o->y &= ~0xFFu;                     /* the Y fraction cleared */
     o->frame = KIND4_LAND_FRAME;

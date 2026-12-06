@@ -8,6 +8,7 @@
 
 #include "audio/audio.h"
 #include "data/system_tables.h"
+#include "system/dev_state.h"
 #include "system/mode.h"
 #include "system/mode_screens.h"
 #include "system/overlay.h"
@@ -41,7 +42,9 @@
 static WaitRun mode_boot(void)
 {
     static uint8_t at;
+    STATE_KEEP_LOCAL(at);
     static uint8_t answer;
+    STATE_KEEP_LOCAL(answer);
 
     if (at == 0) {
         WaitRun run = overlay_entry(0);
@@ -88,6 +91,7 @@ static WaitRun mode_logo(void)
 WaitRun screens_load(void)
 {
     static uint8_t at;
+    STATE_KEEP_LOCAL(at);
     static const uint8_t scenes[] = { SCENE_SCREENS_A, SCENE_SCREENS_B, SCENE_SCREENS_C };
     WaitRun run;
 
@@ -122,7 +126,9 @@ WaitRun screens_load(void)
 static WaitRun mode_attract(void)
 {
     static uint8_t at;
+    STATE_KEEP_LOCAL(at);
     static uint8_t path;                /* 0 the frame, 1 the other entry, 2 the title's scenes, 3 the demo */
+    STATE_KEEP_LOCAL(path);
     WaitRun run;
 
     switch (at) {
@@ -193,6 +199,7 @@ static WaitRun mode_attract(void)
 static WaitRun mode_attract_play(void)
 {
     static uint8_t at;
+    STATE_KEEP_LOCAL(at);
     WaitRun run;
 
     if (at == 0) {
@@ -232,7 +239,9 @@ WaitRun mode_run(void)
         mode_dead, mode_game_over_wait, mode_screen, mode_ending
     };
     static bool running;
+    STATE_KEEP_LOCAL(running);
     static uint8_t mode;
+    STATE_KEEP_LOCAL(mode);
     WaitRun run;
 
     if (!running) {

@@ -51,8 +51,7 @@ void stage16_kind_22(unsigned slot)
     if (o->state != 0)
         return;
     (void)object_load_record(slot);
-    object_set_x_low(o, 0x80);
-    object_set_x_screen(o, 0);
+    object_set_px_x(o, 0x0080);         /* X screen 0, low byte $80: the whole pixel */
 }
 
 /*
@@ -110,7 +109,7 @@ static void flicker_step(unsigned slot)
         return;
     }
     o->sprite_attr = 0;
-    if (object_step_frames(slot, stage16_list(S16_LIST_FLICKER)) == FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage16_list(S16_LIST_FLICKER)) == FRAME_LIST_ENDED)
         object_clear(slot);
 }
 
@@ -155,7 +154,7 @@ static void glow_second(unsigned slot)
     Object *o = &g.objects[slot];
     unsigned box_index;
 
-    if (object_step_frames(slot, stage16_list(S16_LIST_GLOW_SECOND)) == FRAME_LIST_ENDED) {
+    if (object_play_list(slot, stage16_list(S16_LIST_GLOW_SECOND)) == FRAME_LIST_ENDED) {
         object_clear(slot);
         return;
     }
@@ -188,7 +187,7 @@ static void glow_first(unsigned slot)
     Object *o = &g.objects[slot];
 
     o->sprite_attr = GLOW_ATTR;
-    if (object_step_frames(slot, stage16_list(S16_LIST_GLOW_FIRST)) == FRAME_LIST_ENDED) {
+    if (object_play_list(slot, stage16_list(S16_LIST_GLOW_FIRST)) == FRAME_LIST_ENDED) {
         object_clear(slot);
         return;
     }
@@ -211,7 +210,7 @@ void stage16_kind_27(unsigned slot)
     }
     switch (o->start_arg) {
     case 0:
-        if (object_step_frames(slot, stage16_list(S16_LIST_GLOW)) == FRAME_LIST_ENDED)
+        if (object_play_list(slot, stage16_list(S16_LIST_GLOW)) == FRAME_LIST_ENDED)
             object_clear(slot);
         break;
     case 1:
@@ -251,7 +250,7 @@ static void waver_fly(unsigned slot)
     Object *o = &g.objects[slot];
     Stage16Waver *w = OBJECT_OWN(Stage16Waver, o);
 
-    (void)object_step_frames(slot, stage16_list(S16_LIST_WAVER));
+    (void)object_play_list(slot, stage16_list(S16_LIST_WAVER));
     object_set_velocity_from_angle(o, w->heading, w->speed);
     object_apply_velocity(slot);
     w->speed = (uint16_t)(w->speed + WAVER_SPEED_GROWS);
@@ -280,11 +279,12 @@ void stage16_kind_28(unsigned slot)
     }
     (void)object_load_record(slot);
     w->speed = WAVER_SPEED;
-    object_set_vx_high(o, stage16_waver_vx_high(o->facing_left));
-    object_set_vy_high(o, WAVER_VY_HIGH);
+    /* Kind $28 is placed by the stream into an emptied slot: both speeds' low bytes are 0 at its state 0. */
+    o->vx = stage16_waver_first_vx(o->facing_left);
+    o->vy = (int16_t)(WAVER_VY_HIGH << 8);
     object_apply_velocity(slot);
     index = (uint8_t)((uint8_t)(o->facing_left << 2) + (uint8_t)(slot - WAVER_FIRST_SLOT));
-    if (object_distance_x(slot).distance < WAVER_NEAR && object_y_low(&g.objects[PLAYER_SLOT]) == WAVER_PLAYER_Y)
+    if (object_distance_x(slot).distance < WAVER_NEAR && object_px_y_in_screen(&g.objects[PLAYER_SLOT]) == WAVER_PLAYER_Y)
         index = (uint8_t)(index + WAVER_NEAR_SKEW);
     w->heading = stage16_waver_heading(index);
 }
@@ -316,13 +316,14 @@ void stage16_kind_29(unsigned slot)
     switch (o->state) {
     case 0:
         (void)object_load_record(slot);
-        object_set_vx_high(o, stage16_emitter_vx_high(o->facing_left));
-        object_set_vy_high(o, stage16_emitter_vy_high((uint8_t)(slot - FREE_FIRST)));
+        /* Kind $29 is placed by the stream into an emptied slot: both speeds' low bytes are 0 at its state 0. */
+        o->vx = stage16_emitter_first_vx(o->facing_left);
+        o->vy = stage16_emitter_first_vy((uint8_t)(slot - FREE_FIRST));
         object_apply_velocity(slot);
         sound_play(EMITTER_SOUND);
         break;
     case 1:
-        if (object_step_frames(slot, stage16_list(S16_LIST_EMITTER_RISE)) != FRAME_LIST_ENDED)
+        if (object_play_list(slot, stage16_list(S16_LIST_EMITTER_RISE)) != FRAME_LIST_ENDED)
             break;
         o->vx = stage16_emitter_vx(o->facing_left);
         o->vy = 0;
@@ -330,7 +331,7 @@ void stage16_kind_29(unsigned slot)
         o->state++;
         break;
     case 2:
-        (void)object_step_frames(slot, stage16_list(S16_LIST_EMITTER_FLY));
+        (void)object_play_list(slot, stage16_list(S16_LIST_EMITTER_FLY));
         object_apply_velocity(slot);
         speed_x_grows(o, stage16_emitter_pull(o->facing_left));
         if ((e->count & EMITTER_SEND_EVERY) == 0)
@@ -358,9 +359,9 @@ static void scatter_flight(unsigned slot)
 {
     Object *o = &g.objects[slot];
     bool second = o->start_arg != 0;
-    const uint8_t *list = stage16_list(second ? S16_LIST_FLIGHT_SECOND : S16_LIST_FLIGHT);
+    FrameList list = stage16_list(second ? S16_LIST_FLIGHT_SECOND : S16_LIST_FLIGHT);
 
-    if (object_step_frames(slot, list) == FRAME_LIST_ENDED) {
+    if (object_play_list(slot, list) == FRAME_LIST_ENDED) {
         object_clear(slot);
         return;
     }
@@ -384,15 +385,17 @@ void stage16_kind_2a(unsigned slot)
         return;
     }
     (void)object_load_record(slot);
-    object_set_vx_high(o, stage16_scatter_vx_high(o->facing_left));
+    /* Kind $2A starts only in a slot object_find_free emptied (send_from, the boss's spurts): its speeds' low bytes are 0 throughout
+       this state 0, every write of them being a whole high byte. */
+    o->vx = stage16_scatter_first_vx(o->facing_left);
     object_apply_velocity_x(slot);
-    object_set_vx_high(o, (uint8_t)((next_random(g.random) & SCATTER_X_MASK) - SCATTER_X_LESS));
+    o->vx = (int16_t)((uint16_t)(uint8_t)((next_random(&g.random) & SCATTER_X_MASK) - SCATTER_X_LESS) << 8);
     if (o->start_arg != 0)
-        object_set_vy_high(o, (uint8_t)((next_random(g.random) & SCATTER_Y_MASK_WIDE) - SCATTER_Y_LESS_WIDE));
+        o->vy = (int16_t)((uint16_t)(uint8_t)((next_random(&g.random) & SCATTER_Y_MASK_WIDE) - SCATTER_Y_LESS_WIDE) << 8);
     else
-        object_set_vy_high(o, (uint8_t)((next_random(g.random) & SCATTER_Y_MASK) - SCATTER_Y_LESS));
+        o->vy = (int16_t)((uint16_t)(uint8_t)((next_random(&g.random) & SCATTER_Y_MASK) - SCATTER_Y_LESS) << 8);
     object_apply_velocity(slot);
-    object_set_vx_high(o, 0);
+    o->vx = 0;
 }
 
 #define DART_VY_HIGH 0x04
@@ -402,6 +405,7 @@ void stage16_kind_2a(unsigned slot)
 
 /*
  * @routine 18DC:6A2 LoadAngleByArg18DC
+ * @routine 18DC:6DE ListMoveChannel18DC
  * WHAT IT DOES: Kind $2C. In state 0 its record, the X speed's high byte its facing gives and a Y speed's of 4, a step, and then its
  * velocity along the angle its facing (four on for the second) and start argument give at speed $0700. After that its list plays, it
  * moves, and list channel 5 starts the list its frame less $6B gives, a quarter, from $88.
@@ -415,14 +419,15 @@ void stage16_kind_2c(unsigned slot)
         unsigned index;
 
         (void)object_load_record(slot);
-        object_set_vx_high(o, stage16_dart_vx_high(o->facing_left));
-        object_set_vy_high(o, DART_VY_HIGH);
+        /* Kind $2C is placed by the stream into an emptied slot: both speeds' low bytes are 0 at its state 0. */
+        o->vx = stage16_dart_first_vx(o->facing_left);
+        o->vy = (int16_t)(DART_VY_HIGH << 8);
         object_apply_velocity(slot);
         index = (uint8_t)((uint8_t)(o->facing_left << 2) + o->start_arg);
         object_set_velocity_from_angle(o, stage16_dart_angle(index), DART_SPEED);
         return;
     }
-    (void)object_step_frames(slot, stage16_list(S16_LIST_DART));
+    (void)object_play_list(slot, stage16_list(S16_LIST_DART));
     object_apply_velocity(slot);
     list_channel_start(CHANNEL_GLOW, LIST_KIND, (uint8_t)((uint8_t)(o->frame - DART_LIST_FIRST_FRAME) / 4u + DART_LIST_START));
 }
@@ -438,6 +443,7 @@ OBJECT_OWN_FITS(Stage16Hopper);
 
 /*
  * @routine 18DC:710 LoadAimByFacing18DC
+ * @routine 18DC:743 FlyAccelDropping18DC
  * WHAT IT DOES: Kind $2D. Its count goes up each frame. In state 0 its record, a step along X at the high byte its facing gives, and
  * the X speed the word its facing gives. After that its list plays, it moves, its X speed grows by the word at $BF3F, list $8E starts
  * on channel 5, and every other frame a kind $2A with start argument 1 in a free slot from $30 where it is, facing as it does.
@@ -451,12 +457,12 @@ void stage16_kind_2d(unsigned slot)
     h->count++;
     if (o->state == 0) {
         (void)object_load_record(slot);
-        object_set_vx_high(o, stage16_hopper_vx_high(o->facing_left));
+        o->vx = stage16_hopper_first_vx(o->facing_left);     /* kind $2D is placed by the stream into an emptied slot: the low byte is 0 */
         object_apply_velocity_x(slot);
         o->vx = stage16_hopper_vx(o->facing_left);
         return;
     }
-    (void)object_step_frames(slot, stage16_list(S16_LIST_HOPPER));
+    (void)object_play_list(slot, stage16_list(S16_LIST_HOPPER));
     object_apply_velocity(slot);
     speed_x_grows(o, stage16_flight_second_pull(o->facing_left));
     list_channel_start(CHANNEL_GLOW, LIST_KIND, HOPPER_LIST_START);
@@ -480,6 +486,7 @@ void stage16_kind_2d(unsigned slot)
 
 /*
  * @routine 18DC:794 LoadRandomUp18DC
+ * @routine 18DC:7E5 ListMoveSlowing18DC
  * WHAT IT DOES: Kind $2E. In state 0 its record, a random X speed's high byte and a Y speed's of $E0, a step, then an X speed from
  * the table by its facing and a random pick, and a Y speed's high byte of $0C. After that its list plays (it is cleared at the end),
  * it moves, and its Y speed drops by $0100 a frame.
@@ -493,15 +500,16 @@ void stage16_kind_2e(unsigned slot)
         unsigned index;
 
         (void)object_load_record(slot);
-        object_set_vx_high(o, (uint8_t)((next_random(g.random) & SPURT_X_MASK) - SPURT_X_LESS));
-        object_set_vy_high(o, SPURT_FIRST_VY_HIGH);
+        /* Kind $2E starts in a slot object_find_free emptied (the boss's spurt): both speeds' low bytes are 0 here. */
+        o->vx = (int16_t)((uint16_t)(uint8_t)((next_random(&g.random) & SPURT_X_MASK) - SPURT_X_LESS) << 8);
+        o->vy = (int16_t)(SPURT_FIRST_VY_HIGH << 8);
         object_apply_velocity(slot);
-        index = (uint8_t)((uint8_t)(o->facing_left << SPURT_FACING_SHIFT) + (uint8_t)((next_random(g.random) & SPURT_PICK_MASK) << 1));
+        index = (uint8_t)((uint8_t)(o->facing_left << SPURT_FACING_SHIFT) + (uint8_t)((next_random(&g.random) & SPURT_PICK_MASK) << 1));
         o->vx = stage16_spurt_vx(index);
-        object_set_vy_high(o, SPURT_VY_HIGH);
+        o->vy = (int16_t)(SPURT_VY_HIGH << 8);      /* the Y speed's low byte is still 0: only a whole high byte was written */
         return;
     }
-    if (object_step_frames(slot, stage16_list(S16_LIST_SPURT)) == FRAME_LIST_ENDED) {
+    if (object_play_list(slot, stage16_list(S16_LIST_SPURT)) == FRAME_LIST_ENDED) {
         object_clear(slot);
         return;
     }
@@ -524,6 +532,8 @@ OBJECT_OWN_FITS(Stage16Orbiter);
 
 /*
  * @routine 18DD:017 LoadOrbiter18DD
+ * @routine 18DD:0C5 LeftOfSlot16_18DD
+ * @routine 18DD:060 OrbitSlot16_18DD
  * WHAT IT DOES: Kind $2F. In state 0 its record, its heading, X and Y by its slot less $11 (both screens 0), speed 0, sprite attribute
  * $10, frame $12. After that it flies along its heading at its speed, which grows by 8 a frame; its heading turns 8 toward the angle
  * to the object in slot $10 (in eighths); and it is cleared unless it is on the side of that object's X low byte its slot gives
@@ -541,10 +551,8 @@ void stage16_kind_2f(unsigned slot)
     if (o->state == 0) {
         (void)object_load_record(slot);
         r->angle = stage16_orbiter_angle(index);
-        object_set_x_low(o, stage16_orbiter_x(index));
-        object_set_y_low(o, stage16_orbiter_y(index));
-        object_set_x_screen(o, 0);
-        o->y &= ~0xFF0000u;             /* its Y screen 0 */
+        object_set_px_x(o, stage16_orbiter_x(index));   /* X screen 0 */
+        object_set_px_y(o, stage16_orbiter_y(index));   /* Y screen 0 */
         r->speed = 0;
         o->sprite_attr = ORBITER_ATTR;
         o->frame = ORBITER_FRAME;
@@ -555,7 +563,7 @@ void stage16_kind_2f(unsigned slot)
     r->speed = (uint16_t)(r->speed + ORBITER_SPEED_GROWS);
     aim = (uint8_t)(angle_between(object_px_x(o), object_px_y(o), object_px_x(leader), object_px_y(leader)) & ORBITER_AIM_MASK);
     r->angle = turn_angle_toward(r->angle, aim, ORBITER_TURN_STEP);
-    if ((object_x_low(o) < object_x_low(leader) ? 1u : 0u) != stage16_orbiter_side(index))
+    if ((object_px_x_in_screen(o) < object_px_x_in_screen(leader) ? 1u : 0u) != stage16_orbiter_side(index))
         object_clear(slot);
 }
 
@@ -580,14 +588,12 @@ void stage16_kind_32(unsigned slot)
 
         (void)object_load_record(slot);
         o->sprite_set = BUBBLE_SPRITES;
-        o->start_arg = (uint8_t)(next_random(g.random) & BUBBLE_PICKS);
-        object_set_x_screen(o, 0);
-        o->y &= ~0xFF0000u;             /* its Y screen 0 */
-        object_set_y_low(o, BUBBLE_Y_LOW);
-        less = (uint8_t)(next_random(g.random) & BUBBLE_X_MASK);
-        object_set_x_low(o, (uint8_t)(next_random(g.random) - less + BUBBLE_X_BASE));
+        o->start_arg = (uint8_t)(next_random(&g.random) & BUBBLE_PICKS);
+        object_set_px_y(o, BUBBLE_Y_LOW);               /* Y screen 0 */
+        less = (uint8_t)(next_random(&g.random) & BUBBLE_X_MASK);
+        object_set_px_x(o, (uint8_t)(next_random(&g.random) - less + BUBBLE_X_BASE));    /* X screen 0 */
         return;
     }
-    if (object_step_frames(slot, stage16_bubble_list(o->start_arg)) == FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage16_bubble_list(o->start_arg)) == FRAME_LIST_ENDED)
         object_clear(slot);
 }

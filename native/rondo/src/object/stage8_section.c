@@ -91,9 +91,9 @@ void stage8_kind_57(unsigned slot)
     object_start_at_place(KIND_LEAPER, slot, piece);
     p = &g.objects[piece];
     p->start_arg = 1;
-    object_set_vx_high(p, next_random(g.random));
+    p->vx = (int16_t)((unsigned)next_random(&g.random) << 8);   /* object_clear emptied the slot: vx 0 before */
     object_apply_velocity_x(piece);
-    object_set_vx_high(p, 0);
+    p->vx = 0;
 }
 
 /*

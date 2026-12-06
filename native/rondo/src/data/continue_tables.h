@@ -1,14 +1,15 @@
 /*
  * continue_tables.h: the continue screen's data as typed readers (docs/rondo/native/PLAN.md section 3, "Disc loads").
  *
- * The screen's program is the start of the sound bank (the kernel's second block, sectors $4D to $58, which the original
+ * The screen's program was the start of the sound bank (the kernel's second block, sectors $4D to $58, which the original
  * mapped at $8000 only while ModeDead called it): the tables the program reads (its steps by sub-mode, the menu's moves,
- * the cursor's rows, the voices, the cursor's blink scripts) lie in that block. The letters' patterns are not in it: they
- * are in the stage's common block (sectors $59 to $60, which every stage loads and the first bank of which the program
- * maps at $A000). Where each lies is written only in continue_tables.c; the screen sees what a table holds.
+ * the cursor's rows, the voices, the cursor's blink scripts) lay in that block. The letters' patterns were not in it: they
+ * were in the stage's common block (sectors $59 to $60, which every stage loads and the first bank of which the program
+ * maps at $A000). tools/tablegen (gen_continue.c) reads them there at build time and writes them as typed C
+ * (continue_data.h); the readers below index those.
  *
- * The files are read at the first use. A reader returns what the table holds for an entry that the table has; one past
- * its end is the caller's mistake and the reader says so as the other tables' readers do (an end of the run).
+ * A reader returns what the table holds for an entry that the table has; one past its end is the caller's mistake and the
+ * reader says so as the other tables' readers do (an end of the run).
  */
 #ifndef RONDO_CONTINUE_TABLES_H
 #define RONDO_CONTINUE_TABLES_H
@@ -33,11 +34,11 @@ typedef enum ContinueStep {
 ContinueStep continue_step(bool maria, unsigned sub_mode);
 
 #define CONTINUE_LETTERS 8              /* the message's letters */
-#define CONTINUE_LETTER_BYTES 0x80      /* a letter's pattern: 64 words, the low byte then the high byte of each */
 #define CONTINUE_LETTER_WORDS 0x40
 
-/* The pattern of letter `letter` (< CONTINUE_LETTERS) of Richter's message or Maria's: CONTINUE_LETTER_BYTES bytes. */
-const uint8_t *continue_letter_pattern(bool maria, unsigned letter);
+/* The pattern of letter `letter` (< CONTINUE_LETTERS) of Richter's message or Maria's: CONTINUE_LETTER_WORDS words (the original held
+   each as its low byte, then its high byte). */
+const uint16_t *continue_letter_pattern(bool maria, unsigned letter);
 
 /* The choice the menu moves to from `choice`: `up` for the up key, else any of down and select. `three`: the menu has its
    third choice. */

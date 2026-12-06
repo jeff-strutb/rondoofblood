@@ -43,7 +43,7 @@ static int pick(bool want)
         unsigned index;
 
         do {
-            index = next_random(g.random) & 0x7Fu;
+            index = next_random(&g.random) & 0x7Fu;
         } while (index >= MARKS);
         if (((*mark(index) & MARKED) != 0) == want)
             return (int)index;

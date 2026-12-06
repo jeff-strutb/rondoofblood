@@ -48,11 +48,8 @@ uint8_t sub_mode_next(void)
  */
 void score_reset(void)
 {
-    g.score_add[0] = 0;
-    g.score_add[1] = 0;
-    g.score[0] = 0;
-    g.score[1] = 0;
-    g.score[2] = 0;
+    g.score_add = 0;
+    g.score = 0;
     g.stock = STOCK_AT_START;
     g.item_in_hand = 0;
 }

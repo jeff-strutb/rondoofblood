@@ -99,7 +99,7 @@ static FrameStep step_head_list(unsigned slot)
 {
     uint8_t row = (uint8_t)(HEAD_LIST(&g.objects[slot]) << 1);
 
-    return object_step_frames(slot, stage2_head_list(row));
+    return object_play_list(slot, stage2_head_list(row));
 }
 
 /*
@@ -214,7 +214,7 @@ static void throw_remains(unsigned slot)
     Object *o = &g.objects[slot];
     int found;
     unsigned to;
-    uint8_t row;
+    Stage2Point place;
     Object *piece;
 
     if (REMAINS_COUNT(o) == 0x08) {
@@ -230,10 +230,10 @@ static void throw_remains(unsigned slot)
     piece = &g.objects[to];
     piece->kind = 0x9E;
     piece->sprite_flip = 0x80;
-    row = (uint8_t)(REMAINS_COUNT(o) << 2);
+    place = stage2_remains_place((uint8_t)(REMAINS_COUNT(o) << 2));
     /* the place of the table's point (two words) from the object's */
-    object_set_px_x(piece, (uint16_t)(object_px_x(o) + (stage2_remains_place(row, 0) | stage2_remains_place(row, 1) << 8)));
-    object_set_px_y(piece, (uint16_t)(object_px_y(o) + (stage2_remains_place(row, 2) | stage2_remains_place(row, 3) << 8)));
+    object_set_px_x(piece, (uint16_t)(object_px_x(o) + place.x));
+    object_set_px_y(piece, (uint16_t)(object_px_y(o) + place.y));
     sound_play(0x15);
     REMAINS_COUNT(o)++;
 }
@@ -435,11 +435,11 @@ void stage2_kind_3b(unsigned slot)
         o->vx = 0x0100;
         stage2_negate_speed_if_facing_left(slot);
         row = (uint8_t)((slot & 0x03u) << 1);
-        shot_set_drift(o, (uint16_t)(stage2_wobbling_drift(row, 0) | stage2_wobbling_drift(row, 1) << 8));    /* fraction, then whole part */
-        SHOT_WOBBLE_ANGLE(o) = next_random(g.random);
+        shot_set_drift(o, stage2_wobbling_drift(row));    /* fraction, then whole part */
+        SHOT_WOBBLE_ANGLE(o) = next_random(&g.random);
         return;
     }
-    (void)object_step_frames(slot, stage2_wobbling_list());
+    (void)object_play_list(slot, stage2_wobbling_list());
     object_apply_velocity_x(slot);
     o->y = (o->y + (uint32_t)(int32_t)shot_drift(o)) & OBJ_POS_MASK;    /* the drift down, sign extended to the position's 24 bits */
     object_apply_velocity_y(slot);

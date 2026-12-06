@@ -170,10 +170,10 @@ void maria_object_above_player(unsigned slot)
     object_set_px_y(o, (uint16_t)(object_px_y(maria()) - ABOVE_HER));
     if (maria()->frame == FRAME_HIGHER)
         return;
-    low = object_y_low(o);
-    /* the screen is hers less the borrow of this step alone */
-    object_set_px_y(o, (uint16_t)((uint16_t)(object_y_screen(maria()) - (low < ABOVE_HER_MORE ? 1 : 0)) << 8 |
-                                  (uint8_t)(low - ABOVE_HER_MORE)));
+    low = object_px_y_in_screen(o);
+    /* the screen is hers less the borrow of this step alone: her screen over the object's low byte (the quirk of the original), less
+       ABOVE_HER_MORE as one 16-bit subtraction, whose borrow from the low byte into the screen is that step's borrow */
+    object_set_px_y(o, (uint16_t)((object_y_screen(maria()) << 8) + low - ABOVE_HER_MORE));
 }
 
 /*
@@ -224,8 +224,8 @@ bool maria_object_far_off_screen(unsigned slot)
     if (object_px_x(o) < 0x100)
         return false;
     if (object_x_screen(o) == 0xFF)
-        return object_x_low(o) < EDGE_LEFT_X;
-    return object_x_low(o) >= EDGE_RIGHT_X;
+        return object_px_x_in_screen(o) < EDGE_LEFT_X;
+    return object_px_x_in_screen(o) >= EDGE_RIGHT_X;
 }
 
 /*

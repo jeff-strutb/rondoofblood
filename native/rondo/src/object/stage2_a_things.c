@@ -93,9 +93,9 @@ static void sway(unsigned slot, Object *o)
         o->substate = 0;
         return;
     }
-    if (object_step_frames(slot, stage2_a_bytes(S2A_LIST_SWAY)) != FRAME_CHANGED)
+    if (object_play_list(slot, stage2_a_list(S2A_LIST_SWAY)) != FRAME_CHANGED)
         return;
-    o->vx = (int16_t)(stage2_a_bytes(S2A_SWAY_SPEEDS)[SWAY_SIDE(o)] << 8);
+    o->vx = (int16_t)(stage2_a_sway_speed(SWAY_SIDE(o)) << 8);
     object_apply_velocity_x(slot);
     SWAY_MOVES(o)++;
     if (SWAY_MOVES(o) < 0x20)
@@ -112,8 +112,8 @@ static void sway(unsigned slot, Object *o)
  * @routine 051C:229 SoundThenNextSubstate051B
  * @routine 051C:232 SoundAtStepNine051B
  * WHAT IT DOES: State 2 (the attacks): substate 0 takes the next substate from the eight ATTACK_NEXT counts through (0 means state 1);
- * 1 goes to substate 3 half the time when the player is within $70, else the next; 2 steps its list and at step $0F starts
- * up to three kind $43 objects in free slots from $51, numbered 0 to 2 (the list's end is state 1); 3 plays sound $1F on the
+ * 1 goes to substate 3 half the time when the player is within $70, else the next; 2 steps its list and at step $0F plays
+ * sound $25 and starts up to three kind $43 objects in free slots from $51, numbered 0 to 2 (the list's end is state 1); 3 plays sound $1F on the
  * first screen and goes on; 4 steps its list (the end is state 1) with sound $1A at step 9.
  * WAITS: no.
  */
@@ -124,7 +124,7 @@ static void attacks(unsigned slot, Object *o)
 
     switch (o->substate) {
     case 0:
-        o->substate = stage2_a_bytes(S2A_ATTACK_ORDER)[ATTACK_NEXT(o) & 0x07u];
+        o->substate = stage2_a_attack_order(ATTACK_NEXT(o));
         ATTACK_NEXT(o)++;
         if (o->substate == 0)
             o->state = 1;
@@ -132,13 +132,13 @@ static void attacks(unsigned slot, Object *o)
             reset_animation(o);
         break;
     case 1:
-        if ((next_random(g.random) & 0x01u) != 0 && object_distance_x(slot).distance < 0x70)
+        if ((next_random(&g.random) & 0x01u) != 0 && object_distance_x(slot).distance < 0x70)
             o->substate = 3;
         else
             o->substate++;
         break;
     case 2:
-        step = object_step_frames(slot, stage2_a_bytes(S2A_LIST_DROP_THREE));
+        step = object_play_list(slot, stage2_a_list(S2A_LIST_DROP_THREE));
         if (step == FRAME_LIST_ENDED) {
             ATTACK_WAIT(o) = 0;
             o->state = 1;
@@ -164,7 +164,7 @@ static void attacks(unsigned slot, Object *o)
         o->substate++;
         break;
     case 4:
-        step = object_step_frames(slot, stage2_a_bytes(S2A_LIST_SOUND_AT_NINE));
+        step = object_play_list(slot, stage2_a_list(S2A_LIST_SOUND_AT_NINE));
         if (step == FRAME_LIST_ENDED) {
             ATTACK_WAIT(o) = 0;
             o->state = 1;
@@ -192,7 +192,7 @@ static void drip(unsigned slot)
     int drop;
 
     for (row = 0; row < 8; row++)
-        if ((g.wave_counter & 0x3Fu) == stage2_a_bytes(S2A_DRIP_TIMES)[row])
+        if ((g.wave_counter & 0x3Fu) == stage2_a_drip_time(row))
             break;
     if (row == 8)
         return;
@@ -203,8 +203,8 @@ static void drip(unsigned slot)
         object_sound_if_on_first_screen(0x15, slot);
     object_start_at_place(0x9E, slot, (unsigned)drop);
     /* the drop is new: its speeds are whole pixels, the table's bytes */
-    g.objects[drop].vx = (int16_t)(stage2_a_bytes(S2A_DRIP_SPEEDS)[row << 1] << 8);
-    g.objects[drop].vy = (int16_t)(stage2_a_bytes(S2A_DRIP_SPEEDS)[(row << 1) + 1u] << 8);
+    g.objects[drop].vx = (int16_t)(stage2_a_drip_speed(row).x << 8);
+    g.objects[drop].vy = (int16_t)(stage2_a_drip_speed(row).y << 8);
     object_apply_velocity((unsigned)drop);
 }
 
@@ -276,9 +276,8 @@ void stage2_kind_24(unsigned slot)
 static void water_level_by_distance(unsigned slot, Object *o)
 {
     unsigned row = (uint8_t)(((object_distance_x(slot).distance >> 2) & 0xF0u) + ((THING_CLOCK(o) & 0x07u) << 1));
-    const uint8_t *level = stage2_a_bytes(S2A_WATER_LEVELS) + row;
 
-    g.level_y_word = (uint16_t)(level[0] | level[1] << 8);
+    g.level_y_word = stage2_a_water_level((uint8_t)row);
 }
 
 /*
@@ -304,7 +303,7 @@ void stage2_kind_25(unsigned slot)
         break;
     case 1:
         object_copy_place(slot - 2u, slot);
-        object_step_frames(slot, stage2_a_bytes(S2A_LIST_FOLLOW_BELOW));
+        object_play_list(slot, stage2_a_list(S2A_LIST_FOLLOW_BELOW));
         break;
     case 2:
         o->hitbox_on = 0;
@@ -337,10 +336,10 @@ void stage2_kind_43(unsigned slot)
         /* The object is new (its speeds are zero): it moves 12 left and 38 up, and takes its speed from the angle. */
         o->x = (o->x - (12u << 8)) & OBJ_POS_MASK;
         o->y = (o->y - (38u << 8)) & OBJ_POS_MASK;
-        object_set_velocity_from_angle(o, stage2_a_bytes(S2A_LAUNCH_ANGLES)[o->start_arg], 0x0200);
+        object_set_velocity_from_angle(o, stage2_a_launch_angle(o->start_arg), 0x0200);
         break;
     case 1:
-        object_step_frames(slot, stage2_a_bytes(S2A_LIST_FLY));
+        object_play_list(slot, stage2_a_list(S2A_LIST_FLY));
         object_apply_velocity(slot);
         if ((object_probe_terrain(PROBE_FLOOR | PROBE_WALL | PROBE_FLOOR_PUSH | PROBE_WALL_PUSH, slot, 8, PROBE_LOOK_PLAIN) & 0x03u) == 0)
             break;
@@ -353,7 +352,7 @@ void stage2_kind_43(unsigned slot)
         o->state++;
         break;
     case 2:
-        if (object_step_frames(slot, stage2_a_bytes(S2A_LIST_CLEAR)) == FRAME_LIST_ENDED)
+        if (object_play_list(slot, stage2_a_list(S2A_LIST_CLEAR)) == FRAME_LIST_ENDED)
             object_clear(slot);
         break;
     default: break;
@@ -399,7 +398,7 @@ static bool scroll_short_of_right_end(void)
         return true;
     if (diff == 0)
         return false;
-    return scroll_low(g.scroll_x[0]) < 0xE0;
+    return scroll_px_in_screen(g.scroll_x[0]) < 0xE0;
 }
 
 /*
@@ -415,9 +414,9 @@ static void enter_from_edge(unsigned slot, Object *o)
     bool from_left;
 
     object_load_record(slot);
-    if (object_x_low(player) < 0x40)
+    if (object_px_x_in_screen(player) < 0x40)
         from_left = false;
-    else if (object_x_low(player) >= 0xC0)
+    else if (object_px_x_in_screen(player) >= 0xC0)
         from_left = true;
     else
         from_left = !scroll_short_of_right_end() || player->facing_left != 0;
@@ -445,7 +444,7 @@ void stage2_kind_46(unsigned slot)
     Object *o = &g.objects[slot];
     uint32_t product;
 
-    object_step_frames(slot, stage2_a_bytes(S2A_LIST_STEP_46));
+    object_play_list(slot, stage2_a_list(S2A_LIST_STEP_46));
     if (o->state == 0) {
         enter_from_edge(slot, o);
         return;

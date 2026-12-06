@@ -35,9 +35,9 @@ static void cap_player_x_on_screen_1(void)
 
     if (g.x_hi_screen[0] != 1)
         return;
-    if (object_x_low(p) >= 0x36)
+    if (object_px_x_in_screen(p) >= 0x36)
         return;
-    object_set_x_low(p, 0x36);
+    object_set_px_x_in_screen(p, 0x36);
 }
 
 /* Kind $2B's own state: the frames it waits before the next, and the number it gives the next it starts. */
@@ -100,23 +100,23 @@ void stage14_kind_2b(unsigned slot)
         uint8_t screen = g.x_hi_screen[0];
 
         if (screen < SCROLL_X_LAST_SCREEN) {
-            if (screen == 1 && scroll_low(g.scroll_x[0]) < SCROLL_X_FIRST_FROM)
+            if (screen == 1 && scroll_px_in_screen(g.scroll_x[0]) < SCROLL_X_FIRST_FROM)
                 return;
         } else {
             if (screen != SCROLL_X_LAST_SCREEN)
                 return;
-            if (scroll_low(g.scroll_x[0]) >= SCROLL_X_LAST_UNTIL)
+            if (scroll_px_in_screen(g.scroll_x[0]) >= SCROLL_X_LAST_UNTIL)
                 return;
         }
         object_start_at_place(FLIER_KIND, slot, (unsigned)to);
         g.objects[to].start_arg = own->count;
         own->count++;
-        own->wait = (uint8_t)((next_random(g.random) & 0x3Fu) + 0x80u);
+        own->wait = (uint8_t)((next_random(&g.random) & 0x3Fu) + 0x80u);
         return;
     }
     if (g.y_hi_screen[0] >= SCROLL_Y_SCREENS)
         return;
-    if (scroll_low(g.scroll_y[0]) >= SCROLL_Y_UNTIL)
+    if (scroll_px_in_screen(g.scroll_y[0]) >= SCROLL_Y_UNTIL)
         return;
     to = first_empty(DIVER_FIRST, SLOTS_END);
     if (to < 0)
@@ -170,19 +170,17 @@ static void flier_load(unsigned slot)
     o->hitbox_dy = FLIER_BOX_DY;
     own->unused_2 = FLIER_UNUSED_START;
     if ((o->start_arg & 0x03u) == 0)
-        from_left = (next_random(g.random) & 0x03u) != 0;
+        from_left = (next_random(&g.random) & 0x03u) != 0;
     if (from_left) {
         o->facing_left = 1;
-        object_set_x_screen(o, 0xFF);
-        object_set_x_low(o, FLIER_FROM_LEFT_X);
+        object_set_px_x(o, (uint16_t)(0xFF00u | FLIER_FROM_LEFT_X));     /* screen $FF, low byte $F0: the whole pixel */
         o->vx = FLIER_FROM_LEFT_VX;
     } else {
-        object_set_x_screen(o, 0x01);
-        object_set_x_low(o, FLIER_FROM_RIGHT_X);
+        object_set_px_x(o, (uint16_t)(0x0100u | FLIER_FROM_RIGHT_X));    /* screen 1, low byte $10 */
         o->vx = FLIER_FROM_RIGHT_VX;
     }
     object_set_px_y(o, (uint16_t)(object_px_y(&g.objects[PLAYER_SLOT]) - FLIER_ABOVE_PLAYER));
-    if ((next_random(g.random) & 0x03u) != 0)
+    if ((next_random(&g.random) & 0x03u) != 0)
         return;
     to = object_find_free(FIRST_SLOT_30, END_SLOT_30);
     if (to < 0)
@@ -209,13 +207,13 @@ static void flier_bob_until_random(unsigned slot)
     Object *o = &g.objects[slot];
     Stage14FlierOwn *own = OBJECT_OWN(Stage14FlierOwn, o);
 
-    (void)object_step_frames(slot, stage14_list(S14_LIST_BOB_UNTIL));
+    (void)object_play_list(slot, stage14_list(S14_LIST_BOB_UNTIL));
     flier_bob_speed(o, own);
     object_apply_velocity(slot);
     own->phase = (uint8_t)(own->phase + BOB_PHASE_STEP);
-    if (next_random(g.random) != 0)
+    if (next_random(&g.random) != 0)
         return;
-    own->wait = (uint8_t)((next_random(g.random) & 0x1Fu) + BOB_WAIT_BASE);
+    own->wait = (uint8_t)((next_random(&g.random) & 0x1Fu) + BOB_WAIT_BASE);
     o->state++;
 }
 
@@ -230,7 +228,7 @@ static void flier_bob_and_count(unsigned slot)
     Object *o = &g.objects[slot];
     Stage14FlierOwn *own = OBJECT_OWN(Stage14FlierOwn, o);
 
-    (void)object_step_frames(slot, stage14_list(S14_LIST_BOB_COUNT));
+    (void)object_play_list(slot, stage14_list(S14_LIST_BOB_COUNT));
     flier_bob_speed(o, own);
     object_apply_velocity_y(slot);
     own->phase = (uint8_t)(own->phase + BOB_PHASE_STEP);
@@ -350,7 +348,7 @@ static void pest_head_for_random_point(unsigned slot)
     uint8_t aim, now;
 
     if (--own->flight == 0) {
-        own->flight = (uint8_t)((next_random(g.random) & 0x3Fu) + PEST_FLIGHT_BASE);
+        own->flight = (uint8_t)((next_random(&g.random) & 0x3Fu) + PEST_FLIGHT_BASE);
         own->wait = PEST_SPIT_STATE_WAIT;
         o->state++;
         o->substate = 0;
@@ -358,10 +356,10 @@ static void pest_head_for_random_point(unsigned slot)
     }
     if ((own->frames & PEST_FACE_EVERY) == 0)
         o->facing_left = object_side_of_player(slot) & 1u;
-    (void)object_step_frames(slot, stage14_list(S14_LIST_HEAD_POINT));
+    (void)object_play_list(slot, stage14_list(S14_LIST_HEAD_POINT));
     if (own->point_wait == 0) {
-        own->point_wait = (uint8_t)((next_random(g.random) & 0x3Fu) + PEST_POINT_WAIT_BASE);
-        own->point = next_random(g.random) & 0x07u;
+        own->point_wait = (uint8_t)((next_random(&g.random) & 0x3Fu) + PEST_POINT_WAIT_BASE);
+        own->point = next_random(&g.random) & 0x07u;
     }
     own->point_wait--;
     object_set_velocity_from_angle(o, own->angle, own->speed);
@@ -397,7 +395,7 @@ static void pest_spit_then_rest(unsigned slot)
     if (o->substate == 0) {
         if ((own->frames & PEST_FACE_EVERY) == 0)
             o->facing_left = object_side_of_player(slot) & 1u;
-        (void)object_step_frames(slot, stage14_list(S14_LIST_SPIT));
+        (void)object_play_list(slot, stage14_list(S14_LIST_SPIT));
         if (--own->wait != 0)
             return;
         sound_play(SPIT_REST_SOUND);
@@ -407,7 +405,7 @@ static void pest_spit_then_rest(unsigned slot)
         o->substate++;
         return;
     }
-    (void)object_step_frames(slot, stage14_list(S14_LIST_SPIT));
+    (void)object_play_list(slot, stage14_list(S14_LIST_SPIT));
     if (--own->wait == 0) {
         o->state--;
         o->substate = 0;
@@ -495,7 +493,7 @@ void stage14_kind_2e(unsigned slot)
         own->flight = PEST_FLIGHT_START;
         break;
     case 1:
-        if (object_step_frames(slot, stage14_list(S14_LIST_WAIT_STEP)) == FRAME_LIST_ENDED)
+        if (object_play_list(slot, stage14_list(S14_LIST_WAIT_STEP)) == FRAME_LIST_ENDED)
             o->state++;
         break;
     case 2: pest_head_for_random_point(slot); break;
@@ -521,15 +519,16 @@ void stage14_kind_2f(unsigned slot)
     Object *o = &g.objects[slot];
 
     if (o->state != 0) {
-        (void)object_step_frames(slot, stage14_list(S14_LIST_SCATTER));
+        (void)object_play_list(slot, stage14_list(S14_LIST_SCATTER));
         object_apply_velocity(slot);
         return;
     }
     (void)object_load_record(slot);
-    object_set_vx_high(o, stage14_scatter_step(o->facing_left));
+    /* Kind $2F starts only in a slot object_find_free emptied (the pest's spit): the X speed's low byte is 0 here. */
+    o->vx = stage14_scatter_step(o->facing_left);
     object_apply_velocity_x(slot);
     object_set_velocity_from_angle(o, stage14_scatter_angle(o->facing_left),
-                                   (uint16_t)((next_random(g.random) & SCATTER_SPEED_MASK) << 8));
+                                   (uint16_t)((next_random(&g.random) & SCATTER_SPEED_MASK) << 8));
     object_apply_velocity(slot);
     object_set_velocity_from_angle(o, stage14_scatter_heading(o->facing_left), SCATTER_SPEED_AWAY);
 }
@@ -548,7 +547,7 @@ OBJECT_OWN_FITS(Stage14DripOwn);
 
 static uint8_t drip_random_wait(void)
 {
-    return (uint8_t)((next_random(g.random) & DRIP_WAIT_MASK) + DRIP_WAIT_BASE);
+    return (uint8_t)((next_random(&g.random) & DRIP_WAIT_MASK) + DRIP_WAIT_BASE);
 }
 
 /*
@@ -582,7 +581,7 @@ void stage14_kind_31(unsigned slot)
         return;
     }
     object_start_at_place(DRIP_KIND, slot, (unsigned)drip);
-    own->wait = (uint16_t)((next_random(g.random) & DRIP_WAIT_MASK) | DRIP_AGAIN);
+    own->wait = (uint16_t)((next_random(&g.random) & DRIP_WAIT_MASK) | DRIP_AGAIN);
 }
 
 /* Kind $32's own state: the drip that becomes a homing head (the kind $2C, $2E and $34 fall about it). */
@@ -636,7 +635,7 @@ static void head_spawn_while_waiting(unsigned slot)
         to = object_find_free(FIRST_SLOT_30, END_SLOT_30);
         if (to >= 0) {
             object_start_at_place(HEAD_PIECE_KIND, slot, (unsigned)to);
-            g.objects[to].start_arg = next_random(g.random) & HEAD_PIECE_PICKS;
+            g.objects[to].start_arg = next_random(&g.random) & HEAD_PIECE_PICKS;
         }
     }
     if (--own->wait != 0)
@@ -663,16 +662,16 @@ static void head_home(unsigned slot)
 
     if (screen != 0) {
         if ((screen & 0x80u) == 0) {
-            if (object_y_low(o) >= HEAD_TOP_SCREEN_LOW) {
+            if (object_px_y_in_screen(o) >= HEAD_TOP_SCREEN_LOW) {
                 object_clear(slot);
                 return;
             }
-        } else if (object_y_low(o) < HEAD_BOTTOM_SCREEN_LOW) {
+        } else if (object_px_y_in_screen(o) < HEAD_BOTTOM_SCREEN_LOW) {
             object_clear(slot);
             return;
         }
     }
-    (void)object_step_frames(slot, stage14_list(S14_LIST_HEAD));
+    (void)object_play_list(slot, stage14_list(S14_LIST_HEAD));
     o->facing_left = object_side_of_player(slot) & 1u;
     if ((own->frames & 1u) == 0) {
         uint8_t aim = angle_between(object_px_x(o), object_px_y(o), object_px_x(player), object_px_y(player));
@@ -773,7 +772,7 @@ void stage14_kind_34(unsigned slot)
         return;
     }
     (void)object_load_record(slot);
-    o->frame = (uint8_t)((next_random(g.random) & PIECE_FRAME_MASK) + PIECE_FRAME_BASE);
+    o->frame = (uint8_t)((next_random(&g.random) & PIECE_FRAME_MASK) + PIECE_FRAME_BASE);
     o->vx = stage14_piece_vx(o->start_arg);
     o->vy = stage14_piece_vy(o->start_arg);
 }

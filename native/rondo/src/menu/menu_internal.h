@@ -35,8 +35,7 @@ OBJECT_OWN_FITS(MenuCursor);
 /* A scene object's own state. The frames it counts (its slide, hold or wait; the record names it the life timer). The character
    page's objects (file_menu.c, file_pages.c): the character picture's start argument as last shown, and the flash beside it (0 at
    rest, 2 to start its list afresh, 1 to go on). The glyph objects (scene object kind 1, glyph_objects.c), which the title's
-   script places (attract.c, ending.c, cutscene.c): the string it writes, the wait before its glide (two counters: the fine one
-   runs through zero for each count of the coarse one), and the count of glyphs written and then of the glide's steps. */
+   script places (attract.c, ending.c, cutscene.c): the string it writes, the wait before its glide (one frame count), and the count of glyphs written and then of the glide's steps. */
 typedef OBJECT_OWN_VIEW {
     union {
         uint8_t timer;
@@ -44,8 +43,7 @@ typedef OBJECT_OWN_VIEW {
         uint8_t flash_state;
         uint8_t glyph_string;
     };
-    uint8_t glyph_wait_fine;
-    uint8_t glyph_wait_coarse;
+    uint16_t glyph_wait;                /* the frames left before the glide (columns 1 and 2) */
     uint8_t glyph_count;
 } SceneObjectOwn;
 OBJECT_OWN_FITS(SceneObjectOwn);
@@ -54,8 +52,7 @@ OBJECT_OWN_FITS(SceneObjectOwn);
 #define FLASH_STATE(o) (SCENE_OWN(o)->flash_state)
 #define SCENE_TIMER(o) (SCENE_OWN(o)->timer)
 #define GLYPH_STRING(o) (SCENE_OWN(o)->glyph_string)
-#define GLYPH_WAIT_LOW(o) (SCENE_OWN(o)->glyph_wait_fine)
-#define GLYPH_WAIT_HIGH(o) (SCENE_OWN(o)->glyph_wait_coarse)
+#define GLYPH_WAIT(o) (SCENE_OWN(o)->glyph_wait)
 #define GLYPH_COUNT(o) (SCENE_OWN(o)->glyph_count)
 
 /* @routine 00C2:6DE ObjectFrameList: StepObjectFrames along the scene's list number `list`. */
@@ -71,7 +68,6 @@ void scene_objects_step(void);
 uint16_t *effect_saved_colours(void);
 
 /* A scene script's command 15 (the cutscenes' and the ending's): the 64 KB of ADPCM memory into the RAM banks (cutscene.c). */
-void menu_load_banks_from_adpcm(void);
 
 /* A routine of the front end that is not converted yet: names itself once on stderr and does nothing. */
 void menu_unconverted(const char *what);

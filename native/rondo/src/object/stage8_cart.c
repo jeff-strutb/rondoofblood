@@ -14,7 +14,7 @@
 #define FREE_ROLLER 0x80u               /* start argument bit 7: not cleared far off screen, no floor or walls read */
 #define TURNED 0x01u                    /* start argument bit 0: it rolls left */
 #define LOOP_HELD_FAR 0x02u
-#define ROLL_SPEED_LOW 0x40             /* its first X speed: $0040 */
+#define ROLL_SPEED 0x40                 /* its first X speed: $0040 */
 #define RIDE_BELOW 8                    /* it rides this far below its owner */
 #define TOP_WIDTH 0x17
 #define TOP_BASE 0x16
@@ -98,15 +98,16 @@ static void fall_faster(Object *o)
 /*
  * @routine 0D60:323 CarryPlayerByHeightTable0D60
  * WHAT IT DOES: Its top is a block $17 wide, its height above $16 by the player's distance less 6 (0 to 15). With the player on it,
- * he is pushed (bits 0, 4 and 5) by its Y speed, and by one and a half times its X speed as the original's bytes made it: the low
- * byte's half from both bytes, the high byte's half kept signed, and the high bytes' add taking the sign as its carry.
+ * he is pushed (bits 0, 4 and 5) by its Y speed, and by one and a half times its X speed as the original's bytes made it: the
+ * speed plus its half (shifted right keeping the sign), but with the low add's carry dropped and the speed's sign taken as the
+ * high add's carry instead. As one 16-bit expression (checked equal to the original's byte steps over all 65536 speeds):
+ * (v + (v >> 1)) - (carry out of the low bytes' add) + (the sign of v), each a $100.
  */
 static void carry_player(unsigned slot, Object *o)
 {
     unsigned distance = object_distance_x(slot).distance;
     unsigned step = distance < NEAREST ? 0 : distance - NEAREST;
-    uint8_t lo = (uint8_t)o->vx, hi = (uint8_t)((uint16_t)o->vx >> 8);
-    uint8_t half_lo, half_hi;
+    int16_t half = (int16_t)(o->vx >> 1);
 
     if (step > 0x0F)
         step = 0x0F;
@@ -114,9 +115,9 @@ static void carry_player(unsigned slot, Object *o)
         return;
     g.player_push |= PUSHED_ON_TOP;
     g.push_y = (uint16_t)o->vy;
-    half_lo = (uint8_t)((lo >> 1) | (uint8_t)((hi & 1u) << 7));
-    half_hi = (uint8_t)((hi >> 1) | (hi & 0x80u));
-    g.push_x = (uint16_t)((uint8_t)(half_hi + hi + (hi >> 7)) << 8 | (uint8_t)(half_lo + lo));
+    g.push_x = (uint16_t)((uint16_t)(o->vx + half)
+                          - ((uint16_t)(((uint16_t)o->vx & 0x00FFu) + ((uint16_t)half & 0x00FFu)) & 0x0100u)
+                          + (((uint16_t)o->vx & 0x8000u) ? 0x0100u : 0u));
 }
 
 /*
@@ -139,9 +140,9 @@ static void move_and_bounce(unsigned slot, Object *o)
     if ((point.answer & WALL_BIT) == 0)
         return;
     if (!left)
-        object_add_x_low(o, -(int)point.across);
+        object_add_px_x_in_screen(o, -(int)point.across);
     else
-        object_add_x_low(o, stage8_cart_wall_push(point.across));
+        object_add_px_x_in_screen(o, stage8_cart_wall_push(point.across));
     object_negate_velocity_x(slot);
 }
 
@@ -175,7 +176,7 @@ static void start(unsigned slot, Object *o)
         if (cart(o)->owner != 0)
             o->state = STATE_RIDE;
     }
-    object_set_vx_low(o, ROLL_SPEED_LOW);
+    o->vx = ROLL_SPEED;                 /* the slot started empty (vx 0): the speed is the low byte alone */
     if (o->start_arg & TURNED)
         object_negate_velocity_x(slot);
 }
@@ -250,13 +251,13 @@ static void roll_to_end(unsigned slot, Object *o)
             return;
         }
     } else if (object_x_screen(o) != 0) {
-        if (object_x_low(o) != LEAVE_X_SCREEN_LOW) {
+        if (object_px_x_in_screen(o) != LEAVE_X_SCREEN_LOW) {
             roll_frames(o);
             return;
         }
         object_clear(slot);
         return;
-    } else if (object_x_low(o) != FREE_ROLLER_STOP_X) {
+    } else if (object_px_x_in_screen(o) != FREE_ROLLER_STOP_X) {
         roll_frames(o);
         return;
     }

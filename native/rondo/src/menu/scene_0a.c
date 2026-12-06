@@ -49,7 +49,7 @@ static WaitRun begin(void)
     if (game_reset() == WAIT_ON)
         return WAIT_ON;
     g.progress_character |= PROGRESS_BIT;
-    cutscene_start(cutscene_script(CUTSCENE_0A, g.character));
+    cutscene_start(CUTSCENE_0A, g.character);
     return WAIT_DONE;
 }
 
@@ -82,8 +82,11 @@ static void orbit(unsigned object)
     case 1:
         ANGLE_COUNT(o)++;
         object_set_velocity_from_angle(o, ANGLE_COUNT(o), ORBIT_SPEED);
-        object_set_x_low(o, (uint8_t)(ORBIT_CENTRE_X + speed_whole(o->vx)));
-        object_set_y_low(o, (uint8_t)(ORBIT_CENTRE_Y + speed_whole(o->vy)));
+        /* Proof: the only script place of kind 6 in scene $0A is object 0 at ($0089, $00F2), screens and fractions 0 (cutscene_data.c
+           s0a_script_0, command 3 at $0820); this state sets only X and Y low bytes and applies no speed, so the screens and
+           fractions stay 0 and the position is the whole pixel. */
+        object_set_px_x(o, (uint8_t)(ORBIT_CENTRE_X + speed_whole(o->vx)));
+        object_set_px_y(o, (uint8_t)(ORBIT_CENTRE_Y + speed_whole(o->vy)));
         if (ANGLE_COUNT(o) & 0x80) {
             ANGLE_COUNT(o) = ORBIT_WAIT;
             o->state++;
@@ -112,7 +115,9 @@ static void orbit(unsigned object)
 static void swoop_place(Object *o)
 {
     object_set_velocity_from_angle(o, ANGLE_COUNT(o), SWOOP_SPEED);
-    object_set_x_low(o, (uint8_t)(SWOOP_CENTRE_X + speed_whole(o->vx)));
+    /* Proof: the only script place of kind 7 in scene $0A is object 0 at ($0041, $00FD) (s0a_script_1, command 3 at $07C0); the swoop
+       sets X's low byte and Y whole and applies no speed, so X's screen and both fractions stay 0: X is the whole pixel. */
+    object_set_px_x(o, (uint8_t)(SWOOP_CENTRE_X + speed_whole(o->vx)));
     object_set_px_y(o, (uint16_t)(SWOOP_CENTRE_Y + (int8_t)speed_whole(o->vy)));
 }
 
@@ -169,18 +174,25 @@ static void steps(unsigned object)
     Object *o = &g.objects[object];
     unsigned total;
 
+    /*
+     * Proof of the other byte: this kind is placed ($0380 in script 0, $03B0 in script 1) right after a command 0, whose screen_clear
+     * zeroes the whole scroll, and nothing else writes X's screen until it ends (the next command 16 is at $0420 and $0410, after the
+     * 1 + 86 frames from $0380 and $03B0). So X's screen is 0 and the pixel is the low byte. The low byte goes up by 1 and the
+     * fraction's carry each frame, from $80, and the original's end test is the carry out of the low byte: the low byte then goes
+     * to 0 (not the sum's remainder: $FF + 1 + carry is $101 on the 86th frame) and the screen up, X pixel $0100.
+     */
     if (o->state == STEP_SCROLL_START) {
-        g.scroll_x[0] = scroll_with_low(g.scroll_x[0], SCROLL_START_LOW);
+        g.scroll_x[0] = scroll_with_px(g.scroll_x[0], SCROLL_START_LOW);
         o->state++;
     } else if (o->state == STEP_SCROLL_RIGHT) {
         total = (unsigned)SCROLL_STEP_FRACTION + scroll_fraction(g.scroll_x[0]);
         g.scroll_x[0] = scroll_with_fraction(g.scroll_x[0], (uint8_t)total);
-        total = 1u + scroll_low(g.scroll_x[0]) + (total > 0xFF ? 1u : 0u);
-        g.scroll_x[0] = scroll_with_low(g.scroll_x[0], (uint8_t)total);
+        total = 1u + scroll_px_in_screen(g.scroll_x[0]) + (total > 0xFF ? 1u : 0u);
         if (total > 0xFF) {
-            g.scroll_x[0] = scroll_with_low(g.scroll_x[0], 0);
-            g.scroll_x[0] = scroll_with_high(g.scroll_x[0], (uint8_t)(scroll_high(g.scroll_x[0]) + 1));
+            g.scroll_x[0] = scroll_with_px(g.scroll_x[0], 0x0100);
             o->state++;
+        } else {
+            g.scroll_x[0] = scroll_with_px(g.scroll_x[0], (uint16_t)total);
         }
     }
 }

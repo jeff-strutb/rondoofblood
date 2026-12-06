@@ -18,17 +18,13 @@
 typedef OBJECT_OWN_VIEW {
     uint8_t unused_0;                   /* place 0 (work_d): not used by this kind */
     uint8_t walk;                       /* place 1 (work_e): frames it turns for, then walks for */
-    union __attribute__((packed)) {
-        uint16_t timer;                 /* places 2 and 3 (work_f, work_g): frames it walks and hops in state 5 before it is thrown up (state 8) */
-        struct __attribute__((packed)) {
-            uint8_t unused_timer;
-            uint8_t weave;              /* place 3 (work_g): frames it weaves for before it may dive */
-        };
-    };
+    uint16_t timer;                     /* places 2 and 3 (work_f, work_g): frames it walks and hops in state 5 before it is thrown up (state 8) */
     uint8_t fade;                       /* place 4 (work_h): the frames its colour fades after its dive */
     uint8_t phase;                      /* place 5 (work_i): the angle of its weave on Y */
     uint8_t angle;                      /* place 6 (work_j): the angle of its sweep on X */
     uint8_t bounces;                    /* place 7 (work_k): the bounces it has made */
+    uint8_t weave;                      /* frames it weaves for before it may dive: the original kept it in place 3 (work_g), where the timer takes
+                                           over at the dive; the two never live at once (the timer is read in state 5 only), so each is its own field */
 } Stage11Flyer;
 OBJECT_OWN_FITS(Stage11Flyer);
 
@@ -121,7 +117,7 @@ static void knocked_up_when_hit(Object *o)
  */
 void stage11_land_on_row_then_debris(unsigned slot)
 {
-    if ((object_y_low(&g.objects[slot]) & 0xF0u) != LAND_ROW)
+    if ((object_px_y_in_screen(&g.objects[slot]) & 0xF0u) != LAND_ROW)
         return;
     sound_play(LAND_SOUND);
     start_debris_burst(slot, 0);
@@ -135,16 +131,12 @@ void stage11_land_on_row_then_debris(unsigned slot)
  */
 static void place_at_random_on_edge(Object *o)
 {
-    const uint8_t *xs = stage11_more_bytes(S11M_FLYER_EDGE_X);
-    const uint8_t *ys = stage11_more_bytes(S11M_FLYER_EDGE_Y);
-    unsigned row = 0x10u;               /* the scroll still */
-    unsigned at;
+    unsigned row = 1u;                  /* the scroll still (the original's row at byte $10) */
 
     if (g.speed_x[0] != 0)
-        row = (g.speed_x[0] & 0x80u) != 0 ? 0x00u : 0x20u;
-    at = row + ((next_random(g.random) & 0x07u) << 1);
-    object_set_px_x(o, object_table_word(xs + at));
-    object_set_px_y(o, ys[next_random(g.random) & 0x03u]);
+        row = (g.speed_x[0] & 0x80u) != 0 ? 0u : 2u;
+    object_set_px_x(o, stage11_flyer_edge_x(row, next_random(&g.random)));
+    object_set_px_y(o, stage11_flyer_edge_y(next_random(&g.random)));
 }
 
 /*
@@ -160,8 +152,8 @@ static void start_at_random(unsigned slot, Object *o)
     (void)object_load_record(slot);
     o->sprite_attr = ATTR_FLASH_START;
     place_at_random_on_edge(o);
-    f->angle = next_random(g.random);
-    f->weave = stage11_more_bytes(S11M_FLYER_WAITS)[next_random(g.random) & 0x03u];
+    f->angle = next_random(&g.random);
+    f->weave = stage11_flyer_wait(next_random(&g.random));
     o->facing_left = object_side_of_player(slot) & 0x01u;
     o->vy = START_VY;
 }
@@ -189,7 +181,7 @@ static void swoop_on_cosine(unsigned slot, Object *o)
     object_apply_velocity_x(slot);
     f->angle++;
     object_apply_velocity(slot);
-    if (object_y_screen(o) != 0 || object_y_low(o) >= SWOOP_LOW_END)
+    if (object_y_screen(o) != 0 || object_px_y_in_screen(o) >= SWOOP_LOW_END)
         return;
     o->state++;
 }
@@ -205,9 +197,9 @@ static void swoop_on_cosine(unsigned slot, Object *o)
 static void weave_then_dive(unsigned slot, Object *o)
 {
     Stage11Flyer *f = flyer_of(o);
-    unsigned pair;
+    unsigned pick;
 
-    (void)object_step_frames(slot, stage11_more_bytes(S11M_FLYER_WEAVE_LIST));
+    (void)object_play_list(slot, stage11_flyer_weave_list());
     o->vy = (int16_t)(uint16_t)(scale_by_sine(f->phase, WEAVE_SPEED) >> 8);
     object_apply_velocity_y(slot);
     o->vx = sweep_speed(f->angle);
@@ -221,8 +213,8 @@ static void weave_then_dive(unsigned slot, Object *o)
         return;
     o->vy = DIVE_VY;
     f->fade = DIVE_FADE;
-    pair = next_random(g.random) & 0x0Eu;
-    f->timer = object_table_word(stage11_more_bytes(S11M_FLYER_WEAVE_WAITS) + pair);
+    pick = (next_random(&g.random) & 0x0Eu) >> 1;
+    f->timer = stage11_flyer_weave_wait(pick);
     sound_play(DIVE_SOUND);
     o->state++;
 }
@@ -238,7 +230,7 @@ static void frame_by_fall(unsigned slot, Object *o)
         o->frame = FALLING_FRAME;
         return;
     }
-    (void)object_step_frames(slot, stage11_more_bytes(S11M_FLYER_RISE_LIST));
+    (void)object_play_list(slot, stage11_flyer_rise_list());
 }
 
 /*
@@ -301,15 +293,15 @@ static void stop_offscreen_then_turn(unsigned slot, Object *o)
         if (screen == 0)
             return;
         if ((screen & 0x80u) != 0) {
-            if (object_x_low(o) < CLEAR_FAR_LEFT)
+            if (object_px_x_in_screen(o) < CLEAR_FAR_LEFT)
                 object_clear(slot);
             return;
         }
-        if (object_x_low(o) >= CLEAR_FAR_RIGHT)
+        if (object_px_x_in_screen(o) >= CLEAR_FAR_RIGHT)
             object_clear(slot);
         return;
     }
-    (void)object_step_frames(slot, stage11_more_bytes(S11M_FLYER_WALK_LIST));
+    (void)object_play_list(slot, stage11_flyer_walk_list());
     if (--f->walk == 0) {
         o->facing_left = object_side_of_player(slot) & 0x01u;
         f->walk = WALK_WAIT;
@@ -322,7 +314,7 @@ static void stop_offscreen_then_turn(unsigned slot, Object *o)
 /* The X speed the table at $BD0F gives by its facing (SetXSpeedFromFacing, $BCED). */
 static void set_x_speed_from_facing(Object *o)
 {
-    o->vx = (int16_t)object_table_word(stage11_more_bytes(S11M_FLYER_FACING_SPEEDS) + (o->facing_left << 1));
+    o->vx = stage11_flyer_facing_speed(o->facing_left);
 }
 
 enum FlyerChoice { CHOICE_SPIT, CHOICE_TURN, CHOICE_HOP };
@@ -341,7 +333,7 @@ static void pick_next_move(unsigned slot, Object *o)
 
     o->facing_left = object_side_of_player(slot) & 0x01u;
     o->vx = 0;
-    switch (stage11_more_bytes(S11M_FLYER_CHOICES)[next_random(g.random) >> 4]) {
+    switch (stage11_flyer_choice(next_random(&g.random) >> 4)) {
     case CHOICE_SPIT:
         o->state = FLYER_SPIT;
         return;
@@ -364,6 +356,7 @@ static void pick_next_move(unsigned slot, Object *o)
 
 /*
  * @routine 117C:46F StepAlongXUntilWorkE117C
+ * @routine 117C:46E NoOpStateA
  * WHAT IT DOES: State 5. It steps the list at $BC47 and counts its walk down; at zero it picks its next move (PickNextMoveByRandom117C);
  * otherwise its X speed is the word the table at $BC96 gives by its facing and it moves along X, then ToState3WhenOffFloor117C.
  * WAITS: no.
@@ -372,12 +365,12 @@ static void step_along_x_until_walk_ends(unsigned slot, Object *o)
 {
     Stage11Flyer *f = flyer_of(o);
 
-    (void)object_step_frames(slot, stage11_more_bytes(S11M_FLYER_WALK_LIST));
+    (void)object_play_list(slot, stage11_flyer_walk_list());
     if (--f->walk == 0) {
         pick_next_move(slot, o);
         return;
     }
-    o->vx = (int16_t)object_table_word(stage11_more_bytes(S11M_FLYER_WALK_SPEEDS) + (o->facing_left << 1));
+    o->vx = stage11_flyer_walk_speed(o->facing_left);
     object_apply_velocity_x(slot);
     to_state_3_when_off_floor(slot, o);
 }
@@ -390,7 +383,7 @@ static void step_along_x_until_walk_ends(unsigned slot, Object *o)
  */
 static void list_spit_state_4(unsigned slot, Object *o)
 {
-    if (object_step_frames(slot, stage11_more_bytes(S11M_FLYER_SPIT_LIST)) == FRAME_LIST_ENDED) {
+    if (object_play_list(slot, stage11_flyer_spit_list()) == FRAME_LIST_ENDED) {
         int spit = object_find_free(SPIT_FIRST_SLOT, SPIT_END_SLOT);
 
         if (spit >= 0) {
@@ -412,7 +405,7 @@ static void list_spit_state_4(unsigned slot, Object *o)
  */
 static void slow_slide_then_state_3(unsigned slot, Object *o)
 {
-    o->vx = (int16_t)(o->vx + (int16_t)object_table_word(stage11_more_bytes(S11M_FLYER_SLIDE_STEPS) + (o->facing_left << 1)));
+    o->vx = (int16_t)(o->vx + stage11_flyer_slide_step(o->facing_left));
     if (o->vx != 0) {
         unsigned hits = object_move_and_land(slot, SLIDE_HEIGHT);
 
@@ -456,7 +449,7 @@ static void bounce_twice_on_landing(unsigned slot, Object *o)
         o->substate++;
         return;
     }
-    o->vy = (int16_t)object_table_word(stage11_more_bytes(S11M_FLYER_BOUNCE_SPEEDS) + (f->bounces << 1));
+    o->vy = stage11_flyer_bounce_speed(f->bounces);
     f->bounces++;
 }
 
@@ -473,7 +466,7 @@ static void throw_then_land_row(unsigned slot, Object *o)
         o->substate++;
         return;
     }
-    if ((object_y_low(o) & 0xF0u) == LAND_ROW)
+    if ((object_px_y_in_screen(o) & 0xF0u) == LAND_ROW)
         stage11_land_on_row_then_debris(slot);
     object_apply_gravity_unlimited(slot);
     object_apply_velocity(slot);
@@ -491,7 +484,7 @@ void stage11_flash_fall_then_remove(unsigned slot)
 
     o->sprite_attr = ATTR_FLASH_FALL;
     object_apply_velocity_y(slot);
-    if (object_step_frames(slot, stage11_more_bytes(S11M_FLYER_FALL_LIST)) == FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage11_flyer_fall_list()) == FRAME_LIST_ENDED)
         object_clear(slot);
 }
 

@@ -1,17 +1,12 @@
 /*
- * stage5_more_tables.c: see stage5_more_tables.h. The tables lie $18 bytes into the places the record names ($A146 and $A166).
+ * stage5_more_tables.c: the reader of the one table of the routines zStage 5's piece B takes from other record files (see
+ * stage5_more_tables.h), over the table as the game holds it (stage5_data.h, written by tools/tablegen). The tables lay $18 bytes
+ * into the places the record names ($A146 and $A166).
  */
-#include "data/data_internal.h"
-#include "data/object_tables.h"
+#include "data/stage5_data.h"
 #include "data/stage5_more_tables.h"
-
-#define MARK_TABLE_FIRST 0xA146u
-#define MARK_TABLE_MODE_TWO 0xA166u
-#define MARK_TABLE_OFFSET 0x18u         /* the beat is looked up this far into each table */
 
 uint8_t stage5_more_mark_beat(unsigned mode_two, unsigned beat)
 {
-    unsigned table = mode_two ? MARK_TABLE_MODE_TWO : MARK_TABLE_FIRST;
-
-    return *overlay_bytes((uint16_t)(table + MARK_TABLE_OFFSET + (beat & (STAGE5_MARK_BEATS - 1u))));
+    return stage5_data.more_mark_beats[mode_two ? 1u : 0u][beat & (STAGE5_MARK_BEATS - 1u)];
 }

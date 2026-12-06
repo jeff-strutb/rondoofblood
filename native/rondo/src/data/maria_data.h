@@ -1,0 +1,98 @@
+/*
+ * maria_data.h: Maria's overlay tables as the game holds them: the schema of gen/maria_data.c, which tools/tablegen (gen_maria.c)
+ * writes from the disc. data/maria_tables.c reads them for the rest of the game (maria_tables.h says what each is).
+ *
+ * An array's length is every index its readers can be given: a byte the original indexed in (256), a mask or modulus the reader
+ * applies, or the values the game's own objects and tables can pass where the index has no bound of its own. The reason is
+ * written at each array; the generator (gen_maria.c) states the same and a _Static_assert in the generated file holds each length
+ * to it. An index past an array ends the run with a message (maria_tables.c).
+ *
+ * The facing of Maria and of her objects is 0 or 1: every writer in player/maria_*.c stores a constant 0 or 1, or the low bit of
+ * a xor with 1, or a byte of MariaClimbTurnFacings, MariaClimbFacings or MariaPieceFacings (all 0 or 1: the generator checks
+ * them), or copies another facing; the one writer outside her files (system/stage_start.c, the stage entry record's last byte,
+ * stored only when its bit 7 is clear) holds 0, 1 or $FF in every record of stages 0 to 16 (read from the records of their
+ * sections). Her state is 0 to 17 (MariaState: every writer stores a constant in that range, or a byte of the ledge and climb
+ * tables the generator checks, or the state she was hit in; maria_state_dispatch's table has eighteen words).
+ */
+#ifndef RONDO_MARIA_DATA_H
+#define RONDO_MARIA_DATA_H
+
+#include <stdint.h>
+
+#include "data/maria_tables.h"
+
+#define MARIA_STATE_COUNT 18
+#define MARIA_FRAME_COUNT 256
+#define MARIA_FACINGS 2
+#define MARIA_POSES 4                   /* a ledge hold: her facing, plus 2 for the ledge behind her */
+#define MARIA_CLIMB_WAYS 4              /* the climb states 5 to 8 less 5 */
+#define MARIA_CLIMB_LOW_WAYS 2          /* states 5 and 6 less 5 (states 7 and 8 less 7) */
+#define MARIA_ACROSS_COUNT 256          /* column 0's pixel across its tile: a byte (a point off the map gives its X low byte) */
+#define MARIA_PROBE_OFFSET_COUNT 8      /* climb low looks 0 and 2 (and the byte after each), and the hold behind's 4 to 7 */
+#define MARIA_SLOT_PLACE_COUNT 20       /* twice (slot less 1) of slots 1 and 2, plus a state's first place (at most 16), and 1 more */
+#define MARIA_CRASH_SOUND_COUNT 244     /* the crash kind less $0D of an item's kind: 0 to 6 and $F3 (item 1's kind 0) */
+#define MARIA_ANIMATIONS 48             /* the table of animation lists: 48 words ($BF3D to $BF9C) */
+#define MARIA_OBJECT_ANIMATIONS 22      /* the table of her objects' animation lists: 22 words ($DDDD to $DE08) */
+
+typedef struct MariaData {
+    /* bytes */
+    uint8_t animation_sounds[MARIA_FRAME_COUNT];            /* by her frame, a byte */
+    uint8_t foot_y_by_state[MARIA_STATE_COUNT];
+    uint8_t hit_timers[8];                                  /* by the hit's kind, its bits 0 to 2 */
+    uint8_t crash_kinds[9];                                 /* by the item in hand, 0 to 8 */
+    uint8_t crash_sounds[MARIA_CRASH_SOUND_COUNT];          /* by the crash kind less $0D, in a byte, of the kinds above */
+    uint8_t item4_by_state[MARIA_STATE_COUNT];
+    uint8_t ledge_states[MARIA_POSES];
+    uint8_t ledge_frames[MARIA_POSES];
+    uint8_t ledge_animations[MARIA_POSES];
+    uint8_t ledge_nudge_x[MARIA_ACROSS_COUNT];
+    uint8_t ledge_nudge_y[MARIA_ACROSS_COUNT];
+    uint8_t ledge_nudge_x_behind[MARIA_ACROSS_COUNT];
+    uint8_t ledge_nudge_y_behind[MARIA_ACROSS_COUNT];
+    uint8_t climb_move_speeds[8];                           /* by twice (state less 5), plus 1 */
+    uint8_t climb_pads_a[MARIA_CLIMB_WAYS];
+    uint8_t climb_pads_b[MARIA_CLIMB_WAYS];
+    uint8_t climb_pads_c[MARIA_CLIMB_WAYS];
+    uint8_t climb_turn_pads_a[MARIA_CLIMB_WAYS];
+    uint8_t climb_turn_pads_b[MARIA_CLIMB_WAYS];
+    uint8_t climb_turn_pads_c[MARIA_CLIMB_WAYS];
+    uint8_t climb_turn_animations[MARIA_CLIMB_WAYS];
+    uint8_t climb_turn_frames[MARIA_CLIMB_WAYS];
+    uint8_t climb_turn_facings[MARIA_CLIMB_WAYS];
+    uint8_t climb_turn_states[MARIA_CLIMB_WAYS];
+    uint8_t climb_low_looks[MARIA_CLIMB_LOW_WAYS];
+    uint8_t climb_facings[MARIA_CLIMB_LOW_WAYS];            /* by state less 5 (states 5, 6) or less 7 (states 7, 8) */
+    uint8_t climb_turn_pads[MARIA_CLIMB_LOW_WAYS];
+    uint8_t climb_frames[MARIA_CLIMB_LOW_WAYS];             /* by (state less 5) / 2 */
+    uint8_t climb_work[MARIA_CLIMB_LOW_WAYS];
+    uint8_t slide_ahead[MARIA_FACINGS];
+    uint8_t probe_offsets[MARIA_PROBE_OFFSET_COUNT];
+    uint8_t column_offsets[10];                             /* by twice the column (0 to 4) plus her facing */
+    uint8_t wall_reach[2];                                  /* by side, 0 or 1 */
+    uint8_t wall_push_bits[2];
+    uint8_t animation_hitbox_index[MARIA_FRAME_COUNT];      /* by her frame, a byte */
+    uint8_t animation_hitbox[256];                          /* four bytes a hitbox, the entry's number at four times, in a byte */
+    uint8_t companion_y_offsets[4];                         /* (slot less 1) of slots 1 and 2, or'd with bit 1 of the frame tick */
+    uint8_t companion_x_offsets[4];
+    uint8_t slot_places[MARIA_SLOT_PLACE_COUNT];
+    uint8_t slot_place_by_state[MARIA_STATE_COUNT];
+    uint8_t attack_angles[MARIA_FACINGS];
+    uint8_t frame_by_player_frame[256];                     /* by her frame less $53, in a byte */
+    /* words */
+    uint16_t wall_lifts[6];                                 /* by the wall probe's column, 0 to 5 */
+    uint16_t walk_speeds[MARIA_FACINGS];
+    uint16_t fall_drift_speeds[MARIA_FACINGS];
+    uint16_t slide_speeds[MARIA_FACINGS];
+    uint16_t slide_friction[MARIA_FACINGS];
+    uint16_t slide_air_speeds[MARIA_FACINGS];
+    uint16_t crawl_speeds[MARIA_FACINGS];
+    uint16_t item4_walk_speeds[MARIA_FACINGS];
+    uint16_t object_accel_steps[MARIA_FACINGS];
+    /* her animations' lists: only those the code starts (the others have no steps), see gen_maria.c */
+    MariaAnimationList animations[MARIA_ANIMATIONS];
+    MariaAnimationList object_animations[MARIA_OBJECT_ANIMATIONS];
+} MariaData;
+
+extern const MariaData maria_data;
+
+#endif

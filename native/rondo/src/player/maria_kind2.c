@@ -11,6 +11,7 @@
 #include "data/maria_kind_tables.h"
 #include "player/maria_kinds.h"
 #include "player/player_internal.h"
+#include "player/player_place.h"
 
 /* Maria's object columns by the use kind 2 makes of them. */
 #define WALL_TURNS(o) (MARIA_OBJECT_OWN(o)->wall_turns)        /* the turns it has left at walls */
@@ -35,7 +36,7 @@ enum {
 /* True on a screen past the first with its X low from $10 to $EF: the test states 2 and 5 empty the object by. */
 static bool in_middle_of_later_screen(const Object *o)
 {
-    return object_px_x(o) >= 0x100 && object_x_low(o) < EDGE_RIGHT && object_x_low(o) >= EDGE_LEFT;
+    return object_px_x(o) >= 0x100 && object_px_x_in_screen(o) < EDGE_RIGHT && object_px_x_in_screen(o) >= EDGE_LEFT;
 }
 
 /*
@@ -97,7 +98,7 @@ static void kind2_land(unsigned slot)
     uint8_t depth;
 
     (void)maria_object_probe_below_any(slot, ROWS, &depth);
-    object_set_y_low(o, (uint8_t)(object_y_low(o) - depth));
+    player_place_y_add(o, -(int)depth);
     maria_object_stop_y(slot);
     o->y &= ~0xFFu;
     maria_object_start_animation(slot, ANIMATION_AIR);
@@ -114,8 +115,8 @@ static void kind2_step(unsigned slot, uint8_t depth)
 {
     Object *o = &g.objects[slot];
 
-    object_set_y_low(o, (uint8_t)(object_y_low(o) - depth));
-    object_set_y_low(o, (uint8_t)(object_y_low(o) + STEP_DOWN));
+    player_place_y_add(o, -(int)depth);
+    player_place_y_add(o, (int)STEP_DOWN);
     maria_object_stop_y(slot);
     maria_set_velocity_x_from_table(slot, SPEED_X_STEP);
     maria_object_facing_velocity(slot);
@@ -153,7 +154,7 @@ static void kind2_special(unsigned slot)
 
     if (g.x_hi_screen[0] == 0)
         return;
-    if (g.x_hi_screen[0] == SCREEN_LAST && object_x_low(o) >= SPECIAL_X) {
+    if (g.x_hi_screen[0] == SCREEN_LAST && object_px_x_in_screen(o) >= SPECIAL_X) {
         o->vy = SPECIAL_SPEED_FAST;
         return;
     }
@@ -263,7 +264,7 @@ static void kind2_walk2(unsigned slot)
     maria_object_move(slot);
     answer = maria_object_probe_at(slot, 0, ROWS, &depth);          /* the record's MariaObjectProbe with (0, 8) */
     if (answer & TILE_RAISED) {
-        object_set_y_low(o, (uint8_t)(object_y_low(o) - depth));
+        player_place_y_add(o, -(int)depth);
         return;
     }
     if (maria_object_probe_at_solid(slot, (int8_t)maria_kind_table8(MKT_KIND2_FLOOR_AHEAD, o->facing_left), ROWS) == 0) {
@@ -280,6 +281,7 @@ static void kind2_walk2(unsigned slot)
 
 /*
  * @routine 01E2:26F MariaKind2State2
+ * @routine 01E2:281 MariaKind2Clear
  * WHAT IT DOES: State 2 of kind 2: on a screen past the first with its X from $10 to $EF there, it is emptied; else it walks on
  * (kind2_walk2).
  * WAITS: no.
@@ -364,7 +366,7 @@ static void kind2_state5(unsigned slot)
     maria_object_move(slot);
     if (maria_object_probe_at_bit1(slot, (int8_t)maria_kind_table8(MKT_KIND2_STEP_AHEAD, o->facing_left), 2) == 0)
         return;
-    object_set_y_low(o, (uint8_t)(object_y_low(o) + (uint8_t)STEP_DROP));
+    player_place_y_add(o, (int)(uint8_t)STEP_DROP);
     kind2_drop(slot);
     maria_set_velocity_x_from_table(slot, SPEED_X_DROP);
     maria_object_facing_velocity(slot);

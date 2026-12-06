@@ -11,6 +11,7 @@
 #include "menu/menu.h"
 #include "menu/menu_internal.h"
 #include "system/channels.h"
+#include "system/dev_state.h"
 #include "system/pad.h"
 #include "system/reset.h"
 #include "system/state.h"
@@ -30,8 +31,11 @@ static const uint8_t CLEARED_FRAMES[] = { 0, 0x22, 0x23, 8, 9 };
 
 /* The stage select's choice: the entry (0 to 22) and the character (0 or 1). Zeroed by the sound's sub-mode. */
 static uint8_t select_entry, select_character;
+STATE_KEEP(select_entry);
+STATE_KEEP(select_character);
 
 static unsigned begin_at;               /* 0 on entry; 1 once the screen's clear has begun */
+STATE_KEEP(begin_at);
 
 /*
  * @routine 00C1:205 TitleScreenBegin
@@ -59,6 +63,7 @@ static WaitRun title_screen_begin(void)
 
 /*
  * @routine 00C1:22F TitleSoundBegin
+ * @routine 00C1:265 ModeDoneAdd
  * WHAT IT DOES: The screen's second sub-mode: the stage select's choice cleared, sound command $FD sent, the stage
  * cleared, and the mode's done count counted up (the sub-mode goes on, too).
  * WAITS: no.
@@ -82,7 +87,7 @@ static void title_sound_begin(void)
 /* @routine 00C1:287 StageSelectStage: the entry's string drawn after the choice moved. */
 static void stage_select_draw(void)
 {
-    menu_draw_glyph_text(menu_stage_select_string(select_entry));
+    menu_draw_file_text(menu_stage_select_text(select_entry));
 }
 
 /*

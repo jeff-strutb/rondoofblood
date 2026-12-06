@@ -123,7 +123,7 @@ static void move_bounce_off_wall(unsigned slot)
  */
 static void walk_by_table(unsigned slot)
 {
-    (void)object_step_frames(slot, stage12_lead_walk_list());
+    (void)object_play_list(slot, stage12_lead_walk_list());
     g.objects[slot].vx = stage12_lead_walk_speed(lead_of(slot)->way);
     move_bounce_off_wall(slot);
 }
@@ -191,9 +191,9 @@ static bool fall_to_floor(unsigned slot)
     (void)object_probe_terrain(LAND_REQUEST, slot, WALK_HEIGHT, PROBE_LOOK_PLAIN);
     object_apply_velocity(slot);
     object_apply_gravity(slot);
-    if (object_y_low(o) < LAND_FLOOR_Y)
+    if (object_px_y_in_screen(o) < LAND_FLOOR_Y)
         return false;
-    object_set_y_low(o, LAND_FLOOR_Y);
+    object_set_px_y_in_screen(o, LAND_FLOOR_Y);
     return true;
 }
 
@@ -242,6 +242,7 @@ static void lead_land(unsigned slot, Object *o)
 
 /*
  * @routine 12DC:413 StalkNear12DC
+ * @routine 12DC:50F FaceByBitThenNear12DC
  * WHAT IT DOES: State 2. It walks and steers; its way is its facing, and each fourth frame it faces the player. The count runs; with the
  * player nearer than $50 across it is in state 3.
  * WAITS: no.
@@ -264,6 +265,7 @@ static void lead_stalk(unsigned slot, Object *o)
 
 /*
  * @routine 12DC:4F7 RetreatFar12DC
+ * @routine 12DC:50A FaceIfThenAttack12DC
  * WHAT IT DOES: State 3. It walks and steers; its way is the other of its facing, and each fourth frame it faces the player. The count
  * runs; with the player at least $70 across it is in state 2.
  * WAITS: no.
@@ -334,7 +336,7 @@ static void moves_spit(unsigned slot, Object *o)
 
     steer_and_bob(slot);
     spawn_while_early(slot, o);
-    step = object_step_frames(slot, stage12_lead_spit_list());
+    step = object_play_list(slot, stage12_lead_spit_list());
     if (step == FRAME_LIST_ENDED) {
         o->state = STATE_STALK;
         o->substate = 0;
@@ -381,7 +383,7 @@ static void moves_bob(unsigned slot, Object *o)
 {
     steer_and_bob(slot);
     spawn_three_at_step(slot, o);
-    if (object_step_frames(slot, stage12_lead_bob_list()) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage12_lead_bob_list()) != FRAME_LIST_ENDED)
         return;
     o->state = STATE_STALK;
     o->substate = 0;
@@ -465,9 +467,7 @@ static void moves_aim_fall(unsigned slot, Object *o)
  */
 static void moves_launch(Object *o)
 {
-    uint8_t speed = stage12_lead_launch(o->facing_left);
-
-    o->vx = (int16_t)(speed << 8 | speed);
+    o->vx = stage12_lead_launch(o->facing_left);
     o->vy = (int16_t)0xF8C0;
     o->substate++;
 }
@@ -525,7 +525,7 @@ static void lead_charge(unsigned slot, Object *o)
 {
     Stage12Lead *l = lead_of(slot);
 
-    if (object_step_frames(slot, stage12_lead_charge_list()) != FRAME_LIST_ENDED) {
+    if (object_play_list(slot, stage12_lead_charge_list()) != FRAME_LIST_ENDED) {
         o->vx = stage12_lead_charge_speed(o->facing_left);
         move_bounce_off_wall(slot);
         l->angle = (uint8_t)(l->angle + CHARGE_SPIN);
@@ -562,7 +562,7 @@ static void lead_charge(unsigned slot, Object *o)
 static void dead_fall(unsigned slot, Object *o)
 {
     (void)fall_to_floor(slot);
-    if (object_step_frames(slot, stage12_lead_fall_list()) == FRAME_LIST_ENDED) {
+    if (object_play_list(slot, stage12_lead_fall_list()) == FRAME_LIST_ENDED) {
         lead_of(slot)->steps = DEATH_WAIT;
         o->substate++;
     }
@@ -755,8 +755,8 @@ static void streamer_follow(unsigned slot, Object *o, unsigned table)
     o->sprite_attr = lead->sprite_attr;
     o->hitbox_on = lead->hitbox_on;
     object_copy_place(slot - 1u, slot);
-    object_set_vx_high(o, stage12_streamer_offset_x(table, index));
-    object_set_vy_high(o, stage12_streamer_offset_y(table, index));
+    object_set_vx_whole(o, stage12_streamer_offset_x(table, index));
+    object_set_vy_whole(o, stage12_streamer_offset_y(table, index));
     object_apply_velocity(slot);
 }
 
@@ -845,10 +845,11 @@ void stage12_kind_2d(unsigned slot)
  */
 static void spit_launch(unsigned slot, Object *o)
 {
-    if (object_step_frames(slot, stage12_spit_list()) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage12_spit_list()) != FRAME_LIST_ENDED)
         return;
-    object_set_vx_high(o, stage12_spit_step(o->facing_left));
-    object_set_vy_high(o, SPIT_START_VY_HIGH);
+    /* Kind $2F starts in slot $50 emptied by object_clear: its speeds' low bytes are 0, so each speed is its high byte alone. */
+    o->vx = stage12_spit_step(o->facing_left);
+    o->vy = (int16_t)(SPIT_START_VY_HIGH << 8);
     object_apply_velocity(slot);
     o->vx = stage12_spit_speed(o->facing_left);
     o->hitbox_on = 2;
@@ -863,7 +864,7 @@ static void spit_launch(unsigned slot, Object *o)
  */
 static void spit_fly(unsigned slot)
 {
-    (void)object_step_frames(slot, stage12_spit_fly_list());
+    (void)object_play_list(slot, stage12_spit_fly_list());
     object_apply_velocity_x(slot);
 }
 

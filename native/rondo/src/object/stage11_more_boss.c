@@ -29,9 +29,8 @@
  * of the pair `index` of the table and moves it once by them. Nothing happens when no slot is free.
  * WAITS: no.
  */
-static void start_piece_by_index(unsigned slot, Stage11MoreTable speeds, unsigned index)
+static void start_piece_by_index(unsigned slot, Stage11Speed speed)
 {
-    const uint8_t *pair = stage11_more_bytes(speeds) + (index << 1);
     int to = object_find_free(FREE_FIRST, FREE_END);
     Object *piece;
 
@@ -40,8 +39,8 @@ static void start_piece_by_index(unsigned slot, Stage11MoreTable speeds, unsigne
     object_start_at_place(PIECE_KIND, slot, (unsigned)to);
     sound_play(PIECE_SOUND);
     piece = &g.objects[to];
-    object_set_vx_high(piece, pair[0]);
-    object_set_vy_high(piece, pair[1]);
+    piece->vx = speed.vx;       /* object_find_free emptied the slot: both fractions 0 */
+    piece->vy = speed.vy;
     object_apply_velocity((unsigned)to);
 }
 
@@ -100,7 +99,6 @@ enum GuardState { GUARD_LOAD, GUARD_LAND, GUARD_PATROL_A, GUARD_PATROL_B, GUARD_
 #define GUARD_STRIKE_TOUCH_OFF 0x02u    /* ...and after */
 #define GUARD_END_ATTR 0x8Fu
 #define GUARD_END_PICKS 8u
-#define GUARD_ROW_BYTES 4u
 
 /*
  * @routine 117E:2E7 ProbeHeightCall117E_2E7
@@ -135,10 +133,10 @@ static void slow_to_player(unsigned slot, Object *o)
  */
 static void list_by_row_then_check(unsigned slot, Object *o, unsigned row)
 {
-    unsigned at = row * GUARD_ROW_BYTES;
+    Stage11GuardWalk walk = stage11_guard_walk(row);
 
-    o->vx = (int16_t)object_table_word(stage11_more_bytes(S11M_GUARD_ROWS) + at + 2u);
-    if (object_step_frames(slot, stage11_more_list_at(S11M_GUARD_ROWS, at)) != FRAME_CHANGED)
+    o->vx = walk.vx;
+    if (object_play_list(slot, walk.list) != FRAME_CHANGED)
         return;
     slow_to_player(slot, o);
     if (OBJECT_OWN(Stage11Guard, o)->heading != 0)
@@ -222,8 +220,8 @@ static void choose_state(unsigned slot, Object *o)
         return;
     restart_animation(o);
     sum = object_player_distance_sum(slot, carry);
-    c->wait = stage11_more_bytes(S11M_GUARD_WAITS)[sum & 0x03u];
-    o->state = stage11_more_bytes(S11M_GUARD_STATES)[stage11_more_bytes(S11M_GUARD_PICKS)[c->picks & 0x07u]];
+    c->wait = stage11_guard_wait(sum);
+    o->state = stage11_guard_next_state(c->picks);
     c->picks++;
 }
 
@@ -276,7 +274,7 @@ static void list_check_then_rush(unsigned slot, Object *o)
  */
 static void list_strike_then_state_4(unsigned slot, Object *o)
 {
-    FrameStep step = object_step_frames(slot, stage11_more_bytes(S11M_GUARD_LUNGE_LIST));
+    FrameStep step = object_play_list(slot, stage11_guard_lunge_list());
 
     if (step == FRAME_LIST_ENDED) {
         restart_animation(o);
@@ -286,7 +284,9 @@ static void list_strike_then_state_4(unsigned slot, Object *o)
     if (step != FRAME_CHANGED || o->frame != GUARD_LUNGE_FRAME)
         return;
     sound_play(GUARD_LUNGE_SOUND);
-    object_set_vx_high(o, stage11_more_bytes(S11M_GUARD_LUNGES)[o->facing_left]);
+    /* kept, live: the guard's X speed carries the fraction its last write left (its walks are $FC80 or $FB00, a strike's word and the
+       landing's 0 differ): only the whole part is set */
+    o->vx = (int16_t)((uint16_t)(o->vx & 0x00FF) | (uint16_t)stage11_guard_lunge(o->facing_left));
     bounce_at_walls_16(slot);
 }
 
@@ -332,13 +332,13 @@ static void turn_to_attack(unsigned slot, Object *o)
 static void list_by_stomp(unsigned slot, Object *o)
 {
     Stage11Guard *c = OBJECT_OWN(Stage11Guard, o);
-    FrameStep step = object_step_frames(slot, stage11_more_list_by_word(S11M_GUARD_STOMP_LISTS, c->stomp));
+    FrameStep step = object_play_list(slot, stage11_guard_stomp_list(c->stomp));
 
     if (step == FRAME_LIST_ENDED) {
         if (o->start_arg != 0)
             return;
         o->state = GUARD_TURN;
-        c->wait = stage11_more_bytes(S11M_GUARD_STOMP_WAITS)[object_player_distance_sum(slot, false) & 0x03u];
+        c->wait = stage11_guard_stomp_wait(object_player_distance_sum(slot, false));
         return;
     }
     if (step == FRAME_CHANGED && (o->frame == GUARD_STOMP_FRAME_A || o->frame == GUARD_STOMP_FRAME_B))
@@ -353,7 +353,7 @@ static void list_by_stomp(unsigned slot, Object *o)
 static void list_keeping_pace(unsigned slot, Object *o)
 {
     o->pace = (uint8_t)(o->pace | GUARD_PACE_BITS);
-    if (object_step_frames(slot, stage11_more_bytes(S11M_GUARD_PACE_LIST)) == FRAME_LIST_ENDED) {
+    if (object_play_list(slot, stage11_guard_pace_list()) == FRAME_LIST_ENDED) {
         o->pace = (uint8_t)(o->pace & ~GUARD_PACE_BITS);
         restart_animation(o);
         o->state = GUARD_RUSH;
@@ -374,7 +374,7 @@ static void strike_by_frame(unsigned slot, Object *o)
     unsigned along;
 
     shield->touch_hit = GUARD_STRIKE_TOUCH_ON;
-    step = object_step_frames(slot, stage11_more_bytes(S11M_GUARD_STRIKE_LIST));
+    step = object_play_list(slot, stage11_guard_strike_list());
     if (step == FRAME_LIST_ENDED) {
         shield->touch_hit = GUARD_STRIKE_TOUCH_OFF;
         restart_animation(o);
@@ -388,7 +388,7 @@ static void strike_by_frame(unsigned slot, Object *o)
     along = (uint8_t)(o->frame - GUARD_STRIKE_FIRST);
     if (along >= GUARD_STRIKE_FRAMES)
         return;
-    o->vx = (int16_t)object_table_word(stage11_more_bytes(S11M_GUARD_STRIKE_SPEEDS) + (along << 2) + (o->facing_left << 1));
+    o->vx = stage11_guard_strike_speed(along, o->facing_left);
     bounce_at_walls_16(slot);
 }
 
@@ -401,17 +401,16 @@ static void strike_by_frame(unsigned slot, Object *o)
 static void shed_then_clear(unsigned slot, Object *o)
 {
     Stage11Guard *c = OBJECT_OWN(Stage11Guard, o);
-    const uint8_t *counts = stage11_more_bytes(S11M_GUARD_SHED_COUNTS);
 
     o->sprite_attr = GUARD_END_ATTR;
-    (void)object_step_frames(slot, stage11_more_bytes(S11M_GUARD_SHED_LIST));
+    (void)object_play_list(slot, stage11_guard_shed_list());
     if (--c->shed == 0) {
         object_clear(slot);
         return;
     }
     for (unsigned i = 0; i < GUARD_END_PICKS; i++) {
-        if (c->shed == counts[i]) {
-            start_piece_by_index(slot, S11M_GUARD_SHED_SPEEDS, i);
+        if (c->shed == stage11_guard_shed_count(i)) {
+            start_piece_by_index(slot, stage11_guard_shed_speed(i));
             return;
         }
     }
@@ -458,7 +457,7 @@ static void stop_on_landing_then_state_2(unsigned slot, Object *o)
  */
 static void face_player_in_states(unsigned slot, Object *o)
 {
-    if (stage11_more_bytes(S11M_GUARD_FACES)[o->state] != 0)
+    if (stage11_guard_faces(o->state) != 0)
         o->facing_left = object_side_of_player(slot) & 0x01u;
 }
 
@@ -569,7 +568,7 @@ enum CastStep { CAST_PICK, CAST_FIRST, CAST_SECOND, CAST_THIRD, CAST_STEP };
  */
 static void keeper_face_player(unsigned slot, Object *o)
 {
-    if (stage11_more_bytes(S11M_KEEPER_FACES)[o->state] != 0)
+    if (stage11_keeper_faces(o->state) != 0)
         o->facing_left = object_side_of_player(slot) & 0x01u;
 }
 
@@ -626,8 +625,8 @@ static void load_facing_with_previous(unsigned slot, Object *o)
  */
 static void list_speed_probe(unsigned slot, Object *o)
 {
-    (void)object_step_frames(slot, stage11_more_bytes(S11M_KEEPER_WALK_LIST));
-    o->vx = (int16_t)object_table_word(stage11_more_bytes(S11M_KEEPER_WALK_SPEEDS) + (OBJECT_OWN(Stage11Keeper, o)->side << 1));
+    (void)object_play_list(slot, stage11_keeper_walk_list());
+    o->vx = stage11_keeper_walk_speed(OBJECT_OWN(Stage11Keeper, o)->side);
     (void)object_bounce_at_walls(slot, KEEPER_WALK_HEIGHT);
 }
 
@@ -645,7 +644,7 @@ static bool wait_then_step_pattern(Object *o)
         k->wait--;
         return false;
     }
-    k->wait = stage11_more_bytes(S11M_KEEPER_WAITS)[k->pattern & KEEPER_PATTERN_MASK];
+    k->wait = stage11_keeper_wait(k->pattern & KEEPER_PATTERN_MASK);
     restart_animation(o);
     o->state = KEEPER_CAST;
     o->substate = 0;
@@ -702,7 +701,7 @@ static void next_substate_by_height(unsigned slot, Object *o)
             o->substate = KEEPER_PAUSE_SUBSTATE;
         return;
     }
-    o->substate = stage11_more_bytes(S11M_KEEPER_CYCLES)[(uint8_t)((uint8_t)(o->start_arg * KEEPER_CYCLE_ROW) + (k->pattern & KEEPER_CYCLE_MASK))];
+    o->substate = stage11_keeper_cycle((uint8_t)((uint8_t)(o->start_arg * KEEPER_CYCLE_ROW) + (k->pattern & KEEPER_CYCLE_MASK)));
     k->pattern++;
 }
 
@@ -746,9 +745,9 @@ static void start_kind_32_at_step_5(unsigned slot, Object *o)
  * (StartKind32AtStep5_117D).
  * WAITS: no.
  */
-static void play_and_cast(unsigned slot, Object *o, Stage11MoreTable list)
+static void play_and_cast(unsigned slot, Object *o, unsigned cast)
 {
-    FrameStep step = object_step_frames(slot, stage11_more_bytes(list));
+    FrameStep step = object_play_list(slot, stage11_keeper_cast_list(cast));
 
     if (step == FRAME_LIST_ENDED)
         to_state_3(o);
@@ -764,11 +763,11 @@ static void play_and_cast(unsigned slot, Object *o, Stage11MoreTable list)
  */
 static void play_moving_along_x(unsigned slot, Object *o)
 {
-    if (object_step_frames(slot, stage11_more_bytes(S11M_KEEPER_STEP_LIST)) == FRAME_LIST_ENDED) {
+    if (object_play_list(slot, stage11_keeper_step_list()) == FRAME_LIST_ENDED) {
         to_state_3(o);
         return;
     }
-    o->vx = (int16_t)object_table_word(stage11_more_bytes(S11M_KEEPER_STEP_SPEEDS) + (o->facing_left << 1));
+    o->vx = stage11_keeper_step_speed(o->facing_left);
     if (o->anim_step >= KEEPER_STEP_FIRST_STEP)
         (void)object_bounce_at_walls(slot, KEEPER_STEP_HEIGHT);
 }
@@ -784,22 +783,21 @@ static void play_moving_along_x(unsigned slot, Object *o)
 static void throw_and_rise(unsigned slot, Object *o)
 {
     Stage11Keeper *k = OBJECT_OWN(Stage11Keeper, o);
-    const uint8_t *counts = stage11_more_bytes(S11M_KEEPER_THROW_COUNTS);
 
-    (void)object_step_frames(slot, stage11_more_bytes(S11M_KEEPER_RISE_LIST));
+    (void)object_play_list(slot, stage11_keeper_rise_list());
     if (--k->wait == 0) {
         object_clear(slot);
         return;
     }
     for (unsigned i = 0; i < KEEPER_THROWS; i++) {
-        if (k->wait == counts[i]) {
-            start_piece_by_index(slot, S11M_KEEPER_THROW_SPEEDS, i);
+        if (k->wait == stage11_keeper_throw_count(i)) {
+            start_piece_by_index(slot, stage11_keeper_throw_speed(i));
             break;
         }
     }
     if ((object_stop_on_landing(slot, KEEPER_LAND_HEIGHT, true, false) & PROBE_FLOOR) == 0 || o->frame != KEEPER_HOP_FRAME)
         return;
-    o->vy = (int16_t)object_table_word(stage11_more_bytes(S11M_KEEPER_HOPS) + (k->hops << 1));
+    o->vy = stage11_keeper_hop(k->hops);
     if (k->hops != KEEPER_HOPS)
         k->hops++;
 }
@@ -813,19 +811,17 @@ static void throw_and_rise(unsigned slot, Object *o)
 static void hold_previous(unsigned slot, Object *o)
 {
     Object *held = &g.objects[slot - 1u];
-    const uint8_t *pair;
-    uint8_t across;
+    Stage11Speed offset;
 
     if (held->kind != KEEPER_HELD_KIND || held->state >= KEEPER_HOLD_STATES)
         return;
     object_copy_place(slot, slot - 1u);
-    pair = stage11_more_bytes(S11M_KEEPER_HOLD_OFFSETS) + (uint8_t)((uint8_t)(o->frame - KEEPER_HOLD_FRAME) << 1);
-    across = pair[0];
+    offset = stage11_keeper_hold_offset((uint8_t)(o->frame - KEEPER_HOLD_FRAME));
     held->facing_left = o->facing_left;
-    if (o->facing_left != 0)
-        across = (uint8_t)(0u - across);
-    object_set_vx_high(held, across);
-    object_set_vy_high(held, pair[1]);
+    /* the held kind $33 is in state 0 or 1 here and only ever got whole speeds from this hold (its low bytes are 0), so the whole speeds are
+       the offsets as speeds, the X one negated when it faces left */
+    held->vx = o->facing_left != 0 ? (int16_t)(0u - (uint16_t)offset.vx) : offset.vx;
+    held->vy = offset.vy;
     object_apply_velocity(slot - 1u);
 }
 
@@ -833,6 +829,7 @@ static void hold_previous(unsigned slot, Object *o)
  * @routine 117D:444 ActByStateHoldingKind33_117D
  * @routine 117D:4F7 JumpByStateTable117D4F7 (the table at $C509: states 0 to 5)
  * @routine 117D:5E3 JumpByPhaseTable117D5E3 (the table at $C5F5: state 4's substates 0 to 4)
+ * @routine 117D:53D LandThenStateOn117D
  * WHAT IT DOES: Kind $31. Counts its ticks, faces the player in some states, is knocked loose when hit, sets its hit box's width, runs its state (0 loads and starts what it
  * holds, 1 lands, 2 and 3 walk, 4 casts or steps by substate, 5 throws pieces and rises), then holds the object before it.
  * WAITS: no.
@@ -856,9 +853,9 @@ void stage11_kind_31(unsigned slot)
     case KEEPER_CAST:
         switch (o->substate) {
         case CAST_PICK: next_substate_by_height(slot, o); break;
-        case CAST_FIRST: play_and_cast(slot, o, S11M_KEEPER_CAST_LIST_1); break;
-        case CAST_SECOND: play_and_cast(slot, o, S11M_KEEPER_CAST_LIST_2); break;
-        case CAST_THIRD: play_and_cast(slot, o, S11M_KEEPER_CAST_LIST_3); break;
+        case CAST_FIRST: play_and_cast(slot, o, 0); break;
+        case CAST_SECOND: play_and_cast(slot, o, 1); break;
+        case CAST_THIRD: play_and_cast(slot, o, 2); break;
         case CAST_STEP: play_moving_along_x(slot, o); break;
         default: break;
         }
@@ -947,13 +944,12 @@ static Stage11Boss *boss_of(Object *o)
  */
 static void boss_hit_box_by_frame_row(Object *o)
 {
-    unsigned row = stage11_more_bytes(S11M_BOSS_BOX_ROWS)[(uint8_t)(o->frame - 2u)];
-    const uint8_t *box = stage11_more_bytes(S11M_BOSS_BOXES) + (uint8_t)(row << 2);
+    Stage11Box box = stage11_boss_box((uint8_t)(o->frame - 2u));
 
-    o->hitbox_dx = box[0];
-    o->hitbox_dy = box[1];
-    o->hitbox_half_w = (uint8_t)(box[2] + 8u);
-    o->hitbox_half_h = box[3];
+    o->hitbox_dx = box.dx;
+    o->hitbox_dy = box.dy;
+    o->hitbox_half_w = (uint8_t)(box.half_w + 8u);
+    o->hitbox_half_h = box.half_h;
 }
 
 /*
@@ -963,7 +959,7 @@ static void boss_hit_box_by_frame_row(Object *o)
  */
 static void boss_face_player(unsigned slot, Object *o)
 {
-    if (stage11_more_bytes(S11M_BOSS_FACES)[o->state] != 0)
+    if (stage11_boss_faces(o->state) != 0)
         o->facing_left = object_side_of_player(slot) & 0x01u;
 }
 
@@ -995,7 +991,7 @@ static void load_with_arms(unsigned slot, Object *o)
     object_clear(slot + 1u);
     object_start_at_place(BOSS_RIGHT_ARM_KIND, slot, slot + 1u);
     boss_of(o)->count = BOSS_LOOK_FIRST;
-    boss_of(o)->cycle = next_random(g.random);
+    boss_of(o)->cycle = next_random(&g.random);
     if (o->start_arg != 0)
         o->state++;
 }
@@ -1048,9 +1044,9 @@ static void hold_then_drop(unsigned slot, Object *o)
  */
 static void list_then_probe(unsigned slot, Object *o)
 {
-    if (object_step_frames(slot, stage11_more_bytes(S11M_BOSS_WALK_LIST)) != FRAME_CHANGED)
+    if (object_play_list(slot, stage11_boss_walk_list()) != FRAME_CHANGED)
         return;
-    object_set_vx_high(o, stage11_more_bytes(S11M_BOSS_DASH_SPEEDS)[boss_of(o)->heading]);
+    o->vx = stage11_boss_dash_speed(boss_of(o)->heading);     /* the boss's X speed is only ever set from these whole-part tables, in a slot the stream emptied: the fraction is 0 */
     (void)object_bounce_at_walls(slot, BOSS_WALK_HEIGHT);
 }
 
@@ -1062,11 +1058,11 @@ static void list_then_probe(unsigned slot, Object *o)
  */
 static void list_dash_then_state(unsigned slot, Object *o)
 {
-    if (object_step_frames(slot, stage11_more_bytes(S11M_BOSS_WALK_LIST)) != FRAME_CHANGED)
+    if (object_play_list(slot, stage11_boss_walk_list()) != FRAME_CHANGED)
         return;
-    object_set_vx_high(o, BOSS_DASH_VX_HIGH);
+    o->vx = (int16_t)(uint16_t)(BOSS_DASH_VX_HIGH << 8);      /* as above: the X fraction is 0 */
     object_apply_velocity_x(slot);
-    if (object_x_screen(o) != 0 || object_x_low(o) >= BOSS_DASH_END_X)
+    if (object_x_screen(o) != 0 || object_px_x_in_screen(o) >= BOSS_DASH_END_X)
         return;
     o->state++;
     o->substate = 0;
@@ -1132,8 +1128,8 @@ static void next_of_cycle(Object *o)
     Stage11Boss *b = boss_of(o);
 
     restart_animation(o);
-    b->throws = next_random(g.random) & 0x03u;
-    o->substate = stage11_more_bytes(S11M_BOSS_CYCLE)[b->cycle & BOSS_ARM_COUNT_MASK];
+    b->throws = next_random(&g.random) & 0x03u;
+    o->substate = stage11_boss_cycle(b->cycle & BOSS_ARM_COUNT_MASK);
     b->cycle++;
 }
 
@@ -1149,7 +1145,7 @@ static void next_wait_to_state_3(Object *o)
     restart_animation(o);
     o->state = BOSS_RETREAT;
     b->rounds++;
-    b->count = stage11_more_bytes(S11M_BOSS_WAITS)[b->rounds & 0x03u];
+    b->count = stage11_boss_wait(b->rounds);
 }
 
 /*
@@ -1160,7 +1156,7 @@ static void next_wait_to_state_3(Object *o)
  */
 static void charge_until_list_ends(unsigned slot, Object *o)
 {
-    FrameStep step = object_step_frames(slot, stage11_more_bytes(S11M_BOSS_CHARGE_LIST));
+    FrameStep step = object_play_list(slot, stage11_boss_charge_list());
 
     if (step == FRAME_LIST_ENDED) {
         boss_of(o)->wait = BOSS_CHARGE_WAIT;
@@ -1173,7 +1169,7 @@ static void charge_until_list_ends(unsigned slot, Object *o)
         sound_play(BOSS_CHARGE_SOUND_A);
         sound_play(BOSS_CHARGE_SOUND_B);
     }
-    object_set_vx_high(o, stage11_more_bytes(S11M_BOSS_CHARGE_SPEEDS)[o->facing_left]);
+    o->vx = stage11_boss_charge_speed(o->facing_left);        /* as above */
     (void)object_bounce_at_walls(slot, BOSS_WALK_HEIGHT);
 }
 
@@ -1185,8 +1181,8 @@ static void charge_until_list_ends(unsigned slot, Object *o)
  */
 static void list_speed_then_count(unsigned slot, Object *o)
 {
-    if (object_step_frames(slot, stage11_more_bytes(S11M_BOSS_RUN_LIST)) == FRAME_CHANGED) {
-        object_set_vx_high(o, stage11_more_bytes(S11M_BOSS_RUN_SPEEDS)[o->facing_left]);
+    if (object_play_list(slot, stage11_boss_run_list()) == FRAME_CHANGED) {
+        o->vx = stage11_boss_run_speed(o->facing_left);       /* as above */
         (void)object_bounce_at_walls(slot, BOSS_WALK_HEIGHT);
     }
     if (--boss_of(o)->wait == 0)
@@ -1201,7 +1197,7 @@ static void list_speed_then_count(unsigned slot, Object *o)
  */
 static void charge_list(unsigned slot, Object *o)
 {
-    FrameStep step = object_step_frames(slot, stage11_more_bytes(S11M_BOSS_RAM_LIST));
+    FrameStep step = object_play_list(slot, stage11_boss_ram_list());
 
     if (step == FRAME_LIST_ENDED) {
         boss_of(o)->wait = BOSS_CHARGE_WAIT;
@@ -1214,7 +1210,7 @@ static void charge_list(unsigned slot, Object *o)
         sound_play(BOSS_CHARGE_SOUND_A);
         sound_play(BOSS_RAM_SOUND);
     }
-    object_set_vx_high(o, stage11_more_bytes(S11M_BOSS_RAM_SPEEDS)[o->facing_left]);
+    o->vx = stage11_boss_ram_speed(o->facing_left);           /* as above */
     (void)object_bounce_at_walls(slot, BOSS_WALK_HEIGHT);
 }
 
@@ -1227,7 +1223,7 @@ static void charge_list(unsigned slot, Object *o)
 static void list_throw(unsigned slot, Object *o)
 {
     Stage11Boss *b = boss_of(o);
-    FrameStep step = object_step_frames(slot, stage11_more_bytes(S11M_BOSS_THROW_LIST));
+    FrameStep step = object_play_list(slot, stage11_boss_throw_list());
 
     if (step == FRAME_LIST_ENDED) {
         if (b->throws == 0) {
@@ -1292,19 +1288,17 @@ static void sound_and_clear_next(unsigned slot, Object *o)
  */
 static void start_kind_9e_on_count(unsigned slot, Object *o)
 {
-    const uint8_t *counts = stage11_more_bytes(S11M_BOSS_SHED_COUNTS);
-
     for (unsigned i = 0; i < BOSS_SHED_COUNTS; i++) {
-        if (boss_of(o)->wait == counts[i]) {
-            const uint8_t *pair = stage11_more_bytes(S11M_BOSS_SHED_SPEEDS) + (i << 1);
+        if (boss_of(o)->wait == stage11_boss_shed_count(i)) {
+            Stage11Speed speed = stage11_boss_shed_speed(i);
             int to = object_find_free(FREE_FIRST, FREE_END);
 
             if (to < 0)
                 return;
             object_start_at_place(BOSS_PIECE_KIND, slot, (unsigned)to);
             sound_play(BOSS_PIECE_SOUND);
-            object_set_vx_high(&g.objects[to], pair[0]);
-            object_set_vy_high(&g.objects[to], pair[1]);
+            g.objects[to].vx = speed.vx;        /* object_find_free emptied the slot: both fractions 0 */
+            g.objects[to].vy = speed.vy;
             object_apply_velocity((unsigned)to);
             return;
         }
@@ -1320,7 +1314,7 @@ static void start_kind_9e_on_count(unsigned slot, Object *o)
 static void play_and_shed(unsigned slot, Object *o)
 {
     o->sprite_attr = BOSS_SHED_ATTR;
-    if (object_step_frames(slot, stage11_more_bytes(S11M_BOSS_SHED_LIST)) != FRAME_LIST_ENDED) {
+    if (object_play_list(slot, stage11_boss_shed_list()) != FRAME_LIST_ENDED) {
         boss_of(o)->wait--;
         start_kind_9e_on_count(slot, o);
         return;
@@ -1349,9 +1343,9 @@ static void raise_slot_67(unsigned slot, Object *o)
     raised->sprite_flip = BOSS_RAISE_FLIP;
     raised->hit_taken = 0;
     object_set_px_y(raised, (uint16_t)(object_px_y(raised) - BOSS_RAISE_STEP));
-    if (object_y_screen(raised) != 0 || object_y_low(raised) >= BOSS_RAISE_STOP)
+    if (object_y_screen(raised) != 0 || object_px_y_in_screen(raised) >= BOSS_RAISE_STOP)
         return;
-    object_set_y_low(raised, BOSS_RAISE_STOP);
+    object_set_px_y_in_screen(raised, BOSS_RAISE_STOP);
     object_clear(slot);
 }
 
@@ -1380,7 +1374,7 @@ static void hold_previous_while_health(unsigned slot, Object *o)
 {
     Stage11Boss *b = boss_of(o);
     Object *held = &g.objects[slot - 1u];
-    const uint8_t *pair;
+    Stage11Speed offset;
 
     if (b->released != 0)
         return;
@@ -1393,9 +1387,9 @@ static void hold_previous_while_health(unsigned slot, Object *o)
     object_copy_place(slot, slot - 1u);
     held->facing_left = o->facing_left;
     held->sprite_attr = o->sprite_attr;
-    pair = stage11_more_bytes(S11M_BOSS_HOLD_OFFSETS) + (uint8_t)((uint8_t)(o->frame - 2u) << 1);
-    object_set_vx_high(held, pair[0]);
-    object_set_vy_high(held, pair[1]);
+    offset = stage11_boss_hold_offset((uint8_t)(o->frame - 2u));
+    held->vx = offset.vx;       /* the held kind $33 got only whole speeds from this hold: its low bytes are 0 */
+    held->vy = offset.vy;
     if (held->facing_left != 0)
         object_negate_velocity_x(slot - 1u);
     object_apply_velocity(slot - 1u);

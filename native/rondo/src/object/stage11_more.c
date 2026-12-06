@@ -46,7 +46,7 @@ OBJECT_OWN_FITS(Stage11Carrier);
 
 static uint16_t scroll_pixel(void)
 {
-    return (uint16_t)((uint16_t)g.x_hi_screen[0] << 8 | scroll_low(g.scroll_x[0]));
+    return scroll_level_x(0);
 }
 
 /*
@@ -59,12 +59,12 @@ static void rise_to_line(unsigned slot, Object *o)
 {
     Stage11Carrier *c = OBJECT_OWN(Stage11Carrier, o);
 
-    if (object_y_low(o) > c->line) {
+    if (object_px_y_in_screen(o) > c->line) {
         object_apply_velocity_y(slot);
         o->vy = (int16_t)(o->vy - CARRIER_RISE_PULL);
         return;
     }
-    object_set_y_low(o, c->line);
+    object_set_px_y_in_screen(o, c->line);
     o->vy = 0;
 }
 
@@ -80,7 +80,7 @@ static void place_at_level_when_count(Object *o)
 
     if (c->direction != 0)
         return;
-    if (c->count != object_table_word(stage11_more_bytes(S11M_CARRIER_RANGES) + (o->start_arg << 1)))
+    if (c->count != stage11_carrier_range(o->start_arg))
         return;
     object_set_px_x(o, (uint16_t)(c->level_x - scroll_pixel()));
 }
@@ -128,7 +128,7 @@ static void carrier_platform(unsigned slot, Object *o)
             if (c->carried == 0) {
                 o->loop_flags = (uint8_t)(o->loop_flags | LOOP_STAYS);
                 o->vy = CARRIER_SINK_VY;
-                object_add_y_low(o, 1);
+                object_add_px_y_in_screen(o, 1);
                 c->carried++;
                 c->settle = CARRIER_SETTLE;
             }
@@ -150,11 +150,10 @@ static void carrier_platform(unsigned slot, Object *o)
 static void speed_x_toward_target(Object *o)
 {
     Stage11Carrier *c = OBJECT_OWN(Stage11Carrier, o);
-    unsigned entry = (unsigned)c->direction << 1;
 
-    if ((uint16_t)o->vx == object_table_word(stage11_more_bytes(S11M_CARRIER_TARGETS) + entry))
+    if ((uint16_t)o->vx == stage11_carrier_target(c->direction))
         return;
-    o->vx = (int16_t)(o->vx + (int16_t)object_table_word(stage11_more_bytes(S11M_CARRIER_STEPS) + entry));
+    o->vx = (int16_t)(o->vx + stage11_carrier_step(c->direction));
 }
 
 /*
@@ -172,7 +171,7 @@ static void pace_back_and_forth(unsigned slot, Object *o)
     if (c->count != 0)
         return;
     c->direction ^= 0x01u;
-    c->count = object_table_word(stage11_more_bytes(S11M_CARRIER_PACES) + (o->start_arg << 1));
+    c->count = stage11_carrier_pace(o->start_arg);
 }
 
 /*
@@ -187,8 +186,8 @@ static bool far_off_screen_x(const Object *o)
     if (screen == 0)
         return false;
     if ((screen & 0x80u) != 0)
-        return screen != 0xFFu || object_x_low(o) < FAR_LOW_BACK;
-    return screen != 0x01u || object_x_low(o) >= FAR_LOW_NEAR;
+        return screen != 0xFFu || object_px_x_in_screen(o) < FAR_LOW_BACK;
+    return screen != 0x01u || object_px_x_in_screen(o) >= FAR_LOW_NEAR;
 }
 
 /*
@@ -228,8 +227,8 @@ void stage11_kind_29(unsigned slot)
     (void)object_load_record(slot);
     o->vx = CARRIER_START_VX;
     c->level_x = (uint16_t)(object_px_x(o) + scroll_pixel());
-    c->line = object_y_low(o);
-    c->count = object_table_word(stage11_more_bytes(S11M_CARRIER_RANGES) + (o->start_arg << 1));
+    c->line = object_px_y_in_screen(o);
+    c->count = stage11_carrier_range(o->start_arg);
 }
 
 /* ---- kind $3A: the contact block that turns ---- */
@@ -291,7 +290,7 @@ static void point_call_then_count(unsigned slot, Object *o)
  */
 static void list_by_side_then_state_1(unsigned slot, Object *o)
 {
-    if (object_step_frames(slot, stage11_more_list_by_word(S11M_TOUCH_LISTS, OBJECT_OWN(Stage11Touch, o)->side)) == FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage11_touch_list(OBJECT_OWN(Stage11Touch, o)->side)) == FRAME_LIST_ENDED)
         o->state = TOUCH_WAITING;
 }
 
@@ -335,10 +334,10 @@ OBJECT_OWN_FITS(Stage11Leap);
  */
 static void speed_by_leap_and_move(unsigned slot, Object *o)
 {
-    const uint8_t *pair = stage11_more_bytes(S11M_LEAP_SPEEDS_HIGH) + (OBJECT_OWN(Stage11Leap, o)->leap << 1);
+    Stage11Speed step = stage11_leap_step(OBJECT_OWN(Stage11Leap, o)->leap);
 
-    object_set_vx_high(o, pair[0]);
-    object_set_vy_high(o, pair[1]);
+    o->vx = step.vx;        /* state 0 of a leap started in an emptied slot: both speeds 0 */
+    o->vy = step.vy;
     if (o->facing_left != 0)
         object_negate_velocity_x(slot);
     object_apply_velocity(slot);
@@ -359,13 +358,13 @@ static void load_leap_by_kind(unsigned slot, Object *o)
     speed_by_leap_and_move(slot, o);
     l->frames = LEAP_FRAMES;
     if (l->leap != LEAP_KIND_REACH) {
-        o->vx = (int16_t)object_table_word(stage11_more_bytes(S11M_LEAP_SPEEDS) + (l->leap << 1));
+        o->vx = stage11_leap_speed(l->leap);
         o->vy = 0;
     } else {
         unsigned reach = object_distance_x(slot).distance >> 5;
 
-        o->vx = (int16_t)object_table_word(stage11_more_bytes(S11M_LEAP_REACHES) + (reach << 1));
-        object_set_vy_high(o, LEAP_REACH_VY_HIGH);
+        o->vx = stage11_leap_reach(reach);
+        o->vy = (int16_t)(uint16_t)(LEAP_REACH_VY_HIGH << 8);      /* the first step left its Y speed with the fraction 0 */
     }
     if (o->facing_left != 0) {
         object_negate_velocity_x(slot);
@@ -383,7 +382,7 @@ static void list_fly_then_fall(unsigned slot, Object *o)
 {
     Stage11Leap *l = OBJECT_OWN(Stage11Leap, o);
 
-    (void)object_step_frames(slot, stage11_more_bytes(S11M_LEAP_LIST));
+    (void)object_play_list(slot, stage11_leap_list());
     object_apply_velocity(slot);
     if (l->leap == LEAP_KIND_REACH) {
         o->vy = (int16_t)(o->vy + LEAP_FALL_PULL);
@@ -401,12 +400,12 @@ static void list_fly_then_fall(unsigned slot, Object *o)
  */
 static void accelerate_to_speed(unsigned slot, Object *o)
 {
-    const uint8_t *row = stage11_more_bytes(S11M_LEAP_ACCEL) + (OBJECT_OWN(Stage11Leap, o)->accel_row << 2);
+    Stage11Accel row = stage11_leap_accel(OBJECT_OWN(Stage11Leap, o)->accel_row);
 
-    (void)object_step_frames(slot, stage11_more_bytes(S11M_LEAP_LIST));
+    (void)object_play_list(slot, stage11_leap_list());
     object_apply_velocity(slot);
-    o->vx = (int16_t)(o->vx + (int16_t)object_table_word(row));
-    if ((uint16_t)o->vx == object_table_word(row + 2))
+    o->vx = (int16_t)(o->vx + row.step);
+    if ((uint16_t)o->vx == row.target)
         o->state++;
 }
 
@@ -417,7 +416,7 @@ static void accelerate_to_speed(unsigned slot, Object *o)
  */
 static void list_then_move(unsigned slot)
 {
-    (void)object_step_frames(slot, stage11_more_bytes(S11M_LEAP_LIST));
+    (void)object_play_list(slot, stage11_leap_list());
     object_apply_velocity(slot);
 }
 
@@ -475,8 +474,8 @@ void stage11_kind_33(unsigned slot)
         o->state++;
         break;
     case 2:
-        object_set_vy_high(o, HELD_LEAP_VY_HIGH);
-        object_set_vx_high(o, stage11_more_bytes(S11M_HELD_SPEEDS)[holder->facing_left]);
+        o->vy = (int16_t)(uint16_t)(HELD_LEAP_VY_HIGH << 8);       /* in states 0 and 1 only whole speeds were written to it (the holder's hold): both fractions are 0 */
+        o->vx = stage11_held_speed(holder->facing_left);
         o->state++;
         break;
     case 3:
@@ -514,8 +513,8 @@ void stage11_kind_35(unsigned slot)
             object_apply_velocity(slot);
             break;
         }
-        o->vx = (int16_t)object_table_word(stage11_more_bytes(S11M_ARM_SPEEDS) + (o->facing_left << 1));
-        object_set_vy_high(o, HELD_LEAP_VY_HIGH);
+        o->vx = stage11_arm_speed(o->facing_left);
+        o->vy = (int16_t)(uint16_t)(HELD_LEAP_VY_HIGH << 8);       /* states 0 and 1 give it no speed: the Y fraction is 0 */
         o->loop_flags = (uint8_t)(o->loop_flags & ARM_STAYS_OFF);
         o->substate++;
         break;
@@ -561,7 +560,7 @@ void stage11_kind_38(unsigned slot)
     uint8_t player_x;
 
     if (o->state != 0) {
-        if (object_step_frames(slot, stage11_more_bytes(S11M_WAVE_LIST)) == FRAME_CHANGED && o->vy < 0)
+        if (object_play_list(slot, stage11_wave_list()) == FRAME_CHANGED && o->vy < 0)
             o->frame = (uint8_t)(o->frame + 2u);
         object_apply_velocity_x(slot);
         o->vy = (int16_t)(uint16_t)(scale_by_cosine((uint8_t)(w->wave >> 8), WAVE_SPEED) >> 8);
@@ -574,7 +573,7 @@ void stage11_kind_38(unsigned slot)
         object_set_px_y(o, WAVE_HIGH_Y);
     else
         object_set_px_y(o, (uint16_t)(object_px_y(player) + WAVE_BELOW_PLAYER));
-    player_x = object_x_low(player);
+    player_x = object_px_x_in_screen(player);
     if (player_x >= WAVE_RIGHT_BELOW && (player_x >= WAVE_LEFT_FROM || player->facing_left != 0)) {
         o->facing_left = 1;
         object_set_px_x(o, WAVE_LEFT_X);
@@ -651,8 +650,6 @@ enum HeadState { HEAD_LOAD, HEAD_NEAR, HEAD_SPLIT, HEAD_HOME, HEAD_GONE };
  */
 static void start_pieces_when_hit(unsigned slot, Object *o)
 {
-    const uint8_t *waits = stage11_more_bytes(S11M_PIECE_WAITS);
-
     if ((o->hit_status & HIT_DEAD) == 0 || o->state == HEAD_GONE)
         return;
     g.objects[slot + 1u].kind = PIECE_KIND;
@@ -660,7 +657,7 @@ static void start_pieces_when_hit(unsigned slot, Object *o)
     for (unsigned i = 0; i < SEGMENTS; i++) {
         Object *segment = &g.objects[slot + 2u + i];
 
-        OBJECT_OWN(Stage11Segment, segment)->life = waits[i];
+        OBJECT_OWN(Stage11Segment, segment)->life = stage11_piece_wait(i);
         segment->hitbox_on = 0;
         segment->pace = (uint8_t)(segment->pace & PIECE_PACE_KEEP);
     }
@@ -735,7 +732,7 @@ static void home_bobbing(unsigned slot, Object *o)
     const Object *player = &g.objects[PLAYER_SLOT];
     uint16_t speed;
 
-    (void)object_step_frames(slot, stage11_more_bytes(S11M_HOME_LIST));
+    (void)object_play_list(slot, stage11_home_list());
     h->angle = turn_angle_toward(h->angle,
                                  angle_between_offset(object_px_x(o), object_px_y(o), object_px_x(player), object_px_y(player), 0, HOME_ABOVE),
                                  HOME_TURN);
@@ -805,7 +802,7 @@ static void wait_on_leader(unsigned slot, Object *o)
         return;
     if (--s->lag != 0)
         return;
-    o->frame = stage11_more_bytes(S11M_SEGMENT_FRAMES)[s->number];
+    o->frame = stage11_segment_frame(s->number);
     s->angle = (uint16_t)(SEGMENT_ANGLE_START | (s->angle & 0xFFu));
     o->state++;
 }
@@ -834,7 +831,7 @@ static void orbiting_skull(unsigned slot, Object *o)
     if ((s->radius >> 8) < SEGMENT_RADIUS_FULL)
         s->radius = (uint16_t)(s->radius + SEGMENT_RADIUS_STEP);
     s->angle = (uint16_t)(s->angle + (uint16_t)(scale_by_cosine((uint8_t)(s->phase >> 8), SEGMENT_SWELL) >> 8));
-    phase = (uint32_t)s->phase + object_table_word(stage11_more_bytes(S11M_SEGMENT_RATES) + ((s->rate & 0x03u) << 1));
+    phase = (uint32_t)s->phase + stage11_segment_rate(s->rate);
     s->phase = (uint16_t)phase;
     if (phase > 0xFFFFu) {
         s->angle = SEGMENT_ANGLE_START;

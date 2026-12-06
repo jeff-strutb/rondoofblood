@@ -24,7 +24,7 @@ void stage9_fall_list_then_clear(unsigned slot)
 {
     g.objects[slot].sprite_attr = FALL_CLEAR_ATTR;
     object_apply_velocity_y(slot);
-    if (object_step_frames(slot, stage9_fall_clear_list()) == FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage9_fall_clear_list()) == FRAME_LIST_ENDED)
         object_clear(slot);
 }
 
@@ -84,24 +84,24 @@ void stage9_kind_40(unsigned slot)
     switch (o->state) {
     case 0:
         (void)object_load_record(slot);
-        h->phase = next_random(g.random);
+        h->phase = next_random(&g.random);
         side = h->phase & 0x01u;
         o->vx = stage9_hoverer_vx(side);
         object_set_px_x(o, stage9_hoverer_x(side));
-        object_set_y_low(o, stage9_hoverer_y(next_random(g.random)));
+        object_set_px_y_in_screen(o, stage9_hoverer_y(next_random(&g.random)));
         o->facing_left = (uint8_t)(object_side_of_player(slot) & 0x01u);
         break;
     case 1:
-        (void)object_step_frames(slot, stage9_hoverer_list());
+        (void)object_play_list(slot, stage9_hoverer_list());
         o->vy = (int16_t)(uint16_t)(scale_by_cosine(h->phase, HOVER_BOB) >> 8);
         object_apply_velocity_y(slot);
         h->phase++;
         object_apply_velocity_x(slot);
         if (object_distance_x(slot).distance >= HOVER_NEAR)
             break;
-        if (next_random(g.random) >= HOVER_SWOOP_CHANCE)
+        if (next_random(&g.random) >= HOVER_SWOOP_CHANCE)
             break;
-        pick = next_random(g.random);
+        pick = next_random(&g.random);
         o->vx = stage9_hoverer_swoop_vx(pick);
         o->vy = stage9_hoverer_swoop_vy(pick);
         if (o->facing_left != 0)
@@ -109,8 +109,8 @@ void stage9_kind_40(unsigned slot)
         o->state++;
         break;
     case 2:
-        (void)object_step_frames(slot, stage9_hoverer_list());
-        if ((object_y_low(o) & 0xF0u) == HOVER_DEBRIS_ROW)
+        (void)object_play_list(slot, stage9_hoverer_list());
+        if ((object_px_y_in_screen(o) & 0xF0u) == HOVER_DEBRIS_ROW)
             stage9_sound_then_debris(slot);
         object_apply_gravity_unlimited(slot);
         object_apply_velocity(slot);

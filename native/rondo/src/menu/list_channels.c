@@ -6,7 +6,7 @@
  *   kind 3  steps a list of video-memory copies (the channel's word is its place in the list);
  *   any other kind runs one video-memory list and frees the channel.
  *
- * A video-memory list is run by the video area (vram_list_run); the copies are done here, word by word, in the
+ * A video-memory list is run by the video area (vram_pieces_run); the copies are done here, word by word, in the
  * game's own map and tiles.
  */
 #include <stdbool.h>
@@ -22,9 +22,7 @@
 enum {
     CHANNELS = 8,
     KIND_LISTS = 1,
-    KIND_COPIES = 3,
-    LIST_END = 0xFF,
-    LIST_RESTART = 0xFE
+    KIND_COPIES = 3
 };
 
 /* The set of tables the channels being run read: the title's, or the overlay's whose channels they are. */
@@ -56,16 +54,16 @@ static void place_set(ListChannel *c, uint16_t place)
     c->word = place;
 }
 
-/* The channel's word, taken from the table of lists of copies by the channel's list number; false (the channel freed) where the
-   overlay's tables have none. */
+/* The channel's word (its step in its list of copies) set to the list's first; false (the channel freed) where the overlay's tables
+   have no list of copies. */
 static bool load_copy_list(ListChannel *c)
 {
-    if (tables->copy_list_start == 0) {
+    if (tables->copy_list == 0) {
         menu_unconverted("a list of copies of an overlay whose tables have none");
         free_channel(c);
         return false;
     }
-    place_set(c, tables->copy_list_start(c->list));
+    place_set(c, 0);
     return true;
 }
 
@@ -75,13 +73,23 @@ static void copy_words(const CopyStep *step)
     copy_step_words(step, step->count == 0 ? 256u : step->count);
 }
 
+/* A map entry's number made a place in the map at its width now (the entries count along the rows). */
+static MapPlace map_place_of(uint16_t entry, unsigned columns)
+{
+    MapPlace place = { (uint16_t)(entry % columns), (uint16_t)(entry / columns) };
+
+    return place;
+}
+
 /*
- * Kind 3: the list of copies at the channel's word, one entry after another until a hold or the end. An entry is a step: a hold goes past
+ * Kind 3: the list of copies at the channel's step, one entry after another until a hold or the end. An entry is a step: a hold goes past
  * its entry and waits, a restart starts the list over, the end frees the channel, and a copy moves words and goes
  * on to the next entry.
  */
 static void run_copies(ListChannel *c)
 {
+    const OverlayCopyList *list;
+
     if (g.paused & 1)
         return;
     if (c->place == 0) {
@@ -92,58 +100,59 @@ static void run_copies(ListChannel *c)
         c->hold--;
         return;
     }
+    list = tables->copy_list(c->list);
     for (;;) {
-        CopyStep step = tables->copy_step(place_of(c), map_columns());
+        const OverlayCopyStep *entry;
 
-        if (step.kind == COPY_STEP_END) {
+        if (place_of(c) >= list->count) {
+            menu_unconverted("a list of copies past its last step");
             free_channel(c);
             return;
         }
-        if (step.kind == COPY_STEP_HOLD) {
-            c->hold = step.hold;
-            place_set(c, step.next);
+        entry = &list->steps[place_of(c)];
+        if (entry->kind == COPY_STEP_END) {
+            free_channel(c);
             return;
         }
-        if (step.kind == COPY_STEP_RESTART) {
-            if (!load_copy_list(c))
-                return;
+        if (entry->kind == COPY_STEP_HOLD) {
+            c->hold = entry->hold;
+            place_set(c, (uint16_t)(place_of(c) + 1));
+            return;
+        }
+        if (entry->kind == COPY_STEP_RESTART) {
+            place_set(c, 0);
             continue;
         }
-        copy_words(&step);
-        place_set(c, step.next);
+        {
+            unsigned columns = map_columns();
+            CopyStep step;
+
+            step.kind = entry->kind;
+            step.hold = 0;
+            step.from_tiles = entry->from_tiles;
+            step.to_tiles = entry->to_tiles;
+            step.tile_from = entry->tile_from;
+            step.tile_to = entry->tile_to;
+            step.map_from = map_place_of(entry->map_from, columns);
+            step.map_to = map_place_of(entry->map_to, columns);
+            step.count = entry->count;
+            step.next = (uint16_t)(place_of(c) + 1);
+            copy_words(&step);
+        }
+        place_set(c, (uint16_t)(place_of(c) + 1));
     }
 }
 
 /*
- * Kind 1: while the hold lasts it counts down; else it takes the next entry of the channel's list: a hold and a
- * video-memory list to run. $FF ends the list and frees the channel; $FE runs the channel's own list number as one
- * video-memory list and frees the channel.
+ * @routine 00C5:142 VramListFromTableA
+ * @routine 00C5:151 VramListFromIndex
+ * Kind 1 plays a list of video-memory lists with a hold between them. No overlay of the front end starts one (tools/tablegen/
+ * gen_menu.c finds none), so it has no list: the run says so and the channel is freed.
  */
 static void run_lists(ListChannel *c)
 {
-    const uint8_t *list;
-    uint8_t hold;
-
-    if (c->hold != 0) {
-        c->hold--;
-        return;
-    }
-    list = tables->channel_list(c->list);
-    hold = list[2u * c->place];
-    if (hold == LIST_END) {
-        free_channel(c);
-        return;
-    }
-    if (hold == LIST_RESTART) {
-        c->hold = 0;
-        c->place = 0;
-        vram_list_run(tables->vram_list(c->list));
-        free_channel(c);
-        return;
-    }
-    c->hold = hold;
-    c->place++;
-    vram_list_run(tables->vram_list(list[2u * (c->place - 1u) + 1]));
+    menu_unconverted("a list channel of kind 1");
+    free_channel(c);
 }
 
 /*
@@ -159,7 +168,7 @@ static void run_channel(ListChannel *c)
     } else if (c->kind == KIND_COPIES) {
         run_copies(c);
     } else {
-        vram_list_run(tables->vram_list(c->list));
+        vram_pieces_run(tables->vram_list(c->list));
         free_channel(c);
     }
 }

@@ -36,7 +36,8 @@ static void clear_off_screen(unsigned slot)
 /* ---- kind $22: what stands with the boss ---- */
 
 /* @routine 09EA:6CD StartOnPlayerAnimation: kind $22. Its record with a hitbox offset of $15, $14; then at the boss's place with its
-   facing, playing the list the boss's state picks. */
+   facing, playing the list the boss's state picks.
+   @routine 09EB:6CD StartOnPlayerAnimation */
 void stage5s_kind_22(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -49,7 +50,7 @@ void stage5s_kind_22(unsigned slot)
     }
     object_copy_place(BOSS, slot);
     o->facing_left = g.objects[BOSS].facing_left;
-    (void)object_step_frames(slot, stage5s_list(stage5s_standing_list(g.objects[BOSS].state)));
+    (void)object_play_list(slot, stage5s_list(stage5s_standing_list(g.objects[BOSS].state)));
 }
 
 /* ---- kind $23: the wakers (the one in slot $10 becomes the boss) ---- */
@@ -63,6 +64,15 @@ typedef OBJECT_OWN_VIEW {
 } Stage5sWaker;
 OBJECT_OWN_FITS(Stage5sWaker);
 
+/*
+ * @routine 09EB:578 LaunchOnTimer
+ * @routine 09EB:5ED AdvanceOnTimer
+ * @routine 09EB:539 JumpByStateTableE
+ * @routine 09EB:55F WaitForPage2
+ * @routine 09EB:5BB RiseUntilAboveGround
+ * @routine 09EB:5DD WaitForSlot10State4
+ * @routine 09EB:654 FinalSpinAndEnd
+ */
 static void waker_state(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -86,14 +96,14 @@ static void waker_state(unsigned slot)
         if (--w->wait != 0)
             break;
         o->frame = (uint8_t)(o->start_arg + 0x12u);
-        object_set_vx_high(o, stage5s_waker_vx_high(o->start_arg));
-        object_set_vy_high(o, stage5s_waker_vy_high(o->start_arg));
+        o->vx = stage5s_waker_vx(o->start_arg);     /* the stream emptied the slot and state 2 runs once, before any move: the fractions are 0 */
+        o->vy = stage5s_waker_vy(o->start_arg);
         o->state++;
         break;
     case 3:                             /* @routine 09EA:5BB: rising, its Y speed falling $40 a frame, until above Y -$80 */
         object_apply_velocity(slot);
         add_vy(o, -0x0040);
-        if ((object_y_screen(o) & 0x80u) && !(object_y_low(o) & 0x80u))
+        if ((object_y_screen(o) & 0x80u) && !(object_px_y_in_screen(o) & 0x80u))
             o->state++;
         break;
     case 4:                             /* @routine 09EA:5DD: waits for the boss's state 4 */
@@ -113,8 +123,7 @@ static void waker_state(unsigned slot)
         o->state++;
         break;
     case 6:                             /* @routine 09EA:654: swings in from X $B0, Y $98; slowed to nothing, slot $10's becomes the boss */
-        object_set_x_screen(o, 0);
-        object_set_x_low(o, 0xB0);
+        o->x = (o->x & 0xFFu) | 0xB000u;     /* screen 0, pixel $B0: its fraction stays (the swing's velocity left one) */
         object_set_px_y(o, 0x98);
         object_set_velocity_from_angle(o, w->angle, (uint16_t)(w->speed << 8));
         object_apply_velocity(slot);
@@ -145,6 +154,8 @@ static void waker_state(unsigned slot)
 
 /*
  * @routine 09EA:4FF PickWaterOnTenth
+ * @routine 09EB:4FF PickWaterOnTenth
+ * @routine 09EB:51E PickWaterLevel
  * WHAT IT DOES: Kind $23, by its state (its record and event, the wait for screen 2, a burst, its rise, the wait for the boss, a
  * swing to the boss's place). The one in slot $10, from state 2: the level's Y shakes with the wave counter, the player holds his
  * starting pose and his pad is held empty for 3 frames.
@@ -160,7 +171,9 @@ void stage5s_kind_23(unsigned slot)
 }
 
 /* @routine 09EA:725 StartFallingSpark09: kind $24. Its record with a hitbox offset of -$20, -8, the X speed of its facing and a Y
-   speed of 3; then its list (cleared at its end), moving, its Y speed falling $18 a frame; from frame $10 no longer hit-tested. */
+   speed of 3; then its list (cleared at its end), moving, its Y speed falling $18 a frame; from frame $10 no longer hit-tested.
+   @routine 09EB:725 StartFallingSpark09
+   @routine 09EB:752 StepFallingSpark */
 void stage5s_kind_24(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -170,10 +183,10 @@ void stage5s_kind_24(unsigned slot)
         o->hitbox_dx = 0xE0;
         o->hitbox_dy = 0xF8;
         o->vx = stage5s_spark_vx(o->facing_left);
-        object_set_vy_high(o, 0x03);
+        o->vy = 0x0300;                 /* a fresh slot (find_free) and nothing wrote its Y speed before: the fraction is 0 */
         return;
     }
-    if (object_step_frames(slot, stage5s_list(S5_LIST_SPARK)) == FRAME_LIST_ENDED) {
+    if (object_play_list(slot, stage5s_list(S5_LIST_SPARK)) == FRAME_LIST_ENDED) {
         object_clear(slot);
         return;
     }
@@ -183,7 +196,8 @@ void stage5s_kind_24(unsigned slot)
         o->hitbox_on = 0;
 }
 
-/* @routine 09EC:8EA StartThenStepList: kind $25. In state 0 its record in sprite set 6; every frame its list. */
+/* @routine 09EC:8EA StartThenStepList: kind $25. In state 0 its record in sprite set 6; every frame its list.
+   @routine 09ED:0EA StartThenStepList */
 void stage5s_kind_25(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -192,7 +206,7 @@ void stage5s_kind_25(unsigned slot)
         (void)object_load_record(slot);
         o->sprite_set = 6;
     }
-    (void)object_step_frames(slot, stage5s_list(S5_LIST_STILL));
+    (void)object_play_list(slot, stage5s_list(S5_LIST_STILL));
 }
 
 /* ---- kind $26: the swimmer ---- */
@@ -213,7 +227,7 @@ static void swimmer_face(unsigned slot)
     Stage5sSwimmer *s = OBJECT_OWN(Stage5sSwimmer, o);
 
     o->facing_left = s->heading;
-    (void)object_step_frames(slot, stage5s_swimmer_list(s->phase));
+    (void)object_play_list(slot, stage5s_swimmer_list(s->phase));
 }
 
 /* @routine 09EC:8C3: its X speed by its phase and heading. */
@@ -234,12 +248,13 @@ static void swimmer_bob(unsigned slot)
 
     s->angle++;
     y = (uint8_t)((uint8_t)(scale_by_sine(s->angle, 0x03FF) >> 16) + s->base_y);
-    object_set_y_low(o, y);
+    /* only the pixel's low byte is set (the screen of its Y is the stream's place: live) */
+    object_set_px_y(o, (uint16_t)((object_px_y(o) & 0xFF00u) | y));
     if (y < 0xB0) {
-        uint8_t map_x = (uint8_t)(object_x_low(o) + scroll_low(g.scroll_x[0]));
+        uint8_t map_x = (uint8_t)(object_px_x_in_screen(o) + scroll_px_in_screen(g.scroll_x[0]));
 
         if (map_x >= 0x80 && map_x < 0xA0)
-            object_set_y_low(o, (uint8_t)(object_y_low(o) + (next_random(g.random) & 0x03u) - 1u));
+            object_set_px_y(o, (uint16_t)((object_px_y(o) & 0xFF00u) | (uint8_t)(object_px_y_in_screen(o) + (next_random(&g.random) & 0x03u) - 1u)));
     }
     object_apply_velocity(slot);
 }
@@ -265,6 +280,18 @@ static void swimmer_swim(unsigned slot)
 
 /*
  * @routine 09EC:7BC JumpByStateTable
+ * @routine 09EC:7D8 StartTracker
+ * @routine 09EC:7F2 SwayThenReact
+ * @routine 09EC:7FE SwayOrAdvance
+ * @routine 09ED:00C SwayThenFlip
+ * @routine 09ED:01F SwayThenRestart
+ * @routine 09ED:032 ClearAnimation
+ * @routine 09ED:039 StepListByPhase
+ * @routine 09ED:051 ReactAtWindowEdge
+ * @routine 09ED:06E EnterNextAndReset
+ * @routine 09ED:07D FlipSide
+ * @routine 09ED:086 BobAndMove
+ * @routine 09ED:0C3 SetSwaySpeed
  * WHAT IT DOES: Kind $26. Its record (sprite set 6, frame 2, its Y as its base, its start argument as its bob's angle). It swims,
  * bobbing, to near the screen's edge (X $20 or $E0 on the map), then turns: a phase of $20 frames, its heading reversed after the
  * second, and back to swimming.
@@ -280,12 +307,12 @@ void stage5s_kind_26(unsigned slot)
         (void)object_load_record(slot);
         o->sprite_set = 6;
         o->frame = 2;
-        s->base_y = object_y_low(o);
+        s->base_y = object_px_y_in_screen(o);
         s->angle = o->start_arg;
         break;
     case 1:
         swimmer_swim(slot);
-        map_x = (uint8_t)(object_x_low(o) + scroll_low(g.scroll_x[0]));        /* @routine 09EC:851 */
+        map_x = (uint8_t)(object_px_x_in_screen(o) + scroll_px_in_screen(g.scroll_x[0]));        /* @routine 09EC:851 */
         if (s->heading != 0 ? map_x < 0x20 : map_x >= 0xE0)
             if (o->state == 1)
                 swimmer_next(slot);
@@ -320,7 +347,8 @@ void stage5s_kind_26(unsigned slot)
     }
 }
 
-/* @routine 09EA:7A4 FollowPlayerHitbox: kind $27. Its record; then at the boss's place with a hitbox by the boss's frame. */
+/* @routine 09EA:7A4 FollowPlayerHitbox: kind $27. Its record; then at the boss's place with a hitbox by the boss's frame.
+   @routine 09EB:7A4 FollowPlayerHitbox */
 void stage5s_kind_27(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -339,7 +367,10 @@ void stage5s_kind_27(unsigned slot)
 }
 
 /* @routine 09EB:7D3: kind $28. Its record, its wait and frame by its slot; after the wait it rises, its Y speed falling $40 a
-   frame, and is cleared above Y -$80. */
+   frame, and is cleared above Y -$80.
+   @routine 09EB:7EB StartNumberedPiece
+   @routine 09EC:01A RiseAndClear
+   @routine 09EC:011 CountdownNextStateC */
 void stage5s_kind_28(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -358,7 +389,7 @@ void stage5s_kind_28(unsigned slot)
     case 2:
         object_apply_velocity(slot);
         add_vy(o, -0x0040);
-        if ((object_y_screen(o) & 0x80u) && !(object_y_low(o) & 0x80u))
+        if ((object_y_screen(o) & 0x80u) && !(object_px_y_in_screen(o) & 0x80u))
             object_clear(slot);
         break;
     default:
@@ -384,8 +415,8 @@ static void tail_follow(unsigned slot)
 
     if (slot == 0x12u) {
         object_copy_place(BOSS, slot);
-        object_set_vx_high(o, stage5s_tail_lead_vx_high(g.objects[BOSS].facing_left));
-        object_set_vy_high(o, 0x08);
+        o->vx = stage5s_tail_lead_vx(g.objects[BOSS].facing_left);      /* slot $12's tail part is started in an emptied slot and only */
+        o->vy = 0x0800;                                                 /* these two writes touch its speeds before state 3: the fractions stay 0 */
         object_apply_velocity(slot);
         return;
     }
@@ -396,6 +427,11 @@ static void tail_follow(unsigned slot)
 
 /*
  * @routine 09EC:03C CheckThenJump09EC03C
+ * @routine 09EC:125 ScatterBySlot09EC
+ * @routine 09EC:170 FallThenClear09EC_170
+ * @routine 09EC:06D StartChainLink
+ * @routine 09EC:090 ChainCountdown
+ * @routine 09EC:09C ChainSwings
  * WHAT IT DOES: Kind $29. Once the boss's state is $0A or more (and its own under 3) it falls away (state 3). Its record (an angle
  * of $41, its wait by its slot; slot $19's frame one on); after the wait it follows, facing as the boss, its angle swaying by the
  * cosine of a second angle that turns by the steps its count picks. Falling away: a speed by its slot, not hit-tested, falling $18 a
@@ -455,7 +491,10 @@ void stage5s_kind_29(unsigned slot)
 }
 
 /* @routine 09EC:18D: kind $2A. Its record and a step down and along its facing; then it falls ($10 a frame) through its list to Y
-   $C0, where it is no longer hit-tested and plays its last list, cleared at its end. */
+   $C0, where it is no longer hit-tested and plays its last list, cleared at its end.
+   @routine 09EC:1A5 StartKickedPiece
+   @routine 09EC:1BF FallStepAndLeave
+   @routine 09EC:203 StepThenClear */
 void stage5s_kind_2a(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -463,23 +502,23 @@ void stage5s_kind_2a(unsigned slot)
     switch (o->state) {
     case 0:
         (void)object_load_record(slot);
-        object_set_vx_high(o, stage5s_drop_vx_high(o->facing_left));
-        object_set_vy_high(o, 0x10);
+        o->vx = stage5s_drop_vx(o->facing_left);        /* started by find_free: the fractions are 0 */
+        o->vy = 0x1000;
         object_apply_velocity(slot);
-        object_set_vy_high(o, 0x00);
+        o->vy = 0;                                      /* the fraction was 0 */
         break;
     case 1:
-        (void)object_step_frames(slot, stage5s_list(S5_LIST_DROP_FALL));
+        (void)object_play_list(slot, stage5s_list(S5_LIST_DROP_FALL));
         add_vy(o, 0x0010);
         object_apply_velocity_y(slot);
-        if (object_y_low(o) < 0xC0)
+        if (object_px_y_in_screen(o) < 0xC0)
             break;
         o->hitbox_on = 0;
         restart_list(o);
         o->state++;
         break;
     case 2:
-        if (object_step_frames(slot, stage5s_list(S5_LIST_DROP_END)) == FRAME_LIST_ENDED)
+        if (object_play_list(slot, stage5s_list(S5_LIST_DROP_END)) == FRAME_LIST_ENDED)
             object_clear(slot);
         break;
     default:
@@ -487,7 +526,9 @@ void stage5s_kind_2a(unsigned slot)
     }
 }
 
-/* @routine 09EC:223: kind $2B. Its record, wait and frame by its slot; after the wait it falls ($18 a frame) off the screen. */
+/* @routine 09EC:223: kind $2B. Its record, wait and frame by its slot; after the wait it falls ($18 a frame) off the screen.
+   @routine 09EC:25F FallThenClearOffScreen09EC
+   @routine 09EC:23B LoadByPieceSlot09EC */
 void stage5s_kind_2b(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -514,7 +555,8 @@ void stage5s_kind_2b(unsigned slot)
 }
 
 /* @routine 09EC:27C LoadTwoSpeeds09EC: kind $2C. Its record, a first step and speeds by its slot; then its list, falling ($18 a
-   frame) off the screen. */
+   frame) off the screen.
+   @routine 09EC:2E5 ListFallThenClear09EC */
 void stage5s_kind_2c(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -524,15 +566,15 @@ void stage5s_kind_2c(unsigned slot)
         unsigned n = slot - 0x25u;
 
         (void)object_load_record(slot);
-        object_set_vx_high(o, stage5s_shard_step_x(n));
-        object_set_vy_high(o, stage5s_shard_step_y(n));
+        o->vx = stage5s_shard_step_x(n);        /* the slot was emptied just before it was started: the fractions are 0 */
+        o->vy = stage5s_shard_step_y(n);
         object_apply_velocity(slot);
         s = stage5s_shard_speed(n);
         o->vx = s.vx;
         o->vy = s.vy;
         return;
     }
-    (void)object_step_frames(slot, stage5s_list(S5_LIST_SHARD));
+    (void)object_play_list(slot, stage5s_list(S5_LIST_SHARD));
     add_vy(o, 0x0018);
     object_apply_velocity(slot);
     clear_off_screen(slot);
@@ -549,14 +591,15 @@ void stage5s_kind_2d(unsigned slot)
     (*frames)++;
     if (o->state == 0) {
         (void)object_load_record(slot);
-        object_set_x_screen(o, 0);
+        object_set_px_x(o, (uint16_t)(object_px_x(o) & 0x00FFu));       /* screen 0 (its pixel's low byte stays the stream's: live) */
         object_set_px_y(o, 0xC0);
         return;
     }
-    object_set_x_low(o, next_random(g.random));
+    /* screen 0 since state 0 and the kind never moves, its fraction 0 from the stream: the whole place is the random pixel */
+    o->x = (uint32_t)next_random(&g.random) << 8;
     if ((*frames & 0x01u) != 0)
         return;
-    if ((next_random(g.random) & 0x03u) != 0)
+    if ((next_random(&g.random) & 0x03u) != 0)
         to = object_find_free(0x30u, 0x40u);
     else
         to = object_find_free(0x50u, 0x54u);
@@ -572,7 +615,7 @@ void stage5s_kind_2e(unsigned slot)
         return;
     }
     object_copy_place(BOSS, slot);
-    (void)object_step_frames(slot, stage5s_list(S5_LIST_RIDER));
+    (void)object_play_list(slot, stage5s_list(S5_LIST_RIDER));
 }
 
 /* @routine 09EC:340 ScatterBit09EC: kind $2F. Its record, a random step along X, put at Y $C0, a random speed and frame; then it
@@ -585,13 +628,13 @@ void stage5s_kind_2f(unsigned slot)
         Stage5sSpeed s;
 
         (void)object_load_record(slot);
-        object_set_vx_high(o, (uint8_t)((next_random(g.random) & 0x1Fu) - 0x10u));
+        o->vx = (int16_t)((int8_t)((next_random(&g.random) & 0x1Fu) - 0x10u) * 0x100);       /* a fresh slot: the fraction is 0 */
         object_apply_velocity_x(slot);
         object_set_px_y(o, 0xC0);
-        s = stage5s_scatter_speed(next_random(g.random) & 0x0Fu);
+        s = stage5s_scatter_speed(next_random(&g.random) & 0x0Fu);
         o->vx = s.vx;
         o->vy = s.vy;
-        o->frame = (uint8_t)((next_random(g.random) & 0x07u) + 0x46u);
+        o->frame = (uint8_t)((next_random(&g.random) & 0x07u) + 0x46u);
         return;
     }
     object_apply_gravity_unlimited(slot);
@@ -607,10 +650,10 @@ void stage5s_kind_30(unsigned slot)
 
     if (o->state == 0) {
         (void)object_load_record(slot);
-        o->facing_left = next_random(g.random) & 0x01u;
+        o->facing_left = next_random(&g.random) & 0x01u;
         return;
     }
     object_copy_place(BOSS, slot);
-    if (object_step_frames(slot, stage5s_list(S5_LIST_FLASH)) == FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage5s_list(S5_LIST_FLASH)) == FRAME_LIST_ENDED)
         object_clear(slot);
 }

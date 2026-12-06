@@ -38,8 +38,8 @@ void row_due(unsigned entry, unsigned index);
 /* @routine 0256:14C StageSetUpScroll: the section's first set-up: the first layer drawn in columns across the screen. */
 void stage_setup_scroll_first(void);
 void stage_setup_scroll_second(void);
-/* The camera overlay of the stage just loaded: where its offset table, effect blocks and block tables lie (data/camera_tables.h); the
-   stage load calls it after the stage's scenes are read. */
+/* The stage load calls it after the stage's scenes are read; the camera's tables are those of the stage the game holds
+   (data/camera_tables.h), so there is nothing to find. */
 void layers_select(uint8_t stage);
 void scroll_speeds_clear(void);
 void scroll_speeds_from_bands(void);

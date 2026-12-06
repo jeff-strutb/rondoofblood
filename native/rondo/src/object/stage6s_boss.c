@@ -51,7 +51,7 @@ static void restart_list(Object *o)
 
 static FrameStep step_list(unsigned slot, Stage6sBossList list)
 {
-    return object_step_frames(slot, stage6s_boss_list(list));
+    return object_play_list(slot, stage6s_boss_list(list));
 }
 
 /* Whether the columns its last terrain lookup read on the side it moves to hold a wall. */
@@ -70,9 +70,10 @@ static bool fall_to_floor(unsigned slot)
     (void)object_probe_terrain(0x22, slot, 4, PROBE_LOOK_PLAIN);
     object_apply_velocity(slot);
     object_apply_gravity(slot);
-    if (object_y_low(o) < LAND_Y)
+    if (object_px_y_in_screen(o) < LAND_Y)
         return false;
-    object_set_y_low(o, LAND_Y);
+    /* only the pixel's low byte is set: the screen of its Y is the stream's place and may differ (live) */
+    object_set_px_y(o, (uint16_t)((object_px_y(o) & 0xFF00u) | LAND_Y));
     return true;
 }
 
@@ -97,11 +98,13 @@ static void walk(unsigned slot)
 
     if (step_list(slot, S6B_LIST_WALK) != FRAME_CHANGED)
         return;
-    object_set_vx_high(o, stage6s_boss_walk_vx_high(own(slot)->walk_dir));
+    /* LIVE: the fraction is the last leap's or struck's X speed's (their tables have fractions) when it walks again */
+    o->vx = (int16_t)((o->vx & 0x00FF) | (uint16_t)stage6s_boss_walk_vx_high(own(slot)->walk_dir) << 8);
     (void)step_x(slot);
 }
 
-/* @routine 0B4B:807: its walk's wait; at its end the pick (state 7) with the next walk's length: true. */
+/* @routine 0B4B:807: its walk's wait; at its end the pick (state 7) with the next walk's length: true.
+   @routine 0B4C:007 CountDownOrPickNextTimer */
 static bool walk_done(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -134,7 +137,7 @@ static void stomp_debris(unsigned slot)
     object_start_at_place(0x9A, slot, (unsigned)to);
     p = &g.objects[to];
     THROWN_NUMBER(p) = 1;
-    THROWN_ROW(p) = next_random(g.random) & 0x07u;
+    THROWN_ROW(p) = next_random(&g.random) & 0x07u;
 }
 
 /* @routine 0B4C:336: at frame $24 of its slam, sound $19 and two map entries marked on the floor's row under it. */
@@ -148,7 +151,7 @@ static void slam_mark(unsigned slot)
     if (o->frame != 0x24)
         return;
     sound_play(0x19);
-    map_x = (unsigned)(((object_x_screen(o) + g.x_hi_screen[0]) << 8) + object_x_low(o) + scroll_low(g.scroll_x[0]));
+    map_x = (unsigned)(((object_x_screen(o) + g.x_hi_screen[0]) << 8) + object_px_x_in_screen(o) + scroll_px_in_screen(g.scroll_x[0]));
     at = stage6s_slam_place((uint8_t)(((map_x - 0x200u) >> 3) & 0x3Fu));
     map_put(at.column, at.row, mark);
     at = map_place_after(at, 1);
@@ -174,7 +177,7 @@ static void slam_leapers(unsigned slot)
     }
 }
 
-/* @routine 0B4C:489: dying, at sixteen counts a kind $9E from slot $30 with that count's speeds, sound $18, moved once. */
+/* @routine 0B4C:689 ThrowOnCounts0B4C: dying, at sixteen counts a kind $9E from slot $30 with that count's speeds, sound $18, moved once. */
 static void throw_on_counts(unsigned slot)
 {
     uint8_t now = own(slot)->wait;
@@ -191,13 +194,36 @@ static void throw_on_counts(unsigned slot)
         object_start_at_place(0x9E, slot, (unsigned)to);
         sound_play(0x18);
         piece = &g.objects[to];
-        object_set_vx_high(piece, stage6s_boss_throw_vx_high(n));
-        object_set_vy_high(piece, stage6s_boss_throw_vy_high(n));
+        piece->vx = stage6s_boss_throw_vx(n);        /* find_free emptied the slot: the fractions were 0 */
+        piece->vy = stage6s_boss_throw_vy(n);
         object_apply_velocity((unsigned)to);
         return;
     }
 }
 
+/*
+ * @routine 0B4C:2E1 ListThenState5When0B4C
+ * @routine 0B4C:6F3 ScriptByFrame0B4C
+ * @routine 0B4C:4A2 ListThenState5_0B4C
+ * @routine 0B4C:4FC StartPairFacing0B4C
+ * @routine 0B4C:243 MoveStopAtWall0B4C
+ * @routine 0B4C:19B ListSpit0B4C
+ * @routine 0B4C:1F6 ChargeThenBrake0B4C
+ * @routine 0B4B:64C JumpByStateTable0B4B64C
+ * @routine 0B4C:0D7 JumpByPhaseTable0B4C0D7
+ * @routine 0B4C:051 StepListThenPickStateByLuck
+ * @routine 0B4C:0EF StepListThenLeapByDistance
+ * @routine 0B4C:18A CountDownThenState5
+ * @routine 0B4C:447 SoundThenLeapByFacing
+ * @routine 0B4C:273 SpitThenLeapByFacing0B4C
+ * @routine 0B4C:522 ListSoundThenTurnLeap0B4C
+ * @routine 0B4C:5E5 FallListThenRest0B4C
+ * @routine 0B4C:584 ListThenJumpWhen0B4C
+ * @routine 0B4C:034 CountDownThenHopAwayFromPlayer
+ * @routine 0B4C:15F StepListFallThenSoundAtGround
+ * @routine 0B4C:46F StepListFallThenCountLandings
+ * @routine 0B4C:627 RideThrowing0B4C
+ */
 static void run_state(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -244,8 +270,8 @@ static void run_state(unsigned slot)
         }
         g.stage_flags |= 0x04u;
         o->frame = 0x2D;
-        object_set_vx_high(o, 0x01);
-        object_set_vy_high(o, 0xFA);
+        o->vx = 0x0100;                 /* the stream emptied the slot and no speed was written before its wake: the fractions are 0 */
+        o->vy = (int16_t)0xFA00;
         o->hitbox_on = HIT_ON;
         b->wait = 0x30;
         o->state++;
@@ -289,7 +315,7 @@ static void run_state(unsigned slot)
         {
             uint8_t row = (uint8_t)((o->health >> 1) & 0xF0u);
 
-            o->state = stage6s_boss_move_state(stage6s_boss_move_pick((uint8_t)(row + (next_random(g.random) & 0x0Fu))));
+            o->state = stage6s_boss_move_state(stage6s_boss_move_pick((uint8_t)(row + (next_random(&g.random) & 0x0Fu))));
         }
         o->substate = 0;
         break;
@@ -309,7 +335,8 @@ static void run_state(unsigned slot)
         if (step != FRAME_CHANGED || o->frame != 0x12)
             break;
         sound_play(0x2C);
-        object_set_vx_high(o, stage6s_boss_jab_step(o->facing_left));
+        /* LIVE: the fraction is the X speed's left by a leap or a struck throw-back (states 5 and 6 walk on with it) */
+        o->vx = (int16_t)((o->vx & 0x00FF) | (uint16_t)stage6s_boss_jab_step(o->facing_left) << 8);
         (void)step_x(slot);
         break;
     case 9:                             /* @routine 0B4C:409 */
@@ -374,7 +401,7 @@ static void run_state(unsigned slot)
             if (step == FRAME_LIST_ENDED) {
                 sound_play(0xB6);
                 b->walk_dir = o->facing_left;
-                o->vx = (int16_t)(stage6s_boss_charge_run(o->facing_left) << 8);
+                o->vx = stage6s_boss_charge_run_vx(o->facing_left);
                 o->vy = 0;
                 o->frame = 0x19;
                 o->substate++;
@@ -382,7 +409,8 @@ static void run_state(unsigned slot)
             }
             if (step != FRAME_CHANGED)
                 break;
-            object_set_vx_high(o, stage6s_boss_charge_step(o->facing_left));
+            /* LIVE: the fraction is the X speed's left by a leap or a struck throw-back */
+            o->vx = (int16_t)((o->vx & 0x00FF) | (uint16_t)stage6s_boss_charge_step(o->facing_left) << 8);
             (void)step_x(slot);
             (void)step_x(slot);
             break;
@@ -400,8 +428,10 @@ static void run_state(unsigned slot)
             (void)step_list(slot, o->facing_left ? S6B_LIST_STOMP_LEFT : S6B_LIST_STOMP_RIGHT);
             if (--b->count != 0)
                 break;
-            object_set_vx_high(o, stage6s_boss_stomp_hop(o->facing_left));
-            object_set_vy_high(o, 0xF9);
+            /* substate 0 ended with vx = the run's whole speed and vy = 0, and substates 1 and 2 only move it and probe: the
+               fractions are 0 (step_x's negate of a fraction-0 speed keeps it 0) */
+            o->vx = stage6s_boss_stomp_hop_vx(o->facing_left);
+            o->vy = (int16_t)0xF900;
             restart_list(o);
             o->substate++;
             break;
@@ -473,7 +503,7 @@ static void run_state(unsigned slot)
             step = step_list(slot, S6B_LIST_DYING);
             if (step == FRAME_LIST_ENDED) {
                 o->facing_left = object_side_of_player(slot) & 0x01u;
-                o->vx = (int16_t)(stage6s_boss_stagger_vx_high(o->facing_left) << 8);
+                o->vx = stage6s_boss_stagger_vx(o->facing_left);
                 o->substate++;
                 break;
             }
@@ -485,8 +515,10 @@ static void run_state(unsigned slot)
             stage6s_debris_spurt(slot, b->frames);
             if (!step_x(slot))
                 break;
-            object_set_vx_high(o, stage6s_boss_topple_vx_high(o->facing_left));
-            object_set_vy_high(o, 0xFA);
+            /* X: the stagger set a whole speed and substate 2 only steps and negates it: the fraction is 0.
+               Y: LIVE, the fraction is what the dying fall's gravity (substate 1) had added since its Y speed was zeroed */
+            o->vx = stage6s_boss_topple_vx(o->facing_left);
+            o->vy = (int16_t)((o->vy & 0x00FF) | 0xFA00);
             restart_list(o);
             o->substate++;
             break;

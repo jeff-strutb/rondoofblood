@@ -9,6 +9,8 @@
  * the glyph written, TEXT_WAIT the wait.
  */
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "data/menu_tables.h"
@@ -16,6 +18,7 @@
 #include "menu/scene_after.h"
 #include "npce/font.h"
 #include "object/object.h"
+#include "system/dev_state.h"
 #include "system/state.h"
 #include "video/video.h"
 
@@ -31,9 +34,6 @@ enum {
     SPACE_CODE = 0x20,                  /* a pattern line's code that draws nothing */
     BLANK_CODE = 0xE0,                  /* a font code's high byte for the blank glyph */
     LINE_PATTERNS = 0x80,               /* the line's attribute bit that says it is drawn from patterns */
-    LINE_PLACE = 0,                     /* the line's first byte: the object's X when it is written */
-    LINE_ATTRIBUTE = 1,
-    LINE_CODES = 2,
     RISE_SPEED_HIGH = 0xFF,             /* -$60: a third of a dot up a frame */
     RISE_SPEED_LOW = 0xA0,
     WRITE_WAIT = 0x12,
@@ -45,6 +45,7 @@ enum {
 };
 
 static uint8_t buffer[GLYPH_BYTES];     /* the glyph buffer the glyph being drawn is in (the original's, at $3B40) */
+STATE_KEEP(buffer);
 
 /*
  * @routine 267C:180 Scene58TextGlyphVramAddress
@@ -115,10 +116,10 @@ static void draw_glyph(unsigned scene, const Object *o)
  * WHAT IT DOES: At the end of a line: the line's first byte becomes the object's X low, its Y high and glyph count are
  * cleared, and the state goes on.
  */
-static void line_done(Object *o, const uint8_t *line)
+static void line_done(Object *o, const AfterTextLine *line)
 {
-    object_set_x_low(o, line[LINE_PLACE]);
-    object_set_px_y(o, object_y_low(o));       /* the Y screen byte cleared */
+    o->x = (uint32_t)line->x << 8;      /* the text object is placed by command 3 from a cleared object (X 0) and has no X speed: screen and fraction 0 */
+    object_set_px_y(o, object_px_y_in_screen(o));       /* the Y screen byte cleared */
     TEXT_GLYPH(o) = 0;
     o->state++;
 }
@@ -131,12 +132,12 @@ static void line_done(Object *o, const uint8_t *line)
  */
 static void text_start(unsigned scene, Object *o)
 {
-    const uint8_t *line = scene_after_text_line(scene, TEXT_LINE(o));
+    const AfterTextLine *line = scene_after_text_line(scene, TEXT_LINE(o));
     TileWord place = scene_after_text_place(scene, o->start_arg);
 
     tile_words_fill(place.tile, place.word, 0, PLACE_WORDS);
     o->vy = (int16_t)(RISE_SPEED_HIGH << 8 | RISE_SPEED_LOW);
-    o->sprite_attr = line[LINE_ATTRIBUTE];
+    o->sprite_attr = line->attribute;
     TEXT_WAIT(o) = WRITE_WAIT;
     o->state++;
 }
@@ -149,26 +150,29 @@ static void text_start(unsigned scene, Object *o)
  * WHAT IT DOES: One glyph of a line drawn from the overlay's patterns: a code $20 is passed (the glyph count goes on); any
  * other code's pattern (64 words) is copied to the glyph's place. When the next code has bit 7 set the line is done.
  */
-static void write_patterns(unsigned scene, Object *o, const uint8_t *line)
+static void write_patterns(unsigned scene, Object *o, const AfterTextLine *line)
 {
-    unsigned code = line[(uint8_t)(TEXT_GLYPH(o) + LINE_CODES)];
-    const uint8_t *pattern;
-    uint16_t words[PATTERN_WORDS];
+    unsigned code;
+    const AfterPattern *pattern;
     TileWord place;
 
+    if (TEXT_GLYPH(o) >= line->count) {
+        fprintf(stderr, "scene after a stage: a text line is written past its %u codes\n", line->count);
+        exit(1);
+    }
+    code = line->patterns[TEXT_GLYPH(o)];
     if (code == SPACE_CODE) {
         TEXT_GLYPH(o)++;
         return;
     }
     pattern = scene_after_text_pattern(code);
     if (pattern != 0) {
-        for (unsigned i = 0; i < PATTERN_WORDS; i++)
-            words[i] = (uint16_t)(pattern[2 * i] | pattern[2 * i + 1] << 8);
-place = glyph_place(scene, o, 0, 0);
-        tile_words_put(place.tile, place.word, words, PATTERN_WORDS);
+        place = glyph_place(scene, o, 0, 0);
+        tile_words_put(place.tile, place.word, pattern->words, PATTERN_WORDS);
     }
     TEXT_GLYPH(o)++;
-    if ((line[(uint8_t)(TEXT_GLYPH(o) + LINE_CODES)] & 0x80) != 0)
+    /* the line ends where the original found the next code with bit 7 set: the generated line holds the codes before it */
+    if (TEXT_GLYPH(o) == line->count)
         line_done(o, line);
 }
 
@@ -186,30 +190,31 @@ place = glyph_place(scene, o, 0, 0);
  */
 static void text_write(unsigned scene, Object *o)
 {
-    const uint8_t *line = scene_after_text_line(scene, TEXT_LINE(o));
-    unsigned index;
-    unsigned high;
+    const AfterTextLine *line = scene_after_text_line(scene, TEXT_LINE(o));
+    unsigned code;
 
     TEXT_WAIT(o)--;
     if ((o->sprite_attr & LINE_PATTERNS) != 0) {
         write_patterns(scene, o, line);
         return;
     }
-    index = (uint8_t)((uint8_t)(TEXT_GLYPH(o) + 1) << 1);
-    high = line[index];
-    if (high == BLANK_CODE) {
+    if (TEXT_GLYPH(o) >= line->count) {
+        fprintf(stderr, "scene after a stage: a text line is written past its %u glyphs\n", line->count);
+        exit(1);
+    }
+    code = line->glyphs[TEXT_GLYPH(o)];
+    if ((code >> 8) == BLANK_CODE) {
         memcpy(buffer, scene_after_blank_glyph(scene), GLYPH_BYTES);
     } else {
         uint8_t glyph[GLYPH_BYTES];
-        unsigned code = high << 8 | line[(uint8_t)(index + 1)];
 
         if (npce_font_glyph(menu_font(FONT_DOTS), (uint16_t)code, glyph))
             memcpy(buffer, glyph, GLYPH_BYTES);
     }
     draw_glyph(scene, o);
     TEXT_GLYPH(o)++;
-    index = (uint8_t)((uint8_t)(TEXT_GLYPH(o) + 1) << 1);
-    if (line[index] == 0)
+    /* the line ends where the original found the next code's high byte 0: the generated line holds the codes before it */
+    if (TEXT_GLYPH(o) == line->count)
         line_done(o, line);
 }
 

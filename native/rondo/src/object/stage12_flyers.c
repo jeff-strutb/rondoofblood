@@ -16,7 +16,7 @@
 
 static uint8_t random_byte(void)
 {
-    return next_random(g.random);
+    return next_random(&g.random);
 }
 
 static uint8_t angle_to_player(unsigned slot)
@@ -68,7 +68,7 @@ void stage12_kind_29(unsigned slot)
         o->state = 0;
         return;
     }
-    (void)object_step_frames(slot, stage12_bit_list());
+    (void)object_play_list(slot, stage12_bit_list());
     object_set_velocity_from_angle(o, b->angle, b->speed);
     object_apply_velocity(slot);
     if ((b->speed >> 8) < BIT_SLOW_HIGH && (b->speed & 0xFFu) < BIT_SLOW_LOW) {
@@ -101,7 +101,7 @@ static void slowing_flight(unsigned slot)
     Object *o = &g.objects[slot];
     Stage12Scatter *s = OBJECT_OWN(Stage12Scatter, o);
 
-    (void)object_step_frames(slot, stage12_slowing_list());
+    (void)object_play_list(slot, stage12_slowing_list());
     object_set_velocity_from_angle(o, s->angle, (uint16_t)(s->speed << 8));
     object_apply_velocity(slot);
     if (--s->speed == 0)
@@ -122,8 +122,8 @@ void stage12_kind_2e(unsigned slot)
     const Object *leader = &g.objects[LEADER_SLOT];
 
     object_copy_place(LEADER_SLOT, slot);
-    object_set_vx_high(o, stage12_scatter_step(leader->facing_left));
-    object_set_vy_high(o, SCATTER_VY_HIGH);
+    object_set_vx_whole(o, stage12_scatter_step(leader->facing_left));
+    object_set_vy_whole(o, SCATTER_VY_HIGH);
     object_apply_velocity(slot);
     if (o->state != 0) {
         slowing_flight(slot);
@@ -170,7 +170,7 @@ static void hover(unsigned slot)
     const Object *leader = &g.objects[LEADER_SLOT];
     uint32_t product;
 
-    (void)object_step_frames(slot, stage12_hover_list());
+    (void)object_play_list(slot, stage12_hover_list());
     object_set_velocity_from_angle(o, h->angle, h->speed);
     object_apply_velocity(slot);
     if ((h->speed >> 8) < HOVER_STOP_HIGH && (h->speed & 0xFFu) == 0)
@@ -205,9 +205,11 @@ void stage12_kind_30(unsigned slot)
         return;
     }
     (void)object_load_record(slot);
-    object_set_vx_high(o, stage12_start_step(o->facing_left));
-    object_set_vy_high(o, HOVER_START_VY_HIGH);
+    /* Kind $30 is started only by stage12_lead.c in a slot object_find_free emptied (its speeds and its own state all 0): the speeds' low
+       bytes are 0, and so is the own speed's low byte. */
+    o->vx = stage12_start_step(o->facing_left);
+    o->vy = (int16_t)(HOVER_START_VY_HIGH << 8);
     object_apply_velocity(slot);
     h->angle = stage12_start_angle((unsigned)((uint8_t)(o->facing_left << 2) + o->start_arg));
-    h->speed = (uint16_t)((h->speed & 0x00FFu) | HOVER_START_SPEED_HIGH << 8);
+    h->speed = (uint16_t)(HOVER_START_SPEED_HIGH << 8);
 }

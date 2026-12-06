@@ -22,6 +22,7 @@ typedef OBJECT_OWN_VIEW {
     uint8_t way;                        /* its way: 0 anchor, 1 still, 2 second link, 3 end, 4 the tail */
     uint8_t last;                       /* the anchor's: the slot of the last link */
     uint8_t frame;                      /* the end's: its frame count, raised at every sixteenth angle */
+    uint8_t base_y;                     /* from the swing on: its Y low byte kept (state 4 puts it back, less the shake) */
 } Stage4ChainLink;
 OBJECT_OWN_FITS(Stage4ChainLink);
 #define CHAIN_RADIUS(o) (OBJECT_OWN(Stage4ChainLink, o)->radius)
@@ -32,10 +33,11 @@ OBJECT_OWN_FITS(Stage4ChainLink);
 #define CHAIN_LAST(o) (OBJECT_OWN(Stage4ChainLink, o)->last)
 #define CHAIN_FRAME(o) (OBJECT_OWN(Stage4ChainLink, o)->frame)
 
-/* From the swing on, a link keeps its Y low byte in the Y speed's high byte (state 4 puts it back there, less the shake): the
-   speed is not used again until the swing sets it from an angle. */
-static inline uint8_t object_chain_base_y(const Object *o) { return (uint8_t)((uint16_t)o->vy >> 8); }
-static inline void object_set_chain_base_y(Object *o, uint8_t y) { object_set_vy_high(o, y); }
+/* From the swing on, a link keeps its Y low byte (state 4 puts it back, less the shake). The original kept it in the Y speed's high
+   byte, which nothing else reads: the speed is set whole from an angle (set_velocity_from_angle) or to 0 before it is next used, and
+   the object loop and this kind's other states read no Y speed of it. Here it is the link's own byte. */
+static inline uint8_t object_chain_base_y(const Object *o) { return OBJECT_OWN(const Stage4ChainLink, o)->base_y; }
+static inline void object_set_chain_base_y(Object *o, uint8_t y) { OBJECT_OWN(Stage4ChainLink, o)->base_y = y; }
 
 #define SLOT_BOX 0x2Cu                  /* the chain's slots: $2C, then $2D to $3E, then the nine above the first */
 #define SLOT_FIRST_OF_EIGHTEEN 0x2Du
@@ -119,7 +121,7 @@ void stage4_chain_set_up(unsigned slot)
         link->state = o->state;
         y = (uint16_t)(y - LINK_STEP);
         object_set_px_y(link, y);
-        object_set_x_low(link, (uint8_t)(object_x_low(link) + 1u));     /* a pixel right: the screen stays */
+        object_set_px_x_in_screen(link, (uint8_t)(object_px_x_in_screen(link) + 1u));     /* a pixel right: the screen stays */
         link->frame = 0x01;
     }
     other--;
@@ -168,9 +170,9 @@ static void start_ahead_of_slot(unsigned slot)
     const Object *o = &g.objects[slot];
     Object *ahead = new_link(slot, slot - 1u);
 
-    object_set_x_low(ahead, (uint8_t)(object_x_low(o) - 0x18u));     /* no borrow into the screen: a screen back is taken apart */
-    object_set_x_screen(ahead, (uint8_t)(object_x_screen(ahead) - 1));
-    object_set_y_low(ahead, (uint8_t)(object_y_low(o) - 0x30u));
+    object_set_px_x_in_screen(ahead, (uint8_t)(object_px_x_in_screen(o) - 0x18u));     /* no borrow into the screen: a screen back is taken apart */
+    ahead->x = (ahead->x - 0x10000u) & OBJ_POS_MASK;      /* the screen byte less one, wrapping in its byte */
+    object_set_px_y_in_screen(ahead, (uint8_t)(object_px_y_in_screen(o) - 0x30u));
     CHAIN_COUNT(ahead) = 0x00;
     ahead->state = o->state;
     ahead->frame = 0x15;
@@ -196,7 +198,7 @@ static void start_rope(unsigned slot)
     rope->state = g.objects[slot].state;
     rope->frame = 0x17;
     CHAIN_WAY(rope) = 0x03;
-    object_set_chain_base_y(rope, object_y_low(rope));
+    object_set_chain_base_y(rope, object_px_y_in_screen(rope));
 }
 
 /*
@@ -254,7 +256,7 @@ void stage4_chain_swing(unsigned slot)
     object_set_velocity_from_angle(o, angle, (uint16_t)(CHAIN_RADIUS(o) << 8));
     object_copy_place(CHAIN_PIVOT(o), slot);
     object_apply_velocity(slot);
-    object_set_chain_base_y(o, object_y_low(o));
+    object_set_chain_base_y(o, object_px_y_in_screen(o));
     CHAIN_ANGLE(o)--;
     if (CHAIN_ANGLE(o) != 0x7F)
         return;
@@ -270,8 +272,8 @@ void stage4_chain_swing(unsigned slot)
     }
     g.objects[SLOT_BOX].frame = 0;
     CHAIN_COUNT(o) = 0x18;
-    object_set_chain_base_y(&g.objects[SLOT_ANCHOR_A], object_y_low(&g.objects[SLOT_ANCHOR_A]));
-    object_set_chain_base_y(&g.objects[SLOT_ANCHOR_B], object_y_low(&g.objects[SLOT_ANCHOR_B]));
+    object_set_chain_base_y(&g.objects[SLOT_ANCHOR_A], object_px_y_in_screen(&g.objects[SLOT_ANCHOR_A]));
+    object_set_chain_base_y(&g.objects[SLOT_ANCHOR_B], object_px_y_in_screen(&g.objects[SLOT_ANCHOR_B]));
     draw_strips();
 }
 
@@ -289,7 +291,7 @@ void stage4_chain_shake(unsigned slot)
     Object *anchor_a = &g.objects[SLOT_ANCHOR_A], *anchor_b = &g.objects[SLOT_ANCHOR_B];
 
     if (CHAIN_WAY(o) == 0x03) {
-        object_set_y_low(o, (uint8_t)(object_chain_base_y(o) - scroll_low(g.scroll_y[SCROLL_BAND_Y])));
+        object_set_px_y_in_screen(o, (uint8_t)(object_chain_base_y(o) - scroll_px_in_screen(g.scroll_y[SCROLL_BAND_Y])));
         return;
     }
     if (slot != CHAIN_PIVOT(o))
@@ -298,9 +300,9 @@ void stage4_chain_shake(unsigned slot)
     if (shake == 0)
         return;
     if (--CHAIN_COUNT(o) != 0)
-        shake = next_random(g.random) & 0x07u;
-    g.scroll_y[SCROLL_BAND_Y] = scroll_with_low(g.scroll_y[SCROLL_BAND_Y], shake);
-    object_set_y_low(anchor_b, (uint8_t)(object_chain_base_y(anchor_b) - shake));
-    object_set_y_low(&g.objects[0], (uint8_t)(0xAA - shake));
-    object_set_y_low(anchor_a, (uint8_t)(object_chain_base_y(anchor_a) - (shake >> 1)));
+        shake = next_random(&g.random) & 0x07u;
+    g.scroll_y[SCROLL_BAND_Y] = scroll_with_px_in_screen(g.scroll_y[SCROLL_BAND_Y], shake);
+    object_set_px_y_in_screen(anchor_b, (uint8_t)(object_chain_base_y(anchor_b) - shake));
+    object_set_px_y_in_screen(&g.objects[0], (uint8_t)(0xAA - shake));
+    object_set_px_y_in_screen(anchor_a, (uint8_t)(object_chain_base_y(anchor_a) - (shake >> 1)));
 }

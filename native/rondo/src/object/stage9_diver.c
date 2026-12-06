@@ -70,7 +70,7 @@ static void restart_animation(Object *o)
  */
 static bool level_x_before_150(unsigned slot)
 {
-    uint16_t level = (uint16_t)(((uint16_t)g.x_hi_screen[0] << 8 | scroll_low(g.scroll_x[0])) + object_px_x(&g.objects[slot]));
+    uint16_t level = (uint16_t)(scroll_level_x(0) + object_px_x(&g.objects[slot]));
 
     if ((level & 0x8000u) != 0)
         return true;
@@ -86,7 +86,7 @@ static FrameStep face_and_animate(unsigned slot, enum DiverList list)
     Object *o = &g.objects[slot];
 
     o->facing_left = (uint8_t)(object_side_of_player(slot) & 0x01u);
-    return object_step_frames(slot, stage9_diver_list(list));
+    return object_play_list(slot, stage9_diver_list(list));
 }
 
 /*
@@ -102,7 +102,7 @@ static void diver_load(unsigned slot)
     diver_of(slot)->wait = DIVER_FIRST_WAIT;
     if (o->start_arg != 0)
         return;
-    object_set_px_x(o, stage9_diver_spot_x(next_random(g.random)));
+    object_set_px_x(o, stage9_diver_spot_x(next_random(&g.random)));
     object_set_px_y(o, DIVER_TOP_Y);
     if (level_x_before_150(slot)) {
         object_clear(slot);
@@ -123,22 +123,22 @@ static void pacing_diver(unsigned slot)
     Object *o = &g.objects[slot];
     Stage9Diver *d = diver_of(slot);
     bool argued = o->start_arg != 0, carry;
-    FrameStep step = object_step_frames(slot, stage9_diver_pace_list(argued));
+    FrameStep step = object_play_list(slot, stage9_diver_pace_list(argued));
 
     if (step == FRAME_CHANGED) {
         if (argued) {
-            object_set_vy_high(o, stage9_diver_hop_high(d->hop));
+            o->vy = stage9_diver_hop_speed(d->hop);      /* the diver was born emptied and only pacing runs till it dives or leaps: the Y fraction is 0 */
             object_apply_velocity_y(slot);
             d->hop++;
         }
     } else if (step == FRAME_LIST_ENDED) {
         o->frame = PACE_FRAME;
-        object_set_vx_high(o, stage9_diver_pace_high(o->facing_left));
+        o->vx = stage9_diver_pace_speed(o->facing_left);   /* the X fraction is 0: it is only ever written whole, from a table of whole high bytes */
         object_apply_velocity_x(slot);
         if (argued && ++d->paces >= PACE_TURN_AFTER) {
-            object_set_vx_high(o, stage9_diver_turn_high(o->facing_left));
+            o->vx = stage9_diver_turn_speed(o->facing_left);
             object_apply_velocity_x(slot);
-            object_set_y_low(o, PACE_TURN_Y);
+            object_set_px_y_in_screen(o, PACE_TURN_Y);
             d->paces = 0;
             d->hop = 0;
             o->facing_left ^= 0x01u;
@@ -153,12 +153,12 @@ static void pacing_diver(unsigned slot)
     if (!level_x_before_150(slot)) {
         if (object_distance_x(slot).distance >= DIVE_NEAR)
             return;
-        (void)next_random_carry(g.random, &carry);
+        (void)next_random_carry(&g.random, &carry);
         if (carry)
             return;
     }
-    object_set_vx_high(o, stage9_diver_dive_high((uint8_t)(o->frame - PACE_FRAME)));
-    object_set_vy_high(o, DIVE_DOWN_HIGH);
+    o->vx = stage9_diver_dive_speed((uint8_t)(o->frame - PACE_FRAME));
+    o->vy = (int16_t)(DIVE_DOWN_HIGH << 8);      /* pacing never lets the Y speed gain a fraction (state 1, substate 0: no gravity) */
     if (o->facing_left != 0)
         object_negate_velocity_x(slot);
     object_apply_velocity(slot);
@@ -203,7 +203,7 @@ static void animate_then_drift(unsigned slot)
 
     if (face_and_animate(slot, LIST_DRIFT) != FRAME_CHANGED)
         return;
-    object_set_vx_high(o, stage9_diver_drift_high(diver_of(slot)->side));
+    o->vx = stage9_diver_drift_speed(diver_of(slot)->side);   /* the X fraction is 0, as above */
     object_apply_velocity_x(slot);
 }
 
@@ -303,7 +303,7 @@ static void diver_leap(unsigned slot)
     case 0:
         if (face_and_animate(slot, LIST_LEAP) != FRAME_LIST_ENDED)
             return;
-        o->vx = (int16_t)(uint16_t)(stage9_diver_leap_high((object_x_low(o) >> 7) ^ 0x01u) << 8);
+        o->vx = stage9_diver_leap_speed((object_px_x_in_screen(o) >> 7) ^ 0x01u);
         o->vy = (int16_t)(uint16_t)(LEAP_VY_HIGH << 8);
         restart_animation(o);
         o->substate++;
@@ -335,8 +335,8 @@ static void diver_burst(unsigned slot)
     Object *o = &g.objects[slot];
 
     if (o->frame >= BURST_FRAME) {
-        object_set_vx_high(o, stage9_diver_dive_high((uint8_t)(o->frame - BURST_FRAME)));
-        object_set_vy_high(o, DIVE_DOWN_HIGH);
+        o->vx = stage9_diver_dive_speed((uint8_t)(o->frame - BURST_FRAME));    /* the X fraction is 0, as above */
+        object_set_vy_whole(o, DIVE_DOWN_HIGH);      /* kept, live: a hit in the air (gravity ran) leaves a Y fraction */
         if (o->facing_left != 0)
             object_negate_velocity_x(slot);
         object_apply_velocity(slot);
@@ -433,14 +433,14 @@ void stage9_kind_44(unsigned slot)
         o->sprite_set = AMBUSH_SPRITE_SET;
         o->hitbox_half_w = AMBUSH_BOX_HALF_W;
         o->hitbox_half_h = AMBUSH_BOX_HALF_H;
-        (void)object_step_frames(slot, stage9_ambusher_list());
+        (void)object_play_list(slot, stage9_ambusher_list());
         break;
     case AMBUSH_WATCH:
         if (g.game_sub_mode == SUB_MODE_HELD)
             break;
         o->hitbox_on = AMBUSH_HIT_TESTED;
         o->loop_flags = 0;
-        if (object_step_frames(slot, stage9_ambusher_list()) != FRAME_LIST_ENDED)
+        if (object_play_list(slot, stage9_ambusher_list()) != FRAME_LIST_ENDED)
             break;
         if (object_distance_x(slot).distance >= AMBUSH_NEAR)
             break;

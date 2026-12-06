@@ -94,7 +94,7 @@ static bool spike_below(void)
         /* One pixel in toward him, whichever side the column lies. */
         if (across != 0)
             across = (across & 0x80) ? (uint8_t)(across + 1) : (uint8_t)(across - 1);
-        point = player_read_above((uint8_t)(across + object_x_low(o)), player_table8(PT_FOOT_Y_BY_STATE, o->state));
+        point = player_read_above((uint8_t)(across + object_px_x_in_screen(o)), player_table8(PT_FOOT_Y_BY_STATE, o->state));
         if (point.answer & TILE_SPIKE)
             return true;
     }

@@ -12,6 +12,7 @@
 #endif
 
 #include "data/video_tables.h"
+#include "system/dev_state.h"
 #include "system/state.h"
 #include "video/raster.h"
 #include "video/video.h"
@@ -51,6 +52,21 @@ static npce_map map;
 static unsigned columns_now;            /* the background map's size now (ex_scrsiz) */
 static unsigned rows_now;
 static uint8_t map_remake;              /* the size changed: the engine's map is made again at the next picture */
+STATE_KEEP(tile_store);
+STATE_KEEP(map_store);
+STATE_KEEP(palette);
+STATE_KEEP(sprite_list);
+STATE_KEEP(sprite_count);
+STATE_KEEP(sprite_shown_list);
+STATE_KEEP(sprite_shown_count);
+STATE_KEEP(background_wanted);
+STATE_KEEP(sprites_wanted);
+STATE_KEEP(background_shown);
+STATE_KEEP(sprites_shown);
+STATE_KEEP(mode);
+STATE_KEEP(rows);
+STATE_KEEP(columns_now);
+STATE_KEEP(rows_now);
 
 void video_init(void)
 {
@@ -79,6 +95,20 @@ void video_reset(void)
     mode = 0;
     rows = DEFAULT_ROWS;
     map_size_set(MAP_SIZE_START, MAP_SIZE_START);
+}
+
+/* A save state was loaded (development aid, system/dev_state.c): every tile, the map (made again at its size) and the colours
+   are sent at the next picture, and the sprites name this run's cells. */
+void video_state_loaded(void)
+{
+    memset(tile_dirty, 1, sizeof tile_dirty);
+    map_remake = 1;
+    map_dirty = 1;
+    palette_dirty = 1;
+    for (unsigned i = 0; i < SPRITE_LIST_MAX; i++) {
+        sprite_list[i].tiles = cells16;
+        sprite_shown_list[i].tiles = cells16;
+    }
 }
 
 /* ---- the map ---- */
@@ -198,7 +228,9 @@ static void tile_words_changed(unsigned first_word, unsigned count)
 
 /* A write that runs past the end of the store wraps, as the controller's address does. */
 /*
- * @routine 0046:35D SelectVramWriteAddress, with the writes to the video controller's data port that follow it: the words
+ * @routine 0046:361 SelectVramWriteAddress, with the writes to the video controller's data port that follow it: the words
+ * @routine 024F:37D SetVramAddresses
+ * @routine 05BF:68F SetVramAddressesLong
  * written one after another from word `word` of tile `tile`.
  */
 void tile_words_put(unsigned tile, unsigned word, const uint16_t *words, unsigned count)
@@ -226,6 +258,10 @@ void tile_words_fill(unsigned tile, unsigned word, uint16_t value, unsigned coun
         tile_words_changed(first, count);
 }
 
+/*
+ * @routine 0046:35D SelectVramReadAddress, with the read of the video controller's data port that follows it: the word
+ * `word` of tile `tile`.
+ */
 uint16_t tile_word(unsigned tile, unsigned word)
 {
     return tile_store[(tile * TILE_WORDS + word) % STORE_WORDS];
@@ -335,7 +371,8 @@ void display_reset(void)
 
 /* What WaitVblankDisplayOff did once the blank came: the picture's layer and sprites off and no raster effect now,
    without changing what the game wants (background_wanted, sprites_wanted): the next frame's video turns them back on unless the display
-   delay holds them off. */
+   delay holds them off.
+   @routine 0043:3D8 WaitVblankDisplayOff */
 void display_off(void)
 {
     g.raster_effect_now = 0;
@@ -360,6 +397,7 @@ void screen_rows_set(unsigned lines)
 }
 
 /*
+ * @routine 0043:3EE WriteVdcControl (the wanted layer and sprite enables reaching the screen)
  * @routine 0043:177 FrameInterrupt (its video half, FrameInterrupt's full_frame in src/rondo/system/interrupt.c:148)
  * WHAT IT DOES: At the start of a frame: the screen's timing for its mode, this frame's raster effect and the bands it
  * uses, the layer and sprites shown with the display delay counted down (they are off until it runs out), and the

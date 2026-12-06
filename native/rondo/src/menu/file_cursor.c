@@ -10,6 +10,7 @@
 #include "math/math.h"
 #include "menu/file_menu.h"
 #include "menu/menu_internal.h"
+#include "system/dev_state.h"
 #include "system/pad.h"
 #include "system/state.h"
 
@@ -29,8 +30,11 @@
 #define SHIFT_END_OBJECT 0x40
 
 static uint8_t repeat_count[REPEAT_BUTTONS];
+STATE_KEEP(repeat_count);
 static uint8_t repeat_bits;
+STATE_KEEP(repeat_bits);
 static bool slot_not_full;
+STATE_KEEP(slot_not_full);
 
 /*
  * @routine 00C3:2E7 PadRepeatReset
@@ -129,8 +133,9 @@ void menu_cursor_place_objects(uint8_t value)
         object_clear(object);
         g.objects[object].sprite_set = 4;
         VALUE_OF(object) = value;
-        object_set_x_low(&g.objects[object], file_menu_cursor_place(value, object & 1, 0));     /* a cleared object */
-        object_set_y_low(&g.objects[object], file_menu_cursor_place(value, object & 1, 1));
+        /* object_clear above: screens and fractions 0 */
+        g.objects[object].x = (uint32_t)file_menu_cursor_place(value, object & 1, 0) << 8;
+        g.objects[object].y = (uint32_t)file_menu_cursor_place(value, object & 1, 1) << 8;
     }
 }
 
@@ -157,12 +162,9 @@ void menu_halve_velocity(unsigned object)
    difference's bits 1 to 7 and the sign below the fraction's top bit, which is its bit 0. */
 static int16_t speed_toward(uint8_t aim, uint8_t place)
 {
-    uint8_t diff = (uint8_t)(aim - place);
-    bool no_borrow = aim >= place;
-    uint8_t high = (uint8_t)(((no_borrow ? 0x80 : 0) | (diff >> 1)) ^ 0x80);
-    uint8_t low = (uint8_t)((diff & 1) ? 0x80 : 0);
-
-    return (int16_t)(high << 8 | low);
+    /* for aim >= place the byte difference shifted left 7, for aim < place the same with bit 15 set: as a signed 16-bit value
+       (aim - place) * 128 in both cases */
+    return (int16_t)(((int)aim - (int)place) * 0x80);
 }
 
 /* A cursor object one frame towards (aim_x, aim_y), a quarter of the way: its speed set, halved again and applied. */
@@ -170,8 +172,8 @@ static void move_toward(unsigned object, uint8_t aim_x, uint8_t aim_y)
 {
     Object *o = &g.objects[object];
 
-    o->vx = speed_toward(aim_x, object_x_low(o));
-    o->vy = speed_toward(aim_y, object_y_low(o));
+    o->vx = speed_toward(aim_x, object_px_x_in_screen(o));
+    o->vy = speed_toward(aim_y, object_px_y_in_screen(o));
     menu_halve_velocity(object);
     object_apply_velocity(object);
 }
@@ -179,7 +181,7 @@ static void move_toward(unsigned object, uint8_t aim_x, uint8_t aim_y)
 /* The moving flag cleared once the object is on its target. */
 static void stop_on_target(unsigned object)
 {
-    if (object_x_low(&g.objects[object]) == TARGET_X(object) && object_y_low(&g.objects[object]) == TARGET_Y(object))
+    if (object_px_x_in_screen(&g.objects[object]) == TARGET_X(object) && object_px_y_in_screen(&g.objects[object]) == TARGET_Y(object))
         MOVING(object) = 0;
 }
 
@@ -198,7 +200,7 @@ static void glide_cursor(unsigned object)
         unsigned index;
 
         move_toward(object, TARGET_X(object), TARGET_Y(object));
-        index = (object_y_low(o) >= BELOW_PLACE ? 2u : 0u) | (object >= 3 ? 1u : 0u);
+        index = (object_px_y_in_screen(o) >= BELOW_PLACE ? 2u : 0u) | (object >= 3 ? 1u : 0u);
         o->frame = file_menu_cursor_frame(index);
         stop_on_target(object);
     }
@@ -221,8 +223,8 @@ void menu_cursor_glide_name(void)
 static void jitter_cursor(unsigned object)
 {
     if (MOVING(object) != 0) {
-        uint8_t aim_x = (uint8_t)((next_random(g.random) & SHAKE_MASK) - SHAKE_CENTRE + TARGET_X(object));
-        uint8_t aim_y = (uint8_t)((next_random(g.random) & SHAKE_MASK) - SHAKE_CENTRE + TARGET_Y(object));
+        uint8_t aim_x = (uint8_t)((next_random(&g.random) & SHAKE_MASK) - SHAKE_CENTRE + TARGET_X(object));
+        uint8_t aim_y = (uint8_t)((next_random(&g.random) & SHAKE_MASK) - SHAKE_CENTRE + TARGET_Y(object));
 
         move_toward(object, aim_x, aim_y);
         stop_on_target(object);
@@ -267,7 +269,7 @@ void menu_cursor_move_by_pad(unsigned menu)
         }
         menu_cursor_set_value(value);
         index = (uint8_t)((uint8_t)((value << 1) | 1) << 1);
-        if (VALUE_OF(0) == ITEM_NEEDS_DATA && (slot_bytes(g.save_slot)[SLOT_FIRST_BYTE] & 1) == 0)
+        if (VALUE_OF(0) == ITEM_NEEDS_DATA && (slot_data(g.save_slot)->character_bits & 1) == 0)
             continue;
         if (VALUE_OF(0) == ITEM_NEEDS_ROOM && slot_not_full)
             continue;
@@ -279,17 +281,16 @@ void menu_cursor_move_by_pad(unsigned menu)
  * @routine 00C4:3F6 ShiftObjectsByScrollChange
  * WHAT IT DOES: Moves the menu's objects 16 to 63 sideways by what the menu's scroll has moved since the last time, so they
  * stay where they are on the screen.
- * HOW: The X scroll word kept last time (in the first X and Y speed bytes, which the menu has no other use for) less the
+ * HOW: The X scroll word kept last time (g.menu_scroll_kept, the menu's first X and Y speed bytes in the original) less the
  * scroll's X word now is kept in their place as the shift, and added to the X place of each of the objects.
  */
 void menu_objects_shift_by_scroll(void)
 {
-    uint16_t kept = (uint16_t)(g.speed_y[0] << 8 | g.speed_x[0]);
+    uint16_t kept = g.menu_scroll_kept;
     uint16_t now = scroll_px(g.scroll_x[0]);
     uint16_t shift = (uint16_t)(kept - now);
 
-    g.speed_x[0] = (uint8_t)shift;
-    g.speed_y[0] = (uint8_t)(shift >> 8);
+    g.menu_scroll_kept = shift;
     for (unsigned object = SHIFT_FIRST_OBJECT; object < SHIFT_END_OBJECT; object++) {
         object_set_px_x(&g.objects[object], (uint16_t)(object_px_x(&g.objects[object]) + shift));
     }

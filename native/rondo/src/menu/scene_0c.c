@@ -34,7 +34,7 @@ static WaitRun begin(void)
         return WAIT_ON;
     g.progress_character |= PROGRESS_BIT;
     g.player_health = PLAYER_HEALTH;
-    cutscene_start(cutscene_script(CUTSCENE_0C, g.character));
+    cutscene_start(CUTSCENE_0C, g.character);
     return WAIT_DONE;
 }
 
@@ -61,7 +61,7 @@ static void drift_three(unsigned object)
         Object *mover = &g.objects[DRIFTERS[i]];
 
         object_set_px_x(mover, (uint16_t)(object_px_x(mover) - DRIFT_SPEED_X));
-        object_add_y_low(mover, -1);
+        mover->y -= 0x100;      /* up one dot: the drifters are at Y $68 to $88 (script places) and rise 33 times, so the low byte never borrows */
     }
 }
 

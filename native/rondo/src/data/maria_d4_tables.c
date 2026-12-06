@@ -1,52 +1,71 @@
 /*
- * maria_d4_tables.c: the tables of Maria's crash and item objects, read from her player overlay by their places in it. This is
- * the one file that knows where each lies (maria_d4_tables.h).
- *
- * The overlay is the 16 KB run at $A000 to $DFFF (sectors 01DD to 01E4); the foundation hands it out through
- * maria_overlay_image. A table lies at the offset its run address gives from the base.
+ * maria_d4_tables.c: the readers of the tables of Maria's crash and item objects (maria_d4_tables.h), over the tables as the game
+ * holds them (maria_d4_data.h, written by tools/tablegen/gen_maria_d4.c). An index past a table's domain ends the run with a
+ * message.
  */
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "data/maria_d4_data.h"
 #include "data/maria_d4_tables.h"
-#include "data/maria_tables.h"
 
-enum { OVERLAY_BYTES = 8 * 2048 };
+typedef struct ByteTable {
+    const uint8_t *at;
+    unsigned count;
+} ByteTable;
+typedef struct WordTable {
+    const uint16_t *at;
+    unsigned count;
+} WordTable;
 
-/* Each byte table's run address, in the enum's order. */
-static const uint16_t byte_at[MD4_BYTE_TABLES] = {
-    [MD4_CRASH0_PIECE_FRAMES] = 0xD57C, [MD4_CRASH1_SOUNDS] = 0xD305, [MD4_ITEM3_ANGLES] = 0xCF8D,
-    [MD4_ITEM3_TURNS] = 0xCFC6, [MD4_KIND2_WALL_AHEAD] = 0xCA6D, [MD4_PIECE_FACINGS] = 0xD16A,
-    [MD4_PIECE_VY_LO] = 0xD170, [MD4_PIECE_VY_HI] = 0xD176, [MD4_PIECE_VX] = 0xD17C,
-    [MD4_ITEM8_TIMERS] = 0xD253, [MD4_ITEM8_ANGLES] = 0xD25B, [MD4_ITEM8_ANIMATIONS] = 0xD263
+#define B(table, field) [table] = { maria_d4_data.field, sizeof maria_d4_data.field / sizeof maria_d4_data.field[0] }
+#define W(table, field) \
+    [table - MD4_PIECE_SPEEDS_X] = { maria_d4_data.field, sizeof maria_d4_data.field / sizeof maria_d4_data.field[0] }
+
+static const ByteTable byte_tables[MD4_BYTE_TABLES] = {
+    B(MD4_CRASH0_PIECE_FRAMES, crash0_piece_frames),
+    B(MD4_CRASH1_SOUNDS, crash1_sounds),
+    B(MD4_ITEM3_ANGLES, item3_angles),
+    B(MD4_ITEM3_TURNS, item3_turns),
+    B(MD4_KIND2_WALL_AHEAD, kind2_wall_ahead),
+    B(MD4_PIECE_FACINGS, piece_facings),
+    B(MD4_PIECE_VX, piece_vx),
+    B(MD4_ITEM8_TIMERS, item8_timers),
+    B(MD4_ITEM8_ANGLES, item8_angles),
+    B(MD4_ITEM8_ANIMATIONS, item8_animations),
 };
 
-static const uint16_t word_at[MD4_WORD_TABLES - MD4_PIECE_SPEEDS_X] = {
-    [MD4_PIECE_SPEEDS_X - MD4_PIECE_SPEEDS_X] = 0xCD96, [MD4_CRASH1_SIDES - MD4_PIECE_SPEEDS_X] = 0xD3CD,
-    [MD4_CRASH0_PIECE_PLACES - MD4_PIECE_SPEEDS_X] = 0xD580
+static const WordTable word_tables[MD4_WORD_TABLES - MD4_PIECE_SPEEDS_X] = {
+    W(MD4_PIECE_SPEEDS_X, piece_speeds_x),
+    W(MD4_CRASH1_SIDES, crash1_sides),
+    W(MD4_CRASH0_PIECE_PLACES, crash0_piece_places),
 };
 
-/* The byte at a run address of the overlay. */
-static uint8_t at(unsigned address)
+static void no_element(unsigned table, unsigned index)
 {
-    unsigned base;
-    const uint8_t *image = maria_overlay_image(&base);
-
-    if (address < base || address - base >= OVERLAY_BYTES) {
-        fprintf(stderr, "maria: a read outside Maria's overlay\n");
-        exit(1);
-    }
-    return image[address - base];
+    fprintf(stderr, "rondo: Maria's crash and item table %u has no element %u\n", table, index);
+    exit(1);
 }
 
 uint8_t maria_d4_table8(MariaD4Table table, unsigned index)
 {
-    return at(byte_at[table] + index);
+    if (index >= byte_tables[table].count)
+        no_element(table, index);
+    return byte_tables[table].at[index];
 }
 
 uint16_t maria_d4_table16(MariaD4Table table, unsigned index)
 {
-    unsigned address = word_at[table - MD4_PIECE_SPEEDS_X] + 2 * index;
+    const WordTable *t = &word_tables[table - MD4_PIECE_SPEEDS_X];
 
-    return (uint16_t)(at(address) | at(address + 1) << 8);
+    if (index >= t->count)
+        no_element(table, index);
+    return t->at[index];
+}
+
+int16_t maria_d4_piece_vy(unsigned index)
+{
+    if (index >= sizeof maria_d4_data.piece_vy / sizeof maria_d4_data.piece_vy[0])
+        no_element(MD4_PIECE_FACINGS, index);
+    return maria_d4_data.piece_vy[index];
 }

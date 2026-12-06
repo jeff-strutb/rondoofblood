@@ -10,7 +10,7 @@ wrote (native/rondo/assets by default there). Nothing is written outside a tempo
    every read of every scene, every ADPCM sound and stream) must be the disc's bytes for that range, read here again.
 2. Readers: data/'s readers and math/'s routines, built with tools/data_test.c outside the engine, must give what the
    disc gives, read here a second way from the formats the readers' comments state (the original's own algorithms for
-   the maths, step by step): the stage tables, the 95 scenes' steps and their sectors, the ADPCM records, the CD track
+   the maths, step by step): the stage tables, the ADPCM records, the CD track
    table, the save slots, the sine and arctangent tables, and the maths.
 3. State: native/checks/state_fields.csv and src/system/state.h agree (the same names and addresses, no byte of the
    original's RAM claimed twice), and each address is a name in config/rondo/symbols.csv.
@@ -165,30 +165,6 @@ def expect_lines(r):
         a, b, c = ker(sc, n), ker(ad, n), ker(tr, n)
         for i in range(n):
             out.append(f"stage {secret} {i} {a[i]} {b[i]} {c[i]}")
-    for scene in range(95):
-        rec = ker(0x74D1 + 5 * scene, 5)
-        base = le24(rec) - TRACK_START
-        p = le16(rec[3:5])
-        steps = []
-        for _ in range(256):
-            op = ker(p, 1)[0]
-            if op == 0xC0:
-                p = le16(ker(p + 1, 2))
-                continue
-            if op == 0:
-                steps.append("K0")
-                p += 4
-            elif op < 0x80:
-                off, cnt = ker(p + 1, 2)
-                data = r.sectors(base + off, cnt)
-                steps.append(f"R:{op}:{cnt}:data/s{base + off:05X}_{cnt:02X}.bin:{len(data)}:{zlib.crc32(data):08X}")
-                p += 3
-            elif 0x80 <= op <= 0x83:
-                steps.append("K" + str({0x80: 2, 0x81: 3, 0x82: 4, 0x83: 5}[op]))
-                p += 1
-            else:
-                break
-        out.append(f"scene {scene} {len(steps)}" + "".join(" " + s for s in steps))
     for kind, table, size, count, wide in (("adpcm", 0x7135, 4, 54, False), ("stream", 0x720D, 5, 13, True)):
         for i in range(count):
             rec = ker(table + size * i, size)
@@ -396,10 +372,12 @@ def expect_math(sine, atan):
 def check_readers(r, assets):
     tmp = tempfile.mkdtemp(prefix="rondo-data-check-")
     exe = os.path.join(tmp, "data_test")
-    srcs = [os.path.join(HERE, "data_test.c")]
-    for sub in ("data", "math"):
-        d = os.path.join(GAME, "src", sub)
-        srcs += [os.path.join(d, f) for f in sorted(os.listdir(d)) if f.endswith(".c")]
+    # the readers data_test.c calls: the loader, the loaders' tables over their generated form (gen/disc_data.c, written by
+    # tools/tablegen with the assets), and the maths
+    srcs = [os.path.join(HERE, "data_test.c"), os.path.join(GAME, "src", "data", "data.c"),
+            os.path.join(GAME, "src", "data", "disc_tables.c"), os.path.join(GAME, "gen", "disc_data.c")]
+    d = os.path.join(GAME, "src", "math")
+    srcs += [os.path.join(d, f) for f in sorted(os.listdir(d)) if f.endswith(".c")]
     subprocess.run([os.environ.get("CC", "cc"), "-std=gnu11", "-Wall", "-Wextra", "-Werror", "-O1", "-I",
                     os.path.join(GAME, "src"), "-I", os.path.join(engine(), "include"), "-o", exe] + srcs, check=True)
     got = subprocess.run([exe], capture_output=True, text=True,
@@ -427,7 +405,7 @@ def check_readers(r, assets):
             kinds[k][1] += 1
             if kinds[k][1] <= 2:
                 print(f"  differs ({k}): {h[:150]} | want {w[:150]}")
-    readers = ("stage_scene_base stage_adpcm_base stage_cd_track scene_steps scene_read adpcm_sound_sectors "
+    readers = ("stage_scene_base stage_adpcm_base stage_cd_track adpcm_sound_sectors "
                "adpcm_sound_read adpcm_stream_sectors adpcm_stream_read adpcm_fixed_read cd_track save_slot_offset "
                "sine_word arctangent_nibbles").split()
     maths = ("multiply_by_sine_word scale_by_sine scale_by_cosine velocity_from_angle angle_of_first_quadrant "

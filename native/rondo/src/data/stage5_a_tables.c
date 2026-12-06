@@ -1,118 +1,164 @@
 /*
- * stage5_a_tables.c: the tables of zStage 5's first piece of objects (stage5_a_tables.h), at the addresses the original's code read
- * them at, in the objects' overlay.
+ * stage5_a_tables.c: the readers of zStage 5's first piece of objects' tables (stage5_a_tables.h), over the tables as the game
+ * holds them (stage5_data.h, written by tools/tablegen). Each reader indexes as the original's code did: an index in a byte where it
+ * took one, so a reader gives what the original read for every index the game can pass; an index outside what tools/tablegen
+ * gen_stage5.c gives the reason for stops the game with a message.
  */
-#include "data/data_internal.h"
-#include "data/object_tables.h"
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "data/stage5_a_tables.h"
+#include "data/stage5_data.h"
 
-#define TILE_RECORDS 0xB3A7u            /* 16 bytes each: the first is the breaks the piece takes */
-#define TILE_ENTRIES 0xB3B7u
-#define WALL_FRAMES 0xAF3Eu
-#define BANNER_TEXTS 0xAFC3u
-#define GLYPH_PLACES 0xB0AFu
-#define COLUMN_PLACES 0xB19Fu
-#define STONE_X 0xB208u
-#define STONE_Y 0xB20Eu
-#define STONE_SPEEDS 0xB214u
-#define WAVE_DESTINATIONS 0xB2BDu
-#define WAVE_SOURCES 0xB2D5u
-#define CARRY_TIMES 0xB470u
-#define SPARK_SPEEDS 0xCE70u
-#define EXPIRE_LISTS 0xBDF8u
-#define FACE_FRAMES 0xC787u
+#define TILE_RECORD_FIELDS 6u           /* the fields of a tile record the kind reads: 0 to 5 (its speeds are the tables below) */
 
-static uint8_t byte_at(unsigned address)
+/* An index the tables have no entry for: one no caller of the game passes (tools/tablegen gen_stage5.c). */
+static void outside(const char *what, unsigned index)
 {
-    return *overlay_bytes((uint16_t)address);
+    fprintf(stderr, "rondo: stage 5 has no %s %u\n", what, index);
+    exit(1);
 }
 
-static uint16_t word_at(unsigned address)
+static FrameList present(FrameList list, const char *what, unsigned index)
 {
-    return (uint16_t)(byte_at(address) | byte_at(address + 1u) << 8);
+    if (!list)
+        outside(what, index);
+    return list;
 }
 
 uint8_t stage5_tile_record(uint8_t y, unsigned field)
 {
-    return byte_at(TILE_RECORDS + y + field);
+    if (field >= TILE_RECORD_FIELDS)
+        outside("tile record field", field);
+    return stage5_data.a_tile_records[y + field];
+}
+
+int16_t stage5_tile_speed_x(uint8_t step)
+{
+    return stage5_data.a_tile_vxs[step];
+}
+
+int16_t stage5_tile_speed_y(uint8_t step)
+{
+    return stage5_data.a_tile_vys[step];
 }
 
 uint8_t stage5_tile_entry(uint8_t index)
 {
-    return byte_at(TILE_ENTRIES + index);
+    return stage5_data.a_tile_entries[index];
 }
 
 uint8_t stage5_wall_broken_frame(uint8_t arg)
 {
-    return byte_at(WALL_FRAMES + arg);
+    return stage5_data.a_wall_broken_frames[arg];
 }
 
-uint16_t stage5_banner_text(uint8_t row)
+/* The text the word at $AFC3 + row names, by its number: the row is twice the number in a byte. */
+uint8_t stage5_banner_text(uint8_t row)
 {
-    return word_at(BANNER_TEXTS + row);
+    unsigned text = row >> 1;
+
+    if (text >= STAGE5_BANNERS)
+        outside("banner text", text);
+    return (uint8_t)text;
 }
 
-uint16_t stage5_text_code(uint16_t place)
+/* The code at glyph `glyph` of a text (two bytes a code, the high byte first), false where the original's end test (a high byte of
+   0) ended the text. */
+bool stage5_text_code(uint8_t text, unsigned glyph, uint16_t *code)
 {
-    return (uint16_t)(byte_at(place) << 8 | byte_at(place + 1u));
+    const Stage5Text *t;
+
+    if (text >= STAGE5_BANNERS)
+        outside("banner text", text);
+    t = &stage5_data.a_banners[text];
+    if (glyph >= t->count)
+        return false;
+    *code = t->codes[glyph];
+    return true;
 }
 
-uint16_t stage5_text_next(uint16_t place)
-{
-    return (uint16_t)(place + 2u);
-}
-
+/* A word a glyph at twice the glyphs written, in a byte. */
 TileWord stage5_glyph_place(uint8_t row)
 {
-    return tile_word_of(word_at(GLYPH_PLACES + row));
+    unsigned glyph = row >> 1;
+
+    if (glyph >= STAGE5_GLYPH_PLACES)
+        outside("glyph place", glyph);
+    return stage5_data.a_glyph_places[glyph];
 }
 
+/* A word an entry, at twice the entry. */
 MapPlace stage5_column_place(uint8_t row)
 {
-    return map_place_of(word_at(COLUMN_PLACES + row), SCREEN_MAP_COLUMNS);
+    unsigned entry = row >> 1;
+
+    if (entry >= STAGE5_COLUMN_PLACES)
+        outside("column place", entry);
+    return stage5_data.a_column_places[entry];
 }
 
 uint8_t stage5_stone_x_offset(uint8_t stone)
 {
-    return byte_at(STONE_X + stone);
+    return stage5_data.a_stone_x_offsets[stone];
 }
 
 uint8_t stage5_stone_y_offset(uint8_t stone)
 {
-    return byte_at(STONE_Y + stone);
+    return stage5_data.a_stone_y_offsets[stone];
 }
 
-uint8_t stage5_stone_speed(uint8_t stone)
+int16_t stage5_stone_speed(uint8_t stone)
 {
-    return byte_at(STONE_SPEEDS + stone);
+    return stage5_data.a_stone_speeds[stone];
 }
 
+/* A word a run, at twice the run. */
 TileWord stage5_wave_destination(uint8_t index)
 {
-    return tile_word_of(word_at(WAVE_DESTINATIONS + index));
+    unsigned run = index >> 1;
+
+    if (run >= STAGE5_WAVE_RUNS)
+        outside("wave run", run);
+    return stage5_data.a_wave_destinations[run];
 }
 
+/* The list the word at $B2D5 + twice the phase's three low bits names; its word number `run`. */
 TileWord stage5_wave_source(uint8_t phase, uint8_t run)
 {
-    return tile_word_of(word_at(word_at(WAVE_SOURCES + 2u * (phase & 0x07u)) + 2u * run));
+    if (run >= STAGE5_WAVE_RUNS)
+        outside("wave run", run);
+    return stage5_data.a_wave_sources[phase & (STAGE5_WAVE_PHASES - 1u)][run];
 }
 
 uint8_t stage5_carry_time(uint8_t row)
 {
-    return byte_at(CARRY_TIMES + row);
+    if (row >= STAGE5_CARRY_TIMES)
+        outside("carry time", row);
+    return stage5_data.a_carry_times[row];
 }
 
-uint8_t stage5_spark_speed(uint8_t row)
+/* A byte a row, at twice the row. */
+int16_t stage5_spark_speed(uint8_t row)
 {
-    return byte_at(SPARK_SPEEDS + row);
+    unsigned spark = row >> 1;
+
+    if (spark >= STAGE5_SPARK_ROWS)
+        outside("spark row", spark);
+    return stage5_data.a_spark_speeds[spark];
 }
 
-const uint8_t *stage5_expire_list(uint8_t row)
+/* A word a pick, at twice the pick, in a byte. */
+FrameList stage5_expire_list(uint8_t row)
 {
-    return overlay_bytes((uint16_t)word_at(EXPIRE_LISTS + row));
+    unsigned pick = row >> 1;
+
+    return present(stage5_data.a_expire_lists[pick], "expire list", pick);
 }
 
 uint8_t stage5_face_frame(uint8_t index)
 {
-    return byte_at(FACE_FRAMES + index);
+    if (index >= STAGE5_FACE_FRAMES)
+        outside("face frame", index);
+    return stage5_data.a_face_frames[index];
 }

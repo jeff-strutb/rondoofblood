@@ -16,6 +16,7 @@
 #include "player/player_camera.h"
 #include "player/player_internal.h"
 #include "player/player_state.h"
+#include "player/player_place.h"
 
 enum {
     FRAME_AIR_ATTACK_END = 0x12,        /* the frame he shows when an attack in the air ends */
@@ -120,7 +121,7 @@ bool player_on_marked_under_feet(uint8_t *row)
     TerrainPoint under;
     uint8_t answer;
 
-    if (object_y_low(richter()) < MARK_FROM_ROW)
+    if (object_px_y_in_screen(richter()) < MARK_FROM_ROW)
         return false;
     under = player_read_under_feet();
     *row = under.down;
@@ -287,7 +288,7 @@ static bool air_landing(uint8_t *column)
 /* A mark (bit 2) read below him at his X plus dx, the row his Y plus dy. A row off the screen reads as nothing. */
 static bool mark_beside(uint8_t dx, uint8_t dy)
 {
-    return (player_read_below((uint8_t)(object_x_low(richter()) + dx), dy).answer & CLIMB_MARK) != 0;
+    return (player_read_below((uint8_t)(object_px_x_in_screen(richter()) + dx), dy).answer & CLIMB_MARK) != 0;
 }
 
 /* The state, frame and animation a landing on a marked floor takes, by the index (facing, or facing plus 2 for the other side). */
@@ -325,7 +326,7 @@ static void climb_land_right(void)
     }
     move = player_table8(PT_CLIMB_LAND_STEPS_RIGHT, g.column_x[0]);
     if (SUBSTATE(o) == STEP_ATTACK) {
-        object_set_x_low(o, (uint8_t)(object_x_low(o) + move));
+        player_place_x_add(o, (int)move);
         climb_land_attacking(o->facing_left);
         return;
     }
@@ -340,7 +341,7 @@ static void climb_land_left(void)
     uint8_t move = player_table8(PT_CLIMB_LAND_STEPS_LEFT, g.column_x[0]);
 
     if (SUBSTATE(o) == STEP_ATTACK) {
-        object_set_x_low(o, (uint8_t)(object_x_low(o) + move));
+        player_place_x_add(o, (int)move);
         climb_land_attacking((uint8_t)(o->facing_left + 2));
         return;
     }
@@ -400,7 +401,7 @@ void player_land_on_marked(void)
 {
     Object *o = richter();
 
-    object_set_y_low(o, (uint8_t)(object_y_low(o) - g.column_row[0]));
+    player_place_y_add(o, -(int)g.column_row[0]);
     land_on_mark();
 }
 
@@ -414,7 +415,7 @@ void player_land_on_marked_feet(uint8_t row)
 {
     Object *o = richter();
 
-    object_set_y_low(o, (uint8_t)(object_y_low(o) + MARKED_LIFT - row));
+    player_place_y_add(o, (int)(MARKED_LIFT - row));
     land_on_mark();
 }
 

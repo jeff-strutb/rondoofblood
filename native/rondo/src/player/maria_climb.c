@@ -64,7 +64,7 @@ void maria_note_presses_b(void)
  */
 uint8_t maria_read_at_offset(unsigned offset)
 {
-    uint8_t x = (uint8_t)(object_x_low(maria()) + maria_table8(MT_PROBE_OFFSETS, offset));
+    uint8_t x = (uint8_t)(object_px_x_in_screen(maria()) + maria_table8(MT_PROBE_OFFSETS, offset));
 
     return maria_read_on_screen(x, maria_table8(MT_PROBE_OFFSETS, offset + 1)).answer;
 }

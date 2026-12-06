@@ -1,13 +1,12 @@
 /*
  * hud_tables.h: the stage's HUD tables as typed readers (docs/rondo/native/PLAN.md section 3, "Disc loads").
  *
- * The first stage's overlay carries the tables the stage's frame reads (the wave's scripts, the frame the character
- * shows, the opening sequence's scripts and lists) and, in the stage's second bank, the rows of tile values the number
- * blends draw with. The stage's scenes put them in the game's loaded banks; each reader gives one by what it
- * holds, and the places they lie at in the overlay are written only in hud_tables.c. Written for the first stage's
- * overlay (the record's 024E copy); the other stage overlays carry the same code with other table addresses.
+ * The stages' overlays carry the tables the stage's frame reads (the wave's scripts, the frame the character shows, the opening
+ * sequence's scripts and lists) and, in the stage's second bank, the rows of tile values the number blends draw with. They are
+ * generated at build time for each stage the game runs (hud_data.h, tools/tablegen/gen_hud.c) and each reader gives one by what it
+ * holds, for the stage the game holds (g.stage).
  *
- * Read only while a stage is loaded. Each reader returns 0 for a place outside the stage's banks.
+ * Read only while a stage is running. A reader stops with a message for an index no caller of the game gives.
  */
 #ifndef RONDO_HUD_TABLES_H
 #define RONDO_HUD_TABLES_H

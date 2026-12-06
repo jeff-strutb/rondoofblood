@@ -1,38 +1,41 @@
 /*
- * lob_tables.c: the lob's and the faller's tables (lob_tables.h), at the addresses each overlay's copy of their code read them at,
- * in the objects' overlay.
+ * lob_tables.c: the lob's and the faller's tables (lob_tables.h), over the tables as the game holds them (lob_data.h, written by
+ * tools/tablegen), by the overlay the caller names. Each indexes as the original's code did: an index in a byte where it took one.
  */
-#include "data/data_internal.h"
+#include <stdio.h>
+#include <stdlib.h>
+
+#include "data/lob_data.h"
 #include "data/lob_tables.h"
 
-typedef struct LobPlaces {
-    uint16_t speeds;                    /* a word each, low byte first */
-    uint16_t list;
-    uint16_t fall_lists;                /* a list's address each, low byte first */
-} LobPlaces;
-
-static const LobPlaces places[OBJECT_OVERLAYS] = {
-    [OVERLAY_SECTOR_07D9] = { 0xBA21u, 0xB848u, 0xBA89u },
-    [OVERLAY_SECTOR_0BF9] = { 0xBEF0u, 0xBCFFu, 0xBF58u },
-    [OVERLAY_SECTOR_0D59] = { 0xCBEDu, 0xC9EFu, 0xCC55u },
-};
-
-static uint16_t word_of(const uint8_t *p)
+static const LobTables *tables(ObjectOverlay overlay)
 {
-    return (uint16_t)(p[0] | p[1] << 8);
+    if ((unsigned)overlay >= OBJECT_OVERLAYS || !lob_tables[overlay]) {
+        fprintf(stderr, "rondo: overlay %u has no lob tables\n", (unsigned)overlay);
+        exit(1);
+    }
+    return lob_tables[overlay];
 }
 
+/* A word at twice the distance step in a byte. */
 int16_t lob_speed(ObjectOverlay overlay, unsigned distance_step)
 {
-    return (int16_t)word_of(overlay_bytes(places[overlay].speeds) + (uint8_t)(distance_step << 1));
+    return tables(overlay)->speeds[distance_step & 0x7Fu];
 }
 
-const uint8_t *lob_list(ObjectOverlay overlay)
+FrameList lob_list(ObjectOverlay overlay)
 {
-    return overlay_bytes(places[overlay].list);
+    return tables(overlay)->list;
 }
 
-const uint8_t *lob_fall_list(ObjectOverlay overlay, unsigned pick)
+/* A list's address, a word at twice the pick in a byte: only the picks the game gives have a list (tools/tablegen/gen_lob.c). */
+FrameList lob_fall_list(ObjectOverlay overlay, unsigned pick)
 {
-    return overlay_bytes(word_of(overlay_bytes(places[overlay].fall_lists) + (uint8_t)(pick << 1)));
+    FrameList list = tables(overlay)->fall_lists[pick & 0x7Fu];
+
+    if (!list) {
+        fprintf(stderr, "rondo: overlay %u has no faller list %u\n", (unsigned)overlay, pick & 0x7Fu);
+        exit(1);
+    }
+    return list;
 }

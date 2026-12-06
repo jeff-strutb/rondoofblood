@@ -12,6 +12,7 @@
 #include "menu/file_menu.h"
 #include "menu/menu_internal.h"
 #include "system/channels.h"
+#include "system/dev_state.h"
 #include "system/reset.h"
 #include "system/state.h"
 
@@ -55,6 +56,7 @@
 #define PAGE_SLOT_PANEL 7
 
 static uint8_t entry_position;          /* the position the map was entered with */
+STATE_KEEP(entry_position);
 
 #define PROGRESS (g.menu_slot_progress[g.save_slot % MENU_SLOTS])
 
@@ -64,8 +66,8 @@ static uint8_t entry_position;          /* the position the map was entered with
  */
 static void draw_map_strings(void)
 {
-    menu_draw_glyph_text(file_menu_map_name(PROGRESS));
-    menu_draw_glyph_text(file_menu_map_text(g.menu_slot_character[g.save_slot % MENU_SLOTS], PROGRESS));
+    menu_draw_file_text(file_menu_map_name(PROGRESS));
+    menu_draw_file_text(file_menu_map_text(g.menu_slot_character[g.save_slot % MENU_SLOTS], PROGRESS));
 }
 
 /*
@@ -82,10 +84,12 @@ static void place_map_marks(void)
         object_clear(mark);
         g.objects[mark].sprite_set = PICTURE_SET_MAP;
         g.objects[shadow].sprite_set = PICTURE_SET_MAP;
-        object_set_x_low(&g.objects[mark], file_menu_map_x(k));     /* the mark is cleared; the shadow is not, its screens stay */
-        object_set_x_low(&g.objects[shadow], file_menu_map_x(k));
-        object_set_y_low(&g.objects[mark], file_menu_map_y(k));
-        object_set_y_low(&g.objects[shadow], file_menu_map_y(k));
+        /* the mark was just cleared; the shadow is still as game_reset left it (the only caller is file_map_start, right after
+           game_reset, and nothing else writes objects $10 to $1D between): screens and fractions 0, so the whole position is the place */
+        g.objects[mark].x = (uint32_t)file_menu_map_x(k) << 8;
+        g.objects[shadow].x = (uint32_t)file_menu_map_x(k) << 8;
+        g.objects[mark].y = (uint32_t)file_menu_map_y(k) << 8;
+        g.objects[shadow].y = (uint32_t)file_menu_map_y(k) << 8;
         if (menu_slot_cleared(k))
             g.objects[mark].frame = MARK_FRAME_OPEN;
     }
@@ -147,8 +151,9 @@ static void place_map_path(void)
     if (path == 0)
         return;
     g.objects[PATH_OBJECT].start_arg = (uint8_t)path;
-    object_set_x_low(&g.objects[PATH_OBJECT], file_menu_map_path_x(position));      /* a cleared object */
-    object_set_y_low(&g.objects[PATH_OBJECT], file_menu_map_path_y(position));
+    /* object_clear above: screens and fractions 0 */
+    g.objects[PATH_OBJECT].x = (uint32_t)file_menu_map_path_x(position) << 8;
+    g.objects[PATH_OBJECT].y = (uint32_t)file_menu_map_path_y(position) << 8;
     g.objects[PATH_OBJECT].sprite_set = PICTURE_SET_MAP;
 }
 
@@ -161,10 +166,11 @@ static void move_map_cursor(void)
     unsigned position = PROGRESS;
     uint32_t wave;
 
-    (void)object_step_frames(0, file_menu_map_cursor_list());
+    (void)object_play_list(0, file_menu_map_cursor_list());
     wave = scale_by_sine((uint8_t)(g.frame_tick << 2), CURSOR_WAVE_VALUE);
-    object_set_y_low(&g.objects[0], (uint8_t)(file_menu_map_y(position) + ((wave >> 8) & 0xFF)));
-    object_set_x_low(&g.objects[0], file_menu_map_x(position));
+    /* object 0 was cleared by file_map_start and only these two lines place it afterwards: screens and fractions 0 */
+    g.objects[0].y = (uint32_t)(uint8_t)(file_menu_map_y(position) + ((wave >> 8) & 0xFF)) << 8;
+    g.objects[0].x = (uint32_t)file_menu_map_x(position) << 8;
 }
 
 /*
@@ -190,7 +196,7 @@ static void animate_map_path(void)
     unsigned path = g.objects[PATH_OBJECT].start_arg;
 
     if (path != 0)
-        (void)object_step_frames(PATH_OBJECT, file_menu_map_path_list(path));
+        (void)object_play_list(PATH_OBJECT, file_menu_map_path_list(path));
 }
 
 /* To a neighbour, if it is open ($AF08): marks put out, the position moved, path, marks and strings drawn, a sound. */
@@ -233,6 +239,7 @@ static void move_on_map(void)
 
 /*
  * @routine 00DE:5AE FileMenuMapStart
+ * @routine 00DF:01A PlaceMapBackground
  * WHAT IT DOES: The map page's first step: the game state wiped, list $19 and script $0F, the position kept, the open
  * positions found, and the map's objects placed.
  * WAITS: yes, in the reset (the vertical blank).
@@ -336,7 +343,7 @@ WaitRun file_map_leave_objects(void)
 WaitRun file_map_leave_list(void)
 {
     menu_draw_slot_menu();
-    list_channel_start(0, 2, (slot_bytes(g.save_slot)[0] & 0x01) ? LIST_SLOT_DATA : LIST_SLOT_NEW);
+    list_channel_start(0, 2, (slot_data(g.save_slot)->character_bits & 0x01) ? LIST_SLOT_DATA : LIST_SLOT_NEW);
     menu_step_advance();
     return WAIT_DONE;
 }
@@ -356,11 +363,11 @@ WaitRun file_map_leave_draw(void)
     menu_draw_cursor_row_digit();
     menu_draw_slot_name(g.save_slot + 6u);
     menu_draw_slot_percent(g.save_slot + 6u);
-    menu_place_object_list((slot_bytes(slot)[0] & 0x01) ? OBJECTS_SLOT_DATA : OBJECTS_SLOT_NEW);
+    menu_place_object_list((slot_data(slot)->character_bits & 0x01) ? OBJECTS_SLOT_DATA : OBJECTS_SLOT_NEW);
     menu_slot_pictures(slot);
     for (unsigned object = SHIFT_FIRST_OBJECT; object < SHIFT_END_OBJECT; object++)
         object_set_px_x(&g.objects[object], (uint16_t)(object_px_x(&g.objects[object]) - 0x100));    /* the screen byte down one */
-    g.scroll_x[0] = scroll_with_high(g.scroll_x[0], (uint8_t)(scroll_high(g.scroll_x[0]) + 1));
+    g.scroll_x[0] = (g.scroll_x[0] + 0x10000u) & OBJ_POS_MASK;
     menu_set_page(PAGE_SLOT_PANEL);
     return WAIT_DONE;
 }

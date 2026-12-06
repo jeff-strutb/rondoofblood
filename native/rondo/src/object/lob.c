@@ -23,7 +23,7 @@ static void step_lob_arc(unsigned slot, ObjectOverlay overlay)
 {
     Object *o = &g.objects[slot];
 
-    (void)object_step_frames(slot, lob_list(overlay));
+    (void)object_play_list(slot, lob_list(overlay));
     o->vy = (int16_t)(o->vy + LOB_PULL);
     object_apply_velocity(slot);
 }
@@ -43,7 +43,7 @@ void object_lob(unsigned slot, ObjectOverlay overlay)
         return;
     }
     (void)object_load_record(slot);
-    object_set_vy_high(o, LOB_LIFT_HIGH);
+    o->vy = (int16_t)(LOB_LIFT_HIGH << 8);      /* every creator emptied the slot first (object_clear in place_object / object_find_free): vy low byte 0 */
     object_apply_velocity_y(slot);
     o->vx = lob_speed(overlay, object_distance_x(slot).distance >> 5);
     o->vy = LOB_RISE;
@@ -73,7 +73,7 @@ void object_faller(unsigned slot, ObjectOverlay overlay)
         o->state = 0;
         return;
     }
-    (void)object_step_frames(slot, lob_fall_list(overlay, f->list));
+    (void)object_play_list(slot, lob_fall_list(overlay, f->list));
     object_apply_gravity_unlimited(slot);
     object_apply_velocity(slot);
 }

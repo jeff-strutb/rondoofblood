@@ -37,9 +37,10 @@ uint8_t angle_between_offset(uint16_t from_x, uint16_t from_y, uint16_t to_x, ui
 /* TurnAngleToward: `now` turned one `step` toward `target` the short way round. A step can overshoot: nothing clamps it. */
 uint8_t turn_angle_toward(uint8_t now, uint8_t target, uint8_t step);
 
-/* NextRandom: steps the generator (state[0] the low byte) and returns the next byte (state[3] after the step). */
-uint8_t next_random(uint8_t state[4]);
+/* NextRandom: steps the generator (a 32-bit number, the original's four bytes low first) and returns the next byte (the top byte after the step).
+   Called as next_random(&g.random). */
+uint8_t next_random(uint32_t *state);
 /* NextRandom as above, and the carry it leaves (the carry out of its last add): `*carry` set when that add passed $FF. */
-uint8_t next_random_carry(uint8_t state[4], bool *carry);
+uint8_t next_random_carry(uint32_t *state, bool *carry);
 
 #endif

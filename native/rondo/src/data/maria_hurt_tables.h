@@ -1,7 +1,8 @@
 /*
  * maria_hurt_tables.h: the tables of Maria's hit (state 9) that are choices or speeds: which reaction a hit starts by the
  * state she was hit in, which handler a step of the hurt state runs, what kind of throw the state allows, and the X speeds of
- * the knock and of the throws. Where each lies in her overlay is written once, in maria_hurt_tables.c.
+ * the knock and of the throws. They are written at build time as typed arrays (data/maria_hurt_data.h, from
+ * tools/tablegen/gen_maria_hurt.c) and read in maria_hurt_tables.c.
  */
 #ifndef RONDO_MARIA_HURT_TABLES_H
 #define RONDO_MARIA_HURT_TABLES_H

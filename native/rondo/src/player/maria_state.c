@@ -207,7 +207,7 @@ static void state_frame(void)
         maria_dying_step();
         return;
     }
-    if (object_px_y(o) < 0x8000 && (object_y_screen(o) == 1 || object_y_low(o) == 0xFF)) {
+    if (object_px_y(o) < 0x8000 && (object_y_screen(o) == 1 || object_px_y_in_screen(o) == 0xFF)) {
         maria_die();
         return;
     }

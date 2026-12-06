@@ -41,7 +41,7 @@ static void follow_owner_y(unsigned slot, Object *o)
 {
     const Object *owner = &g.objects[thrown(o)->owner % OBJECT_SLOTS];
 
-    object_set_y_low(o, object_y_low(owner));
+    object_set_px_y_in_screen(o, object_px_y_in_screen(owner));
     if (owner->state == OWNER_BEATEN)
         object_clear(slot);
 }
@@ -94,7 +94,7 @@ void stage7_kind_3d(unsigned slot)
         follow_owner_y(slot, o);
         break;
     case 2:
-        (void)object_step_frames(slot, stage7_flight_list(thrown(o)->pick));
+        (void)object_play_list(slot, stage7_flight_list(thrown(o)->pick));
         object_apply_velocity(slot);
         if (thrown(o)->pick == FALLING_PICK)
             o->vy = (int16_t)(o->vy + FLIGHT_FALL);
@@ -143,7 +143,7 @@ void stage7_kind_3e(unsigned slot)
         trail = start_trail(slot, o);
         if (trail >= 0)
             thrown(&g.objects[trail])->pick = FALLING_PICK;
-        object_set_vx_high(o, stage7_boxed_step(o->facing_left));
+        o->vx = stage7_boxed_step(o->facing_left);   /* the column's throw wrote a whole speed with a zero fraction, or the slot started empty */
         object_apply_velocity_x(slot);
         break;
     case 1:
@@ -155,7 +155,7 @@ void stage7_kind_3e(unsigned slot)
         }
         break;
     case 2:
-        (void)object_step_frames(slot, stage7_boxed_list());
+        (void)object_play_list(slot, stage7_boxed_list());
         boxed_hitbox(o);
         if (--thrown(o)->time == 0) {
             object_clear(slot);
@@ -184,7 +184,7 @@ void stage7_kind_3f(unsigned slot)
         thrown(o)->time = TRAIL_LIFE;
         return;
     }
-    (void)object_step_frames(slot, stage7_trail_list(thrown(o)->pick));
+    (void)object_play_list(slot, stage7_trail_list(thrown(o)->pick));
     if (--thrown(o)->time == 0) {
         object_clear(slot);
         return;

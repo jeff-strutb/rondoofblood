@@ -121,6 +121,7 @@ static void gauge_step(void)
 
 /*
  * @routine 024E:564 BossFlashMaskCell
+ * @routine 12CE:564 BossFlashMaskCell12CE
  * WHAT IT DOES: Masks one cell, $40 words, with random bits and a pattern by the flash's step: each word is
  * ANDed with a byte made of the next random number, two of the generator's bytes and the pattern, in both its halves.
  */
@@ -129,8 +130,8 @@ static void boss_flash_mask_cell(TileWord cell)
     unsigned step = FLASH_STEP(&g.objects[GAUGE_OBJECT]) & 7;
 
     for (unsigned i = 0; i < FLASH_WORDS; i++) {
-        uint8_t random = next_random(g.random);
-        uint8_t mask = (uint8_t)(random | g.random[2] | g.random[1] | hud_boss_flash_mask(step));
+        uint8_t random = next_random(&g.random);
+        uint8_t mask = (uint8_t)(random | (uint8_t)(g.random >> 16) | (uint8_t)(g.random >> 8) | hud_boss_flash_mask(step));
         uint16_t word = (uint16_t)(tile_word(cell.tile, cell.word + i) & (mask | mask << 8));
 
         tile_words_put(cell.tile, cell.word + i, &word, 1);
@@ -160,6 +161,7 @@ static void boss_gauge_flash(void)
 
 /*
  * @routine 024E:483 GaugeTimerCheckB
+ * @routine 12CE:483 GaugeCheckAndStep12CE
  * WHAT IT DOES: While the gauge object's life timer is zero, the gauge steps; else the flash.
  */
 static void gauge_timer_check(void)
@@ -197,8 +199,8 @@ WaitRun stage_gauge_frame(void)
         if (gauge->frame == 0)
             return WAIT_DONE;
     }
-    if (object_x_low(gauge) != OBJECT_X_STOP)
-        object_set_x_low(gauge, (uint8_t)(object_x_low(gauge) - 1u));
+    if (object_px_x_in_screen(gauge) != OBJECT_X_STOP)
+        object_set_px_x_in_screen(gauge, (uint8_t)(object_px_x_in_screen(gauge) - 1u));
     gauge_timer_check();
     return WAIT_DONE;
 }

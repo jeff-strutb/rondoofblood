@@ -74,13 +74,15 @@ uint8_t object_side_of_player(unsigned slot)
 static uint8_t pixel_low(uint32_t position) { return (uint8_t)(position >> 8); }
 static uint8_t fraction(uint32_t position) { return (uint8_t)position; }
 
-/* One add of the sum: the byte, with the carry running on. */
-static uint8_t add_carry(uint8_t value, uint8_t other, unsigned *carry)
+/* One term of the sum. The original's chain of adds each took the carry of the one before; the accumulator and the carry together are the
+   sum of everything so far with the carry brought back round, so one number holds both: adding a term and, past 255, taking 255 off.
+   Proved equal to the byte-and-carry chain: for every accumulator, carry and term the new accumulator plus the new carry is this number,
+   and for every accumulator, carry, term and hurt timer the last two adds give the same byte (scratch exhaustive checks, 2^25 cases), plus
+   300 million random whole chains of 14 terms. */
+static uint32_t add_term(uint32_t sum, uint8_t term)
 {
-    unsigned sum = (unsigned)value + other + *carry;
-
-    *carry = sum >> 8;
-    return (uint8_t)sum;
+    sum += term;
+    return sum > 0xFFu ? sum - 0xFFu : sum;
 }
 
 /*
@@ -94,24 +96,22 @@ static uint8_t add_carry(uint8_t value, uint8_t other, unsigned *carry)
 uint8_t object_player_distance_sum(unsigned slot, bool carry_in)
 {
     ObjectDistance d = object_distance_x(slot);
-    unsigned carry = d.far ? (carry_in ? 1u : 0u) : (d.further ? 1u : 0u);
-    uint8_t sum = d.distance;
+    uint32_t sum = d.distance + (d.far ? (carry_in ? 1u : 0u) : (d.further ? 1u : 0u));
     const Object *s = g.objects;
 
-    sum = add_carry(sum, s[0x10].anim_step, &carry);
-    sum = add_carry(sum, s[0x20].anim_timer, &carry);
-    sum = add_carry(sum, pixel_low(s[0x11].y), &carry);
-    sum = add_carry(sum, (uint8_t)~fraction(s[0x12].x), &carry);
-    sum = add_carry(sum, (uint8_t)~pixel_low(s[0x13].y), &carry);
-    sum = add_carry(sum, pixel_low(s[0x14].x), &carry);
-    sum = add_carry(sum, s[0x15].kind, &carry);
-    sum = add_carry(sum, (uint8_t)~s[0x16].kind, &carry);
-    sum = add_carry(sum, (uint8_t)~fraction(s[0x17].x), &carry);
-    sum = add_carry(sum, pixel_low(s[0x30].y), &carry);
-    sum = add_carry(sum, s[0x31].kind, &carry);
-    sum = add_carry(sum, (uint8_t)~pixel_low(s[0x32].x), &carry);
-    sum = add_carry(sum, (uint8_t)~pixel_low(s[0x33].y), &carry);
-    sum = add_carry(sum, ANIMATION(&s[0]), &carry);
-    carry = 1;
-    return add_carry(sum, (uint8_t)~s[0].hurt_timer, &carry);
+    sum = add_term(sum, s[0x10].anim_step);
+    sum = add_term(sum, s[0x20].anim_timer);
+    sum = add_term(sum, pixel_low(s[0x11].y));
+    sum = add_term(sum, (uint8_t)~fraction(s[0x12].x));
+    sum = add_term(sum, (uint8_t)~pixel_low(s[0x13].y));
+    sum = add_term(sum, pixel_low(s[0x14].x));
+    sum = add_term(sum, s[0x15].kind);
+    sum = add_term(sum, (uint8_t)~s[0x16].kind);
+    sum = add_term(sum, (uint8_t)~fraction(s[0x17].x));
+    sum = add_term(sum, pixel_low(s[0x30].y));
+    sum = add_term(sum, s[0x31].kind);
+    sum = add_term(sum, (uint8_t)~pixel_low(s[0x32].x));
+    sum = add_term(sum, (uint8_t)~pixel_low(s[0x33].y));
+    /* the 14th term and the last add (the carry set to 1, the hurt timer's complement): one byte, the carry out of them unused */
+    return (uint8_t)(sum + ANIMATION(&s[0]) + (uint8_t)~s[0].hurt_timer + 1u);
 }

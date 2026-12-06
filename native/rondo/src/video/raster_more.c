@@ -31,11 +31,6 @@
 #define SPRITE_PALETTE_COUNT 15u
 #define FLAT_COLOUR 0x007u
 
-static uint8_t tb(RasterTable table, unsigned index)
-{
-    return raster_table_byte(table, index);
-}
-
 static uint32_t loc(unsigned compare)
 {
     return split_line_of_compare(compare);
@@ -63,9 +58,9 @@ static void work_y(uint16_t pixel)
     g.band_y[WORK] = scroll_with_px(g.band_y[WORK], pixel);
 }
 
-static void work_y_low(uint8_t low)
+static void work_y_in_screen(uint8_t low)
 {
-    g.band_y[WORK] = scroll_with_low(g.band_y[WORK], low);
+    g.band_y[WORK] = scroll_with_px_in_screen(g.band_y[WORK], low);
 }
 
 /* The working band's Y is band `band`'s with `add` added (the carry from the low byte into the high). */
@@ -74,49 +69,44 @@ static void work_y_plus(unsigned band, uint8_t add)
     work_y((uint16_t)(scroll_px(g.band_y[band]) + add));
 }
 
-/* The same with a word added: the table's bytes 2 * step (low) and 2 * step + 1 (high). */
-static void work_y_plus_word(unsigned band, RasterTable table, unsigned step)
+/* The same with a word added: the table's word Y add for the step. */
+static void work_y_plus_word(unsigned band, RasterStepTable table, unsigned step)
 {
-    work_y((uint16_t)(scroll_px(g.band_y[band]) + (tb(table, 2u * step) | tb(table, 2u * step + 1u) << 8)));
+    work_y((uint16_t)(scroll_px(g.band_y[band]) + raster_step_y_add_word(table, step)));
 }
 
-/* The working band's X is band 1's moved by a word of a wave table. */
-static void work_x_band1_plus_wave(RasterTable table, unsigned phase)
+/* The working band's X is band 1's moved by a wave's word. */
+static void work_x_band1_plus_wave(uint16_t wave)
 {
-    work_x_px((uint16_t)(scroll_px(g.band_x[1]) + (tb(table, phase) | tb(table, phase + 1u) << 8)));
+    work_x_px((uint16_t)(scroll_px(g.band_x[1]) + wave));
 }
 
-/* A band's Y high byte moved by `delta` alone (the line a band is written at is one further for its band). */
+/* A band's Y moved by `delta` lines of 256 (the line a band is written at is one further for its band). The original added to the pixel's
+   high byte alone, which wraps at 256 with no carry out of it; the pixel is 16 bits, so the whole pixel plus delta * 256 is the same. */
 static void band_y_high_add(unsigned band, int delta)
 {
-    g.band_y[band] = scroll_with_high(g.band_y[band], (uint8_t)(scroll_high(g.band_y[band]) + delta));
+    g.band_y[band] = scroll_with_px(g.band_y[band], (uint16_t)(scroll_px(g.band_y[band]) + (unsigned)(delta * 0x100)));
 }
 
-/* The working band's Y: `low` as the low byte and `high` as the high byte. */
-static void work_y_px_of(uint8_t low, uint8_t high)
-{
-    work_y((uint16_t)(high << 8 | low));
-}
-
-/* Where a wave starts: the counter over 2^shift plus the step, to three bits, doubled (a word's index). */
+/* Where a wave starts: the counter over 2^shift plus the step, to three bits (the word the original indexed at twice it). */
 static unsigned wave_phase(uint8_t counter, unsigned shift, unsigned step)
 {
-    return (((unsigned)(counter >> shift) + step) & 7u) << 1;
+    return ((unsigned)(counter >> shift) + step) & 7u;
 }
 
 /* A table step of the many-band effects: the working band takes the band the table names for `step`, its Y moved on by the Y adds, and is
    written at `*line`; the next line comes from the lines table. `words` selects Y adds of a word each. */
-static void table_step(uint32_t *line, unsigned step, RasterTable bands, RasterTable y_adds, RasterTable lines, int words)
+static void table_step(uint32_t *line, unsigned step, RasterStepTable table, int words)
 {
-    unsigned band = tb(bands, step);
+    unsigned band = raster_step_band(table, step);
 
     work_x(band);
     if (words)
-        work_y_plus_word(band, y_adds, step);
+        work_y_plus_word(band, table, step);
     else
-        work_y_plus(band, tb(y_adds, step));
+        work_y_plus(band, raster_step_y_add(table, step));
     write_band(*line, WORK);
-    *line = tb(lines, step);
+    *line = raster_step_line(table, step);
 }
 
 /* The sprite palette 0's colours 1 to 15 flattened from `line`, and put back at the frame's end. */
@@ -139,18 +129,18 @@ static void flatten_colours(uint32_t line)
  */
 static void effect_3(uint32_t first)
 {
-    uint8_t half = (uint8_t)(scroll_low(g.band_y[3]) >> 1);
+    uint8_t half = (uint8_t)(scroll_px_in_screen(g.band_y[3]) >> 1);
     uint32_t line;
 
     write_band(first, 1);
-    work_y_low(half);
+    work_y_in_screen(half);
     line = loc((uint8_t)(0xAF - half));
     work_x(2);
     work_y_plus(2, 0x6F);
     write_band(line, WORK);
-    line = loc((uint8_t)(0xFF - scroll_low(g.band_y[3])));
+    line = loc((uint8_t)(0xFF - scroll_px_in_screen(g.band_y[3])));
     work_x(0);
-    work_y_low(0xBF);
+    work_y_in_screen(0xBF);
     write_band(line, WORK);
 }
 
@@ -196,12 +186,12 @@ static void effect_6_7(uint32_t first, int words)
     write_band(first, 4);
     line = loc(0x67);
     for (unsigned step = 1; step <= 5; step++)
-        table_step(&line, step, RASTER_EFFECT6_BANDS, words ? RASTER_EFFECT7_Y_ADDS : RASTER_EFFECT6_Y_ADDS, RASTER_EFFECT6_LINES, words);
+        table_step(&line, step, words ? RASTER_STEPS_7 : RASTER_STEPS_6, words);
     work_x(1);
     if (words)
         work_y(0x11B);
     else
-        work_y_low(0xDB);
+        work_y_in_screen(0xDB);
     write_band(line, WORK);
 }
 
@@ -223,8 +213,8 @@ static void effect_8(uint32_t first)
     write_band(first, 5);
     band_y_high_add(5, -1);
     line = loc(0x5F);
-    table_step(&line, 1, RASTER_EFFECT8_BANDS, RASTER_EFFECT8_Y_ADDS, RASTER_EFFECT8_LINES, 1);
-    table_step(&line, 2, RASTER_EFFECT8_BANDS, RASTER_EFFECT8_Y_ADDS, RASTER_EFFECT8_LINES, 1);
+    table_step(&line, 1, RASTER_STEPS_8, 1);
+    table_step(&line, 2, RASTER_STEPS_8, 1);
     work_x(0);
     work_y(0x6F);
     write_band(line, WORK);
@@ -232,7 +222,7 @@ static void effect_8(uint32_t first)
     split_sprites_off_from(line);
     line = loc(0xE0);
     flatten_colours(line);
-    mask = tb(RASTER_FLICKER_MASKS, g.frame_count & 1u);
+    mask = raster_flicker_mask(g.frame_count & 1u);
     if (!(mask & 0x40u))
         split_sprites_off_from(line);
 }
@@ -290,11 +280,11 @@ static void effect_13(uint32_t first)
     band_y_high_add(4, -1);
     line = loc(0x5F);
     for (unsigned step = 1; step <= 4; step++)
-        table_step(&line, step, RASTER_EFFECT13_BANDS, RASTER_EFFECT13_Y_ADDS, RASTER_EFFECT13_LINES, 1);
+        table_step(&line, step, RASTER_STEPS_13, 1);
     work_x(0);
-    work_y_low(0xCF);
+    work_y_in_screen(0xCF);
     write_band(line, WORK);
-    if (scroll_low(g.scroll_x[7]) != 0)
+    if (scroll_px_in_screen(g.scroll_x[7]) != 0)
         split_sprites_off_from(line);
 }
 
@@ -307,7 +297,7 @@ static void effect_14(uint32_t first)
 {
     write_band(first, 4);
     work_x(0);
-    work_y((uint16_t)(scroll_high(g.band_y[0]) << 8 | 0x2F));
+    work_y((uint16_t)((scroll_px(g.band_y[0]) & 0xFF00u) | 0x2F));    /* band 0's Y high, the low byte $2F */
     write_band(loc(0x6F), WORK);
     flatten_colours(loc(0x111));
 }
@@ -325,10 +315,12 @@ static void effect_15(uint32_t first)
     write_band(first, 2);
     for (unsigned step = 1; step <= 0x14; step++) {
         unsigned doubled = (uint8_t)((step - 1u) << 1);
-        unsigned sum = (uint8_t)(doubled + scroll_low(g.band_y[1]));      /* the carry of this add is dropped, the next one's goes on */
+        unsigned py = scroll_px(g.band_y[1]);
+        /* band 1's Y with the step added to its low byte, the carry out of that byte dropped (the high byte stays), then $8F added whole */
+        unsigned stepped = (py & 0xFF00u) | ((py + doubled) & 0xFFu);
 
-        work_y((uint16_t)((scroll_high(g.band_y[1]) << 8 | sum) + 0x8F));
-        work_x_band1_plus_wave(RASTER_WATER_WAVE, wave_phase(g.frame_tick, 3, step));
+        work_y((uint16_t)(stepped + 0x8F));
+        work_x_band1_plus_wave(raster_water_wave(wave_phase(g.frame_tick, 3, step)));
         write_band(line, WORK);
         line = loc(base + (step << 1));
     }
@@ -348,9 +340,9 @@ static void effect_16(uint32_t first)
     write_band(first, 5);
     line = loc(0x57);
     for (unsigned step = 1; step <= 4; step++)
-        table_step(&line, step, RASTER_EFFECT16_BANDS, RASTER_EFFECT16_Y_ADDS, RASTER_EFFECT16_LINES, 0);
+        table_step(&line, step, RASTER_STEPS_16, 0);
     work_x(1);
-    work_y_low(0xBF);
+    work_y_in_screen(0xBF);
     write_band(line, WORK);
 }
 
@@ -365,9 +357,9 @@ static void effect_17(uint32_t first)
     write_band(first, 4);
     line = loc(0x67);
     for (unsigned step = 1; step <= 4; step++)
-        table_step(&line, step, RASTER_EFFECT17_BANDS, RASTER_EFFECT17_Y_ADDS, RASTER_EFFECT17_LINES, 0);
+        table_step(&line, step, RASTER_STEPS_17, 0);
     work_x(2);
-    work_y_low(0xD7);
+    work_y_in_screen(0xD7);
     write_band(line, WORK);
 }
 
@@ -383,11 +375,11 @@ static void effect_19(uint32_t first)
 
     write_band(first, 0);
     split_sprites_off_from(first);
-    line = loc((uint8_t)(scroll_low(g.band_y[5]) + 0x40u));
+    line = loc((uint8_t)(scroll_px_in_screen(g.band_y[5]) + 0x40u));
     write_band(line, 1);
     split_sprites_on_from(line);
-    line = scroll_low(g.band_y[6]);
-    if (scroll_high(g.band_y[6]) == 0)
+    line = scroll_px_in_screen(g.band_y[6]);
+    if (scroll_screen(g.band_y[6]) == 0)
         split_sprites_off_from(line);
     write_band(line, 2);
 }
@@ -408,7 +400,7 @@ static void effect_20(uint32_t first)
 
         if (step == 0) {
             write_band(line, 3);
-            edge = scroll_low(g.band_y[5]);
+            edge = scroll_px_in_screen(g.band_y[5]);
             step = 1;
             if (edge >= 0x60)
                 edge = 0x5F;
@@ -417,7 +409,7 @@ static void effect_20(uint32_t first)
             line = loc((uint8_t)(edge + 0x40u));
         } else if (step == 1) {
             write_band(line, 0);
-            edge = scroll_low(g.band_y[5]);
+            edge = scroll_px_in_screen(g.band_y[5]);
             if (edge >= 0x77) {
                 step = 4;
                 line = loc((uint8_t)(0xA7 + 0x40u));
@@ -429,7 +421,7 @@ static void effect_20(uint32_t first)
             write_band(line, 1);
             split_sprites_off_from(line);
             step = 3;
-            edge = scroll_low(g.band_y[6]);
+            edge = scroll_px_in_screen(g.band_y[6]);
             if (edge == 0xBF)
                 return;                         /* no compare is written: the effect ends here */
             if (edge >= 0xA7)
@@ -439,7 +431,7 @@ static void effect_20(uint32_t first)
             write_band(line, 6);
             split_sprites_on_from(line);
             step = 4;
-            edge = scroll_low(g.band_y[6]);
+            edge = scroll_px_in_screen(g.band_y[6]);
             line = loc((uint8_t)((edge >= 0xA8 ? edge : 0xA7) + 0x40u));
         } else {
             split_sprites_on_from(line);
@@ -460,7 +452,7 @@ static void effect_22(uint32_t first)
     work_x(2);
     write_band(first, WORK);
     work_x(0);
-    work_y((uint8_t)(scroll_low(g.band_y[0]) + 0x27u));
+    work_y((uint8_t)(scroll_px_in_screen(g.band_y[0]) + 0x27u));
     write_band(loc(0x67), WORK);
 }
 
@@ -493,8 +485,8 @@ static void effect_24(uint32_t first)
     for (unsigned step = 1; step <= 0x10; step++) {
         unsigned beat = ((((counter >> 3) + step) & MASK_BYTE) >> 3) & 1u;
 
-        work_y((uint8_t)((step - 1u) * 2u + scroll_low(g.band_y[1])));
-        work_x_band1_plus_wave(RASTER_DEEP_WAVE, wave_phase((uint8_t)counter, 3, step));
+        work_y((uint8_t)((step - 1u) * 2u + scroll_px_in_screen(g.band_y[1])));
+        work_x_band1_plus_wave(raster_deep_wave(wave_phase((uint8_t)counter, 3, step)));
         write_band(line, WORK);
         g.band_x[2] = scroll_with_px(g.band_x[2], (uint16_t)(scroll_px(g.band_x[2]) + beat + 2u));
         line = loc(scroll_px(g.band_x[2]));
@@ -519,18 +511,22 @@ static void marked_bands(uint32_t first, unsigned limit, unsigned shift)
     for (unsigned step = 1; step < limit; step++) {
         uint8_t mark = mark_of(step);
 
-        uint8_t y_low = (uint8_t)(((step - 1u) << shift) + 1u);
+        uint8_t y_in_screen = (uint8_t)(((step - 1u) << shift) + 1u);
 
         if (!(mark & 0x80u)) {
-            work_y_px_of(y_low, 0);
+            work_y(y_in_screen);                                  /* the pixel: high byte 0, low byte the step's */
             work_x_px(0x100);
         } else {
-            unsigned index = ((unsigned)(((counter >> 2) + step) & 7u)) << 1;
+            unsigned index = (unsigned)(((counter >> 2) + step) & 7u);         /* the word at twice it */
 
-            work_y_px_of(y_low, 0x01);
-            work_x_px((uint16_t)(tb(RASTER_DEEP_WAVE, index) | tb(RASTER_DEEP_WAVE, index + 1u) << 8));
+            work_y((uint16_t)(0x100u | y_in_screen));             /* high byte 1 */
+            work_x_px(raster_deep_wave(index));
         }
-        g.band_x[WORK] = scroll_with_low(g.band_x[WORK], (uint8_t)(scroll_low(g.band_x[WORK]) + (mark & 0x7Fu)));    /* the low byte alone: no carry */
+        {   /* the mark added to the pixel's low byte alone: the carry out of that byte is dropped, the high byte stays */
+            unsigned px = scroll_px(g.band_x[WORK]);
+
+            work_x_px((uint16_t)((px & 0xFF00u) | ((px + (mark & 0x7Fu)) & 0xFFu)));
+        }
         write_band(line, WORK);
         line = loc(((step << shift) + 0x41u) & 0x1FFu);
     }
@@ -570,14 +566,14 @@ static void effect_28(uint32_t first)
     for (unsigned step = 1; step < 0x0C; step++) {
         unsigned shake = (((unsigned)(g.frame_tick >> 3) + step) & MASK_BYTE) >> 1;
 
-        uint8_t y_low = (uint8_t)((step << 1) + 0x67u);
+        uint8_t y_in_screen = (uint8_t)((step << 1) + 0x67u);
 
         if (step == 1)
-            y_low = (uint8_t)(y_low - 2u);
-        work_y(y_low);
+            y_in_screen = (uint8_t)(y_in_screen - 2u);
+        work_y(y_in_screen);
         work_x(3);
         if ((shake & 0x0Fu) == 0)
-            work_x_px((uint16_t)(scroll_px(g.band_x[WORK]) + 1u + (g.random[3] & 1u)));
+            work_x_px((uint16_t)(scroll_px(g.band_x[WORK]) + 1u + ((g.random >> 24) & 1u)));
         write_band(line, WORK);
         line = loc(((step << 1) + 0xA9u) & 0x1FFu);
     }
@@ -597,7 +593,7 @@ static void effect_30(uint32_t first)
     write_band(first, 1);
     line = loc(0x8F);
     for (unsigned step = 1; step <= 3; step++)
-        table_step(&line, step, RASTER_EFFECT30_BANDS, RASTER_EFFECT30_Y_ADDS, RASTER_EFFECT30_LINES, 0);
+        table_step(&line, step, RASTER_STEPS_30, 0);
     work_x(0);
     work_y(0xAF);
     write_band(line, WORK);
@@ -614,7 +610,7 @@ static void effect_31(uint32_t first)
 
     split_sprites_off_from(first);
     split_sprites_on_from(line);
-    g.band_y[1] = scroll_with_low(g.band_y[1], 0x17);
+    g.band_y[1] = scroll_with_px_in_screen(g.band_y[1], 0x17);
     write_band(line, 1);
     work_x(0);
     work_y(0xA7);

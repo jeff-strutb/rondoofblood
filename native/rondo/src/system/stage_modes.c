@@ -6,7 +6,9 @@
 #include "audio/audio.h"
 #include "data/data.h"
 #include "data/system_tables.h"
+#include "system/channels.h"
 #include "system/dev_start.h"
+#include "system/dev_state.h"
 #include "system/mode.h"
 #include "system/overlay.h"
 #include "system/reset.h"
@@ -65,12 +67,16 @@ static void mark_stage(uint8_t *table)
 
 /*
  * @routine 0045:1DD ModeStageLoad
+ * @routine 0045:1F0 StageEnterNext
+ * @routine 0045:1F9 ModeStageLoadScreens
+ * @routine 0045:217 ModeStageLoadContinue
  * WHAT IT DOES: Mode 4: the menu overlay's frame, then what g.mode_events asks for: the screens' scenes, a continue, or the
  * first stage (the common scene, the stage entered, the score reset, the next mode).
  */
 WaitRun mode_stage_load(void)
 {
     static uint8_t at;
+    STATE_KEEP_LOCAL(at);
     WaitRun run;
 
     if (at == 0 && dev_start_take()) {
@@ -137,10 +143,12 @@ WaitRun mode_stage_load(void)
     return WAIT_DONE;
 }
 
-/* The mode of the bonus stage's end: marks it, and unless the save slot has seen it, loads the ending's scenes. */
+/* The mode of the bonus stage's end: marks it, and unless the save slot has seen it, loads the ending's scenes.
+   @routine 0045:229 ModeStageDone */
 static WaitRun stage_done(void)
 {
     static uint8_t at;
+    STATE_KEEP_LOCAL(at);
     WaitRun run;
 
     if (at == 0) {
@@ -152,12 +160,20 @@ static WaitRun stage_done(void)
         sound_stop_all();
         if (!(g.save_slot & 0x80)) {
             (void)save_progress();
-            if (g.save_file.bytes[save_slot_offset(g.save_slot % SAVE_SLOTS) + SAVE_BONUS_SEEN] != 0) {
+            if (g.save_file.slots[g.save_slot % SAVE_SLOTS].bonus_seen != 0) {
                 (void)mode_next();
                 return WAIT_DONE;
             }
         }
         g.character_loaded = 0xFF;
+        /* A departure from the original, approved by Jeff 2026-12-05. Nothing on this path cleared the effect slots or the list
+           channels: once $5D's read had put its copy of the effect and list code in bank 4, the next frame's two calls ran any slot
+           the stage left through that copy's tables (whose $89C3 holds no list words, and whose low tables have 2 lists), before
+           Scene5CBegin's ResetGameState wiped them. Which slots were live was the play's, and those reads were of memory that is no
+           table. The port wipes them here, as ResetGameState then did, one frame earlier. */
+        for (uint8_t slot = 0; slot < SCRIPT_SLOTS; slot++)
+            script_slot_clear(slot);
+        list_channels_clear();
         at = 1;
     }
     if (at == 1) {
@@ -197,7 +213,9 @@ static uint8_t screen_scenes(uint8_t stage)
 WaitRun mode_stage(void)
 {
     static uint8_t at;
+    STATE_KEEP_LOCAL(at);
     static uint8_t first;
+    STATE_KEEP_LOCAL(first);
     WaitRun run;
 
     if (at == 0) {
@@ -287,6 +305,7 @@ WaitRun mode_stage(void)
 WaitRun mode_stage_cleared(void)
 {
     static uint8_t at;
+    STATE_KEEP_LOCAL(at);
     WaitRun run;
 
     if (at == 0) {
@@ -315,6 +334,7 @@ WaitRun mode_stage_cleared(void)
 WaitRun mode_back_to_title(void)
 {
     static uint8_t at;
+    STATE_KEEP_LOCAL(at);
     WaitRun run;
 
     if (at == 0) {

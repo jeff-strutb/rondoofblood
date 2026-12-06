@@ -67,7 +67,7 @@ static void restart_list(Object *o)
 
 static FrameStep step_list(unsigned slot, Stage8sList list)
 {
-    return object_step_frames(slot, stage8s_list(list));
+    return object_play_list(slot, stage8s_list(list));
 }
 
 static void to_state(Object *o, uint8_t state)
@@ -150,7 +150,8 @@ static void start(unsigned slot)
 }
 
 /* @routine 0E0B:11E: the raster band and the scroll's limit $0280; at the scroll's third screen $80 frames, then the music again
-   and a slow rise. */
+   and a slow rise.
+   @routine 0E0B:120 OpenArena0E0B */
 static void wait_for_screen(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -307,7 +308,7 @@ static void pick_attack(unsigned slot)
     uint8_t pick;
 
     if (object_distance_y(slot).distance >= 0x30) {
-        pick = (uint8_t)((next_random(g.random) & 0x01u) + 4u);
+        pick = (uint8_t)((next_random(&g.random) & 0x01u) + 4u);
     } else {
         unsigned index = (uint8_t)(((o->health >> 1) & 0xF0u) + (b->attacks & 0x0Fu));
 
@@ -337,7 +338,8 @@ static void lunge(unsigned slot)
         return;
     sound_play(0xCD);
     sound_play(0x1F);
-    object_set_vx_high(o, stage8s_boss_lunge_vx_high(o->facing_left));
+    /* vx here is 0 or the walk's whole +-$0500 (an attack begins after a walk step or a landing), so its fraction is 0. */
+    o->vx = stage8s_boss_lunge_vx(o->facing_left);
     (void)step_x(slot);
 }
 
@@ -465,7 +467,7 @@ static void drop_stone(unsigned slot)
     if (to < 0)
         return;
     object_start_at_place(KIND_STONE, slot, (unsigned)to);
-    object_set_x_low(&g.objects[to], stage8s_boss_drop_x(b->drops & 0x0Fu));
+    object_set_px_x_in_screen(&g.objects[to], stage8s_boss_drop_x(b->drops & 0x0Fu));
     b->drops++;
 }
 

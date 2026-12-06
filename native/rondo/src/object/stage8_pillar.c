@@ -24,8 +24,8 @@
 #define STRIKING 2                      /* hit box on */
 #define FREE_FIRST_SLOT 0x30u
 #define FREE_END_SLOT 0x40u
-#define BREATH_SPEED_FORWARD 0xF8u      /* the breath's X speed high byte; the other way: */
-#define BREATH_SPEED_BACK 0xEEu
+#define BREATH_SPEED_FORWARD ((int16_t)0xF800)   /* the breath's X speed; the other way: */
+#define BREATH_SPEED_BACK ((int16_t)0xEE00)
 #define STAND_FRAME 0x8A
 #define STAND_FRAME_TURNED 0x8D
 
@@ -55,8 +55,8 @@ static void restart_animation(Object *o)
 }
 
 /* @routine 0D5F:2F0 RandomWaitDE0D5F, 0D5F:30C RandomWordFG0D5F: its waits, each one of four at random. */
-static void pick_wait(Object *o) { pillar(o)->wait = stage8_pillar_wait(next_random(g.random)); }
-static void pick_breath_wait(Object *o) { pillar(o)->breath_wait = stage8_pillar_turn_wait(next_random(g.random)); }
+static void pick_wait(Object *o) { pillar(o)->wait = stage8_pillar_wait(next_random(&g.random)); }
+static void pick_breath_wait(Object *o) { pillar(o)->breath_wait = stage8_pillar_turn_wait(next_random(&g.random)); }
 
 /*
  * @routine 0D5F:2CB ShiftOnceByArg0D5F
@@ -64,11 +64,12 @@ static void pick_breath_wait(Object *o) { pillar(o)->breath_wait = stage8_pillar
  */
 static void shift_once(unsigned slot, Object *o)
 {
-    object_set_vx_high(o, stage8_pillar_shift(o->start_arg));
-    object_set_vy_high(o, (uint8_t)-(uint8_t)(o->start_arg << 4));
+    /* The slot started empty and its speeds are both 0 here (vy is first written with 0 at its state 1): whole speeds. */
+    o->vx = stage8_pillar_shift(o->start_arg);
+    o->vy = (int16_t)((uint16_t)(uint8_t)-(uint8_t)(o->start_arg << 4) << 8);
     object_apply_velocity(slot);
-    object_set_vx_high(o, 0);
-    object_set_vy_high(o, 0);
+    o->vx = 0;
+    o->vy = 0;
 }
 
 /*
@@ -174,7 +175,7 @@ static void count_waits(Object *o)
  */
 static void turn(unsigned slot, Object *o)
 {
-    if (object_step_frames(slot, stage8_pillar_turn_list(pillar(o)->turns)) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage8_pillar_turn_list(pillar(o)->turns)) != FRAME_LIST_ENDED)
         return;
     pillar(o)->turns++;
     o->state = STATE_WAIT;
@@ -202,8 +203,8 @@ static void pick_breath(unsigned slot, Object *o)
         o->state = STATE_WAIT;
         return;
     }
-    p->breath = stage8_pillar_breath(next_random(g.random));
-    p->repeats = stage8_pillar_repeats((uint8_t)((next_random(g.random) & 3u) + (uint8_t)(p->breath << 2)));
+    p->breath = stage8_pillar_breath(next_random(&g.random));
+    p->repeats = stage8_pillar_repeats((uint8_t)((next_random(&g.random) & 3u) + (uint8_t)(p->breath << 2)));
     p->variant = stage8_pillar_variant(p->turns);
     o->substate++;
 }
@@ -231,9 +232,9 @@ static void breathe(unsigned slot, Object *o)
     fire->facing_left = o->facing_left;
     OBJECT_OWN(Stage8Follower, fire)->owner = (uint8_t)slot;
     if (p->variant == 0) {
-        object_set_vx_high(fire, BREATH_SPEED_FORWARD);
+        fire->vx = BREATH_SPEED_FORWARD;   /* the slot was emptied by object_find_free: vx 0 before */
     } else {
-        object_set_vx_high(fire, BREATH_SPEED_BACK);
+        fire->vx = BREATH_SPEED_BACK;
         fire->facing_left ^= 1u;
     }
     o->substate++;
@@ -254,7 +255,7 @@ static void breathing(unsigned slot, Object *o)
     case 0: pick_breath(slot, o); break;
     case 1: breathe(slot, o); break;
     case 2:
-        if (object_step_frames(slot, stage8_pillar_breath_list((uint8_t)((uint8_t)(p->breath << 1) + p->variant))) == FRAME_LIST_ENDED)
+        if (object_play_list(slot, stage8_pillar_breath_list((uint8_t)((uint8_t)(p->breath << 1) + p->variant))) == FRAME_LIST_ENDED)
             o->substate++;
         break;
     case 3:
@@ -281,7 +282,7 @@ static void dying(unsigned slot, Object *o)
     uint8_t number = 0, leader = 0;
     unsigned head = p->first;
 
-    if (object_step_frames(slot, stage8_pillar_dying_list(p->turns)) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage8_pillar_dying_list(p->turns)) != FRAME_LIST_ENDED)
         return;
     do {
         Object *h = &g.objects[head];

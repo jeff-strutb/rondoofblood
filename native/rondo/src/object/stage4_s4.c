@@ -72,9 +72,9 @@ void stage4_bat_swoop(unsigned slot)
 {
     Object *o = &g.objects[slot];
     uint32_t product;
-    uint8_t row;
+    Stage4Dive dive;
 
-    (void)object_step_frames(slot, stage4_s4_list(S4S4_LIST_BAT));
+    (void)object_play_list(slot, stage4_s4_list(S4S4_LIST_BAT));
     product = scale_by_cosine(BAT_PHASE(o), 0x0040);
     o->vy = (int16_t)(uint16_t)(product >> 8);
     object_apply_velocity_y(slot);
@@ -82,11 +82,11 @@ void stage4_bat_swoop(unsigned slot)
     object_apply_velocity_x(slot);
     if (object_distance_x(slot).distance >= BAT_NEAR)
         return;
-    if (next_random(g.random) >= 0x02)
+    if (next_random(&g.random) >= 0x02)
         return;
-    row = (uint8_t)((next_random(g.random) & 0x07u) << 2);
-    o->vx = (int16_t)object_word(stage4_dive_speed(row, 1), stage4_dive_speed(row, 0));
-    o->vy = (int16_t)object_word(stage4_dive_speed(row, 3), stage4_dive_speed(row, 2));
+    dive = stage4_dive_speed(next_random(&g.random) & 0x07u);
+    o->vx = dive.vx;
+    o->vy = dive.vy;
     if (o->facing_left != 0)
         object_negate_velocity_x(slot);
     o->state++;
@@ -101,8 +101,8 @@ void stage4_fall_burst_at_line(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    (void)object_step_frames(slot, stage4_s4_list(S4S4_LIST_BAT));
-    if ((object_y_low(o) & 0xF0u) == 0xD0u) {
+    (void)object_play_list(slot, stage4_s4_list(S4S4_LIST_BAT));
+    if ((object_px_y_in_screen(o) & 0xF0u) == 0xD0u) {
         object_sound_if_on_first_screen(SOUND_DEBRIS, slot);
         start_debris_burst(slot, 0);
     }
@@ -156,7 +156,7 @@ void stage4_kind_46(unsigned slot)
         o->frame = 0x01;
         return;
     }
-    (void)object_step_frames(slot, stage4_s4_list(S4S4_LIST_CANDLE));
+    (void)object_play_list(slot, stage4_s4_list(S4S4_LIST_CANDLE));
     break_when_hit_or_passed(slot);
 }
 
@@ -175,7 +175,7 @@ void stage4_kind_38(unsigned slot)
         o->hitbox_half_h = 0x14;
         return;
     }
-    (void)object_step_frames(slot, stage4_s4_list(S4S4_LIST_STAND_WITH_BOX));
+    (void)object_play_list(slot, stage4_s4_list(S4S4_LIST_STAND_WITH_BOX));
     break_when_hit_or_passed(slot);
 }
 
@@ -187,15 +187,16 @@ void stage4_kind_38(unsigned slot)
 static void load_breakable(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint8_t row = (uint8_t)(o->start_arg << 1);
+    Stage4BreakBox size = stage4_break_size(o->start_arg);
+    Stage4BreakOffset offset = stage4_break_offset(o->start_arg);
     uint8_t wait;
 
     (void)object_load_record(slot);
     o->frame = 0x05;
-    o->hitbox_half_w = stage4_break_size(row, 0);
-    o->hitbox_half_h = stage4_break_size(row, 1);
-    o->hitbox_dx = stage4_break_offset(row, 0);
-    o->hitbox_dy = stage4_break_offset(row, 1);
+    o->hitbox_half_w = size.half_w;
+    o->hitbox_half_h = size.half_h;
+    o->hitbox_dx = offset.dx;
+    o->hitbox_dy = offset.dy;
     wait = stage4_break_load_wait(o->start_arg);
     BREAK_RELOAD(o) = wait;
     BREAK_WAIT(o) = wait;
@@ -262,8 +263,8 @@ static void rise_then_become(unsigned slot)
     Object *o = &g.objects[slot];
 
     if (stage4_break_become_kind(o->start_arg) == 0x88)
-        (void)object_step_frames(slot, stage4_s4_list(S4S4_LIST_RISE));
-    object_set_y_low(o, (uint8_t)(object_y_low(o) - 1u));
+        (void)object_play_list(slot, stage4_s4_list(S4S4_LIST_RISE));
+    object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(o) - 1u));
     if (--BREAK_WAIT(o) != 0)
         return;
     (void)record_object_event(slot);
@@ -338,7 +339,7 @@ void stage4_kind_3d(unsigned slot)
         (void)object_load_record(slot);
         return;
     case 1:
-        if (object_x_low(o) != 0)
+        if (object_px_x_in_screen(o) != 0)
             return;
         SPIKE_COUNT(o) = (uint8_t)((g.wave_counter & 0x1Fu) + 0x20u);
         o->state++;
@@ -376,7 +377,7 @@ void stage4_kind_32(unsigned slot)
     }
     if (g.script_slots[o->start_arg].kind == 0)
         script_slot_start(o->start_arg, SCRIPT_KIND_ONE, stage4_torch_script((g.wave_counter >> 2) & 0x01u));
-    (void)object_step_frames(slot, stage4_s4_list(S4S4_LIST_TORCH));
+    (void)object_play_list(slot, stage4_s4_list(S4S4_LIST_TORCH));
 }
 
 /*
@@ -400,8 +401,8 @@ void stage4_kind_4b(unsigned slot)
             o->state++;
         return;
     }
-    object_set_y_low(o, (uint8_t)(object_y_low(o) - 2u));      /* rises 2 a frame */
-    if ((object_y_low(o) & 0x80u) == 0)
+    object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(o) - 2u));      /* rises 2 a frame */
+    if ((object_px_y_in_screen(o) & 0x80u) == 0)
         return;
     object_clear(slot);
 }

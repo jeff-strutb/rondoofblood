@@ -73,7 +73,7 @@ void stage9_kind_2b(unsigned slot)
                 return;
         }
         object_start_at_place(WALKER_KIND, slot, at);
-        s->wait = (uint8_t)((next_random(g.random) & 0x3Fu) + WALKER_WAIT_BASE);
+        s->wait = (uint8_t)((next_random(&g.random) & 0x3Fu) + WALKER_WAIT_BASE);
         return;
     }
     if (o->start_arg == 2) {
@@ -92,7 +92,7 @@ void stage9_kind_2b(unsigned slot)
         if (at + GROUP >= GROUP_END_SLOT)
             return;
     }
-    rise = (uint8_t)(next_random(g.random) & 0x03u);
+    rise = (uint8_t)(next_random(&g.random) & 0x03u);
     for (unsigned left = GROUP; left != 0; left--, at++) {
         Stage9Side *side;
 
@@ -133,18 +133,18 @@ static void walker_load(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Stage9Walker *w = OBJECT_OWN(Stage9Walker, o);
-    uint8_t player_x = object_x_low(&g.objects[PLAYER_SLOT]);
+    uint8_t player_x = object_px_x_in_screen(&g.objects[PLAYER_SLOT]);
     unsigned side, partner = slot + 1u;
 
     (void)object_load_record(slot);
     if (player_x < WALKER_MIDDLE_END && player_x >= WALKER_MIDDLE_FROM)
-        side = next_random(g.random);
+        side = next_random(&g.random);
     else
         side = player_x >> 7;
     object_set_px_x(o, stage9_walker_side_x(side));
     o->vx = stage9_walker_side_vx(side);
     o->y &= ~0xFF0000u;                 /* its Y screen 0 */
-    object_set_y_low(o, stage9_walker_height(next_random(g.random)));
+    object_set_px_y_in_screen(o, stage9_walker_height(next_random(&g.random)));
     o->facing_left = (uint8_t)(object_side_of_player(slot) & 0x01u);
     if (g.objects[partner].kind != 0) {
         object_clear(slot);
@@ -191,24 +191,24 @@ void stage9_kind_2c(unsigned slot)
         break;
     case WALKER_WALK:
         object_apply_velocity_x(slot);
-        (void)object_step_frames(slot, stage9_flyer_spin_list());
+        (void)object_play_list(slot, stage9_flyer_spin_list());
         if (w->near == WALKER_NOTED) {
             o->state = WALKER_DROP;
             break;
         }
         if ((w->near & 0x80u) == 0)
             break;
-        if ((next_random(g.random) & 0x7Fu) != 0)
+        if ((next_random(&g.random) & 0x7Fu) != 0)
             break;
         o->state++;
         break;
     case WALKER_PAUSE:
-        if (object_step_frames(slot, stage9_flyer_wait_list()) != FRAME_LIST_ENDED)
+        if (object_play_list(slot, stage9_flyer_wait_list()) != FRAME_LIST_ENDED)
             break;
         o->state--;
         break;
     case WALKER_DROP:
-        if (object_step_frames(slot, stage9_walker_end_list()) != FRAME_LIST_ENDED)
+        if (object_play_list(slot, stage9_walker_end_list()) != FRAME_LIST_ENDED)
             break;
         g.objects[w->rider].start_arg = 0;
         w->near = WALKER_LET_GO;
@@ -314,7 +314,7 @@ void stage9_kind_2d(unsigned slot)
             o->state++;
         break;
     case RIDER_WATCH:
-        (void)object_step_frames(slot, stage9_rider_watch_list());
+        (void)object_play_list(slot, stage9_rider_watch_list());
         o->facing_left = (uint8_t)(object_side_of_player(slot) & 0x01u);
         if (object_distance_x(slot).distance >= RIDER_NEAR)
             break;
@@ -324,7 +324,7 @@ void stage9_kind_2d(unsigned slot)
         source = o->start_arg;
         if (source != 0 && g.objects[source].kind == WALKER_KIND) {
             object_copy_place(source, slot);
-            object_set_vy_high(o, RIDER_BELOW_HIGH);
+            o->vy = (int16_t)(RIDER_BELOW_HIGH << 8);   /* only reached from the load state, in a slot started emptied: Y speed 0 until here, then only this */
             object_apply_velocity_y(slot);
             break;
         }

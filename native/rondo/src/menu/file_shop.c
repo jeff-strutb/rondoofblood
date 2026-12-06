@@ -34,8 +34,6 @@
 #define PAD_SIDES 0xA0
 #define MENU_PAD_DOWN 0x40
 #define MENU_PAD_UP 0x10
-#define SLOT_BOUGHT_AT 0x22
-#define SLOT_SCORE_AT 0x1F
 
 #define CURSOR(n) (g.objects[n])
 
@@ -61,15 +59,13 @@ static void place_shop_cursor(void)
     CURSOR_ON_ITS_WAY(&CURSOR(1)) = CURSOR_MOVING;
 }
 
-/* The speed (8.8) that takes an object half the way to its place on one axis: half of the distance, signed. */
+/* The speed (8.8) that takes an object half the way to its place on one axis: half of the distance, signed.
+   The original rotated the 9-bit difference down a bit and flipped the sign bit: for target >= position that is
+   (target - position) << 7, and for target < position it is the same with bit 15 set, which as a signed 16-bit value is
+   (target - position) * 128 in both cases (the difference lies in -255 to 255, so the product fits). */
 static int16_t half_way(uint8_t target, uint8_t position)
 {
-    uint8_t diff = (uint8_t)(target - position);
-    unsigned positive = target >= position ? 0x80u : 0;
-    uint8_t high = (uint8_t)(((diff >> 1) | positive) ^ 0x80);
-    uint8_t low = (uint8_t)((diff & 1) << 7);
-
-    return (int16_t)(high << 8 | low);
+    return (int16_t)(((int)target - (int)position) * 0x80);
 }
 
 /* One cursor object's move towards its place, and its frame from the tick. */
@@ -78,18 +74,18 @@ static void move_shop_object(unsigned object)
     Object *o = &g.objects[object];
 
     if (CURSOR_ON_ITS_WAY(o) != 0) {
-        o->vx = half_way(CURSOR_TARGET_X(o), object_x_low(o));
-        o->vy = half_way(CURSOR_TARGET_Y(o), object_y_low(o));
+        o->vx = half_way(CURSOR_TARGET_X(o), object_px_x_in_screen(o));
+        o->vy = half_way(CURSOR_TARGET_Y(o), object_px_y_in_screen(o));
         menu_halve_velocity(object);
         object_apply_velocity(object);
-        if (object_x_low(o) == CURSOR_TARGET_X(o) && object_y_low(o) == CURSOR_TARGET_Y(o))
+        if (object_px_x_in_screen(o) == CURSOR_TARGET_X(o) && object_px_y_in_screen(o) == CURSOR_TARGET_Y(o))
             CURSOR_ON_ITS_WAY(o) = 0;
     }
     menu_object_frame_from_tick(object);
 }
 
 /*
- * @routine 00DF:08F MoveShopCursor
+ * @routine 00E0:08F MoveShopCursor
  * WHAT IT DOES: Moves the two cursor objects: each, while moving, takes a velocity of half the distance left (signed), halved
  * again, applies it, and stops on its place; both take their frame from the tick.
  */
@@ -113,7 +109,7 @@ static bool shop_entry(unsigned *entry)
 }
 
 /*
- * @routine 00DF:124 ShowShopLine
+ * @routine 00E0:124 ShowShopLine
  * WHAT IT DOES: Draws the price line for the cursor's entry and its name highlighted (attribute $11); an entry not reached
  * shows the unknown string.
  */
@@ -131,7 +127,7 @@ static void show_shop_line(void)
 }
 
 /*
- * @routine 00DF:151 HideShopLine
+ * @routine 00E0:151 HideShopLine
  * WHAT IT DOES: Draws the cursor's entry back in its plain look: the unknown string when not reached, else its name, $51 when
  * bought and $41 when not.
  */
@@ -154,10 +150,15 @@ static void hide_shop_line(void)
  */
 WaitRun file_shop_start(void)
 {
-    object_set_x_low(&CURSOR(0), CENTRE);
-    object_set_y_low(&CURSOR(0), CENTRE);
-    object_set_x_low(&CURSOR(1), CENTRE);
-    object_set_y_low(&CURSOR(1), CENTRE);
+    /*
+     * Proof: cursor objects 0 and 1 are moved only by half_way/speed_toward velocities toward uint8 targets and by whole
+     * uint8 placements from file_menu_cursor_place; nothing adds a screen to them (menu_objects_shift_by_scroll is for
+     * objects $10-$3F), so their screen byte is 0. Whole pixel CENTRE, fraction kept as the original kept it.
+     */
+    object_set_px_x(&CURSOR(0), CENTRE);
+    object_set_px_y(&CURSOR(0), CENTRE);
+    object_set_px_x(&CURSOR(1), CENTRE);
+    object_set_px_y(&CURSOR(1), CENTRE);
     CURSOR_VALUE(&CURSOR(0)) = 0;
     CURSOR_ROW(&CURSOR(0)) = 0;
     place_shop_cursor();
@@ -166,20 +167,9 @@ WaitRun file_shop_start(void)
     return WAIT_DONE;
 }
 
-/* Subtracts a BCD byte (and the borrow) as the decimal mode does; `carry` is the no-borrow flag. */
-static uint8_t bcd_subtract(uint8_t a, uint8_t value, bool *carry)
-{
-    uint8_t low = (uint8_t)((a & 0x0F) - (value & 0x0F) - (*carry ? 0 : 1));
-    uint8_t high = (uint8_t)((a >> 4) - (value >> 4) - ((low >> 4) & 1));
-    uint8_t result = (uint8_t)((high << 4) | (low & 0x0F));
-
-    if (low & 0x10)
-        result = (uint8_t)(result - 0x06);
-    if (high & 0x10)
-        result = (uint8_t)(result - 0x60);
-    *carry = !((high >> 4) & 1);
-    return result;
-}
+/* The score total is packed decimal bytes, low byte first, in the save file (the original subtracted it in the processor's
+   decimal mode byte by byte, passing the borrow on: for valid digits that is the decimal subtraction of the two numbers,
+   which is all it is here; decimal_number and decimal_pair are state.h's conversions). */
 
 /* An entry taken: its stage, Maria for the last entry, the screens asked for, and page $10. */
 static void shop_take(unsigned entry)
@@ -205,8 +195,7 @@ WaitRun file_shop_step(void)
 {
     uint8_t trigger = menu_trigger();
     unsigned entry;
-    uint8_t *slot;
-    unsigned flag_at;
+    SaveSlot *slot;
 
     if (trigger & PAD_DIRECTIONS) {
         hide_shop_line();
@@ -236,20 +225,18 @@ WaitRun file_shop_step(void)
         return WAIT_DONE;
     }
     if (!menu_slot_entry_bought(entry)) {
-        bool carry = true;
-        unsigned price;
+        unsigned price, score;
 
         if (!menu_slot_score_reaches(entry) || !menu_slot_entry_reached(entry)) {
             sound_play(SHOP_SOUND_REFUSED);
             return WAIT_DONE;
         }
-        slot = slot_bytes(g.save_slot);
-        flag_at = SLOT_BOUGHT_AT + (entry >= 8 ? 1u : 0u);
-        slot[flag_at] |= file_menu_bought_mask(entry);
-        price = file_menu_record_score(entry);
-        slot[SLOT_SCORE_AT] = bcd_subtract(slot[SLOT_SCORE_AT], (uint8_t)price, &carry);
-        slot[SLOT_SCORE_AT + 1] = bcd_subtract(slot[SLOT_SCORE_AT + 1], (uint8_t)(price >> 8), &carry);
-        slot[SLOT_SCORE_AT + 2] = bcd_subtract(slot[SLOT_SCORE_AT + 2], 0, &carry);
+        slot = slot_data(g.save_slot);
+        slot->bought[entry >= 8 ? 1u : 0u] |= file_menu_bought_mask(entry);
+        /* the score reaches the price (menu_slot_score_reaches above), so the subtraction never goes below 0 */
+        price = decimal_number(file_menu_record_score(entry));
+        score = slot->score_total - price;
+        slot->score_total = score;
         menu_draw_slot_score();
     }
     shop_take(entry);

@@ -9,18 +9,20 @@
 #include "system/state.h"
 
 /* ---- the kinds' own state, shared by the files of the slice ---- */
-/* Kinds $21 and $45 wait on a 16-bit count of frames; kind $33 keeps its number, 0 to 3, the table rows of its speeds and list are
-   by (the walker and the big walker start four), at the same first place. */
+/* Kinds $21 and $45 wait on a 16-bit count of frames. */
 typedef OBJECT_OWN_VIEW {
-    union {
-        uint16_t wait;
-        uint8_t number;
-    };
+    uint16_t wait;
 } Stage2Waiter;
 OBJECT_OWN_FITS(Stage2Waiter);
 static inline uint16_t stage2_a_wait(const Object *o) { return OBJECT_OWN(const Stage2Waiter, o)->wait; }
 static inline void stage2_a_set_wait(Object *o, uint16_t frames) { OBJECT_OWN(Stage2Waiter, o)->wait = frames; }
-#define PIECE_NUMBER(o) (OBJECT_OWN(Stage2Waiter, o)->number)
+/* Kind $33 keeps its number, 0 to 3, the table rows of its speeds and list are by (the walker and the big walker start four); the
+   number is the kind's only own byte, and it is read only of objects that set it (start_four_pieces). */
+typedef OBJECT_OWN_VIEW {
+    uint8_t number;
+} Stage2Piece;
+OBJECT_OWN_FITS(Stage2Piece);
+#define PIECE_NUMBER(o) (OBJECT_OWN(Stage2Piece, o)->number)
 
 void stage2_kind_21(unsigned slot);     /* @routine 051B:286 the spawner */
 void stage2_kind_22(unsigned slot);     /* @routine 051B:2E7 the walker */

@@ -23,7 +23,7 @@ static Flier *flier(Object *o) { return OBJECT_OWN(Flier, o); }
 #define EDGE_LEFT_X 0xFFE0u             /* the place just off the left edge it starts at, and the one off the right */
 #define EDGE_RIGHT_X 0x0120u
 #define EDGE_SPEED 0x0140
-#define FLIER_THROWN_UP 0xF0            /* its Y speed's high byte when it starts: thrown up */
+#define FLIER_THROWN_UP ((int16_t)0xF000) /* its Y speed when it starts: thrown up */
 #define FLIER_LOWEST_START 0x30         /* it starts no higher on the screen than this */
 #define PLAYER_LEFT_THIRD 0x40          /* the player's X low byte below which it comes from the right */
 #define PLAYER_RIGHT_QUARTER 0xC0       /* and from which it comes from the left */
@@ -46,7 +46,7 @@ static bool scroll_not_at_right_end(void)
         return true;
     if (left == 0)
         return false;
-    return scroll_low(g.scroll_x[0]) < SCROLL_NEAR_END_LOW;
+    return scroll_px_in_screen(g.scroll_x[0]) < SCROLL_NEAR_END_LOW;
 }
 
 /*
@@ -58,7 +58,7 @@ static bool scroll_not_at_right_end(void)
 static void start_from_screen_edge(unsigned slot, Object *o)
 {
     const Object *player = &g.objects[PLAYER_SLOT];
-    uint8_t player_x = object_x_low(player);
+    uint8_t player_x = object_px_x_in_screen(player);
     bool left = false;
 
     (void)object_load_record(slot);
@@ -73,10 +73,10 @@ static void start_from_screen_edge(unsigned slot, Object *o)
         o->vx = -EDGE_SPEED;
     }
     object_set_px_y(o, object_px_y(player));
-    object_set_vy_high(o, FLIER_THROWN_UP);
+    o->vy = FLIER_THROWN_UP;            /* the slot started empty: vy 0 before this */
     object_apply_velocity_y(slot);
-    if (object_y_low(player) < FLIER_LOWEST_START)
-        object_set_y_low(o, FLIER_LOWEST_START);
+    if (object_px_y_in_screen(player) < FLIER_LOWEST_START)
+        object_set_px_y_in_screen(o, FLIER_LOWEST_START);
 }
 
 /*
@@ -86,7 +86,7 @@ static void start_from_screen_edge(unsigned slot, Object *o)
  */
 static void swing_on_cosine(unsigned slot, Object *o)
 {
-    (void)object_step_frames(slot, stage7_list(STAGE7_LIST_SWING));
+    (void)object_play_list(slot, stage7_list(STAGE7_LIST_SWING));
     o->vy = (int16_t)(uint16_t)(scale_by_cosine(flier(o)->swing, 0x0100) >> 8);
     object_apply_velocity(slot);
     flier(o)->swing = (uint8_t)(flier(o)->swing + SWING_STEP);
@@ -212,7 +212,7 @@ static void start_toward_player(unsigned slot, Object *o)
 {
     bool flag = object_load_record(slot);
 
-    object_set_vx_high(o, stage7_crawler_lunge(object_player_distance_sum(slot, flag)));
+    o->vx = stage7_crawler_lunge(object_player_distance_sum(slot, flag));   /* an empty slot: vx 0 before this */
     object_apply_velocity_x(slot);
     if (object_distance_x(slot).distance < CRAWLER_TOO_NEAR) {
         object_clear(slot);
@@ -251,14 +251,14 @@ void stage7_kind_36(unsigned slot)
         start_toward_player(slot, o);
         break;
     case 1:
-        if (object_step_frames(slot, stage7_list(STAGE7_LIST_CRAWLER_RISE)) == FRAME_LIST_ENDED) {
+        if (object_play_list(slot, stage7_list(STAGE7_LIST_CRAWLER_RISE)) == FRAME_LIST_ENDED) {
             o->touch_hit = CRAWLER_RISEN_DAMAGE;
             o->touch_value = CRAWLER_RISEN_POINTS;
             o->state++;
         }
         break;
     case 2:
-        (void)object_step_frames(slot, stage7_list(STAGE7_LIST_CRAWLER_WALK));
+        (void)object_play_list(slot, stage7_list(STAGE7_LIST_CRAWLER_WALK));
         object_apply_velocity_x(slot);
         if (object_probe_terrain(PROBE_WALLS, slot, PROBE_HEIGHT_CRAWLER, PROBE_LOOK_PLAIN) & PROBE_WALL) {
             o->touch_hit = 0;
@@ -269,7 +269,7 @@ void stage7_kind_36(unsigned slot)
         }
         break;
     case 3:
-        if (object_step_frames(slot, stage7_list(STAGE7_LIST_CRAWLER_SINK)) == FRAME_LIST_ENDED)
+        if (object_play_list(slot, stage7_list(STAGE7_LIST_CRAWLER_SINK)) == FRAME_LIST_ENDED)
             object_clear(slot);
         break;
     case STATE_BROKEN:
@@ -301,7 +301,7 @@ void stage7_kind_37(unsigned slot)
     }
     (void)object_load_record(slot);
     start = stage7_crawler_piece(OBJECT_OWN(CrawlerPiece, o)->number);
-    object_set_vy_high(o, (uint8_t)start.first_rise);
+    o->vy = start.rise;                 /* state 0 of an empty slot: vy 0 before this */
     object_apply_velocity_y(slot);
     o->frame = start.frame;
     o->vx = start.vx;

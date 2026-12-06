@@ -123,7 +123,7 @@ static void start(unsigned slot, Object *o, Nest *n)
  */
 static void open(unsigned slot, Object *o)
 {
-    if (object_step_frames(slot, stage8_nest_open_list()) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage8_nest_open_list()) != FRAME_LIST_ENDED)
         return;
     o->anim_step = 0;
     o->anim_timer = 0;
@@ -155,7 +155,7 @@ static void home(unsigned slot, Object *o, Nest *n)
     uint8_t target;
     uint16_t swing;
 
-    (void)object_step_frames(slot, stage8_nest_home_list());
+    (void)object_play_list(slot, stage8_nest_home_list());
     if (o->start_arg == LEAVE_ARG && g.objects[LEAVE_SLOT].kind == KIND_CHAIN_HEAD) {
         if (object_y_screen(o) != 0) {
             for (unsigned k = 0; k < LEAVE_SLOTS; k++)
@@ -292,7 +292,7 @@ static void ride_nest(unsigned slot, Object *o, Whip *w)
     if (--w->wait != 0)
         return;
     o->frame = stage8_whip_frame(w->number);
-    w->angle = (uint16_t)((w->angle & 0xFFu) | WHIP_ANGLE_START << 8);
+    w->angle = (uint16_t)(WHIP_ANGLE_START << 8);   /* the whip's own angle is first written here: its fraction was 0 */
     o->state++;
 }
 

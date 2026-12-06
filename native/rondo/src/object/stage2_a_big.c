@@ -41,14 +41,14 @@ static void reset_animation(Object *o)
  */
 static void set_hitbox_by_frame_table(Object *o)
 {
-    unsigned row = stage2_a_bytes(S2A_BOX_ROWS)[(uint8_t)(o->frame - 0x29u)];
+    Stage2ABox box = stage2_a_box_by_frame(o->frame);
 
-    o->hitbox_dx = stage2_a_bytes(S2A_BOX_DX)[row];
-    o->hitbox_dy = stage2_a_bytes(S2A_BOX_DY)[row];
-    o->hitbox_half_w = stage2_a_bytes(S2A_BOX_HALF_W)[row];
-    o->hitbox_half_h = stage2_a_bytes(S2A_BOX_HALF_H)[row];
-    o->touch_hit = stage2_a_bytes(S2A_BOX_WORK_C)[row];
-    o->touch_value = stage2_a_bytes(S2A_BOX_WORK_B)[row];
+    o->hitbox_dx = box.dx;
+    o->hitbox_dy = box.dy;
+    o->hitbox_half_w = box.half_w;
+    o->hitbox_half_h = box.half_h;
+    o->touch_hit = box.touch_hit;
+    o->touch_value = box.touch_value;
 }
 
 /*
@@ -58,7 +58,7 @@ static void set_hitbox_by_frame_table(Object *o)
  */
 static FrameStep step_list_by_number(unsigned slot, unsigned number)
 {
-    FrameStep step = object_step_frames(slot, stage2_a_list_by_word(S2A_NUMBER_LISTS, number >> 1));
+    FrameStep step = object_play_list(slot, stage2_a_number_list(number));
 
     set_hitbox_by_frame_table(&g.objects[slot]);
     return step;
@@ -72,10 +72,9 @@ static FrameStep step_list_by_number(unsigned slot, unsigned number)
 static void speed_by_player_side(unsigned slot, Object *o)
 {
     unsigned side = object_side_of_player(slot) & 0x01u;
-    unsigned row = (uint8_t)((side ^ PIECE_PLACE(o)) << 1);
 
     o->facing_left = (uint8_t)side;
-    o->vx = (int16_t)object_table_word(stage2_a_bytes(S2A_PLAYER_SIDE_SPEEDS) + row);
+    o->vx = stage2_a_player_side_speed(side ^ PIECE_PLACE(o));
 }
 
 /* The states a move starts: the piece place, the speed by the player's side, the state, and its animation from the start. */
@@ -106,7 +105,7 @@ static void start_state_7(unsigned slot, Object *o)
     PIECE_PLACE(o) = 4;
     speed_by_player_side(slot, o);
     o->state = 7;
-    object_set_vy_high(o, 0xFC);       /* the Y speed's fraction stays */
+    o->vy = (int16_t)((o->vy & 0x00FF) | 0xFC00);       /* the Y speed's fraction stays: live (gravity has been adding to it) */
     o->substate = 0;
     reset_animation(o);
 }
@@ -117,7 +116,7 @@ static void start_state_6(unsigned slot, Object *o)
     PIECE_PLACE(o) = 2;
     speed_by_player_side(slot, o);
     o->state = 6;
-    object_set_vy_high(o, 0xFA);       /* the Y speed's fraction stays */
+    o->vy = (int16_t)((o->vy & 0x00FF) | 0xFA00);       /* the Y speed's fraction stays: live (gravity has been adding to it) */
     o->substate = 0;
     reset_animation(o);
 }
@@ -147,9 +146,7 @@ static bool player_heading(const Object *o, unsigned *differs)
  */
 static void slow_by_facing(Object *o)
 {
-    unsigned row = (unsigned)(o->facing_left & 0x01u) << 1;
-
-    o->vx = (int16_t)((uint16_t)o->vx - object_table_word(stage2_a_bytes(S2A_SLOW_STEPS) + row));
+    o->vx = (int16_t)((uint16_t)o->vx - (uint16_t)stage2_a_slow_step(o->facing_left));
 }
 
 /*
@@ -384,10 +381,9 @@ static void slow_and_land_list_14(unsigned slot, Object *o)
  */
 static void burst_into_two_pieces(unsigned slot, Object *o)
 {
-    const uint8_t *table = stage2_a_bytes(S2A_BURST);
-
     for (unsigned piece = 0; piece < 2; piece++) {
         int to = object_find_free(SLOT_FIRST_FREE, SLOT_END_FREE);
+        Stage2ABurst burst = stage2_a_burst(piece);
         Object *p;
 
         if (to < 0)
@@ -395,10 +391,10 @@ static void burst_into_two_pieces(unsigned slot, Object *o)
         object_start_at_place(0x4F, slot, (unsigned)to);
         p = &g.objects[to];
         p->facing_left = o->facing_left;
-        p->start_arg = table[piece];
-        RUBBLE_COUNT(p) = table[2u + piece];
-        p->vx = (int16_t)(table[4u + piece] << 8 | table[6u + piece]);
-        p->vy = (int16_t)(table[8u + piece] << 8 | table[10u + piece]);
+        p->start_arg = burst.start_arg;
+        RUBBLE_COUNT(p) = burst.count;
+        p->vx = burst.vx;
+        p->vy = burst.vy;
     }
     object_clear(slot);
 }
@@ -415,15 +411,13 @@ static void burst_into_two_pieces(unsigned slot, Object *o)
  */
 static void state_4(unsigned slot, Object *o)
 {
-    unsigned row;
-
     switch (o->substate) {
     case 0:
         draw_tile_script((uint8_t)((o->start_arg & 0x70u) >> 4), 0);
         o->substate++;
         break;
     case 1:
-        if (object_px_x(o) >= 0x100 || (uint8_t)(object_x_low(o) >> 4) >= (uint8_t)(o->start_arg & 0x0Fu))
+        if (object_px_x(o) >= 0x100 || (uint8_t)(object_px_x_in_screen(o) >> 4) >= (uint8_t)(o->start_arg & 0x0Fu))
             break;
         draw_tile_script((uint8_t)(((o->start_arg & 0x70u) >> 4) + 1u), 0);
         object_clear(slot + 1u);
@@ -432,9 +426,8 @@ static void state_4(unsigned slot, Object *o)
         sound_play(0x81);
         o->hitbox_on = 0x02;
         o->loop_flags |= 0x40;
-        row = (unsigned)(object_side_of_player(slot) & 0x01u) << 1;
-        o->vx = (int16_t)object_table_word(stage2_a_bytes(S2A_LEAP_SPEEDS) + row);
-        object_set_vy_high(o, 0xFC);   /* the Y speed's fraction stays */
+        o->vx = stage2_a_leap_speed(object_side_of_player(slot) & 0x01u);
+        o->vy = (int16_t)((o->vy & 0x00FF) | 0xFC00);   /* the Y speed's fraction stays: live (gravity has been adding to it) */
         o->substate++;
         break;
     case 2:
@@ -450,6 +443,7 @@ static void state_4(unsigned slot, Object *o)
  * @routine 051C:59E CountHitThenByState051BBD9E
  * @routine 051C:5CE State11WhenHit051BBDCE
  * @routine 051C:636 LoadThenByStartArgSign051B
+ * @routine 051C:7BF List6ThenState2_051B
  * WHAT IT DOES: Counts BIG_CLOCK up, sends a hit object (under state $0B) to state $0B, and runs the handler of its state: 0 loads the
  * record (a negative start argument makes it a piece of the scene: no hit box, state 4), 2 walks, 3 stands, 4 the scene, 5
  * decides, 6 and 7 jump, 8 lands slowing, 9 faces off, 10 slows and lands, 11 bursts.

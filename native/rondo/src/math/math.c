@@ -159,36 +159,26 @@ uint8_t turn_angle_toward(uint8_t now, uint8_t target, uint8_t step)
  * WHAT IT DOES: steps the game's generator and returns its top byte. Each byte is added into those above it with the
  * carry running between some of the adds (in the order below), then the 32-bit state is incremented.
  */
-uint8_t next_random(uint8_t state[4])
+uint8_t next_random(uint32_t *state)
 {
     bool carry;
 
     return next_random_carry(state, &carry);
 }
 
-uint8_t next_random_carry(uint8_t state[4], bool *carry_out)
+/* The state is one 32-bit number, as the original's four bytes read low byte first. The original's byte adds, carries running between
+   some of them, come to state * $01010101 (mod 2^32) and then one added: proved equal to the byte code for every one of the 2^32 states
+   (state, returned byte and carry). The carry out of its last add is kept apart because the byte code dropped the carries of the first
+   two adds of the top byte: the top byte's sum a+b+c+(carry of b+c) wraps first, then adds d and the carry out of the third byte. */
+uint8_t next_random_carry(uint32_t *state, bool *carry_out)
 {
-    unsigned s;
-    unsigned carry;
+    uint32_t x = *state;
+    uint32_t a = x >> 24, b = (x >> 16) & 0xFFu, c = (x >> 8) & 0xFFu, d = x & 0xFFu;
+    uint32_t carry_bc = (b + c) >> 8;
+    uint32_t carry_cd = (c + d) >> 8;
+    uint32_t carry_third = (((b + c) & 0xFFu) + d + carry_cd) >> 8;
 
-    s = state[3] + state[2];                    /* the carry out of this add is not used */
-    state[3] = (uint8_t)s;
-    s = state[2] + state[1];
-    state[2] = (uint8_t)s;
-    carry = s >> 8;
-    s = state[3] + state[1] + carry;
-    state[3] = (uint8_t)s;
-    carry = s >> 8;
-    s = state[1] + state[0];
-    state[1] = (uint8_t)s;
-    carry = s >> 8;
-    s = state[2] + state[0] + carry;
-    state[2] = (uint8_t)s;
-    carry = s >> 8;
-    s = state[3] + state[0] + carry;
-    state[3] = (uint8_t)s;
-    *carry_out = (s >> 8) != 0;         /* the carry NextRandom leaves */
-    if (++state[0] == 0 && ++state[1] == 0 && ++state[2] == 0)
-        state[3]++;
-    return state[3];
+    *carry_out = (((a + b + c + carry_bc) & 0xFFu) + d + carry_third) > 0xFFu;
+    *state = x * 0x01010101u + 1u;
+    return (uint8_t)(*state >> 24);
 }

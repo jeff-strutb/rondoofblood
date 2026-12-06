@@ -74,8 +74,8 @@ void hit_store_handler(unsigned object, unsigned hit, const HitSpot *spot)
  */
 void hit_report_handler(unsigned object, unsigned hit, const HitSpot *spot)
 {
-    g.stage_hit_report[0] = spot->x_low;
-    g.stage_hit_report[1] = spot->y_low;
+    g.stage_hit_report[0] = spot->x_in_screen;
+    g.stage_hit_report[1] = spot->y_in_screen;
     g.stage_hit_report[2] = (uint8_t)g.hitbox_pos.x[3];
     g.stage_hit_report[3] = (uint8_t)g.hitbox_pos.y[3];
     g.objects[object].hit_taken = HIT_KIND(&g.objects[hit]);
@@ -111,11 +111,11 @@ void hit_test_object(unsigned slot, HitHandler (*handler_of)(uint8_t kind))
     if (o->hitbox_on == 0 || (o->hitbox_half_w | o->hitbox_half_h) == 0)
         return;
     x = (uint16_t)(object_px_x(o) + (int8_t)faced_offset(o));
-    spot.x_low = (uint8_t)x;
+    spot.x_in_screen = (uint8_t)x;
     if (x >= 0x100)
         return;
     y = (uint16_t)(object_px_y(o) + (int8_t)o->hitbox_dy);
-    spot.y_low = (uint8_t)y;
+    spot.y_in_screen = (uint8_t)y;
     if (y >= 0x100)
         return;
     for (other = (o->hitbox_on & HITBOX_FIRST_SIDE_BIT) ? 0 : (int)OTHER_SIDE_LAST_SLOT; other >= 0; other--) {
@@ -126,9 +126,9 @@ void hit_test_object(unsigned slot, HitHandler (*handler_of)(uint8_t kind))
             continue;
         wide = (uint8_t)(o->hitbox_half_w + t->hitbox_half_w);
         tall = (uint8_t)(o->hitbox_half_h + t->hitbox_half_h);
-        if (byte_distance(spot.x_low, (uint8_t)g.hitbox_pos.x[other]) >= wide)
+        if (byte_distance(spot.x_in_screen, (uint8_t)g.hitbox_pos.x[other]) >= wide)
             continue;
-        if (byte_distance(spot.y_low, (uint8_t)g.hitbox_pos.y[other]) >= tall)
+        if (byte_distance(spot.y_in_screen, (uint8_t)g.hitbox_pos.y[other]) >= tall)
             continue;
         break;
     }
@@ -180,6 +180,28 @@ void object_sound_if_on_first_screen(uint8_t command, unsigned slot)
 /*
  * @routine 0259:2A3 ScoreForKind
  * @routine 0BF9:2A3 ScoreForKind0BF9 (stage 7's copy: the same code, its table from the overlay's places)
+ * @routine 0519:2A3 ScoreForKind0519
+ * @routine 05C9:2A3 ScoreForKind05C9
+ * @routine 0729:2A3 ScoreForKind0729
+ * @routine 07D9:2A3 ScoreForKind07D9
+ * @routine 0889:2A3 ScoreForKind0889
+ * @routine 0939:2A3 ScoreForKind0939
+ * @routine 09E9:2A3 ScoreForKind09E9
+ * @routine 0A99:2A3 ScoreForKind0A99
+ * @routine 0B49:2A3 ScoreForKind0B49
+ * @routine 0CA9:2A3 ScoreForKind0CA9
+ * @routine 0D59:2A3 ScoreForKind0D59
+ * @routine 0E09:2A3 ScoreForKind0E09
+ * @routine 0EB9:2A3 ScoreForKind0EB9
+ * @routine 0F69:2A3 ScoreForKind0F69
+ * @routine 1019:2A3 ScoreForKind1019
+ * @routine 10C9:2A3 ScoreForKind10C9
+ * @routine 1179:2A3 ScoreForKind1179
+ * @routine 12D9:2A3 ScoreForKind12D9
+ * @routine 13F9:2A3 ScoreForKind13F9
+ * @routine 1619:2A3 ScoreForKind1619
+ * @routine 16C9:2A3 ScoreForKind16C9
+ * @routine 18D9:2A3 ScoreForKind18D9
  * WHAT IT DOES: When the player's attack flags have bit 0 clear, adds the score the overlay's table gives for the
  * object's kind (less $20; two bytes of BCD) to the score; when that crosses the mark the score watches for, the player
  * gets an extra life.
@@ -197,6 +219,37 @@ static void score_for_kind(unsigned slot, ObjectOverlay overlay)
  * @routine 0259:2C5 DropItemWhenHitF
  * @routine 0A99:2C5 DropItemWhenHitH (stage 6's copy: the same code, its tables at $AC44 and $AC4C)
  * @routine 0BF9:2C5 DropItemWhenHitC (stage 7's copy: the same code, its tables at $AC08 and $AC10)
+ * @routine 0519:2FE PlayHitSoundB
+ * @routine 07D9:2C5 DropItemWhenHitA
+ * @routine 07D9:2FE PlayHitSoundC
+ * @routine 0939:2C5 DropItemWhenHitB
+ * @routine 0939:2FE PlayHitSoundD
+ * @routine 09E9:2C5 DropItemWhenHitG
+ * @routine 09E9:2FE PlayHitSoundE
+ * @routine 0CA9:2C5 DropItemWhenHitI
+ * @routine 0CA9:2FE PlayHitSoundG
+ * @routine 0D59:2C5 DropItemWhenHitD
+ * @routine 0D59:2FE PlayHitSoundH
+ * @routine 0EB9:2FE PlayHitSoundI
+ * @routine 1019:2FE PlayHitSoundJ
+ * @routine 1179:2C5 DropItemWhenHitE
+ * @routine 1179:2FE PlayHitSoundK
+ * @routine 16C9:2FE PlayHitSoundL
+ * @routine 0EB9:2C5 MaybeDropItemByPlayerDistance
+ * @routine 1019:2C5 MaybeDropItemByPlayerDistance1019
+ * @routine 0519:2C5 DropItemWhenHit0519
+ * @routine 05C9:2C5 DropItemWhenHit05C9
+ * @routine 0729:2C5 DropItemWhenHit0729
+ * @routine 0889:2C5 DropItemWhenHit0889
+ * @routine 0B49:2C5 DropItemWhenHit0B49
+ * @routine 0E09:2C5 DropItemWhenHit0E09
+ * @routine 0F69:2C5 DropItemWhenHit0F69
+ * @routine 10C9:2C5 DropItemWhenHit10C9
+ * @routine 12D9:2C5 DropItemWhenHit12D9
+ * @routine 13F9:2C5 DropItemWhenHit13F9
+ * @routine 1619:2C5 DropItemWhenHit1619
+ * @routine 16C9:2C5 DropItemWhenHit16C9
+ * @routine 18D9:2C5 DropItemWhenHit18D9
  * WHAT IT DOES: When the object has taken a hit of 5 or more and its hit-reaction bits 2 to 4 are not zero, may drop an
  * item: a random number under the limit the overlay's table gives for those bits less one picks the chance; the item
  * comes from the overlay's table, indexed by the player-distance sum's low nibble plus those bits less one times 16; it
@@ -215,7 +268,7 @@ static void drop_item_when_hit(unsigned slot, ObjectOverlay overlay)
     if (bits == 0)
         return;
     row = (uint8_t)(bits - 1);
-    if (next_random(g.random) >= drop_chance_limit(overlay, row))
+    if (next_random(&g.random) >= drop_chance_limit(overlay, row))
         return;
     item = drop_item_kind(overlay, (uint8_t)((object_player_distance_sum(slot, false) & 0x0Fu) + (uint8_t)(row << 4)));
     free_slot = object_find_free(FIRST_FREE_FOR_DROP, END_FREE_FOR_DROP);
@@ -227,6 +280,17 @@ static void drop_item_when_hit(unsigned slot, ObjectOverlay overlay)
  * @routine 0259:2FE PlayHitSoundA
  * @routine 0A99:2FE PlayHitSoundM (stage 6's copy: the same code, its table at $AC7C)
  * @routine 0BF9:2FE PlayHitSoundF (stage 7's copy: the same code, its table at $AC40)
+ * @routine 05C9:2FE PlayHitSound05C9
+ * @routine 0729:2FE PlayHitSound0729
+ * @routine 0889:2FE PlayHitSound0889
+ * @routine 0B49:2FE PlayHitSound0B49
+ * @routine 0E09:2FE PlayHitSound0E09
+ * @routine 0F69:2FE PlayHitSound0F69
+ * @routine 10C9:2FE PlayHitSound10C9
+ * @routine 12D9:2FE PlayHitSound12D9
+ * @routine 13F9:2FE PlayHitSound13F9
+ * @routine 1619:2FE PlayHitSound1619
+ * @routine 18D9:2FE PlayHitSound18D9
  * WHAT IT DOES: Plays the sound that bits 5 to 7 of the object's hit-reaction ask for, when they are not zero and the
  * object is on the first screen: the overlay's table of sounds, indexed by those bits less one.
  * WAITS: no.

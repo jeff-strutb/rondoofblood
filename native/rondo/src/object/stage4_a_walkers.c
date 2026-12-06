@@ -58,21 +58,22 @@ static void reset_animation(Object *o)
     o->anim_timer = 0;
 }
 
-/* The list a step takes, by its number: the word table's entry (the number is the byte offset the original used, twice the index). */
+/* The list a step takes, by its number: the word table's entry (the number is the byte offset the original used, twice the index).
+   @routine 07DB:3ED StepFramesFacingPlayer */
 static FrameStep step_facing_player(unsigned slot, unsigned number)
 {
     Object *o = &g.objects[slot];
 
     if (o->state >= 2)
         o->facing_left = object_side_of_player(slot) & 0x01;
-    return object_step_frames(slot, stage4_a_list_by_word(S4A_FACING_LISTS, number >> 1));
+    return object_play_list(slot, stage4_a_facing_list(number));
 }
 
 /* @routine 07DC:017 StepFramesFacingPlayerAlways: as step_facing_player without the state test and with the other table. */
 static FrameStep step_facing_player_always(unsigned slot, unsigned number)
 {
     g.objects[slot].facing_left = object_side_of_player(slot) & 0x01;
-    return object_step_frames(slot, stage4_a_list_by_word(S4A_ALWAYS_LISTS, number >> 1));
+    return object_play_list(slot, stage4_a_always_list(number));
 }
 
 /*
@@ -83,10 +84,10 @@ static FrameStep step_facing_player_always(unsigned slot, unsigned number)
  */
 static void pick_speed_and_turn(unsigned slot, Object *o)
 {
-    const uint8_t *row = stage4_a_bytes(S4A_PICK_SPEEDS) + (uint8_t)(BAT_SPEED_ROW(o) << 2);
+    Stage4Velocity speed = stage4_a_pick_speed(BAT_SPEED_ROW(o));
 
-    o->vx = (int16_t)object_word(row[1], row[0]);
-    o->vy = (int16_t)object_word(row[3], row[2]);
+    o->vx = speed.vx;
+    o->vy = speed.vy;
     BAT_BEATS(o)++;
     if (object_side_of_player(slot) & 0x01u)
         object_negate_velocity_x(slot);
@@ -100,20 +101,19 @@ static void pick_speed_and_turn(unsigned slot, Object *o)
  */
 static void spawn_six_pieces(unsigned slot)
 {
-    const uint8_t *table = stage4_a_bytes(S4A_SIX_PIECES);
-
-    for (unsigned piece = 0; piece < 6; piece++) {
+    for (unsigned piece = 0; piece < STAGE4_SIX_PIECES; piece++) {
         int found = object_find_free(SLOT_FIRST_FREE, SLOT_END_FREE);
+        Stage4SixPiece row = stage4_a_six_piece(piece);
         Object *p;
 
         if (found < 0)
             return;
         object_start_at_place(0x21, slot, (unsigned)found);
         p = &g.objects[found];
-        PIECE_WAIT(p) = table[piece << 2];
-        PIECE_LIFE(p) = table[(piece << 2) + 1u];
-        p->vx = (int16_t)object_word(table[(piece << 2) + 2u], 0);      /* a slot just emptied: the speeds' fractions are zero */
-        p->vy = (int16_t)object_word(table[(piece << 2) + 3u], 0);
+        PIECE_WAIT(p) = row.wait;
+        PIECE_LIFE(p) = row.life;
+        p->vx = row.vx;                         /* a slot just emptied: the speeds' fractions are zero */
+        p->vy = row.vy;
     }
 }
 
@@ -151,7 +151,7 @@ static void pick_state_by_distance(unsigned slot, Object *o)
         o->state = 4;
         return;
     }
-    o->state = stage4_a_bytes(S4A_STATE_BY_DISTANCE)[object_player_distance_sum(slot, false) & 0x0Fu];
+    o->state = stage4_a_state_by_distance(object_player_distance_sum(slot, false) & 0x0Fu);
 }
 
 /*
@@ -163,16 +163,14 @@ static void pick_state_by_distance(unsigned slot, Object *o)
  */
 static void charge_when_player_near(unsigned slot, Object *o)
 {
-    unsigned y;
 
     step_facing_player(slot, 0);
     if ((o->start_arg & 0x80u) != 0 || object_distance_x(slot).distance >= 0x68)
         return;
     reset_animation(o);
     o->scroll_band &= 0x80;
-    object_set_vx_high(o, stage4_a_bytes(S4A_CHARGE_X)[o->facing_left]);
-    y = (unsigned)((o->start_arg >> 1) << 1);
-    o->vy = (int16_t)object_word(stage4_a_bytes(S4A_CHARGE_Y)[y + 1u], stage4_a_bytes(S4A_CHARGE_Y)[y]);
+    o->vx = (int16_t)((o->vx & 0x00FF) | (uint16_t)stage4_a_charge_x(o->facing_left));   /* the fraction stays: live (nothing here proves the bat's X speed whole) */
+    o->vy = stage4_a_charge_y(o->start_arg);
     BAT_RISE_TO(o) = (uint8_t)((object_player_distance_sum(slot, false) & 0x1Fu) + 0x48u);
     o->state = 4;
     o->substate = 2;
@@ -257,12 +255,11 @@ static void animate_move_then_set_up(unsigned slot, Object *o)
  */
 static void chase_and_rise(unsigned slot, Object *o)
 {
-    const uint8_t *pulls = stage4_a_bytes(S4A_PULLS);
     unsigned side;
 
     object_apply_velocity(slot);
     side = object_side_of_player(slot) & 0x01u;
-    o->vx = (int16_t)(o->vx + object_word(pulls[(side << 1) + 1u], pulls[side << 1]));
+    o->vx = (int16_t)(o->vx + stage4_a_pull(side));
     clamp_speed_x_to_two(o);
     o->vy = (int16_t)(o->vy - 0x10);
     if (o->vy >= 0) {
@@ -274,7 +271,7 @@ static void chase_and_rise(unsigned slot, Object *o)
     throw_upward(o);
     step_facing_player(slot, 4);
     sound_every_fourth_frame(slot, o);
-    if (object_px_y(o) >= 0x100 || object_y_low(o) >= BAT_RISE_TO(o))
+    if (object_px_y(o) >= 0x100 || object_px_y_in_screen(o) >= BAT_RISE_TO(o))
         return;
     o->substate++;
 }
@@ -292,7 +289,7 @@ static void hover_near_top(unsigned slot, Object *o)
     object_apply_velocity(slot);
     if (object_px_y(o) >= 0x100)
         return;
-    if (object_y_low(o) >= 0x10) {
+    if (object_px_y_in_screen(o) >= 0x10) {
         if (BAT_TICKS(o) & 0x01u)
             return;
         object_halve_velocity(o);
@@ -313,13 +310,9 @@ static void hover_near_top(unsigned slot, Object *o)
  */
 static void walk_on_random_beat(unsigned slot, Object *o)
 {
-    const uint8_t *speeds = stage4_a_bytes(S4A_WALK_SPEEDS);
-
     if (o->substate == 0) {
-        unsigned y = (unsigned)(object_side_of_player(slot) & 0x01u) << 1;
-
-        o->vx = (int16_t)object_word(speeds[y], speeds[y + 1u]);
-        BAT_WAIT(o) = stage4_a_bytes(S4A_WALK_TIMERS)[next_random(g.random) & 0x07u];
+        o->vx = stage4_a_walk_speed(object_side_of_player(slot) & 0x01u);
+        BAT_WAIT(o) = stage4_a_walk_timer(next_random(&g.random) & 0x07u);
         reset_animation(o);
         BAT_BEATS(o)++;
         o->substate++;
@@ -381,7 +374,7 @@ void stage4_kind_20(unsigned slot)
     case 0:
         object_load_record(slot);
         o->facing_left = o->start_arg & 0x01u;
-        o->anim_step = (uint8_t)(next_random(g.random) & 0x0Fu);
+        o->anim_step = (uint8_t)(next_random(&g.random) & 0x0Fu);
         break;
     case 1: charge_when_player_near(slot, o); break;
     case 2: pick_state_by_distance(slot, o); break;
@@ -466,12 +459,13 @@ static void walk_while_frame_changes(unsigned slot, Object *o)
 {
     if (step_facing_player_always(slot, 0) != FRAME_CHANGED)
         return;
-    object_set_vx_high(o, stage4_a_bytes(S4A_WALK_X)[WALKER_WAY(o)]);
+    o->vx = (int16_t)((o->vx & 0x00FF) | (uint16_t)stage4_a_walk_x(WALKER_WAY(o)));      /* the fraction stays: live (the walkers' hop leaves its own) */
     object_apply_velocity_x(slot);
 }
 
 /*
  * @routine 07DC:078 CheckGroundAhead07DB
+ * @routine 07DC:09D CountdownStopThenState4
  * WHAT IT DOES: Without solid ground ahead and below (the three columns of the floor probe must all say floor), goes to state 5
  * with its animation restarted; otherwise counts WALKER_WAIT down to state 4 (the animation stopped).
  * WAITS: no.
@@ -548,7 +542,7 @@ void stage4_kind_22(unsigned slot)
             reset_animation(o);
             o->state = 3;
             WALKER_SHOTS(o)++;
-            WALKER_WAIT(o) = stage4_a_bytes(S4A_FIRE_TIMERS)[WALKER_SHOTS(o) & 0x03u];
+            WALKER_WAIT(o) = stage4_a_fire_timer(WALKER_SHOTS(o) & 0x03u);
             break;
         case FRAME_CHANGED:
             if (o->frame != 0x32)
@@ -565,7 +559,7 @@ void stage4_kind_22(unsigned slot)
         case 0:
             if (step_facing_player_always(slot, 4) != FRAME_LIST_ENDED)
                 break;
-            o->vx = (int16_t)object_word(stage4_a_bytes(S4A_HOP_SPEEDS)[WALKER_WAY(o)], 0);
+            o->vx = stage4_a_hop_speed(WALKER_WAY(o));
             o->vy = (int16_t)0xFD00;
             reset_animation(o);
             o->substate++;
@@ -585,8 +579,8 @@ void stage4_kind_22(unsigned slot)
         }
         break;
     case 6:
-        for (unsigned piece = 0; piece < 6; piece++) {
-            const uint8_t *row = stage4_a_bytes(S4A_SIX_BURST) + (piece << 3);
+        for (unsigned piece = 0; piece < STAGE4_SIX_PIECES; piece++) {
+            Stage4Burst row = stage4_a_burst(piece);
             Object *p;
 
             found = object_find_free(SLOT_FIRST_FREE, SLOT_END_FREE);
@@ -595,10 +589,10 @@ void stage4_kind_22(unsigned slot)
             object_start_at_place(0x24, slot, (unsigned)found);
             p = &g.objects[found];
             p->facing_left = o->facing_left;
-            OBJECT_OWN(Faller, p)->list = row[0];
-            OBJECT_OWN(Faller, p)->wait = row[1];
-            p->vx = (int16_t)object_word(row[2], row[3]);
-            p->vy = (int16_t)object_word(row[4], row[5]);
+            OBJECT_OWN(Faller, p)->list = row.list;
+            OBJECT_OWN(Faller, p)->wait = row.wait;
+            p->vx = row.vx;
+            p->vy = row.vy;
         }
         object_clear(slot);
         break;

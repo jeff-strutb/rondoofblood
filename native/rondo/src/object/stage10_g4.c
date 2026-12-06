@@ -160,7 +160,7 @@ static void lead_land(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    (void)object_step_frames(slot, g4_lead_land_list());
+    (void)object_play_list(slot, g4_lead_land_list());
     (void)object_stop_on_landing(slot, LEAD_LAND_HEIGHT, true, false);
     if (o->hit_taken == 0 && object_distance_x(slot).distance >= LEAD_WAKE_NEAR)
         return;
@@ -179,7 +179,7 @@ static void lead_walk(unsigned slot)
     Object *o = &g.objects[slot];
     unsigned ahead;
 
-    (void)object_step_frames(slot, g4_lead_walk_list());
+    (void)object_play_list(slot, g4_lead_walk_list());
     o->vx = g4_lead_walk_speed(lead_of(slot)->way);
     object_apply_velocity_x(slot);
     (void)object_probe_terrain(PROBE_WALL, slot, LEAD_WALK_HEIGHT, PROBE_LOOK_PLAIN);
@@ -313,7 +313,7 @@ static void lead_turn(unsigned slot)
     uint8_t angle;
 
     l->angle = (uint8_t)(l->angle + g4_lead_turn(o->facing_left));
-    if (object_step_frames(slot, g4_lead_turn_list()) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, g4_lead_turn_list()) != FRAME_LIST_ENDED)
         return;
     sound_play(LEAD_TURN_SOUND);
     angle = (uint8_t)(angle_between_offset(object_px_x(next), object_px_y(next), object_px_x(player), object_px_y(player), 0,
@@ -339,7 +339,7 @@ static void lead_bob(unsigned slot)
         l->mode = 0;
         lead_steer(slot);
     }
-    if (object_step_frames(slot, g4_lead_bob_list()) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, g4_lead_bob_list()) != FRAME_LIST_ENDED)
         return;
     l->mode = 0;
     o->state = LEAD_STATE_STALK;
@@ -398,6 +398,8 @@ static void lead_states(unsigned slot)
 
 /*
  * @routine 101D:7DA LeadTrail101D
+ * @routine 101E:07C HalveWorkKOnHit101E
+ * @routine 101E:087 HitToState5_101E
  * WHAT IT DOES: Kind $41. Counts its frames; a hard hit (5 or more) halves its count; a hit that kills it is state 5; then the routine for
  * its state; then the trail moves along one and takes the lead's angle plus the whole part of its bob at its head (the lead's own
  * state, cleared by state 5, gives 0).
@@ -478,8 +480,9 @@ static void piece_follow(unsigned slot)
     if (piece_of(slot)->index != 0)
         return;
     move = g4_piece_first_move(lead->frame);
-    object_set_vx_high(o, move.x_high);
-    object_set_vy_high(o, move.y_high);
+    /* kept, live: piece 0's speeds carry the fractions its angle-velocity (piece_lead, last frame) left; only the whole parts are set */
+    o->vx = (int16_t)((uint16_t)(o->vx & 0x00FF) | (uint16_t)move.vx);
+    o->vy = (int16_t)((uint16_t)(o->vy & 0x00FF) | (uint16_t)move.vy);
     if (lead->facing_left != 0)
         object_negate_velocity_x(slot);
     object_apply_velocity(slot);
@@ -627,6 +630,7 @@ static void row_spit(unsigned slot)
 
 /*
  * @routine 101E:579 StartBySlotFrom11_101E
+ * @routine 101E:5EB SpawnInTurnAndFall101E
  * WHAT IT DOES: Kind $43. In state 0 starts from its record with sprite set 7, attribute $10 and frame $14 plus its slot less $11, moves
  * once by the whole speeds its slot gives, then takes the full speeds its slot gives. In any other state spits in turn, falls under
  * gravity and moves (SpawnInTurnAndFall101E, $5EB).
@@ -650,8 +654,8 @@ void stage10_kind_43(unsigned slot)
     o->sprite_attr = ROW_ATTR;
     o->frame = (uint8_t)(nth + ROW_FRAME_FIRST);
     move = g4_drop_move(nth);
-    object_set_vx_high(o, move.x_high);
-    object_set_vy_high(o, move.y_high);
+    o->vx = move.vx;           /* state 0 of a slot started emptied: both speeds were 0, the table holds the whole first step */
+    o->vy = move.vy;
     object_apply_velocity(slot);
     speed = g4_drop_speed(nth);
     o->vx = speed.vx;
@@ -691,7 +695,7 @@ void stage10_kind_44(unsigned slot)
         (void)object_load_record(slot);
         return;
     }
-    if (g.x_hi_screen[0] == 0 && scroll_low(g.scroll_x[0]) < SPAWN_SCROLL_LOW)
+    if (g.x_hi_screen[0] == 0 && scroll_px_in_screen(g.scroll_x[0]) < SPAWN_SCROLL_LOW)
         return;
     if (s->wait != 0) {
         s->wait--;
@@ -700,12 +704,12 @@ void stage10_kind_44(unsigned slot)
     while (g.objects[to].kind != 0) {
         to++;
         if (to >= SPAWN_END_SLOT) {
-            s->wait = (uint16_t)((next_random(g.random) & SPAWN_WAIT_MASK) + SPAWN_WAIT_FAILED_BASE);
+            s->wait = (uint16_t)((next_random(&g.random) & SPAWN_WAIT_MASK) + SPAWN_WAIT_FAILED_BASE);
             return;
         }
     }
     object_start_at_place(SPAWN_KIND, slot, to);
-    s->wait = (uint16_t)(SPAWN_WAIT_STARTED_BASE | (next_random(g.random) & SPAWN_WAIT_MASK));
+    s->wait = (uint16_t)(SPAWN_WAIT_STARTED_BASE | (next_random(&g.random) & SPAWN_WAIT_MASK));
 }
 
 #define FALLER_FRAME_HIT 0x21
@@ -765,7 +769,7 @@ static void faller_load(unsigned slot)
     Object *o = &g.objects[slot];
 
     (void)object_load_record(slot);
-    object_set_px_x(o, (uint8_t)((next_random(g.random) & FALLER_X_MASK) + FALLER_X_BASE));
+    object_set_px_x(o, (uint8_t)((next_random(&g.random) & FALLER_X_MASK) + FALLER_X_BASE));
     object_set_px_y(o, FALLER_START_Y);
 }
 
@@ -785,10 +789,10 @@ static void faller_circle(unsigned slot)
     uint8_t aim, high, low;
 
     o->facing_left = object_side_of_player(slot) & 0x01u;
-    (void)object_step_frames(slot, g4_circle_list());
+    (void)object_play_list(slot, g4_circle_list());
     if (f->timer == 0) {
-        f->timer = (uint8_t)((next_random(g.random) & FALLER_WAIT_MASK) + FALLER_WAIT_BASE);
-        f->point = next_random(g.random) & FALLER_POINT_MASK;
+        f->timer = (uint8_t)((next_random(&g.random) & FALLER_WAIT_MASK) + FALLER_WAIT_BASE);
+        f->point = next_random(&g.random) & FALLER_POINT_MASK;
     }
     f->timer--;
     object_set_velocity_from_angle(o, f->angle, f->speed);
@@ -928,8 +932,8 @@ static void spill_pour(unsigned slot)
             return;
         piece = &g.objects[to];
         object_start_at_place(SPILL_KIND, slot, (unsigned)to);
-        object_set_vy_high(piece, (uint8_t)((next_random(g.random) & SPILL_VY_MASK) - SPILL_VY_BASE));
-        object_set_vx_high(piece, (uint8_t)((next_random(g.random) & SPILL_VX_MASK) + SPILL_VX_BASE));
+        piece->vy = (int16_t)(uint16_t)((uint16_t)(uint8_t)((next_random(&g.random) & SPILL_VY_MASK) - SPILL_VY_BASE) << 8);   /* object_find_free emptied the slot */
+        piece->vx = (int16_t)(uint16_t)((uint16_t)(uint8_t)((next_random(&g.random) & SPILL_VX_MASK) + SPILL_VX_BASE) << 8);
         object_apply_velocity_y((unsigned)to);
         object_apply_velocity_x((unsigned)to);
         return;
@@ -1213,7 +1217,7 @@ static void scout_walk(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (object_step_frames(slot, g4_scout_walk_list()) != FRAME_CHANGED)
+    if (object_play_list(slot, g4_scout_walk_list()) != FRAME_CHANGED)
         return;
     o->vx = g4_scout_walk_speed(o->facing_left);
     if (object_bounce_at_walls(slot, SCOUT_WALK_HEIGHT)) {
@@ -1250,7 +1254,7 @@ static void scout_hop(unsigned slot)
         }
         return;
     }
-    x = object_x_low(o);
+    x = object_px_x_in_screen(o);
     if (x < SCOUT_WALK_RIGHT && x >= SCOUT_WALK_LEFT) {
         o->facing_left = object_side_of_player(slot) & 0x01u;
         scout_walk(slot);
@@ -1322,7 +1326,7 @@ static void scout_pick(unsigned slot)
  */
 static void scout_twice(unsigned slot)
 {
-    if (object_step_frames(slot, g4_scout_twice_list()) != FRAME_CHANGED)
+    if (object_play_list(slot, g4_scout_twice_list()) != FRAME_CHANGED)
         return;
     scout_spawn_at_step(slot, 0x03, 1);
     scout_spawn_at_step(slot, 0x18, 0);
@@ -1336,7 +1340,7 @@ static void scout_twice(unsigned slot)
 static void scout_end(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    FrameStep step = object_step_frames(slot, g4_scout_end_list());
+    FrameStep step = object_play_list(slot, g4_scout_end_list());
 
     if (step == FRAME_LIST_ENDED) {
         scout_to_wait(o);
@@ -1355,7 +1359,7 @@ static void scout_end(unsigned slot)
 static void scout_frame_list(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    FrameStep step = object_step_frames(slot, g4_scout_frame_list());
+    FrameStep step = object_play_list(slot, g4_scout_frame_list());
 
     if (step == FRAME_LIST_ENDED) {
         scout_to_wait(o);

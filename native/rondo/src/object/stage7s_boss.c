@@ -47,9 +47,12 @@ static void restart_list(Object *o)
 
 static FrameStep step_list(unsigned slot, Stage7sBossList list)
 {
-    return object_step_frames(slot, stage7s_boss_list(list));
+    return object_play_list(slot, stage7s_boss_list(list));
 }
 
+/*
+ * @routine 0CAB:5A0 ResetToStateThree
+ */
 static void back_to_drift(Object *o)
 {
     o->frame = 1;
@@ -84,13 +87,16 @@ static bool out_of_band(const Object *o)
 {
     if ((object_x_screen(o) | object_y_screen(o)) != 0)
         return true;
-    if (object_x_low(o) < 0x20 || object_x_low(o) >= 0xE0)
+    if (object_px_x_in_screen(o) < 0x20 || object_px_x_in_screen(o) >= 0xE0)
         return true;
-    return object_y_low(o) < 0x20 || object_y_low(o) >= 0xC0;
+    return object_px_y_in_screen(o) < 0x20 || object_px_y_in_screen(o) >= 0xC0;
 }
 
 /* @routine 0CAB:40A: towards the player (or, three times in four, a random way) at a speed its drift count gives, slowing to a stop;
-   a pause; again. Out of its band it starts over. */
+   a pause; again. Out of its band it starts over.
+   @routine 0CAB:422 AimAtPlayerThenArm
+   @routine 0CAB:457 MoveAlongAndSlow
+   @routine 0CAB:4CE CountThenStop */
 static void drift(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -100,7 +106,7 @@ static void drift(unsigned slot)
     case 0:
         b->angle = angle_to_player(slot);
         if ((b->drifts & 0x03u) != 0)
-            b->angle = next_random(g.random);
+            b->angle = next_random(&g.random);
         b->speed = stage7s_boss_drift_speed(b->drifts & 0x03u);
         b->drifts++;
         o->substate++;
@@ -121,7 +127,7 @@ static void drift(unsigned slot)
             break;
         }
         b->speed = (uint16_t)(b->speed - slow);
-        b->wait = stage7s_boss_drift_pause(next_random(g.random) & 0x03u);
+        b->wait = stage7s_boss_drift_pause(next_random(&g.random) & 0x03u);
         o->substate++;
         break;
     }
@@ -154,7 +160,7 @@ static void send_bouncer(unsigned slot)
     Stage7sBoss *b = own(slot);
     int to;
 
-    if ((b->frames & 0x03u) != 0 || object_y_low(o) >= 0xA0)
+    if ((b->frames & 0x03u) != 0 || object_px_y_in_screen(o) >= 0xA0)
         return;
     to = object_find_free(FREE_FIRST_SLOT, FREE_END_SLOT);
     if (to < 0)
@@ -168,8 +174,8 @@ static void send_bouncer(unsigned slot)
 /* @routine 0CAB:69A: rises 3 a frame while below Y $30. */
 static void rise(Object *o)
 {
-    if (object_y_low(o) >= 0x30)
-        object_set_y_low(o, (uint8_t)(object_y_low(o) - 3u));
+    if (object_px_y_in_screen(o) >= 0x30)
+        object_set_px_y(o, (uint16_t)(object_px_y(o) - 3u));   /* the low byte is $30 or more: no borrow reaches the screen */
 }
 
 /* @routine 0CAB:62B: two sparks (kind $29) from slot $20. */
@@ -206,6 +212,22 @@ static void summon_guard(unsigned slot, uint8_t n)
     g.objects[GUARD_SLOT].facing_left = g.objects[slot].facing_left;
 }
 
+/*
+ * @routine 0CAB:759 SoundRestartSubstate0CAB_759
+ * @routine 0CAB:768 ListByFacingThenState3_0CAB
+ * @routine 0CAB:509 PickNextMoveBySide
+ * @routine 0CAB:55C StepThenSpawnShot
+ * @routine 0CAB:591 StartShotsUnlessThere
+ * @routine 0CAB:5CD StepThenWaitLonger
+ * @routine 0CAB:5F1 FlickerAndStartPieces
+ * @routine 0CAB:640 StepThenRest
+ * @routine 0CAB:666 StepThenThrowShot
+ * @routine 0CAB:687 SinkWhenPartnerGone
+ * @routine 0CAB:6F3 StepThenThrowSlowShot
+ * @routine 0CAB:719 SetLongWait
+ * @routine 0CAB:722 SinkThenRestart
+ * @routine 0CAB:4D7 JumpByPhaseTable0CAB4D7
+ */
 static void attack(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -248,10 +270,8 @@ static void attack(unsigned slot)
         sparks(slot);
         if (b->wait != 0x18)
             break;
-        object_set_x_screen(o, 0);
-        object_set_x_low(o, stage7s_boss_appear_place(next_random(g.random) & 0x07u));
-        o->y &= ~0xFF0000u;
-        object_set_y_low(o, stage7s_boss_appear_place(next_random(g.random) & 0x07u));
+        object_set_px_x(o, stage7s_boss_appear_place(next_random(&g.random) & 0x07u));   /* screen 0 and the low byte: the whole pixel */
+        object_set_px_y(o, stage7s_boss_appear_place(next_random(&g.random) & 0x07u));
         break;
     case 0x05:                          /* @routine 0CAB:840: reappears */
         if (step_list(slot, S7B_LIST_APPEAR) != FRAME_LIST_ENDED)
@@ -339,6 +359,19 @@ static void send_orbiter(unsigned slot)
     }
 }
 
+/*
+ * @routine 0CAC:145 ListAndSink0CAC
+ * @routine 0CAC:15E ListThenWhenSlot24Gone0CAC
+ * @routine 0CAC:032 JumpByPhaseKeepingPoint0CAC032
+ * @routine 0CAC:059 ListThenStep0CAC_059
+ * @routine 0CAC:178 ListThenStep0CAC_178
+ * @routine 0CAC:21E SpawnWithSound0CAC
+ * @routine 0CAC:19C AimUpUntilTop0CAC
+ * @routine 0CAC:0CE CircleCentre0CAC
+ * @routine 0CAC:1E1 FallThenBecome2E_0CAC
+ * @routine 0CAC:0B4 InWindow0CAC
+ * @routine 0CAC:075 AimUntilInWindow0CAC
+ */
 static void dead(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -355,7 +388,7 @@ static void dead(unsigned slot)
         (void)step_list(slot, S7B_LIST_DEATH_FLOAT);
         object_set_velocity_from_angle(o, angle_to(slot, 0x0080, 0x0020), 0x0100);
         object_apply_velocity(slot);
-        if (object_x_low(o) >= 0x7F && object_x_low(o) < 0x82 && object_y_low(o) >= 0x1F && object_y_low(o) < 0x22) {
+        if (object_px_x_in_screen(o) >= 0x7F && object_px_x_in_screen(o) < 0x82 && object_px_y_in_screen(o) >= 0x1F && object_px_y_in_screen(o) < 0x22) {
             b->angle = 0xC0;
             o->substate++;
         }
@@ -373,8 +406,8 @@ static void dead(unsigned slot)
         break;
     case 3:                             /* sinks to Y $70 */
         (void)step_list(slot, S7B_LIST_DEATH_FLOAT);
-        object_set_y_low(o, (uint8_t)(object_y_low(o) + 1u));
-        if (object_y_low(o) >= 0x70)
+        object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(o) + 1u));
+        if (object_px_y_in_screen(o) >= 0x70)
             o->substate++;
         break;
     case 4:                             /* until the first orbiter is gone */
@@ -391,7 +424,7 @@ static void dead(unsigned slot)
     case 6:                             /* flies at a point 32 down on the player's X; above Y $28, sound $BE */
         object_set_velocity_from_angle(o, angle_to(slot, object_px_x(player), 0x0020), 0x0300);
         object_apply_velocity(slot);
-        if (object_y_low(o) >= 0x28)
+        if (object_px_y_in_screen(o) >= 0x28)
             break;
         sound_play(0xBE);
         restart_list(o);
@@ -423,6 +456,12 @@ static void dead(unsigned slot)
     }
 }
 
+/*
+ * @routine 0CAB:3B9 TurnAngleBack
+ * @routine 0CAB:2E2 JumpByStateTableD
+ * @routine 0CAB:389 SlideAngleDown
+ * @routine 0CAB:3A0 SlideAngleUp
+ */
 static void run_state(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -448,8 +487,7 @@ static void run_state(unsigned slot)
         break;
     case 2:                             /* @routine 0CAB:339: rises at Y $70, bobbing as its speed falls, grows and falls again */
         (void)step_list(slot, S7B_LIST_RISE);
-        o->y &= ~0xFF0000u;
-        object_set_y_low(o, 0x70);
+        object_set_px_y(o, 0x70);       /* screen 0 and the low byte $70 */
         product = scale_by_cosine(b->angle, b->speed);
         o->vy = (int16_t)(uint16_t)(product >> 8);
         object_apply_velocity_y(slot);
@@ -486,7 +524,7 @@ static void run_state(unsigned slot)
             b->drift_wait--;
             break;
         }
-        b->drift_wait = stage7s_boss_drift_wait(next_random(g.random) & 0x03u);
+        b->drift_wait = stage7s_boss_drift_wait(next_random(&g.random) & 0x03u);
         o->state = STATE_ATTACK;
         o->substate = 0;
         break;

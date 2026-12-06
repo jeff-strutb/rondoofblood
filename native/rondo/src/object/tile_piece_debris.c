@@ -66,21 +66,22 @@ static void debris_flight_step(unsigned slot)
     BREAKS_TAKEN(o)++;
     if (BREAKS_TAKEN(o) < tile_piece_record(RECORD_OFFSET(o), FIELD_RECORD_BREAKS)) {
         step = (uint8_t)((uint8_t)(BREAKS_TAKEN(o) - 1u) * 2u + RECORD_OFFSET(o));
-        object_set_vx_high(o, tile_piece_record(step, FIELD_RECORD_SPEEDS));        /* the fractions stay */
-        object_set_vy_high(o, tile_piece_record(step, FIELD_RECORD_SPEEDS + 1u));
+        object_set_vx_whole(o, tile_piece_record(step, FIELD_RECORD_SPEEDS));        /* the fractions stay */
+        object_set_vy_whole(o, tile_piece_record(step, FIELD_RECORD_SPEEDS + 1u));
         object_apply_velocity(slot);
         return;
     }
     g.pieces_broken |= bit_mask(o->start_arg);
     o->kind = tile_piece_record(RECORD_OFFSET(o), FIELD_RECORD_KIND);
     o->state = 0;
-    object_set_vx_high(o, 0);
-    object_set_vy_high(o, 0);
+    object_set_vx_whole(o, 0);
+    object_set_vy_whole(o, 0);
 }
 
 /*
  * @routine 0A9A:0A8 HitTilePiece0A9A
  * @routine 0BFA:0A8 HitTilePiece0BFA
+ * @routine 0D5A:0A8 HitTilePiece0D5A
  * WHAT IT DOES: A break: the piece cannot be hit for $18 frames, draws the next of its scripts (its record's script plus the breaks taken
  * plus one), then takes a step of its breaking.
  */
@@ -96,6 +97,7 @@ static void hit_tile_piece(unsigned slot)
 /*
  * @routine 0A9A:082 DrawTilePiece0A9A
  * @routine 0BFA:082 DrawTilePiece0BFA
+ * @routine 0D5A:082 DrawTilePiece0D5A
  * WHAT IT DOES: Draws the object's tile script (its record's script plus the breaks taken), then looks in the entries table at the row its
  * record gives plus the hit taken: a non-zero entry breaks the piece.
  */
@@ -126,10 +128,10 @@ static void in_range(unsigned slot)
             return;
         }
         if (object_y_screen(o) == Y_SCREEN_ABOVE) {
-            if (object_y_low(o) < Y_ABOVE_FROM)
+            if (object_px_y_in_screen(o) < Y_ABOVE_FROM)
                 return;
         } else {
-            if (object_y_screen(o) != Y_SCREEN_BELOW || object_y_low(o) >= Y_BELOW_UNTIL)
+            if (object_y_screen(o) != Y_SCREEN_BELOW || object_px_y_in_screen(o) >= Y_BELOW_UNTIL)
                 return;
         }
     }

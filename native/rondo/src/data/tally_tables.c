@@ -1,34 +1,70 @@
 /*
- * tally_tables.c: the tally's tables (tally_tables.h), read from the loaded banks where the original's code read them.
+ * tally_tables.c: the tally's tables (tally_tables.h), over the tables as the game holds them (tally_data.h, written by
+ * tools/tablegen/gen_tally.c): the board's cells, whether the stage loaded has the tally, and the glyph pictures of the last scene
+ * loaded that holds them.
  */
-#include "data/data.h"
-#include "data/data_internal.h"
-#include "data/tally_tables.h"
+#include <stdio.h>
+#include <stdlib.h>
 
-#define STAGE_OVERLAY_BANK 3u           /* the stage overlay's relative bank, mapped at $8000 */
-#define OVERLAY_FIRST 0x8000u
-#define TALLY_CELL_SOURCE 0x9613u       /* the board's cells as they start: TallyBoard12CF's copy loop reads $9613,X */
-#define STAGE_BANK_FIRST 0x10u          /* MapStageBanks: relative banks $10 and $11 at MPR5 and MPR6 */
-#define PICTURE_FIRST 0xA000u
-#define PICTURE_END 0xE000u
-#define BANK_SIZE 0x2000u
+#include "data/tally_data.h"
+#include "data/tally_tables.h"
+#include "system/dev_state.h"
+#include "system/stage.h"
+#include "system/state.h"
+
+static uint8_t glyph_scene;             /* the last scene loaded that holds the glyph pictures */
+STATE_KEEP(glyph_scene);
+static uint8_t glyph_loaded;            /* 1 once one has been loaded */
+STATE_KEEP(glyph_loaded);
 
 bool tally_present(void)
 {
-    return stage_overlay_long();
+    unsigned stage = g.stage & STAGE_INDEX_MASK;
+    unsigned secret = (g.stage & STAGE_SECRET_BIT) != 0;
+
+    if (stage >= (secret ? SECRET_STAGES : STAGES)) {
+        fprintf(stderr, "rondo: the tally is asked of stage %u%s, which is not a stage\n", stage, secret ? " (secret)" : "");
+        exit(1);
+    }
+    return tally_present_by_stage[secret][stage] != 0;
 }
 
 uint8_t tally_cell_start(unsigned cell)
 {
-    return loaded_bank(STAGE_OVERLAY_BANK)[(TALLY_CELL_SOURCE - OVERLAY_FIRST + cell % TALLY_CELLS) % BANK_SIZE];
+    return tally_data.cell_starts[cell % TALLY_CELLS];
 }
 
-uint8_t tally_picture_byte(uint16_t address)
+void tally_scene_loaded(uint8_t scene)
 {
-    unsigned place;
+    if (scene < SCENES && tally_glyphs_by_scene[scene]) {
+        glyph_scene = scene;
+        glyph_loaded = 1;
+    }
+}
 
-    if (address < PICTURE_FIRST || address >= PICTURE_END)
-        return 0;
-    place = address - PICTURE_FIRST;
-    return loaded_bank((uint8_t)(STAGE_BANK_FIRST + place / BANK_SIZE))[place % BANK_SIZE];
+static const TallyGlyphs *glyphs(void)
+{
+    if (!glyph_loaded) {
+        fprintf(stderr, "rondo: the tally's glyphs are read before any scene that holds them was loaded\n");
+        exit(1);
+    }
+    return tally_glyphs_by_scene[glyph_scene];
+}
+
+uint8_t tally_cell_glyph_byte(unsigned glyph, unsigned row)
+{
+    if (row >= 8u) {
+        fprintf(stderr, "rondo: a tally cell glyph has 8 rows, none at %u\n", row);
+        exit(1);
+    }
+    return glyphs()->cells[glyph % TALLY_GLYPHS][row];
+}
+
+uint16_t tally_digit_glyph_word(unsigned glyph, unsigned row)
+{
+    if (row >= 16u) {
+        fprintf(stderr, "rondo: a tally digit glyph has 16 rows, none at %u\n", row);
+        exit(1);
+    }
+    return glyphs()->digits[glyph % TALLY_GLYPHS][row];
 }

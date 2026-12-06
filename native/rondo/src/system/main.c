@@ -8,6 +8,7 @@
 #include "npce/npce.h"
 #include "system/dev_record.h"
 #include "system/dev_start.h"
+#include "system/dev_state.h"
 #include "system/frame.h"
 #include "system/run_log.h"
 #include "system/start.h"
@@ -26,6 +27,7 @@ static void update(const npce_input *input)
     static uint32_t updates;
 
     dev_sub_step(++updates);            /* RONDO_DEV_SUB_STEP, a development aid */
+    dev_state_update(input);            /* save states (key 1, RONDO_STATE) and invincibility (key 9), a development aid */
     frame_update(input);
     dev_record_frame();                 /* the lockstep record, when RONDO_DEV_RECORD asks for it */
 }

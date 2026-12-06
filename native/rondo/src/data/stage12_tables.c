@@ -1,65 +1,100 @@
 /*
- * stage12_tables.c: the tables of stage 12's objects' overlay (stage12_tables.h), at the addresses the original's code read them at,
- * in the objects' overlay.
+ * stage12_tables.c: the readers of stage 12's objects' overlay tables (stage12_tables.h), over the tables as the game holds them
+ * (stage12_data.h, written by tools/tablegen). Each reader indexes as the original's code did: an index in a byte where it took one,
+ * so a reader gives what the original read for every index the game can pass.
  */
-#include "data/data_internal.h"
+#include <stdio.h>
+#include <stdlib.h>
+
+#include "data/stage12_data.h"
 #include "data/stage12_tables.h"
 
-#define SPEW_STEPS 0xAECEu              /* X then Y, a pair a direction */
-#define SPLASH_X 0xB3EDu                /* words */
-#define SPLASH_Y 0xB3F5u
-#define SINK_LIST 0xB411u
-#define PIECE_SPEEDS 0xB0D0u            /* four bytes a piece: X word, Y word */
-#define BOXES 0xC6E1u                   /* four bytes a row */
-#define CROSS_LIST 0xC743u
-#define POP_LIST 0xCA1Fu
-#define SLOWING_LIST 0xC27Du
-#define HOVER_LIST 0xC351u
-#define BURST_LIST 0xCF0Du
-#define BIT_LIST 0xB8BFu
-#define SCATTER_STEPS 0xC255u
-#define SCATTER_HEADINGS 0xC257u
-#define START_STEPS 0xC2B6u
-#define START_ANGLES 0xC2B8u
-#define ABOVE_STEPS 0xCEEAu
-#define SHIELD_OFFSETS 0xD010u          /* two bytes a row */
-
-static int16_t word_at(uint16_t address)
+/* An index a table has no entry for: one the code does not give (tools/tablegen gen_stage12.c names each table's domain). */
+static unsigned within(unsigned index, unsigned count, const char *what)
 {
-    const uint8_t *p = overlay_bytes(address);
-
-    return (int16_t)(p[0] | p[1] << 8);
+    if (index >= count) {
+        fprintf(stderr, "rondo: stage 12 has no %s entry %u\n", what, index);
+        exit(1);
+    }
+    return index;
 }
 
-uint8_t stage12_spew_step_x(unsigned direction) { return overlay_bytes(SPEW_STEPS)[(direction & 7u) << 1]; }
-uint8_t stage12_spew_step_y(unsigned direction) { return overlay_bytes(SPEW_STEPS)[((direction & 7u) << 1) + 1u]; }
+int16_t stage12_spew_step_x(unsigned direction)
+{
+    return stage12_data.spew_steps[within(direction, STAGE12_SPEW_DIRECTIONS, "spew step")].vx;
+}
 
-int16_t stage12_splash_vx(unsigned pick) { return word_at((uint16_t)(SPLASH_X + ((pick & 3u) << 1))); }
-int16_t stage12_splash_vy(unsigned pick) { return word_at((uint16_t)(SPLASH_Y + ((pick & 3u) << 1))); }
-const uint8_t *stage12_sink_list(void) { return overlay_bytes(SINK_LIST); }
+int16_t stage12_spew_step_y(unsigned direction)
+{
+    return stage12_data.spew_steps[within(direction, STAGE12_SPEW_DIRECTIONS, "spew step")].vy;
+}
 
-int16_t stage12_piece_vx(unsigned number) { return word_at((uint16_t)(PIECE_SPEEDS + (uint8_t)(number << 2))); }
-int16_t stage12_piece_vy(unsigned number) { return word_at((uint16_t)(PIECE_SPEEDS + 2u + (uint8_t)(number << 2))); }
+int16_t stage12_splash_vx(unsigned pick)
+{
+    return stage12_data.splash_vx[within(pick, STAGE12_SPLASH_PICKS, "splash")];
+}
 
-uint8_t stage12_box_dx(unsigned row) { return overlay_bytes(BOXES)[(uint8_t)(row << 2)]; }
-uint8_t stage12_box_dy(unsigned row) { return overlay_bytes(BOXES)[(uint8_t)(row << 2) + 1u]; }
-uint8_t stage12_box_half_w(unsigned row) { return overlay_bytes(BOXES)[(uint8_t)(row << 2) + 2u]; }
-uint8_t stage12_box_half_h(unsigned row) { return overlay_bytes(BOXES)[(uint8_t)(row << 2) + 3u]; }
+int16_t stage12_splash_vy(unsigned pick)
+{
+    return stage12_data.splash_vy[within(pick, STAGE12_SPLASH_PICKS, "splash")];
+}
 
-const uint8_t *stage12_cross_list(void) { return overlay_bytes(CROSS_LIST); }
-const uint8_t *stage12_pop_list(void) { return overlay_bytes(POP_LIST); }
-const uint8_t *stage12_slowing_list(void) { return overlay_bytes(SLOWING_LIST); }
-const uint8_t *stage12_hover_list(void) { return overlay_bytes(HOVER_LIST); }
-const uint8_t *stage12_burst_list(void) { return overlay_bytes(BURST_LIST); }
-const uint8_t *stage12_bit_list(void) { return overlay_bytes(BIT_LIST); }
+FrameList stage12_sink_list(void)
+{
+    return stage12_data.sink_list;
+}
 
-uint8_t stage12_scatter_step(unsigned facing_left) { return overlay_bytes(SCATTER_STEPS)[facing_left & 0xFFu]; }
-uint8_t stage12_scatter_heading(unsigned facing_left) { return overlay_bytes(SCATTER_HEADINGS)[facing_left & 0xFFu]; }
+int16_t stage12_piece_vx(unsigned number)
+{
+    return stage12_data.piece_speeds[within(number, STAGE12_PIECES, "piece")].vx;
+}
 
-uint8_t stage12_start_step(unsigned facing_left) { return overlay_bytes(START_STEPS)[facing_left & 0xFFu]; }
-uint8_t stage12_start_angle(unsigned index) { return overlay_bytes(START_ANGLES)[index & 0xFFu]; }
+int16_t stage12_piece_vy(unsigned number)
+{
+    return stage12_data.piece_speeds[within(number, STAGE12_PIECES, "piece")].vy;
+}
 
-uint8_t stage12_above_step(unsigned facing_left) { return overlay_bytes(ABOVE_STEPS)[facing_left & 0xFFu]; }
+uint8_t stage12_box_dx(unsigned row)
+{
+    return stage12_data.boxes[within(row, STAGE12_BOX_ROWS, "box")].dx;
+}
 
-uint8_t stage12_shield_dx(unsigned row) { return overlay_bytes(SHIELD_OFFSETS)[(uint8_t)(row << 1)]; }
-uint8_t stage12_shield_dy(unsigned row) { return overlay_bytes(SHIELD_OFFSETS)[(uint8_t)(row << 1) + 1u]; }
+uint8_t stage12_box_dy(unsigned row)
+{
+    return stage12_data.boxes[within(row, STAGE12_BOX_ROWS, "box")].dy;
+}
+
+uint8_t stage12_box_half_w(unsigned row)
+{
+    return stage12_data.boxes[within(row, STAGE12_BOX_ROWS, "box")].half_w;
+}
+
+uint8_t stage12_box_half_h(unsigned row)
+{
+    return stage12_data.boxes[within(row, STAGE12_BOX_ROWS, "box")].half_h;
+}
+
+FrameList stage12_cross_list(void) { return stage12_data.cross_list; }
+FrameList stage12_pop_list(void) { return stage12_data.pop_list; }
+FrameList stage12_slowing_list(void) { return stage12_data.slowing_list; }
+FrameList stage12_hover_list(void) { return stage12_data.hover_list; }
+FrameList stage12_burst_list(void) { return stage12_data.burst_list; }
+FrameList stage12_bit_list(void) { return stage12_data.bit_list; }
+
+uint8_t stage12_scatter_step(unsigned facing_left) { return stage12_data.scatter_steps[facing_left & 0xFFu]; }
+uint8_t stage12_scatter_heading(unsigned facing_left) { return stage12_data.scatter_headings[facing_left & 0xFFu]; }
+
+int16_t stage12_start_step(unsigned facing_left) { return stage12_data.start_steps[facing_left & 0xFFu]; }
+uint8_t stage12_start_angle(unsigned index) { return stage12_data.start_angles[index & 0xFFu]; }
+
+int16_t stage12_above_step(unsigned facing_left) { return stage12_data.above_steps[facing_left & 0xFFu]; }
+
+uint8_t stage12_shield_dx(unsigned row)
+{
+    return stage12_data.shield_offsets[within(row, STAGE12_SHIELD_ROWS, "shield offset")].x;
+}
+
+uint8_t stage12_shield_dy(unsigned row)
+{
+    return stage12_data.shield_offsets[within(row, STAGE12_SHIELD_ROWS, "shield offset")].y;
+}

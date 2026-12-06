@@ -1,36 +1,38 @@
 /*
- * stage9s_tables.h: the tables of stage 9's secret route's objects' overlay (sector 0F69) its own kinds read, at the addresses the
- * original's code read them at. A frame list is a pointer for object_step_frames; a reader says which routine reads it.
+ * stage9s_tables.h: the tables of stage 9's secret route's objects' overlay (sector 0F69) its own kinds read, held in
+ * data/stage9s_data.h. A frame list is a FrameList for object_play_list; a reader says which routine reads it.
  */
 #ifndef RONDO_STAGE9S_TABLES_H
 #define RONDO_STAGE9S_TABLES_H
 
 #include <stdint.h>
 
+#include "data/frame_list.h"
+
 typedef struct Stage9sSpeed {
     int16_t vx, vy;
 } Stage9sSpeed;
 
 /* @routine 0F6B:711: the frame list its own place 0 picks (0 to 6, the table at $BA0A). */
-const uint8_t *stage9s_list(unsigned index);
+FrameList stage9s_list(unsigned index);
 
 /* @routine 0F6B:100 BreakIntoPiecesAtFifthHit: a piece's speeds (0 to 3). */
 Stage9sSpeed stage9s_break_speed(unsigned piece);
 /* @routine 0F6B:72F LoadRecordFrameByKindThenFall: its frame and its wait by its start argument (0 to 4). */
 uint8_t stage9s_hanging_frame(unsigned arg);
 uint8_t stage9s_hanging_wait(unsigned arg);
-/* @routine 0F6C:024 DroppingPieceStep: by its start argument (0 to 3) its list, facing, first step's X speed's high byte and
-   speeds; its sparks' X speed's high byte. */
+/* @routine 0F6C:024 DroppingPieceStep: by its start argument (0 to 3) its list, facing, first step's X speed and
+   speeds; its sparks' X speed (whole speeds: the original's bytes are their high bytes, the low byte 0). */
 uint8_t stage9s_drop_list(unsigned arg);
 uint8_t stage9s_drop_facing(unsigned arg);
-uint8_t stage9s_drop_step_x(unsigned arg);
+int16_t stage9s_drop_step_x(unsigned arg);
 Stage9sSpeed stage9s_drop_speed(unsigned arg);
-uint8_t stage9s_drop_spark_vx_high(unsigned arg);
+int16_t stage9s_drop_spark_vx(unsigned arg);
 /* @routine 0F6C:135 ShardByArgArc0F6C: by its start argument (0 to 6) its frame, its first step's X and Y speeds' high bytes and
    its speeds. */
 uint8_t stage9s_shard_frame(unsigned arg);
-uint8_t stage9s_shard_step_x(unsigned arg);
-uint8_t stage9s_shard_step_y(unsigned arg);
+int16_t stage9s_shard_step_x(unsigned arg);
+int16_t stage9s_shard_step_y(unsigned arg);
 Stage9sSpeed stage9s_shard_speed(unsigned arg);
 /* @routine 0F6D:42D PieceArcThenRest0F6D: by its start argument (0 or 1) its frame, speeds and floor. */
 uint8_t stage9s_piece_frame(unsigned arg);
@@ -44,7 +46,7 @@ typedef struct Stage9sBox {
     uint8_t half_w, half_h, dx, dy;
 } Stage9sBox;
 /* the frame list its own place 0 picks (0 to 15, the table at $C585) */
-const uint8_t *stage9s_boss_list(unsigned index);
+FrameList stage9s_boss_list(unsigned index);
 /* whether it is hittable in state `state` (0 to $0E) */
 uint8_t stage9s_boss_hittable(unsigned state);
 /* its hitbox by its frame */

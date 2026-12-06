@@ -47,7 +47,7 @@ void after_slide_then_list(unsigned scene, unsigned object);
 void after_cycle_lists(unsigned object, unsigned delay, unsigned limit);
 void after_shake(unsigned scene, unsigned object);
 void after_spawn_cycle(unsigned scene, AfterCycle cycle, unsigned object);
-void after_swing(unsigned object, const uint8_t lo[6], const uint8_t hi[6]);
+void after_swing(unsigned object, const int16_t speed[6]);
 void after_load_patterns(unsigned object);
 void after_show_objects_and_clear(unsigned object);
 void after_sparkles(unsigned scene, unsigned base, unsigned object);

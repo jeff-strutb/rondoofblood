@@ -25,9 +25,6 @@
 #define PHASE_FULL 0xFF
 #define TEMPO_PHASE_TOP 0x80
 
-#define HI(v) ((uint8_t)((v) >> 8))
-#define LO(v) ((uint8_t)(v))
-
 /* The PSG voice a channel sounds on: the effect channels 6 and 7 take over voices 4 and 5. */
 unsigned channel_voice(unsigned channel)
 {
@@ -52,7 +49,7 @@ static void set_control(const Driver *d, unsigned channel, uint8_t volume)
     if (effect_holds(d, channel))
         return;
     psg_set_level(voice, volume);
-    psg_set_balance(voice, pan_balance(d->second_balance, HI(d->ch[channel].pan)));
+    psg_set_balance(voice, pan_balance(d->second_balance, fixed_whole(d->ch[channel].pan)));
 }
 
 /*
@@ -110,7 +107,9 @@ void channel_start_envelope(Channel *c)
  */
 void channel_start(Channel *c)
 {
-    c->modulation_mask = (uint16_t)(c->modulation_mask & 0xFF00);
+    /* live, as the four below: the original clears the low byte only (SoundStartChannel's list), so the high byte is what
+       the last sequence left (the mask's high, the pan step's sign, the vibrato's depth, the tempo's fraction) */
+    c->modulation_mask = (uint16_t)(c->modulation_mask / 256u * 256u);
     c->gate_timer = 0;
     c->last_length = 0;
     c->gate = 0;
@@ -121,9 +120,9 @@ void channel_start(Channel *c)
     c->loop_a.detune = 0;
     c->loop_b.detune = 0;
     c->slide_step = 0;
-    c->pan_step = (uint16_t)(c->pan_step & 0xFF00);
+    c->pan_step = (uint16_t)(c->pan_step / 256u * 256u);
     c->glide_frames_set = 0;
-    c->vibrato_depth = (uint16_t)(c->vibrato_depth & 0xFF00);
+    c->vibrato_depth = (uint16_t)(c->vibrato_depth / 256u * 256u);
     c->vibrato_depth_max = 0;
     c->vibrato_grow = 0;
     c->tremolo_depth = 0;
@@ -146,7 +145,7 @@ void channel_start(Channel *c)
     c->tempo_phase = PHASE_FULL;
     c->decay_rate = 0;
     c->release_rate = 0;
-    c->tempo = (uint16_t)((c->tempo & 0x00FF) | TEMPO_START << 8);
+    c->tempo = (uint16_t)(TEMPO_START * 256u + c->tempo % 256u);
     c->tempo_slide_by = 0;
     c->gate_set = 0;
     c->volume_default = 0;
@@ -161,12 +160,13 @@ void channel_start(Channel *c)
  * the next note; on a channel whose waveform is noise, the noise frequency instead. Channels 4 and 5 are left alone
  * while an effect plays on them.
  */
-static void set_frequency(const Driver *d, unsigned channel, uint8_t fine, uint8_t note)
+static void set_frequency(const Driver *d, unsigned channel, uint16_t pitch)
 {
     unsigned voice = channel_voice(channel);
-    uint8_t y = (uint8_t)(note << 1);
-    uint8_t step, low, high, share;
-    bool borrow;
+    uint8_t note = (uint8_t)(pitch / 256u);
+    uint8_t fine = (uint8_t)(pitch % 256u);
+    unsigned entry = note & 0x7Fu;              /* the original indexed its period words by the note doubled in a byte */
+    uint8_t step, share;
 
     if (effect_holds(d, channel))
         return;
@@ -174,24 +174,26 @@ static void set_frequency(const Driver *d, unsigned channel, uint8_t fine, uint8
         psg_noise(voice, true, (uint8_t)((note - 1) & NOISE_RATE_MASK));
         return;
     }
-    step = (uint8_t)(period_byte(y) - period_byte(y + 2u));
+    /* the step is the original's: the two periods' low bytes subtracted, which is the low byte of their difference */
+    step = (uint8_t)(period_word(entry) - period_word(entry + 1u));
     share = (uint8_t)((step * fine) >> 8);
     psg_noise(voice, false, 0);
-    low = period_byte(y);
-    borrow = low < share;
-    high = (uint8_t)(period_byte(y + 1u) - (borrow ? 1 : 0));
-    psg_set_period(voice, (uint16_t)((high << 8 | (uint8_t)(low - share)) & PERIOD_MASK));
+    /* the period less the share, the low byte's borrow taken from the high byte: the word less the share (a byte, so it
+       borrows once at most), wrapping in sixteen bits as the two bytes did */
+    psg_set_period(voice, (uint16_t)((uint16_t)(period_word(entry) - share) & PERIOD_MASK));
 }
 
 /*
  * @routine 004E:0FF SoundScaledOffset
+ * @routine 004E:746 SoundMultiply
+ * @routine 004E:768 SoundMultiplyNibble
  * WHAT IT DOES: A signed offset: an entry of the offset table times the channel's vibrato depth, negated when bit 6
  * of the byte is set.
  */
 static uint16_t scaled_offset(const Channel *c, uint8_t byte)
 {
     uint8_t entry = byte & 0x7F;
-    uint16_t offset = (uint16_t)(vibrato_offset_scale(entry & (OFFSET_ENTRIES - 1)) * HI(c->vibrato_depth));
+    uint16_t offset = (uint16_t)(vibrato_offset_scale(entry & (OFFSET_ENTRIES - 1)) * fixed_whole(c->vibrato_depth));
 
     return entry >= OFFSET_NEGATIVE ? (uint16_t)(0 - offset) : offset;
 }
@@ -210,8 +212,7 @@ static uint16_t vibrato_offset(Channel *c)
  */
 static uint16_t modulate(Channel *c, uint16_t offset)
 {
-    unsigned step = HI(c->modulation_phase);
-    uint16_t word = (uint16_t)(modulation_byte(step) | modulation_byte(step + 1u) << 8);
+    uint16_t word = modulation_word(fixed_whole(c->modulation_phase));
 
     if (c->modulation_speed == 0)
         return offset;
@@ -245,16 +246,14 @@ static void pitch_tick(Driver *d, unsigned channel)
         if (c->vibrato_wait != c->vibrato_delay) {
             c->vibrato_wait++;
         } else {
-            if (HI(c->vibrato_depth) < c->vibrato_depth_max)
+            if (fixed_whole(c->vibrato_depth) < c->vibrato_depth_max)
                 c->vibrato_depth = (uint16_t)(c->vibrato_depth + c->vibrato_grow);
             offset = vibrato_offset(c);
         }
     }
     offset = modulate(c, offset);
     {
-        uint16_t pitch = (uint16_t)(c->pitch + offset);
-
-        set_frequency(d, channel, LO(pitch), HI(pitch));
+        set_frequency(d, channel, (uint16_t)(c->pitch + offset));
     }
 }
 
@@ -287,7 +286,7 @@ static void pitch_tick_plain(Driver *d, unsigned channel)
         word = down ? (uint16_t)(word - step) : (uint16_t)(word + step);
     }
     word = modulate(c, word);
-    set_frequency(d, channel, LO(word), HI(word));
+    set_frequency(d, channel, word);
 }
 
 /*
@@ -298,25 +297,21 @@ static void pitch_tick_plain(Driver *d, unsigned channel)
  */
 static uint16_t divide(uint16_t dividend, uint8_t divisor)
 {
-    uint8_t low = 0, high = 0;
+    uint16_t remainder = 0;             /* the original's two bytes, shifted on as one word */
     uint16_t quotient = 0;
 
     for (int step = 0; step < 16; step++) {
-        bool carry = (dividend & 0x8000) != 0;
-        bool took;
-
+        remainder = (uint16_t)(remainder << 1 | dividend >> 15);
         dividend = (uint16_t)(dividend << 1);
-        high = (uint8_t)(high << 1 | (low >> 7));
-        low = (uint8_t)(low << 1 | (carry ? 1 : 0));
         quotient = (uint16_t)(quotient << 1);
-        took = low >= divisor;
-        if (!took && high != 0) {
-            high--;
-            took = true;
-        }
-        if (took) {
-            high = (uint8_t)(high - (low < divisor ? 1 : 0));
-            low = (uint8_t)(low - divisor);
+        if ((remainder & 0x00FFu) >= divisor) {
+            /* the low byte is not under the divisor: it is taken off, with no borrow */
+            remainder = (uint16_t)(remainder - divisor);
+            quotient++;
+        } else if (remainder >= 0x0100u) {
+            /* the low byte is under it and the high byte is not 0: the high byte down once, then down again by the low
+               byte's borrow, the low byte wrapping: the divisor and a whole high step off the word */
+            remainder = (uint16_t)(remainder - divisor - 0x0100u);
             quotient++;
         }
     }
@@ -328,13 +323,13 @@ static uint16_t divide(uint16_t dividend, uint8_t divisor)
  * WHAT IT DOES: Aims a channel's glide at a pitch: the target kept, and the step a frame that gets there from the
  * pitch it has now in the glide's frames. Nothing without a glide.
  */
-void channel_glide_setup(Channel *c, uint8_t fine, uint8_t note)
+void channel_glide_setup(Channel *c, uint16_t pitch)
 {
     uint16_t distance, step;
 
     if (c->glide_frames == 0)
         return;
-    c->glide_target = (uint16_t)(note << 8 | fine);
+    c->glide_target = pitch;
     distance = (uint16_t)(c->glide_target - c->pitch);
     if (distance & 0x8000)
         step = (uint16_t)(0 - divide((uint16_t)(0 - distance), c->glide_frames));
@@ -358,7 +353,7 @@ static void note_pitch(Driver *d, unsigned channel, uint8_t note)
 
     if (c->fine_tune & 0x80)
         whole--;
-    target = (uint16_t)((whole << 8 | c->fine_tune) + c->loop_a.detune + c->loop_b.detune);
+    target = (uint16_t)((whole * 256u + c->fine_tune) + c->loop_a.detune + c->loop_b.detune);
     c->pitch = target;
     c->vibrato_phase = 0;
     c->vibrato_wait = 0;
@@ -367,9 +362,9 @@ static void note_pitch(Driver *d, unsigned channel, uint8_t note)
     if (c->glide_frames != 0) {
         c->glide_delay = c->glide_delay_set;
         c->pitch = c->glide_from_last ? last : (uint16_t)(target - c->glide_offset);
-        channel_glide_setup(c, LO(target), HI(target));
+        channel_glide_setup(c, target);
     }
-    set_frequency(d, channel, LO(c->pitch), HI(c->pitch));
+    set_frequency(d, channel, c->pitch);
     channel_start_envelope(c);
     c->tremolo_phase = 0;
     c->tremolo_wait = 0;
@@ -443,7 +438,7 @@ static void apply_volume(Driver *d, unsigned channel, uint8_t less)
     uint8_t volume;
 
     envelope_step(c);
-    volume = (uint8_t)(c->volume_base - c->env_level - HI(c->slide) - HI(c->ramp) - less);
+    volume = (uint8_t)(c->volume_base - c->env_level - fixed_whole(c->slide) - fixed_whole(c->ramp) - less);
     if (channel < PSG_CHANNELS)
         volume = (uint8_t)(volume - d->fading);
     volume = (uint8_t)(volume + c->loop_a.volume_add + c->loop_b.volume_add);
@@ -463,7 +458,7 @@ static void ramp_step(Channel *c)
 {
     if (c->gate_timer != 0 || c->ramp_by == 0)
         return;
-    if ((uint8_t)(c->volume_base - HI(c->slide)) < HI(c->ramp))
+    if ((uint8_t)(c->volume_base - fixed_whole(c->slide)) < fixed_whole(c->ramp))
         return;
     c->ramp = (uint16_t)(c->ramp + c->ramp_by);
 }
@@ -500,12 +495,14 @@ static bool volume_tick(Driver *d, unsigned channel)
     return false;
 }
 
-/* A slide on by its step until its whole part reaches the target; used by the volume and the pan. */
+/* A slide on by its step until its whole part reaches the target; used by the volume and the pan.
+   @routine 004D:743 SoundSlideStep
+   @routine 004D:7CC SoundPanSlideStep */
 static void slide_on(uint16_t *step, uint16_t *value, uint8_t target)
 {
     if (*step == 0)
         return;
-    if (HI(*value) == target) {
+    if (fixed_whole(*value) == target) {
         *step = 0;
         return;
     }
@@ -520,9 +517,9 @@ static void tempo_slide_step(Channel *c)
 {
     if (c->tempo_slide_by == 0)
         return;
-    if (c->tempo_target == HI(c->tempo))
+    if (c->tempo_target == fixed_whole(c->tempo))
         c->tempo_slide_by = 0;
-    else if (c->tempo_target > HI(c->tempo))
+    else if (c->tempo_target > fixed_whole(c->tempo))
         c->tempo = (uint16_t)(c->tempo + c->tempo_slide_by);
     else
         c->tempo = (uint16_t)(c->tempo - c->tempo_slide_by);
@@ -550,7 +547,7 @@ static void glide_lookahead(Driver *d, unsigned channel, SongPos *pos)
     fine = c->fine_tune;
     if (fine & 0x80)
         note--;
-    channel_glide_setup(c, fine, note);
+    channel_glide_setup(c, (uint16_t)(note * 256u + fine));
 }
 
 /* ---- notes ---- */
@@ -583,7 +580,7 @@ static void gate_step(Driver *d, unsigned channel)
         silence = c->ramp_by == 0;
     }
     if (!silence) {
-        if ((uint8_t)(c->volume_base - HI(c->slide)) < HI(c->ramp)) {
+        if ((uint8_t)(c->volume_base - fixed_whole(c->slide)) < fixed_whole(c->ramp)) {
             silence = true;
         } else {
             c->ramp = (uint16_t)(c->ramp + c->ramp_by);
@@ -645,6 +642,9 @@ void channel_set_length(Channel *c, uint8_t length, uint8_t gate)
 
 /*
  * @routine 004D:592 SoundChannelTick
+ * @routine 004D:5F1 SoundLoadSequence
+ * @routine 004D:5FC SoundSaveSequence
+ * @routine 004D:607 SoundSequenceFromWord
  * WHAT IT DOES: A frame of one channel: its tempo is added to its phase, and a carry is a tick. Between ticks, a
  * playing note gets its volume and its pitch between ticks. On a tick, the note counts down, and at its end the
  * sequence is read on; the channel is switched off when its sequence ends. A rest only runs its tempo, slide and pan;
@@ -655,7 +655,7 @@ void channel_tick(Driver *d, unsigned channel)
 {
     Channel *c = &d->ch[channel];
     SongPos pos;
-    unsigned sum = (unsigned)HI(c->tempo) + c->tempo_phase;
+    unsigned sum = (unsigned)fixed_whole(c->tempo) + c->tempo_phase;
 
     c->tempo_phase = (uint8_t)sum;
     if (sum <= 0xFF) {                          /* between ticks */

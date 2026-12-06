@@ -48,7 +48,7 @@ static Stage9Raft *raft_of(Object *o)
 /* The object's X in the level: the scroll's X plus its X on the screen. */
 static uint16_t level_x(const Object *o)
 {
-    return (uint16_t)(((uint16_t)g.x_hi_screen[0] << 8 | scroll_low(g.scroll_x[0])) + object_px_x(o));
+    return (uint16_t)(scroll_level_x(0) + object_px_x(o));
 }
 
 /*
@@ -79,6 +79,7 @@ static void note_ridden(unsigned slot)
 /*
  * @routine 0EBC:16F RaftFollow0EBC
  * @routine 0EBC:195 RollOnBeyond0EBB
+ * @routine 0EBC:18C LoopFlagBit00EBC_18C
  * WHAT IT DOES: With the player still across, he is pushed along by its X speed (player_push bit 4) and it stays put in the scroll;
  * else it moves on in the scroll along its X speed.
  */
@@ -160,6 +161,7 @@ void stage9_carry_player_y(unsigned slot, bool ridden)
 
 /*
  * @routine 0EBC:06D RideRaft0EBC
+ * @routine 0EBC:0D5 CountWord_FG_0EBC
  * WHAT IT DOES: Kind $23. It counts its frames. Its record, drifting right a pixel a frame. Then: whether the player rides it; in
  * the sub-mode's step 2 the stage notes his facing, and that he rode it; it bobs on its wave, moves in the scroll, sinks from its
  * $B8th frame, moves along Y and carries him along Y; ridden it takes him along (or moves on when he walks), else it drifts.
@@ -246,12 +248,13 @@ static void bob_by_table(unsigned slot)
         r->bob = 0;
         return;
     }
-    object_add_y_low(o, stage9_raft_bob_step(step));
+    object_add_px_y_in_screen(o, stage9_raft_bob_step(step));
     r->bob++;
 }
 
 /*
  * @routine 0EBC:19A SwingRaft0EBC
+ * @routine 0EBC:0D5 CountWord_FG_0EBC
  * WHAT IT DOES: Kind $43. It counts its frames. Its record, frame $18, not cleared far off, its anchor its X in the level, and with a
  * start argument its swing at angle $80. Then: whether the player rides it; it swings; stepped on this frame and not last it dips;
  * it moves in the scroll; ridden it takes him along (or moves on when he walks), else it moves along its X speed.

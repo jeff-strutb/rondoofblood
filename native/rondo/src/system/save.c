@@ -6,10 +6,46 @@
 #include <string.h>
 
 #include "npce/npce.h"
+#include "data/data.h"
 #include "system/save.h"
 #include "system/state.h"
 
 #define SAVE_NAME "rondo"
+
+/* One slot's disk bytes (the original's $30) made from the typed slot, and the typed slot read from them. The continues and the score total
+   are numbers in the struct and packed decimal bytes (low byte first) on the disk. */
+static void slot_pack(const SaveSlot *slot, uint8_t *out)
+{
+    out[0x00] = slot->character_bits;
+    memcpy(out + 0x01, slot->reached, SAVE_STAGE_BYTES);
+    memcpy(out + 0x0B, slot->visited, SAVE_STAGE_BYTES);
+    memcpy(out + 0x15, slot->name, sizeof slot->name);
+    out[0x1D] = decimal_pair(slot->continues, 0);
+    out[0x1E] = decimal_pair(slot->continues, 1);
+    out[0x1F] = decimal_pair(slot->score_total, 0);
+    out[0x20] = decimal_pair(slot->score_total, 1);
+    out[0x21] = decimal_pair(slot->score_total, 2);
+    out[0x22] = slot->bought[0];
+    out[0x23] = slot->bought[1];
+    out[0x24] = slot->intro_seen;
+    out[0x25] = slot->bonus_seen;
+    memcpy(out + 0x26, slot->spare, sizeof slot->spare);
+}
+
+static void slot_unpack(SaveSlot *slot, const uint8_t *in)
+{
+    slot->character_bits = in[0x00];
+    memcpy(slot->reached, in + 0x01, SAVE_STAGE_BYTES);
+    memcpy(slot->visited, in + 0x0B, SAVE_STAGE_BYTES);
+    memcpy(slot->name, in + 0x15, sizeof slot->name);
+    slot->continues = (uint16_t)decimal_number((uint32_t)in[0x1D] | (uint32_t)in[0x1E] << 8);
+    slot->score_total = decimal_number((uint32_t)in[0x1F] | (uint32_t)in[0x20] << 8 | (uint32_t)in[0x21] << 16);
+    slot->bought[0] = in[0x22];
+    slot->bought[1] = in[0x23];
+    slot->intro_seen = in[0x24];
+    slot->bonus_seen = in[0x25];
+    memcpy(slot->spare, in + 0x26, sizeof slot->spare);
+}
 
 /*
  * @routine 0048:424 BackupRead
@@ -22,10 +58,11 @@ bool save_read(void)
     int got = npce_save_read(SAVE_NAME, bytes, sizeof bytes);
 
     if (got != (int)sizeof bytes) {
-        memset(g.save_file.bytes, 0, sizeof g.save_file.bytes);
+        memset(&g.save_file, 0, sizeof g.save_file);
         return false;
     }
-    memcpy(g.save_file.bytes, bytes, sizeof bytes);
+    for (unsigned slot = 0; slot < SAVE_SLOTS; slot++)
+        slot_unpack(&g.save_file.slots[slot], bytes + save_slot_offset(slot));
     return true;
 }
 
@@ -35,24 +72,48 @@ bool save_read(void)
  */
 bool save_write(void)
 {
-    return npce_save_write(SAVE_NAME, g.save_file.bytes, sizeof g.save_file.bytes) == 0;
+    uint8_t bytes[SAVE_FILE_BYTES];
+
+    memset(bytes, 0, sizeof bytes);
+    for (unsigned slot = 0; slot < SAVE_SLOTS; slot++)
+        slot_pack(&g.save_file.slots[slot], bytes + save_slot_offset(slot));
+    return npce_save_write(SAVE_NAME, bytes, sizeof bytes) == 0;
 }
 
-#include "data/data.h"
-
-/* The slot's place in the file and the progress copied in (the character, the continues, the $14 bytes of StagesReached
-   and StagesVisited), then the file written. */
-static bool save_slot_progress(unsigned offset)
+/* Stage code of the original wrote marks over bytes of the file by their offsets ($2C to $33, $4C, $6B to $6E: SaveBuffer plus an offset). On
+   the disk those bytes are these slots' fields, so the typed file names them: $2C to $2F the last four of slot 0's unnamed bytes, $30 slot 1's
+   first byte and $31 to $33 its first three stage bytes; $4C slot 1's name's last tile; $6B to $6E slot 2's first four visited bytes. */
+void save_rush_marks_set(uint8_t value)
 {
-    uint8_t *slot = g.save_file.bytes + offset;
+    SaveSlot *first = &g.save_file.slots[0];
+    SaveSlot *second = &g.save_file.slots[1];
 
-    slot[SAVE_CHARACTER] = g.progress_character;
-    slot[SAVE_CONTINUES] = (uint8_t)g.continues;
-    slot[SAVE_CONTINUES + 1] = (uint8_t)(g.continues >> 8);
-    for (unsigned i = 0; i < SAVE_STAGE_BYTES; i++) {
-        slot[SAVE_STAGES_REACHED + i] = g.stages_reached[i];
-        slot[SAVE_STAGES_VISITED + i] = g.stages_visited[i];
-    }
+    for (unsigned i = 6; i < 10; i++)
+        first->spare[i] = value;
+    second->character_bits = value;
+    for (unsigned i = 0; i < 3; i++)
+        second->reached[i] = value;
+}
+
+void save_gate_mark_clear(void)
+{
+    g.save_file.slots[1].name[7] = 0;
+}
+
+void save_block_marks_clear(void)
+{
+    for (unsigned i = 0; i < 4; i++)
+        g.save_file.slots[2].visited[i] = 0;
+}
+
+/* The slot's progress copied in (the character, the continues, the $14 stage bytes of StagesReached and StagesVisited), then the file
+   written. A slot's place on the disk is its index times $30 (save_slot_offset). */
+static bool save_slot_progress(SaveSlot *slot)
+{
+    slot->character_bits = g.progress_character;
+    slot->continues = g.continues;
+    memcpy(slot->reached, g.stages_reached, SAVE_STAGE_BYTES);
+    memcpy(slot->visited, g.stages_visited, SAVE_STAGE_BYTES);
     return save_write();
 }
 
@@ -64,43 +125,21 @@ static bool save_slot_progress(unsigned offset)
 bool save_progress(void)
 {
     (void)save_read();
-    return save_slot_progress(save_slot_offset(g.save_slot % SAVE_SLOTS));
-}
-
-/* A packed-decimal add of two bytes and a carry: the sum and its carry (the processor's decimal mode). */
-static uint8_t add_decimal(uint8_t a, uint8_t b, unsigned *carry)
-{
-    unsigned low = (a & 0x0Fu) + (b & 0x0Fu) + *carry;
-    unsigned total;
-
-    if (low >= 0x0A)
-        low += 0x06;
-    total = low + (a & 0xF0u) + (b & 0xF0u);
-    if (total >= 0xA0)
-        total += 0x60;
-    *carry = total > 0xFF;
-    return (uint8_t)total;
+    return save_slot_progress(&g.save_file.slots[g.save_slot % SAVE_SLOTS]);
 }
 
 /*
  * @routine 0045:3E1 SaveScore
- * WHAT IT DOES: As SaveProgress, and first adds the stage's score to the slot's total, in BCD, stopping at 999999.
+ * WHAT IT DOES: As SaveProgress, and first adds the stage's score to the slot's total, stopping at 999999.
  */
 bool save_score(void)
 {
-    unsigned offset = save_slot_offset(g.save_slot % SAVE_SLOTS);
-    uint8_t *total;
-    unsigned carry = 0;
+    SaveSlot *slot = &g.save_file.slots[g.save_slot % SAVE_SLOTS];
+    uint32_t sum;
 
     (void)save_read();
-    total = g.save_file.bytes + offset + SAVE_SCORE_TOTAL;
-    total[0] = add_decimal(g.score_add[0], total[0], &carry);
-    total[1] = add_decimal(g.score_add[1], total[1], &carry);
-    total[2] = add_decimal(0, total[2], &carry);
-    if (carry) {
-        total[0] = 0x99;
-        total[1] = 0x99;
-        total[2] = 0x99;
-    }
-    return save_slot_progress(offset);
+    /* the original added in decimal mode and a carry out of the last byte set every digit to 9: the sum, held at 999999 */
+    sum = slot->score_total + g.score_add;
+    slot->score_total = sum > 999999u ? 999999u : sum;
+    return save_slot_progress(slot);
 }

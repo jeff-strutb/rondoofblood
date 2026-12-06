@@ -42,6 +42,7 @@
 #include "object/stage12s.h"
 #include "object/stage2.h"
 #include "object/stage2s.h"
+#include "system/dev_state.h"
 
 #define KINDS 256u
 
@@ -58,6 +59,7 @@ static void unconverted(unsigned slot)
 
 /*
  * @routine 12D9:313 DispatchByKind12D9 (the table is at $ABAF; kind 0 does nothing; the same bytes as 0EB9:313)
+ * @routine 12DA:773 RunThenFall12DA
  * WHAT IT DOES: Sends an object to the code its kind names (the overlay's table holds one address per kind, kind 1 first).
  * WAITS: no.
  */
@@ -117,3 +119,4 @@ static void dispatch(unsigned slot)
 }
 
 const ObjectStage stage12_objects = { OVERLAY_SECTOR_12D9, dispatch };
+STATE_TARGET(stage12_objects);

@@ -8,6 +8,7 @@
 #include "audio/audio.h"
 #include "math/math.h"
 #include "system/dev_start.h"
+#include "system/dev_state.h"
 #include "system/overlay.h"
 #include "system/frame.h"
 #include "system/mode.h"
@@ -20,8 +21,11 @@
 #include "video/video.h"
 
 static unsigned wait_left;              /* the updates the running wait still has to go (0: none running) */
+STATE_KEEP(wait_left);
 static uint8_t logic_at;                /* where the logic chain stopped (0 on a fresh frame) */
+STATE_KEEP(logic_at);
 static bool random_done;                /* this frame's random step has run */
+STATE_KEEP(random_done);
 
 WaitRun wait_frames(unsigned frames)
 {
@@ -56,7 +60,7 @@ void frame_start(const npce_input *input)
 /* The random numbers' step, which the original made once a frame between the pad and the mode's handler. */
 static void random_step(void)
 {
-    (void)next_random(g.random);
+    (void)next_random(&g.random);
 }
 
 static WaitRun frame_logic(void)

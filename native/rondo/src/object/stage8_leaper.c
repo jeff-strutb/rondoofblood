@@ -65,7 +65,7 @@ static void wait(unsigned slot, Object *o)
 {
     if (g.objects[HELD_SLOT].frame == HELD_FRAME)
         return;
-    (void)object_step_frames(slot, stage8_leaper_list());
+    (void)object_play_list(slot, stage8_leaper_list());
     if (o->start_arg == NEVER_COUNTS_ARG || object_x_screen(o) != 0)
         return;
     if (--leaper(o)->wait == 0)
@@ -80,7 +80,7 @@ static void wait(unsigned slot, Object *o)
  */
 static uint8_t pick_leap(const Object *o, unsigned choice)
 {
-    uint8_t bits = next_random(g.random) & 7u;
+    uint8_t bits = next_random(&g.random) & 7u;
 
     if (choice == CHOICE_A) {
         if (bits < 2)
@@ -102,6 +102,7 @@ static uint8_t pick_leap(const Object *o, unsigned choice)
  * @routine 0D5B:180 FacePlayerThenActByDistance0D5B
  * @routine 0D5B:192 ActByDistanceToPlayer0D5B
  * @routine 0D5B:200 SetPhase2
+ * @routine 0D5B:206 SetPhase3
  * @routine 0D5B:20C SetPhase4
  * WHAT IT DOES: Faces the player and chooses its leap: hit, but not hard, leap 2; else the choice its distance picks, the far one
  * leap 4; and goes on a state.

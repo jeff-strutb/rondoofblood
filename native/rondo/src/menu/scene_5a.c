@@ -31,8 +31,7 @@ enum {
 };
 
 /* Object $10's six X speeds as low and high bytes: -6, -$10, -8, +8, -8, then away to the left at -$60. */
-static const uint8_t SWING_LOW[6] = { 0xFA, 0xF0, 0xF8, 0x08, 0xF8, 0xA0 };
-static const uint8_t SWING_HIGH[6] = { 0xFF, 0xFF, 0xFF, 0x00, 0xFF, 0xFF };
+static const int16_t SWING_SPEED[6] = { -6, -16, -8, 8, -8, -96 };      /* the six X speeds (8.8) */
 
 /*
  * @routine 2703:014 Scene5ABegin
@@ -43,7 +42,7 @@ static WaitRun begin(void)
 {
     if (game_reset() == WAIT_ON)
         return WAIT_ON;
-    cutscene_start(scene_after_script(AFTER_5A));
+    cutscene_start(AFTER_5A, 0);
     return WAIT_DONE;
 }
 
@@ -54,7 +53,7 @@ static WaitRun begin(void)
 static void jitter_scroll(unsigned object)
 {
     (void)object;
-    g.scroll_y[0] = scroll_with_low(g.scroll_y[0], scene_after_quake_step(next_random(g.random) & SHAKE_STEP_MASK));
+    g.scroll_y[0] = scroll_with_px_in_screen(g.scroll_y[0], scene_after_quake_step(next_random(&g.random) & SHAKE_STEP_MASK));
 }
 
 /*
@@ -78,11 +77,11 @@ static void quake_scroll(unsigned object)
             o->state++;
             return;
         }
-        step = scene_after_quake_step(next_random(g.random) & SHAKE_STEP_MASK);
-        g.scroll_y[0] = scroll_with_low(g.scroll_y[0], (uint8_t)(step + (uint8_t)((uint8_t)(QUAKE_FRAMES_FULL - SCENE_TIMER(o)) >> 1)));
+        step = scene_after_quake_step(next_random(&g.random) & SHAKE_STEP_MASK);
+        g.scroll_y[0] = scroll_with_px_in_screen(g.scroll_y[0], (uint8_t)(step + (uint8_t)((uint8_t)(QUAKE_FRAMES_FULL - SCENE_TIMER(o)) >> 1)));
     } else {
-        step = scene_after_quake_step(next_random(g.random) & SHAKE_STEP_MASK);
-        g.scroll_y[0] = scroll_with_low(g.scroll_y[0], (uint8_t)(step + QUAKE_REST_Y));
+        step = scene_after_quake_step(next_random(&g.random) & SHAKE_STEP_MASK);
+        g.scroll_y[0] = scroll_with_px_in_screen(g.scroll_y[0], (uint8_t)(step + QUAKE_REST_Y));
     }
 }
 
@@ -133,7 +132,7 @@ static void spawn_cycle(unsigned object)
 
 static void swing(unsigned object)
 {
-    after_swing(object, SWING_LOW, SWING_HIGH);
+    after_swing(object, SWING_SPEED);
 }
 
 /* The kinds, by number: 1 text, 2 play a list once, 3 slide, 4 slide then list, 5 shake, 6 cycle the lists, 7 sparkles, 8 a

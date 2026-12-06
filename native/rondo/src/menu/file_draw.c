@@ -15,7 +15,6 @@
 #define DIGIT_PALETTE 0x11              /* the digit's and the name's palette byte: palette 1, tile numbers over $FF */
 #define BLANK_TILE 0x3D                 /* a blanked text row's tile */
 #define BLANK_DIGIT_TILE 0x20           /* the blank before a two-digit percentage (with the digit palette byte) */
-#define NAME_AT 0x15                    /* a slot's name in its bytes */
 #define NAME_CHARS 8
 #define ROW_SLOTS 3                     /* the rows of the slot lists count 0 to 2 for the slots, then again */
 static const MapPlace SELECTED_FILE = { 14, 3 };    /* places in the file menu's 64 wide map */
@@ -25,9 +24,6 @@ static const MapPlace CONTINUES = { 45, 26 };
 static const MapPlace FACE = { 41, 8 };
 static const MapPlace SCORE = { 20, 7 };
 static const MapPlace DETAILS_SCORE = { 46, 8 };
-#define SLOT_CONTINUES_LOW 0x1E         /* the slot's continues left: one digit, then two */
-#define SLOT_CONTINUES_HIGH 0x1D
-#define SLOT_SCORE 0x1F                 /* its score total, three bytes low first */
 #define RECOLOUR_END 0x3                /* a tile with this palette ends a run of text */
 #define RECOLOUR_KEEP 0x0               /* a tile with this palette has no number and is rewritten as it is */
 
@@ -103,7 +99,7 @@ static unsigned row_slot(unsigned row)
 void menu_draw_slot_name(unsigned row)
 {
     MapPlace at = file_menu_text_row_place(row);
-    const uint8_t *name = slot_bytes(row_slot(row)) + NAME_AT;
+    const uint8_t *name = slot_data(row_slot(row))->name;
 
     for (unsigned i = 0; i < NAME_CHARS; i++)
         put_entry(&at, map_entry_of(DIGIT_PALETTE, name[i]));
@@ -135,12 +131,13 @@ void menu_draw_slot_percent(unsigned row)
  */
 void menu_draw_slot_continues_and_face(void)
 {
-    const uint8_t *s = slot_bytes(g.save_slot);
+    const SaveSlot *s = slot_data(g.save_slot);
     MapPlace at = CONTINUES;
     unsigned face = g.menu_slot_progress[g.save_slot % MENU_SLOTS];
 
-    put_digit(&at, (uint8_t)(s[SLOT_CONTINUES_LOW] & 0x0F));
-    menu_write_hex_byte(at, s[SLOT_CONTINUES_HIGH]);
+    /* the digits are made where they are shown: the hundreds, then the tens and units */
+    put_digit(&at, decimal_pair(s->continues, 1));
+    menu_write_hex_byte(at, decimal_pair(s->continues, 0));
     at = FACE;
     put_entry(&at, map_entry_of(DIGIT_PALETTE, file_menu_face_tile(face, 0)));
     put_entry(&at, map_entry_of(DIGIT_PALETTE, file_menu_face_tile(face, 1)));
@@ -149,11 +146,11 @@ void menu_draw_slot_continues_and_face(void)
 /* The slot's score total, high byte first, as six digits from `at`. */
 static void draw_score(MapPlace at)
 {
-    const uint8_t *s = slot_bytes(g.save_slot);
+    const SaveSlot *s = slot_data(g.save_slot);
 
-    at = menu_write_hex_byte(at, s[SLOT_SCORE + 2]);
-    at = menu_write_hex_byte(at, s[SLOT_SCORE + 1]);
-    menu_write_hex_byte(at, s[SLOT_SCORE]);
+    at = menu_write_hex_byte(at, decimal_pair(s->score_total, 2));
+    at = menu_write_hex_byte(at, decimal_pair(s->score_total, 1));
+    menu_write_hex_byte(at, decimal_pair(s->score_total, 0));
 }
 
 /*
@@ -221,17 +218,18 @@ void menu_recolor_text_row(unsigned row, unsigned palette_index)
  */
 void menu_place_object_list(unsigned list)
 {
-    const uint8_t *p = file_menu_object_list(list);
-    unsigned slot = p[0];
-    uint8_t x_high = p[1];
+    const FileMenuObjectList *objects = file_menu_object_list(list);
+    unsigned slot = objects->first_slot;
 
-    for (p += 2;; p += 3, slot++) {
+    for (unsigned i = 0; i < objects->count; i++, slot++) {
+        const FileMenuObject *o = &objects->objects[i];
+
         object_clear(slot);
-        if (p[0] == 0)
-            break;
-        object_set_px_x(&g.objects[slot], (uint16_t)(p[0] | x_high << 8));      /* a cleared object: the fractions are 0 */
-        object_set_y_low(&g.objects[slot], p[1]);
-        g.objects[slot].frame = p[2];
+        /* object_clear above: screens and fractions 0, so the whole pixels are the whole positions */
+        g.objects[slot].x = (uint32_t)o->x << 8;
+        g.objects[slot].y = (uint32_t)o->y << 8;
+        g.objects[slot].frame = o->frame;
         g.objects[slot].sprite_set = 4;
     }
+    object_clear(slot);                 /* the slot after the last is cleared too */
 }

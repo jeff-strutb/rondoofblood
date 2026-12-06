@@ -16,17 +16,13 @@
 typedef OBJECT_OWN_VIEW {
     uint8_t unused_0;
     uint8_t walk;                       /* place 1 (work_e): frames of its walk */
-    union {
-        uint16_t long_wait;             /* places 2 and 3 (work_f high, work_g low) from its dive: frames before it hops (state 5) */
-        struct {
-            uint8_t unused_2;
-            uint8_t weave;              /* place 3 (work_g) before its dive: frames of its weave */
-        };
-    };
+    uint16_t long_wait;                 /* places 2 and 3 (work_f high, work_g low) from its dive: frames before it hops (state 5) */
     uint8_t glow;                       /* place 4 (work_h): frames its attribute fades after its dive */
     uint8_t weave_y;                    /* place 5 (work_i): its weave's angle along Y */
     uint8_t sway;                       /* place 6 (work_j): its sway's angle along X */
     uint8_t bounces;                    /* place 7 (work_k): its bounces after a leap */
+    uint8_t weave;                      /* frames of its weave: the original kept it in place 3 (work_g) before its dive, the place the long wait takes
+                                           over at the dive; the two never live at once, so each is its own native field */
 } Stage9Riser;
 OBJECT_OWN_FITS(Stage9Riser);
 
@@ -86,7 +82,7 @@ static void frame_by_rise(unsigned slot)
         o->frame = LAND_FRAME;
         return;
     }
-    (void)object_step_frames(slot, stage9_riser_rise_list());
+    (void)object_play_list(slot, stage9_riser_rise_list());
 }
 
 /*
@@ -98,13 +94,13 @@ static void place_at_random(Object *o)
 {
     uint8_t speed;
 
-    o->x &= ~0xFF0000u;
-    o->y &= ~0xFF0000u;
-    object_set_x_low(o, stage9_riser_x(next_random(g.random)));
+    /* Kind $42's pieces start it at a place (the fractions come with it), so the fractions are kept: the screen and low bytes
+       become the random low byte alone, as one whole-value operation. */
+    o->x = (o->x & 0xFFu) | ((uint32_t)(uint8_t)stage9_riser_x(next_random(&g.random)) << 8);
     speed = g.speed_x[0];
     if (speed != 0)
         object_set_px_x(o, (uint16_t)(object_px_x(o) + (uint16_t)stage9_riser_drift(speed >> 7)));
-    object_set_y_low(o, stage9_riser_y(next_random(g.random)));
+    o->y = (o->y & 0xFFu) | ((uint32_t)(uint8_t)stage9_riser_y(next_random(&g.random)) << 8);
 }
 
 /*
@@ -134,7 +130,7 @@ static void choose_after_walk(unsigned slot)
 
     o->facing_left = (uint8_t)(object_side_of_player(slot) & 0x01u);
     o->vx = 0;
-    choice = stage9_riser_choice(next_random(g.random) >> 4);
+    choice = stage9_riser_choice(next_random(&g.random) >> 4);
     if (choice == 0) {
         o->state = RISER_SPAWN;
         return;
@@ -229,8 +225,8 @@ void stage9_kind_3f(unsigned slot)
         (void)object_load_record(slot);
         o->sprite_attr = RISER_ATTR;
         place_at_random(o);
-        r->sway = next_random(g.random);
-        r->weave = stage9_riser_weave(next_random(g.random));
+        r->sway = next_random(&g.random);
+        r->weave = stage9_riser_weave(next_random(&g.random));
         o->facing_left = (uint8_t)(object_side_of_player(slot) & 0x01u);
         o->vy = RISER_RISE_VY;
         break;
@@ -241,12 +237,12 @@ void stage9_kind_3f(unsigned slot)
         object_apply_velocity(slot);
         if (object_y_screen(o) != 0)
             break;
-        if (object_y_low(o) >= SURFACE_Y)
+        if (object_px_y_in_screen(o) >= SURFACE_Y)
             break;
         o->state++;
         break;
     case RISER_WEAVE:
-        (void)object_step_frames(slot, stage9_riser_weave_list());
+        (void)object_play_list(slot, stage9_riser_weave_list());
         o->vy = (int16_t)(uint16_t)(scale_by_sine(r->weave_y, WEAVE_DEPTH) >> 8);
         object_apply_velocity_y(slot);
         o->vx = (int16_t)(uint16_t)(scale_by_cosine(r->sway, SWAY_WIDTH) >> 8);
@@ -259,7 +255,7 @@ void stage9_kind_3f(unsigned slot)
             break;
         o->vy = DIVE_VY;
         r->glow = DIVE_GLOW;
-        pick = next_random(g.random);
+        pick = next_random(&g.random);
         r->long_wait = stage9_riser_long_wait(pick);
         sound_play(DIVE_SOUND);
         o->state++;
@@ -269,7 +265,7 @@ void stage9_kind_3f(unsigned slot)
             o->sprite_attr = (uint8_t)((r->glow >> 4) + GLOW_ATTR);
             r->glow--;
         }
-        if ((object_y_low(o) & 0xF0u) == DEBRIS_ROW)
+        if ((object_px_y_in_screen(o) & 0xF0u) == DEBRIS_ROW)
             stage9_sound_then_debris(slot);
         if ((object_stop_on_landing(slot, LAND_HEIGHT, true, false) & PROBE_FLOOR) != 0) {
             o->substate = 0;
@@ -289,15 +285,15 @@ void stage9_kind_3f(unsigned slot)
             if (across == 0)
                 break;
             if ((across & 0x80u) == 0) {
-                if (object_x_low(o) < EDGE_NEAR)
+                if (object_px_x_in_screen(o) < EDGE_NEAR)
                     break;
-            } else if (object_x_low(o) >= (uint8_t)(0x100u - EDGE_NEAR)) {
+            } else if (object_px_x_in_screen(o) >= (uint8_t)(0x100u - EDGE_NEAR)) {
                 break;
             }
             object_clear(slot);
             break;
         }
-        (void)object_step_frames(slot, stage9_riser_walk_list());
+        (void)object_play_list(slot, stage9_riser_walk_list());
         if (--r->walk == 0) {
             o->facing_left = (uint8_t)(object_side_of_player(slot) & 0x01u);
             r->walk = WALK_ON;
@@ -307,7 +303,7 @@ void stage9_kind_3f(unsigned slot)
         stop_at_wall(slot);
         break;
     case RISER_WALK:
-        (void)object_step_frames(slot, stage9_riser_walk_list());
+        (void)object_play_list(slot, stage9_riser_walk_list());
         if (--r->walk == 0) {
             choose_after_walk(slot);
             break;
@@ -317,7 +313,7 @@ void stage9_kind_3f(unsigned slot)
         stop_at_wall(slot);
         break;
     case RISER_SPAWN:
-        if (object_step_frames(slot, stage9_riser_spawn_list()) == FRAME_LIST_ENDED) {
+        if (object_play_list(slot, stage9_riser_spawn_list()) == FRAME_LIST_ENDED) {
             to = object_find_free(0x30, 0x40);
             if (to >= 0) {
                 object_start_at_place(SPAWN_KIND, slot, (unsigned)to);
@@ -349,7 +345,7 @@ void stage9_kind_3f(unsigned slot)
             o->substate++;
             break;
         }
-        if ((object_y_low(o) & 0xF0u) == DEBRIS_ROW)
+        if ((object_px_y_in_screen(o) & 0xF0u) == DEBRIS_ROW)
             stage9_sound_then_debris(slot);
         object_apply_gravity_unlimited(slot);
         object_apply_velocity(slot);

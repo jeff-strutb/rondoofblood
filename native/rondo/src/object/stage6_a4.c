@@ -144,7 +144,8 @@ void stage6_follow_parent_y_or_clear(unsigned slot)
     Object *o = &g.objects[slot];
     const Object *owner = &g.objects[OWNER_SLOT(o)];
 
-    object_set_y_low(o, object_y_low(owner));
+    /* the low byte of the pixel alone: its own screen and fraction stay (live) */
+    object_set_px_y(o, (uint16_t)((object_px_y(o) & 0xFF00u) | object_px_y_in_screen(owner)));
     if (owner->state == STATE_ARMED_PARENT_DONE)
         object_clear(slot);
 }
@@ -158,7 +159,7 @@ void stage6_play_list_move_fall(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    (void)object_step_frames(slot, stage6_fall_list(FLAME_PICK(o)));
+    (void)object_play_list(slot, stage6_fall_list(FLAME_PICK(o)));
     object_apply_velocity(slot);
     if (FLAME_PICK(o) != 1)
         return;
@@ -187,7 +188,7 @@ void stage6_move_and_spawn_kind_33(unsigned slot)
         FLAME_PICK(&g.objects[to]) = 1;
         OWNER_SLOT(&g.objects[to]) = OWNER_SLOT(o);
     }
-    object_set_vx_high(o, stage6_shot_speed(o->facing_left));
+    o->vx = stage6_shot_speed(o->facing_left);      /* state 0 of a started slot: the negate above and the moves left its X speed 0, so the fraction is 0 */
     object_apply_velocity_x(slot);
 }
 
@@ -200,7 +201,7 @@ void stage6_play_boxed_list_then_clear(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    (void)object_step_frames(slot, stage6_a_list(STAGE6_A_LIST_BOXED));
+    (void)object_play_list(slot, stage6_a_list(STAGE6_A_LIST_BOXED));
     stage6_hit_box_by_frame_197(slot);
     if (--FLAME_WAIT(o) == 0)
         object_clear(slot);
@@ -222,7 +223,7 @@ void stage6_kind_33(unsigned slot)
         FLAME_WAIT(o) = FLAME_LIFE;
         return;
     }
-    (void)object_step_frames(slot, stage6_timed_list(FLAME_PICK(o)));
+    (void)object_play_list(slot, stage6_timed_list(FLAME_PICK(o)));
     if (--FLAME_WAIT(o) == 0) {
         object_clear(slot);
         return;
@@ -250,8 +251,10 @@ void stage6_carry_held_slot(unsigned slot)
     held = &g.objects[carried];
     object_copy_place(slot, carried);
     offset = stage6_carry_offset_x(frame);
-    object_set_vx_high(held, o->facing_left != 0 ? (uint8_t)((offset ^ 0xFFu) + 1u) : offset);
-    object_set_vy_high(held, stage6_carry_offset_y(frame));
+    /* LIVE (unproven): the held object keeps the fractions of the speeds it had when it was picked up; they move it this once and are
+       cleared just below */
+    held->vx = (int16_t)((held->vx & 0x00FF) | (uint16_t)(o->facing_left != 0 ? (uint8_t)((offset ^ 0xFFu) + 1u) : offset) << 8);
+    held->vy = (int16_t)((held->vy & 0x00FF) | (uint16_t)stage6_carry_offset_y(frame) << 8);
     object_apply_velocity(carried);                     /* the carried object moved by the offset, then stopped */
     held->vx = 0;
     held->vy = 0;
@@ -319,7 +322,7 @@ void stage6_land_then_state_on(unsigned slot)
  */
 void stage6_play_face_then_walk(unsigned slot)
 {
-    (void)object_step_frames(slot, stage6_a_list(STAGE6_A_LIST_FACE_WALK));
+    (void)object_play_list(slot, stage6_a_list(STAGE6_A_LIST_FACE_WALK));
     g.objects[slot].facing_left = object_side_of_player(slot) & SIDE_LEFT;
     stage6_walk_until_edge(slot);
 }
@@ -379,7 +382,7 @@ void stage6_play_list_until_landed(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    (void)object_step_frames(slot, stage6_a_list(STAGE6_A_LIST_UNTIL_LANDED));
+    (void)object_play_list(slot, stage6_a_list(STAGE6_A_LIST_UNTIL_LANDED));
     if ((object_stop_on_landing(slot, PROBE_HEIGHT_WALKER, true, true) & PROBE_FLOOR) == 0)
         return;
     restart_animation(o);
@@ -398,7 +401,7 @@ void stage6_walk_right_counted(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    (void)object_step_frames(slot, stage6_a_list(STAGE6_A_LIST_WALK_RIGHT));
+    (void)object_play_list(slot, stage6_a_list(STAGE6_A_LIST_WALK_RIGHT));
     o->facing_left = 0;
     if (walk_on_ground(slot) && --WALKER_STEPS(o) != 0)
         return;
@@ -417,7 +420,7 @@ void stage6_play_list_then_rise_4b2(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (object_step_frames(slot, stage6_a_list(STAGE6_A_LIST_RISE_FIRST)) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage6_a_list(STAGE6_A_LIST_RISE_FIRST)) != FRAME_LIST_ENDED)
         return;
     o->vx = 0;
     o->vy = RISE_SPEED_FIRST;
@@ -438,7 +441,7 @@ void stage6_fly_list_then_spawn_kind_35(unsigned slot)
 
     object_apply_gravity(slot);
     object_apply_velocity(slot);
-    if (object_step_frames(slot, stage6_a_list(STAGE6_A_LIST_FLY_SPAWN)) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage6_a_list(STAGE6_A_LIST_FLY_SPAWN)) != FRAME_LIST_ENDED)
         return;
     to = object_find_free(SLOT_THROWN_FIRST, SLOT_THROWN_END);
     if (to < 0)
@@ -456,7 +459,7 @@ void stage6_fly_list_then_spawn_kind_35(unsigned slot)
  */
 void stage6_play_list_move_y_clear(unsigned slot)
 {
-    (void)object_step_frames(slot, stage6_a_list(STAGE6_A_LIST_MOVE_Y));
+    (void)object_play_list(slot, stage6_a_list(STAGE6_A_LIST_MOVE_Y));
     stage6_move_y_clear_at_fe(slot);
 }
 
@@ -487,9 +490,9 @@ void stage6_kind_35(unsigned slot)
         return;
     }
     (void)object_load_record(slot);
-    object_set_vy_high(o, RISE_START_LIFT);
+    o->vy = (int16_t)(RISE_START_LIFT << 8);        /* a fresh slot: the fraction is 0 */
     object_apply_velocity_y(slot);
-    object_set_vy_high(o, RISE_SPEED_HIGH);
+    o->vy = (int16_t)(RISE_SPEED_HIGH << 8);        /* the whole part just written with fraction 0 */
 }
 
 /*
@@ -568,10 +571,10 @@ void stage6_play_list_then_rise_652(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (object_step_frames(slot, stage6_a_list(STAGE6_A_LIST_RISE_SECOND)) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage6_a_list(STAGE6_A_LIST_RISE_SECOND)) != FRAME_LIST_ENDED)
         return;
     o->sprite_flip = 0;
-    object_set_vy_high(o, SECOND_RISE_SPEED_HIGH);
+    o->vy = (int16_t)(SECOND_RISE_SPEED_HIGH << 8);     /* state 2 runs once and no write of this kind's Y speed came before it: the fraction is 0 */
     o->state++;
 }
 
@@ -601,9 +604,9 @@ void stage6_bounce_by_list_step(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (object_step_frames(slot, stage6_a_list(STAGE6_A_LIST_BOUNCE)) != FRAME_CHANGED)
+    if (object_play_list(slot, stage6_a_list(STAGE6_A_LIST_BOUNCE)) != FRAME_CHANGED)
         return;
-    object_set_vx_high(o, stage6_bounce_speed_high(BOSS_BOUNCE_SIDE(o)));
+    o->vx = stage6_bounce_speed(BOSS_BOUNCE_SIDE(o));       /* this kind's X speeds are all whole parts (and its negates keep them so): the fraction is 0 */
     stage6_bounce_at_walls_height_f(slot);
 }
 
@@ -635,7 +638,7 @@ void stage6_just_return_0a9f(void)
 void stage6_throw_kind_38_at_frame_c3(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    FrameStep step = object_step_frames(slot, stage6_a_list(STAGE6_A_LIST_THROW_FRAME));
+    FrameStep step = object_play_list(slot, stage6_a_list(STAGE6_A_LIST_THROW_FRAME));
     int to;
 
     if (step == FRAME_LIST_ENDED) {
@@ -690,7 +693,7 @@ void stage6_leap_by_facing_with_sound(unsigned slot)
     Object *o = &g.objects[slot];
 
     sound_play(SOUND_LEAP);
-    o->vx = (int16_t)((unsigned)stage6_leap_facing_speed(o->facing_left) << 8);
+    o->vx = stage6_leap_facing_speed(o->facing_left);
     o->vy = LEAP_SPEED_Y;
     BOSS_WAIT(o) = LEAP_WAIT;
     o->substate++;

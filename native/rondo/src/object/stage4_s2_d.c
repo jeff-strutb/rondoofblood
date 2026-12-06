@@ -52,9 +52,9 @@ void stage4_swing_around_next_and_sound(unsigned slot)
     uint16_t vy;
     unsigned angle;
 
-    (void)object_step_frames(slot, stage4_water_list());
+    (void)object_play_list(slot, stage4_water_list());
     object_copy_place(slot + 1u, slot);
-    object_set_vy_high(o, 0x23);
+    o->vy = (int16_t)((o->vy & 0x00FF) | 0x2300);   /* the fraction stays: live (the last frame's halved Y speed) */
     object_apply_velocity_y(slot);
     velocity = velocity_from_angle(PART_ANGLE(o), 0x1000);
     vy = velocity.y;
@@ -114,14 +114,14 @@ static void tail_by_body_state(unsigned slot)
     const Object *body = &g.objects[slot - 1u], *head = &g.objects[slot - 2u];
     uint16_t speed;
 
-    (void)object_step_frames(slot, stage4_tail_list());
+    (void)object_play_list(slot, stage4_tail_list());
     if (head->kind != 0xAA || head->state >= 0x02)
         o->frame = 0x59;
     if (body->state != 0x01) {
-        object_set_y_low(o, 0x8E);
+        object_set_px_y_in_screen(o, 0x8E);
         return;
     }
-    object_set_y_low(o, (uint8_t)(object_y_low(o) + stage4_tail_bob((uint8_t)((TAIL_TICKS(o) >> 2) & 0x01u))));
+    object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(o) + stage4_tail_bob((uint8_t)((TAIL_TICKS(o) >> 2) & 0x01u))));
     speed = stage4_tail_speed((uint8_t)((object_x_screen(o) & 0x01u) << 1));
     o->vx = (int16_t)speed;
     object_apply_velocity_x(slot);
@@ -149,14 +149,14 @@ static void throw_ember_of_row(unsigned slot, uint8_t row)
 {
     int found = object_find_free(EMBER_FIRST, EMBER_END);
     Object *ember;
-    uint8_t index = (uint8_t)(row << 1);
+    Stage4Speed speed = stage4_ember_speed(row);
 
     if (found < 0)
         return;
     ember = &g.objects[found];
     object_start_at_place(0x9E, slot, (unsigned)found);
-    ember->vx = (int16_t)object_word(stage4_ember_speed(index, 0), 0);      /* a slot just emptied: the fractions are zero */
-    ember->vy = (int16_t)object_word(stage4_ember_speed(index, 1), 0);
+    ember->vx = speed.vx;               /* a slot just emptied: the fractions are zero */
+    ember->vy = speed.vy;
     object_apply_velocity((unsigned)found);
 }
 
@@ -170,7 +170,7 @@ static void burning_water_at_counts(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (object_step_frames(slot, stage4_burning_list()) == FRAME_LIST_ENDED) {
+    if (object_play_list(slot, stage4_burning_list()) == FRAME_LIST_ENDED) {
         g.level_y_word = 0;
         object_clear(slot);
         return;
@@ -236,7 +236,7 @@ void stage4_kind_28(unsigned slot)
     object_clear(to);
     object_start_at_place(0x29, slot, to);
     g.objects[to].start_arg = o->start_arg;
-    row = (uint8_t)((next_random(g.random) & 0x03u) + (uint8_t)(o->start_arg << 2));
+    row = (uint8_t)((next_random(&g.random) & 0x03u) + (uint8_t)(o->start_arg << 2));
     SPAWN_WAIT(o) = stage4_spawn_wait(row);
 }
 
@@ -255,12 +255,12 @@ static void enter_from_random_side(unsigned slot)
     (void)object_load_record(slot);
     facing = o->start_arg;
     if (facing != 0) {
-        if ((next_random(g.random) & 0x01u) != 0 &&
+        if ((next_random(&g.random) & 0x01u) != 0 &&
             (g.objects[20].kind == 0x35 || g.objects[28].kind == 0x35 || g.objects[36].kind == 0x35)) {
             object_clear(slot);
             return;
         }
-        facing = (uint8_t)(next_random(g.random) & 0x01u);
+        facing = (uint8_t)(next_random(&g.random) & 0x01u);
     }
     o->facing_left = facing;
     place = stage4_enter_place((uint8_t)((uint8_t)(o->start_arg << 2) + (uint8_t)(facing << 1)));
@@ -317,7 +317,7 @@ static void walk_until_near_slot_4d(unsigned slot)
         o->state = 0;
         return;
     }
-    step = object_step_frames(slot, stage4_walk_list((uint8_t)(o->start_arg << 1)));
+    step = object_play_list(slot, stage4_walk_list((uint8_t)(o->start_arg << 1)));
     (void)step;
     hits = object_move_and_land(slot, HEIGHT_WALKER);
     if (hits & PROBE_WALL) {
@@ -347,7 +347,7 @@ static void spark_on_first_screen(unsigned slot)
         object_clear(slot);
         return;
     }
-    if (object_step_frames(slot, stage4_spark_list()) == FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage4_spark_list()) == FRAME_LIST_ENDED)
         object_clear(slot);
 }
 

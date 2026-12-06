@@ -18,6 +18,7 @@
 #include "player/maria_input.h"
 #include "player/maria_internal.h"
 #include "player/maria_twins.h"
+#include "player/player_place.h"
 
 enum {
     SLOT_ATTACK = 3, SLOT_ATTACK_SECOND = 4, SLOT_ITEM = 5, SLOT_ITEM_SECOND = 8, SLOT_ITEM4_EXTRA = 9, SLOT_SEQUENCE = 15,
@@ -25,7 +26,7 @@ enum {
     KIND_ATTACK = 1, KIND_ITEM7_PART = 7, KIND_ITEM4 = 4, KIND_ITEM4_EXTRA = 0x0C, KIND_SEQUENCE = 0x0A,
     SOUND_ATTACK = 4, SOUND_THROW = 0x69, SOUND_SEQUENCE = 0x6A,
     ITEM_FOUR = 4, ITEM_SEVEN = 7,
-    ITEM4_EXTRA_HEARTS = 0x50,          /* hearts (BCD) from which item 4 also puts its second object in slot 9 */
+    ITEM4_EXTRA_HEARTS = 50,            /* hearts from which item 4 also puts its second object in slot 9 */
     ITEM4_NOT_NOW = 2,                  /* MT_ITEM4_BY_STATE's answer for a state item 4 cannot be thrown in */
     ATTACK_SEQUENCE = 0x80,             /* g.attack_kind's bit 7: her pad sequence's move */
     STEP_ATTACK = 1, STEP_CRASH = 2, STEP_CRASH_AIR = 5,
@@ -364,8 +365,8 @@ void maria_crash_rise(void)
         return;
     maria_crash_recover();
     g.may_leave_top = 0;
-    if (object_y_low(o) < RISE_ROW_LIMIT)
-        object_set_y_low(o, 0);
+    if (object_px_y_in_screen(o) < RISE_ROW_LIMIT)
+        player_place_y_to(o, 0);
     maria_jump();
 }
 
@@ -522,10 +523,12 @@ void maria_lift_three(void)
 void maria_jump_speed(void)
 {
     Object *o = maria();
-    unsigned lo = (unsigned)object_y_low(o) + scroll_low(g.scroll_y[0]);
-    uint8_t hi = (uint8_t)(g.y_hi_screen[0] + (lo >> 8));
 
-    JUMP_START_Y = (uint16_t)(hi << 8 | (uint8_t)lo);
+    /* her Y on the map: the screen (y_hi_screen) and her Y low byte plus the scroll's, one 16-bit sum. The original added the low
+       bytes, then the screen with the carry; (screen << 8) + low sum, kept to 16 bits, is the same for every input: the low bytes' sum
+       is at most 510 = 0x1FE, its carry is bit 8 of it, and adding it into the screen byte of a 16-bit word with the screen's own value
+       is the screen plus carry, wrapping in the byte as the original's did. */
+    JUMP_START_Y = (uint16_t)((g.y_hi_screen[0] << 8) + object_px_y_in_screen(o) + scroll_px_in_screen(g.scroll_y[0]));
     maria_stop_moving();
     o->vy = JUMP_VY;
     maria_lift_three();

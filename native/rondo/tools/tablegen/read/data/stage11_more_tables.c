@@ -1,0 +1,140 @@
+/*
+ * stage11_more_tables.c: see stage11_more_tables.h. The places are addresses in the objects' overlay at sector 1179 ($A000 on), or, for
+ * the tables of the stage's bank four, addresses in that bank's window ($8000 on).
+ */
+#include "data/data_internal.h"
+#include "data/stage11_more_tables.h"
+
+#define BANK_STAGE_PLUS_4 4u            /* the stage's bank four: the original's zRamBaseBank + 4, mapped at $8000 */
+#define BANK_WINDOW 0x8000u
+
+typedef struct Place {
+    uint16_t address;
+    bool in_bank_four;
+} Place;
+
+#define OVERLAY(a) { (a), false }
+#define BANK_FOUR(a) { (a), true }
+
+static const Place places[S11M_TABLE_COUNT] = {
+    [S11M_FLYER_WAITS] = OVERLAY(0xBA49u),
+    [S11M_FLYER_EDGE_X] = OVERLAY(0xBA8Au),
+    [S11M_FLYER_EDGE_Y] = OVERLAY(0xBABAu),
+    [S11M_FLYER_WEAVE_WAITS] = OVERLAY(0xBB73u),
+    [S11M_FLYER_WEAVE_LIST] = OVERLAY(0xBB83u),
+    [S11M_FLYER_RISE_LIST] = OVERLAY(0xBBC7u),
+    [S11M_FLYER_WALK_LIST] = OVERLAY(0xBC47u),
+    [S11M_FLYER_WALK_SPEEDS] = OVERLAY(0xBC96u),
+    [S11M_FLYER_CHOICES] = OVERLAY(0xBCFFu),
+    [S11M_FLYER_FACING_SPEEDS] = OVERLAY(0xBD0Fu),
+    [S11M_FLYER_SPIT_LIST] = OVERLAY(0xBD3Bu),
+    [S11M_FLYER_BOUNCE_SPEEDS] = OVERLAY(0xBD77u),
+    [S11M_FLYER_SLIDE_STEPS] = OVERLAY(0xBDDDu),
+    [S11M_FLYER_FALL_LIST] = OVERLAY(0xBE22u),
+    [S11M_THROWER_PIECES] = BANK_FOUR(0x9204u),
+    [S11M_THROWER_WAITS] = BANK_FOUR(0x924Bu),
+    [S11M_LEAPER_STARTS] = BANK_FOUR(0x92D4u),
+    [S11M_LEAPER_Y] = BANK_FOUR(0x92DCu),
+    [S11M_LEAPER_LIST] = BANK_FOUR(0x9346u),
+    [S11M_LEAPER_LEAPS] = BANK_FOUR(0x934Fu),
+    [S11M_CARRIER_RANGES] = OVERLAY(0xB112u),
+    [S11M_CARRIER_PACES] = OVERLAY(0xB122u),
+    [S11M_CARRIER_TARGETS] = OVERLAY(0xB1CCu),
+    [S11M_CARRIER_STEPS] = OVERLAY(0xB1D0u),
+    [S11M_TOUCH_LISTS] = OVERLAY(0xB364u),
+    [S11M_LEAP_SPEEDS] = OVERLAY(0xC856u),
+    [S11M_LEAP_REACHES] = OVERLAY(0xC85Cu),
+    [S11M_LEAP_SPEEDS_HIGH] = OVERLAY(0xC888u),
+    [S11M_LEAP_LIST] = OVERLAY(0xC8BEu),
+    [S11M_LEAP_ACCEL] = OVERLAY(0xC907u),
+    [S11M_HELD_SPEEDS] = OVERLAY(0xC99Bu),
+    [S11M_ARM_SPEEDS] = OVERLAY(0xD806u),
+    [S11M_WALKER_FACES] = OVERLAY(0xBE95u),
+    [S11M_WALKER_LISTS] = OVERLAY(0xBF56u),
+    [S11M_WALKER_SPEEDS] = OVERLAY(0xBF5Au),
+    [S11M_WALKER_HOP_SPEEDS] = OVERLAY(0xC01Eu),
+    [S11M_WALKER_COUNTS] = OVERLAY(0xC093u),
+    [S11M_WALKER_STEP_SPEEDS] = OVERLAY(0xC0CFu),
+    [S11M_WALKER_STEP_LIST] = OVERLAY(0xC0D1u),
+    [S11M_WALKER_LEAPS] = OVERLAY(0xC12Eu),
+    [S11M_WALKER_CROUCH_LIST] = OVERLAY(0xC155u),
+    [S11M_WALKER_LAND_LIST] = OVERLAY(0xC182u),
+    [S11M_WALKER_SIDE_SPEEDS] = OVERLAY(0xC1CAu),
+    [S11M_WALKER_PIECES] = OVERLAY(0xC247u),
+    [S11M_WALKER_BOX_ROWS] = OVERLAY(0xC2B9u),
+    [S11M_WALKER_BOXES] = OVERLAY(0xC2D2u),
+    [S11M_GUARD_FACES] = OVERLAY(0xC9C0u),
+    [S11M_GUARD_ROWS] = OVERLAY(0xCAA9u),
+    [S11M_GUARD_PICKS] = OVERLAY(0xCBD7u),
+    [S11M_GUARD_STATES] = OVERLAY(0xCBDFu),
+    [S11M_GUARD_WAITS] = OVERLAY(0xCBE2u),
+    [S11M_GUARD_LUNGES] = OVERLAY(0xCC1Au),
+    [S11M_GUARD_LUNGE_LIST] = OVERLAY(0xCC1Cu),
+    [S11M_GUARD_STOMP_WAITS] = OVERLAY(0xCC9Bu),
+    [S11M_GUARD_STOMP_LISTS] = OVERLAY(0xCC9Fu),
+    [S11M_GUARD_PACE_LIST] = OVERLAY(0xCD02u),
+    [S11M_GUARD_STRIKE_SPEEDS] = OVERLAY(0xCD78u),
+    [S11M_GUARD_STRIKE_LIST] = OVERLAY(0xCD80u),
+    [S11M_GUARD_SHED_LIST] = OVERLAY(0xCDBCu),
+    [S11M_GUARD_SHED_COUNTS] = OVERLAY(0xCDF6u),
+    [S11M_GUARD_SHED_SPEEDS] = OVERLAY(0xCDFEu),
+    [S11M_KEEPER_FACES] = OVERLAY(0xC4A7u),
+    [S11M_KEEPER_HOLD_OFFSETS] = OVERLAY(0xC95Bu),
+    [S11M_KEEPER_WALK_SPEEDS] = OVERLAY(0xC587u),
+    [S11M_KEEPER_WALK_LIST] = OVERLAY(0xC58Bu),
+    [S11M_KEEPER_WAITS] = OVERLAY(0xC5BEu),
+    [S11M_KEEPER_CYCLES] = OVERLAY(0xC638u),
+    [S11M_KEEPER_CAST_LIST_1] = OVERLAY(0xC684u),
+    [S11M_KEEPER_CAST_LIST_2] = OVERLAY(0xC6C8u),
+    [S11M_KEEPER_CAST_LIST_3] = OVERLAY(0xC6E6u),
+    [S11M_KEEPER_STEP_LIST] = OVERLAY(0xC725u),
+    [S11M_KEEPER_STEP_SPEEDS] = OVERLAY(0xC73Eu),
+    [S11M_KEEPER_HOPS] = OVERLAY(0xC782u),
+    [S11M_KEEPER_RISE_LIST] = OVERLAY(0xC790u),
+    [S11M_KEEPER_THROW_COUNTS] = OVERLAY(0xC7D3u),
+    [S11M_KEEPER_THROW_SPEEDS] = OVERLAY(0xC7DBu),
+    [S11M_BOSS_FACES] = OVERLAY(0xD2A7u),
+    [S11M_BOSS_BOX_ROWS] = OVERLAY(0xD2FDu),
+    [S11M_BOSS_BOXES] = OVERLAY(0xD8A6u),
+    [S11M_BOSS_HOLD_OFFSETS] = OVERLAY(0xD810u),
+    [S11M_BOSS_CYCLE] = OVERLAY(0xD4F8u),
+    [S11M_BOSS_DASH_SPEEDS] = OVERLAY(0xD477u),
+    [S11M_BOSS_WALK_LIST] = OVERLAY(0xD479u),
+    [S11M_BOSS_CHARGE_LIST] = OVERLAY(0xD538u),
+    [S11M_BOSS_CHARGE_SPEEDS] = OVERLAY(0xD551u),
+    [S11M_BOSS_RUN_LIST] = OVERLAY(0xD575u),
+    [S11M_BOSS_RUN_SPEEDS] = OVERLAY(0xD582u),
+    [S11M_BOSS_RAM_SPEEDS] = OVERLAY(0xD5BBu),
+    [S11M_BOSS_RAM_LIST] = OVERLAY(0xD5BDu),
+    [S11M_BOSS_THROW_LIST] = OVERLAY(0xD642u),
+    [S11M_BOSS_WAITS] = OVERLAY(0xD678u),
+    [S11M_BOSS_SHED_LIST] = OVERLAY(0xD6D2u),
+    [S11M_BOSS_SHED_COUNTS] = OVERLAY(0xD717u),
+    [S11M_BOSS_SHED_SPEEDS] = OVERLAY(0xD71Fu),
+    [S11M_WAVE_LIST] = OVERLAY(0xCFF2u),
+    [S11M_PIECE_WAITS] = OVERLAY(0xD054u),
+    [S11M_HOME_LIST] = OVERLAY(0xD128u),
+    [S11M_SEGMENT_FRAMES] = OVERLAY(0xD17Au),
+    [S11M_SEGMENT_RATES] = OVERLAY(0xD203u),
+};
+
+const uint8_t *stage11_more_bytes(Stage11MoreTable table)
+{
+    const Place *place = &places[table];
+
+    if (place->in_bank_four)
+        return loaded_bank(BANK_STAGE_PLUS_4) + (place->address - BANK_WINDOW);
+    return overlay_bytes(place->address);
+}
+
+const uint8_t *stage11_more_list_at(Stage11MoreTable table, unsigned offset)
+{
+    const uint8_t *word = stage11_more_bytes(table) + offset;
+
+    return overlay_bytes((uint16_t)(word[0] | word[1] << 8));
+}
+
+const uint8_t *stage11_more_list_by_word(Stage11MoreTable table, unsigned index)
+{
+    return stage11_more_list_at(table, 2u * index);
+}

@@ -49,7 +49,7 @@ static void restart_animation(Object *o)
 static FrameStep face_player_play_list(unsigned slot, Stage7ThrowerList list)
 {
     g.objects[slot].facing_left = object_side_of_player(slot) & 1u;
-    return object_step_frames(slot, stage7_thrower_list(list));
+    return object_play_list(slot, stage7_thrower_list(list));
 }
 
 /*
@@ -60,7 +60,8 @@ static void step_walk(unsigned slot, Object *o)
 {
     if (face_player_play_list(slot, STAGE7_THROWER_WALK) != FRAME_CHANGED)
         return;
-    object_set_vx_high(o, stage7_thrower_step_speed(thrower(o)->way));
+    /* vx is 0 here: the slot started empty, the leap's speed is whole with a zero fraction, and the landing zeroes it. */
+    o->vx = stage7_thrower_step_speed(thrower(o)->way);
     object_apply_velocity_x(slot);
     object_set_px_y(o, (uint16_t)(object_px_y(o) + 1u));
 }
@@ -148,12 +149,12 @@ static void leap(unsigned slot, Object *o)
     case 0:
         if (face_player_play_list(slot, STAGE7_THROWER_LEAP) != FRAME_LIST_ENDED)
             break;
-        o->vx = (int16_t)(stage7_thrower_leap_speed(thrower(o)->way) << 8);
+        o->vx = stage7_thrower_leap_speed(thrower(o)->way);
         o->vy = LEAP_SPEED_Y;
         restart_animation(o);
         o->substate++;
         if (o->start_arg != 0)
-            object_set_vx_high(o, stage7_thrower_leap_speed(o->facing_left ^ 1u));
+            o->vx = stage7_thrower_leap_speed(o->facing_left ^ 1u);   /* the line above wrote a zero fraction */
         break;
     case 1:
         if (object_stop_on_landing(slot, LAND_HEIGHT, true, false) & PROBE_FLOOR)

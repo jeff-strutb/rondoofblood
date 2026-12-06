@@ -8,6 +8,7 @@
 
 #include "data/video_tables.h"
 #include "object/object.h"
+#include "system/dev_state.h"
 #include "system/state.h"
 #include "video/object_sprites.h"
 #include "video/video.h"
@@ -82,7 +83,9 @@ static bool emit_object(unsigned object, int *room)
 /* The table's last entry as the controller's table holds it: the record cleared what was left of the room only while the count
    of sprites left was not zero, so a frame that wrote exactly 63 left the 64th as an earlier frame wrote it. */
 static npce_sprite last_entry;
+STATE_KEEP(last_entry);
 static bool last_entry_set;
+STATE_KEEP(last_entry_set);
 
 static void keep_last_entry(void)
 {

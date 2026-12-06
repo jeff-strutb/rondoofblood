@@ -39,7 +39,7 @@ static WaitRun begin(void)
     if (game_reset() == WAIT_ON)
         return WAIT_ON;
     g.progress_character |= PROGRESS_BIT;
-    cutscene_start(cutscene_script(CUTSCENE_02, 0));
+    cutscene_start(CUTSCENE_02, 0);
     return WAIT_DONE;
 }
 
@@ -65,7 +65,7 @@ static void descend(Object *o)
 
     rise(&g.objects[DESCEND_OBJECT_A]);
     rise(&g.objects[DESCEND_OBJECT_B]);
-    level = object_y_low(&g.objects[DESCEND_OBJECT_B]);
+    level = object_px_y_in_screen(&g.objects[DESCEND_OBJECT_B]);
     if (level == LEVEL_CUE)
         g.objects[CUE_OBJECT].state++;
     else if (level == LEVEL_FRAME)
@@ -91,7 +91,7 @@ static void steps_a(unsigned object)
  * @routine 224B:299 Scene02ScrollUp
  * @routine 224B:2A5 Scene02RaiseSecond
  * @routine 224B:2B5 Scene02Bob
- * @routine 224B:27C Scene02StepsB
+ * @routine 224B:274 Scene02StepsB
  * WHAT IT DOES: The second object's steps by its state: the scroll's Y low put at $FC; moved down by four a frame until 0;
  * object 1's Y raised (16 bits) until its low byte is $50; then bobbing on a sine of 15 around Y $50.
  */
@@ -102,17 +102,20 @@ static void steps_b(unsigned object)
 
     switch (o->state) {
     case 0:
-        g.scroll_y[0] = scroll_with_low(g.scroll_y[0], SCROLL_START);
+        /* scene 02's script has no scroll command (command 16) and nothing else writes the scroll's Y high byte, so it is 0: the
+           pixel is the low byte alone */
+        g.scroll_y[0] = scroll_with_px(g.scroll_y[0], SCROLL_START);
         o->state++;
         break;
     case 1:
-        g.scroll_y[0] = scroll_with_low(g.scroll_y[0], (uint8_t)(scroll_low(g.scroll_y[0]) - SCROLL_STEP));
-        if (scroll_low(g.scroll_y[0]) == 0)
+        /* from $FC down by SCROLL_STEP the pixel is only the low byte (high byte 0), and the step ends at 0 before any wrap */
+        g.scroll_y[0] = scroll_with_px(g.scroll_y[0], (uint16_t)(scroll_px(g.scroll_y[0]) - SCROLL_STEP));
+        if (scroll_px(g.scroll_y[0]) == 0)
             o->state++;
         break;
     case 2:
         object_set_px_y(second, (uint16_t)(object_px_y(second) + 1));
-        if (object_y_low(second) == SECOND_STOP)
+        if (object_px_y_in_screen(second) == SECOND_STOP)
             o->state++;
         break;
     case 3: {

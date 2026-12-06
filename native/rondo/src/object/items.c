@@ -10,6 +10,7 @@
 #include "object/item_views.h"
 #include "object/object.h"
 #include "system/channels.h"
+#include "system/progress.h"
 
 /* The score blend of the stage's rows (hud/number_blend.c: BlendStageScoreAddRows). */
 void score_add_blend(void);
@@ -30,21 +31,7 @@ void score_add_blend(void);
 #define PROBE_HEIGHT_FIRST 0u
 #define PROBE_HEIGHT_CLEAR 2u
 #define FLICKER_BIT 0x02u
-#define BCD_CAP 0x99u
-
-/* Two packed decimal digits and a carry, as the processor's decimal add makes them. */
-static uint8_t bcd_add(uint8_t a, uint8_t b, bool *carry)
-{
-    unsigned sum = (a & 0x0Fu) + (b & 0x0Fu) + (*carry ? 1u : 0u);
-
-    if (sum >= 0x0A)
-        sum += 0x06;
-    sum += (a & 0xF0u) + (b & 0xF0u);
-    if (sum >= 0xA0)
-        sum += 0x60;
-    *carry = (sum & 0xFF00u) != 0;
-    return (uint8_t)sum;
-}
+#define HEARTS_MOST 99u
 
 /*
  * @routine 0519:46A EnterHurtStateOnHit
@@ -89,7 +76,7 @@ void item_animate_kind_88(unsigned slot)
 
     if (o->kind != KIND_88)
         return;
-    object_step_frames(slot, item_list(ITEM_LIST_KIND88));
+    object_play_list(slot, item_list(ITEM_LIST_KIND88));
     ITEM_FRAME(o) = o->frame;
 }
 
@@ -305,12 +292,12 @@ void item_start_kind_from_character(unsigned slot)
 
     if (o->kind == KIND_93 && g.extra_life_taken != 0)
         o->kind = KIND_84;
-    if (item_table_byte(ITEM_CHANGE_KIND, g.item_in_hand) == o->kind)
+    if (item_change_kind(g.item_in_hand) == o->kind)
         o->kind = KIND_84;
     object_load_record(slot);
     o->sprite_flip = g.objects[0].sprite_flip;
     row = (uint8_t)((uint8_t)(o->kind - KIND_84) << 1);
-    ITEM_FRAME(o) = item_table_byte(ITEM_FRAME_BY_CHARACTER, (uint8_t)(row + g.character));
+    ITEM_FRAME(o) = item_frame_by_character((uint8_t)(row + g.character));
 }
 
 /*
@@ -326,12 +313,11 @@ void item_change_kind_from_table(unsigned slot)
     Object *o = &g.objects[slot];
     uint8_t old = g.item_in_hand;
     uint8_t next;
-    unsigned throw_index;
 
     sound_play(KIND_CHANGE_SOUND);
     g.item_first_use = 1;
-    g.item_in_hand = item_table_byte(ITEM_CHANGE_FIELD, (uint8_t)(o->kind - 0x80u));
-    next = item_table_byte(ITEM_CHANGE_KIND, old);
+    g.item_in_hand = item_change_field((uint8_t)(o->kind - 0x80u));
+    next = item_change_kind(old);
     if (next == 0) {
         object_clear(slot);
         return;
@@ -342,9 +328,7 @@ void item_change_kind_from_table(unsigned slot)
     object_copy_place(0, slot);
     object_set_px_y(o, (uint16_t)(object_px_y(o) - 8u));
     o->vy = (int16_t)0xFEC0;
-    throw_index = (uint8_t)(g.objects[0].facing_left << 1);
-    o->vx = (int16_t)(uint16_t)(item_table_byte(ITEM_CHANGE_THROW, throw_index + 1u) << 8
-                                | item_table_byte(ITEM_CHANGE_THROW, throw_index));
+    o->vx = item_change_throw(g.objects[0].facing_left);     /* the sideways speed by the player's facing, a whole speed */
 }
 
 /*
@@ -356,18 +340,18 @@ void item_change_kind_from_table(unsigned slot)
 void item_collect_hearts(unsigned slot)
 {
     unsigned index = (uint8_t)(g.objects[slot].kind - 0x83u);
-    bool carry = false;
+    unsigned hearts;
 
-    sound_play(item_table_byte(ITEM_HEART_SOUND, index));
-    g.hearts = bcd_add(g.hearts, item_table_byte(ITEM_HEART_ADD, index), &carry);
-    if (carry)
-        g.hearts = BCD_CAP;
+    sound_play(item_heart_sound(index));
+    hearts = g.hearts + item_heart_add(index);
+    g.hearts = (uint8_t)(hearts > HEARTS_MOST ? HEARTS_MOST : hearts);
     score_add_blend();
     object_clear(slot);
 }
 
 /*
  * @routine 0519:5B4 CollectScoreItem
+ * @routine 0259:5DA StageObjectBecomeScore (its last part: the marker's value, kind $9F, state 0)
  * WHAT IT DOES: A score item taken: plays sound $0B, adds the points a table gives for its kind less $85 (decimal, two bytes,
  * at most 9999) to the score being added, blends the stage's rows, and the item turns into a score marker (kind $9F) in state 0
  * that waits the table index as its timer.
@@ -377,15 +361,12 @@ void item_collect_score(unsigned slot)
 {
     Object *o = &g.objects[slot];
     unsigned index = (uint8_t)(o->kind - 0x85u);
-    bool carry = false;
 
     sound_play(KIND_CHANGE_SOUND);
-    g.score_add[0] = bcd_add(g.score_add[0], item_table_byte(ITEM_SCORE_ADD, index), &carry);
-    g.score_add[1] = bcd_add(g.score_add[1], 0, &carry);
-    if (carry) {
-        g.score_add[0] = BCD_CAP;
-        g.score_add[1] = BCD_CAP;
-    }
+    /* the sum is held at 9999 (the original's carry out of the second byte set both to $99) */
+    g.score_add = (uint16_t)(g.score_add + item_score_add(index));
+    if (g.score_add > 9999u)
+        g.score_add = 9999u;
     score_add_blend();
     MARKER_VALUE(o) = (uint8_t)index;
     o->kind = KIND_SCORE_MARKER;
@@ -402,16 +383,13 @@ void item_collect_score(unsigned slot)
 void item_start_score_pickup(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    unsigned at;
-    uint16_t points;
 
     object_load_record(slot);
     o->facing_left = 0;
-    at = (unsigned)(MARKER_VALUE(o) << 1) & 0xFFu;
-    points = (uint16_t)(item_table_byte(ITEM_PICKUP_SCORE, at) | item_table_byte(ITEM_PICKUP_SCORE, at + 1u) << 8);
-    if (score_add_word(points))
+    /* the table's word by the timer (the original indexed it at twice the timer, in a byte) */
+    if (score_add_points(item_pickup_score(MARKER_VALUE(o) & 0x7Fu)))
         give_extra_life();
-    o->frame = item_table_byte(ITEM_PICKUP_FRAME, MARKER_VALUE(o));
+    o->frame = item_pickup_frame(MARKER_VALUE(o));
     MARKER_COUNT(o) = 0x18;
     o->vy = (int16_t)0xFE00;
 }
@@ -450,10 +428,10 @@ void item_start_thrown(unsigned slot)
         return;
     }
     object_load_record(slot);
-    o->frame = item_table_byte(ITEM_THROWN_FRAME, THROWN_NUMBER(o));
-    row = (uint8_t)(THROWN_ROW(o) << 2);
-    o->vx = (int16_t)(uint16_t)(item_table_byte(ITEM_THROWN_SPEED, row + 1u) << 8 | item_table_byte(ITEM_THROWN_SPEED, row));
-    o->vy = (int16_t)(uint16_t)(item_table_byte(ITEM_THROWN_SPEED, row + 3u) << 8 | item_table_byte(ITEM_THROWN_SPEED, row + 2u));
+    o->frame = item_thrown_frame(THROWN_NUMBER(o));
+    row = THROWN_ROW(o) & 0x3Fu;            /* the original's row of four bytes, (row << 2) in a byte */
+    o->vx = item_thrown_vx(row);
+    o->vy = item_thrown_vy(row);
 }
 
 /*
@@ -501,7 +479,7 @@ void item_step_release_on_hit(unsigned slot)
         o->frame = 1;
         return;
     }
-    object_step_frames(slot, item_list(ITEM_LIST_RELEASE));
+    object_play_list(slot, item_list(ITEM_LIST_RELEASE));
     if (o->hit_taken < HIT_LIMIT)
         return;
     record_object_event(slot);

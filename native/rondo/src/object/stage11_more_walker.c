@@ -66,7 +66,6 @@ enum MoveStep { MOVE_PICK, MOVE_WALK, MOVE_LEAP, MOVE_CROUCH, MOVE_LAND, MOVE_ST
 #define LAUNCH_VY ((int16_t)0xFD00)
 #define SHATTER_KIND 0x2Du
 #define SHATTER_PIECES 8u
-#define SHATTER_ROW 6u
 #define GONE_KIND 0x9Cu
 #define FLOOR_COLUMNS_ALL 0x01u
 #define WALL_BITS 0x02u
@@ -91,9 +90,9 @@ static void restart_animation(Object *o)
  */
 static void walk_while_frame_changes(unsigned slot, Object *o, unsigned which)
 {
-    if (object_step_frames(slot, stage11_more_list_by_word(S11M_WALKER_LISTS, which)) != FRAME_CHANGED)
+    if (object_play_list(slot, stage11_walker_list(which)) != FRAME_CHANGED)
         return;
-    object_set_vx_high(o, stage11_more_bytes(S11M_WALKER_SPEEDS)[walker_of(o)->side]);
+    o->vx = stage11_walker_speed(walker_of(o)->side);      /* every other X speed of the walker ends with a landing, which zeroes both speeds; the table holds the whole speed */
     object_apply_velocity_x(slot);
 }
 
@@ -167,6 +166,7 @@ static void walk_forward_until_near(unsigned slot, Object *o)
 
 /*
  * @routine 117C:7C6 WalkBackUntilFar117C
+ * @routine 117C:7C5 NoOpStateB (the RTS before it, the early return here)
  * WHAT IT DOES: State 3. It walks with the second list, its side its facing turned round; with the player $6C or more away along X it enters state 2.
  * Then StopAtEdgeOrWall117C.
  * WAITS: no.
@@ -192,8 +192,8 @@ static void launch_hop_by_facing(Object *o)
 {
     o->vx = 0;
     o->vy = 0;
-    object_set_vx_high(o, stage11_more_bytes(S11M_WALKER_HOP_SPEEDS)[o->facing_left]);
-    object_set_vy_high(o, HOP_VY_HIGH);
+    o->vx = stage11_walker_hop_speed(o->facing_left);      /* both speeds were just zeroed above: the fractions are 0 */
+    o->vy = (int16_t)(uint16_t)(HOP_VY_HIGH << 8);
     o->frame = HOP_FRAME;
     walker_of(o)->count = HOP_WAIT;
     o->substate++;
@@ -252,9 +252,9 @@ static void next_random_move(unsigned slot, Object *o)
     Stage11Walker *w = walker_of(o);
 
     w->cycle++;
-    w->wait = stage11_more_bytes(S11M_WALKER_COUNTS)[w->cycle & 0x03u];
+    w->wait = stage11_walker_count(w->cycle);
     w->side = object_side_of_player(slot) & 0x01u;
-    o->substate = (uint8_t)((next_random(g.random) & 0x01u) + 1u);
+    o->substate = (uint8_t)((next_random(&g.random) & 0x01u) + 1u);
 }
 
 /*
@@ -289,7 +289,7 @@ static void walk_by_list(unsigned slot, Object *o)
     FrameStep step;
 
     w->armed = 0;
-    step = object_step_frames(slot, stage11_more_bytes(S11M_WALKER_STEP_LIST));
+    step = object_play_list(slot, stage11_walker_step_list());
     if (step == FRAME_LIST_ENDED) {
         w->armed = 1;
         o->state = WALKER_BACK;
@@ -299,7 +299,7 @@ static void walk_by_list(unsigned slot, Object *o)
         return;
     if (o->frame == STEP_SOUND_FRAME)
         sound_play(STEP_SOUND);
-    object_set_vx_high(o, stage11_more_bytes(S11M_WALKER_STEP_SPEEDS)[w->side]);
+    o->vx = stage11_walker_step_speed(w->side);            /* as the walk: the X fraction is 0 */
     if (object_bounce_at_walls(slot, WALK_HEIGHT))
         drop_on_frame(slot, o);
 }
@@ -315,7 +315,7 @@ static void leap_by_distance(unsigned slot, Object *o)
     unsigned reach = object_distance_x(slot).distance >> 5;
 
     o->substate++;
-    o->vx = (int16_t)object_table_word(stage11_more_bytes(S11M_WALKER_LEAPS) + (reach << 1));
+    o->vx = stage11_walker_leap(reach);
     o->vy = LEAP_VY;
     if (walker_of(o)->side != 0)
         object_negate_velocity_x(slot);
@@ -328,7 +328,7 @@ static void leap_by_distance(unsigned slot, Object *o)
  */
 static void list_then_substate(unsigned slot, Object *o)
 {
-    if (object_step_frames(slot, stage11_more_bytes(S11M_WALKER_CROUCH_LIST)) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage11_walker_crouch_list()) != FRAME_LIST_ENDED)
         return;
     restart_animation(o);
     o->substate++;
@@ -341,7 +341,7 @@ static void list_then_substate(unsigned slot, Object *o)
  */
 static void list_land_then(unsigned slot, Object *o)
 {
-    (void)object_step_frames(slot, stage11_more_bytes(S11M_WALKER_LAND_LIST));
+    (void)object_play_list(slot, stage11_walker_land_list());
     stage11_land_on_row_then_debris(slot);
     if ((object_stop_on_landing(slot, WALK_HEIGHT, true, true) & PROBE_FLOOR) == 0)
         return;
@@ -377,7 +377,7 @@ static void countdown_stop_then_state_3(Object *o)
 static void launch_at_player_side(unsigned slot, Object *o)
 {
     if (o->substate == 0) {
-        o->vx = (int16_t)object_table_word(stage11_more_bytes(S11M_WALKER_SIDE_SPEEDS) + ((object_side_of_player(slot) & 0x01u) << 1));
+        o->vx = stage11_walker_side_speed(object_side_of_player(slot) & 0x01u);
         o->vy = LAUNCH_VY;
         o->frame = HOP_FRAME;
         o->substate++;
@@ -399,15 +399,13 @@ static void launch_at_player_side(unsigned slot, Object *o)
  */
 static void shatter_eight(unsigned slot, Object *o)
 {
-    const uint8_t *rows = stage11_more_bytes(S11M_WALKER_PIECES);
-
     object_clear(slot + 1u);
     if (object_y_screen(o) != 0) {
         object_clear(slot);
         return;
     }
     for (unsigned i = 0; i < SHATTER_PIECES; i++) {
-        const uint8_t *row = rows + i * SHATTER_ROW;
+        Stage11WalkerPiece row = stage11_walker_piece(i);
         int to = object_find_free(FREE_FIRST, FREE_END);
         Object *piece;
 
@@ -416,10 +414,10 @@ static void shatter_eight(unsigned slot, Object *o)
         object_start_at_place(SHATTER_KIND, slot, (unsigned)to);
         piece = &g.objects[to];
         piece->facing_left = o->facing_left;
-        OBJECT_OWN(Stage11Piece, piece)->picture = row[0];
-        OBJECT_OWN(Stage11Piece, piece)->life = row[1];
-        piece->vx = (int16_t)object_word(row[2], row[3]);
-        piece->vy = (int16_t)object_word(row[4], row[5]);
+        OBJECT_OWN(Stage11Piece, piece)->picture = row.picture;
+        OBJECT_OWN(Stage11Piece, piece)->life = row.life;
+        piece->vx = row.vx;
+        piece->vy = row.vy;
     }
     o->kind = GONE_KIND;
     o->state = 0;
@@ -434,7 +432,7 @@ static void shatter_eight(unsigned slot, Object *o)
  */
 static void face_the_player_in_some_states(unsigned slot, Object *o)
 {
-    if (stage11_more_bytes(S11M_WALKER_FACES)[o->state] != 0)
+    if (stage11_walker_faces(o->state) != 0)
         o->facing_left = object_side_of_player(slot) & 0x01u;
 }
 
@@ -469,19 +467,19 @@ static void enter_state_7_if_gone_or_dead(Object *o)
  */
 static void set_hitbox_from_frame_rows(Object *o)
 {
-    unsigned row = stage11_more_bytes(S11M_WALKER_BOX_ROWS)[(uint8_t)(o->frame - FRAME_BASE)];
-    const uint8_t *box = stage11_more_bytes(S11M_WALKER_BOXES) + (uint8_t)(row << 2);
+    Stage11Box box = stage11_walker_box((uint8_t)(o->frame - FRAME_BASE));
 
-    o->hitbox_dx = box[0];
-    o->hitbox_dy = box[1];
-    o->hitbox_half_w = box[2];
-    o->hitbox_half_h = box[3];
+    o->hitbox_dx = box.dx;
+    o->hitbox_dy = box.dy;
+    o->hitbox_half_w = box.half_w;
+    o->hitbox_half_h = box.half_h;
 }
 
 /*
  * @routine 117C:653 CheckedJump117C653 (the table at $BE74: states 0 to 7)
  * @routine 117D:052 JumpByPhaseTable117D052 (the table at $C064: state 5's substates 0 to 5)
  * @routine 117C:7E2 JumpByPhaseTable117C7E2 (the table at $BFF4: state 4's substates 0 to 3)
+ * @routine 117C:76E ProbeHeight12Tail117C
  * WHAT IT DOES: Kind $2B. Counts its ticks, then runs the checks FaceThePlayerInSomeStatesB, EnterState6WhenHitHard, EnterState7IfYHighOrFlagged and
  * SetHitboxFromFrameRowsC, then the handler of its state: 0 starts and makes its neighbour, 1 waits for a hit or the player, 2 walks toward him, 3 walks
  * back, 4 hops (by substate), 5 makes a random move (by substate), 6 launches at him, 7 shatters.

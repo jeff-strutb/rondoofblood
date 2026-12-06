@@ -34,8 +34,7 @@ typedef OBJECT_OWN_VIEW {
     uint8_t wave;                       /* place 4 (work_h): its wave's step */
     uint8_t unused_5_6[2];
     uint8_t bounce;                     /* place 7 (work_k): set by kind $2E as it passes it: it bounces up */
-    uint8_t drop_fraction;              /* place 8 (work_l) */
-    int16_t drop;                       /* places 9 and 10 (work_m, work_n): its Y from the rope while it bounces */
+    uint32_t drop : 24;                 /* places 8 to 10 (work_l the fraction, work_m, work_n): its Y from the rope while it bounces, 16.8 */
     uint8_t ridden;                     /* place 11 (work_o): a bit a frame, newest in bit 0, of whether the player stands on it */
 } Stage9HangingBell;
 OBJECT_OWN_FITS(Stage9HangingBell);

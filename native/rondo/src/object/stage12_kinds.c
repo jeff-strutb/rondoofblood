@@ -24,7 +24,7 @@
 
 static uint8_t random_byte(void)
 {
-    return next_random(g.random);
+    return next_random(&g.random);
 }
 
 /* ---- kind $22: the spewer ---- */
@@ -57,8 +57,9 @@ void stage12_kind_22(unsigned slot)
     for (;;) {
         unsigned direction = s->direction & 7u;
 
-        object_set_vx_high(o, stage12_spew_step_x(direction));
-        object_set_vy_high(o, stage12_spew_step_y(direction));
+        /* Kind $22 is placed by the stream into an emptied slot and writes its speeds only here: their low bytes are 0 throughout. */
+        o->vx = stage12_spew_step_x(direction);
+        o->vy = stage12_spew_step_y(direction);
         object_apply_velocity(slot);
         s->direction++;
         to = object_find_free(SLOT_FREE_FIRST, SLOT_FREE_END);
@@ -70,12 +71,11 @@ void stage12_kind_22(unsigned slot)
     }
     o->kind = KIND_ITEM;
     o->state = 0;
-    object_set_vx_high(o, 0);
-    object_set_vy_high(o, 0);
-    x = (uint16_t)(SETTLE_X - (uint16_t)(g.x_hi_screen[0] << 8 | scroll_low(g.scroll_x[0])));
-    object_set_x_low(o, (uint8_t)x);
-    object_set_x_screen(o, (uint8_t)(x >> 8));
-    object_set_y_low(o, SETTLE_Y);
+    o->vx = 0;                          /* the speeds' low bytes are 0 (see above) */
+    o->vy = 0;
+    x = (uint16_t)(SETTLE_X - scroll_level_x(0));
+    object_set_px_x(o, x);
+    object_set_px_y_in_screen(o, SETTLE_Y);
 }
 
 /* ---- kind $26: the splash ---- */
@@ -87,7 +87,7 @@ void stage12_kind_22(unsigned slot)
  */
 static void splash_sink(unsigned slot)
 {
-    if (object_step_frames(slot, stage12_sink_list()) == FRAME_LIST_ENDED) {
+    if (object_play_list(slot, stage12_sink_list()) == FRAME_LIST_ENDED) {
         object_clear(slot);
         return;
     }
@@ -109,8 +109,9 @@ void stage12_kind_26(unsigned slot)
         return;
     }
     (void)object_load_record(slot);
-    object_set_vx_high(o, (uint8_t)((random_byte() & 0x1Fu) - 0x18u));
-    object_set_vy_high(o, (uint8_t)((random_byte() & 0x0Fu) - 0x20u));
+    /* Kind $26 starts in a slot object_find_free emptied (the arena's splash): both speeds' low bytes are 0. */
+    o->vx = (int16_t)((uint16_t)(uint8_t)((random_byte() & 0x1Fu) - 0x18u) << 8);
+    o->vy = (int16_t)((uint16_t)(uint8_t)((random_byte() & 0x0Fu) - 0x20u) << 8);
     object_apply_velocity(slot);
     o->vx = stage12_splash_vx(random_byte() & 0x03u);
     o->vy = stage12_splash_vy(random_byte() & 0x03u);
@@ -221,16 +222,15 @@ void stage12_kind_33(unsigned slot)
 
     if (o->state == 0) {
         (void)object_load_record(slot);
-        object_set_vx_high(o, CROSS_VX);
+        o->vx = (int16_t)(CROSS_VX << 8);    /* kind $33 is placed by the stream into an emptied slot: the low byte is 0 */
         object_apply_velocity_x(slot);
         object_set_px_y(o, CROSS_Y);
-        object_set_vy_high(o, CROSS_VY);
-        object_set_vy_low(o, 0);
+        o->vy = (int16_t)(CROSS_VY << 8);
         g.raster_effect = CROSS_RASTER;
         g.raster_arg = CROSS_RASTER_LINE;
         return;
     }
-    (void)object_step_frames(slot, stage12_cross_list());
+    (void)object_play_list(slot, stage12_cross_list());
     object_apply_velocity_y(slot);
     if (object_y_screen(o) != CROSS_END_SCREEN)
         return;
@@ -255,15 +255,15 @@ void stage12_kind_36(unsigned slot)
 
     if (o->state == 0) {
         (void)object_load_record(slot);
-        object_set_vy_high(o, (uint8_t)((random_byte() & 0x0Fu) - 0x1Cu));
+        /* Kind $36 is placed by the stream into an emptied slot: the Y speed's low byte is 0 at the first write. */
+        o->vy = (int16_t)((uint16_t)(uint8_t)((random_byte() & 0x0Fu) - 0x1Cu) << 8);
         object_apply_velocity_y(slot);
-        object_set_vy_high(o, 0xFE);
-        object_set_vy_low(o, 0x80);
+        o->vy = (int16_t)0xFE80;
         return;
     }
     o->sprite_attr = POP_SPRITE_ATTR;
     object_apply_velocity_y(slot);
-    if (object_step_frames(slot, stage12_pop_list()) == FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage12_pop_list()) == FRAME_LIST_ENDED)
         object_clear(slot);
 }
 
@@ -323,7 +323,7 @@ static void start_eight(unsigned slot)
         if (to < 0)
             return;
         object_start_at_place(KIND_PIECE, slot, (unsigned)to);
-        object_set_y_low(&g.objects[to], BURST_Y);
+        object_set_px_y(&g.objects[to], BURST_Y);      /* the burst object's Y screen is 0 (fall_then_burst tests it), which the piece took */
         OBJECT_OWN(Stage12Piece, &g.objects[to])->number = (uint8_t)number;
     }
 }
@@ -337,11 +337,11 @@ static void fall_then_burst(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    (void)object_step_frames(slot, stage12_burst_list());
+    (void)object_play_list(slot, stage12_burst_list());
     object_apply_velocity(slot);
     if (object_y_screen(o) != 0)
         return;
-    if (object_y_low(o) < BURST_FLOOR)
+    if (object_px_y_in_screen(o) < BURST_FLOOR)
         return;
     start_eight(slot);
     object_clear(slot);
@@ -349,6 +349,7 @@ static void fall_then_burst(unsigned slot)
 
 /*
  * @routine 12DE:6B6 LoadAimFromAbove12DE
+ * @routine 12DF:016 Slot16FrameIn74To76_12DF
  * WHAT IT DOES: Kind $3A. Its record, a step of X by slot $10's facing and $E0 of Y, then a speed of $0600 at the angle to the point
  * 20 on from the player's Y; afterwards it falls and bursts.
  * WAITS: no.
@@ -364,8 +365,9 @@ void stage12_kind_3a(unsigned slot)
         return;
     }
     (void)object_load_record(slot);
-    object_set_vx_high(o, stage12_above_step(g.objects[LEADER_SLOT].facing_left));
-    object_set_vy_high(o, AIM_FALL_VY_HIGH);
+    /* Kind $3A starts in slot $13 emptied by object_clear (the walker's w2_shoot): its speeds' low bytes are 0. */
+    o->vx = stage12_above_step(g.objects[LEADER_SLOT].facing_left);
+    o->vy = (int16_t)(AIM_FALL_VY_HIGH << 8);
     object_apply_velocity(slot);
     angle = angle_between_offset(object_px_x(o), object_px_y(o), object_px_x(p), object_px_y(p), 0x0000, AIM_BELOW);
     object_set_velocity_from_angle(o, angle, AIM_SPEED);
@@ -419,8 +421,10 @@ void stage12_kind_3b(unsigned slot)
                     s->struck = 1;
                 return;
             }
-            object_set_vx_high(o, o->hitbox_dx);
-            object_set_vy_high(o, o->hitbox_dy);
+            /* The shield's slot was emptied by object_clear (w2_load) and its speeds are written only here, high bytes alone (negation
+               keeps a low byte of 0): both low bytes are 0. */
+            o->vx = (int16_t)((uint16_t)o->hitbox_dx << 8);
+            o->vy = (int16_t)((uint16_t)o->hitbox_dy << 8);
             if (o->facing_left != 0)
                 object_negate_velocity_x(slot);
             object_apply_velocity(slot);

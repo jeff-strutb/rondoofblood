@@ -22,6 +22,13 @@
 #define EFFECT_CHANNEL_A 6
 #define EFFECT_CHANNEL_B 7
 
+/* The whole part of an 8.8 value the channel keeps (tempo, slide, ramp, pan, vibrato depth, modulation phase, pitch): its
+   integer, as arithmetic on the whole value. */
+static inline uint8_t fixed_whole(uint16_t value)
+{
+    return (uint8_t)(value >> 8);
+}
+
 /* A loop of a sequence: A and B are two, each with the volume and the detune it adds while it runs. */
 typedef struct Loop {
     SongPos start;                      /* where the loop's first command is */
@@ -116,6 +123,9 @@ VoiceVerdict voice_request(VoiceUnit *unit, bool playing, uint8_t command, uint8
 VoicePlay voice_retry(const VoiceUnit *unit);
 /* How long a play lasts, in updates of `update_hz`, rounded up (conversion guide section 6). */
 uint32_t play_updates(uint32_t codes, uint32_t rate_mhz, uint32_t update_hz);
+/* The frames a voice holds the unit for, by the original's frames: the whole ones it plays through; the frame it ends
+   in is free (SoundStartVoice's priority, the game's intent rather than where in that frame the game's logic ran). */
+uint32_t voice_frames(uint32_t codes, uint32_t rate_mhz);
 /* The rate a rate code plays at, in thousandths of a hertz. */
 uint32_t adpcm_rate_mhz(uint8_t rate);
 
@@ -125,11 +135,13 @@ typedef enum MessageKind {
     MSG_INIT,                           /* SoundInit */
     MSG_COMMAND,                        /* a command of the driver (SoundCommand): `command`, with the stage and character */
     MSG_PAUSE,                          /* the game's pause went on or off: `on` */
-    MSG_ADPCM_MEMORY,                   /* what the game loaded into ADPCM memory is the sample `sample` */
+    MSG_SOUND_LOADED,                   /* the sound the game loaded for the voices is the sample `sample` */
     MSG_VOICE_PLAY,                     /* play `sample` whole at rate code `rate` (ad_cplay) */
     MSG_VOICE_STOP,                     /* ad_stop */
     MSG_VOICE_FADE,                     /* take the sample voice's volume to `volume` over `ms` (cd_fade of the ADPCM) */
-    MSG_VOICE_RESTORE                   /* the sample voice's volume back to full (cd_fade 0) */
+    MSG_VOICE_RESTORE,                  /* the sample voice's volume back to full (cd_fade 0) */
+    MSG_STATE_SAVE,                     /* a save state (system/dev_state.c): the driver's state copied to driver_shared */
+    MSG_STATE_LOAD                      /* a loaded state: the driver's state taken from driver_shared, the chip and voice set from it */
 } MessageKind;
 
 typedef struct AudioMessage {
@@ -144,7 +156,7 @@ typedef struct AudioMessage {
     uint32_t ms;
 } AudioMessage;
 
-#define ADPCM_MEMORY_BYTES 0x10000u     /* the ADPCM unit's memory */
+#define SOUND_BYTES 0x10000u            /* a loaded sound's bytes: each fills the unit's 64 KB, so a voice's 16-bit place is in it */
 #define ADPCM_VOICE 0                   /* the sample voice the ADPCM plays on */
 
 typedef struct Driver {
@@ -158,7 +170,9 @@ typedef struct Driver {
     bool second_balance;                /* the second balance table: command $FD */
     uint8_t args[3];                    /* the arguments of the command last read; kept between reads as the original's were */
     VoiceUnit voice;
-    npce_sample adpcm_memory;           /* the sample the voices play: what the game last loaded into ADPCM memory */
+    uint32_t ticks;                     /* the driver's frames, counted */
+    uint32_t voice_over;                /* the frame from which the voice playing no longer holds the unit (voice_frames) */
+    npce_sample sound;                  /* the sample the voices play: the sound the game last loaded */
 } Driver;
 
 /* psg.c: the PSG's six voices, as the driver sets them (a voice's level and balance are kept, as the chip's registers
@@ -172,6 +186,39 @@ void psg_load_wave(unsigned voice, uint8_t wave);           /* the voice off and
 void psg_main_volume(bool full);
 void psg_lfo_off(void);
 
+/* The chip's registers as the driver last wrote them (psg.c keeps them for save states: the engine's voices cannot be read). */
+typedef struct PsgVoice {
+    uint8_t level, balance;
+    uint16_t period;
+    uint8_t noise_on, noise_rate;
+    uint8_t steps[32];
+} PsgVoice;
+typedef struct PsgState {
+    PsgVoice voice[PSG_CHANNELS];
+    uint8_t main_level;
+} PsgState;
+void psg_state_read(PsgState *out);
+void psg_state_restore(const PsgState *in);     /* the registers taken and every one written to the engine's voices again */
+
+/* A save state's part of the audio thread (development aid, system/dev_state.c): the driver, the chip and the sample voice's
+   play. The game thread asks with MSG_STATE_SAVE and reads it once driver_shared_state is DRIVER_SHARED_READY; it fills it and
+   sends MSG_STATE_LOAD to give one back. */
+typedef struct VoiceNow {
+    uint32_t sample, start, length;     /* the play last started (length 0: to the sample's end) */
+    uint8_t rate;
+    uint8_t playing;                    /* at the save: whether it still played, and the codes it had left */
+    uint32_t left;
+} VoiceNow;
+typedef struct DriverShared {
+    Driver driver;
+    PsgState psg;
+    VoiceNow voice;
+} DriverShared;
+enum { DRIVER_SHARED_IDLE, DRIVER_SHARED_ASKED, DRIVER_SHARED_READY };
+extern DriverShared driver_shared;
+int driver_shared_state(void);          /* DRIVER_SHARED_*, read with acquire */
+void driver_shared_set(int state);      /* written with release */
+
 /* channel.c: a channel's frame */
 unsigned channel_voice(unsigned channel);                   /* the PSG voice a channel sounds on */
 bool effect_holds(const Driver *d, unsigned channel);       /* an effect plays on the voice of PSG channel 4 or 5 */
@@ -184,7 +231,7 @@ void channel_tick(Driver *d, unsigned channel);             /* SoundChannelTick 
 void channel_start_note(Driver *d, unsigned channel, uint8_t note, uint8_t length, uint8_t gate, uint8_t volume);
 void channel_rest(Driver *d, unsigned channel, uint8_t length);
 void channel_set_length(Channel *c, uint8_t length, uint8_t gate);
-void channel_glide_setup(Channel *c, uint8_t fine, uint8_t note);
+void channel_glide_setup(Channel *c, uint16_t pitch);       /* aims the glide at a pitch, the note in the high byte of its 8.8 */
 
 /* sequence.c: reading a sequence */
 #define GLIDE_TO_COMMAND 0xF3           /* the sequence command the glide's lookahead takes */

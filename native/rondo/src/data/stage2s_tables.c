@@ -1,185 +1,152 @@
 /*
- * stage2s_tables.c: the tables of stage 2's secret route's objects' overlay (stage2s_tables.h), at the addresses the original's
- * code read them at, in the objects' overlay.
+ * stage2s_tables.c: the readers of stage 2's secret route's objects' tables (stage2s_tables.h), over the tables as the game holds
+ * them (stage2s_data.h, written by tools/tablegen). Each reader indexes as the original's code did: an index in a byte where it
+ * took one, so a reader gives what the original read for every index the game can pass.
  */
-#include "data/data_internal.h"
+#include "data/stage2s_data.h"
 #include "data/stage2s_tables.h"
 
-#define STRUCK_LIST 0xB136u
-#define BOUNCER_LAUNCH_VX_HIGH 0xB92Eu  /* by the facing */
-#define BOUNCER_VX_AFTER 0xB930u        /* a word by the facing */
-#define BOUNCER_LIST 0xB97Eu
-#define BOUNCER_VX 0xB989u              /* sixteen words */
-#define BOUNCER_VY 0xB9A9u              /* eight words */
-#define BOUNCER_FALL_LIST 0xB9F9u
-#define BOUNCER_END_LIST 0xBA15u
-#define FOLLOW_VX_HIGH 0xBA90u          /* four bytes */
-#define AIM_STEPS 0xBB60u               /* $FF, then $01 */
-#define LAUNCH_VX_HIGH 0xBBB6u          /* by the facing; the two after it are the speed after the launch */
-#define FALL_LIST 0xBBF1u
-#define TURN_SPEEDS 0xBBF7u             /* a byte every other one, by the side */
-#define RUN_LIST 0xBC14u
-#define FLINGS 0xBC69u                  /* four bytes a fling: X speed, then Y speed, low bytes first */
-
-static uint16_t word_of(const uint8_t *p)
+int16_t stage2s_follow_vx(unsigned place)
 {
-    return (uint16_t)(p[0] | p[1] << 8);
-}
-
-uint8_t stage2s_follow_vx_high(unsigned place)
-{
-    return overlay_bytes(FOLLOW_VX_HIGH)[place & 0xFFu];
+    return stage2s_data.follow_vxs[place & 0xFFu];
 }
 
 uint8_t stage2s_aim_step(bool negative)
 {
-    return overlay_bytes(AIM_STEPS)[negative ? 1 : 0];
+    return stage2s_data.aim_steps[negative ? 1 : 0];
 }
 
-uint8_t stage2s_bouncer_launch_vx_high(unsigned facing_left)
+int16_t stage2s_bouncer_launch_vx(unsigned facing_left)
 {
-    return overlay_bytes(BOUNCER_LAUNCH_VX_HIGH)[facing_left & 0xFFu];
+    return stage2s_data.bouncer_launch_vxs[facing_left & 0xFFu];
 }
 
+/* A word at twice the facing, in a byte. */
 int16_t stage2s_bouncer_vx_after(unsigned facing_left)
 {
-    return (int16_t)word_of(overlay_bytes(BOUNCER_VX_AFTER) + (uint8_t)(facing_left << 1));
+    return stage2s_data.bouncer_vx_afters[facing_left & 0x7Fu];
 }
 
-const uint8_t *stage2s_bouncer_list(void)
+FrameList stage2s_bouncer_list(void)
 {
-    return overlay_bytes(BOUNCER_LIST);
+    return stage2s_data.bouncer_list;
 }
 
 int16_t stage2s_bouncer_vx(unsigned pick)
 {
-    return (int16_t)word_of(overlay_bytes(BOUNCER_VX) + ((pick & 0x0Fu) << 1));
+    return stage2s_data.bouncer_vxs[pick & 0x0Fu];
 }
 
 int16_t stage2s_bouncer_vy(unsigned pick)
 {
-    return (int16_t)word_of(overlay_bytes(BOUNCER_VY) + ((pick & 0x07u) << 1));
+    return stage2s_data.bouncer_vys[pick & 0x07u];
 }
 
-const uint8_t *stage2s_bouncer_fall_list(void)
+FrameList stage2s_bouncer_fall_list(void)
 {
-    return overlay_bytes(BOUNCER_FALL_LIST);
+    return stage2s_data.bouncer_fall_list;
 }
 
-const uint8_t *stage2s_bouncer_end_list(void)
+FrameList stage2s_bouncer_end_list(void)
 {
-    return overlay_bytes(BOUNCER_END_LIST);
+    return stage2s_data.bouncer_end_list;
 }
 
-const uint8_t *stage2s_struck_list(void)
+FrameList stage2s_struck_list(void)
 {
-    return overlay_bytes(STRUCK_LIST);
+    return stage2s_data.struck_list;
 }
 
-uint8_t stage2s_launch_vx_high(unsigned facing_left)
+int16_t stage2s_launch_vx(unsigned facing_left)
 {
-    return overlay_bytes(LAUNCH_VX_HIGH)[facing_left & 0xFFu];
+    return stage2s_data.launch_vxs[facing_left & 0xFFu];
 }
 
-uint8_t stage2s_launch_vx_high_after(unsigned facing_left)
+int16_t stage2s_launch_vx_after(unsigned facing_left)
 {
-    return overlay_bytes(LAUNCH_VX_HIGH + 2u)[facing_left & 0xFFu];
+    return stage2s_data.launch_vxs_after[facing_left & 0xFFu];
 }
 
-const uint8_t *stage2s_fall_list(void)
+FrameList stage2s_fall_list(void)
 {
-    return overlay_bytes(FALL_LIST);
+    return stage2s_data.fall_list;
 }
 
-uint8_t stage2s_turn_speed_byte(unsigned side)
+/* A byte at twice the side, in a byte: held as the speed with the byte in both halves. */
+int16_t stage2s_turn_speed(unsigned side)
 {
-    return overlay_bytes(TURN_SPEEDS)[(uint8_t)(side << 1)];
+    return stage2s_data.turn_speeds[side & 0x7Fu];
 }
 
-const uint8_t *stage2s_run_list(void)
+FrameList stage2s_run_list(void)
 {
-    return overlay_bytes(RUN_LIST);
+    return stage2s_data.run_list;
 }
 
+/* Four bytes a fling at four times the pick (0 to 7), in a byte. */
 Stage2sSpeed stage2s_fling(unsigned pick)
 {
-    const uint8_t *r = overlay_bytes(FLINGS) + (uint8_t)((pick & 7u) << 2);
-    Stage2sSpeed speed = { (int16_t)word_of(r), (int16_t)word_of(r + 2) };
-
-    return speed;
+    return stage2s_data.flings[pick & 7u];
 }
 
 /* ---- the boss ---- */
 
-#define BOSS_FRAME_LISTS 0xB169u        /* by the frame less 1 */
-#define BOSS_WALK_SPEEDS 0xB462u        /* a byte every other one, by the facing */
-#define BOSS_ATTACK_PICKS 0xB4ECu       /* eight bytes */
-#define BOSS_JUMP_VX 0xB532u            /* a word by the facing */
-#define BOSS_ATTR_COUNTS 0xB795u        /* three counts, then the three attributes */
-#define BOSS_THROW_COUNTS 0xB7D7u       /* eight counts */
-#define BOSS_THROW_SPEEDS 0xB7DFu       /* X then Y speed's high byte, a pair each */
-#define BOSS_PATTERNS 0xB869u           /* 27 addresses */
-
-static const uint16_t boss_lists[BOSS_LISTS] = {
-    [BOSS_LIST_ENTER] = 0xB289u, [BOSS_LIST_SWOOP] = 0xB30Bu, [BOSS_LIST_WALK] = 0xB375u, [BOSS_LIST_TURN] = 0xB411u,
-    [BOSS_LIST_CROUCH] = 0xB525u, [BOSS_LIST_RISE] = 0xB579u, [BOSS_LIST_DROP] = 0xB580u, [BOSS_LIST_SWEEP] = 0xB62Bu,
-    [BOSS_LIST_THROW] = 0xB675u, [BOSS_LIST_SINK] = 0xB74Du,
-};
-
-const uint8_t *stage2s_boss_list(Stage2sBossList list)
+FrameList stage2s_boss_list(Stage2sBossList list)
 {
-    return overlay_bytes(boss_lists[list]);
+    return stage2s_data.boss_lists[list];
 }
 
 uint8_t stage2s_boss_frame_list(uint8_t frame_less_one)
 {
-    return overlay_bytes(BOSS_FRAME_LISTS)[frame_less_one];
+    return stage2s_data.boss_frame_lists[frame_less_one];
 }
 
-uint8_t stage2s_boss_walk_speed_byte(unsigned facing_left)
+/* A byte at twice the facing, in a byte: held as the speed with the byte in both halves. */
+int16_t stage2s_boss_walk_speed(unsigned facing_left)
 {
-    return overlay_bytes(BOSS_WALK_SPEEDS)[(uint8_t)(facing_left << 1)];
+    return stage2s_data.boss_walk_speeds[facing_left & 0x7Fu];
 }
 
+/* A word at twice the facing, in a byte. */
 int16_t stage2s_boss_jump_vx(unsigned facing_left)
 {
-    return (int16_t)word_of(overlay_bytes(BOSS_JUMP_VX) + (uint8_t)(facing_left << 1));
+    return stage2s_data.boss_jump_vxs[facing_left & 0x7Fu];
 }
 
 uint8_t stage2s_boss_attack_pick(unsigned count)
 {
-    return overlay_bytes(BOSS_ATTACK_PICKS)[count & 7u];
+    return stage2s_data.boss_attack_picks[count & 7u];
 }
 
+/* Steps 0 to 2: the loop over STAGE2S_BOSS_ATTR_STEPS (object/stage2s_boss.c). */
 uint8_t stage2s_boss_attr_count(unsigned step)
 {
-    return overlay_bytes(BOSS_ATTR_COUNTS)[step];
+    return stage2s_data.boss_attr_counts[step % STAGE2S_BOSS_ATTR_STEPS];
 }
 
 uint8_t stage2s_boss_attr(unsigned step)
 {
-    return overlay_bytes(BOSS_ATTR_COUNTS + STAGE2S_BOSS_ATTR_STEPS)[step];
+    return stage2s_data.boss_attrs[step % STAGE2S_BOSS_ATTR_STEPS];
 }
 
+/* Throws 0 to 7: the loop over STAGE2S_BOSS_THROWS (object/stage2s_boss.c). */
 uint8_t stage2s_boss_throw_count(unsigned throw)
 {
-    return overlay_bytes(BOSS_THROW_COUNTS)[throw];
+    return stage2s_data.boss_throw_counts[throw % STAGE2S_BOSS_THROWS];
 }
 
-uint8_t stage2s_boss_throw_vx_high(unsigned throw)
+int16_t stage2s_boss_throw_vx(unsigned throw)
 {
-    return overlay_bytes(BOSS_THROW_SPEEDS)[throw << 1];
+    return stage2s_data.boss_throw_speeds[throw % STAGE2S_BOSS_THROWS].vx;
 }
 
-uint8_t stage2s_boss_throw_vy_high(unsigned throw)
+int16_t stage2s_boss_throw_vy(unsigned throw)
 {
-    return overlay_bytes(BOSS_THROW_SPEEDS)[(throw << 1) + 1u];
+    return stage2s_data.boss_throw_speeds[throw % STAGE2S_BOSS_THROWS].vy;
 }
 
-/* @routine 05CC:058 ErodePattern05CC058's table and 05CC:09F's address stepped as a whole word */
+/* Patterns 0 to 26 and words 0 to 63: the loops of object/stage2s_boss.c dissolve. */
 TileWord stage2s_boss_pattern_word(unsigned pattern, unsigned word)
 {
-    uint16_t address = (uint16_t)(word_of(overlay_bytes((uint16_t)(BOSS_PATTERNS + 2u * pattern))) + word);
-
-    return tile_word_of(address);
+    return stage2s_data.boss_patterns[pattern % STAGE2S_BOSS_PATTERNS][word % STAGE2S_BOSS_PATTERN_WORDS];
 }

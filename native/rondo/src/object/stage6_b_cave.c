@@ -233,7 +233,7 @@ void stage6_step_with_armor(unsigned slot)
     Object *o = &g.objects[slot];
 
     o->pace |= PACE_ARMOUR;
-    if (object_step_frames(slot, stage6_armor_list()) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage6_armor_list()) != FRAME_LIST_ENDED)
         return;
     o->pace &= (uint8_t)~PACE_ARMOUR;
     restart_animation(o);
@@ -275,7 +275,7 @@ void stage6_choose_next_move(unsigned slot)
 void stage6_step_and_shout(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    FrameStep step = object_step_frames(slot, stage6_shout_list(CAVE_ABOVE(o)));
+    FrameStep step = object_play_list(slot, stage6_shout_list(CAVE_ABOVE(o)));
 
     if (step == FRAME_LIST_ENDED) {
         restart_animation(o);
@@ -305,8 +305,8 @@ void stage6_shoot_arrow(unsigned slot, unsigned cue)
     arrow = &g.objects[found];
     object_start_at_place(KIND_ARROW, slot, (unsigned)found);
     object_sound_if_on_first_screen(SOUND_ARROW, slot);
-    object_set_vx_high(arrow, (uint8_t)stage6_arrow_speed(cue, 0));
-    object_set_vy_high(arrow, (uint8_t)stage6_arrow_speed(cue, 1));
+    arrow->vx = stage6_arrow_speed(cue, 0);     /* find_free emptied the slot: the fractions are 0 */
+    arrow->vy = stage6_arrow_speed(cue, 1);
     object_apply_velocity((unsigned)found);
 }
 
@@ -321,7 +321,7 @@ void stage6_flash_and_count(unsigned slot)
     Object *o = &g.objects[slot];
 
     o->sprite_attr = BROKEN_ATTR;
-    (void)object_step_frames(slot, stage6_flash_list());
+    (void)object_play_list(slot, stage6_flash_list());
     if (--CAVE_BROKEN_FRAMES(o) == 0) {
         object_clear(slot);
         return;
@@ -356,7 +356,7 @@ void stage6_walk_by_phase(unsigned slot, unsigned phase)
     Object *o = &g.objects[slot];
 
     o->vx = stage6_phase_walk_speed(phase);
-    if (object_step_frames(slot, stage6_walk_list(phase)) != FRAME_CHANGED)
+    if (object_play_list(slot, stage6_walk_list(phase)) != FRAME_CHANGED)
         return;
     stage6_slow_to_player(slot);
     if (CAVE_WAY(o) != 0)
@@ -454,7 +454,7 @@ void stage6_chase_player_b(unsigned slot)
 void stage6_step_and_lunge(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    FrameStep step = object_step_frames(slot, stage6_lunge_list());
+    FrameStep step = object_play_list(slot, stage6_lunge_list());
 
     if (step == FRAME_LIST_ENDED) {
         restart_animation(o);
@@ -464,7 +464,9 @@ void stage6_step_and_lunge(unsigned slot)
     if (step != FRAME_CHANGED || o->frame != FRAME_LUNGE)
         return;
     object_sound_if_on_first_screen(SOUND_SHOUT, slot);
-    object_set_vx_high(o, (uint8_t)stage6_lunge_speed(o->facing_left));
+    /* LIVE: the fraction is the last write of this walker's X speed (a walk's phase speed, whole, with a fraction of $80 for phases 0 and
+       3, or a slowing speed, whole) */
+    o->vx = (int16_t)((o->vx & 0x00FF) | (uint16_t)(uint8_t)stage6_lunge_speed(o->facing_left) << 8);
     stage6_bounce_with_height_4(slot);
 }
 
@@ -483,7 +485,7 @@ void stage6_step_and_pounce(unsigned slot)
     uint8_t pounce;
 
     partner->touch_hit = 3;                             /* the partner's touch hurts by hit 3 during a pounce, 2 after it */
-    step = object_step_frames(slot, stage6_pounce_list());
+    step = object_play_list(slot, stage6_pounce_list());
     if (step == FRAME_LIST_ENDED) {
         partner->touch_hit = 2;
         restart_animation(o);
@@ -589,8 +591,8 @@ void stage6_flip_below_row_50_at_right(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (object_y_low(o) >= FLIP_Y_FROM) {
-        uint16_t world_x = (uint16_t)((g.x_hi_screen[0] << 8 | scroll_low(g.scroll_x[0])) + object_px_x(o));
+    if (object_px_y_in_screen(o) >= FLIP_Y_FROM) {
+        uint16_t world_x = (uint16_t)(scroll_level_x(0) + object_px_x(o));
 
         if (world_x >= FLIP_WORLD_X_FROM) {
             o->sprite_flip = stage6_flip_by_state(o->state);
@@ -610,9 +612,11 @@ bool stage6_player_x_in_range(unsigned slot)
 {
     const Object *o = &g.objects[slot];
     Stage6XRange range = stage6_x_range(o->start_arg);
-    unsigned low_sum = scroll_low(g.scroll_x[0]) + object_x_low(&g.objects[PLAYER_SLOT]);
-    uint8_t low = (uint8_t)low_sum;
-    uint8_t high = (uint8_t)(g.x_hi_screen[0] + object_x_screen(o) + (low_sum >> 8));
+    /* the scroll's X plus the player's X low byte, the high byte the scroll's screen plus the object's screen byte: one 16-bit sum (its low
+       byte is the low bytes' sum, its high byte takes the carry, as the original's byte adds did) */
+    uint16_t x = (uint16_t)(((g.x_hi_screen[0] + object_x_screen(o)) << 8) + scroll_px_in_screen(g.scroll_x[0]) + object_px_x_in_screen(&g.objects[PLAYER_SLOT]));
+    uint8_t low = (uint8_t)x;
+    uint8_t high = (uint8_t)(x >> 8);
     uint8_t to_high = (uint8_t)(range.to >> 8), from_high = (uint8_t)(range.from >> 8);
 
     if (high >= to_high)                        /* against the high end */

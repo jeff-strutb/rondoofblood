@@ -34,7 +34,7 @@ static Stage9sListed *listed(unsigned slot)
 /* @routine 0F6B:711: steps the list its place 0 names. */
 static FrameStep step_own_list(unsigned slot)
 {
-    return object_step_frames(slot, stage9s_list(listed(slot)->list));
+    return object_play_list(slot, stage9s_list(listed(slot)->list));
 }
 
 /* @routine 0F6B:70B: the list from its start, stepped. */
@@ -64,7 +64,7 @@ static void break_piece(unsigned slot, unsigned n)
         return;
     object_start_at_place(KIND_BREAK_PIECE, slot, (unsigned)to);
     p = &g.objects[to];
-    object_add_y_low(p, 0x28);
+    object_add_px_y_in_screen(p, 0x28);
     p->start_arg = (uint8_t)(n + 3u);
     speed = stage9s_break_speed(n);
     p->vx = speed.vx;
@@ -90,7 +90,7 @@ void stage9s_kind_21(unsigned slot)
     o->kind = o->start_arg;
     o->invuln_timer = 0x10;
     o->state = 0;
-    object_add_y_low(o, 0xD8);
+    object_add_px_y_in_screen(o, 0xD8);
     o->frame = 0;
     to = object_find_free(0x50, 0x54);
     if (to < 0)
@@ -132,14 +132,14 @@ void stage9s_kind_25(unsigned slot)
     object_start_at_place(KIND_ROW_PIECE, slot, to);
     to++;
     object_start_at_place(KIND_ROW_PIECE, slot, to);
-    object_set_x_low(&g.objects[to], object_x_low(&g.objects[to]) | 0x80u);
+    object_set_px_x_in_screen(&g.objects[to], object_px_x_in_screen(&g.objects[to]) | 0x80u);
     to++;
     object_start_at_place(KIND_ROW_PIECE, slot, to);
     object_set_x_screen(&g.objects[to], (uint8_t)(object_x_screen(&g.objects[to]) + 1u));
     to++;
     object_start_at_place(KIND_ROW_PIECE, slot, to);
     object_set_x_screen(&g.objects[to], (uint8_t)(object_x_screen(&g.objects[to]) + 1u));
-    object_set_x_low(&g.objects[to], object_x_low(&g.objects[to]) | 0x80u);
+    object_set_px_x_in_screen(&g.objects[to], object_px_x_in_screen(&g.objects[to]) | 0x80u);
     object_clear(slot);
 }
 
@@ -154,18 +154,18 @@ void stage9s_kind_26(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Stage9sParallax *p = OBJECT_OWN(Stage9sParallax, o);
-    uint16_t scroll = (uint16_t)(g.x_hi_screen[0] << 8 | scroll_low(g.scroll_x[0]));
+    uint16_t scroll = scroll_level_x(0);
     uint16_t x;
 
     if (o->state == 0) {
         (void)object_load_record(slot);
-        p->start_x = (uint16_t)(object_x_screen(o) << 8 | object_x_low(o));
+        p->start_x = (uint16_t)(object_px_x(o));
         return;
     }
-    x = (uint16_t)(p->start_x + (((g.x_hi_screen[0] & 1u) << 8 | scroll_low(g.scroll_x[0])) >> 3));
+    x = (uint16_t)(p->start_x + (((g.x_hi_screen[0] & 1u) << 8 | scroll_px_in_screen(g.scroll_x[0])) >> 3));
     x = (uint16_t)(x - scroll);
     object_set_x_screen(o, (uint8_t)(x >> 8));
-    object_set_x_low(o, (uint8_t)x);
+    object_set_px_x_in_screen(o, (uint8_t)x);
 }
 
 /* @routine 0F6B:72F LoadRecordFrameByKindThenFall: kind $29. Its record in sprite set 4, its frame and wait by its start argument;
@@ -219,22 +219,22 @@ void stage9s_kind_2b(unsigned slot)
 
     if (o->state == 0) {
         (void)object_load_record(slot);
-        object_set_vx_high(o, 0x08);
+        o->vx = 0x0800;         /* state 0: the piece was started in an emptied slot, both speeds 0 */
         object_apply_velocity_x(slot);
-        object_set_vy_high(o, 0xF8);
+        o->vy = (int16_t)0xF800;
         object_apply_velocity_y(slot);
-        object_set_vy_high(o, 0x00);
+        o->vy = 0;
         t->list = 3;
         return;
     }
     if (o->state == 1) {
         object_apply_velocity_y(slot);
         object_apply_gravity(slot);
-        if (object_y_low(o) < 0xD0) {
+        if (object_px_y_in_screen(o) < 0xD0) {
             (void)step_own_list(slot);
             return;
         }
-        object_set_y_low(o, 0xD0);
+        object_set_px_y_in_screen(o, 0xD0);
         o->hitbox_half_w = 8;
         o->hitbox_half_h = 8;
         for (uint8_t n = 0; n != 4; n++) {
@@ -259,9 +259,9 @@ void stage9s_kind_2b(unsigned slot)
                 continue;
             object_clear(to);
             s = spark_at(slot, to);
-            object_set_vx_high(s, (uint8_t)((next_random(g.random) & 0x0Fu) - 7u));
+            s->vx = (int16_t)(uint16_t)((uint16_t)(uint8_t)((next_random(&g.random) & 0x0Fu) - 7u) << 8);       /* object_clear just emptied the slot: fractions 0 */
             object_apply_velocity_x(to);
-            object_set_vy_high(s, (uint8_t)((next_random(g.random) & 0x0Fu) - 0x0Fu));
+            s->vy = (int16_t)(uint16_t)((uint16_t)(uint8_t)((next_random(&g.random) & 0x0Fu) - 0x0Fu) << 8);
             object_apply_velocity_y(to);
             break;
         }
@@ -287,16 +287,17 @@ static void drop_trail(unsigned slot)
     if (to < 0)
         return;
     s = spark_at(slot, (unsigned)to);
-    object_set_vy_high(s, 0x08);
+    s->vy = 0x0800;         /* object_find_free emptied the slot: Y fraction 0 */
     object_apply_velocity_y((unsigned)to);
-    object_set_vx_high(s, stage9s_drop_spark_vx_high(o->start_arg));
+    s->vx = stage9s_drop_spark_vx(o->start_arg);
     object_apply_velocity_x((unsigned)to);
     s->sprite_attr = SPARK_ATTR;
 }
 
 /* @routine 0F6C:024 DroppingPieceStep: kind $2C. Its record; by its start argument its list, facing, a first step and speeds; it
    arcs ($10 a frame down) trailing sparks; falling onto the floor (the map 8 below it) it stands on it, sends a spark there, and after
-   6 frames goes. */
+   6 frames goes.
+   @routine 0F6C:111 CountDownThenClearOnTimer */
 void stage9s_kind_2c(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -309,7 +310,7 @@ void stage9s_kind_2c(unsigned slot)
         (void)object_load_record(slot);
         d->list = stage9s_drop_list(o->start_arg);
         o->facing_left = stage9s_drop_facing(o->start_arg);
-        object_set_vx_high(o, stage9s_drop_step_x(o->start_arg));
+        o->vx = stage9s_drop_step_x(o->start_arg);       /* state 0: the speed was 0, the table holds the whole step */
         object_apply_velocity_x(slot);
         speed = stage9s_drop_speed(o->start_arg);
         o->vx = speed.vx;
@@ -328,14 +329,14 @@ void stage9s_kind_2c(unsigned slot)
     o->vy = (int16_t)(o->vy + 0x10);
     if (o->vy < 0)
         return;
-    at = stage_tile_read((uint16_t)(object_x_screen(o) << 8 | object_x_low(o)),
-                         (uint16_t)((object_y_screen(o) << 8 | object_y_low(o)) + 8u));
+    at = stage_tile_read((uint16_t)(object_px_x(o)),
+                         (uint16_t)((object_px_y(o)) + 8u));
     if ((at.answer & 0x01u) == 0)
         return;
-    object_set_y_low(o, (uint8_t)(object_y_low(o) - at.down));
+    object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(o) - at.down));
     to = object_find_free(0x30, 0x40);
     if (to >= 0)
-        object_add_y_low(spark_at(slot, (unsigned)to), 8);
+        object_add_px_y_in_screen(spark_at(slot, (unsigned)to), 8);
     d->count = 6;
     o->hitbox_on = 0;
     o->sprite_attr = SPARK_ATTR;
@@ -354,9 +355,9 @@ static void shard_spark(unsigned slot)
     if (to < 0)
         return;
     s = spark_at(slot, (unsigned)to);
-    object_set_vx_high(s, 0x08);
+    s->vx = 0x0800;         /* object_find_free emptied the slot: fractions 0 */
     object_apply_velocity_x((unsigned)to);
-    object_set_vy_high(s, 0x08);
+    s->vy = 0x0800;
     object_apply_velocity_y((unsigned)to);
     s->sprite_attr = SPARK_ATTR;
 }
@@ -373,8 +374,8 @@ void stage9s_kind_31(unsigned slot)
         (void)object_load_record(slot);
         o->sprite_attr = SPARK_ATTR;
         o->frame = stage9s_shard_frame(o->start_arg);
-        object_set_vx_high(o, stage9s_shard_step_x(o->start_arg));
-        object_set_vy_high(o, stage9s_shard_step_y(o->start_arg));
+        o->vx = stage9s_shard_step_x(o->start_arg);      /* state 0: both speeds 0, the tables hold the whole steps */
+        o->vy = stage9s_shard_step_y(o->start_arg);
         object_apply_velocity_x(slot);
         object_apply_velocity_y(slot);
         speed = stage9s_shard_speed(o->start_arg);
@@ -419,8 +420,8 @@ void stage9s_kind_30(unsigned slot)
             object_clear(slot);
         return;
     }
-    if (object_y_low(o) >= 0xC4) {
-        object_set_y_low(o, 0xC4);
+    if (object_px_y_in_screen(o) >= 0xC4) {
+        object_set_px_y_in_screen(o, 0xC4);
         o->sprite_attr = SPARK_ATTR;
         s->count = 0x10;
         o->state++;
@@ -489,9 +490,9 @@ void stage9s_kind_2e(unsigned slot)
     if (o->vy < 0)
         return;
     floor = stage9s_piece_floor(o->start_arg);
-    if (object_y_low(o) < floor)
+    if (object_px_y_in_screen(o) < floor)
         return;
-    object_set_y_low(o, floor);
+    object_set_px_y_in_screen(o, floor);
     p->list = 0x10;
     o->sprite_attr = SPARK_ATTR;
     o->state++;
@@ -508,9 +509,9 @@ void stage9s_kind_2f(unsigned slot)
 
     if (o->state == 0) {
         (void)object_load_record(slot);
-        object_set_vy_high(o, 0xF0);
+        o->vy = (int16_t)0xF000;         /* state 0: Y speed 0 */
         object_apply_velocity_y(slot);
-        speed = stage9s_rising_speed(next_random(g.random) & 0x03u);
+        speed = stage9s_rising_speed(next_random(&g.random) & 0x03u);
         o->vy = speed.vy;
         o->vx = speed.vx;
         o->frame = 4;

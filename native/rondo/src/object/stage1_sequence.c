@@ -56,7 +56,7 @@ static unsigned free_slot_30(void)
  */
 static void spawn_piece_21(unsigned slot, uint8_t mask)
 {
-    if ((mask & scroll_low(g.scroll_x[SCROLL_TIMER])) != 0)
+    if ((mask & scroll_px_in_screen(g.scroll_x[SCROLL_TIMER])) != 0)
         return;
     object_start_at_place(0x21, slot, free_slot_30());
 }
@@ -73,9 +73,9 @@ static void step_vertical_scroll_table(Object *o)
     unsigned index = SEQUENCE_STEP(o);
 
     if (index == 0) {
-        if (scroll_low(g.scroll_x[SCROLL_TIMER]) != 0)
+        if (scroll_px_in_screen(g.scroll_x[SCROLL_TIMER]) != 0)
             return;
-        if ((next_random(g.random) & 0x80) != 0)
+        if ((next_random(&g.random) & 0x80) != 0)
             SEQUENCE_STEP(o)++;
         return;
     }
@@ -108,7 +108,7 @@ static void state_0(unsigned slot)
     if (g.stage_requested != STAGE_REQUESTED_BOSS) {
         object_load_record(slot);
         SEQUENCE_TIMER(o) = 0x80;
-        g.scroll_x[SCROLL_B] = scroll_with_high(g.scroll_x[SCROLL_B], (uint8_t)(scroll_high(g.scroll_x[SCROLL_B]) + 1));
+        g.scroll_x[SCROLL_B] = scroll_with_px(g.scroll_x[SCROLL_B], (uint16_t)(scroll_px(g.scroll_x[SCROLL_B]) + 0x100u));    /* one screen on: the pixel's high byte up one wraps in the 16 bits as the byte did */
         return;
     }
     list_channel_start(0, 2, 0x84);
@@ -122,7 +122,7 @@ static void state_0(unsigned slot)
         object_start_at_place(0x2B, n, found);
         g.objects[found].start_arg = (uint8_t)n;
     }
-    g.scroll_x[SCROLL_B] = scroll_with_high(g.scroll_x[SCROLL_B], (uint8_t)(scroll_high(g.scroll_x[SCROLL_B]) + 1));
+    g.scroll_x[SCROLL_B] = scroll_with_px(g.scroll_x[SCROLL_B], (uint16_t)(scroll_px(g.scroll_x[SCROLL_B]) + 0x100u));    /* one screen on: the pixel's high byte up one wraps in the 16 bits as the byte did */
     music_track_again();
 }
 
@@ -162,9 +162,9 @@ static void state_2(unsigned slot)
         return;
     }
     spawn_piece_21(slot, 0x7F);
-    if ((scroll_low(g.scroll_x[SCROLL_TIMER]) & 0x7F) != 0x40)
+    if ((scroll_px_in_screen(g.scroll_x[SCROLL_TIMER]) & 0x7F) != 0x40)
         return;
-    if ((next_random(g.random) & 0x03) != 0)
+    if ((next_random(&g.random) & 0x03) != 0)
         return;
     {
         unsigned found = free_slot_30();
@@ -186,12 +186,12 @@ static void state_3(unsigned slot)
 
     set_boss_fixed_fields();
     step_vertical_scroll_table(o);
-    g.step_x[SCROLL_B] = step_with_high(g.step_x[SCROLL_B], 0);
+    g.step_x[SCROLL_B] = (int16_t)(g.step_x[SCROLL_B] & 0x00FF);     /* the whole part dropped, the fraction kept */
     if (scroll_px(g.scroll_x[SCROLL_B]) == 0xFF80) {
         set_timer_then_next_state(o, 0x80);
         return;
     }
-    g.step_x[SCROLL_B] = step_with_high(g.step_x[SCROLL_B], (uint8_t)(step_high(g.step_x[SCROLL_B]) - 2));
+    g.step_x[SCROLL_B] = (int16_t)(g.step_x[SCROLL_B] - 0x0200);    /* two pixels a frame less: the whole part was just made 0, so 0 - 2 is $FE as the byte write gave */
 }
 
 /*
@@ -208,9 +208,9 @@ static void state_4(unsigned slot)
 
     set_boss_fixed_fields();
     step_vertical_scroll_table(o);
-    g.step_x[SCROLL_B] = step_with_high(g.step_x[SCROLL_B], 0);
+    g.step_x[SCROLL_B] = (int16_t)(g.step_x[SCROLL_B] & 0x00FF);     /* the whole part dropped, the fraction kept */
     if (scroll_px(g.scroll_x[SCROLL_B]) != 0) {
-        g.step_x[SCROLL_B] = step_with_high(g.step_x[SCROLL_B], 1);
+        g.step_x[SCROLL_B] = (int16_t)(g.step_x[SCROLL_B] + 0x0100);   /* a pixel a frame: the whole part was just made 0, so it is 1 */
         return;
     }
     g.game_sub_mode = SUB_MODE_BOSS_WAIT;
@@ -282,7 +282,7 @@ static void state_8(unsigned slot)
         Object *target = &g.objects[o->start_arg];
 
         target->vx = (int16_t)(target->vx + 0x0010);
-        g.step_x[SCROLL_B] = step_with_high(g.step_x[SCROLL_B], (uint8_t)(0u - (uint8_t)(target->vx >> 8)));
+        g.step_x[SCROLL_B] = (int16_t)((uint16_t)(g.step_x[SCROLL_B] & 0x00FF) - ((uint16_t)target->vx & 0xFF00u));   /* the fraction kept, the whole part the target's less */
         PLAYER_PAD_FRAMES(player) = 0x10;
         g.start_pose = 2;
         PLAYER_PAD(player) = 0;
@@ -290,7 +290,7 @@ static void state_8(unsigned slot)
         target->frame = player->frame;
         target->facing_left = player->facing_left;
         player->frame = 0;
-        if ((uint8_t)(scroll_high(g.scroll_x[SCROLL_B]) + 2) == 0)
+        if ((uint8_t)(scroll_screen(g.scroll_x[SCROLL_B]) + 2) == 0)
             set_timer_then_next_state(o, 0x40);
         return;
     }

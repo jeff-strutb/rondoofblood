@@ -85,32 +85,6 @@ static void print_stages(void)
     }
 }
 
-static void print_scenes(void)
-{
-    static SceneStep steps[300];
-    static uint8_t buffer[256 * 2048];
-
-    for (unsigned scene = 0; scene < SCENES; scene++) {
-        unsigned n = scene_steps(scene, steps, 300);
-        uint32_t sum = 0;
-
-        printf("scene %u %u", scene, n);
-        for (unsigned i = 0; i < n && i < 300; i++) {
-            SceneStep *s = &steps[i];
-
-            if (s->kind == SCENE_STEP_READ) {
-                uint32_t got = scene_read(s, buffer, sizeof buffer);
-
-                printf(" R:%u:%u:%s:%u:%08X", s->destination, s->sectors, s->asset, got, crc32_of(buffer, got));
-            } else {
-                printf(" K%d", (int)s->kind);
-            }
-        }
-        (void)sum;
-        printf("\n");
-    }
-}
-
 static void print_adpcm(void)
 {
     uint8_t *buffer = malloc(65536u * 2048u);
@@ -213,13 +187,12 @@ static void print_math(void)
     printf("turn %08X\n", s);
     s = 0;
     for (unsigned k = 0; k < 3; k++) {
-        uint8_t state[4];
+        uint32_t state = seeds[k][0] | (uint32_t)seeds[k][1] << 8 | (uint32_t)seeds[k][2] << 16 | (uint32_t)seeds[k][3] << 24;
 
-        memcpy(state, seeds[k], 4);
         for (unsigned i = 0; i < 400; i++)
-            mix(&s, next_random(state));
+            mix(&s, next_random(&state));
         for (unsigned i = 0; i < 4; i++)
-            mix(&s, state[i]);
+            mix(&s, (uint8_t)(state >> (8 * i)));
     }
     printf("random %08X\n", s);
 }
@@ -228,7 +201,6 @@ int main(void)
 {
     data_load();
     print_stages();
-    print_scenes();
     print_adpcm();
     print_tables();
     print_math();

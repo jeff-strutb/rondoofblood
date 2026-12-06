@@ -13,7 +13,7 @@ enum {
     START_NEW_RUN = 0,                  /* g.stage_start: a new run: the item and the hearts too */
     START_HEALTH = 1,                   /* the health too */
     START_STAND = 2,                    /* only the stand */
-    START_HEARTS = 0x10,                /* the hearts a new run starts with (BCD) */
+    START_HEARTS = 10,                  /* the hearts a new run starts with */
     START_HEALTH_FULL = 0x5C,
     OWN_OBJECTS_FIRST = 1,
     OWN_OBJECTS_END = 16,
@@ -102,13 +102,14 @@ static void clear_work(void)
 static void clear_keep_place(void)
 {
     Object *o = richter();
-    uint8_t x = object_x_low(o);
-    uint8_t y = object_y_low(o);
+    uint8_t x = object_px_x_in_screen(o);
+    uint8_t y = object_px_y_in_screen(o);
     uint8_t facing = o->facing_left;
 
     object_clear(PLAYER_SLOT);
-    object_set_x_low(o, x);
-    object_set_y_low(o, y);
+    /* object_clear emptied the slot (screen byte and fraction 0), so the place is the two low bytes alone */
+    o->x = (uint32_t)x << 8;
+    o->y = (uint32_t)y << 8;
     o->facing_left = facing;
 }
 

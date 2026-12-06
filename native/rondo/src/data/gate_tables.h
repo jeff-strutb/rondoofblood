@@ -1,7 +1,8 @@
 /*
  * gate_tables.h: the tables of the stage overlay's gate (the object kind $19, src/rondo/object/stage_pickups.c and
- * stage_attack.c) and of stage 2's tile pieces (kind $17, 051A:01D), read from the overlay's bank as the stage loaded it. The
- * gate's code and tables lie at the same addresses in stage 1's and stage 2's overlays.
+ * stage_attack.c) and of stage 2's tile pieces (kind $17, 051A:01D), over the tables as the game holds them (gate_data.h, written
+ * by tools/tablegen): the set of the stage route the game holds (g.stage's index and secret bit). The gate's code and tables lie
+ * at the same addresses in stage 1's and stage 2's overlays.
  */
 #ifndef RONDO_GATE_TABLES_H
 #define RONDO_GATE_TABLES_H

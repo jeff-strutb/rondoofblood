@@ -12,6 +12,7 @@
 #include "object/object.h"
 #include "player/player.h"
 #include "system/channels.h"
+#include "system/dev_state.h"
 #include "system/pad.h"
 #include "system/stage.h"
 #include "system/state.h"
@@ -53,6 +54,7 @@ void object_stream_scroll_step(void);
 
 /*
  * @routine 024E:6EA StagePausedStep
+ * @routine 024E:6AE StagePausedIdle
  * WHAT IT DOES: The paused game's frame: nothing until the pause screen is up (g.paused bit 1), then its sequence.
  */
 WaitRun stage_paused_step(void)
@@ -64,6 +66,29 @@ WaitRun stage_paused_step(void)
 
 /*
  * @routine 024E:236 StageScrollStep
+ * @routine 050E:236 StageScrollStepB
+ * @routine 05BE:236 StageScrollStepC
+ * @routine 071E:236 StageScrollStepD
+ * @routine 07CE:236 StageScrollStepE
+ * @routine 087E:236 StageScrollStepF
+ * @routine 092E:236 StageScrollStepG
+ * @routine 09DE:236 StageScrollStepH
+ * @routine 0A8E:236 StageScrollStepI
+ * @routine 0B3E:236 StageScrollStepJ
+ * @routine 0BEE:236 StageScrollStepK
+ * @routine 0C9E:236 StageScrollStepL
+ * @routine 0D4E:236 StageScrollStepM
+ * @routine 0DFE:236 StageScrollStepN
+ * @routine 0EAE:236 StageScrollStepO
+ * @routine 0F5E:236 StageScrollStepP
+ * @routine 100E:236 StageScrollStepQ
+ * @routine 10BE:236 StageScrollStepR
+ * @routine 116E:236 StageScrollStepS
+ * @routine 12CE:236 StageScrollStepT
+ * @routine 160E:236 StageScrollStepU
+ * @routine 16BE:236 StageScrollStepV
+ * @routine 18CE:236 StageScrollStepW
+ * @routine 13EE:236 ScrollStepInBanks13EE
  * WHAT IT DOES: Steps the object stream with the scroll: the stream's banks mapped (the object core reads them through the
  * stage's banks) and its scroll step run.
  */
@@ -266,20 +291,29 @@ static void run_asked_step(void)
 }
 
 /* One frame of the slow timer: its low byte counts down and, when that reaches 0, its high byte does; true when the high byte
-   reaches 0 as well (the end of the slowing). */
+   reaches 0 as well (the end of the slowing).
+   The two bytes are counted as the original counted them (the low byte alone wraps from 0 to $FF without a borrow), so on
+   the whole word: a low byte of 1 goes to 0 and takes 1 off the high byte (the word less $0101, wrapping in sixteen bits);
+   a low byte of 0 goes to $FF with the high byte kept (the word plus $FF); any other low byte takes 1 off the word. The timer
+   ended when the word is 0 (low 0 and high 0). */
 static bool slow_timer_count_down(void)
 {
-    uint8_t low = (uint8_t)(g.slow_timer - 1u);
-    uint8_t high = (uint8_t)(g.slow_timer >> 8);
+    uint16_t timer = g.slow_timer;
+    uint8_t low = (uint8_t)timer;
 
-    if (low == 0)
-        high--;
-    g.slow_timer = (uint16_t)(high << 8 | low);
-    return low == 0 && high == 0;
+    if (low == 1)
+        timer = (uint16_t)(timer - 0x0101u);
+    else if (low == 0)
+        timer = (uint16_t)(timer + 0x00FFu);
+    else
+        timer = (uint16_t)(timer - 1u);
+    g.slow_timer = timer;
+    return timer == 0;
 }
 
 /*
  * @routine 024D:1BA StageSubStepPlay
+ * @routine 12CD:1BA StageSubStepPlay12CD
  * WHAT IT DOES: The stage's play sub-step, one frame: the demo's pad, the fade's countdown and the pause. Paused, the paused frame
  * runs instead. Else: the wave counter steps; the player's slow timer counts down (script 9 in slot 7 at its end) and while it runs
  * the layers' scroll steps are cleared and the player runs on even counts only; the player's frame, and unless a sub-step is asked
@@ -290,7 +324,9 @@ static bool slow_timer_count_down(void)
 WaitRun stage_sub_play(void)
 {
     static uint8_t at;
+    STATE_KEEP_LOCAL(at);
     static bool player_runs;
+    STATE_KEEP_LOCAL(player_runs);
     WaitRun run;
 
     switch (at) {

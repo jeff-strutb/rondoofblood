@@ -133,6 +133,9 @@ def run_original(stage, section, entry, start_frame, play, frames, out, poke=Non
     with open(script, 'w') as f:
         f.write('load %s\nrecord %s\npress I 6\nwait 24\npoke 2081 %02X\n%s' % (os.path.join(compare.STATES, 's1menu.state'), rec,
                                                                                0x40 | stage, compare.clear_event_flags()))
+        f.write('poke 2071 00\n')                         # the driver's second balance set: the port's start has the driver cleared
+        if os.environ.get('RONDO_START_CHARACTER') == '1':     # Maria: the port takes the same variable (system/dev_start.c)
+            f.write('poke 209F 01\n')
         used = 30
         if section or entry:
             f.write('wait 71\npoke 2082 %02X\npoke 2083 %02X\n' % (section, entry))

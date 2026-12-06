@@ -1,9 +1,8 @@
 /*
- * menu_tables.c: the front end's overlay tables, read from the overlay's bytes by their places in it. This is the one
- * file that knows where each table lies (menu_tables.h).
- *
- * The overlay is scene 4's first read: eight sectors, the title and attract code of sectors $C1 to $C4 and, after
- * them, the scene's list and effect code. A table lies at the offset its run address gives from $8000.
+ * menu_tables.c: the readers of the front end's overlay's tables (menu_tables.h), over the tables as the game holds them
+ * (menu_data.h, written by tools/tablegen/gen_menu.c). Each indexes as the original's code did; an index the game cannot give (the
+ * generator's reasons are in gen_menu.c) ends the run with a message. The font is not an overlay table: it is the package's own
+ * file.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -11,318 +10,178 @@
 
 #include "data/data.h"
 #include "data/data_internal.h"
+#include "data/menu_data.h"
 #include "data/menu_tables.h"
 
-enum {
-    OVERLAY_SCENE = 4,                  /* the scene whose first read is the front end's overlay */
-    OVERLAY_BYTES = 8 * 2048,
-    BASE = 0x8000,                      /* where the original ran the overlay */
-    SCRIPT_LENGTHS_AT = 0x87F0,
-    SCRIPT_ATTRACT_AT = 0x8F98,
-    SCRIPT_RESTART_AT = 0x9192,
-    FRAME_LISTS_AT = 0x8EED,
-    DEBRIS_AT = 0x8BFE,
-    SLIDE_SPEEDS_AT = 0x89E8,           /* the X speeds' high bytes, then the Y speeds' */
-    STAGE_VOICES_AT = 0x8268,
-    STAGE_STAGES_AT = 0x82BE,
-    STAGE_STRINGS_AT = 0x82D5,          /* the words that point to each entry's string */
-    START_STAGES_AT = 0x9574,
-    START_STAGES_HELD_AT = 0x9581,
-    EFFECT_BASE = 0x2000,               /* the effect code and tables are the overlay's second half: bank 6C, whose
-                                           addresses run from $8000 */
-    EFFECT_LIST_POINTER = 0x9400,       /* words in the overlay that name the tables of lists */
-    EFFECT_FADE_POINTER = 0x9402,
-    EFFECT_SHADE_POINTER = 0x9404,
-    EFFECT_COLOUR_POINTER = 0x9406,
-    EFFECT_LIST_NEGATIVE = 0x8A84,      /* the tables a list number with its top bit set picks from */
-    EFFECT_FADE_NEGATIVE = 0x9444,
-    EFFECT_COLOUR_NEGATIVE = 0x8A84,
-    EFFECT_FLASH_COLOURS = 0x86D3,
-    EFFECT_FLASH_PALETTES = 0x8753,
-    CHANNEL_LISTS_POINTER = 0x9800,     /* a word that names the table of the lists a kind 1 channel plays */
-    VRAM_LIST_POINTER = 0x9802,         /* the word that names the table of video-memory lists (numbers below $80) */
-    VRAM_LIST_SECOND = 0x8360,          /* the table for numbers from $80 */
-    COPY_LISTS = 0x829F             /* the table of the lists a kind 3 channel steps */
-};
-
-static uint8_t overlay[OVERLAY_BYTES];
-static bool loaded;
-
-void menu_tables_load(void)
+/* A reader's index outside its table, or a list the game does not reach: said, and the run ends. */
+static void unreached(const char *what, unsigned index)
 {
-    SceneStep steps[32];
-    unsigned count, i;
-
-    if (loaded)
-        return;
-    count = scene_steps(OVERLAY_SCENE, steps, sizeof steps / sizeof steps[0]);
-    for (i = 0; i < count && i < sizeof steps / sizeof steps[0]; i++) {
-        if (steps[i].kind != SCENE_STEP_READ)
-            continue;
-        if (scene_read(&steps[i], overlay, OVERLAY_BYTES) != OVERLAY_BYTES) {
-            fprintf(stderr, "menu: the front end's overlay is short: run tools/extract_assets.py again\n");
-            exit(1);
-        }
-        loaded = true;
-        return;
-    }
-    fprintf(stderr, "menu: the front end's overlay is not in the assets: run tools/extract_assets.py again\n");
+    fprintf(stderr, "rondo: the front end has no %s %u\n", what, index);
     exit(1);
-}
-
-static uint8_t at(unsigned address)
-{
-    menu_tables_load();
-    if (address < BASE || address - BASE >= OVERLAY_BYTES) {
-        fprintf(stderr, "menu: a read outside the front end's overlay\n");
-        exit(1);
-    }
-    return overlay[address - BASE];
 }
 
 unsigned menu_script_start(ScriptStart which)
 {
-    return which == SCRIPT_ATTRACT ? SCRIPT_ATTRACT_AT - BASE : SCRIPT_RESTART_AT - BASE;
+    return menu_data.script_starts[which == SCRIPT_ATTRACT ? 0 : 1];
 }
 
-uint8_t menu_script_byte(unsigned position)
+const CutsceneStep *menu_script_step(unsigned position)
 {
-    return at(BASE + position);
+    return &menu_data.script[position];
 }
 
-uint8_t menu_script_length(uint8_t command)
+/* ObjectFrameListAt: the word at twice the list number in the table at $8EED; only the lists the scene's objects play are there. */
+FrameList menu_frame_list(unsigned list)
 {
-    return at(SCRIPT_LENGTHS_AT + command);
-}
+    FrameList l = list < FRAME_LIST_COUNT ? menu_data.frame_lists[list] : 0;
 
-const uint8_t *menu_frame_list(unsigned list)
-{
-    unsigned word = FRAME_LISTS_AT + 2 * list;
-
-    return &overlay[(at(word) | at(word + 1) << 8) - BASE];
+    if (!l)
+        unreached("frame list", list);
+    return l;
 }
 
 DebrisPiece menu_debris(unsigned piece)
 {
-    unsigned from = DEBRIS_AT + 4 * piece;
-    DebrisPiece p;
-
-    p.x = at(from);
-    p.y = at(from + 1);
-    p.y_speed_whole = at(from + 2);
-    p.frame = at(from + 3);
-    return p;
+    if (piece >= DEBRIS_PIECES)
+        unreached("debris piece", piece);
+    return menu_data.debris[piece];
 }
 
-uint8_t menu_slide_speed(unsigned axis, unsigned argument)
+int16_t menu_slide_speed(unsigned axis, unsigned argument)
 {
-    return at(SLIDE_SPEEDS_AT + 2 * axis + argument);
+    if (axis >= 2u || argument >= MENU_SLIDE_ARGUMENTS)
+        unreached("slide speed (axis, argument)", axis * 16u + argument);
+    return menu_data.slide_speeds[axis][argument];
 }
 
 uint8_t menu_stage_select_stage(unsigned entry)
 {
-    return at(STAGE_STAGES_AT + entry);
+    if (entry >= STAGE_SELECT_ENTRIES)
+        unreached("stage select entry", entry);
+    return menu_data.stage_select_stages[entry];
 }
 
-const uint8_t *menu_stage_select_string(unsigned entry)
+const FileMenuText *menu_stage_select_text(unsigned entry)
 {
-    unsigned address = at(STAGE_STRINGS_AT + 2 * entry) | at(STAGE_STRINGS_AT + 2 * entry + 1) << 8;
-
-    at(address);                        /* a string outside the overlay is said once and answered with nothing */
-    return &overlay[address - BASE];
+    if (entry >= STAGE_SELECT_ENTRIES)
+        unreached("stage select entry", entry);
+    return &menu_data.stage_select_texts[entry];
 }
 
 uint8_t menu_stage_select_voice(unsigned character)
 {
-    return at(STAGE_VOICES_AT + character);
+    if (character >= MENU_VOICES)
+        unreached("stage select character", character);
+    return menu_data.stage_select_voices[character];
 }
 
-/* ---- the palette effects' tables ---- */
+/* ---- the palette effects' lists: indexed by the list number, as the original's tables were (a number with its top bit set picked
+   from the overlay's table of negative numbers: both are in the one array) ---- */
 
-/* A read outside the effect overlay (the stage's own effect code runs with other tables than the title's: its lists are not
-   these): said once, and answered with zeros, so a frame of the title's effects over a stage's slots does nothing. */
-static uint8_t outside[512];
-
-static bool effect_inside(unsigned address)
+const EffectPaletteList *menu_effect_list(uint8_t list)
 {
-    static bool said;
+    const EffectPaletteList *l = menu_data.effect_lists[list];
 
-    if (address >= BASE && address - BASE < OVERLAY_BYTES - EFFECT_BASE)
-        return true;
-    if (!said) {
-        said = true;
-        fprintf(stderr, "menu: a read outside the effect overlay\n");
-    }
-    return false;
+    if (!l)
+        unreached("palette effect list", list);
+    return l;
 }
 
-static uint8_t effect8(unsigned address)
+const EffectFadeList *menu_effect_fade_list(uint8_t list)
 {
-    menu_tables_load();
-    return effect_inside(address) ? overlay[EFFECT_BASE + address - BASE] : 0;
+    const EffectFadeList *l = menu_data.fade_lists[list];
+
+    if (!l)
+        unreached("palette fade list", list);
+    return l;
 }
 
-static unsigned effect16(unsigned address)
+const EffectShadeList *menu_effect_shade_list(uint8_t list)
 {
-    return effect8(address) | effect8(address + 1) << 8;
+    const EffectShadeList *l = menu_data.shade_lists[list];
+
+    if (!l)
+        unreached("palette shade list", list);
+    return l;
 }
 
-static const uint8_t *effect_at(unsigned address)
+const EffectColour *menu_effect_colour(uint8_t list)
 {
-    menu_tables_load();
-    return effect_inside(address) ? &overlay[EFFECT_BASE + address - BASE] : outside;
+    const EffectColour *c = menu_data.colours[list];
+
+    if (!c)
+        unreached("palette colour", list);
+    return c;
 }
 
-/* The list a number names: a word of the table at `negative` (top bit set) or of the table the word at `pointer`
-   names, indexed by the number doubled. */
-static const uint8_t *effect_pointed(uint8_t list, unsigned pointer, unsigned negative)
+/* The list of copies at the word of the table at $829F, indexed by the list number doubled in a byte: 128 words. */
+const OverlayCopyList *menu_copy_list(uint8_t list)
 {
-    unsigned index = (uint8_t)(list << 1);
+    const OverlayCopyList *l = menu_data.copy_lists[list & 0x7Fu];
 
-    if (negative != 0 && (list & 0x80) != 0)
-        return effect_at(effect16(negative + index));
-    return effect_at(effect16(effect16(pointer) + index));
+    if (!l)
+        unreached("list of copies", list);
+    return l;
 }
 
-const uint8_t *menu_effect_list(uint8_t list)
+/*
+ * @routine 00C5:142 VramListFromTableA
+ * @routine 00C5:151 VramListFromIndex
+ * WHAT IT DOES: A video-memory list by number; only the lists a channel runs are there.
+ */
+VramPieceList menu_vram_list(uint8_t number)
 {
-    return effect_pointed(list, EFFECT_LIST_POINTER, EFFECT_LIST_NEGATIVE);
+    VramPieceList l = menu_data.vram_lists[number];
+
+    if (!l.busy)
+        unreached("video-memory list", number);
+    return l;
 }
 
-const uint8_t *menu_effect_fade_list(uint8_t list)
+uint8_t menu_start_stage(unsigned progress, bool held_code)
 {
-    return effect_pointed(list, EFFECT_FADE_POINTER, EFFECT_FADE_NEGATIVE);
+    if (progress >= START_STAGE_ENTRIES)
+        unreached("start stage for progress", progress);
+    return menu_data.start_stages[held_code ? 1 : 0][progress];
 }
 
-const uint8_t *menu_effect_shade_list(uint8_t list)
+/* ---- the glyph objects' tables ---- */
+
+const MenuGlyphString *menu_glyph_string(uint8_t index)
 {
-    return effect_pointed(list, EFFECT_SHADE_POINTER, 0);
-}
+    const MenuGlyphString *s = menu_data.glyph_strings[index];
 
-const uint8_t *menu_effect_colour(uint8_t list)
-{
-    unsigned carry = (list & 0x40) != 0;
-    unsigned step = (uint8_t)(list << 2);
-    unsigned table = (list & 0x80) == 0 ? effect16(EFFECT_COLOUR_POINTER) : EFFECT_COLOUR_NEGATIVE;
-
-    return effect_at(table + step + carry);
-}
-
-const uint8_t *menu_effect_blocks(const uint8_t *pointer)
-{
-    return effect_at((unsigned)(pointer[0] | pointer[1] << 8));
-}
-
-uint16_t menu_effect_flash_colour(unsigned index)
-{
-    return (uint16_t)effect16(EFFECT_FLASH_COLOURS + index);
-}
-
-const uint8_t *menu_effect_flash_palettes(void)
-{
-    return effect_at(EFFECT_FLASH_PALETTES);
-}
-
-/* ---- the list channels' tables ---- */
-
-const uint8_t *menu_channel_list(uint8_t list)
-{
-    return effect_at(effect16(effect16(CHANNEL_LISTS_POINTER) + (uint8_t)(list << 1)));
-}
-
-uint16_t menu_copy_list_start(uint8_t list)
-{
-    return (uint16_t)effect16(COPY_LISTS + (uint8_t)(list << 1));
-}
-
-CopyStep menu_copy_step(uint16_t place, unsigned map_columns)
-{
-    return copy_step_decode(effect_at(place), place, map_columns);
-}
-
-/* ---- the glyph objects' tables: the third bank of scene 4's third read (12 sectors read to three banks) ---- */
-
-enum {
-    GLYPH_READ = 2,                     /* which read of the scene (counting its reads) */
-    GLYPH_READ_BYTES = 12 * 2048,
-    GLYPH_BANK_AT = 0x4000,             /* the bank's place in the read */
-    GLYPH_BANK_BYTES = 0x2000,
-    GLYPH_BASE = 0xA000,                /* where the original ran it */
-    GLYPH_STRINGS_AT = 0xA230,
-    GLYPH_PLACES_AT = 0xA500,
-    GLYPH_NUMBERS_AT = 0xA18F,
-    GLYPH_FRAMES_AT = 0xA226,
-    GLYPH_SETS_AT = 0xA22B
-};
-
-static uint8_t glyph_bank[GLYPH_BANK_BYTES];
-static bool glyph_loaded;
-
-static void glyph_load(void)
-{
-    static uint8_t read[GLYPH_READ_BYTES];
-    SceneStep steps[32];
-    unsigned count, i, reads = 0;
-
-    if (glyph_loaded)
-        return;
-    count = scene_steps(OVERLAY_SCENE, steps, sizeof steps / sizeof steps[0]);
-    for (i = 0; i < count && i < sizeof steps / sizeof steps[0]; i++) {
-        if (steps[i].kind != SCENE_STEP_READ || reads++ != GLYPH_READ)
-            continue;
-        if (scene_read(&steps[i], read, GLYPH_READ_BYTES) != GLYPH_READ_BYTES) {
-            fprintf(stderr, "menu: the glyph objects' overlay is short: run tools/extract_assets.py again\n");
-            exit(1);
-        }
-        memcpy(glyph_bank, read + GLYPH_BANK_AT, GLYPH_BANK_BYTES);
-        glyph_loaded = true;
-        return;
-    }
-    fprintf(stderr, "menu: the glyph objects' overlay is not in the assets: run tools/extract_assets.py again\n");
-    exit(1);
-}
-
-static uint8_t glyph8(unsigned address)
-{
-    glyph_load();
-    if (address < GLYPH_BASE || address - GLYPH_BASE >= GLYPH_BANK_BYTES) {
-        fprintf(stderr, "menu: a read outside the glyph objects' overlay\n");
-        exit(1);
-    }
-    return glyph_bank[address - GLYPH_BASE];
-}
-
-static unsigned glyph16(unsigned address)
-{
-    return glyph8(address) | glyph8(address + 1) << 8;
-}
-
-const uint8_t *menu_glyph_string(uint8_t index)
-{
-    unsigned address = glyph16(GLYPH_STRINGS_AT + 2u * index);
-
-    glyph8(address);
-    return &glyph_bank[address - GLYPH_BASE];
+    if (!s)
+        unreached("glyph string", index);
+    return s;
 }
 
 TileWord menu_glyph_place(unsigned argument)
 {
-    return tile_word_of(glyph16(GLYPH_PLACES_AT + 2 * argument));
+    if (argument >= MENU_GLYPH_ARGUMENTS)
+        unreached("glyph object start argument", argument);
+    return menu_data.glyph_places[argument];
 }
 
 uint8_t menu_glyph_number(unsigned step)
 {
-    return glyph8(GLYPH_NUMBERS_AT + step);
+    if (step >= MENU_GLYPH_STEPS)
+        unreached("glyph step", step);
+    return menu_data.glyph_numbers[step];
 }
 
 uint8_t menu_glyph_frame(unsigned argument)
 {
-    return glyph8(GLYPH_FRAMES_AT + argument);
+    if (argument >= MENU_GLYPH_ARGUMENTS)
+        unreached("glyph object start argument", argument);
+    return menu_data.glyph_frames[argument];
 }
 
 uint8_t menu_glyph_sprite_set(unsigned argument)
 {
-    return glyph8(GLYPH_SETS_AT + argument);
+    if (argument >= MENU_GLYPH_ARGUMENTS)
+        unreached("glyph object start argument", argument);
+    return menu_data.glyph_sprite_sets[argument];
 }
 
 /* ---- the font ---- */
@@ -374,21 +233,4 @@ static const npce_font *load_font(unsigned slot, unsigned dots, const char *path
 const npce_font *menu_font(unsigned dots)
 {
     return dots == 12 ? load_font(0, 12, "font/12.bin") : load_font(1, 16, "font/16.bin");
-}
-
-VramList menu_vram_list(uint8_t number)
-{
-    unsigned index = (uint8_t)(number << 1);
-    VramList list;
-
-    if (number & 0x80)
-        list.entries = effect_at(effect16(VRAM_LIST_SECOND + index));
-    else
-        list.entries = effect_at(effect16(effect16(VRAM_LIST_POINTER) + index));
-    return list;
-}
-
-uint8_t menu_start_stage(unsigned progress, bool held_code)
-{
-    return at((held_code ? START_STAGES_HELD_AT : START_STAGES_AT) + progress);
 }

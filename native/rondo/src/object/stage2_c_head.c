@@ -14,13 +14,7 @@
 
 /* The head's own state. */
 typedef OBJECT_OWN_VIEW {
-    union {
-        uint16_t turn;                  /* the body's angle on the swing, 8.8 (the step adds to both bytes, the carry running up) */
-        struct {
-            uint8_t angle_sum;          /* what the step has added up to (the angle's fraction) */
-            uint8_t angle;              /* the body's angle on the swing (the whole part) */
-        };
-    };
+    uint16_t turn;                      /* the body's angle on the swing, 8.8 (the step adds to the whole word, the carry running up) */
     uint16_t size_x;                    /* the swing's size along X, 8.8 */
     uint16_t size_y;                    /* the swing's size along Y, 8.8 */
     uint8_t aim_angle;                  /* the angle from the body to the player, when the head is aimed */
@@ -29,8 +23,7 @@ typedef OBJECT_OWN_VIEW {
     uint8_t angle_step;                 /* how far the angle steps a frame */
 } Stage2Head;
 OBJECT_OWN_FITS(Stage2Head);
-#define ANGLE(o) (OBJECT_OWN(Stage2Head, o)->angle)
-#define ANGLE_SUM(o) (OBJECT_OWN(Stage2Head, o)->angle_sum)
+#define ANGLE(o) ((uint8_t)(OBJECT_OWN(Stage2Head, o)->turn >> 8))      /* the whole part of the turn: the angle */
 #define AIM_ANGLE(o) (OBJECT_OWN(Stage2Head, o)->aim_angle)
 #define SAVED_SUBSTATE(o) (OBJECT_OWN(Stage2Head, o)->saved_substate)
 #define COUNT(o) (OBJECT_OWN(Stage2Head, o)->count)
@@ -40,7 +33,7 @@ static inline void head_set_size_x(Object *o, uint16_t size) { OBJECT_OWN(Stage2
 static inline uint16_t head_size_y(const Object *o) { return OBJECT_OWN(const Stage2Head, o)->size_y; }
 static inline void head_set_size_y(Object *o, uint16_t size) { OBJECT_OWN(Stage2Head, o)->size_y = size; }
 static inline uint16_t head_angle_turn(const Object *o) { return OBJECT_OWN(const Stage2Head, o)->turn; }
-static inline void head_set_angle_turn(Object *o, uint16_t turn) { ANGLE_SUM(o) = (uint8_t)turn; ANGLE(o) = (uint8_t)(turn >> 8); }
+static inline void head_set_angle_turn(Object *o, uint16_t turn) { OBJECT_OWN(Stage2Head, o)->turn = turn; }
 
 #define FIND_FIRST 0x30u
 #define FIND_END 0x40u
@@ -90,11 +83,11 @@ static void drip_from_body(unsigned slot)
     if (found < 0)
         return;
     drop = &g.objects[found];
-    row = (uint8_t)((next_random(g.random) & 0x07u) << 1);
+    row = (uint8_t)((next_random(&g.random) & 0x07u) << 1);
     drop->kind = 0x4B;
-    object_set_px_x(drop, (uint16_t)(object_px_x(body) + (stage2_drip_offset(row, 0) | stage2_drip_offset(row, 1) << 8)));
+    object_set_px_x(drop, (uint16_t)(object_px_x(body) + stage2_drip_offset(row)));
     /* The Y low byte 12 above the body's; the screen byte is the drop's own (still clear) less one, plus the carry. */
-    object_set_px_y(drop, (uint16_t)(0xFF00u + object_y_low(body) + 0xF4u));
+    object_set_px_y(drop, (uint16_t)(0xFF00u + object_px_y_in_screen(body) + 0xF4u));
 }
 
 /*
@@ -116,8 +109,8 @@ static void splash_beside_body(unsigned slot)
     if (found < 0)
         return;
     splash = &g.objects[found];
-    across = (uint8_t)((next_random(g.random) & 0x0Fu) - 0x08u);
-    down = (uint8_t)((next_random(g.random) & 0x0Fu) - 0x08u);
+    across = (uint8_t)((next_random(&g.random) & 0x0Fu) - 0x08u);
+    down = (uint8_t)((next_random(&g.random) & 0x0Fu) - 0x08u);
     object_set_px_x(splash, (uint16_t)(object_px_x(body) + (int16_t)(int8_t)across));
     object_set_px_y(splash, (uint16_t)(object_px_y(body) + (int16_t)(int8_t)down));
     splash->kind = 0x9D;
@@ -137,13 +130,13 @@ static void flying_head_parts(unsigned slot)
 
     drip_from_body(slot);
     if (o->substate >= 2) {
-        if (object_step_frames(slot + 1u, stage2_flier_list(2)) != FRAME_LIST_ENDED)
+        if (object_play_list(slot + 1u, stage2_flier_list(2)) != FRAME_LIST_ENDED)
             return;
         restart_animation(o);
         o->substate = SAVED_SUBSTATE(o);
         return;
     }
-    (void)object_step_frames(slot + 1u, stage2_flier_list(o->substate == 0 ? 0 : 1));
+    (void)object_play_list(slot + 1u, stage2_flier_list(o->substate == 0 ? 0 : 1));
     if (body->hit_taken < 0x05)
         return;
     SAVED_SUBSTATE(o) = o->substate;
@@ -188,8 +181,8 @@ static void set_up_flying_head(unsigned slot)
     Object *o = &g.objects[slot];
 
     (void)object_load_record(slot);
-    (void)object_step_frames(slot + 1u, stage2_flier_list(0));
-    ANGLE(o) = 0xC0;
+    (void)object_play_list(slot + 1u, stage2_flier_list(0));
+    head_set_angle_turn(o, 0xC000);             /* whole: the slot was emptied (state 0), the turn's fraction is 0 (the original wrote the angle byte alone) */
     head_set_size_x(o, 0x2000);
     head_set_size_y(o, 0x1000);
     ANGLE_STEP(o) = 0x01;                       /* the original stored $40 and then $01 here: the second is what stays */
@@ -293,10 +286,10 @@ static void flying_head_fall(unsigned slot)
     }
     drip_from_body(slot);
     splash_beside_body(slot);
-    (void)object_step_frames(slot + 1u, stage2_flier_list(2));
+    (void)object_play_list(slot + 1u, stage2_flier_list(2));
     object_apply_velocity_y(slot + 1u);
     body->sprite_attr |= FLICKER;
-    if (object_y_screen(body) != 0x01 && object_y_low(body) < 0xF0)
+    if (object_y_screen(body) != 0x01 && object_px_y_in_screen(body) < 0xF0)
         return;
     object_clear(slot);
     object_clear(slot + 1u);
@@ -365,8 +358,8 @@ static void rise_and_clear_at_list_end(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    object_set_y_low(o, (uint8_t)(object_y_low(o) - 1u));    /* the low byte alone: no borrow from the screen */
-    if (object_step_frames(slot, stage2_bubble_picture_list()) == FRAME_LIST_ENDED)
+    object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(o) - 1u));    /* the low byte alone: no borrow from the screen */
+    if (object_play_list(slot, stage2_bubble_picture_list()) == FRAME_LIST_ENDED)
         object_clear(slot);
 }
 
@@ -385,5 +378,5 @@ void stage2_kind_4b(unsigned slot)
     }
     (void)object_load_record(slot);
     o->sprite_set = 0x06;
-    (void)object_step_frames(slot, stage2_bubble_picture_list());
+    (void)object_play_list(slot, stage2_bubble_picture_list());
 }

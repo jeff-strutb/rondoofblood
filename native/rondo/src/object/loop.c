@@ -9,6 +9,7 @@
 #include "object/object.h"
 #include "object/stage10_g4.h"
 #include "system/channels.h"
+#include "system/dev_state.h"
 
 #define PACE_RUNS_WHEN_HURT 0x04u       /* pace bit 2: the object runs on the frames its hurt timer counts down */
 #define FLAG_STAYS_PUT 0x01u            /* loop_flags bit 0: no scroll */
@@ -118,6 +119,7 @@ void objects_run_with(const ObjectStage *stage)
 }
 
 static const ObjectStage *current_stage;
+STATE_KEEP_POINTER(current_stage);
 
 void objects_stage_set(const ObjectStage *stage)
 {

@@ -4,6 +4,7 @@
  * (src/rondo: hit_checks_b2.c, calls_b46.c, calls_b49.c, calls_b25.c, calls_b43.c, leaf_b.c, leaf_b3.c, calls_b16.c).
  */
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #include "data/stage9_tables.h"
@@ -14,13 +15,12 @@
 typedef OBJECT_OWN_VIEW {
     uint16_t anchor_y;                  /* places 0 and 1 (work_d, work_e): 18 pixels above the slot before's Y */
     uint16_t anchor_x;                  /* places 2 and 3 (work_f, work_g): the slot before's X */
-    uint8_t offset_y_fraction;          /* place 4 (work_h) */
-    int16_t offset_y;                   /* places 5 and 6 (work_i, work_j): its Y from the anchor, while it falls */
-    uint8_t offset_x_fraction;          /* place 7 (work_k) */
-    int16_t offset_x;                   /* places 8 and 9 (work_l, work_m): its X from the anchor, as it swings */
+    uint32_t offset_y : 24;             /* places 4 to 6 (work_h the fraction, work_i, work_j): its Y from the anchor, while it falls, 16.8 */
+    uint32_t offset_x : 24;             /* places 7 to 9 (work_k the fraction, work_l, work_m): its X from the anchor, as it swings, 16.8 */
     uint8_t wait;                       /* place 10 (work_n): frames before it sets off */
 } Stage9Chain;
 OBJECT_OWN_FITS(Stage9Chain);
+_Static_assert(offsetof(Stage9Chain, wait) == 10, "the chain's wait is place 10");
 
 #define CHAIN_FOLLOWER 0x36             /* the kind it sets in the slot after it */
 #define CHAIN_WAIT 0x10
@@ -81,8 +81,8 @@ static void place_by_offsets(unsigned slot, bool carry)
     Object *o = &g.objects[slot];
     const Stage9Chain *c = chain_of(o);
 
-    object_set_px_y(o, (uint16_t)(c->anchor_y + (uint16_t)c->offset_y + (carry ? 1u : 0u)));
-    object_set_px_x(o, (uint16_t)(c->anchor_x + (uint16_t)c->offset_x));
+    object_set_px_y(o, (uint16_t)(c->anchor_y + (uint16_t)(c->offset_y >> 8) + (carry ? 1u : 0u)));
+    object_set_px_x(o, (uint16_t)(c->anchor_x + (uint16_t)(c->offset_x >> 8)));
 }
 
 static void note_and_place(unsigned slot)
@@ -99,26 +99,27 @@ static bool sum_x_velocity(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Stage9Chain *c = chain_of(o);
-    uint32_t sum = ((uint32_t)(uint16_t)c->offset_x << 8 | c->offset_x_fraction) + (uint32_t)(int32_t)o->vx;
+    uint32_t sum = (uint32_t)c->offset_x + (uint32_t)(int32_t)o->vx;     /* the 16.8 offset and the speed, sign extended, one add (24 bits) */
     uint8_t middle;
 
-    c->offset_x_fraction = (uint8_t)sum;
-    c->offset_x = (int16_t)(uint16_t)(sum >> 8);
-    middle = (uint8_t)c->offset_x;
+    c->offset_x = sum;
+    middle = (uint8_t)(c->offset_x >> 8);
+    /* As the original (@routine 0EBC:6B7): only the middle byte (bits 8..15) is replaced by the limit; the byte above it and the fraction
+       stay, whatever they hold, so nothing here depends on the offset's range. */
     if ((middle & 0x80u) == 0) {
         if (middle >= CHAIN_SWING_MOST)
-            c->offset_x = (int16_t)(((uint16_t)c->offset_x & 0xFF00u) | CHAIN_SWING_MOST);
+            c->offset_x = (c->offset_x & 0xFF00FFu) | (uint32_t)CHAIN_SWING_MOST << 8;
         return middle >= CHAIN_SWING_MOST;
     }
     if (middle < CHAIN_SWING_LEAST)
-        c->offset_x = (int16_t)(((uint16_t)c->offset_x & 0xFF00u) | CHAIN_SWING_LEAST);
+        c->offset_x = (c->offset_x & 0xFF00FFu) | (uint32_t)CHAIN_SWING_LEAST << 8;
     return middle >= CHAIN_SWING_LEAST;
 }
 
 /* Its hanging list and its wait (@routine 0EBC:64F StartChainAfter0EBC from +$13). */
 static void hang_list_then_wait(unsigned slot)
 {
-    (void)object_step_frames(slot, stage9_chain_hang_list());
+    (void)object_play_list(slot, stage9_chain_hang_list());
     chain_of(&g.objects[slot])->wait = CHAIN_WAIT;
 }
 
@@ -163,10 +164,10 @@ static void chain_hang(unsigned slot)
     Object *o = &g.objects[slot];
 
     note_and_place(slot);
-    (void)object_step_frames(slot, stage9_chain_hang_list());
+    (void)object_play_list(slot, stage9_chain_hang_list());
     if (object_x_screen(o) != 0)
         return;
-    if (object_x_low(o) < 0x20)
+    if (object_px_x_in_screen(o) < 0x20)
         return;
     if (--chain_of(o)->wait == 0)
         set_off(o);
@@ -197,12 +198,10 @@ static void chain_fall(unsigned slot)
 
     (void)note_place_above_previous(slot);
     o->frame = CHAIN_FALL_FRAME;
-    sum = ((uint32_t)(uint16_t)c->offset_y << 8 | c->offset_y_fraction) + (uint32_t)(int32_t)o->vy;
-    c->offset_y_fraction = (uint8_t)sum;
-    c->offset_y = (int16_t)(uint16_t)(sum >> 8);
+    sum = (uint32_t)c->offset_y + (uint32_t)(int32_t)o->vy;      /* the 16.8 offset and the speed, sign extended, one add (24 bits) */
+    c->offset_y = sum;
     carry = gravity_with_carry(slot);
-    if (o->vy >= 0 && ((uint8_t)c->offset_y & 0x80u) == 0) {
-        c->offset_y_fraction = 0;
+    if (o->vy >= 0 && ((c->offset_y >> 8) & 0x80u) == 0) {
         c->offset_y = 0;
         place_by_offsets(slot, carry);
         o->state = CHAIN_HANG;
@@ -227,13 +226,13 @@ static void chain_swing(unsigned slot)
         hop(o);
         return;
     }
-    if ((uint8_t)c->offset_x != CHAIN_SWING_MOST) {
-        uint8_t chance = (uint8_t)(next_random(g.random) & 0x01u);
+    if ((uint8_t)(c->offset_x >> 8) != CHAIN_SWING_MOST) {
+        uint8_t chance = (uint8_t)(next_random(&g.random) & 0x01u);
 
-        if (chance != 0 || (uint8_t)c->offset_x != CHAIN_SWING_TURN) {
+        if (chance != 0 || (uint8_t)(c->offset_x >> 8) != CHAIN_SWING_TURN) {
             (void)sum_x_velocity(slot);
             note_and_place(slot);
-            (void)object_step_frames(slot, stage9_chain_swing_list());
+            (void)object_play_list(slot, stage9_chain_swing_list());
             return;
         }
     }
@@ -250,9 +249,9 @@ static void chain_end(unsigned slot)
     Object *o = &g.objects[slot];
 
     note_and_place(slot);
-    if (object_step_frames(slot, stage9_chain_end_list()) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage9_chain_end_list()) != FRAME_LIST_ENDED)
         return;
-    if (((uint8_t)chain_of(o)->offset_x & 0x80u) != 0) {
+    if (((chain_of(o)->offset_x >> 8) & 0x80u) != 0) {
         set_off(o);
         return;
     }
@@ -321,14 +320,14 @@ void stage9_kind_35(unsigned slot)
     Object *o = &g.objects[slot];
 
     if (g.objects[slot - 1u].kind == 0) {
-        object_set_vy_high(o, CHAIN_FALL_SPEED_HIGH);
+        object_set_vy_whole(o, CHAIN_FALL_SPEED_HIGH);   /* kept, live: the chain may fall (gravity ran, Y fraction nonzero) before its slot-before empties */
         object_apply_velocity_y(slot);
         return;
     }
     if ((o->hit_status & HIT_DEAD) != 0) {
         o->state = CHAIN_SHATTER;
     } else {
-        uint8_t high = object_y_screen(o), low = object_y_low(o);
+        uint8_t high = object_y_screen(o), low = object_px_y_in_screen(o);
 
         if (high != 0 && ((high & 0x80u) == 0 ? (low & 0x80u) != 0 : (low & 0x80u) == 0))
             o->state = CHAIN_SHATTER;

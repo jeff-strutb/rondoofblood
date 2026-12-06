@@ -39,8 +39,9 @@ static void whip_spark(unsigned slot)
     spark = slot + 1;
     object_clear(spark);
     g.objects[spark].kind = KIND_SPARK;
-    object_set_x_low(&g.objects[spark], (uint8_t)x);
-    object_set_y_low(&g.objects[spark], (uint8_t)y);
+    /* the slot was just emptied by object_clear (screen byte and fraction 0), so the place is the low bytes alone */
+    g.objects[spark].x = (uint32_t)(uint8_t)x << 8;
+    g.objects[spark].y = (uint32_t)(uint8_t)y << 8;
     g.objects[spark].frame = SPARK_FRAME;
     g.objects[spark].sprite_set = SPRITE_SET_PLAYER_OBJECTS;
     player_object_animation_set(spark, SPARK_ANIMATION);
@@ -105,7 +106,7 @@ void player_whip_frame(unsigned slot)
     player_object_flash(slot);
     whip_strike(slot);
     player_object_hitbox_on(slot);
-    if (object_y_low(o) < WHIP_TOP)
+    if (object_px_y_in_screen(o) < WHIP_TOP)
         player_object_mark_on(slot);
 }
 

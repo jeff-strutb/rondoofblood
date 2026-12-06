@@ -58,7 +58,7 @@ void after_play_list_once(unsigned scene, unsigned object)
 
     if (o->state != 0)
         return;
-    if (object_step_frames(object, scene_after_frame_list(scene, o->start_arg)) != FRAME_LIST_ENDED)
+    if (object_play_list(object, scene_after_frame_list(scene, o->start_arg)) != FRAME_LIST_ENDED)
         return;
     if ((o->start_arg & 0x80) == 0)
         o->state++;
@@ -74,8 +74,8 @@ void after_slide(unsigned scene, unsigned object)
     Object *o = &g.objects[object];
 
     if (o->state == 0) {
-        o->vx = (int16_t)(scene_after_slide_speed(scene, 0, o->start_arg) | scene_after_slide_speed(scene, 1, o->start_arg) << 8);
-        o->vy = (int16_t)(scene_after_slide_speed(scene, 2, o->start_arg) | scene_after_slide_speed(scene, 3, o->start_arg) << 8);
+        o->vx = scene_after_slide_speed(scene, 0, o->start_arg);
+        o->vy = scene_after_slide_speed(scene, 1, o->start_arg);
         o->state++;
         return;
     }
@@ -96,7 +96,7 @@ void after_slide(unsigned scene, unsigned object)
 void after_slide_then_list(unsigned scene, unsigned object)
 {
     after_slide(scene, object);
-    (void)object_step_frames(object, scene_after_frame_list(scene, AFTER_LIST(&g.objects[object])));
+    (void)object_play_list(object, scene_after_frame_list(scene, AFTER_LIST(&g.objects[object])));
 }
 
 /*
@@ -138,8 +138,11 @@ void after_shake(unsigned scene, unsigned object)
     if ((g.frame_tick & SHAKE_TICK_MASK) != 0)
         return;
     index = (g.frame_tick & SHAKE_INDEX_MASK) >> SHAKE_INDEX_SHIFT;
-    g.scroll_x[0] = scroll_with_high(g.scroll_x[0], scene_after_shake(scene, 0, index));
-    g.scroll_y[0] = scroll_with_high(g.scroll_y[0], scene_after_shake(scene, 1, index));
+    /* Proof: X of entry 0 has no writer but this in scenes $58 and $5A (after_scroll_layers scrolls layers 1 and up; the quake kinds write
+       Y), and begin's game_reset zeroed it, so its low byte is 0 and the screen from the table (0 or 1) is the whole pixel. Y keeps its
+       low byte: scene $5A's jitter and quake kinds write it every frame, this writes the screen. */
+    g.scroll_x[0] = scroll_with_px(g.scroll_x[0], (uint16_t)(scene_after_shake(scene, 0, index) << 8));
+    g.scroll_y[0] = scroll_with_screen(g.scroll_y[0], scene_after_shake(scene, 1, index));
 }
 
 /*
@@ -172,7 +175,7 @@ void after_spawn_cycle(unsigned scene, AfterCycle cycle, unsigned object)
     TEXT_LINE(&g.objects[slot]) = scene_after_cycle_step(scene, cycle, CYCLE_STEP(o), 1);
     g.objects[slot].start_arg = CYCLE_PHASE(o);
     g.objects[slot].kind = CYCLE_SPAWN_KIND;
-    object_set_px_y(&g.objects[slot], (uint16_t)(CYCLE_SPAWN_Y_HIGH << 8 | CYCLE_SPAWN_Y_LOW));     /* a cleared object */
+    object_set_px_y(&g.objects[slot], (uint16_t)(CYCLE_SPAWN_Y_HIGH << 8 | CYCLE_SPAWN_Y_LOW));     /* a cleared object: the whole pixel */
     CYCLE_STEP(o)++;
     wait = scene_after_cycle_step(scene, cycle, CYCLE_STEP(o), 0);
     if (wait == 0) {
@@ -187,9 +190,9 @@ void after_spawn_cycle(unsigned scene, AfterCycle cycle, unsigned object)
  * @routine 2703:2D4 Scene5ASwing
  * WHAT IT DOES: Swings object $10 along X: in states 0 to 4 it gives it the state's X speed and moves it, and goes on a state
  * once its X low is past the turn (below $40 in states 0, 2 and 4, $80 or more in 1 and 3); from state 5 on it moves it at the
- * sixth speed, off to the left. `lo` and `hi` are the six speeds' low and high bytes.
+ * sixth speed, off to the left. `speed` holds the six speeds (8.8).
  */
-void after_swing(unsigned object, const uint8_t lo[6], const uint8_t hi[6])
+void after_swing(unsigned object, const int16_t speed[6])
 {
     Object *o = &g.objects[object];
     Object *swung = &g.objects[SWING_OBJECT];
@@ -197,13 +200,13 @@ void after_swing(unsigned object, const uint8_t lo[6], const uint8_t hi[6])
     bool past;
 
     if (o->state >= SWING_STATES) {
-        swung->vx = (int16_t)(hi[SWING_STATES] << 8 | lo[SWING_STATES]);
+        swung->vx = speed[SWING_STATES];
         object_apply_velocity_x(SWING_OBJECT);
         return;
     }
-    swung->vx = (int16_t)(hi[o->state] << 8 | lo[o->state]);
+    swung->vx = speed[o->state];
     object_apply_velocity_x(SWING_OBJECT);
-    past = object_x_low(swung) >= (odd ? SWING_SECOND_TURN : SWING_FIRST_TURN);
+    past = object_px_x_in_screen(swung) >= (odd ? SWING_SECOND_TURN : SWING_FIRST_TURN);
     if (odd ? past : !past)
         o->state++;
 }
@@ -219,14 +222,9 @@ void after_load_patterns(unsigned object)
     TileWord at = scene_after_pattern_destination();
 
     for (unsigned row = 0; row < AFTER_PATTERN_ROWS; row++) {
-        const uint8_t *bytes = scene_after_pattern_row(row);
-        uint16_t words[PATTERN_WORDS];
+        const AfterPattern *pattern = scene_after_pattern_row(row);
 
-        if (bytes == 0)
-            continue;
-        for (unsigned i = 0; i < PATTERN_WORDS; i++)
-            words[i] = (uint16_t)(bytes[2 * i] | bytes[2 * i + 1] << 8);
-        tile_words_put(at.tile, at.word, words, PATTERN_WORDS);
+        tile_words_put(at.tile, at.word, pattern->words, PATTERN_WORDS);
         at.word += PATTERN_WORDS;
     }
     object_clear(object);
@@ -253,15 +251,16 @@ void after_show_objects_and_clear(unsigned object)
  */
 static bool spawn_sparkle(unsigned scene, unsigned base)
 {
-    unsigned slot = scene_after_sparkle_slot(scene, next_random(g.random) & SPARKLE_SLOTS_MASK);
+    unsigned slot = scene_after_sparkle_slot(scene, next_random(&g.random) & SPARKLE_SLOTS_MASK);
     unsigned frame;
     Object *s = &g.objects[slot];
 
     if (s->kind != 0)
         return false;
-    object_set_x_low(s, next_random(g.random));     /* the slot is empty: the screen byte stays as it was */
-    object_set_px_y(s, (uint16_t)(SPARKLE_Y_HIGH << 8 | (next_random(g.random) & SPARKLE_Y_MASK)));
-    frame = next_random(g.random) & SPARKLE_FRAME_MASK;
+    s->x = (uint32_t)next_random(&g.random) << 8;    /* a free sparkle slot (kind 0) has screen and fraction 0: a slot is as game_reset or object_clear left it (sparkles are cleared when
+                                                     they end), or is object $0F, which the scripts of scenes $58 and $5A place with kind 0 at X $0083 (command 4, no speed) */
+    object_set_px_y(s, (uint16_t)(SPARKLE_Y_HIGH << 8 | (next_random(&g.random) & SPARKLE_Y_MASK)));
+    frame = next_random(&g.random) & SPARKLE_FRAME_MASK;
     if (frame == 0)
         frame++;
     s->frame = (uint8_t)(frame + base);
@@ -323,10 +322,6 @@ void after_scroll_layers(unsigned scene, unsigned raster, unsigned end, unsigned
         return;
     }
     for (unsigned layer = LAYER_FIRST; layer < end; layer++) {
-        uint32_t speed = (uint32_t)scene_after_layer_speed(scene, 0, layer) |
-                         (uint32_t)scene_after_layer_speed(scene, 1, layer) << 8 |
-                         (uint32_t)scene_after_layer_speed(scene, 2, layer) << 16;
-
-        g.scroll_x[layer] = (g.scroll_x[layer] + speed) & OBJ_POS_MASK;
+        g.scroll_x[layer] = (g.scroll_x[layer] + scene_after_layer_speed(scene, layer)) & OBJ_POS_MASK;
     }
 }

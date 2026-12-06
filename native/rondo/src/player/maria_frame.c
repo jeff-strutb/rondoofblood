@@ -25,7 +25,7 @@ enum {
     START_NEW_RUN = 0,                  /* g.stage_start: a new run: the item and the hearts too */
     START_HEALTH = 1,                   /* the health too */
     START_STAND = 2,                    /* only the stand */
-    START_HEARTS = 0x10,                /* the hearts a new run starts with (BCD) */
+    START_HEARTS = 10,                  /* the hearts a new run starts with */
     START_HEALTH_FULL = 0x5C,
     ANIMATION_STAND = 1,
     ANIMATION_CROUCH = 0x0E,
@@ -203,7 +203,7 @@ static bool spike_below(void)
         /* One pixel in toward her, whichever side the column lies. */
         if (across != 0)
             across = (across & 0x80) ? (uint8_t)(across + 1) : (uint8_t)(across - 1);
-        point = maria_read_above((uint8_t)(across + object_x_low(o)), maria_table8(MT_FOOT_Y_BY_STATE, o->state));
+        point = maria_read_above((uint8_t)(across + object_px_x_in_screen(o)), maria_table8(MT_FOOT_Y_BY_STATE, o->state));
         if (point.answer & TILE_SPIKE)
             return true;
     }

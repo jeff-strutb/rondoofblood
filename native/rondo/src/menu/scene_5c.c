@@ -29,7 +29,7 @@ static WaitRun begin(void)
 {
     if (game_reset() == WAIT_ON)
         return WAIT_ON;
-    cutscene_start(cutscene_script(CUTSCENE_5C, 0));
+    cutscene_start(CUTSCENE_5C, 0);
     return WAIT_DONE;
 }
 
@@ -57,10 +57,12 @@ static void scroll_up_and_clear(unsigned object)
         o->state++;
         return;
     }
-    g.scroll_x[0] = scroll_with_low(g.scroll_x[0], (uint8_t)(scroll_low(g.scroll_x[0]) + SCROLL_UP_STEP));
+    /* Proof (script $5C, command 16 at $1350 set X's screen to 1 with X low 0, the scene's only X writer before is the drift, which
+       ended at pixel 0): X is $0100 + 8 a frame, $01F8 on the 31st; the 32nd frame's low byte wraps to exactly 0 and the screen goes back to 0: pixel 0. */
+    g.scroll_x[0] = scroll_with_px(g.scroll_x[0], (uint16_t)(scroll_px(g.scroll_x[0]) + SCROLL_UP_STEP));
     if (--SCENE_TIMER(o) != 0)
         return;
-    g.scroll_x[0] = scroll_with_high(g.scroll_x[0], 0);
+    g.scroll_x[0] = scroll_with_px(g.scroll_x[0], 0);
     object_clear(object);
 }
 
@@ -74,12 +76,14 @@ static void drift_five_objects(unsigned object)
     Object *o = &g.objects[object];
 
     if (o->state == 0) {
-        g.scroll_x[0] = scroll_with_low(g.scroll_x[0], DRIFT_START);
+        /* script $5C: command 16 at $09A0 gave X screen 1 and X low is 0 (kind 4 is placed at $0B40), so X is the pixel $0100 + low */
+        g.scroll_x[0] = scroll_with_px(g.scroll_x[0], 0x0100 | DRIFT_START);
         SCENE_TIMER(o) = DRIFT_FRAMES;
         o->state++;
         return;
     }
-    g.scroll_x[0] = scroll_with_low(g.scroll_x[0], (uint8_t)(scroll_low(g.scroll_x[0]) + 1));
+    /* low $A0 up one a frame, 96 frames: $1A1 to $1FF, and the 96th frame's low byte wraps to 0 with the screen back to 0 just below */
+    g.scroll_x[0] = scroll_with_px(g.scroll_x[0], (uint16_t)(scroll_px(g.scroll_x[0]) + 1));
     for (unsigned i = 0; i < DRIFT_OBJECTS; i++) {
         unsigned slot = cutscene_5c_drifter(i);
 
@@ -88,7 +92,7 @@ static void drift_five_objects(unsigned object)
     }
     if (--SCENE_TIMER(o) != 0)
         return;
-    g.scroll_x[0] = scroll_with_high(g.scroll_x[0], 0);
+    g.scroll_x[0] = scroll_with_px(g.scroll_x[0], 0);
     object_clear(object);
 }
 

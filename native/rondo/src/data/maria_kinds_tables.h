@@ -2,8 +2,9 @@
  * maria_kinds_tables.h: the tables of Maria's objects of kinds 15, 16, 22, 11, 18 and 19 (her flying and falling attacks), as
  * typed readers.
  *
- * They lie in Maria's overlay (data/maria_tables.h) and are read through maria_overlay_image(). Where each lies is written once,
- * in maria_kinds_tables.c. Each table's comment names the record's symbol (src/rondo/include/ram.h).
+ * They are written at build time as typed arrays (data/maria_kinds_data.h, from tools/tablegen/gen_maria_kinds.c) and read by
+ * maria_kinds_tables.c; an index past a table's domain ends the run with a message. Each table's comment names the record's
+ * symbol (src/rondo/include/ram.h).
  */
 #ifndef RONDO_MARIA_KINDS_TABLES_H
 #define RONDO_MARIA_KINDS_TABLES_H
@@ -13,7 +14,6 @@
 typedef enum MariaKindsTable {
     /* bytes */
     MKT_KIND15_START_PLACES,            /* MariaKind15StartPlaces: kind 15's X low and Y low at its start facing right, a pair by slot less 5 */
-    MKT_KIND15_RIDE_SPEEDS_HI,          /* MariaKind15RideSpeedsHi: the X speed's high byte added each frame of its ride, by facing (2) */
     MKT_KIND15_START_PLACES_LEFT,       /* MariaKind15StartPlacesLeft: the same pairs facing left */
     MKT_KIND19_TARGETS_X,               /* MariaKind19TargetsX: the X low byte each kind 19 object aims at, by slot less 5 */
     MKT_KIND19_TARGETS_Y,               /* MariaKind19TargetsY: the Y low byte each kind 19 object aims at and stops past */
@@ -30,5 +30,8 @@ typedef enum MariaKindsTable {
 /* Element `index` of a table of bytes or of words (the enum says which). */
 uint8_t maria_kinds_table8(MariaKindsTable table, unsigned index);
 uint16_t maria_kinds_table16(MariaKindsTable table, unsigned index);
+
+/* Kind 15's X speed step added each frame of its ride (8.8, signed), by facing (MariaKind15RideSpeedsHi as the whole speed). */
+int16_t maria_kind15_ride_speed(unsigned facing);
 
 #endif

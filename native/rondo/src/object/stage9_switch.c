@@ -68,11 +68,11 @@ static void float_to_line(unsigned slot, uint8_t line)
     Object *o = &g.objects[slot];
 
     object_apply_velocity_y(slot);
-    if (object_y_low(o) > line) {
+    if (object_px_y_in_screen(o) > line) {
         o->vy = (int16_t)((uint16_t)o->vy - SWITCH_EASE);
         return;
     }
-    object_set_y_low(o, line);
+    object_set_px_y_in_screen(o, line);
     o->vy = 0;
 }
 
@@ -94,7 +94,7 @@ static void platform_carry(unsigned slot)
     }
     g.player_push = (uint8_t)((g.player_push | PUSH_RIDING) & PUSH_RIDING_KEEP);
     g.push_x = (uint16_t)o->vx;
-    if (s->ridden == 0 && object_y_low(o) == SWITCH_LINE)
+    if (s->ridden == 0 && object_px_y_in_screen(o) == SWITCH_LINE)
         o->vy = SWITCH_SINK;
     s->ridden = 0x01;
 }
@@ -114,7 +114,7 @@ static void step_off_then_wake(unsigned slot)
     Object *o = &g.objects[slot];
     Stage9Switch *s = switch_of(slot);
 
-    if (s->steps < STEPS_OFF && object_step_frames(slot, stage9_switch_step_list()) == FRAME_CHANGED && o->frame == STEP_FRAME) {
+    if (s->steps < STEPS_OFF && object_play_list(slot, stage9_switch_step_list()) == FRAME_CHANGED && o->frame == STEP_FRAME) {
         s->steps++;
         o->vx = STEP_VX;
     } else {
@@ -190,9 +190,9 @@ static void release_on_state_change(unsigned slot)
         kind = stage9_switch_release_by_item(g.item_in_hand == ITEM_7);
     object_clear(SWITCH_RELEASE_SLOT);
     object_start_at_place(kind, slot, SWITCH_RELEASE_SLOT);
-    object_set_y_low(r, (uint8_t)(object_y_low(r) + RELEASE_DY));
-    object_set_x_low(r, (uint8_t)(object_x_low(r) + RELEASE_DX));
-    object_set_vy_high(r, RELEASE_VY_HIGH);
+    object_set_px_y_in_screen(r, (uint8_t)(object_px_y_in_screen(r) + RELEASE_DY));
+    object_set_px_x_in_screen(r, (uint8_t)(object_px_x_in_screen(r) + RELEASE_DX));
+    r->vy = (int16_t)(uint16_t)(RELEASE_VY_HIGH << 8);      /* the slot was just emptied: Y speed 0 */
     r->vx = RELEASE_VX;
     r->invuln_timer = RELEASE_INVULN;
 }

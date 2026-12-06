@@ -19,13 +19,13 @@ enum {
     MODE_PARALLAX = 0x11,               /* entry 0 moves along X, the parallax steps follow it */
     FIRST_PARALLAX = 1,                 /* the parallax entries */
     LAST_PARALLAX = 6,
-    FIXED_STEP_ENTRY = 2,               /* entry 2's step along X, low byte */
-    FIXED_STEP_LOW = 0x40,
-    FIXED_STEPS_FIRST = 3               /* entries 3 to 6: their steps along X, high byte */
+    FIXED_STEP_ENTRY = 2,               /* entry 2's step along X: its fraction */
+    FIXED_STEP_FRACTION = 0x40,
+    FIXED_STEPS_FIRST = 3               /* entries 3 to 6: their steps along X: the whole part */
 };
 
-/* Entries 3 to 6 of mode $0F: their steps' high bytes. */
-static const uint8_t fixed_steps[] = { 0x01, 0x04, 0x08, 0x0A };
+/* Entries 3 to 6 of mode $0F: their steps' whole parts (8.8: 1, 4, 8 and 10 pixels a frame). */
+static const int16_t fixed_steps[] = { 0x0100, 0x0400, 0x0800, 0x0A00 };
 
 /* The modes after which the camera step moves the player against the scroll along Y: 4, 5, 7, 9, $0D, $13, $15, $16, $1C. */
 static const uint8_t player_moves_with_y[] = { 0x04, 0x05, 0x07, 0x09, 0x0D, 0x13, 0x15, 0x16, 0x1C };
@@ -115,9 +115,13 @@ static void camera_mode_parallax_fixed(void)
     unsigned i;
 
     camera_mode_level_y();
-    g.step_x[FIXED_STEP_ENTRY] = step_with_low(g.step_x[FIXED_STEP_ENTRY], FIXED_STEP_LOW);
-    for (i = 0; i < sizeof fixed_steps; i++)
-        g.step_x[FIXED_STEPS_FIRST + i] = step_with_high(g.step_x[FIXED_STEPS_FIRST + i], fixed_steps[i]);
+    /* The original wrote one byte of each step, the other kept. Kept live (unproven that it is 0): the entries start at 0 (stage start and
+       reset clear g.step_x) but mode $11 of the same stage writes all six parallax steps whole (camera_parallax_steps), so the other part
+       is whatever the mode before left. Written as the whole step: entry 2's whole part kept with the fraction $40, entries 3 to 6's
+       fraction kept with their whole parts. */
+    g.step_x[FIXED_STEP_ENTRY] = (int16_t)((g.step_x[FIXED_STEP_ENTRY] & ~0xFF) | FIXED_STEP_FRACTION);
+    for (i = 0; i < sizeof fixed_steps / sizeof fixed_steps[0]; i++)
+        g.step_x[FIXED_STEPS_FIRST + i] = (int16_t)((g.step_x[FIXED_STEPS_FIRST + i] & 0xFF) | fixed_steps[i]);
     camera_parallax_advance();
 }
 
@@ -163,6 +167,7 @@ static void stage_camera_mode(void)
  * @routine 024D:0BF StageCameraStep
  * @routine 026D:0A8 StageCameraStep026D
  * @routine 12CD:0BF StageCameraStep12CD
+ * @routine 10BD:0BF MapThenFadeB10BD
  * @routine 0255:08D CameraStep
  * WHAT IT DOES: The camera's frame: the layers' speeds cleared, the section's camera mode run, the speeds taken from the
  * bands, and in the camera modes 4, 5, 7, 9, $0D, $13, $15, $16 and $1C the player moved against the scroll along Y (his

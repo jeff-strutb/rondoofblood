@@ -16,6 +16,7 @@
 #include "object/stage5_b2.h"
 #include "object/stage5_c.h"
 #include "object/stage5_d.h"
+#include "system/dev_state.h"
 
 /* stage5_extra.c */
 void stage5_kind_27(unsigned slot);
@@ -114,3 +115,4 @@ static void dispatch(unsigned slot)
 }
 
 const ObjectStage stage5_objects = { OVERLAY_SECTOR_0939, dispatch };
+STATE_TARGET(stage5_objects);

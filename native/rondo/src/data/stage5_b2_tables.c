@@ -1,72 +1,58 @@
 /*
- * stage5_b2_tables.c: the tables of zStage 5's kinds $2B, $2C and $2E (stage5_b2_tables.h), at the addresses the original's code
- * read them at, in the objects' overlay.
+ * stage5_b2_tables.c: the readers of zStage 5's kinds $2B, $2C and $2E's tables (stage5_b2_tables.h), over the tables as the game
+ * holds them (stage5_data.h, written by tools/tablegen). Each reader indexes as the original's code did.
  */
-#include "data/data_internal.h"
-#include "data/object_tables.h"
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "data/stage5_b2_tables.h"
+#include "data/stage5_data.h"
 
-#define PULLS 0xC0BCu
-#define SLASH_SPEEDS 0xC50Au
-#define SLASH_LIST 0xC50Cu
-#define LAND_LIST 0xC5BAu
-#define HOP_SPEEDS 0xC602u
-#define FACES_PLAYER 0xC80Du
-#define GRABS 0xC842u
-#define HITBOX_ROWS 0xCF4Au
-#define HITBOX_BYTES 0xCF61u
-
-static uint8_t byte_at(unsigned address)
-{
-    return *overlay_bytes((uint16_t)address);
-}
-
-static uint16_t word_at(unsigned address)
-{
-    return (uint16_t)(byte_at(address) | byte_at(address + 1u) << 8);
-}
-
+/* The speeds are by the side of the player, which the callers pass as bit 0 of a byte (object_side_of_player & 1), or by the walker's
+   side (0 or 1: the player's side, or the object's facing, or its reverse). */
 uint16_t stage5_b2_pull(unsigned side)
 {
-    return word_at(PULLS + side * 2u);
+    return stage5_data.b2_pulls[side & 1u];
 }
 
 uint8_t stage5_b2_slash_speed(uint8_t number)
 {
-    return byte_at(SLASH_SPEEDS + number);
+    return stage5_data.b2_slash_speeds[number & 1u];
 }
 
-const uint8_t *stage5_b2_slash_list(void)
+FrameList stage5_b2_slash_list(void)
 {
-    return overlay_bytes(SLASH_LIST);
+    return stage5_data.b2_slash_list;
 }
 
-const uint8_t *stage5_b2_land_list(void)
+FrameList stage5_b2_land_list(void)
 {
-    return overlay_bytes(LAND_LIST);
+    return stage5_data.b2_land_list;
 }
 
 uint16_t stage5_b2_hop_speed(unsigned side)
 {
-    return word_at(HOP_SPEEDS + side * 2u);
+    return stage5_data.b2_hop_speeds[side & 1u];
 }
 
+/* By the object's state, a byte. */
 uint8_t stage5_b2_faces_player(uint8_t state)
 {
-    return byte_at(FACES_PLAYER + state);
+    return stage5_data.b2_faces_player[state];
 }
 
 uint8_t stage5_b2_grabs(uint8_t state)
 {
-    return byte_at(GRABS + state);
+    return stage5_data.b2_grabs[state];
 }
 
 uint8_t stage5_b2_hitbox_row(uint8_t index)
 {
-    return byte_at(HITBOX_ROWS + index);
+    return stage5_data.b2_hitbox_rows[index];
 }
 
+/* Four bytes a row at an offset in a byte (the caller's row times four): the row is the offset over four. */
 uint8_t stage5_b2_hitbox_byte(uint8_t offset, unsigned k)
 {
-    return byte_at(HITBOX_BYTES + offset + k);
+    return stage5_data.b2_hitbox_boxes[offset >> 2][k & 3u];
 }

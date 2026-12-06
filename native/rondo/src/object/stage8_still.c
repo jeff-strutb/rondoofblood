@@ -39,7 +39,7 @@ void stage8_kind_3c(unsigned slot)
         (void)object_load_record(slot);
         o->sprite_set = SPRITE_SET_STAGE;
     }
-    (void)object_step_frames(slot, stage8_decoration_list());
+    (void)object_play_list(slot, stage8_decoration_list());
 }
 
 /* ---- the sagging plank, kind $3D ---- */

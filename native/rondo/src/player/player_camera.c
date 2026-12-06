@@ -12,6 +12,7 @@
 
 #include "data/player_camera_tables.h"
 #include "player/player_camera_internal.h"
+#include "player/player_place.h"
 
 enum {
     LEVEL_END_FROM_X = 0xC0,            /* in the last stretch of the screen at the level's end: $C0 up to $EB */
@@ -56,7 +57,7 @@ static void check_player_at_level_end(void)
 
     if (g.x_hi_screen[0] != (uint8_t)(g.scroll_x_max >> 8))
         return;
-    if (object_x_low(o) < LEVEL_END_FROM_X || object_x_low(o) >= LEVEL_END_TO_X)
+    if (object_px_x_in_screen(o) < LEVEL_END_FROM_X || object_px_x_in_screen(o) >= LEVEL_END_TO_X)
         return;
     PAD_FORCE_FRAMES(o) = LEVEL_END_FORCED_FRAMES;
     PAD_FORCED(o) = LEVEL_END_FORCED_PAD;
@@ -103,13 +104,12 @@ static void camera_mode_left_wall(void)
             player_stop_x();
         return;
     }
-    pushed = (uint8_t)(wall_left_push(wall.depth) + object_x_low(o));
+    pushed = (uint8_t)(wall_left_push(wall.depth) + object_px_x_in_screen(o));
     if (pushed >= PLAYER_MAX_X) {
         player_at_right_edge();
         return;
     }
-    object_set_x_low(o, pushed);
-    o->x &= ~0xFFu;
+    o->x = (o->x & ~0xFFFFu) | (uint32_t)pushed << 8;      /* the place on the screen, whole: the pixel and no fraction; the screen number stays */
     player_stop_x();
 }
 
@@ -149,7 +149,7 @@ static void camera_mode_vertical(void)
     player_x_on_screen();
     g.step_y[0] = 0;
     if (o->vy == 0)
-        g.scroll_y[0] = scroll_with_fraction(g.scroll_y[0], 0);
+        g.scroll_y[0] &= ~0xFFu;                      /* the scroll cut to its whole pixel: the fraction cleared */
     if (o->vy < 0) {
         player_move_up();
         return;
@@ -208,13 +208,13 @@ WaitRun player_camera_frame(void)
     if (g.player_push & PUSH_ADDS_Y) {
         o->vy = (int16_t)(o->vy + g.push_y);
         o->y = (o->y & ~0xFFu) | (g.objects[g.anchor_object].y & 0xFFu);    /* the anchor's Y fraction */
-        g.scroll_y[0] = scroll_with_fraction(g.scroll_y[0], (uint8_t)o->y);
+        g.scroll_y[0] = (g.scroll_y[0] & ~0xFFu) | (o->y & 0xFFu);     /* the scroll takes his Y fraction; its pixel stays (live) */
     }
     if (g.player_push & PUSH_LIFTS_SCROLL) {
         uint8_t lift = (uint8_t)(g.push_y >> 8);
 
         g.step_y[0] = (int16_t)(lift << 8);
-        object_set_y_low(o, (uint8_t)(object_y_low(o) - lift));
+        player_place_y_add(o, -(int)lift);
     } else {
         camera_mode_run();
     }

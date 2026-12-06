@@ -39,7 +39,8 @@ static uint8_t angle_to_player(unsigned slot)
 }
 
 /* @routine 16CB:6EC LoadThenScatterAlongList: kind $22. Its record, attribute $10, a random step (8 either way, up to 16 up) and
-   random speeds; then its list rising, and it goes at the list's end. */
+   random speeds; then its list rising, and it goes at the list's end.
+   @routine 16CB:74F StepScatterAlongList */
 void stage14s_kind_22(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -47,16 +48,17 @@ void stage14s_kind_22(unsigned slot)
     if (o->state == 0) {
         (void)object_load_record(slot);
         o->sprite_attr = 0x10;
-        object_set_vx_high(o, (uint8_t)((next_random(g.random) & 0x0Fu) - 8u));
-        object_set_vy_high(o, (uint8_t)((next_random(g.random) & 0x0Fu) - 0x10u));
+        /* Kind $22 starts only in a slot object_find_free emptied (stage14s_boss.c): both speeds' low bytes are 0. */
+        o->vx = (int16_t)((uint16_t)(uint8_t)((next_random(&g.random) & 0x0Fu) - 8u) << 8);
+        o->vy = (int16_t)((uint16_t)(uint8_t)((next_random(&g.random) & 0x0Fu) - 0x10u) << 8);
         object_apply_velocity(slot);
-        o->vx = stage14s_spit_vx(next_random(g.random) & 0x03u);
-        o->vy = stage14s_spit_vy(next_random(g.random) & 0x03u);
+        o->vx = stage14s_spit_vx(next_random(&g.random) & 0x03u);
+        o->vy = stage14s_spit_vy(next_random(&g.random) & 0x03u);
         o->anim_step = 0;
         o->anim_timer = 0;
         return;
     }
-    if (object_step_frames(slot, stage14s_list(S14_LIST_SPIT)) == FRAME_LIST_ENDED) {
+    if (object_play_list(slot, stage14s_list(S14_LIST_SPIT)) == FRAME_LIST_ENDED) {
         object_clear(slot);
         return;
     }
@@ -83,12 +85,12 @@ static void slide_throw(unsigned slot)
         to = 0x40;
     object_start_at_place(KIND_THROWN, slot, (unsigned)to);
     t = &g.objects[to];
-    object_set_y_low(t, 0xC2);
+    object_set_px_y_in_screen(t, 0xC2);
     THROWN_NUMBER(t) = 1;
-    THROWN_ROW(t) = (uint8_t)(next_random(g.random) & 0x07u);
-    object_set_vx_high(t, (uint8_t)((next_random(g.random) & 0x1Fu) - 8u));
+    THROWN_ROW(t) = (uint8_t)(next_random(&g.random) & 0x07u);
+    object_set_vx_whole(t, (uint8_t)((next_random(&g.random) & 0x1Fu) - 8u));
     object_apply_velocity_x((unsigned)to);
-    object_set_vx_high(t, 0);
+    object_set_vx_whole(t, 0);
 }
 
 /* @routine 16CB:76A JumpByStateTable16CB76A: kind $27. Its record at X $10, Y $F6 under the raster band; for $40 counts it throws
@@ -104,10 +106,8 @@ void stage14s_kind_27(unsigned slot)
         (void)object_load_record(slot);
         g.raster_effect = 0x0B;
         g.raster_arg = 0xBF;
-        object_set_x_screen(o, 0);
-        object_set_x_low(o, 0x10);
-        o->y &= ~0xFF0000u;
-        object_set_y_low(o, 0xF6);
+        object_set_px_x(o, 0x0010);     /* X screen 0, low byte $10 */
+        object_set_px_y(o, 0x00F6);     /* Y screen 0, low byte $F6 */
         w->wait = 0x40;
         break;
     case 1:                             /* @routine 16CB:7A3 */
@@ -119,7 +119,7 @@ void stage14s_kind_27(unsigned slot)
         o->state++;
         break;
     default:                            /* @routine 16CB:7C3 */
-        if (object_step_frames(slot, stage14s_list(S14_LIST_SLIDE)) == FRAME_CHANGED && o->anim_step == 3)
+        if (object_play_list(slot, stage14s_list(S14_LIST_SLIDE)) == FRAME_CHANGED && o->anim_step == 3)
             sound_play(0x8E);
         object_apply_velocity(slot);
         o->vy = (int16_t)(o->vy + 0x09);
@@ -141,10 +141,10 @@ static void arm_follow(void)
 
         if (s == LAST_SEGMENT) {
             object_copy_place(HEAD_SLOT, s);
-            object_set_vy_high(seg, stage14s_arm_step((uint8_t)(g.objects[HEAD_SLOT].frame - 0x0Cu)));
+            object_set_vy_whole(seg, stage14s_arm_step((uint8_t)(g.objects[HEAD_SLOT].frame - 0x0Cu)));
         } else {
             object_copy_place(s + 1u, s);
-            object_set_vy_high(seg, 0x08);
+            object_set_vy_whole(seg, 0x08);
         }
         object_apply_velocity_y(s);
         object_set_velocity_from_angle(seg, arm(s)->angle, 0x0600);
@@ -169,10 +169,8 @@ void stage14s_kind_23(unsigned slot)
     case 0:                             /* @routine 16CC:086 */
         (void)object_load_record(slot);
         OBJECT_OWN(Stage14sBoss, &g.objects[STAGE14S_BOSS_SLOT])->heads++;
-        object_set_x_screen(o, 0);
-        object_set_x_low(o, 0xA0);
-        o->y = (o->y & ~0xFF0000u) | 0xFF0000u;
-        object_set_y_low(o, 0xA0);
+        object_set_px_x(o, 0x00A0);     /* X screen 0, low byte $A0 */
+        object_set_px_y(o, 0xFFA0);     /* Y screen $FF, low byte $A0 */
         o->vy = 0x0260;
         for (unsigned s = FIRST_SEGMENT; s <= LAST_SEGMENT; s++) {
             object_clear(s);
@@ -185,7 +183,7 @@ void stage14s_kind_23(unsigned slot)
         break;
     case 1:                             /* @routine 16CC:0CA */
         arm_follow();
-        (void)object_step_frames(slot, stage14s_list(S14_LIST_HEAD));
+        (void)object_play_list(slot, stage14s_list(S14_LIST_HEAD));
         object_apply_velocity_y(slot);
         if (object_y_screen(o) != 0)
             break;
@@ -202,7 +200,7 @@ void stage14s_kind_23(unsigned slot)
         arm_follow();
         switch (o->substate) {
         case 0:                         /* @routine 16CC:184 */
-            (void)object_step_frames(slot, stage14s_list(S14_LIST_HEAD));
+            (void)object_play_list(slot, stage14s_list(S14_LIST_HEAD));
             if (--w->wait != 0)
                 break;
             angle = angle_between_offset(object_px_x(o), object_px_y(o), object_px_x(p), object_px_y(p), 0x0000, 0x0040);
@@ -215,7 +213,7 @@ void stage14s_kind_23(unsigned slot)
             o->substate++;
             break;
         case 3:                         /* @routine 16CC:204 */
-            (void)object_step_frames(slot, stage14s_list(S14_LIST_HEAD_RISE));
+            (void)object_play_list(slot, stage14s_list(S14_LIST_HEAD_RISE));
             if ((w->wait & 0x07u) == 0) {
                 to = object_find_free(0x30, 0x40);
                 if (to >= 0)
@@ -227,10 +225,10 @@ void stage14s_kind_23(unsigned slot)
             o->substate++;
             break;
         default:                        /* @routine 16CC:1BD (1) and 16CC:22F (4): it rises off */
-            (void)object_step_frames(slot, stage14s_list(o->substate == 1 ? S14_LIST_HEAD_RISE : S14_LIST_HEAD));
+            (void)object_play_list(slot, stage14s_list(o->substate == 1 ? S14_LIST_HEAD_RISE : S14_LIST_HEAD));
             object_apply_velocity(slot);
             o->vy = (int16_t)(o->vy - 0x20);
-            if (object_y_screen(o) != 0 && (object_y_low(o) & 0x80u) == 0)
+            if (object_y_screen(o) != 0 && (object_px_y_in_screen(o) & 0x80u) == 0)
                 object_clear(slot);
             break;
         }
@@ -253,19 +251,19 @@ static void grab(unsigned slot)
         o->hitbox_on = 2;
         if (o->hit_taken == 0 || o->hit_taken >= 5)
             return;
-        a->pull_x = (uint8_t)(object_x_low(p) - object_x_low(o));
-        a->pull_y = (uint8_t)(object_y_low(p) - object_y_low(o));
+        a->pull_x = (uint8_t)(object_px_x_in_screen(p) - object_px_x_in_screen(o));
+        a->pull_y = (uint8_t)(object_px_y_in_screen(p) - object_px_y_in_screen(o));
         a->holding = 1;
         return;
     }
-    if (object_y_low(o) < 0x20 || object_x_low(o) < 0x30 || object_x_low(o) >= 0xD0) {
+    if (object_px_y_in_screen(o) < 0x20 || object_px_x_in_screen(o) < 0x30 || object_px_x_in_screen(o) >= 0xD0) {
         o->hitbox_on = 0;
         a->holding = 0;
         return;
     }
     object_copy_place(slot, PLAYER_SLOT);
-    object_set_vx_high(p, a->pull_x);
-    object_set_vy_high(p, a->pull_y);
+    object_set_vx_whole(p, a->pull_x);
+    object_set_vy_whole(p, a->pull_y);
     object_apply_velocity(PLAYER_SLOT);
     if (a->pull_x != 0)
         a->pull_x = (uint8_t)(a->pull_x + stage14s_pull_ease(a->pull_x >> 7));
@@ -277,7 +275,9 @@ static void grab(unsigned slot)
 }
 
 /* @routine 16CC:23C StateWhileOwner16CC: kind $24, an arm's segment. While the head lives: its record with a wait and frame by its
-   slot; then it swings (2 a frame), the first segment seizing as a hand does. */
+   slot; then it swings (2 a frame), the first segment seizing as a hand does.
+   @routine 16CC:25E LoadByPieceSlot16CC
+   @routine 16CC:286 CountThenHold16CC */
 void stage14s_kind_24(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -318,11 +318,12 @@ void stage14s_kind_25(unsigned slot)
     }
     if (o->state == 0) {
         (void)object_load_record(slot);
-        object_set_vy_high(o, 0x23);
+        o->vy = 0x2300;                 /* the hand's slot was emptied by the head (object_clear(FIRST_HAND...)): the low byte is 0 */
         return;
     }
     object_copy_place(HEAD_SLOT, slot);
-    object_set_vx_high(o, stage14s_hand_step((uint8_t)(slot - FIRST_HAND)));
+    /* The hand's X speed is written only here, from the emptied slot: its low byte is 0. */
+    o->vx = stage14s_hand_step((uint8_t)(slot - FIRST_HAND));
     object_apply_velocity(slot);
     grab(slot);
 }
@@ -339,24 +340,24 @@ void stage14s_kind_26(unsigned slot)
     case 0:                             /* @routine 16CC:385 */
         (void)object_load_record(slot);
         object_copy_place(FIRST_SEGMENT, slot);
-        high = (uint8_t)((next_random(g.random) & 0x03u) + 0xFDu);
-        o->vx = (int16_t)(uint16_t)(high << 8 | next_random(g.random));
+        high = (uint8_t)((next_random(&g.random) & 0x03u) + 0xFDu);
+        o->vx = (int16_t)(uint16_t)(high << 8 | next_random(&g.random));
         o->vy = 0x02C0;
         break;
     case 1:                             /* @routine 16CC:3A9 */
-        (void)object_step_frames(slot, stage14s_list(S14_LIST_SHARD));
+        (void)object_play_list(slot, stage14s_list(S14_LIST_SHARD));
         object_apply_velocity(slot);
-        if (object_y_low(o) < 0xB8)
+        if (object_px_y_in_screen(o) < 0xB8)
             break;
-        object_set_y_low(o, 0xB8);
-        (void)next_random(g.random);
+        object_set_px_y_in_screen(o, 0xB8);
+        (void)next_random(&g.random);
         w->wait = 0x20;
         o->sprite_attr = 0x10;
         o->hitbox_on = 0;
         o->state++;
         break;
     default:                            /* @routine 16CC:3E0 */
-        (void)object_step_frames(slot, stage14s_list(S14_LIST_SHARD));
+        (void)object_play_list(slot, stage14s_list(S14_LIST_SHARD));
         if (--w->wait == 0)
             object_clear(slot);
         break;
@@ -380,14 +381,12 @@ void stage14s_kind_28(unsigned slot)
     switch (o->state) {
     case 0:                             /* @routine 16CC:40C */
         (void)object_load_record(slot);
-        object_set_x_screen(o, 0);
-        first = (uint8_t)(next_random(g.random) & 0x7Fu);
-        object_set_x_low(o, (uint8_t)((next_random(g.random) & 0x3Fu) + first + 0x20u));
-        o->y &= ~0xFF0000u;
-        object_set_y_low(o, (uint8_t)((next_random(g.random) & 0x3Fu) + 0x10u));
+        first = (uint8_t)(next_random(&g.random) & 0x7Fu);
+        object_set_px_x(o, (uint8_t)((next_random(&g.random) & 0x3Fu) + first + 0x20u));     /* X screen 0 */
+        object_set_px_y(o, (uint8_t)((next_random(&g.random) & 0x3Fu) + 0x10u));             /* Y screen 0 */
         break;
     case 1:                             /* @routine 16CC:436 */
-        if (object_step_frames(slot, stage14s_list(S14_LIST_EYE_OPEN)) != FRAME_LIST_ENDED)
+        if (object_play_list(slot, stage14s_list(S14_LIST_EYE_OPEN)) != FRAME_LIST_ENDED)
             break;
         o->hitbox_on = 2;
         e->angle = angle_to_player(slot);
@@ -395,7 +394,7 @@ void stage14s_kind_28(unsigned slot)
         o->state++;
         break;
     default:                            /* @routine 16CC:46B */
-        (void)object_step_frames(slot, stage14s_list(S14_LIST_EYE));
+        (void)object_play_list(slot, stage14s_list(S14_LIST_EYE));
         object_set_velocity_from_angle(o, e->angle, e->speed);
         e->speed = (uint16_t)(e->speed + 8u);
         object_apply_velocity(slot);
@@ -418,9 +417,9 @@ void stage14s_kind_2b(unsigned slot)
     }
     o->vy = (int16_t)(o->vy + 0x18);
     object_apply_velocity_y(slot);
-    if (object_y_low(o) < 0xB8)
+    if (object_px_y_in_screen(o) < 0xB8)
         return;
-    object_set_y_low(o, 0xB8);
+    object_set_px_y_in_screen(o, 0xB8);
     for (uint8_t n = 0; n < 6; n++) {
         to = object_find_free(0x30, 0x40);
         if (to < 0)
@@ -436,7 +435,7 @@ static void piece_spark(unsigned slot)
 {
     int to;
 
-    if ((next_random(g.random) & 0x0Fu) != 0)
+    if ((next_random(&g.random) & 0x0Fu) != 0)
         return;
     to = object_find_free(0x30, 0x40);
     if (to >= 0)
@@ -444,7 +443,8 @@ static void piece_spark(unsigned slot)
 }
 
 /* @routine 16CC:4F5 LoadByArgTables16CC: kind $2C. Its record, attribute $10, frame and speeds by its start argument; it arcs ($18 a
-   frame down) sparking to Y $BC, lies there $40 frames sparking, and goes. */
+   frame down) sparking to Y $BC, lies there $40 frames sparking, and goes.
+   @routine 16CC:548 SpawnFallThenWait16CC */
 void stage14s_kind_2c(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -462,9 +462,9 @@ void stage14s_kind_2c(unsigned slot)
         piece_spark(slot);
         o->vy = (int16_t)(o->vy + 0x18);
         object_apply_velocity(slot);
-        if (object_y_low(o) < 0xBC)
+        if (object_px_y_in_screen(o) < 0xBC)
             break;
-        object_set_y_low(o, 0xBC);
+        object_set_px_y_in_screen(o, 0xBC);
         w->wait = 0x40;
         o->state++;
         break;

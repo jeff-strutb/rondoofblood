@@ -1,358 +1,229 @@
 /*
- * stage9_tables.c: the tables of stage 9's objects' overlay (stage9_tables.h), at the addresses the original's code read them at,
- * in the objects' overlay.
+ * stage9_tables.c: the readers of stage 9's objects' tables (stage9_tables.h), over the tables as the game holds them
+ * (stage9_data.h, written by tools/tablegen). Each reader indexes as the original's code did: an index in a byte where it took one,
+ * so a reader gives what the original read for every index the game can pass.
  */
-#include "data/data_internal.h"
+#include <stdio.h>
+#include <stdlib.h>
+
+#include "data/stage9_data.h"
 #include "data/stage9_tables.h"
 
-static uint16_t word_of(const uint8_t *p)
+/* A list a pick reaches that the tables have none for: a pick no code of the game gives (tools/tablegen gen_stage9.c names the
+   picks each list is written for). */
+static FrameList present(FrameList list, const char *what, unsigned index)
 {
-    return (uint16_t)(p[0] | p[1] << 8);
+    if (!list) {
+        fprintf(stderr, "rondo: stage 9 has no %s list %u\n", what, index);
+        exit(1);
+    }
+    return list;
 }
 
-#define TOSS_LISTS 0xCE4Au              /* a list's address by its index */
-#define CHAIN_HANG_LIST 0xC14Bu
-#define CHAIN_END_LIST 0xC150u
-#define CHAIN_SWING_LIST 0xC16Au
-#define SHARDS 0xC065u                  /* six bytes a shard */
-#define SHARD_FRAMES 0xC0CEu
+/* The word the original read at twice the index, in a byte: 128 words. */
+#define WORD_BY(array, index) ((array)[(index) & 0x7Fu])
 
-const uint8_t *stage9_toss_list(unsigned index)
+/* The list the word at twice the index, in a byte, names. */
+FrameList stage9_toss_list(unsigned index)
 {
-    return overlay_bytes(word_of(overlay_bytes(TOSS_LISTS) + (uint8_t)(index << 1)));
+    return present(stage9_data.toss_lists[index & 0x7Fu], "toss", index & 0x7Fu);
 }
 
-const uint8_t *stage9_chain_hang_list(void) { return overlay_bytes(CHAIN_HANG_LIST); }
-const uint8_t *stage9_chain_end_list(void) { return overlay_bytes(CHAIN_END_LIST); }
-const uint8_t *stage9_chain_swing_list(void) { return overlay_bytes(CHAIN_SWING_LIST); }
+FrameList stage9_chain_hang_list(void) { return stage9_data.chain_hang_list; }
+FrameList stage9_chain_end_list(void) { return stage9_data.chain_end_list; }
+FrameList stage9_chain_swing_list(void) { return stage9_data.chain_swing_list; }
 
+/* Shards 0 to 10 (object/stage9_chain.c: the chain's shatter puts up 11). */
 Stage9Shard stage9_shard(unsigned piece)
 {
-    const uint8_t *p = overlay_bytes(SHARDS) + (uint8_t)(piece * 6u);
-    Stage9Shard s = { p[0], p[1], (int16_t)(p[2] << 8 | p[3]), (int16_t)(p[4] << 8 | p[5]) };
-
-    return s;
+    return stage9_data.shards[piece % STAGE9_SHARDS];
 }
 
-uint8_t stage9_shard_frame(unsigned choice) { return overlay_bytes(SHARD_FRAMES)[choice & 0xFFu]; }
+uint8_t stage9_shard_frame(unsigned choice) { return stage9_data.shard_frames[choice & 0xFFu]; }
 
-#define HANGER_LIST 0xC767u
-#define HANGER_KINDS 0xC770u
+FrameList stage9_hanger_list(void) { return stage9_data.hanger_list; }
+uint8_t stage9_hanger_shed_kind(unsigned pick) { return stage9_data.hanger_shed_kinds[pick & 0x0Fu]; }
 
-const uint8_t *stage9_hanger_list(void) { return overlay_bytes(HANGER_LIST); }
-uint8_t stage9_hanger_shed_kind(unsigned pick) { return overlay_bytes(HANGER_KINDS)[pick & 0x0Fu]; }
+int16_t stage9_walker_vx(unsigned facing_left) { return WORD_BY(stage9_data.walker_vxs, facing_left); }
+FrameList stage9_walker_list(void) { return stage9_data.walker_list; }
 
-#define SIDE_LIST 0xC417u
-#define SIDE_WAITS 0xC420u
-#define SIDE_RISES 0xC424u
+uint8_t stage9_side_wait(unsigned pick) { return stage9_data.side_waits[pick & 0xFFu]; }
+int16_t stage9_side_rise_speed(unsigned pick) { return stage9_data.side_rise_speeds[pick & 0xFFu]; }
+FrameList stage9_side_list(void) { return stage9_data.side_list; }
 
-uint8_t stage9_side_wait(unsigned pick) { return overlay_bytes(SIDE_WAITS)[pick & 0xFFu]; }
-uint8_t stage9_side_rise_high(unsigned pick) { return overlay_bytes(SIDE_RISES)[pick & 0xFFu]; }
-const uint8_t *stage9_side_list(void) { return overlay_bytes(SIDE_LIST); }
+int16_t stage9_raft_wave_step(unsigned step) { return stage9_data.raft_wave_steps[step & 0x0Fu]; }
+uint8_t stage9_raft_bob_step(unsigned step) { return stage9_data.raft_bob_steps[step & 0xFFu]; }
+uint16_t stage9_raft_swing_amplitude(unsigned arg) { return WORD_BY(stage9_data.raft_swing_amplitudes, arg); }
+uint16_t stage9_raft_swing_rate(unsigned arg) { return WORD_BY(stage9_data.raft_swing_rates, arg); }
 
-#define RAFT_WAVE_STEPS 0xB94Fu         /* words */
-#define RAFT_BOB_STEPS 0xB91Cu
-#define RAFT_SWING_AMPLITUDES 0xBAB6u   /* words */
-#define RAFT_SWING_RATES 0xBABAu        /* words */
+FrameList stage9_bell_list(void) { return stage9_data.bell_list; }
+uint16_t stage9_bell_slope(unsigned path) { return WORD_BY(stage9_data.bell_slopes, path); }
+uint16_t stage9_bell_path_end(unsigned path) { return WORD_BY(stage9_data.bell_path_ends, path); }
 
-int16_t stage9_raft_wave_step(unsigned step)
+FrameList stage9_flyer_spin_list(void) { return stage9_data.flyer_spin_list; }
+FrameList stage9_flyer_wait_list(void) { return stage9_data.flyer_wait_list; }
+
+FrameList stage9_walker_end_list(void) { return stage9_data.walker_end_list; }
+uint16_t stage9_walker_side_x(unsigned side) { return stage9_data.walker_sides[side & 1u].x; }
+int16_t stage9_walker_side_vx(unsigned side) { return stage9_data.walker_sides[side & 1u].vx; }
+uint8_t stage9_walker_height(unsigned pick) { return stage9_data.walker_heights[pick & 0x07u]; }
+FrameList stage9_rider_watch_list(void) { return stage9_data.rider_watch_list; }
+uint8_t stage9_rider_act(unsigned sixteenths) { return stage9_data.rider_acts[sixteenths & 0x0Fu]; }
+
+/* The speeds by the facing in a byte and the act (0 to 4, object/stage9_walkers.c): the original's row was the facing's first row
+   plus four bytes an act. */
+static const Stage9Speed *rider_speed(unsigned facing_left, unsigned act)
 {
-    return (int16_t)word_of(overlay_bytes(RAFT_WAVE_STEPS) + (uint8_t)((step & 0x0Fu) << 1));
+    if (act >= STAGE9_RIDER_ACTS) {
+        fprintf(stderr, "rondo: stage 9's rider has no act %u\n", act);
+        exit(1);
+    }
+    return &stage9_data.rider_speeds[facing_left & 0xFFu][act];
 }
 
-uint8_t stage9_raft_bob_step(unsigned step) { return overlay_bytes(RAFT_BOB_STEPS)[step & 0xFFu]; }
+int16_t stage9_rider_vx(unsigned facing_left, unsigned act) { return rider_speed(facing_left, act)->vx; }
+int16_t stage9_rider_vy(unsigned facing_left, unsigned act) { return rider_speed(facing_left, act)->vy; }
 
-uint16_t stage9_raft_swing_amplitude(unsigned arg)
-{
-    return word_of(overlay_bytes(RAFT_SWING_AMPLITUDES) + (uint8_t)(arg << 1));
-}
+uint8_t stage9_rider_frame(unsigned rising) { return stage9_data.rider_frames[rising & 1u]; }
 
-uint16_t stage9_raft_swing_rate(unsigned arg)
-{
-    return word_of(overlay_bytes(RAFT_SWING_RATES) + (uint8_t)(arg << 1));
-}
+uint8_t stage9_door_frame(unsigned section) { return stage9_data.door_frames[section & 0xFFu]; }
 
-#define BELL_LIST 0xB42Cu
-#define BELL_SLOPES 0xB61Bu             /* words */
-#define BELL_PATH 0xB6CFu               /* words */
+int16_t stage9_leap_vx(unsigned band) { return WORD_BY(stage9_data.leap_vxs, band); }
+FrameList stage9_leap_list(void) { return stage9_data.leap_list; }
 
-const uint8_t *stage9_bell_list(void) { return overlay_bytes(BELL_LIST); }
-uint16_t stage9_bell_slope(unsigned path) { return word_of(overlay_bytes(BELL_SLOPES) + (uint8_t)(path << 1)); }
-uint16_t stage9_bell_path_end(unsigned path) { return word_of(overlay_bytes(BELL_PATH) + (uint8_t)(path << 1)); }
+uint16_t stage9_diver_spot_x(unsigned spot) { return stage9_data.diver_spots[spot & 3u]; }
+FrameList stage9_diver_pace_list(bool argued) { return stage9_data.diver_pace_lists[argued ? 1 : 0]; }
+/* Two bytes a frame step at twice it, in a byte: X, then Y. */
+uint8_t stage9_diver_box_dx(unsigned frame_step) { return stage9_data.diver_boxes[frame_step & 0x7Fu].first; }
+uint8_t stage9_diver_box_dy(unsigned frame_step) { return stage9_data.diver_boxes[frame_step & 0x7Fu].second; }
+int16_t stage9_diver_pace_speed(unsigned facing_left) { return stage9_data.diver_pace_speeds[facing_left & 0xFFu]; }
+int16_t stage9_diver_turn_speed(unsigned facing_left) { return stage9_data.diver_turn_speeds[facing_left & 0xFFu]; }
+int16_t stage9_diver_hop_speed(unsigned step) { return stage9_data.diver_hop_speeds[step & 0xFFu]; }
+int16_t stage9_diver_dive_speed(unsigned frame_step) { return stage9_data.diver_dive_speeds[frame_step & 0xFFu]; }
+int16_t stage9_diver_drift_speed(unsigned side) { return stage9_data.diver_drift_speeds[side & 0xFFu]; }
+FrameList stage9_diver_list(unsigned pick) { return present(stage9_data.diver_lists[pick & 3u], "diver", pick & 3u); }
+uint8_t stage9_diver_wait(unsigned throws) { return stage9_data.diver_waits[throws & 0x03u]; }
+int16_t stage9_diver_leap_speed(unsigned half) { return stage9_data.diver_leap_speeds[half & 1u]; }
 
-#define FLYER_SPIN_LIST 0xC52Du
-#define FLYER_WAIT_LIST 0xC56Eu
-
-const uint8_t *stage9_flyer_spin_list(void) { return overlay_bytes(FLYER_SPIN_LIST); }
-const uint8_t *stage9_flyer_wait_list(void) { return overlay_bytes(FLYER_WAIT_LIST); }
-
-#define WALKER_END_LIST 0xC566u
-#define WALKER_SIDES 0xC4F2u            /* four bytes a side: X, X speed */
-#define WALKER_HEIGHTS 0xC4FAu
-#define RIDER_WATCH_LIST 0xC846u
-#define RIDER_ACTS 0xC8ADu
-#define RIDER_ROWS 0xC934u              /* the first row by facing */
-#define RIDER_SPEEDS 0xC936u            /* four bytes a row: X then Y speed */
-#define RIDER_FRAMES 0xC97Cu
-
-const uint8_t *stage9_walker_end_list(void) { return overlay_bytes(WALKER_END_LIST); }
-uint16_t stage9_walker_side_x(unsigned side) { return word_of(overlay_bytes(WALKER_SIDES) + ((side & 1u) << 2)); }
-int16_t stage9_walker_side_vx(unsigned side) { return (int16_t)word_of(overlay_bytes(WALKER_SIDES) + ((side & 1u) << 2) + 2u); }
-uint8_t stage9_walker_height(unsigned pick) { return overlay_bytes(WALKER_HEIGHTS)[pick & 0x07u]; }
-const uint8_t *stage9_rider_watch_list(void) { return overlay_bytes(RIDER_WATCH_LIST); }
-uint8_t stage9_rider_act(unsigned sixteenths) { return overlay_bytes(RIDER_ACTS)[sixteenths & 0x0Fu]; }
-
-static unsigned rider_row(unsigned facing_left, unsigned act)
-{
-    return (uint8_t)(overlay_bytes(RIDER_ROWS)[facing_left & 0xFFu] + (uint8_t)(act << 2));
-}
-
-int16_t stage9_rider_vx(unsigned facing_left, unsigned act)
-{
-    return (int16_t)word_of(overlay_bytes(RIDER_SPEEDS) + rider_row(facing_left, act));
-}
-
-int16_t stage9_rider_vy(unsigned facing_left, unsigned act)
-{
-    return (int16_t)word_of(overlay_bytes(RIDER_SPEEDS) + rider_row(facing_left, act) + 2u);
-}
-
-uint8_t stage9_rider_frame(unsigned rising) { return overlay_bytes(RIDER_FRAMES)[rising & 1u]; }
-
-#define DOOR_FRAMES 0xB094u
-
-uint8_t stage9_door_frame(unsigned section) { return overlay_bytes(DOOR_FRAMES)[section & 0xFFu]; }
-
-#define LEAP_SPEEDS 0xCDDFu             /* words */
-#define LEAP_LIST 0xCBD1u
-
-int16_t stage9_leap_vx(unsigned band) { return (int16_t)word_of(overlay_bytes(LEAP_SPEEDS) + (uint8_t)(band << 1)); }
-const uint8_t *stage9_leap_list(void) { return overlay_bytes(LEAP_LIST); }
-
-#define DIVER_SPOTS 0xC9E7u             /* words */
-#define DIVER_LIST 0xCB20u
-#define DIVER_LIST_PLAIN 0xCB29u
-#define DIVER_BOXES 0xCB0Au             /* two bytes a frame: X, Y */
-#define DIVER_PACES 0xCB32u
-#define DIVER_TURNS 0xCB34u
-#define DIVER_HOPS 0xCB36u
-#define DIVER_DIVES 0xCB53u
-#define DIVER_DRIFTS 0xCB84u
-#define DIVER_LISTS 0xCB9Bu             /* words */
-#define DIVER_WAITS 0xCC9Au
-#define DIVER_LEAPS 0xCCE5u
-#define DIVER_PIECES 0xCD74u            /* eight bytes a piece */
-#define AMBUSHER_LIST 0xC223u
-
-uint16_t stage9_diver_spot_x(unsigned spot) { return word_of(overlay_bytes(DIVER_SPOTS) + ((spot & 3u) << 1)); }
-const uint8_t *stage9_diver_pace_list(bool argued) { return overlay_bytes(argued ? DIVER_LIST : DIVER_LIST_PLAIN); }
-uint8_t stage9_diver_box_dx(unsigned frame_step) { return overlay_bytes(DIVER_BOXES)[(uint8_t)(frame_step << 1)]; }
-uint8_t stage9_diver_box_dy(unsigned frame_step) { return overlay_bytes(DIVER_BOXES)[(uint8_t)((frame_step << 1) + 1u)]; }
-uint8_t stage9_diver_pace_high(unsigned facing_left) { return overlay_bytes(DIVER_PACES)[facing_left & 0xFFu]; }
-uint8_t stage9_diver_turn_high(unsigned facing_left) { return overlay_bytes(DIVER_TURNS)[facing_left & 0xFFu]; }
-uint8_t stage9_diver_hop_high(unsigned step) { return overlay_bytes(DIVER_HOPS)[step & 0xFFu]; }
-uint8_t stage9_diver_dive_high(unsigned frame_step) { return overlay_bytes(DIVER_DIVES)[frame_step & 0xFFu]; }
-uint8_t stage9_diver_drift_high(unsigned side) { return overlay_bytes(DIVER_DRIFTS)[side & 0xFFu]; }
-const uint8_t *stage9_diver_list(unsigned pick) { return overlay_bytes(word_of(overlay_bytes(DIVER_LISTS) + ((pick & 3u) << 1))); }
-uint8_t stage9_diver_wait(unsigned throws) { return overlay_bytes(DIVER_WAITS)[throws & 0x03u]; }
-uint8_t stage9_diver_leap_high(unsigned half) { return overlay_bytes(DIVER_LEAPS)[half & 1u]; }
-
+/* Eight bytes a piece at eight times the piece, in a byte. */
 Stage9Piece stage9_diver_piece(unsigned piece)
 {
-    const uint8_t *p = overlay_bytes(DIVER_PIECES) + (uint8_t)(piece << 3);
-    Stage9Piece s = { p[0], p[1], (int16_t)(p[2] << 8 | p[3]), (int16_t)(p[4] << 8 | p[5]) };
-
-    return s;
+    return stage9_data.diver_pieces[piece & 0x1Fu];
 }
 
-const uint8_t *stage9_ambusher_list(void) { return overlay_bytes(AMBUSHER_LIST); }
+FrameList stage9_ambusher_list(void) { return stage9_data.ambusher_list; }
 
-#define HOPPER_BOXES 0xCE8Fu            /* four bytes a row */
-#define HOPPER_WATCH_LIST 0xCECFu
-#define HOPPER_PHASES 0xCF0Eu
-#define HOPPER_AIR_LISTS 0xCFA7u        /* words */
-#define HOPPER_REST_LIST_A 0xCFD3u
-#define HOPPER_REST_LIST_B 0xCFEDu
-
+/* Four bytes a row at four times the frame step, in a byte. */
 Stage9Box stage9_hopper_box(unsigned frame_step)
 {
-    const uint8_t *p = overlay_bytes(HOPPER_BOXES) + (uint8_t)(frame_step << 2);
-    Stage9Box box = { p[0], p[1], p[2], p[3] };
-
-    return box;
+    return stage9_data.hopper_boxes[frame_step & 0x3Fu];
 }
 
-const uint8_t *stage9_hopper_watch_list(void) { return overlay_bytes(HOPPER_WATCH_LIST); }
-uint8_t stage9_hopper_phase(unsigned pick) { return overlay_bytes(HOPPER_PHASES)[pick & 0x0Fu]; }
-const uint8_t *stage9_hopper_air_list(unsigned hop) { return overlay_bytes(word_of(overlay_bytes(HOPPER_AIR_LISTS) + (uint8_t)(hop << 1))); }
-const uint8_t *stage9_hopper_rest_list(unsigned which) { return overlay_bytes(which ? HOPPER_REST_LIST_B : HOPPER_REST_LIST_A); }
+FrameList stage9_hopper_watch_list(void) { return stage9_data.hopper_watch_list; }
+uint8_t stage9_hopper_phase(unsigned pick) { return stage9_data.hopper_phases[pick & 0x0Fu]; }
 
-#define SWOOPER_SPARKS 0xD146u          /* four bytes a spark */
-#define SWOOPER_LISTS 0xD1B1u           /* words */
-#define SWOOPER_STATES 0xD20Au
-#define SWOOPER_ROWS 0xD289u            /* four bytes a row */
-#define SWOOPER_PULLS 0xD36Fu           /* words */
-#define SWOOPER_AWAY 0xD422u            /* two bytes a side, high byte first */
-#define SWOOPER_DELAYS 0xD426u
+FrameList stage9_hopper_air_list(unsigned hop)
+{
+    return present(WORD_BY(stage9_data.hopper_air_lists, hop), "hopper air", hop & 0x7Fu);
+}
 
+FrameList stage9_hopper_rest_list(unsigned which) { return stage9_data.hopper_rest_lists[which ? 1 : 0]; }
+
+/* Four bytes a spark at four times the spark, in a byte. */
 Stage9Spark stage9_swooper_spark(unsigned spark)
 {
-    const uint8_t *p = overlay_bytes(SWOOPER_SPARKS) + (uint8_t)(spark << 2);
-    Stage9Spark s = { p[0], p[1], p[2], p[3] };
-
-    return s;
+    return stage9_data.swooper_sparks[spark & 0x3Fu];
 }
 
-const uint8_t *stage9_swooper_list(unsigned pick) { return overlay_bytes(word_of(overlay_bytes(SWOOPER_LISTS) + (uint8_t)(pick << 1))); }
-uint8_t stage9_swooper_state(unsigned pick) { return overlay_bytes(SWOOPER_STATES)[pick & 0x0Fu]; }
-int16_t stage9_swooper_row_vx(unsigned row) { return (int16_t)word_of(overlay_bytes(SWOOPER_ROWS) + (uint8_t)(row << 2)); }
-int16_t stage9_swooper_row_vy(unsigned row) { return (int16_t)word_of(overlay_bytes(SWOOPER_ROWS) + (uint8_t)((row << 2) + 2u)); }
-int16_t stage9_swooper_pull(unsigned side) { return (int16_t)word_of(overlay_bytes(SWOOPER_PULLS) + ((side & 1u) << 1)); }
-
-int16_t stage9_swooper_away(unsigned side)
+FrameList stage9_swooper_list(unsigned pick)
 {
-    const uint8_t *p = overlay_bytes(SWOOPER_AWAY) + ((side & 1u) << 1);
-
-    return (int16_t)(p[0] << 8 | p[1]);
+    return present(WORD_BY(stage9_data.swooper_lists, pick), "swooper", pick & 0x7Fu);
 }
 
-uint8_t stage9_swooper_delay(unsigned pick) { return overlay_bytes(SWOOPER_DELAYS)[pick & 0x07u]; }
+uint8_t stage9_swooper_state(unsigned pick) { return stage9_data.swooper_states[pick & 0x0Fu]; }
+/* Four bytes a row at four times the row, in a byte: X speed, then Y speed. */
+int16_t stage9_swooper_row_vx(unsigned row) { return stage9_data.swooper_rows[row & 0x3Fu].vx; }
+int16_t stage9_swooper_row_vy(unsigned row) { return stage9_data.swooper_rows[row & 0x3Fu].vy; }
+int16_t stage9_swooper_pull(unsigned side) { return stage9_data.swooper_pulls[side & 1u]; }
+int16_t stage9_swooper_away(unsigned side) { return stage9_data.swooper_aways[side & 1u]; }
+uint8_t stage9_swooper_delay(unsigned pick) { return stage9_data.swooper_delays[pick & 0x07u]; }
 
-#define HOVERER_SIDES 0xDAEBu           /* four bytes a side: speed, X */
-#define HOVERER_HEIGHTS 0xDAF3u
-#define HOVERER_LIST 0xDB5Du
-#define HOVERER_SWOOPS 0xDB66u          /* four bytes a pick: X, Y speed */
-#define FALL_CLEAR_LIST 0xD9F5u
+int16_t stage9_hoverer_vx(unsigned side) { return stage9_data.hoverer_sides[side & 1u].vx; }
+uint16_t stage9_hoverer_x(unsigned side) { return stage9_data.hoverer_sides[side & 1u].x; }
+uint8_t stage9_hoverer_y(unsigned pick) { return stage9_data.hoverer_heights[pick & 0x03u]; }
+FrameList stage9_hoverer_list(void) { return stage9_data.hoverer_list; }
+int16_t stage9_hoverer_swoop_vx(unsigned pick) { return stage9_data.hoverer_swoops[pick & 7u].vx; }
+int16_t stage9_hoverer_swoop_vy(unsigned pick) { return stage9_data.hoverer_swoops[pick & 7u].vy; }
+FrameList stage9_fall_clear_list(void) { return stage9_data.fall_clear_list; }
 
-int16_t stage9_hoverer_vx(unsigned side) { return (int16_t)word_of(overlay_bytes(HOVERER_SIDES) + ((side & 1u) << 2)); }
-uint16_t stage9_hoverer_x(unsigned side) { return word_of(overlay_bytes(HOVERER_SIDES) + ((side & 1u) << 2) + 2u); }
-uint8_t stage9_hoverer_y(unsigned pick) { return overlay_bytes(HOVERER_HEIGHTS)[pick & 0x03u]; }
-const uint8_t *stage9_hoverer_list(void) { return overlay_bytes(HOVERER_LIST); }
-int16_t stage9_hoverer_swoop_vx(unsigned pick) { return (int16_t)word_of(overlay_bytes(HOVERER_SWOOPS) + ((pick & 7u) << 2)); }
-int16_t stage9_hoverer_swoop_vy(unsigned pick) { return (int16_t)word_of(overlay_bytes(HOVERER_SWOOPS) + ((pick & 7u) << 2) + 2u); }
-const uint8_t *stage9_fall_clear_list(void) { return overlay_bytes(FALL_CLEAR_LIST); }
+uint8_t stage9_riser_weave(unsigned pick) { return stage9_data.riser_weaves[pick & 0x03u]; }
+uint8_t stage9_riser_x(unsigned pick) { return stage9_data.riser_xs[pick & 0x07u]; }
+uint8_t stage9_riser_y(unsigned pick) { return stage9_data.riser_ys[pick & 0x03u]; }
+int16_t stage9_riser_drift(unsigned scroll_left) { return stage9_data.riser_drifts[scroll_left & 1u]; }
+/* A word at the even pick, 0 to 14. */
+uint16_t stage9_riser_long_wait(unsigned pick) { return stage9_data.riser_long_waits[(pick & 0x0Eu) >> 1]; }
+FrameList stage9_riser_weave_list(void) { return stage9_data.riser_weave_list; }
+FrameList stage9_riser_rise_list(void) { return stage9_data.riser_rise_list; }
+FrameList stage9_riser_walk_list(void) { return stage9_data.riser_walk_list; }
+int16_t stage9_riser_walk_vx(unsigned facing_left) { return WORD_BY(stage9_data.riser_walk_vxs, facing_left); }
+uint8_t stage9_riser_choice(unsigned pick) { return stage9_data.riser_choices[pick & 0x0Fu]; }
+int16_t stage9_riser_slide_vx(unsigned facing_left) { return WORD_BY(stage9_data.riser_slide_vxs, facing_left); }
+FrameList stage9_riser_spawn_list(void) { return stage9_data.riser_spawn_list; }
+int16_t stage9_riser_bounce_vy(unsigned bounce) { return WORD_BY(stage9_data.riser_bounce_vys, bounce); }
+int16_t stage9_riser_drag(unsigned facing_left) { return WORD_BY(stage9_data.riser_drags, facing_left); }
 
-#define RISER_WEAVES 0xD640u
-#define RISER_XS 0xD66Au
-#define RISER_YS 0xD672u
-#define RISER_DRIFTS 0xD695u            /* words */
-#define RISER_LONG_WAITS 0xD747u        /* words */
-#define RISER_WEAVE_LIST 0xD757u
-#define RISER_RISE_LIST 0xD7A4u
-#define RISER_WALK_LIST 0xD81Au
-#define RISER_WALK_SPEEDS 0xD869u       /* words */
-#define RISER_CHOICES 0xD8D2u
-#define RISER_SLIDE_SPEEDS 0xD8E2u      /* words */
-#define RISER_SPAWN_LIST 0xD90Eu
-#define RISER_BOUNCES 0xD94Au           /* words */
-#define RISER_DRAGS 0xD9B0u             /* words */
+FrameList stage9_side_hopper_list(void) { return stage9_data.side_hopper_list; }
+uint16_t stage9_side_hopper_x(unsigned side) { return stage9_data.side_hopper_xs[side & 1u]; }
+int16_t stage9_side_hopper_drag(unsigned facing_left) { return WORD_BY(stage9_data.side_hopper_drags, facing_left); }
 
-static int16_t word_by(uint16_t table, unsigned index) { return (int16_t)word_of(overlay_bytes(table) + (uint8_t)(index << 1)); }
+FrameList stage9_switch_step_list(void) { return stage9_data.switch_step_list; }
+uint8_t stage9_switch_release_kind(unsigned switches) { return stage9_data.switch_release_kinds[switches & 0xFFu]; }
+uint8_t stage9_switch_release_by_item(unsigned holds_item_7) { return stage9_data.switch_release_by_item[holds_item_7 & 1u]; }
 
-uint8_t stage9_riser_weave(unsigned pick) { return overlay_bytes(RISER_WEAVES)[pick & 0x03u]; }
-uint8_t stage9_riser_x(unsigned pick) { return overlay_bytes(RISER_XS)[pick & 0x07u]; }
-uint8_t stage9_riser_y(unsigned pick) { return overlay_bytes(RISER_YS)[pick & 0x03u]; }
-int16_t stage9_riser_drift(unsigned scroll_left) { return word_by(RISER_DRIFTS, scroll_left & 1u); }
-uint16_t stage9_riser_long_wait(unsigned pick) { return word_of(overlay_bytes(RISER_LONG_WAITS) + (pick & 0x0Eu)); }
-const uint8_t *stage9_riser_weave_list(void) { return overlay_bytes(RISER_WEAVE_LIST); }
-const uint8_t *stage9_riser_rise_list(void) { return overlay_bytes(RISER_RISE_LIST); }
-const uint8_t *stage9_riser_walk_list(void) { return overlay_bytes(RISER_WALK_LIST); }
-int16_t stage9_riser_walk_vx(unsigned facing_left) { return word_by(RISER_WALK_SPEEDS, facing_left); }
-uint8_t stage9_riser_choice(unsigned pick) { return overlay_bytes(RISER_CHOICES)[pick & 0x0Fu]; }
-int16_t stage9_riser_slide_vx(unsigned facing_left) { return word_by(RISER_SLIDE_SPEEDS, facing_left); }
-const uint8_t *stage9_riser_spawn_list(void) { return overlay_bytes(RISER_SPAWN_LIST); }
-int16_t stage9_riser_bounce_vy(unsigned bounce) { return word_by(RISER_BOUNCES, bounce); }
-int16_t stage9_riser_drag(unsigned facing_left) { return word_by(RISER_DRAGS, facing_left); }
-
-#define SIDE_HOPPER_LIST 0xD0B8u
-#define SIDE_HOPPER_XS 0xD0BDu          /* words */
-#define SIDE_HOPPER_DRAGS 0xD0C1u       /* words */
-
-const uint8_t *stage9_side_hopper_list(void) { return overlay_bytes(SIDE_HOPPER_LIST); }
-uint16_t stage9_side_hopper_x(unsigned side) { return word_of(overlay_bytes(SIDE_HOPPER_XS) + ((side & 1u) << 1)); }
-int16_t stage9_side_hopper_drag(unsigned facing_left) { return (int16_t)word_of(overlay_bytes(SIDE_HOPPER_DRAGS) + (uint8_t)(facing_left << 1)); }
-
-#define SWITCH_STEP_LIST 0xDD25u
-#define SWITCH_RELEASES 0xDDF0u
-#define SWITCH_RELEASES_BY_ITEM 0xDDF4u
-
-const uint8_t *stage9_switch_step_list(void) { return overlay_bytes(SWITCH_STEP_LIST); }
-uint8_t stage9_switch_release_kind(unsigned switches) { return overlay_bytes(SWITCH_RELEASES)[switches & 0xFFu]; }
-uint8_t stage9_switch_release_by_item(unsigned holds_item_7) { return overlay_bytes(SWITCH_RELEASES_BY_ITEM)[holds_item_7 & 1u]; }
-
-#define WATER_BANK 0x0Cu                /* the stage's bank 12, mapped at $C000 */
-#define WATER_BANK_BASE 0xC000u
-
-typedef struct RippleTables {
-    uint16_t x_lo, x_hi, y_lo, y_hi, cells_up, cells_down;
-} RippleTables;
-
-static const RippleTables ripple_sets[2] = {
-    { 0xD4FCu, 0xD513u, 0xD52Au, 0xD541u, 0xD5F6u, 0xD5C8u },
-    { 0xD7ADu, 0xD7C1u, 0xD7D5u, 0xD7E9u, 0xD825u, 0xD7FDu },
-};
-
-static uint8_t water_byte(uint16_t address)
+/* A column of a set (object/stage9_water.c: 23 columns in the first set, 20 in the second, the bound of every loop over them). */
+static const Stage9Ripple *ripple_column(bool second_set, unsigned column)
 {
-    return object_bank_window(WATER_BANK)[(uint16_t)(address - WATER_BANK_BASE) & 0x1FFFu];
+    if (column >= (second_set ? STAGE9_RIPPLE_SET_B : STAGE9_RIPPLE_SET_A)) {
+        fprintf(stderr, "rondo: stage 9's ripple set has no column %u\n", column);
+        exit(1);
+    }
+    return second_set ? &stage9_data.ripple_b[column] : &stage9_data.ripple_a[column];
 }
 
-uint16_t stage9_ripple_dx(bool second_set, unsigned column)
-{
-    const RippleTables *t = &ripple_sets[second_set ? 1 : 0];
-
-    return (uint16_t)(water_byte((uint16_t)(t->x_lo + column)) | water_byte((uint16_t)(t->x_hi + column)) << 8);
-}
-
-uint16_t stage9_ripple_dy(bool second_set, unsigned column)
-{
-    const RippleTables *t = &ripple_sets[second_set ? 1 : 0];
-
-    return (uint16_t)(water_byte((uint16_t)(t->y_lo + column)) | water_byte((uint16_t)(t->y_hi + column)) << 8);
-}
+uint16_t stage9_ripple_dx(bool second_set, unsigned column) { return ripple_column(second_set, column)->dx; }
+uint16_t stage9_ripple_dy(bool second_set, unsigned column) { return ripple_column(second_set, column)->dy; }
 
 unsigned stage9_ripple_cells(bool second_set, bool up, unsigned column, uint16_t *out, unsigned max)
 {
-    const RippleTables *t = &ripple_sets[second_set ? 1 : 0];
-    uint16_t table = (uint16_t)((up ? t->cells_up : t->cells_down) + (uint8_t)(column << 1));
-    uint16_t at = (uint16_t)(water_byte(table) | water_byte((uint16_t)(table + 1u)) << 8);
-    unsigned n = 0;
+    const Stage9Ripple *c = ripple_column(second_set, column);
+    const Stage9Cells *cells = up ? &c->up : &c->down;
+    unsigned n = cells->count < max ? cells->count : max;
 
-    for (;;) {
-        uint8_t low = water_byte(at);
+    for (unsigned i = 0; i < n; i++)
+        out[i] = cells->words[i];
+    return n;
+}
 
-        if (low == 0xFF || n >= max)
-            return n;
-        out[n++] = (uint16_t)(low | water_byte((uint16_t)(at + 1u)) << 8);
-        at = (uint16_t)(at + 2u);
+/* The text the start argument names: the original's word at twice it, in a byte, named the text's place. */
+uint16_t stage9_message_text(uint8_t arg)
+{
+    unsigned text = arg & 0x7Fu;
+
+    if (!stage9_data.message_texts[text].codes) {
+        fprintf(stderr, "rondo: stage 9 has no message text %u\n", text);
+        exit(1);
     }
+    return (uint16_t)text;
 }
 
-#define MESSAGE_TEXTS 0xDA19u           /* words, in bank 12 */
-#define MESSAGE_GLYPH_PLACES 0xDB53u    /* words, in bank 12 */
-
-static uint16_t water_word(uint16_t address)
+/* The pair at glyph `glyph` of the text: the caller stops at the pair whose high byte is 0, which the text holds last. */
+uint16_t stage9_message_code(unsigned text, unsigned glyph)
 {
-    return (uint16_t)(water_byte(address) | water_byte((uint16_t)(address + 1u)) << 8);
+    return stage9_data.message_texts[text & 0x7Fu].codes[glyph];
 }
 
-uint16_t stage9_message_text(uint8_t arg) { return water_word((uint16_t)(MESSAGE_TEXTS + (uint8_t)(arg << 1))); }
-uint16_t stage9_message_code(uint16_t place) { return (uint16_t)(water_byte(place) << 8 | water_byte((uint16_t)(place + 1u))); }
-uint16_t stage9_message_next(uint16_t place) { return (uint16_t)(place + 2u); }
-TileWord stage9_message_glyph_place(uint8_t glyph) { return tile_word_of(water_word((uint16_t)(MESSAGE_GLYPH_PLACES + (uint8_t)(glyph << 1)))); }
+TileWord stage9_message_glyph_place(uint8_t glyph) { return stage9_data.message_glyph_places[glyph & 0x7Fu]; }
 
-#define RING_LIST 0xC780u
+FrameList stage9_ring_list(void) { return stage9_data.ring_list; }
 
-const uint8_t *stage9_ring_list(void) { return overlay_bytes(RING_LIST); }
-
-#define WALKER_VX 0xDA5Bu               /* words */
-#define WALKER_LIST 0xDA5Fu
-#define PIECE_KINDS 0xD542u
-
-int16_t stage9_walker_vx(unsigned facing_left)
-{
-    return (int16_t)word_of(overlay_bytes(WALKER_VX) + (uint8_t)(facing_left << 1));
-}
-
-const uint8_t *stage9_walker_list(void) { return overlay_bytes(WALKER_LIST); }
-uint8_t stage9_piece_kind(unsigned count) { return overlay_bytes(PIECE_KINDS)[count & 0x07u]; }
+uint8_t stage9_piece_kind(unsigned count) { return stage9_data.piece_kinds[count & 0x07u]; }

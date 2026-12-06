@@ -54,11 +54,11 @@ void stage14_kind_24(unsigned slot)
     if ((object_side_of_player(slot) & 0x02u) != 0 || distance >= LIFT_REACH) {
         own->carrying = 0;
     } else {
-        height = stage14_byte(S14_T_LIFT_HEIGHTS, distance);
+        height = stage14_lift_height(distance);
         if (!object_contact_with_player(slot, LIFT_BLOCK_WIDTH, height)) {
             own->carrying = 0;
         } else {
-            g.push_x = stage14_word(S14_T_LIFT_PUSHES, (unsigned)o->start_arg + (distance >= LIFT_FAR_HALF ? 2u : 0u));
+            g.push_x = stage14_word(S14_W_LIFT_PUSHES, (unsigned)o->start_arg + (distance >= LIFT_FAR_HALF ? 2u : 0u));
             g.player_push |= LIFT_PUSH_BIT;
             if (own->carrying != 0) {
                 g.player_push |= LIFT_SINK_BIT;
@@ -68,7 +68,7 @@ void stage14_kind_24(unsigned slot)
             own->carrying = 1;
         }
     }
-    (void)object_step_frames(slot, stage14_lift_list(o->start_arg));
+    (void)object_play_list(slot, stage14_lift_list(o->start_arg));
 }
 
 /*
@@ -82,30 +82,19 @@ void stage14_kind_27(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Stage2Trigger *t = OBJECT_OWN(Stage2Trigger, o);
-    unsigned bits;
-    unsigned carry;
+    unsigned ring;                      /* the carry and the start argument as one 9-bit value: bit 8 the carry */
     uint8_t arg;
 
     (void)object_load_record(slot);
-    carry = o->hitbox_on >= 0x80u ? 1u : 0u;
+    ring = o->hitbox_on >= 0x80u ? 0x100u : 0u;
     o->hitbox_on = (uint8_t)(o->hitbox_on + 0x80u);
     arg = o->start_arg;
     t->number = (uint8_t)((arg & 0x0Fu) | 0x10u);
-    bits = arg;
-    for (unsigned turn = 0; turn < 3; turn++) {
-        unsigned out = (bits >> 7) & 1u;
-
-        bits = ((bits << 1) | carry) & 0xFFu;
-        carry = out;
-    }
-    t->angle = (uint8_t)(bits & 0x03u);
-    for (unsigned turn = 0; turn < 2; turn++) {
-        unsigned out = (bits >> 7) & 1u;
-
-        bits = ((bits << 1) | carry) & 0xFFu;
-        carry = out;
-    }
-    t->count = (uint8_t)(bits & 0x03u);
+    ring |= arg;
+    /* Each of the original's rotates left through the carry is a 9-bit rotate left by one, so three of them are a rotate by 3 and
+       the next two make 5; the angle is the low two bits after 3, the count the low two bits after 5. */
+    t->angle = (uint8_t)(((ring << 3 | ring >> 6) & 0x1FFu) & 0x03u);
+    t->count = (uint8_t)(((ring << 5 | ring >> 4) & 0x1FFu) & 0x03u);
     o->kind = 0xA5;
 }
 
@@ -146,7 +135,7 @@ void stage14_kind_29(unsigned slot)
         (void)object_load_record(slot);
         return;
     }
-    list_channel_start(SCRIPT_CHANNEL, SCRIPT_KIND, (uint8_t)(((scroll_low(g.scroll_x[0]) >> 3) & 0x0Fu) + SCRIPT_BASE));
+    list_channel_start(SCRIPT_CHANNEL, SCRIPT_KIND, (uint8_t)(((scroll_px_in_screen(g.scroll_x[0]) >> 3) & 0x0Fu) + SCRIPT_BASE));
 }
 
 /* Kind $2A's own state (kinds $2A and $AA): a ring of twelve links that swings; every link but the first follows the one before. */
@@ -154,15 +143,12 @@ typedef OBJECT_OWN_VIEW {
     uint8_t role;                       /* place 0 (work_d): 0 the head, 1 a link, 2 the last link (a block), 3 the one before it */
     uint8_t count;                      /* place 1 (work_e): the head's swing, counts every frame */
     uint8_t follows;                    /* place 2 (work_f): the slot of the link before it */
-    uint8_t x_fraction;                 /* place 3 (work_g): its X's fraction before it moved */
-    uint8_t x_low;                      /* place 4 (work_h): and its X's low byte */
+    uint16_t x_before;                  /* places 3 (fraction) and 4 (low byte) (work_g, work_h): the low 16 bits of its X before it moved */
     uint8_t kept_angle;                 /* place 5 (work_i): the angle it had before: its turn's */
     uint8_t unused_6;
     uint8_t angle;                      /* place 7 (work_k): the angle it moves along */
-    uint8_t kept_vx_low;                /* place 8 (work_l): the speed it had before */
-    uint8_t kept_vx_high;               /* place 9 (work_m) */
-    uint8_t kept_vy_low;                /* place 10 (work_n) */
-    uint8_t kept_vy_high;               /* place 11 (work_o) */
+    int16_t kept_vx;                    /* places 8 and 9 (work_l, work_m): the X speed it had before */
+    int16_t kept_vy;                    /* places 10 and 11 (work_n, work_o): the Y speed it had before */
 } Stage14RingOwn;
 OBJECT_OWN_FITS(Stage14RingOwn);
 
@@ -170,8 +156,8 @@ OBJECT_OWN_FITS(Stage14RingOwn);
 #define RING_PIECES 11
 #define RING_SHOW_FRAME 0x39
 #define RING_FRAME 0x3A
-#define RING_KEPT_VY_HIGH 0x0B
-#define RING_KEPT_VX_HIGH 0xF5
+#define RING_KEPT_VY 0x0B00
+#define RING_KEPT_VX 0xF500
 #define RING_SWING_START 0x40
 #define RING_FIRST_HEAD 0x18u
 #define RING_OTHER_HEAD 0x24u
@@ -221,8 +207,10 @@ static void ring_start(unsigned slot)
     if (own->role == 3)
         return;
     o->frame = RING_FRAME;
-    own->kept_vy_high = RING_KEPT_VY_HIGH;
-    own->kept_vx_high = RING_KEPT_VX_HIGH;
+    /* The kept speeds' low bytes are 0: the ring's slots are emptied before they are started (the stream's object_clear, or object_clear
+       above), and nothing writes the kept speed before this state. So the whole value is the high byte alone. */
+    own->kept_vy = RING_KEPT_VY;
+    own->kept_vx = (int16_t)RING_KEPT_VX;
     if (own->role != 0)
         return;
     own->count = RING_SWING_START;
@@ -281,31 +269,27 @@ static void ring_follow(unsigned slot)
     Object *o = &g.objects[slot];
     Stage14RingOwn *own = ring_own(slot);
     const Object *before;
-    uint8_t old_vx_low, old_vx_high, old_vy_low, old_vy_high, old_angle;
+    int16_t old_vx, old_vy;
+    uint8_t old_angle;
     unsigned reach;
 
     if (own->role == 0) {
         ring_swing(slot);
         return;
     }
-    own->x_low = object_x_low(o);
-    own->x_fraction = (uint8_t)o->x;
+    own->x_before = (uint16_t)o->x;
     before = &g.objects[own->follows % OBJECT_SLOTS];
     o->vx = before->vx;
     o->vy = before->vy;
     own->angle = ring_own(own->follows)->angle;
-    old_vx_low = own->kept_vx_low;
-    old_vx_high = own->kept_vx_high;
-    old_vy_low = own->kept_vy_low;
-    old_vy_high = own->kept_vy_high;
+    old_vx = own->kept_vx;
+    old_vy = own->kept_vy;
     old_angle = own->kept_angle;
-    own->kept_vx_low = (uint8_t)o->vx;
-    own->kept_vx_high = (uint8_t)((uint16_t)o->vx >> 8);
-    own->kept_vy_low = (uint8_t)o->vy;
-    own->kept_vy_high = (uint8_t)((uint16_t)o->vy >> 8);
+    own->kept_vx = o->vx;
+    own->kept_vy = o->vy;
     own->kept_angle = own->angle;
-    o->vx = (int16_t)((uint16_t)old_vx_high << 8 | old_vx_low);
-    o->vy = (int16_t)((uint16_t)old_vy_high << 8 | old_vy_low);
+    o->vx = old_vx;
+    o->vy = old_vy;
     own->angle = old_angle;
     object_copy_place(own->follows % OBJECT_SLOTS, slot);
     object_apply_velocity(slot);
@@ -315,12 +299,12 @@ static void ring_follow(unsigned slot)
         ring_frame_by_angle(slot);
         return;
     }
-    o->vx = (int16_t)((uint16_t)o->x - (uint16_t)((uint16_t)own->x_low << 8 | own->x_fraction));
+    o->vx = (int16_t)((uint16_t)o->x - own->x_before);
     reach = object_distance_x(slot).distance;
     reach = reach < RING_NEAR ? 0u : reach - RING_NEAR;
     if (reach >= 0x10u)
         reach = 0x0Fu;
-    if (!object_contact_with_player(slot, RING_BLOCK_WIDTH, (uint8_t)(stage14_byte(S14_T_CHAIN_HEIGHTS, reach) + RING_BLOCK_HEIGHT)))
+    if (!object_contact_with_player(slot, RING_BLOCK_WIDTH, (uint8_t)(stage14_chain_height(reach) + RING_BLOCK_HEIGHT)))
         return;
     g.player_push |= RING_PUSH_BITS;
     g.push_x = (uint16_t)o->vx;
@@ -516,9 +500,9 @@ void stage14_kind_44(unsigned slot)
         o->state++;
         return;
     }
-    object_add_y_low(o, -1);
-    object_add_y_low(o, -1);
-    if ((object_y_low(o) & 0x80u) == 0)
+    object_add_px_y_in_screen(o, -1);
+    object_add_px_y_in_screen(o, -1);
+    if ((object_px_y_in_screen(o) & 0x80u) == 0)
         return;
     object_clear(slot);
 }
@@ -637,7 +621,7 @@ static bool mirror_place(unsigned to, unsigned from)
     const Object *f = &g.objects[from];
 
     object_set_px_y(t, object_px_y(f));
-    if (object_y_screen(f) != 0 || object_y_low(t) < MIRROR_MIN_Y)
+    if (object_y_screen(f) != 0 || object_px_y_in_screen(t) < MIRROR_MIN_Y)
         return mirror_blank(to);
     object_set_px_x(t, object_px_x(f));
     if (object_x_screen(f) != 0)
@@ -693,15 +677,14 @@ static void mirror_animate(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Object *next = &g.objects[slot + 1u];
-    unsigned entry = (uint8_t)(o->anim_step << 1);
 
-    next->frame = stage14_byte(S14_T_COPY_STEPS, entry + 1u);
+    next->frame = stage14_copy_step(o->anim_step).frame;
     next->sprite_set = MIRROR_SPRITE_SET;
     if (--o->anim_timer == 0) {
         uint8_t hold;
 
         o->anim_step++;
-        hold = stage14_byte(S14_T_COPY_STEPS, (uint8_t)(o->anim_step << 1));
+        hold = stage14_copy_step(o->anim_step).hold;
         o->anim_timer = hold;
         if (hold == 0) {
             o->anim_timer = MIRROR_HOLD;
@@ -739,7 +722,7 @@ void stage14_kind_52(unsigned slot)
             object_clear(s);
         return;
     }
-    if (screen == MIRROR_WINDOW_SCREEN && scroll_low(g.scroll_x[0]) >= MIRROR_WINDOW_FROM && scroll_low(g.scroll_x[0]) < MIRROR_WINDOW_END) {
+    if (screen == MIRROR_WINDOW_SCREEN && scroll_px_in_screen(g.scroll_x[0]) >= MIRROR_WINDOW_FROM && scroll_px_in_screen(g.scroll_x[0]) < MIRROR_WINDOW_END) {
         mirror_animate(slot);
         return;
     }

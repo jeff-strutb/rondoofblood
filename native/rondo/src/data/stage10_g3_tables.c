@@ -1,45 +1,28 @@
 /*
- * stage10_g3_tables.c: the tables of stage 10's objects' overlay that kinds $38 to $40 read (stage10_g3_tables.h), at the addresses the
- * original's code read them at, in the objects' overlay.
+ * stage10_g3_tables.c: the readers of the tables of stage 10's objects' overlay that kinds $38 to $40 read (stage10_g3_tables.h),
+ * over the tables as the game holds them (stage10_g3_data.h, written by tools/tablegen). Each indexes as the original's code did:
+ * an index in a byte where it took one.
  */
-#include "data/data_internal.h"
+#include "data/stage10_g3_data.h"
 #include "data/stage10_g3_tables.h"
 
-#define SHOOT_LIST 0xC30Au
-#define FIRE_SPEEDS 0xC3E0u             /* $81 facing right, $7F facing left */
-#define DOOR_LIST 0xC4C9u
-#define ORBIT_LIST 0xC54Du
-#define AWAY_LIST 0xC5F0u
-#define AWAY_SPEEDS 0xC5B9u             /* words: $0400, $FC00 */
-#define PULL_STEPS 0xC5ECu              /* words: $FFE0, $0020 */
-#define SWALLOW_LIST 0xC695u
-#define FALL_LIST 0xC792u
-#define START_MOVES 0xC739u             /* four bytes a slot $10 to $18: X then Y, words */
-#define START_SPEEDS 0xC75Du            /* the same */
+FrameList stage10_g3_shoot_list(void) { return stage10_g3_data.shoot_list; }
+int16_t stage10_g3_fire_speed(unsigned facing_left) { return stage10_g3_data.fire_speeds[facing_left & 0xFFu]; }
+FrameList stage10_g3_door_list(void) { return stage10_g3_data.door_list; }
+FrameList stage10_g3_orbit_list(void) { return stage10_g3_data.orbit_list; }
+FrameList stage10_g3_away_list(void) { return stage10_g3_data.away_list; }
+FrameList stage10_g3_swallow_list(void) { return stage10_g3_data.swallow_list; }
+int16_t stage10_g3_away_speed(unsigned side) { return stage10_g3_data.away_speeds[side & 0xFFu]; }
+int16_t stage10_g3_pull_step(unsigned side) { return stage10_g3_data.pull_steps[side & 0xFFu]; }
+FrameList stage10_g3_fall_list(void) { return stage10_g3_data.fall_list; }
 
-static int16_t word_at(uint16_t address)
-{
-    const uint8_t *p = overlay_bytes(address);
-
-    return (int16_t)(p[0] | p[1] << 8);
-}
-
-const uint8_t *stage10_g3_shoot_list(void) { return overlay_bytes(SHOOT_LIST); }
-uint8_t stage10_g3_fire_speed(unsigned facing_left) { return overlay_bytes(FIRE_SPEEDS)[facing_left & 0xFFu]; }
-const uint8_t *stage10_g3_door_list(void) { return overlay_bytes(DOOR_LIST); }
-const uint8_t *stage10_g3_orbit_list(void) { return overlay_bytes(ORBIT_LIST); }
-const uint8_t *stage10_g3_away_list(void) { return overlay_bytes(AWAY_LIST); }
-const uint8_t *stage10_g3_swallow_list(void) { return overlay_bytes(SWALLOW_LIST); }
-int16_t stage10_g3_away_speed(unsigned side) { return word_at((uint16_t)(AWAY_SPEEDS + ((side & 0xFFu) << 1))); }
-int16_t stage10_g3_pull_step(unsigned side) { return word_at((uint16_t)(PULL_STEPS + ((side & 0xFFu) << 1))); }
-const uint8_t *stage10_g3_fall_list(void) { return overlay_bytes(FALL_LIST); }
-
+/* A word at the byte offset the index is, plus two for the Y. */
 int16_t stage10_g3_start_move(unsigned index, unsigned axis)
 {
-    return word_at((uint16_t)(START_MOVES + (index & 0xFFu) + ((axis & 1u) << 1)));
+    return stage10_g3_data.start_moves[index & 0xFFu][axis & 1u];
 }
 
 int16_t stage10_g3_start_speed(unsigned index, unsigned axis)
 {
-    return word_at((uint16_t)(START_SPEEDS + (index & 0xFFu) + ((axis & 1u) << 1)));
+    return stage10_g3_data.start_speeds[index & 0xFFu][axis & 1u];
 }

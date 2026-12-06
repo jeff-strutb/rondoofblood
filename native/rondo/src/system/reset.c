@@ -3,6 +3,7 @@
  */
 #include <string.h>
 
+#include "system/dev_state.h"
 #include "system/reset.h"
 #include "system/state.h"
 #include "video/video.h"
@@ -10,7 +11,9 @@
 #define BANDS_AND_SCROLL_FIRST_FRAME_DELAY 4    /* zDisplayDelay */
 
 static uint8_t clear_at;
+STATE_KEEP(clear_at);
 static uint8_t reset_at;
+STATE_KEEP(reset_at);
 
 /*
  * @routine 0046:3A0 ClearScreenState

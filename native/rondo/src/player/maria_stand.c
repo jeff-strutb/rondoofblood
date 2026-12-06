@@ -83,7 +83,7 @@ void maria_climb_start(const Ledge *ledge)
 {
     Object *o = maria();
     uint8_t offset = maria_column_offset(ledge->column);
-    uint8_t ahead = (uint8_t)(offset + object_x_low(o) + CLIMB_PAST_EDGE);
+    uint8_t ahead = (uint8_t)(offset + object_px_x_in_screen(o) + CLIMB_PAST_EDGE);
     uint8_t across, reach, state;
     bool past;
 

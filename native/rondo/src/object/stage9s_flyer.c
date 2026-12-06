@@ -31,7 +31,8 @@ typedef OBJECT_OWN_VIEW {
     uint8_t drop_wait;                  /* place 2: frames to its next thrower; dead, its circle's angle (with place 3 below it) */
     uint8_t drop_reload;                /* place 3: the wait between throwers; dead, its circle's angle's fraction */
     uint8_t health_kept;                /* place 4: its health as it was */
-    uint8_t unused_5_to_7[3];
+    uint16_t circle;                    /* places 5 and 6: its death circle's angle, 8.8 (the original reused places 2 and 3, the throwers' waits, for it) */
+    uint8_t unused_7;
     uint16_t swing;                     /* places 8 (fraction) and 9 (angle): its loop's angle, 8.8 */
     uint16_t bob;                       /* places 10 (angle) and 11 (fraction): its figure eight's up-down angle, 8.8 */
     uint8_t resume;                     /* place 12: the step it goes back to after dropping */
@@ -45,7 +46,7 @@ static Stage9sFlyer *own(unsigned slot)
 
 static FrameStep step_own_list(unsigned slot)
 {
-    return object_step_frames(slot, stage9s_list(own(slot)->list));
+    return object_play_list(slot, stage9s_list(own(slot)->list));
 }
 
 static int16_t scaled(uint32_t product)
@@ -81,6 +82,8 @@ static void check_dead(unsigned slot)
         return;
     }
     sound_play(0xD3);
+    /* the circle goes on from the angle the original read out of its two thrower waits: place 2 the angle, place 3 its fraction */
+    own(slot)->circle = (uint16_t)(own(slot)->drop_wait << 8 | own(slot)->drop_reload);
     o->state = STATE_DEAD;
     o->substate = 0;
     o->hitbox_on = 0;
@@ -111,7 +114,7 @@ static void rise(unsigned slot)
     Object *o = &g.objects[slot];
 
     object_apply_velocity_y(slot);
-    if (object_y_low(o) >= 0x40)
+    if (object_px_y_in_screen(o) >= 0x40)
         return;
     own(slot)->list = LIST_RISE;
     o->state++;
@@ -180,10 +183,10 @@ static bool loop_turn(unsigned slot)
     f->swing = (uint16_t)(f->swing + 0xFF90u);
     if ((uint8_t)(f->swing >> 8) == before || (uint8_t)(f->swing >> 8) != 0x80)
         return false;
-    object_set_y_low(o, 0x40);
+    object_set_px_y_in_screen(o, 0x40);
     o->y &= ~0xFFu;                     /* its fraction */
     f->swing &= 0xFF00u;
-    object_set_x_low(o, (uint8_t)(0xB0u - scroll_low(g.scroll_x[0])));
+    object_set_px_x_in_screen(o, (uint8_t)(0xB0u - scroll_px_in_screen(g.scroll_x[0])));
     o->x &= ~0xFFu;
     return true;
 }
@@ -197,6 +200,9 @@ static void wait_then_resume(unsigned slot)
         g.objects[slot].substate = f->resume;
 }
 
+/*
+ * @routine 0F6B:4C9 StepListThenRunPhaseTable
+ */
 static void flight(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -269,9 +275,9 @@ static void shed(unsigned slot)
         object_clear(to);
         object_start_at_place(KIND_DEBRIS, slot, to);
         d = &g.objects[to];
-        object_set_vx_high(d, (uint8_t)((next_random(g.random) & 0x1Fu) - 0x0Fu));
+        d->vx = (int16_t)(uint16_t)((uint16_t)(uint8_t)((next_random(&g.random) & 0x1Fu) - 0x0Fu) << 8);       /* object_clear emptied the slot: fractions 0 */
         object_apply_velocity_x(to);
-        object_set_vy_high(d, (uint8_t)((next_random(g.random) & 0x1Fu) - 0x0Fu));
+        d->vy = (int16_t)(uint16_t)((uint16_t)(uint8_t)((next_random(&g.random) & 0x1Fu) - 0x0Fu) << 8);
         object_apply_velocity_y(to);
         return;
     }
@@ -281,24 +287,19 @@ static void dead(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Stage9sFlyer *f = own(slot);
-    uint16_t angle;
 
     switch (o->substate) {
     case 0:                             /* @routine 0F6B:64B RiseOrCircle0F6B */
-        if (object_y_low(o) >= 0x98) {
+        if (object_px_y_in_screen(o) >= 0x98) {
             OBJECT_OWN(Stage9sBoss, &g.objects[STAGE9S_BOSS_SLOT])->may_leap = 1;
             f->count = 0;
             (void)step_own_list(slot);
             o->substate++;
             return;
         }
-        /* its circle's angle is places 2 (the angle) and 3 (its fraction), which its flight used apart as the throwers' waits */
-        angle = (uint16_t)(f->drop_wait << 8 | f->drop_reload);
-        o->vx = scaled(scale_by_cosine(f->drop_wait, 0x0100));
+        o->vx = scaled(scale_by_cosine((uint8_t)(f->circle >> 8), 0x0100));
         o->vy = 0x0080;
-        angle = (uint16_t)(angle + 0x0280u);
-        f->drop_wait = (uint8_t)(angle >> 8);
-        f->drop_reload = (uint8_t)angle;
+        f->circle = (uint16_t)(f->circle + 0x0280u);
         object_apply_velocity_x(slot);
         object_apply_velocity_y(slot);
         shed(slot);
@@ -324,6 +325,7 @@ static void dead(unsigned slot)
 
 /*
  * @routine 0F6B:38E HurtSoundsThenRunTable
+ * @routine 0F6B:3EC JumpByStateTable0F6B3EC
  * WHAT IT DOES: Its hurt and death checks, then its state (the table at $B3FE).
  * WAITS: no.
  */

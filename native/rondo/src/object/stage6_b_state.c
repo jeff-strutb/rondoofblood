@@ -353,7 +353,7 @@ void stage6_next_pattern_step(unsigned slot)
 void stage6_lunge_on_frames_b7(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    FrameStep step = object_step_frames(slot, stage6_lunge_frames_list());
+    FrameStep step = object_play_list(slot, stage6_lunge_frames_list());
 
     if (step == FRAME_LIST_ENDED) {
         stage6_next_round_to_state_4(slot);
@@ -361,7 +361,7 @@ void stage6_lunge_on_frames_b7(unsigned slot)
     }
     if (step != FRAME_CHANGED || o->frame < FRAME_LUNGE_FIRST || o->frame >= FRAME_LUNGE_END)
         return;
-    object_set_vx_high(o, (uint8_t)stage6_lunge_frames_speed(o->facing_left));
+    o->vx = stage6_lunge_frames_speed(o->facing_left);      /* this kind's X speeds are all whole parts (its negates keep them so): the fraction is 0 */
     (void)object_bounce_at_walls(slot, BOUNCE_HEIGHT);
 }
 
@@ -409,6 +409,6 @@ void stage6_state_on_at_column(unsigned slot)
 
     if (object_x_screen(o) != 0)
         return;
-    if ((object_x_low(o) & 0xF0u) == o->start_arg)
+    if ((object_px_x_in_screen(o) & 0xF0u) == o->start_arg)
         o->state++;
 }

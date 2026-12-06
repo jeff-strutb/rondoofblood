@@ -32,14 +32,12 @@ enum {
     BANDS_A_LOWER_START = 0x97,
     BANDS_A_UPPER_END = 0x2F,
     BANDS_A_LOWER_END = 0xBF,
-    BANDS_A_HOLD_LOW = 0xFF,
-    BANDS_A_HOLD_HIGH = 0,
+    BANDS_A_HOLD = 0x00FF,
     BANDS_B_UPPER_START = 0x3F,
     BANDS_B_LOWER_START = 0x8F,
     BANDS_B_UPPER_END = 0x27,
     BANDS_B_LOWER_END = 0xC7,
-    BANDS_B_HOLD_LOW = 0x70,
-    BANDS_B_HOLD_HIGH = 1,
+    BANDS_B_HOLD = 0x0170,
     ANGLE_SHIFT = 3
 };
 
@@ -48,14 +46,12 @@ enum {
 typedef OBJECT_OWN_VIEW {
     union {
         uint8_t piece_count;
-        uint8_t hold_fine;
+        uint16_t hold;                  /* the bands' hold in frames (the original's two counters, columns 0 and 1) */
     };
-    uint8_t hold_coarse;
 } Scene0EObject;
 OBJECT_OWN_FITS(Scene0EObject);
 #define PIECE_COUNT(o) (OBJECT_OWN(Scene0EObject, o)->piece_count)
-#define HOLD_LOW(o) (OBJECT_OWN(Scene0EObject, o)->hold_fine)
-#define HOLD_HIGH(o) (OBJECT_OWN(Scene0EObject, o)->hold_coarse)
+#define HOLD(o) (OBJECT_OWN(Scene0EObject, o)->hold)
 
 /*
  * @routine 1E61:00B EndingBegin1E61
@@ -68,7 +64,7 @@ static WaitRun begin(void)
     if (game_reset() == WAIT_ON)
         return WAIT_ON;
     g.progress_character |= PROGRESS_BIT;
-    cutscene_start(cutscene_script(CUTSCENE_0E, g.character));
+    cutscene_start(CUTSCENE_0E, g.character);
     return WAIT_DONE;
 }
 
@@ -79,7 +75,6 @@ static WaitRun begin(void)
 static void rise_scroll(unsigned object)
 {
     Object *o = &g.objects[object];
-    unsigned total;
 
     if (o->state == 0) {
         o->state++;
@@ -87,11 +82,12 @@ static void rise_scroll(unsigned object)
     }
     if (o->state != 1)
         return;
-    g.scroll_x[0] = scroll_with_low(g.scroll_x[0], (uint8_t)(scroll_low(g.scroll_x[0]) + 1));
-    total = (unsigned)scroll_fraction(g.scroll_y[0]) + HALF_DOT;
-    g.scroll_y[0] = scroll_with_fraction(g.scroll_y[0], (uint8_t)total);
-    g.scroll_y[0] = scroll_with_low(g.scroll_y[0], (uint8_t)(scroll_low(g.scroll_y[0]) + (total > 0xFF ? 1 : 0)));
-    if ((uint8_t)(scroll_low(g.scroll_x[0]) + 1) == 0)
+    /* X low goes up from its start to $FF and the state ends there, so it never wraps: a whole +1 is the same. Y low goes up one
+       every other frame from 0 (nothing writes entry 0's Y before) for at most 255 frames, so it stays below $100 and the fraction's
+       carry into it is the 24-bit add of half a dot. */
+    g.scroll_x[0] = (g.scroll_x[0] + 0x100) & OBJ_POS_MASK;
+    g.scroll_y[0] = (g.scroll_y[0] + HALF_DOT) & OBJ_POS_MASK;
+    if (scroll_px_in_screen(g.scroll_x[0]) == 0xFF)
         o->state++;
 }
 
@@ -128,11 +124,12 @@ static void piece_swing(Object *o, unsigned limit, unsigned base, bool gap)
         uint8_t angle = (uint8_t)((uint8_t)(PIECE_COUNT(o) << ANGLE_SHIFT) + PIECE_ANGLE_BASE);
         uint8_t y = (uint8_t)(base + ((scale_by_sine(angle, PIECE_WAVE_VALUE) >> 8) & 0xFF));
 
-        object_set_y_low(&g.objects[0], y);
-        object_set_y_low(&g.objects[1], gap ? (uint8_t)(y + PIECE_GAP_A) : y);
+        /* both pieces' places (both scripts of the scene: Y $50, $40 or $68) have Y screen 0 and only this sets their Y: the pixel is the byte */
+        object_set_px_y(&g.objects[0], y);
+        object_set_px_y(&g.objects[1], gap ? (uint8_t)(y + PIECE_GAP_A) : y);
         pieces_apart();
     }
-    object_add_x_low(&g.objects[1], -1);
+    g.objects[1].x -= 0x100;        /* object 1 is placed at X $98 (script 0, kind 6; it is placed again at $59 after $40 frames) or $C0 (script 1, kind 8) and moves at most $61 times left from there: its X stays above $37, so no borrow out of the low byte */
 }
 
 /*
@@ -170,41 +167,33 @@ static void steps_b(unsigned object)
  * lower reaches its end ($BF, or $C7 for the second).
  */
 static void bands(Object *o, unsigned upper_start, unsigned lower_start, unsigned upper_end, unsigned lower_end,
-                  unsigned hold_low, unsigned hold_high)
+                  unsigned hold)
 {
-    unsigned total;
-
     switch (o->state) {
     case 0:
         g.raster_effect = RASTER_EFFECT;
-        g.scroll_y[0] = scroll_with_high(g.scroll_y[0], (uint8_t)(scroll_high(g.scroll_y[0]) + 1));
-        g.scroll_y[BANDS_UPPER] = scroll_with_low(g.scroll_y[BANDS_UPPER], (uint8_t)upper_start);
-        g.scroll_y[BANDS_LOWER] = scroll_with_low(g.scroll_y[BANDS_LOWER], (uint8_t)lower_start);
-        g.scroll_x[2] = scroll_with_high(g.scroll_x[2], (uint8_t)(scroll_high(g.scroll_x[2]) + 1));
-        HOLD_HIGH(o) = (uint8_t)hold_high;
-        HOLD_LOW(o) = (uint8_t)hold_low;
+        g.scroll_y[0] += 0x10000;       /* the screen one on (it is 0 or 1 here: no wrap) */
+        /* entries 5 and 6 have no screen (nothing writes their high byte after game_reset): the pixel is the low byte; the fraction stays */
+        g.scroll_y[BANDS_UPPER] = scroll_with_px(g.scroll_y[BANDS_UPPER], (uint16_t)upper_start);
+        g.scroll_y[BANDS_LOWER] = scroll_with_px(g.scroll_y[BANDS_LOWER], (uint16_t)lower_start);
+        g.scroll_x[2] += 0x10000;
+        HOLD(o) = (uint16_t)hold;
         o->state++;
         break;
     case 1:
-        if ((uint8_t)(--HOLD_LOW(o)) != 0)
-            break;
-        if (((uint8_t)(--HOLD_HIGH(o)) & 0x80) == 0)
+        /* the original's low counter ran through zero for each count of the high one and the state ended when the high one went
+           negative: for the low byte $FF (high 0) and $70 (high 1) that is low + 256 * high frames, the 16-bit count to 0 */
+        if (--HOLD(o) != 0)
             break;
         o->state++;
         break;
     case 2:
-        if (scroll_low(g.scroll_y[BANDS_UPPER]) != upper_end) {
-            unsigned frac = scroll_fraction(g.scroll_y[BANDS_UPPER]);
-
-            g.scroll_y[BANDS_UPPER] = scroll_with_fraction(g.scroll_y[BANDS_UPPER], (uint8_t)(frac - HALF_DOT));
-            g.scroll_y[BANDS_UPPER] = scroll_with_low(g.scroll_y[BANDS_UPPER],
-                                                      (uint8_t)(scroll_low(g.scroll_y[BANDS_UPPER]) - (frac >= HALF_DOT ? 0 : 1)));
-        }
-        total = (unsigned)scroll_fraction(g.scroll_y[BANDS_LOWER]) + HALF_DOT;
-        g.scroll_y[BANDS_LOWER] = scroll_with_fraction(g.scroll_y[BANDS_LOWER], (uint8_t)total);
-        g.scroll_y[BANDS_LOWER] = scroll_with_low(g.scroll_y[BANDS_LOWER],
-                                                  (uint8_t)(scroll_low(g.scroll_y[BANDS_LOWER]) + (total > 0xFF ? 1 : 0)));
-        if (scroll_low(g.scroll_y[BANDS_LOWER]) == lower_end)
+        /* the upper band's pixel runs from $47 or $3F down to $2F or $27 and the lower's from $97 or $8F up to $BF or $C7 (the
+           screen byte is 0 throughout), so a byte step with the fraction's borrow or carry is the 24-bit subtract or add of half a dot */
+        if (scroll_px_in_screen(g.scroll_y[BANDS_UPPER]) != upper_end)
+            g.scroll_y[BANDS_UPPER] = (g.scroll_y[BANDS_UPPER] - HALF_DOT) & OBJ_POS_MASK;
+        g.scroll_y[BANDS_LOWER] = (g.scroll_y[BANDS_LOWER] + HALF_DOT) & OBJ_POS_MASK;
+        if (scroll_px_in_screen(g.scroll_y[BANDS_LOWER]) == lower_end)
             o->state++;
         break;
     default:
@@ -215,13 +204,13 @@ static void bands(Object *o, unsigned upper_start, unsigned lower_start, unsigne
 static void bands_a(unsigned object)
 {
     bands(&g.objects[object], BANDS_A_UPPER_START, BANDS_A_LOWER_START, BANDS_A_UPPER_END, BANDS_A_LOWER_END,
-          BANDS_A_HOLD_LOW, BANDS_A_HOLD_HIGH);
+          BANDS_A_HOLD);
 }
 
 static void bands_b(unsigned object)
 {
     bands(&g.objects[object], BANDS_B_UPPER_START, BANDS_B_LOWER_START, BANDS_B_UPPER_END, BANDS_B_LOWER_END,
-          BANDS_B_HOLD_LOW, BANDS_B_HOLD_HIGH);
+          BANDS_B_HOLD);
 }
 
 static void play_list_once(unsigned object)

@@ -62,7 +62,7 @@ static void walk_sound(unsigned slot)
 /* @routine 05CB:3CA: whether it is off the first screen across or outside X $38 to $C7. */
 static bool off_band(const Object *o)
 {
-    return object_x_screen(o) != 0 || object_x_low(o) < 0x38 || object_x_low(o) >= 0xC8;
+    return object_x_screen(o) != 0 || object_px_x_in_screen(o) < 0x38 || object_px_x_in_screen(o) >= 0xC8;
 }
 
 /* ---- state 0 and 1: the start ---- */
@@ -87,6 +87,7 @@ static void wait(unsigned slot)
 
 /* ---- state 2: it comes on ---- */
 
+/* @routine 05CB:212 JumpByPhaseTable05CB212: its sub-state picks the step (the table at $B224). */
 static void enter(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -94,16 +95,15 @@ static void enter(unsigned slot)
 
     switch (o->substate) {
     case 0:                             /* @routine 05CB:232: off to the left, slowly to the right */
-        object_set_x_screen(o, 0xFF);
-        object_set_x_low(o, 0xF0);
+        object_set_px_x(o, 0xFFF0);     /* the whole pixel: screen $FF, low byte $F0; the fraction stays */
         object_set_px_y(o, 0x30);
         o->vx = 0x00C0;
         o->substate++;
         break;
     case 1:                             /* @routine 05CB:250: walks on to X $0120, then a leap's speed */
-        (void)object_step_frames(slot, stage2s_boss_list(BOSS_LIST_ENTER));
+        (void)object_play_list(slot, stage2s_boss_list(BOSS_LIST_ENTER));
         object_apply_velocity_x(slot);
-        if (object_x_screen(o) != 1 || object_x_low(o) < 0x20)
+        if (object_x_screen(o) != 1 || object_px_x_in_screen(o) < 0x20)
             break;
         o->frame = 0;
         o->vx = (int16_t)0xFC00;
@@ -121,17 +121,16 @@ static void enter(unsigned slot)
         if (--b->count != 0)
             break;
         sound_play(0x84);
-        object_set_x_screen(o, 1);
-        object_set_x_low(o, 0x10);
+        object_set_px_x(o, 0x0110);     /* the whole pixel: screen 1, low byte $10 */
         object_set_px_y(o, 0x10);
         o->substate++;
         break;
     case 4:                             /* @routine 05CB:2C6: swoops (X speed up $10, Y speed down $20 a frame) until above the screen */
-        (void)object_step_frames(slot, stage2s_boss_list(BOSS_LIST_SWOOP));
+        (void)object_play_list(slot, stage2s_boss_list(BOSS_LIST_SWOOP));
         object_apply_velocity(slot);
         o->vx = (int16_t)(uint16_t)((uint16_t)o->vx + 0x0010u);
         o->vy = (int16_t)(uint16_t)((uint16_t)o->vy - 0x0020u);
-        if (object_y_screen(o) == 0 || object_y_low(o) >= 0xC0)
+        if (object_y_screen(o) == 0 || object_px_y_in_screen(o) >= 0xC0)
             break;
         b->count = 0x40;
         o->substate++;
@@ -140,8 +139,7 @@ static void enter(unsigned slot)
         if (--b->count != 0)
             break;
         o->hitbox_on = HIT_ON;
-        object_set_x_screen(o, 0);
-        object_set_x_low(o, 0xF0);
+        object_set_px_x(o, 0x00F0);     /* the whole pixel: screen 0, low byte $F0 */
         o->vx = (int16_t)0xFF20;
         o->vy = 0x0200;
         restart_list(o);
@@ -149,9 +147,9 @@ static void enter(unsigned slot)
         break;
     case 6:                             /* @routine 05CB:344: falls to Y $40; the stage's music again and the boss gauge on */
         walk_sound(slot);
-        (void)object_step_frames(slot, stage2s_boss_list(BOSS_LIST_WALK));
+        (void)object_play_list(slot, stage2s_boss_list(BOSS_LIST_WALK));
         object_apply_velocity(slot);
-        if (object_y_screen(o) != 0 || object_y_low(o) < 0x40)
+        if (object_y_screen(o) != 0 || object_px_y_in_screen(o) < 0x40)
             break;
         g.stage_flags &= (uint8_t)~0x18u;
         music_track_again();
@@ -173,7 +171,7 @@ static uint8_t wanted_facing(unsigned slot)
 
     if (object_x_screen(o) != 0)
         return object_side_of_player(slot) & 1u;
-    return (uint8_t)(((object_x_low(o) >> 7) & 1u) ^ 1u);
+    return (uint8_t)(((object_px_x_in_screen(o) >> 7) & 1u) ^ 1u);
 }
 
 /*
@@ -190,7 +188,7 @@ static unsigned walk_end(unsigned slot)
         return off ? 1u : 2u;
     if (!off)
         return 2u;
-    return (object_x_screen(o) == 0 && object_x_low(o) == 0xC8) ? 0u : 2u;
+    return (object_x_screen(o) == 0 && object_px_x_in_screen(o) == 0xC8) ? 0u : 2u;
 }
 
 /* @routine 05CB:3F3 and 05CB:47F: its turn list; at its end frame 5, facing the other way, and on. */
@@ -198,13 +196,16 @@ static void turn(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (object_step_frames(slot, stage2s_boss_list(BOSS_LIST_TURN)) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage2s_boss_list(BOSS_LIST_TURN)) != FRAME_LIST_ENDED)
         return;
     o->frame = 5;
     o->facing_left ^= 1u;
     o->substate++;
 }
 
+/*
+ * @routine 05CB:382 CheckThenJump05CB382
+ */
 static void walk(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -215,7 +216,7 @@ static void walk(unsigned slot)
     case 0:                             /* @routine 05CB:3A1: 2 to 5 steps; turns unless it already faces where it wants */
         restart_list(o);
         o->substate++;
-        b->count = (uint8_t)((next_random(g.random) & 0x03u) + 2u);
+        b->count = (uint8_t)((next_random(&g.random) & 0x03u) + 2u);
         b->turned_off_band = off_band(o) ? 1u : 0u;
         if (wanted_facing(slot) == o->facing_left)
             o->substate++;
@@ -224,12 +225,11 @@ static void walk(unsigned slot)
         turn(slot);
         break;
     case 2: {                           /* @routine 05CB:41C: walks; at each list's end stops or counts a step */
-        uint8_t speed = stage2s_boss_walk_speed_byte(o->facing_left);
         unsigned end;
 
-        o->vx = (int16_t)object_word(speed, speed);
+        o->vx = stage2s_boss_walk_speed(o->facing_left);
         object_apply_velocity_x(slot);
-        if (object_step_frames(slot, stage2s_boss_list(BOSS_LIST_WALK)) != FRAME_LIST_ENDED)
+        if (object_play_list(slot, stage2s_boss_list(BOSS_LIST_WALK)) != FRAME_LIST_ENDED)
             break;
         end = walk_end(slot);
         if (end == 0)
@@ -246,7 +246,7 @@ static void walk(unsigned slot)
         turn(slot);
         break;
     case 4:                             /* @routine 05CB:49D: its walk list to the count's end, then the attack */
-        if (object_step_frames(slot, stage2s_boss_list(BOSS_LIST_WALK)) != FRAME_LIST_ENDED)
+        if (object_play_list(slot, stage2s_boss_list(BOSS_LIST_WALK)) != FRAME_LIST_ENDED)
             break;
         if (--b->count != 0)
             break;
@@ -265,12 +265,13 @@ static void back_to_walk(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    (void)next_random(g.random);
+    (void)next_random(&g.random);
     o->substate = 0;
     restart_list(o);
     o->state = 3;
 }
 
+/* @routine 05CB:4B8 JumpByPhaseTable05CB4B8: its sub-state picks the step (the table at $B4CA). */
 static void attack(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -285,7 +286,7 @@ static void attack(unsigned slot)
         b->attacks++;
         break;
     case 1:                             /* @routine 05CB:4F4: crouches; sound $85 and a jump */
-        if (object_step_frames(slot, stage2s_boss_list(BOSS_LIST_CROUCH)) != FRAME_LIST_ENDED)
+        if (object_play_list(slot, stage2s_boss_list(BOSS_LIST_CROUCH)) != FRAME_LIST_ENDED)
             break;
         sound_play(0x85);
         o->vx = stage2s_boss_jump_vx(o->facing_left);
@@ -294,16 +295,16 @@ static void attack(unsigned slot)
         break;
     case 2:                             /* @routine 05CB:536: the jump (no touch hit), rising $30 a frame; touch hit 2 once falling above Y $78 */
         o->touch_hit = 0;
-        (void)object_step_frames(slot, stage2s_boss_list(o->vy < 0 ? BOSS_LIST_DROP : BOSS_LIST_RISE));
+        (void)object_play_list(slot, stage2s_boss_list(o->vy < 0 ? BOSS_LIST_DROP : BOSS_LIST_RISE));
         object_apply_velocity(slot);
         o->vy = (int16_t)(uint16_t)((uint16_t)o->vy - 0x0030u);
-        if (o->vy >= 0 || object_y_low(o) >= 0x78)
+        if (o->vy >= 0 || object_px_y_in_screen(o) >= 0x78)
             break;
         o->touch_hit = 2;
         o->substate++;
         break;
     case 3:                             /* @routine 05CB:59A: drifts, its speed halved every 8 frames until it is 0 or -1 */
-        (void)object_step_frames(slot, stage2s_boss_list(BOSS_LIST_DROP));
+        (void)object_play_list(slot, stage2s_boss_list(BOSS_LIST_DROP));
         object_apply_velocity(slot);
         if ((b->frames & 0x07u) != 0)
             break;
@@ -312,7 +313,7 @@ static void attack(unsigned slot)
             back_to_walk(slot);
         break;
     case 4:                             /* @routine 05CB:5EE: the sweep: sound $2A at step 10, then a bouncer every 4 frames */
-        step = object_step_frames(slot, stage2s_boss_list(BOSS_LIST_SWEEP));
+        step = object_play_list(slot, stage2s_boss_list(BOSS_LIST_SWEEP));
         if (step == FRAME_LIST_ENDED) {
             back_to_walk(slot);
             break;
@@ -328,7 +329,7 @@ static void attack(unsigned slot)
         g.objects[to].facing_left = o->facing_left;
         break;
     case 5:                             /* @routine 05CB:648: the throw: at frame $14 sound $86 and a runner into slot $13 */
-        step = object_step_frames(slot, stage2s_boss_list(BOSS_LIST_THROW));
+        step = object_play_list(slot, stage2s_boss_list(BOSS_LIST_THROW));
         if (step == FRAME_LIST_ENDED) {
             back_to_walk(slot);
             break;
@@ -357,10 +358,10 @@ static void sink(unsigned slot)
         return;
     o->vy = (int16_t)(uint16_t)((uint16_t)o->vy + 0x000Eu);
     object_apply_velocity_y(slot);
-    if (object_y_low(o) < SINK_FLOOR)
+    if (object_px_y_in_screen(o) < SINK_FLOOR)
         return;
     o->vy = 0;
-    object_set_y_low(o, SINK_FLOOR);
+    object_set_px_y_in_screen(o, SINK_FLOOR);
 }
 
 /* @routine 05CB:77F AttrByWork05CB: at three counts of its wait its sprite attribute changes. */
@@ -392,8 +393,8 @@ static void throw_on_counts(unsigned slot)
         object_start_at_place(KIND_PIECE, slot, (unsigned)to);
         sound_play(0x18);
         piece = &g.objects[to];
-        object_set_vx_high(piece, stage2s_boss_throw_vx_high(n));
-        object_set_vy_high(piece, stage2s_boss_throw_vy_high(n));
+        piece->vx = stage2s_boss_throw_vx(n);   /* whole: object_find_free emptied the slot, the fractions are 0 */
+        piece->vy = stage2s_boss_throw_vy(n);
         object_apply_velocity((unsigned)to);
         return;
     }
@@ -439,7 +440,7 @@ static void dead(unsigned slot)
         o->substate++;
         break;
     case 2:                             /* @routine 05CB:6D0 StopAndFlag05CB: scroll entry 7's low byte 1 */
-        g.scroll_x[7] = scroll_with_low(g.scroll_x[7], 1);
+        g.scroll_x[7] = scroll_with_px_in_screen(g.scroll_x[7], 1);
         o->vy = 0;
         restart_list(o);
         o->substate++;
@@ -450,7 +451,7 @@ static void dead(unsigned slot)
         break;
     case 4:                             /* @routine 05CB:734 ListThenWait05CB: sinks through its list; a wait of $F0 */
         sink(slot);
-        if (object_step_frames(slot, stage2s_boss_list(BOSS_LIST_SINK)) != FRAME_LIST_ENDED)
+        if (object_play_list(slot, stage2s_boss_list(BOSS_LIST_SINK)) != FRAME_LIST_ENDED)
             break;
         b->count = 0xF0;
         o->substate++;
@@ -461,7 +462,7 @@ static void dead(unsigned slot)
         throw_on_counts(slot);
         if (b->count != 0)
             b->count--;
-        if (object_y_low(o) < SINK_FLOOR)
+        if (object_px_y_in_screen(o) < SINK_FLOOR)
             break;
         o->vy = 0x0040;
         b->quiet = 1;
@@ -473,7 +474,7 @@ static void dead(unsigned slot)
             b->dissolve = (uint8_t)((b->dissolve + 0x13u) & 0x3Fu);
             dissolve(b->dissolve);
         }
-        if (object_y_screen(o) != 1 || object_y_low(o) < 0x10)
+        if (object_y_screen(o) != 1 || object_px_y_in_screen(o) < 0x10)
             break;
         object_clear(slot);
         o->kind = KIND_PICKUP;
@@ -485,6 +486,9 @@ static void dead(unsigned slot)
 
 /*
  * @routine 05CB:13F BossFrameRoutinesC
+ * @routine 05CB:1A9 FlagThenHitsCompare
+ * @routine 05CB:1B8 EnterState5WhenFlagged
+ * @routine 05CB:1CF JumpByStateTable05CB1CF
  * WHAT IT DOES: Kind $24. Counts its frames; once dead (and not yet in state 5) goes to state 5; runs its state; then, until it has
  * sunk, a frame that names a list starts it on list channel 5. (The record's FlagThenHitsCompare, 05CB:1A9, reads and decides nothing.)
  */

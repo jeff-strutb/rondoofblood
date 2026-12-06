@@ -5,6 +5,7 @@
 #include <stdint.h>
 
 #include "player/player_camera_internal.h"
+#include "player/player_place.h"
 
 enum {
     CENTRE_X = 0x80,
@@ -35,16 +36,16 @@ WaitRun stage_player_to_centre(void)
         PAD_FORCED(o) = 0;
         g.start_pose = 1;
         player_objects();
-        if (((uint8_t)(object_x_low(o) + NEAR_ROUND) & NEAR_MASK_BEFORE) != CENTRE_X) {
-            if (!(object_x_low(o) & 0x80)) {                    /* left of the middle: he goes right, the scroll back */
+        if (((uint8_t)(object_px_x_in_screen(o) + NEAR_ROUND) & NEAR_MASK_BEFORE) != CENTRE_X) {
+            if (!(object_px_x_in_screen(o) & 0x80)) {                    /* left of the middle: he goes right, the scroll back */
                 g.step_x[0] = (int16_t)(-CENTRE_STEP * 0x100);
-                object_set_x_low(o, (uint8_t)(object_x_low(o) + CENTRE_STEP));
+                player_place_x_add(o, (int)CENTRE_STEP);
             } else {
                 g.step_x[0] = (int16_t)(CENTRE_STEP * 0x100);
-                object_set_x_low(o, (uint8_t)(object_x_low(o) - CENTRE_STEP));
+                player_place_x_add(o, -(int)CENTRE_STEP);
             }
             stage_camera_step();
-            if (((uint8_t)(object_x_low(o) + NEAR_ROUND) & NEAR_MASK_AFTER) != CENTRE_X)
+            if (((uint8_t)(object_px_x_in_screen(o) + NEAR_ROUND) & NEAR_MASK_AFTER) != CENTRE_X)
                 return WAIT_DONE;
         }
         g.stage_flags &= (uint8_t)~CENTRE_HELD;

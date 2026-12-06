@@ -32,6 +32,8 @@ void script_slot_clear(uint8_t slot);
  * @routine 0045:54B StartScriptSlotKind4
  * @routine 0045:562 StartScriptSlotKind6
  * @routine 0045:568 StartScriptSlotKind7
+ * @routine 00E0:3DF StartScriptSlotKind6B (the file menu's near copy)
+ * @routine 00E0:3E5 StartScriptSlotKind7B (the file menu's near copy)
  * Starts script slot `slot` (0 for the "0" entries) emptied, as `kind` running `script`.
  */
 void script_slot_start(uint8_t slot, uint8_t kind, uint8_t script);

@@ -144,7 +144,7 @@ static void shot_fire(unsigned slot)
     Object *o = &g.objects[slot];
     unsigned next = slot + 1u;
 
-    if (object_step_frames(slot, stage10_g3_shoot_list()) != FRAME_CHANGED)
+    if (object_play_list(slot, stage10_g3_shoot_list()) != FRAME_CHANGED)
         return;
     if (o->frame != SHOT_FRAME)
         return;
@@ -180,8 +180,8 @@ static void shot_spill(unsigned slot)
         return;
     object_start_at_place(SPILL_KIND, slot, (unsigned)to);
     piece = &g.objects[to];
-    object_set_vx_high(piece, (uint8_t)((next_random(g.random) & 0x0Fu) - 0x08u));
-    object_set_vy_high(piece, (uint8_t)((next_random(g.random) & 0x0Fu) - 0x10u));
+    piece->vx = (int16_t)(uint16_t)((uint16_t)(uint8_t)((next_random(&g.random) & 0x0Fu) - 0x08u) << 8);     /* object_find_free emptied the slot: fractions 0 */
+    piece->vy = (int16_t)(uint16_t)((uint16_t)(uint8_t)((next_random(&g.random) & 0x0Fu) - 0x10u) << 8);
     object_apply_velocity((unsigned)to);
 }
 
@@ -229,8 +229,8 @@ void stage10_kind_3a(unsigned slot)
         return;
     }
     (void)object_load_record(slot);
-    object_set_vx_high(o, stage10_g3_fire_speed(o->facing_left));
-    object_set_vy_high(o, FIRE_VY_HIGH);
+    o->vx = stage10_g3_fire_speed(o->facing_left);        /* state 0, started in an emptied slot: both speeds 0 */
+    o->vy = (int16_t)(uint16_t)(FIRE_VY_HIGH << 8);
     object_apply_velocity(slot);
     own->frames = FIRE_FRAMES;
 }
@@ -251,6 +251,8 @@ OBJECT_OWN_FITS(Stage10GateOwn);
 
 /*
  * @routine 101E:7F5 GateStates101E
+ * @routine 101F:027 GateLaterStates101F
+ * @routine 101F:007 StartMarkerLeft101F
  * WHAT IT DOES: Kind $3C, the gate. State 0: its record and frame $12; unless the slot two below is already a kind $BB, that slot is
  * emptied and made one at the gate's place $50 pixels to the left (StartMarkerLeft101F). State 1: once its shifts are 3, the next state.
  * State 2: falls by gravity, and once its Y is on screen 2 or more, the next state. Other states: nothing (GateLaterStates101F).
@@ -419,7 +421,7 @@ static void maw_open(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (object_step_frames(slot, stage10_g3_door_list()) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage10_g3_door_list()) != FRAME_LIST_ENDED)
         return;
     o->hitbox_on = DOOR_HITBOX_ON;
     o->state++;
@@ -440,7 +442,7 @@ static void maw_orbit(unsigned slot)
 
     if (own->radius < ORBIT_RADIUS_LIMIT)
         own->radius = (uint16_t)(own->radius + ORBIT_RADIUS_GROWS);
-    (void)object_step_frames(slot, stage10_g3_orbit_list());
+    (void)object_play_list(slot, stage10_g3_orbit_list());
     object_copy_place(MAW_CENTRE_SLOT, slot);
     object_set_velocity_from_angle(o, own->angle, own->radius);
     o->vy = (int16_t)(o->vy >> 1);
@@ -488,7 +490,7 @@ static void maw_shove_away(unsigned slot)
     Object *o = &g.objects[slot];
     Stage10MawOwn *own = OBJECT_OWN(Stage10MawOwn, o);
 
-    (void)object_step_frames(slot, stage10_g3_away_list());
+    (void)object_play_list(slot, stage10_g3_away_list());
     if (o->substate != 0) {
         maw_shove(slot);
         return;
@@ -518,7 +520,7 @@ static void maw_swallow(unsigned slot)
     g.start_pose = SWALLOW_START_POSE;
     player_force_pad(SWALLOW_PAD_FRAMES, 0);
     object_copy_place(slot, PLAYER_SLOT);
-    step = object_step_frames(slot, stage10_g3_swallow_list());
+    step = object_play_list(slot, stage10_g3_swallow_list());
     if (step == FRAME_LIST_ENDED) {
         o->substate++;
         return;
@@ -592,7 +594,7 @@ void stage10_kind_3d(unsigned slot)
  */
 static void play_and_fall(unsigned slot)
 {
-    (void)object_step_frames(slot, stage10_g3_fall_list());
+    (void)object_play_list(slot, stage10_g3_fall_list());
     object_apply_gravity(slot);
     object_apply_velocity(slot);
 }

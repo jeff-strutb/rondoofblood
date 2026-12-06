@@ -1,16 +1,18 @@
 /*
  * stream.c: the level's object stream (src/rondo/object/stream.c): records sorted by position along the level, walked forward
  * and back as the screen scrolls, each acted on as it comes into range. The position the stream stands on is
- * g.level_stream (the address of a record in the stream's banks, read through data/object_tables.h).
+ * g.level_stream (the index of a record in the section's records, read through data/object_tables.h; the original held the record's
+ * address in the stream's banks, a record ten bytes on). The section is stream_section_number.
  */
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/object_tables.h"
 #include "object/object.h"
 #include "system/channels.h"
+#include "system/dev_state.h"
 
-#define RECORD_BYTES 10u                /* a stream record's size, the step from one to the next */
 #define AXIS_VERTICAL 1u                /* level_axis: the level runs vertically */
 #define AXIS_HEIGHT_FIXED 2u            /* level_axis: horizontal, and its height is fixed */
 #define RECORD_MARKED 0x80u             /* flags bit 7: the record's event is marked when the record has been acted on */
@@ -23,6 +25,25 @@
 enum { HANDLER_SPAWN_IF_FREE, HANDLER_START_SCRIPT, HANDLER_START_LIST_KIND2, HANDLER_START_LIST_KIND3,
        HANDLER_CLEAR_OBJECT, HANDLER_SPAWN_IF_OTHER, HANDLER_CALL };
 
+/* The section the stream is walked in: its records are g.level_stream's index's. */
+static unsigned stream_section_number;
+STATE_KEEP(stream_section_number);
+
+/* The record at the stream's index. The walks stay on the section's records, its end mark included (the end mark is where they turn
+   back); a step onto a record after the end mark is one the walks do not make (a record whose position is within the range of the
+   level's end could only be the end mark, and a walk back starts on a real record), and the original read the bytes after it. */
+static const StreamRecord *record_at(unsigned index)
+{
+    StreamSection s = stream_section(stream_section_number);
+
+    if (index >= s.count) {
+        fprintf(stderr, "rondo: the object stream of section %u has no record %u (it ends at %u)\n", stream_section_number, index,
+                s.count);
+        exit(1);
+    }
+    return &s.records[index];
+}
+
 /* The scroll along the level's axis: its low byte, its screen number and the speed this frame. */
 typedef struct Axis {
     uint8_t low, screen, speed;
@@ -33,11 +54,11 @@ static Axis level_axis_scroll(void)
     Axis a;
 
     if (g.level_axis == AXIS_VERTICAL) {
-        a.low = scroll_low(g.scroll_y[0]);
+        a.low = scroll_px_in_screen(g.scroll_y[0]);
         a.screen = g.y_hi_screen[0];
         a.speed = g.speed_y[0];
     } else {
-        a.low = scroll_low(g.scroll_x[0]);
+        a.low = scroll_px_in_screen(g.scroll_x[0]);
         a.screen = g.x_hi_screen[0];
         a.speed = g.speed_x[0];
     }
@@ -60,19 +81,19 @@ static void place_object(const StreamRecord *r)
     object_clear(r->slot);
     o = &g.objects[r->slot];
     o->kind = r->kind;
-    scroll_x = (uint16_t)(scroll_low(g.scroll_x[0]) | g.x_hi_screen[0] << 8);
+    scroll_x = scroll_level_x(0);
     if (g.level_axis != AXIS_VERTICAL) {
         uint16_t across = (uint16_t)((r->arg_a | r->arg_b << 8) - (g.scroll_y_offset | g.y_hi_screen[0] << 8));
 
         if (g.level_axis != AXIS_HEIGHT_FIXED) {
-            uint8_t sign = (scroll_low(g.scroll_y[0]) & 0x80) ? 0xFFu : 0;
+            uint8_t sign = (scroll_px_in_screen(g.scroll_y[0]) & 0x80) ? 0xFFu : 0;
 
-            across = (uint16_t)(across - (scroll_low(g.scroll_y[0]) | sign << 8));
+            across = (uint16_t)(across - (scroll_px_in_screen(g.scroll_y[0]) | sign << 8));
         }
         object_set_px_x(o, (uint16_t)(r->position - scroll_x));
         object_set_px_y(o, across);
     } else {
-        scroll_y = (uint16_t)(scroll_low(g.scroll_y[0]) | g.y_hi_screen[0] << 8);
+        scroll_y = scroll_level_y(0);
         object_set_px_y(o, (uint16_t)(r->position - scroll_y));
         object_set_px_x(o, (uint16_t)((r->arg_a | r->arg_b << 8) - scroll_x));
     }
@@ -101,6 +122,8 @@ static void record_if_marked(const StreamRecord *r)
  * @routine 0047:0BB StreamClearObject
  * @routine 0047:0C4 StreamSpawnIfOther
  * @routine 0047:0DB StreamCallOverlay
+ * @routine 0047:08A StreamSpawnEnd
+ * @routine 0047:0E3 JumpThroughRecord
  * WHAT IT DOES: Acts on the record, unless its event has already happened (its bit in the event flags). The handler picks the
  * action: 0 puts the object in the record's slot if the slot is empty; 1 starts a script slot (script, slot from the
  * arguments); 2 starts a list channel as kind 2, only during a full walk; 3 starts one as kind 3; 4 empties the object slot the
@@ -143,15 +166,15 @@ static void run_record(const StreamRecord *r)
             place_object(r);
         break;
     case HANDLER_CALL:
-        switch (stream_call_target((uint16_t)(r->arg_b << 8 | r->arg_a))) {
-        case STREAM_CALL_SOUND_58: sound_play(0x58); break;
+        switch (r->call) {
+        case STREAM_CALL_SOUND_58: sound_play(0x58); break;    /* @routine 1018:4D7 PlaySound58A */
         case STREAM_CALL_MUSIC_FADE: sound_fade_music(); break;
-        case STREAM_CALL_RASTER_STAGE_1: g.raster_stage = 1; break;
+        case STREAM_CALL_RASTER_STAGE_1: g.raster_stage = 1; break;    /* @routine 0938:7F2 SelectRasterStage1 */
         case STREAM_CALL_FIELD92_1: g.boss_beaten = 1; break;
         case STREAM_CALL_PLAYER_HITBOX_ON: g.objects[0].hitbox_on = 1; break;
         case STREAM_CALL_MARIA_NUDGE_41:
             if (g.character != 0)
-                object_add_x_low(&g.objects[0x41], 8);
+                object_add_px_x_in_screen(&g.objects[0x41], 8);
             break;
         default:
             fprintf(stderr, "rondo: a stream record calls overlay code ($%02X%02X): not converted yet\n", r->arg_b, r->arg_a);
@@ -165,7 +188,8 @@ static void run_record(const StreamRecord *r)
     }
 }
 
-/* |position - walk| as a 16-bit distance (StreamDistance). */
+/* |position - walk| as a 16-bit distance (StreamDistance).
+   @routine 0046:723 StreamDistance */
 static uint16_t distance(uint16_t position, uint16_t walk)
 {
     return position >= walk ? (uint16_t)(position - walk) : (uint16_t)(walk - position);
@@ -181,20 +205,20 @@ static uint16_t distance(uint16_t position, uint16_t walk)
 static void walk_forward(uint16_t walk, uint8_t range)
 {
     for (;;) {
-        StreamRecord r = stream_record(g.level_stream);
+        StreamRecord r = *record_at(g.level_stream);
         uint16_t gap = distance(r.position, walk);
 
         if (gap < range) {                      /* the distance's high byte is zero and its low byte under the range */
             run_record(&r);
         } else {
             if (r.position == END_MARK) {
-                g.level_stream = (uint16_t)(g.level_stream - RECORD_BYTES);
+                g.level_stream = (uint16_t)(g.level_stream - 1u);
                 return;
             }
             if (r.position >= walk)
                 return;
         }
-        g.level_stream = (uint16_t)(g.level_stream + RECORD_BYTES);
+        g.level_stream = (uint16_t)(g.level_stream + 1u);
     }
 }
 
@@ -208,7 +232,7 @@ static void walk_forward(uint16_t walk, uint8_t range)
 static void walk_back(uint16_t walk, uint8_t range)
 {
     for (;;) {
-        StreamRecord r = stream_record(g.level_stream);
+        StreamRecord r = *record_at(g.level_stream);
         uint16_t gap = distance(r.position, walk);
         uint16_t before;
 
@@ -216,14 +240,18 @@ static void walk_back(uint16_t walk, uint8_t range)
             run_record(&r);
         } else {
             if (r.position == END_MARK) {
-                g.level_stream = (uint16_t)(g.level_stream + RECORD_BYTES);
+                g.level_stream = (uint16_t)(g.level_stream + 1u);
                 return;
             }
             if (r.position < walk)
                 return;
         }
-        before = (uint16_t)(g.level_stream - RECORD_BYTES);
-        if (stream_record(before).position & 0x8000u)
+        /* Before the section's first record lies the previous stream's end mark, whose position has the top bit set (tools/tablegen
+           gen_object.c checks it for every section): the walk stops there with the position where it is. */
+        if (g.level_stream == 0)
+            return;
+        before = (uint16_t)(g.level_stream - 1u);
+        if (record_at(before)->position & 0x8000u)
             return;
         g.level_stream = before;
     }
@@ -304,7 +332,8 @@ void object_stream_section(unsigned section)
 {
     StreamSection s = stream_section(section);
 
-    g.level_stream = s.pointer;
+    stream_section_number = section;
+    g.level_stream = 0;
     g.level_axis = s.axis;
     if (s.clear_event_flags)
         for (unsigned i = 0; i < sizeof g.event_flags; i++)

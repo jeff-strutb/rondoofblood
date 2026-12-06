@@ -1,23 +1,25 @@
 /*
  * stage10_g4_tables.h: the tables of stage 10's objects' overlay (sector 1019) that kinds $41 to $4A read (the lead and its trail of
- * pieces, the drop row, the faller, the hopper, the spill and the arena), read where the original's code read them.
+ * pieces, the drop row, the faller, the hopper, the spill and the arena), held in data/stage10_g4_data.h.
  */
 #ifndef RONDO_DATA_STAGE10_G4_TABLES_H
 #define RONDO_DATA_STAGE10_G4_TABLES_H
 
 #include <stdint.h>
 
-/* A pair of speeds' whole parts (X then Y). */
+#include "data/frame_list.h"
+
+/* A pair of speeds (X then Y), whole 8.8 values: the original's table bytes are their high bytes with the low byte 0. */
 typedef struct G4Move {
-    uint8_t x_high, y_high;
+    int16_t vx, vy;
 } G4Move;
 
 /* ---- kind $41, the lead ---- */
 /* The frame lists of its states (pairs of frames held and frame, ended by a hold of 0). */
-const uint8_t *g4_lead_land_list(void);         /* state 1 */
-const uint8_t *g4_lead_walk_list(void);         /* states 2 and 3 */
-const uint8_t *g4_lead_turn_list(void);         /* state 4, substate 1 */
-const uint8_t *g4_lead_bob_list(void);          /* state 4, substate 2 */
+FrameList g4_lead_land_list(void);         /* state 1 */
+FrameList g4_lead_walk_list(void);         /* states 2 and 3 */
+FrameList g4_lead_turn_list(void);         /* state 4, substate 1 */
+FrameList g4_lead_bob_list(void);          /* state 4, substate 2 */
 /* The X speed (8.8) of a walk by its way (0 or 1). */
 int16_t g4_lead_walk_speed(unsigned way);
 /* The turn its angle takes each frame of the turn, by its facing (0 or 1), and the Y offset (16 bits) its aim at the player takes,
@@ -43,19 +45,19 @@ typedef struct G4Point {
     uint16_t x, y;
 } G4Point;
 G4Point g4_circle_point(unsigned pick);         /* one of eight points about the player (an offset of each axis, 16 bits) */
-const uint8_t *g4_circle_list(void);
+FrameList g4_circle_list(void);
 
 /* ---- kind $49, the hopper ---- */
 typedef struct G4Box {
     uint8_t half_w, half_h;
 } G4Box;
 G4Box g4_scout_box(uint8_t frame);              /* the hit box size of a frame from $74 on */
-const uint8_t *g4_scout_walk_list(void);
+FrameList g4_scout_walk_list(void);
 int16_t g4_scout_walk_speed(unsigned facing);   /* the X speed (8.8) of its walk, by its facing */
 uint8_t g4_scout_next_substate(unsigned cycle); /* the substate and the count a cycle's turn picks (cycle 0 to 7) */
 uint8_t g4_scout_next_count(unsigned cycle);
-const uint8_t *g4_scout_twice_list(void);       /* state 3, substate 1 */
-const uint8_t *g4_scout_end_list(void);         /* state 3, substate 2 */
-const uint8_t *g4_scout_frame_list(void);       /* state 3, substate 3 */
+FrameList g4_scout_twice_list(void);       /* state 3, substate 1 */
+FrameList g4_scout_end_list(void);         /* state 3, substate 2 */
+FrameList g4_scout_frame_list(void);       /* state 3, substate 3 */
 
 #endif

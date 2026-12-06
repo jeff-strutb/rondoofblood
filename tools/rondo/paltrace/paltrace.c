@@ -205,6 +205,85 @@ static unsigned (*core_pc)(void);
 #define SLOT_TIMERS 0x1C30u
 static const uint8_t *(*core_bank)(unsigned);
 static unsigned watch_from = 0x30, watch_to = 0xAF;
+
+/* ---- the PSG ($0800-$0BFF of the I/O page): a shadow of its registers, for PALTRACE_PSG=FILE (with "record") ----
+   Registers by the address's low four bits: 0 the voice selected, 1 the main balance, 2 and 3 the period's low byte and
+   high four bits, 4 the voice's control (bit 7 on, bit 6 direct, bits 0-4 the volume), 5 its balance, 6 its waveform's
+   next step (taken while the control's bits 7 and 6 are clear; a control write of bit 6 alone sets the step back to 0),
+   7 its noise (bit 7 on, bits 0-4 the rate), 8 the LFO's frequency, 9 its control. A snapshot is written as SoundFrameTick
+   (69:4366) begins: the state after the last tick and the commands taken since, as tools/rondo/psgcompare reads it. */
+#define PSG_VOICES 6
+typedef struct PsgVoice { uint8_t control, balance, noise, wave_at; uint16_t period; uint8_t wave[32]; } PsgVoice;
+static PsgVoice psg[PSG_VOICES];
+static uint8_t psg_select, psg_main, psg_lfo_freq, psg_lfo_ctrl;
+static FILE *psg_file;
+static uint32_t psg_ticks;
+static uint8_t psg_commands[64];
+static unsigned psg_command_count;
+static uint8_t psg_voices[16][5];       /* ad_play's _BL _BH (start) _AL _AH (length) _DH (rate), as the card is entered */
+static unsigned psg_voice_count;
+
+static void psg_write(unsigned reg, uint8_t v)
+{
+    PsgVoice *p = &psg[psg_select < PSG_VOICES ? psg_select : 0];
+
+    switch (reg) {
+    case 0: psg_select = v & 7u; break;
+    case 1: psg_main = v; break;
+    case 2: p->period = (uint16_t)((p->period & 0xF00u) | v); break;
+    case 3: p->period = (uint16_t)((p->period & 0x0FFu) | (v & 0x0Fu) << 8); break;
+    case 4:
+        if ((v & 0xC0u) == 0x40u)
+            p->wave_at = 0;
+        p->control = v;
+        break;
+    case 5: p->balance = v; break;
+    case 6:
+        if (!(p->control & 0xC0u)) {
+            p->wave[p->wave_at] = v & 0x1Fu;
+            p->wave_at = (p->wave_at + 1u) & 31u;
+        }
+        break;
+    case 7: p->noise = v; break;
+    case 8: psg_lfo_freq = v; break;
+    case 9: psg_lfo_ctrl = v; break;
+    default: break;
+    }
+    if (psg_select >= PSG_VOICES)
+        psg_select &= 7u;
+}
+
+/* One tick's snapshot: "PSGT", the tick, the commands taken (count, bytes), then per voice the level heard (the
+   volume, 0 while off), the balance, the period (2 bytes, low first), the noise (bit 7 on, the rate) and the 32 steps;
+   then the main balance and the LFO's frequency and control. */
+static void psg_snapshot(void)
+{
+    uint8_t count = (uint8_t)psg_command_count;
+
+    if (!psg_file)
+        return;
+    fwrite("PSGT", 1, 4, psg_file);
+    fwrite(&psg_ticks, 4, 1, psg_file);
+    fwrite(&count, 1, 1, psg_file);
+    fwrite(psg_commands, 1, count, psg_file);
+    count = (uint8_t)psg_voice_count;
+    fwrite(&count, 1, 1, psg_file);
+    fwrite(psg_voices, 5, count, psg_file);
+    for (unsigned k = 0; k < PSG_VOICES; k++) {
+        const PsgVoice *p = &psg[k];
+        uint8_t b[5] = { (uint8_t)((p->control & 0x80u) ? p->control & 0x1Fu : 0), p->balance, (uint8_t)(p->period & 0xFFu),
+                         (uint8_t)(p->period >> 8), (uint8_t)(k >= 4 ? p->noise & 0x9Fu : 0) };
+
+        fwrite(b, 1, 5, psg_file);
+        fwrite(p->wave, 1, 32, psg_file);
+    }
+    fputc(psg_main, psg_file);
+    fputc(psg_lfo_freq, psg_file);
+    fputc(psg_lfo_ctrl, psg_file);
+    psg_ticks++;
+    psg_command_count = 0;
+    psg_voice_count = 0;
+}
 static unsigned colour_at;              /* the address the next colour goes to */
 static uint16_t shadow[512];            /* every colour as last written (the low byte's write is kept until the high byte's) */
 static uint8_t shadow_low;
@@ -298,6 +377,10 @@ static void wr_hook(uint32_t phys, uint8_t v)
             printf("\n");
         }
     }
+    if (bank == IO_BANK && (off & 0x1C00u) == 0x0800u) {
+        psg_write(off & 0x0Fu, v);
+        return;
+    }
     if (bank != IO_BANK || (off & 0x1C00u) != 0x0400u)
         return;
     switch (off & 0x07u) {
@@ -356,12 +439,72 @@ static int record_exec_hook(void)
                    core_mpr(5), ram[0x0B70 + r.x], ram[0x0BC8 + r.x]);
         }
 
+    static FILE *clock_file;            /* PALTRACE_CLOCK=FILE: the master clock at the sound driver's points (see below) */
+    static uint64_t (*core_clock)(void);
+    static int clock_init;
+
+    if (!clock_init) {
+        clock_init = 1;
+        if (getenv("PALTRACE_CLOCK")) {
+            clock_file = fopen(getenv("PALTRACE_CLOCK"), "w");
+            core_clock = (uint64_t (*)(void))sym(core_lib, "rondo_clock");
+        }
+    }
+    if (clock_file) {                   /* SoundFrameTick, the logic's frame, SoundCommand, ad_play, ad_stat, ad_stop */
+        const char *what = (pc == 0x4366u && core_mpr(2) == 0x69u) ? "tick" : (pc == 0x41A1u && core_mpr(2) == 0x69u) ? "logic"
+                         : (pc == 0x4393u && core_mpr(2) == 0x69u) ? "command" : pc == 0xE03Cu ? "ad_play" : pc == 0xE045u ? "ad_stat"
+                         : pc == 0xE042u ? "ad_stop" : NULL;
+
+        if (what) {
+            struct rondo_regs r;
+
+            core_get_regs(&r);
+            fprintf(clock_file, "%lu %llu %s %02X\n", frames, (unsigned long long)core_clock(), what, r.a);
+        }
+    }
     if (pc == 0x41A1u && core_mpr(2) == 0x69u) {
         record_frame();                 /* FrameInterrupt's full frame begins (INC zFrameBusy): the last frame's logic is done */
         return 0;
     }
-    if (pc == 0x4393u && core_mpr(2) == 0x69u)
+    /* An interrupt taken as SoundCommand's first instruction (BIT zSoundBusy, 2 bytes) is fetched calls this hook at $4393
+       again after the RTI, with the same registers: one call counted twice. A real call runs $4395 before it can reach $4393
+       again, so $4393 is counted only once until $4395 runs. */
+    static int sound_entry_open;
+
+    if (pc == 0x4366u && core_mpr(2) == 0x69u)
+        psg_snapshot();                 /* SoundFrameTick begins */
+    /* ad_play ($E03C, the card's JMP): an interrupt taken as the JMP is fetched calls this hook at $E03C again after the RTI.
+       A real call runs the JMP's target before it can reach $E03C again (two calls in one frame, with the same arguments, are
+       two plays), so $E03C is counted only once until the target runs. */
+    static int voice_entry_open;
+    static unsigned voice_target;
+
+    if (pc == 0xE03Cu && psg_file && !voice_entry_open) {
+        const uint8_t *zp = core_bank(BASE_RAM_BANK);
+        const uint8_t *card = core_bank(core_mpr(7));
+        uint8_t v[5] = { zp[0xFA], zp[0xFB], zp[0xF8], zp[0xF9], zp[0xFF] };
+
+        voice_target = (unsigned)(card[0x3D] | card[0x3E] << 8);
+        voice_entry_open = 1;
+        if (psg_voice_count < 16)
+            memcpy(psg_voices[psg_voice_count++], v, 5);
+    }
+    if (voice_entry_open && pc == voice_target)
+        voice_entry_open = 0;
+    if (pc == 0x4395u && core_mpr(2) == 0x69u)
+        sound_entry_open = 0;
+    if (pc == 0x4393u && core_mpr(2) == 0x69u) {
+        if (sound_entry_open)
+            return 0;
+        sound_entry_open = 1;
         kind = 1;
+        if (psg_command_count < sizeof psg_commands) {
+            struct rondo_regs r;
+
+            core_get_regs(&r);
+            psg_commands[psg_command_count++] = r.a;
+        }
+    }
     else if (core_mpr(3) == 0x6Au)
         kind = pc == 0x6F43u ? 2 : pc == 0x6F4Du ? 3 : pc == 0x6E43u ? 4 : pc == 0x6EEBu ? 5 : 0;
     if (kind && record_count < 256) {
@@ -445,6 +588,8 @@ static int run_script(const char *path)
                 return 1;
             }
             core_get_regs = (void (*)(struct rondo_regs *))sym(core_lib, "rondo_get_regs");
+            if (getenv("PALTRACE_PSG") && !psg_file && !(psg_file = fopen(getenv("PALTRACE_PSG"), "wb")))
+                fprintf(stderr, "paltrace: PALTRACE_PSG %s failed\n", getenv("PALTRACE_PSG"));
             ((void (*)(int (*)(void), void (*)(void)))sym(core_lib, "rondo_set_exec_hook"))(record_exec_hook, NULL);
         } else if (!strcmp(cmd, "input") && sscanf(line, "%*s %511s", a1) == 1) {
             /* "input FILE": lines "N BUTTONS" (N frames with BUTTONS held, as press names them; - for none) */
@@ -500,6 +645,15 @@ static int run_script(const char *path)
         } else if (!strcmp(cmd, "poke") && sscanf(line, "%*s %lx %511s", &n, a1) == 2) {
             /* "poke ADDR VALUE": a work RAM byte ($2000-$3FFF), hex */
             ((uint8_t *)core_bank(BASE_RAM_BANK))[(n - 0x2000) & 0x1FFF] = (uint8_t)strtoul(a1, NULL, 16);
+        } else if (!strcmp(cmd, "bram") && sscanf(line, "%*s %511s", a1) == 1) {
+            /* "bram FILE": the backup memory as it is now (the form --sav reads) */
+            void *ram = ((void *(*)(unsigned))sym(core_lib, "retro_get_memory_data"))(RETRO_MEMORY_SAVE_RAM);
+            size_t size = ((size_t (*)(unsigned))sym(core_lib, "retro_get_memory_size"))(RETRO_MEMORY_SAVE_RAM);
+            FILE *d = fopen(a1, "wb");
+
+            if (d && ram) { fwrite(ram, 1, size, d); fclose(d); }
+            else if (d) fclose(d);
+            printf("paltrace: bram %zu bytes to %s\n", ram ? size : (size_t)0, a1);
         } else if (!strcmp(cmd, "mpr")) {
             for (unsigned m = 0; m < 8; m++)
                 printf("mpr%u %02X ", m, core_mpr(m));
@@ -629,6 +783,8 @@ int main(int argc, char **argv)
                writers[i].first_frame, writers[i].lowest, writers[i].highest, writers[i].writes);
     if (record_file)
         fclose(record_file);
+    if (psg_file)
+        fclose(psg_file);
     ((void (*)(void))sym(lib, "retro_unload_game"))();
     ((void (*)(void))sym(lib, "retro_deinit"))();
     return 0;

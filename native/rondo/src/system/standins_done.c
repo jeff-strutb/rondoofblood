@@ -82,6 +82,7 @@ static void and_vram_word(uint16_t address, uint16_t mask)
 
 /*
  * @routine 024F:2D9 ClearStageBitRowsFour (the stage overlay's vector at $8009; 024F:2DF ClearStageBitRows is each of its four steps)
+ * @routine 05BF:2DF ClearStageBitRowsLong
  * WHAT IT DOES: Clears one bit of four video memory words in each of four steps, and moves the progress on. A step's bit is the
  * low nibble of the progress (the mask by entry of data/: bit 7 down to 0 of the word's low byte for entries 0 to 7, then of its
  * high byte); the high nibble of the progress is added to the low byte of `address` (the carry is not kept), and the four words are
@@ -93,11 +94,13 @@ uint8_t stage_clear_bit_rows(uint16_t address, uint8_t progress)
 {
     for (unsigned step = 0; step < BIT_ROWS_STEPS; step++) {
         uint16_t mask = stage_clear_bit_mask(progress & 0x0Fu);
+        /* live: the address is the caller's. The step is added to the address's place in its page, wrapping there (the carry
+           is not kept), so the page is held apart and the place moves in it. */
+        uint16_t page = (uint16_t)(address & 0xFF00u);
         uint8_t low = (uint8_t)((address & 0xFFu) + (progress >> 4));
-        unsigned high = address >> 8;
 
         for (unsigned row = 0; row < BIT_ROWS; row++) {
-            and_vram_word((uint16_t)(high << 8 | low), mask);
+            and_vram_word((uint16_t)(page + low), mask);
             low = (uint8_t)(low + BIT_ROW_GAP);
         }
         progress = (uint8_t)(progress + PROGRESS_STEP);

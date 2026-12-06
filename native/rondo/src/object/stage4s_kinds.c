@@ -21,7 +21,7 @@
 
 static void scroll_y_screen_set(uint8_t screen)
 {
-    g.scroll_y[0] = scroll_with_high(g.scroll_y[0], screen);
+    g.scroll_y[0] = scroll_with_screen(g.scroll_y[0], screen);
 }
 
 /*
@@ -44,9 +44,9 @@ void stage4s_kind_21(unsigned slot)
             object_clear(slot);
             return;
         }
-        object_set_y_low(o, object_y_low(player));
-        object_set_x_low(o, object_x_low(player));
-        o->frame = (object_x_low(o) < 0x90 && object_x_low(o) >= 0x70) ? 4u : 0u;
+        object_set_px_y_in_screen(o, object_px_y_in_screen(player));
+        object_set_px_x_in_screen(o, object_px_x_in_screen(player));
+        o->frame = (object_px_x_in_screen(o) < 0x90 && object_px_x_in_screen(o) >= 0x70) ? 4u : 0u;
     }
     if (g.section_entry != 0)
         object_clear(slot);
@@ -72,8 +72,8 @@ void stage4s_kind_22(unsigned slot)
     scroll_y_screen_set(1);
     o->frame = 0x46;
     o->sprite_set = 7;
-    object_set_x_low(o, 0x80);
-    object_set_y_low(o, 0x58);
+    object_set_px_x_in_screen(o, 0x80);
+    object_set_px_y_in_screen(o, 0x58);
     o->state++;
 }
 
@@ -101,6 +101,9 @@ void stage4s_kind_23(unsigned slot)
 
 /*
  * @routine 088A:304 JumpByStateTable088A304
+ * @routine 088A:31C LoadThenSpeedF0
+ * @routine 088A:325 NextStateOnScrollY
+ * @routine 088A:32E DrawStepCountThenClear
  * WHAT IT DOES: Kind $24. Its record and an X speed of -16. Once the scroll is below the first screen, every 32 frames: the tile
  * script its start argument names (group 0) is drawn, a kind $25 is dropped at its place, it moves on, and its start argument counts
  * up; after the fourth it is cleared.
@@ -113,10 +116,10 @@ void stage4s_kind_24(unsigned slot)
     switch (o->state) {
     case 0:
         (void)object_load_record(slot);
-        object_set_vx_high(o, 0xF0);
+        o->vx = (int16_t)0xF000;        /* whole: a stage row's slot, emptied; nothing wrote its X speed before, the fraction is 0 */
         break;
     case 1:
-        if (scroll_high(g.scroll_y[0]) != 0)
+        if (scroll_screen(g.scroll_y[0]) != 0)
             o->state++;
         break;
     case 2:
@@ -142,7 +145,7 @@ void stage4s_kind_25(unsigned slot)
         (void)object_load_record(slot);
         return;
     }
-    (void)object_step_frames(slot, stage4s_faller_list());
+    (void)object_play_list(slot, stage4s_faller_list());
     object_apply_gravity_unlimited(slot);
     object_apply_velocity(slot);
 }
@@ -185,6 +188,10 @@ static void send_shards(void)
 
 /*
  * @routine 088A:37F JumpByStateTable088A37F
+ * @routine 088A:39B FrameBySideThenTimerOnScroll
+ * @routine 088A:400 StepListACB2ThenNextOnScreen
+ * @routine 088A:41E StartListSoundThenSpawn20
+ * @routine 088A:3B8 IntroList088A
  * WHAT IT DOES: Kind $27. Its record; frame 0 (or $25 left of X $C0) until the scroll is below the first screen, then a wait of $C0
  * (every other frame) after which sound $99. Its list plays (another once the boss is beaten); at its end the stage's music plays
  * again, the boss counts as beaten, the shards go out and it rises; above the screen it starts the boss (kind $20 into slot $10, list
@@ -201,9 +208,9 @@ void stage4s_kind_27(unsigned slot)
         break;
     case 1:
         o->frame = 0;
-        if (object_x_low(o) < 0xC0)
+        if (object_px_x_in_screen(o) < 0xC0)
             o->frame = 0x25;
-        if (scroll_high(g.scroll_y[0]) == 0)
+        if (scroll_screen(g.scroll_y[0]) == 0)
             break;
         w->wait = 0xC0;
         o->state++;
@@ -213,19 +220,19 @@ void stage4s_kind_27(unsigned slot)
             w->warned = 1;
             sound_play(0x99);
         }
-        if (object_step_frames(slot, stage4s_waker_list(g.boss_beaten != 0)) != FRAME_LIST_ENDED)
+        if (object_play_list(slot, stage4s_waker_list(g.boss_beaten != 0)) != FRAME_LIST_ENDED)
             break;
         g.stage_flags &= (uint8_t)~0x18u;
         music_track_again();
         g.boss_beaten = 1;
         send_shards();
-        object_set_vy_high(o, 0xFC);
+        o->vy = (int16_t)0xFC00;        /* whole: the waker's Y speed was never written before, the fraction is 0 */
         o->state++;
         break;
     case 3:
-        (void)object_step_frames(slot, stage4s_waker_fall_list());
+        (void)object_play_list(slot, stage4s_waker_fall_list());
         object_apply_velocity_y(slot);
-        if (object_y_screen(o) != 0 && object_y_low(o) < 0xC0)
+        if (object_y_screen(o) != 0 && object_px_y_in_screen(o) < 0xC0)
             o->state++;
         break;
     case 4:
@@ -240,6 +247,9 @@ void stage4s_kind_27(unsigned slot)
 
 /*
  * @routine 088A:4E4 JumpByStateTable088A4E4
+ * @routine 088A:4FC LoadThenSpeedFromTable
+ * @routine 088A:52D CountThenNextStateF3510
+ * @routine 088A:53B FallAndBlinkThenClear
  * WHAT IT DOES: Kind $28. Its record, its number's X speed, wait and frame; after the wait, $30 frames of falling (gaining 8 a frame)
  * and moving, shown every other frame, then cleared.
  */
@@ -279,6 +289,9 @@ void stage4s_kind_28(unsigned slot)
 
 /*
  * @routine 088B:68F LoadThenByWorkOverOrigin088B
+ * @routine 088B:6C5 ClearFrame
+ * @routine 088B:6C9 PlaceFromTableCopySlot10
+ * @routine 088B:705 PlaceFromTableThenStepList
  * WHAT IT DOES: Kind $26. Its record and its number (its slot less $12). Then, kept on the first screen: while the boss is off it,
  * frame 0; else by its mode (the boss sets it): hidden, standing where the boss was some frames ago in the boss's sprite set, frame
  * and facing (attribute $10), or standing further back in sprite set 7 playing its own list.
@@ -307,8 +320,8 @@ void stage4s_kind_26(unsigned slot)
         break;
     case STAGE4S_ECHO_COPY:
         lag = stage4s_echo_lag(e->n);
-        object_set_x_low(o, g.trail_x_history[lag]);
-        object_set_y_low(o, g.trail_y_history[lag]);
+        object_set_px_x(o, g.trail_x_history[lag]);     /* the whole pixel: both screens were just made 0 above; the fractions stay */
+        object_set_px_y(o, g.trail_y_history[lag]);
         o->sprite_set = boss->sprite_set;
         o->frame = boss->frame;
         o->facing_left = boss->facing_left;
@@ -316,11 +329,11 @@ void stage4s_kind_26(unsigned slot)
         break;
     case STAGE4S_ECHO_SHADOW:
         lag = stage4s_echo_lag_shadow(e->n);
-        object_set_x_low(o, g.trail_x_history[lag]);
-        object_set_y_low(o, g.trail_y_history[lag]);
+        object_set_px_x(o, g.trail_x_history[lag]);     /* the whole pixel: both screens were just made 0 above; the fractions stay */
+        object_set_px_y(o, g.trail_y_history[lag]);
         o->sprite_set = 7;
         o->facing_left = boss->facing_left;
-        (void)object_step_frames(slot, stage4s_echo_list(e->n));
+        (void)object_play_list(slot, stage4s_echo_list(e->n));
         break;
     default:
         break;
@@ -367,6 +380,9 @@ OBJECT_OWN_FITS(Stage4sBobber);
 
 /*
  * @routine 088B:7FF JumpByStateTable088B7FF
+ * @routine 088C:035 CountDown088C_035
+ * @routine 088C:017 LoadSpeedByWorkD088C
+ * @routine 088C:043 BobThenClear088C
  * WHAT IT DOES: Kind $2B. Its record, its number's X speed (moved once along X) and wait; after the wait, $20 frames bobbing: a Y
  * speed of $20 times the cosine of its angle, which turns $20 a frame; then cleared.
  */
@@ -378,7 +394,7 @@ void stage4s_kind_2b(unsigned slot)
     switch (o->state) {
     case 0:
         (void)object_load_record(slot);
-        object_set_vx_high(o, stage4s_bobber_vx_high(b->n));
+        o->vx = stage4s_bobber_vx(b->n);    /* whole: send_numbered started it in a slot object_find_free emptied (a full table starts it in slot $40, as the original did) */
         b->wait = stage4s_bobber_wait(b->n);
         object_apply_velocity_x(slot);
         break;
@@ -420,7 +436,7 @@ void stage4s_kind_2c(unsigned slot)
         o->vy = speed.vy;
         return;
     }
-    (void)object_step_frames(slot, stage4s_thrown_list());
+    (void)object_play_list(slot, stage4s_thrown_list());
     object_apply_gravity_unlimited(slot);
     object_apply_velocity(slot);
 }

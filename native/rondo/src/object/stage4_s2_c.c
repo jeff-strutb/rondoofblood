@@ -35,10 +35,10 @@ OBJECT_OWN_FITS(Stage4Shot);
 static void start_shot_by_number(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint8_t row = (uint8_t)(SHOT_NUMBER(o) << 1);
+    Stage4Speed start = stage4_shot_start(SHOT_NUMBER(o));
 
-    object_set_vx_high(o, stage4_shot_start(row, 0));
-    object_set_vy_high(o, stage4_shot_start(row, 1));
+    o->vx = start.vx;                   /* whole: the shot starts in an emptied slot, the fractions are 0 */
+    o->vy = start.vy;
     if (o->facing_left != 0)
         object_negate_velocity_x(slot);
     object_apply_velocity(slot);
@@ -60,7 +60,7 @@ static void launch_by_kind_of_shot(unsigned slot)
     SHOT_LIFE(o) = 0x48;
     if (SHOT_NUMBER(o) == 0x02) {
         speed = stage4_shot_hop_speed((uint8_t)((object_distance_x(slot).distance >> 5) << 1));
-        object_set_vy_high(o, 0xFB);
+        o->vy = (int16_t)0xFB00;        /* whole: start_shot_by_number just set the Y speed with a 0 fraction */
     } else {
         speed = stage4_shot_level_speed(SHOT_NUMBER(o));
         o->vy = 0;
@@ -81,7 +81,7 @@ static void fly_then_next_or_fall(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    (void)object_step_frames(slot, stage4_shot_list());
+    (void)object_play_list(slot, stage4_shot_list());
     object_apply_velocity(slot);
     if (SHOT_NUMBER(o) == 0x02) {
         o->vy = (int16_t)(o->vy + 0x1C);
@@ -100,13 +100,12 @@ static void fly_then_next_or_fall(unsigned slot)
 static void steer_back_until_speed(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint8_t row;
+    Stage4Steer steer = stage4_steer(SHOT_STEER_ROW(o));
 
-    (void)object_step_frames(slot, stage4_shot_list());
+    (void)object_play_list(slot, stage4_shot_list());
     object_apply_velocity(slot);
-    row = (uint8_t)(SHOT_STEER_ROW(o) << 2);
-    o->vx = (int16_t)(o->vx + object_word(stage4_steer(row, 1), stage4_steer(row, 0)));
-    if ((uint16_t)o->vx != object_word(stage4_steer(row, 3), stage4_steer(row, 2)))
+    o->vx = (int16_t)(o->vx + steer.step);
+    if ((uint16_t)o->vx != steer.limit)
         return;
     o->state++;
 }
@@ -124,7 +123,7 @@ void stage4_kind_26(unsigned slot)
     case 1: fly_then_next_or_fall(slot); break;
     case 2: steer_back_until_speed(slot); break;
     case 3:                                     /* @routine 07DC:780 StepAndMove07DBF80 */
-        (void)object_step_frames(slot, stage4_shot_list());
+        (void)object_play_list(slot, stage4_shot_list());
         object_apply_velocity(slot);
         break;
     default: break;                             /* the original would jump into what follows the table: never reached */
@@ -167,8 +166,8 @@ void stage4_kind_27(unsigned slot)
     case 0: (void)object_load_record(slot); break;
     case 1: follow_body_until_hurt(slot); break;
     case 2:                                     /* @routine 07DC:7FA LeapByBodyFacing07DB */
-        object_set_vy_high(o, 0xFE);
-        object_set_vx_high(o, stage4_leap_speed(g.objects[slot + 1u].facing_left));
+        o->vy = (int16_t)0xFE00;        /* whole: this kind writes no speed before this state, the slot was emptied: the fractions are 0 */
+        o->vx = stage4_leap_vx(g.objects[slot + 1u].facing_left);
         o->state++;
         break;
     case 3:                                     /* @routine 07DD:00E FallStep07DE */
@@ -217,9 +216,9 @@ static void circle_body_two_below(unsigned slot)
     AngleVelocity velocity;
     uint16_t vx;
 
-    (void)object_step_frames(slot, stage4_circle_list());
+    (void)object_play_list(slot, stage4_circle_list());
     object_copy_place(slot + 2u, slot);
-    object_set_vx_high(o, 0x34);
+    o->vx = (int16_t)((o->vx & 0x00FF) | 0x3400);   /* the fraction stays: live (the last frame's halved X speed) */
     object_apply_velocity_x(slot);
     velocity = velocity_from_angle(PART_ANGLE(o), 0x0600);
     vx = velocity.x;
@@ -257,7 +256,7 @@ static void sparks_at_counts(unsigned slot)
     spark = &g.objects[found];
     object_start_at_place(0x9D, slot, (unsigned)found);
     sound_play(0x4E);
-    spark->vx = (int16_t)object_word(stage4_spark_speed((uint8_t)i), 0);    /* a slot just emptied: the fraction is zero */
+    spark->vx = stage4_spark_vx((uint8_t)i);    /* a slot just emptied: the fraction is zero */
     object_apply_velocity((unsigned)found);
 }
 
@@ -289,7 +288,7 @@ static void boss_parts_when_hit(unsigned slot)
     if (o->state >= 0x02)
         return;
     if (g.section_entry == 0x02) {
-        uint16_t sum = (uint16_t)(object_px_x(o) + object_word(g.x_hi_screen[0], scroll_low(g.scroll_x[0])));
+        uint16_t sum = (uint16_t)(object_px_x(o) + scroll_level_x(0));
 
         hit = (sum >> 8) == 0 && (uint8_t)sum >= 0xD0;
     }
@@ -365,7 +364,7 @@ static void flicker_water_then_next(unsigned slot)
     Object *o = &g.objects[slot];
     uint8_t row;
 
-    (void)object_step_frames(slot, stage4_water_list());
+    (void)object_play_list(slot, stage4_water_list());
     row = (uint8_t)((object_distance_x(slot).distance >> 2) & 0xF0u);
     row = (uint8_t)(row + ((PART_WAIT(o) & 0x07u) << 1));
     g.level_y_word = stage4_water_level(row);

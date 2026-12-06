@@ -25,6 +25,9 @@ started has a handler. Pad presses reach the game (`pad press 40` from update 17
 
 ## Fixed
 
+- 2026-12-05: the stage 0 issues of run rondo-20261202-195308 (boss and its weapons not drawn, the carriage in pieces, no horses,
+  dark-blue rectangles) are not in the current build: a headless run of stage 0 with shots (3000 updates) set beside the original's
+  frames from the 100% save shows the carriage whole, both horses, Death and his sickles drawn, and no stray rectangles.
 - 2026-12-02: the file menu froze on page $10 (leave) after GAME START: the native page dispatcher refused step 1 of a page that
   is one routine in the original (FileMenuFrame dispatches by page; FileMenuLeaveStep reads the step itself). Pages that are one
   routine now run it at every step (`menu/file_menu.c`). Seen working in the run above.

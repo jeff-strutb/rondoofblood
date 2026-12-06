@@ -1,36 +1,51 @@
 /*
- * stage5_extra_tables.c: the tables of stage 5's kinds $27 and $2D (stage5_extra_tables.h), at the addresses the original's code
- * read them at, in the objects' overlay.
+ * stage5_extra_tables.c: the readers of stage 5's kinds $27 and $2D's tables (stage5_extra_tables.h), over the tables as the game
+ * holds them (stage5_data.h, written by tools/tablegen).
  */
-#include "data/data_internal.h"
+#include <stdio.h>
+#include <stdlib.h>
+
+#include "data/stage5_data.h"
 #include "data/stage5_extra_tables.h"
 
-static uint16_t word_of(const uint8_t *p)
+/* A kind of throw no maker of kind $27 gives (tools/tablegen gen_stage5.c throw_kind_reached). */
+static unsigned throw_kind(unsigned kind)
 {
-    return (uint16_t)(p[0] | p[1] << 8);
+    if (kind >= STAGE5_EXTRA_THROWS) {
+        fprintf(stderr, "rondo: stage 5 has no kind of throw %u\n", kind);
+        exit(1);
+    }
+    return kind;
 }
 
-#define THROW_SPEEDS 0xBC64u            /* eight bytes a kind: by facing, X then Y speed, words */
-#define THROW_LISTS 0xBCD1u             /* words: a list's address by the kind */
-#define FOLLOWER_BOXES 0xC71Bu          /* four bytes a box: X and Y offsets, half width and height */
-
-static const uint8_t *throw_row(unsigned kind, unsigned facing_left)
+/* Eight bytes a kind and four a facing: the kind of throw (0 or 1) and the facing (a bit). */
+int16_t stage5_throw_vx(unsigned kind, unsigned facing_left)
 {
-    return overlay_bytes(THROW_SPEEDS) + (uint8_t)((kind << 3) + (facing_left << 2));
+    return stage5_data.extra_throws[throw_kind(kind)][facing_left & 1u].vx;
 }
 
-int16_t stage5_throw_vx(unsigned kind, unsigned facing_left) { return (int16_t)word_of(throw_row(kind, facing_left)); }
-int16_t stage5_throw_vy(unsigned kind, unsigned facing_left) { return (int16_t)word_of(throw_row(kind, facing_left) + 2); }
-
-const uint8_t *stage5_throw_list(unsigned kind)
+int16_t stage5_throw_vy(unsigned kind, unsigned facing_left)
 {
-    return overlay_bytes(word_of(overlay_bytes(THROW_LISTS) + (uint8_t)(kind << 1)));
+    return stage5_data.extra_throws[throw_kind(kind)][facing_left & 1u].vy;
 }
 
+FrameList stage5_throw_list(unsigned kind)
+{
+    FrameList list = stage5_data.extra_throw_lists[throw_kind(kind)];
+
+    if (!list) {
+        fprintf(stderr, "rondo: stage 5 has no throw list %u\n", kind);
+        exit(1);
+    }
+    return list;
+}
+
+/* Four bytes a box at four times the number, in a byte; the caller keeps the number to 0 to $13. */
 Stage5ExtraBox stage5_follower_box(unsigned n)
 {
-    const uint8_t *r = overlay_bytes(FOLLOWER_BOXES) + (uint8_t)(n << 2);
-    Stage5ExtraBox box = { r[0], r[1], r[2], r[3] };
-
-    return box;
+    if (n >= STAGE5_EXTRA_BOXES) {
+        fprintf(stderr, "rondo: stage 5 has no follower box %u\n", n);
+        exit(1);
+    }
+    return stage5_data.extra_follower_boxes[n];
 }

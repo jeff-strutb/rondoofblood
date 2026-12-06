@@ -26,9 +26,6 @@ static inline void bubble_set_drift(Object *o, uint16_t drift) { OBJECT_OWN(Stag
 static inline uint16_t bubble_swing(const Object *o) { return OBJECT_OWN(const Stage2Piece, o)->swing; }
 static inline void bubble_set_swing(Object *o, uint16_t size) { OBJECT_OWN(Stage2Piece, o)->swing = size; }
 
-/* The bytes of a piece record (stage2_piece_record_byte's offsets). */
-enum { PIECE_HITS = -1, PIECE_W = 0, PIECE_H = 1, PIECE_SCRIPT = 2, PIECE_ROW = 3, PIECE_KIND = 4, PIECE_SPEEDS = 5 };
-
 #define SPRITE_SET_PIECES 6u
 #define PICTURE_FRAME 0x0Cu
 #define FLICKER 0x10u                           /* sprite attribute bit 4 */
@@ -115,16 +112,18 @@ void stage2_kind_2f(unsigned slot)
 
     if (o->state == 0) {
         uint8_t row;
+        Stage2BubbleMotion motion;
 
         (void)object_load_record(slot);
         o->sprite_set = SPRITE_SET_PIECES;
         row = (uint8_t)(PIECE_PLACE(o) << 2);
         row = (uint8_t)(row + stage2_bubble_first_row(o->start_arg));
-        o->vy = (int16_t)(stage2_bubble_motion(row, 0) | stage2_bubble_motion(row, 1) << 8);
-        bubble_set_drift(o, (uint16_t)(stage2_bubble_motion(row, 2) | stage2_bubble_motion(row, 3) << 8));
+        motion = stage2_bubble_motion(row);
+        o->vy = (int16_t)motion.vy;
+        bubble_set_drift(o, motion.drift);
         row = (uint8_t)(PIECE_PLACE(o) << 1);
-        bubble_set_swing(o, (uint16_t)(stage2_bubble_swing(row, 0) | stage2_bubble_swing(row, 1) << 8));
-        PIECE_NEXT(o) = (uint8_t)((next_random(g.random) & 0x7Fu) + 0x80u);
+        bubble_set_swing(o, stage2_bubble_swing(row));
+        PIECE_NEXT(o) = (uint8_t)((next_random(&g.random) & 0x7Fu) + 0x80u);
         return;
     }
     if (--PIECE_NEXT(o) == 0) {
@@ -135,7 +134,7 @@ void stage2_kind_2f(unsigned slot)
         PIECE_NEXT(o) = 0x10;
         o->sprite_attr |= FLICKER;
     }
-    (void)object_step_frames(slot, stage2_bubble_list());
+    (void)object_play_list(slot, stage2_bubble_list());
     object_apply_velocity_y(slot);
     /* the drift word added to X (fraction and pixel), the screen byte one less */
     o->x = (o->x + 0xFF0000u + bubble_drift(o)) & OBJ_POS_MASK;
@@ -179,32 +178,33 @@ static void break_piece_by_hits(unsigned slot)
     uint8_t place = PIECE_PLACE(o), row, script, hits, speeds;
 
     if (object_px_x(o) >= 0x100 || object_px_y(o) >= 0x100)
-        draw_tile_script((uint8_t)(stage2_piece_record_byte(PIECE_SCRIPT, place) + PIECE_NEXT(o)), 0);
-    row = (uint8_t)(stage2_piece_record_byte(PIECE_ROW, PIECE_PLACE(o)) << 4);
+        draw_tile_script((uint8_t)(stage2_piece_record(place).script + PIECE_NEXT(o)), 0);
+    row = (uint8_t)(stage2_piece_record(PIECE_PLACE(o)).row << 4);
     row = (uint8_t)(row + o->hit_taken);
     if (!stage2_piece_takes_hit(row))
         return;
     o->invuln_timer = INVULNERABLE_FRAMES;
     place = PIECE_PLACE(o);
-    script = (uint8_t)(stage2_piece_record_byte(PIECE_SCRIPT, place) + PIECE_NEXT(o) + 1u);
+    script = (uint8_t)(stage2_piece_record(place).script + PIECE_NEXT(o) + 1u);
     draw_tile_script(script, 0);
     sound_play(BREAK_SOUND);
     start_debris_burst(slot, 1);
     place = PIECE_PLACE(o);
     PIECE_NEXT(o)++;
     hits = PIECE_NEXT(o);
-    if (hits < stage2_piece_record_byte(PIECE_HITS, place)) {
+    if (hits < stage2_piece_record(place).hits) {
         speeds = (uint8_t)(((uint8_t)(hits - 1u) << 1) + PIECE_PLACE(o));
-        object_set_vx_high(o, stage2_piece_record_byte(PIECE_SPEEDS, speeds));      /* the speeds' fractions stay */
-        object_set_vy_high(o, stage2_piece_record_byte(PIECE_SPEEDS + 1, speeds));
+        /* whole speeds: the kind writes its speeds only here (the whole parts) and at the end (0), the slot was emptied: the fractions are 0 */
+        o->vx = stage2_piece_speed(speeds).vx;
+        o->vy = stage2_piece_speed(speeds).vy;
         object_apply_velocity(slot);
         return;
     }
     g.pieces_broken |= bit_of(o->start_arg);
-    o->kind = stage2_piece_record_byte(PIECE_KIND, place);
+    o->kind = stage2_piece_record(place).kind;
     o->state = 0;
-    object_set_vx_high(o, 0);
-    object_set_vy_high(o, 0);
+    o->vx = 0;                          /* whole: the fractions are 0 (see above) */
+    o->vy = 0;
 }
 
 /*
@@ -229,7 +229,7 @@ void stage2_kind_42(unsigned slot)
     (void)object_load_record(slot);
     place = (uint8_t)(o->start_arg << 4);
     PIECE_PLACE(o) = place;
-    o->hitbox_half_w = stage2_piece_record_byte(PIECE_W, place);
-    o->hitbox_half_h = stage2_piece_record_byte(PIECE_H, place);
-    draw_tile_script((uint8_t)(stage2_piece_record_byte(PIECE_SCRIPT, place) + PIECE_NEXT(o)), 0);
+    o->hitbox_half_w = stage2_piece_record(place).half_w;
+    o->hitbox_half_h = stage2_piece_record(place).half_h;
+    draw_tile_script((uint8_t)(stage2_piece_record(place).script + PIECE_NEXT(o)), 0);
 }

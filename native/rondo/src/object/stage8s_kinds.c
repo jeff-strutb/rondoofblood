@@ -28,7 +28,7 @@ static void restart_list(Object *o)
 
 static FrameStep step_list(unsigned slot, Stage8sList list)
 {
-    return object_step_frames(slot, stage8s_list(list));
+    return object_play_list(slot, stage8s_list(list));
 }
 
 static uint8_t angle_to_player(unsigned slot)
@@ -61,7 +61,7 @@ static void dying(unsigned slot)
     if (to < 0)
         return;
     object_start_at_place(0x9C, slot, (unsigned)to);
-    object_set_vy_high(&g.objects[to], 0xF0);
+    g.objects[to].vy = (int16_t)0xF000;   /* object_find_free emptied the slot: vy 0 before */
     object_apply_velocity_y((unsigned)to);
 }
 
@@ -107,6 +107,13 @@ static bool near_boss(const Object *o)
 
 /*
  * @routine 0E0C:0CC CheckThenJump0E0C0CC
+ * @routine 0E0C:128 LoadThenRiseFast
+ * @routine 0E0C:187 StepListB9B7ThenAimAtPlayer
+ * @routine 0E0C:1C2 TurnTowardPlayerAndMove
+ * @routine 0E0C:32D ListMoveCount0E0C_32D
+ * @routine 0E0C:2E0 ListThenHover0E0C
+ * @routine 0E0C:143 ListFallCountThen0E0C
+ * @routine 0E0C:235 HomeAboveSlot16_0E0C
  * WHAT IT DOES: Kind $25. Once the boss is dead (and it is in states 1 to 6) it starts dying. Its record and a rise; it falls back
  * through its list; then (with a start argument, sound $CF and a spin) it aims, flies at the player turning towards him, then back to
  * the boss, where it goes.
@@ -126,7 +133,7 @@ void stage8s_kind_25(unsigned slot)
     switch (o->state) {
     case 0:
         (void)object_load_record(slot);
-        object_set_vy_high(o, 0xD8);
+        o->vy = (int16_t)0xD800;        /* state 0 of an emptied slot: vy 0 before */
         object_apply_velocity_y(slot);
         f->count = 0x30;
         o->vy = (int16_t)0xFA00;
@@ -226,7 +233,10 @@ void stage8s_kind_24(unsigned slot)
 
 /* @routine 0E0C:5C0 JumpByStateTable0E0C5C0: kind $2B. Its record behind, its frame and first step by its start argument (turned for
    facing left), then its speeds; it falls every other frame, bouncing three times at Y $B9, throwing sparks (kind $9B, sound $13) at
-   random; then it waits for the boss to go. */
+   random; then it waits for the boss to go.
+   @routine 0E0C:6D8 SpawnThenClearUnless23_0E0C
+   @routine 0E0C:5D8 LoadShardByArg0E0C
+   @routine 0E0C:689 BounceOnFloor0E0C */
 void stage8s_kind_2b(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -239,8 +249,8 @@ void stage8s_kind_2b(unsigned slot)
         (void)object_load_record(slot);
         o->sprite_attr |= 0x10u;
         o->frame = (uint8_t)(o->start_arg + 0x4Eu);
-        object_set_vx_high(o, stage8s_shard_step_x(o->start_arg));
-        object_set_vy_high(o, stage8s_shard_step_y(o->start_arg));
+        o->vx = stage8s_shard_step_x(o->start_arg);     /* state 0 of an emptied slot: both speeds 0 before */
+        o->vy = stage8s_shard_step_y(o->start_arg);
         if (o->facing_left != 0)
             object_negate_velocity_x(slot);
         object_apply_velocity(slot);
@@ -251,7 +261,7 @@ void stage8s_kind_2b(unsigned slot)
             object_negate_velocity_x(slot);
         return;
     }
-    if ((next_random(g.random) & 0x0Fu) == 0 && (to = object_find_free(0x30u, 0x40u)) >= 0) {   /* @routine 0E0C:6C1 */
+    if ((next_random(&g.random) & 0x0Fu) == 0 && (to = object_find_free(0x30u, 0x40u)) >= 0) {   /* @routine 0E0C:6C1 */
         sound_play(0x13);
         object_start_at_place(0x9B, slot, (unsigned)to);
     }
@@ -260,9 +270,9 @@ void stage8s_kind_2b(unsigned slot)
             return;
         object_apply_gravity(slot);
         object_apply_velocity(slot);
-        if (object_y_low(o) < 0xB9)
+        if (object_px_y_in_screen(o) < 0xB9)
             return;
-        object_set_y_low(o, 0xB9);
+        object_set_px_y_in_screen(o, 0xB9);
         if (f->a >= 3) {
             o->state++;
             return;
@@ -276,7 +286,8 @@ void stage8s_kind_2b(unsigned slot)
 }
 
 /* @routine 0E0C:045 LoadThenSwingAndDrop: kind $27. Its record at Y $F0 with a step of its facing and a swing's X speed; it swings by
-   the cosine of its angle ($0C), and each turn starts again at Y $F0 moved along; after five it goes. */
+   the cosine of its angle ($0C), and each turn starts again at Y $F0 moved along; after five it goes.
+   @routine 0E0C:0BC StoreYHigh0E0C */
 void stage8s_kind_27(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -285,10 +296,10 @@ void stage8s_kind_27(unsigned slot)
 
     if (o->state == 0) {
         (void)object_load_record(slot);
-        object_set_y_low(o, 0xF0);
-        object_set_vx_high(o, stage8s_swing_step(o->facing_left));
+        object_set_px_y_in_screen(o, 0xF0);
+        o->vx = stage8s_swing_step(o->facing_left);     /* state 0 of an emptied slot: vx 0 before, and 0 again after this write's whole speed */
         object_apply_velocity_x(slot);
-        object_set_vx_high(o, stage8s_swing_vx_high(o->facing_left));
+        o->vx = stage8s_swing_vx(o->facing_left);
         f->a = 0x80;
         return;
     }
@@ -300,7 +311,7 @@ void stage8s_kind_27(unsigned slot)
         return;
     }
     f->a = 0x80;
-    object_set_y_low(o, 0xF0);
+    object_set_px_y_in_screen(o, 0xF0);
     object_apply_velocity_x(slot);
     if (++f->count >= 5) {
         object_clear(slot);
@@ -310,7 +321,8 @@ void stage8s_kind_27(unsigned slot)
 }
 
 /* @routine 0E0C:381 LoadRandomFall0E0C: kind $28. Its record above the screen with a random X speed, frame and size; it falls ($20 a
-   frame) to a floor, where it becomes kind $9B. */
+   frame) to a floor, where it becomes kind $9B.
+   @routine 0E0C:3E8 FallUntilFloor0E0C */
 void stage8s_kind_28(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -321,8 +333,8 @@ void stage8s_kind_28(unsigned slot)
         (void)object_load_record(slot);
         object_set_x_screen(o, 0);
         object_set_px_y(o, 0xFFF0);
-        o->vx = stage8s_rain_vx(next_random(g.random) & 0x0Fu);
-        pick = next_random(g.random) & 0x03u;
+        o->vx = stage8s_rain_vx(next_random(&g.random) & 0x0Fu);
+        pick = next_random(&g.random) & 0x03u;
         o->frame = stage8s_rain_frame(pick);
         o->hitbox_half_w = stage8s_rain_size(pick);
         o->hitbox_half_h = stage8s_rain_size(pick);
@@ -348,7 +360,10 @@ void stage8s_kind_29(unsigned slot)
 }
 
 /* @routine 0E0C:4A8 CheckedJump0E0C4A8: kind $2A. Counts its frames; its record and a rise; it falls back; it bursts (sound $25) into
-   seven bats (kind $26 in slots $18 to $1E, numbered by start argument) and dies. */
+   seven bats (kind $26 in slots $18 to $1E, numbered by start argument) and dies.
+   @routine 0E0C:4E0 ListMoveCount0E0C_4E0
+   @routine 0E0C:4C5 LoadAndPop0E0C
+   @routine 0E0C:4FA ListThenScatter0E0C */
 void stage8s_kind_2a(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -358,7 +373,7 @@ void stage8s_kind_2a(unsigned slot)
     switch (o->state) {
     case 0:
         (void)object_load_record(slot);
-        object_set_vy_high(o, 0xD8);
+        o->vy = (int16_t)0xD800;        /* state 0 of an emptied slot: vy 0 before */
         object_apply_velocity_y(slot);
         f->count = 0x28;
         o->vy = (int16_t)0xFA00;
@@ -392,7 +407,8 @@ void stage8s_kind_2a(unsigned slot)
 }
 
 /* @routine 0E0C:587 LoadHeadingByArg0E0C: kind $26. Its record and a speed of 3.5 along the angle its start argument names; then its
-   list and it moves. */
+   list and it moves.
+   @routine 0E0C:5A8 ListAndMove0E0C_5A8 */
 void stage8s_kind_26(unsigned slot)
 {
     Object *o = &g.objects[slot];

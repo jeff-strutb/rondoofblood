@@ -11,14 +11,14 @@
  *   kind 6  keeps the 512 colours; kind 7 puts them back.
  *
  * The colours are the palette's own copy (video/video.h), as nine-bit words: blue in bits 0 to 2, red in 3 to 5 and
- * green in 6 to 8. The lists are in the overlay (data/menu_tables.h).
+ * green in 6 to 8. The lists are typed (data/effect_lists.h), by the set of tables the caller chooses (menu/overlay_tables.h).
  */
 #include <stdint.h>
 
-#include "data/menu_tables.h"
 #include "menu/menu.h"
 #include "menu/menu_internal.h"
 #include "menu/overlay_tables.h"
+#include "system/dev_state.h"
 #include "system/state.h"
 #include "video/video.h"
 
@@ -28,7 +28,6 @@ enum {
     PAUSED_SLOT_A = 2,                  /* the slots a paused frame runs */
     PAUSED_SLOT_B = 11,
     FLASH_SLOT = 3,                     /* a flash in this slot runs alone */
-    LIST_END = 0xFF,
     FADE_ROUNDS = 8,
     SHADE_ROUNDS = 8,
     FLASH_ROUNDS = 16,
@@ -45,8 +44,11 @@ enum {
 #define ROUNDS(s) ((s)->field_24)
 
 static uint16_t saved_background[BACKGROUND_COLOURS];
+STATE_KEEP(saved_background);
 static uint16_t saved_sprites[SPRITE_COLOURS];
+STATE_KEEP(saved_sprites);
 static uint16_t saved_all[COLOURS];
+STATE_KEEP(saved_all);
 
 /* The 512 colours kind 6 keeps (and kind 7 puts back); the file menu's leave page fades them. */
 uint16_t *effect_saved_colours(void)
@@ -58,6 +60,9 @@ uint16_t *effect_saved_colours(void)
 /* The set of tables the effects being run read: the title's, or the overlay's whose effects they are. */
 static const OverlayTables *tables = &title_overlay_tables;
 
+/*
+ * @routine 00C5:40A ClearEffectSlot00C5
+ */
 static void clear_slot(ScriptSlot *s)
 {
     *s = (ScriptSlot){ 0 };
@@ -80,25 +85,17 @@ static unsigned down(unsigned component, unsigned amount)
 
 /*
  * @routine 00C5:580 LoadPackedPaletteB
- * WHAT IT DOES: Loads a packed palette from a list entry: the colour to start at (two bytes), and a pointer to the
- * blocks (two bytes): a count less one, then for each block a byte of ninth bits (top first) and eight colours' low
- * bytes, nine bytes a block. The colours go to the palette in order.
+ * WHAT IT DOES: Loads a packed palette from a list entry: the colour to start at, and the blocks of eight colours (the original's
+ * entry held a pointer to blocks of a ninth-bit byte, top first, and eight colours' low bytes; the tables hold the nine-bit words).
+ * The colours go to the palette in order.
  * WAITS: no.
  */
-static void load_packed_palette(const uint8_t *entry)
+static void load_packed_palette(const PackedPalette *p)
 {
-    unsigned first = (entry[0] | entry[1] << 8) & (COLOURS - 1);
-    const uint8_t *blocks = tables->effect_blocks(entry + 2);
-    unsigned count = blocks[0] + 1u, block, i;
+    unsigned first = p->first & (COLOURS - 1);
 
-    for (block = 0; block < count; block++) {
-        const uint8_t *at = blocks + 9 * block + 1;
-        uint16_t colours[8];
-
-        for (i = 0; i < 8; i++)
-            colours[i] = (uint16_t)(at[1 + i] | (((at[0] >> (7 - i)) & 1) << 8));
-        palette_write((first + 8 * block) & (COLOURS - 1), 8, colours);
-    }
+    for (unsigned block = 0; block < p->blocks; block++)
+        palette_write((first + 8 * block) & (COLOURS - 1), 8, p->colours + 8 * block);
 }
 
 /*
@@ -111,27 +108,27 @@ static void load_packed_palette(const uint8_t *entry)
 static void effect_list(ScriptSlot *s)
 {
     for (;;) {
-        const uint8_t *list;
+        const EffectPaletteList *list;
 
         if (s->timer != 0) {
             s->timer--;
             return;
         }
         list = tables->effect_list(s->script);
-        s->timer = list[0];
+        s->timer = list->hold;
         for (;;) {
-            uint8_t at = (uint8_t)((CURSOR(s) << 2) + 2);
-
-            if (list[at] != LIST_END) {
-                load_packed_palette(list + at);
+            /* the original took the entry at (cursor << 2) + 2 in a byte: its lists have at most 63 entries (tools/tablegen/
+               gen_menu.c stops on more), so the cursor is below the count, or at it, where the list's end mark was */
+            if (CURSOR(s) < list->count) {
+                load_packed_palette(&list->palettes[CURSOR(s)]);
                 CURSOR(s)++;
                 break;
             }
             ROUNDS(s)++;
             CURSOR(s) = 0;
-            if (list[1] & 0x80)
+            if (list->rounds & 0x80)
                 continue;
-            if ((list[1] & 0x7F) >= ROUNDS(s))
+            if ((list->rounds & 0x7F) >= ROUNDS(s))
                 continue;
             clear_slot(s);
             return;
@@ -148,7 +145,7 @@ static void effect_list(ScriptSlot *s)
  */
 static void effect_fade(ScriptSlot *s)
 {
-    const uint8_t *list;
+    const EffectFadeList *list;
     unsigned at, i;
 
     if (s->timer != 0) {
@@ -160,9 +157,9 @@ static void effect_fade(ScriptSlot *s)
         return;
     }
     list = tables->effect_fade_list(s->script);
-    s->timer = list[0];
-    for (at = 1; list[at] != LIST_END; at += 2) {
-        unsigned first = (list[at] | list[at + 1] << 8) & (COLOURS - 1);
+    s->timer = list->hold;
+    for (at = 0; at < list->count; at++) {
+        unsigned first = list->firsts[at] & (COLOURS - 1);
         uint16_t colours[PALETTE_SIZE];
 
         palette_read(first, PALETTE_SIZE, colours);
@@ -182,14 +179,14 @@ static void effect_fade(ScriptSlot *s)
  */
 static void effect_shade(ScriptSlot *s)
 {
+    const EffectShadeList *list;
+    unsigned at, step;
+
     if (tables->effect_shade_list == 0) {
         menu_unconverted("a shading palette effect of an overlay whose tables have none");
         clear_slot(s);
         return;
     }
-    const uint8_t *list;
-    unsigned at, step;
-
     if (s->timer != 0) {
         s->timer--;
         return;
@@ -200,18 +197,16 @@ static void effect_shade(ScriptSlot *s)
     }
     step = ROUNDS(s) ^ 7;
     list = tables->effect_shade_list(s->script);
-    s->timer = list[0];
-    for (at = 1; list[at] != LIST_END; at += 4) {
-        unsigned first = (list[at] | list[at + 1] << 8) & (COLOURS - 1);
-        const uint8_t *blocks = tables->effect_blocks(list + at + 2);
-        unsigned count = blocks[0] + 1u, block, i;
+    s->timer = list->hold;
+    for (at = 0; at < list->count; at++) {
+        const PackedPalette *p = &list->palettes[at];
+        unsigned first = p->first & (COLOURS - 1);
 
-        for (block = 0; block < count; block++) {
-            const uint8_t *data = blocks + 9 * block + 1;
+        for (unsigned block = 0; block < p->blocks; block++) {
             uint16_t colours[8];
 
-            for (i = 0; i < 8; i++) {
-                uint16_t colour = (uint16_t)(data[1 + i] | (((data[0] >> (7 - i)) & 1) << 8));
+            for (unsigned i = 0; i < 8; i++) {
+                uint16_t colour = p->colours[8 * block + i];
 
                 colours[i] = colour_of(down(blue(colour), step), down(red(colour), step), down(green(colour), step));
             }
@@ -228,15 +223,17 @@ static void effect_shade(ScriptSlot *s)
  */
 static void effect_colour(ScriptSlot *s)
 {
+    const EffectColour *entry;
+    uint16_t colour;
+
     if (tables->effect_colour == 0) {
         menu_unconverted("a colour palette effect of an overlay whose tables have none");
         clear_slot(s);
         return;
     }
-    const uint8_t *entry = tables->effect_colour(s->script);
-    uint16_t colour = (uint16_t)((entry[2] | entry[3] << 8) & 0x1FF);
-
-    palette_write((entry[0] | entry[1] << 8) & (COLOURS - 1), 1, &colour);
+    entry = tables->effect_colour(s->script);
+    colour = (uint16_t)(entry->colour & 0x1FF);
+    palette_write(entry->at & (COLOURS - 1), 1, &colour);
     clear_slot(s);
 }
 
@@ -251,15 +248,15 @@ static void effect_colour(ScriptSlot *s)
  */
 static void effect_flash(ScriptSlot *s)
 {
-    if (tables->flash_palettes == 0) {
+    unsigned round, at;
+    uint16_t fill[PALETTE_SIZE];
+    OverlayFlashPalettes palettes;
+
+    if (tables->flash_palettes == 0 || tables->flash_colour == 0) {
         menu_unconverted("a flashing palette effect of an overlay whose tables have none");
         clear_slot(s);
         return;
     }
-    unsigned round, at, i;
-    uint16_t fill[PALETTE_SIZE];
-    const uint8_t *palettes;
-
     g.fade_active = 1;
     if (ROUNDS(s) == 0) {
         palette_read(0, BACKGROUND_COLOURS, saved_background);
@@ -277,12 +274,12 @@ static void effect_flash(ScriptSlot *s)
         unsigned index = (uint8_t)((uint8_t)(s->script << 5) + 2 * round);
         uint16_t colour = tables->flash_colour(index);
 
-        for (i = 0; i < PALETTE_SIZE; i++)
+        for (unsigned i = 0; i < PALETTE_SIZE; i++)
             fill[i] = colour;
     }
     palettes = tables->flash_palettes();
-    for (at = 0; palettes[at] != LIST_END; at += 2)
-        palette_write((palettes[at] | palettes[at + 1] << 8) & (COLOURS - 1), PALETTE_SIZE, fill);
+    for (at = 0; at < palettes.count; at++)
+        palette_write(palettes.at[at] & (COLOURS - 1), PALETTE_SIZE, fill);
 }
 
 /*

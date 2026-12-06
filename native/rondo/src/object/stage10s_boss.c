@@ -67,19 +67,17 @@ static void restart_list(Object *o)
 
 static FrameStep step(unsigned slot, Stage10sBossList list)
 {
-    return object_step_frames(slot, stage10s_boss_list(list));
+    return object_play_list(slot, stage10s_boss_list(list));
 }
 
 static void set_y(Object *o, uint8_t screen, uint8_t low)
 {
-    o->y = (o->y & ~0xFF0000u) | (uint32_t)screen << 16;
-    object_set_y_low(o, low);
+    object_set_px_y(o, (uint16_t)((uint16_t)screen << 8 | low));      /* the whole pixel, the fraction kept */
 }
 
 static void set_x(Object *o, uint8_t screen, uint8_t low)
 {
-    object_set_x_screen(o, screen);
-    object_set_x_low(o, low);
+    object_set_px_x(o, (uint16_t)((uint16_t)screen << 8 | low));      /* the whole pixel, the fraction kept */
 }
 
 static uint8_t angle_to(unsigned slot, uint16_t x, uint16_t y)
@@ -118,7 +116,7 @@ static bool fall_or_land(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (object_y_screen(o) == 0 && object_y_low(o) >= 0x90)
+    if (object_y_screen(o) == 0 && object_px_y_in_screen(o) >= 0x90)
         return (object_stop_on_landing(slot, LAND_HEIGHT, true, false) & PROBE_FLOOR) != 0;
     object_apply_gravity(slot);
     object_apply_velocity(slot);
@@ -208,8 +206,8 @@ static void rise(unsigned slot)
         o->frame = 0x1D;
         set_x(o, 0, 0);
         set_y(o, 0xFF, 0xE0);
-        object_set_vy_high(o, 0x06);
-        object_set_vx_high(o, 0x04);
+        object_set_vy_whole(o, 0x06);
+        object_set_vx_whole(o, 0x04);
         o->substate++;
         break;
     case 5:                             /* @routine 10CB:45F: it arcs in ($30 a frame up); rising, its list; at its end the fight */
@@ -271,8 +269,8 @@ static void fly(unsigned slot)
     }
     send_bat(slot);
     if (b->retarget == 0) {
-        b->retarget = (uint8_t)((next_random(g.random) & 0x3Fu) + 0x30u);
-        b->target = (uint8_t)(next_random(g.random) & 0x07u);
+        b->retarget = (uint8_t)((next_random(&g.random) & 0x3Fu) + 0x30u);
+        b->target = (uint8_t)(next_random(&g.random) & 0x07u);
     }
     b->retarget--;
     object_set_velocity_from_angle(o, b->angle, b->speed);
@@ -478,7 +476,7 @@ static void find_zone(unsigned slot)
 {
     const Object *o = &g.objects[slot];
     Stage10sBoss *b = own(slot);
-    uint16_t x = (uint16_t)((object_x_screen(o) << 8 | object_x_low(o)) + (g.x_hi_screen[0] << 8 | scroll_low(g.scroll_x[0])));
+    uint16_t x = (uint16_t)(object_px_x(o) + scroll_level_x(0));
     uint8_t high = (uint8_t)(x >> 8), low = (uint8_t)x;
 
     if (high >= 5) {
@@ -520,6 +518,9 @@ static bool arm_struck(void)
     return hit == 6 || hit == 9;
 }
 
+/*
+ * @routine 10CC:10D CheckThenJump10CC10D
+ */
 static void ground(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -699,7 +700,7 @@ static void dead(unsigned slot)
         break;
     case 2:                             /* @routine 10CC:539: when the second half falls below it */
         if (object_y_screen(&g.objects[ARMED_ARM_SLOT]) != 0
-            || object_y_low(o) >= object_y_low(&g.objects[ARMED_ARM_SLOT]))
+            || object_px_y_in_screen(o) >= object_px_y_in_screen(&g.objects[ARMED_ARM_SLOT]))
             break;
         restart_list(o);
         o->substate++;

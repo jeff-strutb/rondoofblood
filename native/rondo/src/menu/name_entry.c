@@ -39,7 +39,6 @@
 #define MENU_PAD_UP 0x10
 #define TYPE_SOUND 0x3B
 #define ITEM_NEW_FILE_ONLY 5            /* the page row that does not mark the slot as begun */
-#define SLOT_FLAGS_AT 1
 #define CHEAT_FLAGS_SIZE 4
 #define HIDDEN_ATTRIBUTE_CLEAR 0
 
@@ -131,8 +130,9 @@ WaitRun name_entry_start(void)
     object_clear(NAME_OBJECT);
     for (unsigned object = NAME_OBJECT; object <= NAME_OBJECT + 1; object++) {
         g.objects[object].sprite_set = CURSOR_SPRITE_SET;
-        object_set_x_low(&g.objects[object], CURSOR_START_PLACE);     /* a cleared object: the screens are 0 */
-        object_set_y_low(&g.objects[object], CURSOR_START_PLACE);
+        /* object_clear emptied both slots just above: the screens and fractions are 0, so the whole position is the place */
+        g.objects[object].x = (uint32_t)CURSOR_START_PLACE << 8;
+        g.objects[object].y = (uint32_t)CURSOR_START_PLACE << 8;
     }
     name_cursor_target(NAME_OBJECT);
     menu_pad_repeat_reset();
@@ -171,23 +171,23 @@ static void name_leave(void)
  */
 static void name_accept(void)
 {
-    uint8_t *slot;
+    SaveSlot *slot;
     unsigned matches = 0;
 
     if (g.menu_name_length == 0)
         name_use_default();
-    slot = slot_bytes((unsigned)(g.menu_selected_slot - 1));
+    slot = slot_data((unsigned)(g.menu_selected_slot - 1));
     if (g.menu_chosen_item != ITEM_NEW_FILE_ONLY)
-        slot[SLOT_FLAGS_AT] = 1;
+        slot->reached[0] = 1;
     for (unsigned i = 0; i < NAME_LENGTH; i++) {
-        slot[SLOT_NAME_AT + i] = g.menu_name[i];
+        slot->name[i] = g.menu_name[i];
         if (g.menu_name[i] == file_menu_name_cheat(i))
             matches++;
     }
     if (matches == NAME_LENGTH) {
         for (unsigned i = 0; i < CHEAT_FLAGS_SIZE; i++)
-            slot[SLOT_FLAGS_AT + i] = cheat_fill[i];
-        slot[SLOT_FLAGS_AT + CHEAT_FLAGS_SIZE] = 1;
+            slot->reached[i] = cheat_fill[i];
+        slot->reached[CHEAT_FLAGS_SIZE] = 1;
     }
     menu_event_set(g.menu_selected_slot);
     menu_draw_used_slot_rows();

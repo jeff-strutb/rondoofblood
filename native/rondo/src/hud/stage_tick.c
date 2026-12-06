@@ -68,7 +68,11 @@ static bool health_bar_word(TileWord *at)
     return true;
 }
 
-/* The bar's cell for the health shown, its point lit or put out (AndVramData and OrVramData on that word). */
+/* The bar's cell for the health shown, its point lit or put out (AndVramData and OrVramData on that word).
+   @routine 024F:392 AndVramData
+   @routine 024F:3A1 OrVramData
+   @routine 05BF:6A4 AndVramDataLong
+   @routine 05BF:6B3 OrVramDataLong */
 static void health_bar_set(bool lit)
 {
     TileWord at;
@@ -111,12 +115,14 @@ static void frame_object_set(void)
 {
     uint8_t frame = hud_frame_for_state(g.item_in_hand);
 
-    object_set_y_low(&g.objects[FRAME_OBJECT], FRAME_Y_DEFAULT);
+    /* The frame object came from SpawnStageObject, which emptied its slot and wrote only the Y low byte: its Y screen byte and
+       fraction are 0, and nothing moves it, so its whole Y is the byte as the pixel. */
+    g.objects[FRAME_OBJECT].y = (uint32_t)FRAME_Y_DEFAULT << 8;
     if (g.character != 0) {
         if (frame == CHARACTER_STAGE_A) {
             frame = FRAME_FOR_A;
         } else if (frame == CHARACTER_STAGE_B) {
-            object_set_y_low(&g.objects[FRAME_OBJECT], FRAME_Y_FOR_B);
+            g.objects[FRAME_OBJECT].y = (uint32_t)FRAME_Y_FOR_B << 8;
             frame = FRAME_FOR_B;
         }
     }
@@ -152,8 +158,8 @@ WaitRun stage_tick(void)
     BLEND_RUNNING = 0;
     if (g.hearts != g.hearts_shown) {
         g.hearts_shown = g.hearts;
-        tile_rows_blend(HEARTS_LOW_STEP, g.hearts & 0x0F, OTHER_ROW);
-        tile_rows_blend(HEARTS_HIGH_STEP, g.hearts >> 4, OTHER_ROW);
+        tile_rows_blend(HEARTS_LOW_STEP, g.hearts % 10u, OTHER_ROW);          /* the digits, made where they are shown */
+        tile_rows_blend(HEARTS_HIGH_STEP, g.hearts / 10u, OTHER_ROW);
     }
     if (g.stage_flags & FLAG_GAUGE)
         return stage_gauge_frame();

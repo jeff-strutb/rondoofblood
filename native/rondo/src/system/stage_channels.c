@@ -1,25 +1,24 @@
 /*
  * stage_channels.c: the stage's list channels (src/rondo/system/list_channels_stages.c RunListChannel0251, sector 0251's code in bank 4):
  * the stage overlay's per-frame list channel runner. As the front end's (menu/list_channels.c) but for the tables of the stage's own copy
- * of the code (data/system_tables.h). There are eight channels; each holds a kind and runs once a frame, from the last down:
+ * of the code (data/system_lists_tables.h). There are eight channels; each holds a kind and runs once a frame, from the last down:
  *
- *   kind 1  plays a list of video-memory lists with a hold between them (the channel's place counts along it);
- *   kind 3  steps a list of video-memory copies (the channel's word is its place in the list);
+ *   kind 3  steps a list of video-memory copies (the channel's word is its place in the list: the step's number);
  *   any other kind runs one video-memory list and frees the channel.
+ *
+ * The original's kind 1 (a list of video-memory lists with a hold between them) is started by no code of the stage (every
+ * list_channel_start gives kind 2 or 3: tools/tablegen/gen_system_lists.c), so it is not here.
  */
 #include <stdint.h>
 
-#include "data/system_tables.h"
+#include "data/system_lists_tables.h"
 #include "data/video_tables.h"
 #include "system/stage.h"
 #include "system/state.h"
 #include "video/video.h"
 
 #define CHANNELS 8
-#define KIND_LISTS 1
 #define KIND_COPIES 3
-#define LIST_END 0xFF
-#define LIST_RESTART 0xFE
 
 static void free_channel(ListChannel *c)
 {
@@ -29,7 +28,7 @@ static void free_channel(ListChannel *c)
     c->place = 0;
 }
 
-/* The channel's word (its place in the list of copies). */
+/* The channel's word (its place in the list of copies: the number of the step). */
 static uint16_t place_of(const ListChannel *c)
 {
     return c->word;
@@ -47,7 +46,7 @@ static void place_set(ListChannel *c, uint16_t place)
 
 static void load_copy_list(ListChannel *c)
 {
-    place_set(c, stage_copy_list_start(c->list));
+    place_set(c, 0);
 }
 
 /* `count` words (0 is 256) of a step copied, in order, from its source to its destination: each side tile words or map entries by its own address. */
@@ -73,7 +72,7 @@ static void run_copies(ListChannel *c)
         return;
     }
     for (;;) {
-        CopyStep step = stage_copy_step(place_of(c), map_columns());
+        CopyStep step = system_copy_step(c->list, place_of(c), map_columns());
 
         if (step.kind == COPY_STEP_END) {
             free_channel(c);
@@ -94,49 +93,58 @@ static void run_copies(ListChannel *c)
 }
 
 /*
- * Kind 1: while the hold lasts it counts down; else it takes the next entry of the channel's list: a hold and a video-memory list to
- * run. $FF ends the list and frees the channel; $FE runs the channel's own list number as one video-memory list and frees the channel.
- */
-static void run_lists(ListChannel *c)
-{
-    const uint8_t *list;
-    uint8_t hold;
-
-    if (c->hold != 0) {
-        c->hold--;
-        return;
-    }
-    list = stage_channel_list(c->list);
-    hold = list[2u * c->place];
-    if (hold == LIST_END) {
-        free_channel(c);
-        return;
-    }
-    if (hold == LIST_RESTART) {
-        c->hold = 0;
-        c->place = 0;
-        vram_list_run(stage_vram_list(c->list));
-        free_channel(c);
-        return;
-    }
-    c->hold = hold;
-    c->place++;
-    vram_list_run(stage_vram_list(list[2u * (c->place - 1u) + 1]));
-}
-
-/*
  * @routine 0251:018 RunListChannel0251
- * WHAT IT DOES: Runs one list channel by its kind: 1 plays a list of video-memory lists with a hold between them, 3 steps a list of
- * copies, any other runs one video-memory list and frees the channel.
+ * @routine 05C1:018 RunListChannel05C1
+ * @routine 0721:018 RunListChannel0721
+ * @routine 0881:018 RunListChannel0881
+ * @routine 0E01:018 RunListChannel0E01
+ * @routine 0EB1:018 RunListChannel0EB1
+ * @routine 0F61:018 RunListChannel0F61
+ * @routine 1011:018 RunListChannel1011
+ * @routine 10C1:018 RunListChannel10C1
+ * @routine 1171:018 RunListChannel1171
+ * @routine 16C1:018 RunListChannel16C1
+ * @routine 18D1:018 RunListChannel18D1
+ * @routine 07D1:018 RunListChannel07D1
+ * @routine 0931:018 RunListChannel0931
+ * @routine 09E1:018 RunListChannel09E1
+ * @routine 0B41:018 RunListChannel0B41
+ * @routine 12D1:018 RunListChannel12D1
+ * @routine 1611:018 RunListChannel1611
+ * @routine 0511:018 RunListChannel0511
+ * @routine 0A91:018 RunListChannel0A91
+ * @routine 0BF1:018 RunListChannel0BF1
+ * @routine 0D51:018 RunListChannel0D51
+ * @routine 0251:142 VramListFromTableC
+ * @routine 0511:142 VramListFromTableD
+ * @routine 05C1:142 VramListFromTableE
+ * @routine 0721:142 VramListFromTableF
+ * @routine 07D1:142 VramListFromTableG
+ * @routine 0881:142 VramListFromTableH
+ * @routine 0931:142 VramListFromTableI
+ * @routine 09E1:142 VramListFromTableJ
+ * @routine 0A91:142 VramListFromTableK
+ * @routine 0B41:142 VramListFromTableL
+ * @routine 0BF1:142 VramListFromTableM
+ * @routine 0D51:142 VramListFromTableN
+ * @routine 0E01:142 VramListFromTableO
+ * @routine 0EB1:142 VramListFromTableP
+ * @routine 0F61:142 VramListFromTableQ
+ * @routine 1011:142 VramListFromTableR
+ * @routine 10C1:142 VramListFromTableS
+ * @routine 1171:142 VramListFromTableT
+ * @routine 1611:142 VramListFromTableU
+ * @routine 16C1:142 VramListFromTableV
+ * @routine 18D1:142 VramListFromTableW
+ * WHAT IT DOES: Runs one list channel by its kind: 3 steps a list of copies, any other runs one video-memory list (the original's
+ * VramListFromTable) and frees the channel.
  */
 static void run_channel(ListChannel *c)
 {
-    if (c->kind == KIND_LISTS) {
-        run_lists(c);
-    } else if (c->kind == KIND_COPIES) {
+    if (c->kind == KIND_COPIES) {
         run_copies(c);
     } else {
-        vram_list_run(stage_vram_list(c->list));
+        vram_pieces_run(system_vram_list(c->list));
         free_channel(c);
     }
 }

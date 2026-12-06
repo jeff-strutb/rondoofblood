@@ -57,19 +57,18 @@ static void restart_list(Object *o)
     o->anim_timer = 0;
 }
 
+/*
+ * @routine 088A:765 StepListByIndex088A
+ * WHAT IT DOES: Steps the boss's frame list by its index.
+ */
 static FrameStep step_list(unsigned slot, unsigned index)
 {
-    return object_step_frames(slot, stage4s_boss_list(index));
+    return object_play_list(slot, stage4s_boss_list(index));
 }
 
 static bool landed(unsigned slot)
 {
     return (object_stop_on_landing(slot, LAND_HEIGHT, true, false) & PROBE_FLOOR) != 0;
-}
-
-static uint16_t speed_word(uint8_t high, uint8_t low)
-{
-    return (uint16_t)(high << 8 | low);
 }
 
 /* ---- its echoes ---- */
@@ -105,19 +104,20 @@ static void walk(unsigned slot)
 
     if (step_list(slot, 0) != FRAME_CHANGED)
         return;
-    object_set_vx_high(o, stage4s_boss_walk_vx_high(own(slot)->direction));
+    o->vx = (int16_t)((o->vx & 0x00FF) | (uint16_t)stage4s_boss_walk_vx(own(slot)->direction));   /* the fraction stays: live (dashes, flights and bounces left theirs) */
     object_apply_velocity_x(slot);
 }
 
 /* @routine 088A:788 (AF88): near the screen's sides it bounces (state 9); else after its wait the next move, picked by its health and
-   a random number. */
+   a random number.
+   @routine 088B:22D State9AndTurnBack088B */
 static void next_move(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Stage4sBoss *b = own(slot);
     uint8_t row;
 
-    if (object_x_screen(o) != 0 || object_x_low(o) < 0x0E || object_x_low(o) >= 0xF2) {
+    if (object_x_screen(o) != 0 || object_px_x_in_screen(o) < 0x0E || object_px_x_in_screen(o) >= 0xF2) {
         o->state = 9;
         o->substate = 0;
         return;
@@ -129,26 +129,28 @@ static void next_move(unsigned slot)
     b->moves++;
     b->wait = stage4s_boss_move_wait(b->moves);
     row = (uint8_t)((o->health >> 1) & 0xF0u);
-    o->state = stage4s_boss_move_state(stage4s_boss_move_pick((uint8_t)(row + (next_random(g.random) & 0x0Fu))));
+    o->state = stage4s_boss_move_state(stage4s_boss_move_pick((uint8_t)(row + (next_random(&g.random) & 0x0Fu))));
 }
 
-/* @routine 088A:8E8 (B0E8): a random flight. */
+/* @routine 088A:8E8 (B0E8): a random flight.
+   @routine 088B:0E8 SpeedFromRandomRow */
 static void random_flight(Object *o)
 {
-    Stage4sSpeed s = stage4s_boss_flight(next_random(g.random) & 0x07u);
+    Stage4sSpeed s = stage4s_boss_flight(next_random(&g.random) & 0x07u);
 
     o->vx = s.vx;
     o->vy = s.vy;
 }
 
 /* @routine 088A:941 (B141): off the first screen, or within 16 pixels of its top or its sides, it is stunned (sounds $54 and 2) and
-   bounces (state $0A). */
+   bounces (state $0A).
+   @routine 088B:141 LeaveWhenOff088B */
 static void bounds_check(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if ((object_x_screen(o) | object_y_screen(o)) == 0 && object_y_low(o) >= 0x10 && object_x_low(o) >= 0x10
-        && object_x_low(o) < 0xF0)
+    if ((object_x_screen(o) | object_y_screen(o)) == 0 && object_px_y_in_screen(o) >= 0x10 && object_px_x_in_screen(o) >= 0x10
+        && object_px_x_in_screen(o) < 0xF0)
         return;
     sound_play(STRUCK_SOUND);
     sound_play(LAND_SOUND);
@@ -173,7 +175,8 @@ static void land_or_check(unsigned slot)
 }
 
 /* @routine 088A:A38 (B238) and 088A:A40 (B240): back in from an edge: (from the bottom also a Y speed of -8) a count of 2 and an X
-   speed towards the middle, moved once. */
+   speed towards the middle, moved once.
+   @routine 088B:238 RiseAcross088B */
 static void back_in(unsigned slot, bool from_bottom)
 {
     Object *o = &g.objects[slot];
@@ -181,35 +184,37 @@ static void back_in(unsigned slot, bool from_bottom)
     if (from_bottom)
         o->vy = (int16_t)0xF800;
     own(slot)->count = 2;
-    o->vx = (int16_t)speed_word(stage4s_boss_return_vx_high(object_x_low(o) >> 7), 0);
+    o->vx = stage4s_boss_return_vx(object_px_x_in_screen(o) >> 7);
     object_apply_velocity(slot);
 }
 
 /* State $0A, @routine 088A:979 (B179): kept inside the edges (frame $20 at the top, $1F at a side, facing in); after its count it
-   turns back in, by a random pick or towards the middle. */
+   turns back in, by a random pick or towards the middle.
+   @routine 088B:21D TurnAroundInState9
+   @routine 088B:225 FallBackInState9
+   @routine 088B:240 SpeedBySideOfScreen
+   @routine 088B:25B NearPlayerThenPlaceOrState11
+   @routine 088B:179 CircleOrChoose088B */
 static void bounce(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Stage4sBoss *b = own(slot);
 
-    if (object_y_screen(o) != 0 || object_y_low(o) < 0x10) {
-        o->y &= ~0xFF0000u;
-        object_set_y_low(o, 0x10);
+    if (object_y_screen(o) != 0 || object_px_y_in_screen(o) < 0x10) {
+        object_set_px_y(o, 0x0010);     /* the whole pixel: screen 0, low byte $10; the fraction stays */
         o->frame = 0x20;
         return;
     }
-    if (object_x_screen(o) == 0xFF || (object_x_screen(o) != 1 && object_x_low(o) < 0x10)) {
+    if (object_x_screen(o) == 0xFF || (object_x_screen(o) != 1 && object_px_x_in_screen(o) < 0x10)) {
         o->frame = 0x1F;
         o->facing_left = 1;
-        object_set_x_screen(o, 0);
-        object_set_x_low(o, 0x10);
+        object_set_px_x(o, 0x0010);     /* the whole pixel: screen 0, low byte $10 */
         return;
     }
-    if (object_x_screen(o) == 1 || object_x_low(o) >= 0xF0) {
+    if (object_x_screen(o) == 1 || object_px_x_in_screen(o) >= 0xF0) {
         o->frame = 0x1F;
         o->facing_left = 0;
-        object_set_x_screen(o, 0);
-        object_set_x_low(o, 0xEE);
+        object_set_px_x(o, 0x00EE);     /* the whole pixel: screen 0, low byte $EE */
         return;
     }
     if (--b->count != 0)
@@ -217,11 +222,11 @@ static void bounce(unsigned slot)
     b->count = 0x10;
     restart_list(o);
     o->substate = 0;
-    if (object_y_low(o) >= 0x88) {
+    if (object_px_y_in_screen(o) >= 0x88) {
         back_in(slot, true);
         return;
     }
-    switch (stage4s_boss_bounce_pick(next_random(g.random) & 0x0Fu)) {
+    switch (stage4s_boss_bounce_pick(next_random(&g.random) & 0x0Fu)) {
     case 0:
         o->state = 9;
         object_negate_velocity_x(slot);
@@ -255,17 +260,17 @@ static void fly_in_box(unsigned slot)
     Object *o = &g.objects[slot];
 
     object_apply_velocity(slot);
-    if (object_x_low(o) < 0x10) {
-        object_set_x_low(o, 0x10);
+    if (object_px_x_in_screen(o) < 0x10) {
+        object_set_px_x_in_screen(o, 0x10);
         object_negate_velocity_x(slot);
-    } else if (object_x_low(o) >= 0xF0) {
-        object_set_x_low(o, 0xEF);
+    } else if (object_px_x_in_screen(o) >= 0xF0) {
+        object_set_px_x_in_screen(o, 0xEF);
         object_negate_velocity_x(slot);
-    } else if (object_y_low(o) < 0x10) {
-        object_set_y_low(o, 0x10);
+    } else if (object_px_y_in_screen(o) < 0x10) {
+        object_set_px_y_in_screen(o, 0x10);
         object_negate_velocity_y(slot);
-    } else if (object_y_low(o) >= 0xC0) {
-        object_set_y_low(o, 0xBE);
+    } else if (object_px_y_in_screen(o) >= 0xC0) {
+        object_set_px_y_in_screen(o, 0xBE);
         object_negate_velocity_y(slot);
     }
 }
@@ -299,7 +304,10 @@ static uint8_t angle_to_player(unsigned slot)
 }
 
 /* @routine 088B:543, 088B:55B: three bobbers (from slot $30) and sixteen thrown pieces (from slot $20), numbered, at its place. The
-   original did not test the finder's answer: with none free it started them in slot $40. */
+   original did not test the finder's answer: with none free it started them in slot $40.
+   @routine 088B:084 StartFallWithFrame21
+   @routine 088B:098 FallThenSoundAtPeak
+   @routine 088B:0AC StepListIndex0AThenSpawn */
 static void send_numbered(unsigned slot, uint8_t kind, unsigned first, unsigned count)
 {
     for (unsigned n = 0; n < count; n++) {
@@ -312,7 +320,8 @@ static void send_numbered(unsigned slot, uint8_t kind, unsigned first, unsigned 
 }
 
 /* @routine 088C:472 (BC72): a step of eating its graphics away: random masks (0 for the last row), and for each of eight rows two
-   entries of the table the step picks, four words each sixteen apart, ANDed with the row's mask. */
+   entries of the table the step picks, four words each sixteen apart, ANDed with the row's mask.
+   @routine 088C:4DB AndVramWithMask088C */
 static void erase(uint8_t step)
 {
     uint8_t *mask = g.stage_mask_buffer;  /* the original kept the eight masks at $3B40 */
@@ -320,7 +329,11 @@ static void erase(uint8_t step)
     unsigned table = (base >> 7) & 1u;
 
     for (unsigned x = 7; x >= 1; x--)
-        mask[x] = (uint8_t)(next_random(g.random) | g.random[2]);
+    {
+        uint8_t stepped = next_random(&g.random);      /* the step first, then the state's third byte as it is after it */
+
+        mask[x] = (uint8_t)(stepped | (uint8_t)(g.random >> 16));
+    }
     mask[0] = 0;
     for (int x = 7; x >= 0; x--) {
         uint8_t place = (uint8_t)(base + (unsigned)x);
@@ -343,6 +356,24 @@ static void erase(uint8_t step)
 
 /* ---- its states ---- */
 
+/*
+ * @routine 088A:71E PlaySoundTwo
+ * @routine 088B:285 SoundThenAimRandomLength
+ * @routine 088B:573 CountDown088B_573
+ * @routine 088B:4F6 AimAtPlayer088B
+ * @routine 088B:4DD FallThenLandCall088B
+ * @routine 088B:2AF FallWithRow6_088B
+ * @routine 088B:477 FlyRow16_088B
+ * @routine 088B:50F LandWithBurst088B
+ * @routine 088B:60F DotsUntil37_088B
+ * @routine 088B:640 DotsUntilB7ThenHand088B
+ * @routine 088B:129 LandWithRow4_088B
+ * @routine 088B:5D5 LandAtB5_088B
+ * @routine 088B:5FC StartWhenSlot18Ready088B
+ * @routine 088B:630 WhenSlot20Ready088B
+ * @routine 088B:3B9 AccelUntilStill088B
+ * @routine 088B:4A3 AimAtPoint088B
+ */
 static void run_state(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -358,8 +389,8 @@ static void run_state(unsigned slot)
         o->vy = 0;
         b->wait = 0x30;
         g.stage_flags |= 0x04u;
-        memset(g.trail_x_history, object_x_low(o), sizeof g.trail_x_history);
-        memset(g.trail_y_history, object_y_low(o), sizeof g.trail_y_history);
+        memset(g.trail_x_history, object_px_x_in_screen(o), sizeof g.trail_x_history);
+        memset(g.trail_y_history, object_px_y_in_screen(o), sizeof g.trail_y_history);
         for (unsigned t = HELPER_FIRST; t < HELPER_END; t++) {
             object_clear(t);
             object_start_at_place(stage4s_boss_helper_kind(t - HELPER_FIRST), slot, t);
@@ -429,7 +460,7 @@ static void run_state(unsigned slot)
         switch (o->substate) {
         case 0:
             o->vx = 0;
-            object_set_vy_high(o, 0xFD);
+            o->vy = (int16_t)((o->vy & 0x00FF) | 0xFD00);   /* the fraction stays: live (the boss's Y speed before the hop is not known to be whole) */
             o->frame = 0x21;
             o->substate++;
             break;
@@ -479,7 +510,7 @@ static void run_state(unsigned slot)
 
             sound_play(0x2B);
             angle = angle_to_player(slot);
-            object_set_velocity_from_angle(o, angle, stage4s_boss_swoop_speed(next_random(g.random) & 0x03u));
+            object_set_velocity_from_angle(o, angle, stage4s_boss_swoop_speed(next_random(&g.random) & 0x03u));
             o->substate++;
             break;
         }
@@ -500,13 +531,13 @@ static void run_state(unsigned slot)
             sound_play(0x2B);
             echoes_mode(STAGE4S_ECHO_SHADOW);
             random_flight(o);
-            b->dash_frames = (uint8_t)((next_random(g.random) & 0x7Fu) + 0x40u);
+            b->dash_frames = (uint8_t)((next_random(&g.random) & 0x7Fu) + 0x40u);
             restart_list(o);
             o->substate++;
             break;
         }
         (void)step_list(slot, 3);
-        if ((b->frames & 0x01u) == 0 && object_y_screen(o) == 0 && object_y_low(o) < 0x90) {
+        if ((b->frames & 0x01u) == 0 && object_y_screen(o) == 0 && object_px_y_in_screen(o) < 0x90) {
             if (b->dash_frames == 0) {
                 echoes_mode(STAGE4S_ECHO_COPY);
                 sound_play(STRUCK_SOUND);
@@ -526,7 +557,7 @@ static void run_state(unsigned slot)
         }
         echoes_mode(STAGE4S_ECHO_COPY);
         random_flight(o);
-        object_set_vy_high(o, 0xF6);
+        o->vy = (int16_t)((o->vy & 0x00FF) | 0xF600);   /* the fraction stays: random_flight just set the Y speed with the table's fraction */
         o->frame = 8;
         o->substate++;
         break;
@@ -578,7 +609,7 @@ static void run_state(unsigned slot)
         case 1:
             object_apply_velocity(slot);
             object_apply_gravity(slot);
-            if (object_y_low(o) < 0x18 || o->vy >= 0) {
+            if (object_px_y_in_screen(o) < 0x18 || o->vy >= 0) {
                 echoes_mode(STAGE4S_ECHO_HIDDEN);
                 o->substate++;
             }
@@ -628,14 +659,14 @@ static void run_state(unsigned slot)
     case STATE_FALLEN:                  /* @routine 088B:5B9: down at Y $B5, eaten away, then the pickup */
         switch (o->substate) {
         case 0:
-            if (object_y_low(o) < 0xB5) {
+            if (object_px_y_in_screen(o) < 0xB5) {
                 o->frame = 0x0A;
                 if (!landed(slot))
                     break;
             }
             sound_play(0x9C);
             restart_list(o);
-            object_set_y_low(o, 0xB5);
+            object_set_px_y_in_screen(o, 0xB5);
             o->substate++;
             break;
         case 1:
@@ -717,8 +748,8 @@ void stage4s_kind_20(unsigned slot)
     run_state(slot);
     memmove(&g.trail_x_history[1], &g.trail_x_history[0], TRAIL - 1u);
     memmove(&g.trail_y_history[1], &g.trail_y_history[0], TRAIL - 1u);
-    g.trail_x_history[0] = object_x_low(o);
-    g.trail_y_history[0] = object_y_low(o);
+    g.trail_x_history[0] = object_px_x_in_screen(o);
+    g.trail_y_history[0] = object_px_y_in_screen(o);
     if (b->quiet == 0)
         list_channel_start(5, 2, (uint8_t)(o->frame - 1u + 0x85u));
 }

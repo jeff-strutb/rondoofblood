@@ -3,8 +3,8 @@
  * which way he faces, and stepping through an animation's frames. The item routines (what the item button does) are in
  * player_items.c.
  *
- * An animation is a list of pairs (frames to show, frame); the list's first byte of a pair is $FF to stop and $FE to start
- * over. The object keeps the animation in play, its step, and the frames left on the step (player_internal.h).
+ * An animation is a list of steps (frames to show, frame); a step of $FF stops it and one of $FE starts it over. The object
+ * keeps the animation in play, its step, and the frames left on the step (player_internal.h).
  */
 #include <stdint.h>
 
@@ -56,8 +56,9 @@ void player_clear_pad_overrides(void)
         g.pad_overrides[i] = 0;
 }
 
-/* The pairs of the list of the animation in play. */
-static const uint8_t *animation_list(const Object *o)
+/* The steps of the list of the animation in play.
+   @routine 01BB:69C RichterAnimationPoint */
+static PlayerAnimList animation_list(const Object *o)
 {
     return player_animation_list(ANIMATION(o));
 }
@@ -66,15 +67,13 @@ static const uint8_t *animation_list(const Object *o)
 static bool read_entry(Object *o)
 {
     for (;;) {
-        const uint8_t *list = animation_list(o);
-        unsigned at = 2u * ANIMATION_AT(o);
-        uint8_t time = list[at];
+        PlayerAnimStep step = player_animation_step(animation_list(o), ANIMATION_AT(o));
 
-        ANIMATION_TIMER(o) = time;
-        if (time == ANIMATION_STOPPED)
+        ANIMATION_TIMER(o) = step.hold;
+        if (step.hold == ANIMATION_STOPPED)
             return false;
-        if (time != ANIMATION_LOOPS) {
-            o->frame = list[at + 1];
+        if (step.hold != ANIMATION_LOOPS) {
+            o->frame = step.frame;
             return true;
         }
         ANIMATION_AT(o) = 0;
@@ -97,7 +96,7 @@ bool player_animation_tick(void)
         ANIMATION_AT(o)++;
         read_entry(o);
     } else {
-        o->frame = animation_list(o)[2u * ANIMATION_AT(o) + 1];
+        o->frame = player_animation_step(animation_list(o), ANIMATION_AT(o)).frame;
     }
     return true;
 }
@@ -161,7 +160,7 @@ void player_face_by_pad(void)
 void player_check_turn_window(void)
 {
     Object *o = richter();
-    bool right_half = (object_x_low(o) & 0x80) != 0;
+    bool right_half = (object_px_x_in_screen(o) & 0x80) != 0;
 
     g.door_ready = 0;
     if (SUBSTATE(o) != 0)
@@ -194,16 +193,8 @@ void player_check_item_hearts(void)
         g.item_ready = ITEM_READY_VALUE;
 }
 
-/* Hearts less a cost, in BCD, as the processor's decimal subtract with no borrow in gives it. */
-uint8_t player_bcd_subtract(uint8_t hearts, uint8_t cost)
+/* Hearts less a cost: the original's decimal subtract with no borrow in, which comes round past 0 to 99 (hearts and cost are numbers 0 to 99). */
+uint8_t player_hearts_subtract(uint8_t hearts, uint8_t cost)
 {
-    uint8_t low = (uint8_t)((hearts & 0x0F) - (cost & 0x0F));
-    uint8_t high = (uint8_t)((hearts >> 4) - (cost >> 4) - ((low >> 4) & 1));
-    uint8_t left = (uint8_t)((high << 4) | (low & 0x0F));
-
-    if (low & 0x10)
-        left = (uint8_t)(left - 0x06);
-    if (high & 0x10)
-        left = (uint8_t)(left - 0x60);
-    return left;
+    return (uint8_t)((hearts + 100u - cost) % 100u);
 }

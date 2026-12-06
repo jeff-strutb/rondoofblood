@@ -14,6 +14,7 @@
 #include "object/object.h"
 #include "player/player_internal.h"
 #include "system/channels.h"
+#include "system/dev_state.h"
 #include "system/stage.h"
 #include "system/state.h"
 
@@ -143,16 +144,16 @@ static WaitRun walk_out_scroll(uint8_t *at_step)
     if (at <= 2) {
         g.step_x[0] = (int16_t)(hud_walk_scroll_step(r) << 8);
         g.scroll_x[0] = scroll_with_fraction(g.scroll_x[0], 0);
-        object_set_x_low(&g.objects[0], (uint8_t)(object_x_low(&g.objects[0]) + hud_walk_player_step(r)));
+        object_set_px_x_in_screen(&g.objects[0], (uint8_t)(object_px_x_in_screen(&g.objects[0]) + hud_walk_player_step(r)));
     }
     PIECE(3, stage_camera_step());
     *at_step = at;
     if (scroll_and_objects(at_step, 4) == WAIT_ON)
         return WAIT_ON;
-    if (object_x_low(&g.objects[0]) != hud_walk_stop_x(route()))
+    if (object_px_x_in_screen(&g.objects[0]) != hud_walk_stop_x(route()))
         return WAIT_DONE;
     stage_scroll_speeds_off();
-    g.step_x[0] = step_with_high(g.step_x[0], 0);
+    g.step_x[0] = step_with_whole(g.step_x[0], 0);
     g.exit_step++;
     return WAIT_DONE;
 }
@@ -177,8 +178,8 @@ static WaitRun walk_to_stop(uint8_t *at_step)
     PIECE(5, stage_player_frame());
     *at_step = at;
     r = route();
-    object_set_x_low(&g.objects[0], (uint8_t)(object_x_low(&g.objects[0]) - hud_walk_player_step(r)));
-    if (object_x_low(&g.objects[0]) != hud_walk_stop_x(2 + r))
+    object_set_px_x_in_screen(&g.objects[0], (uint8_t)(object_px_x_in_screen(&g.objects[0]) - hud_walk_player_step(r)));
+    if (object_px_x_in_screen(&g.objects[0]) != hud_walk_stop_x(2 + r))
         return WAIT_DONE;
     g.exit_route &= (uint8_t)~SHOW_BIT;
     PAD_FORCE_FRAMES(&g.objects[0]) = 0;
@@ -192,6 +193,8 @@ static WaitRun walk_to_stop(uint8_t *at_step)
 
 /*
  * @routine 024D:513 StageClearedNextRoom
+ * @routine 12CD:513 StageSectionHandover12CD
+ * @routine 10BD:513 NextSectionByRoute10BD (its copy: only the scroll set-up's address differs)
  * WHAT IT DOES: Scrolls the next room in with the player carried along; at the screen's edge changes section and music, loads
  * the section's lists, runs and entry, sets up the scroll again where the section needs it, and returns to play.
  */
@@ -236,13 +239,13 @@ static WaitRun next_room(uint8_t *at_step)
 
     if (at <= 2) {
         g.step_x[0] = (int16_t)(hud_walk_scroll_step(r) << 8);
-        object_set_x_low(&g.objects[0], (uint8_t)(object_x_low(&g.objects[0]) + hud_walk_player_step(r)));
+        object_set_px_x_in_screen(&g.objects[0], (uint8_t)(object_px_x_in_screen(&g.objects[0]) + hud_walk_player_step(r)));
     }
     PIECE(3, stage_camera_step());
     *at_step = at;
     if (scroll_and_objects(at_step, 4) == WAIT_ON)
         return WAIT_ON;
-    if (scroll_low(g.scroll_x[0]) != 0)
+    if (scroll_px_in_screen(g.scroll_x[0]) != 0)
         return WAIT_DONE;
     next_room_change();
     g.stage_flags |= FLAG_ROOM_CHANGE;
@@ -308,10 +311,10 @@ static WaitRun door_walk_out(uint8_t *at_step)
     PIECE(5, stage_player_frame());
     *at_step = at;
     r = route();
-    object_set_x_low(&g.objects[0], (uint8_t)(object_x_low(&g.objects[0]) + hud_walk_scroll_step(r)));
-    if (object_x_low(&g.objects[0]) == 0)           /* the screen byte steps by the same only when the low byte came round to 0 */
+    object_set_px_x_in_screen(&g.objects[0], (uint8_t)(object_px_x_in_screen(&g.objects[0]) + hud_walk_scroll_step(r)));
+    if (object_px_x_in_screen(&g.objects[0]) == 0)           /* the screen byte steps by the same only when the low byte came round to 0 */
         g.objects[0].x = (g.objects[0].x + ((uint32_t)(uint8_t)hud_walk_scroll_step(r) << 16)) & OBJ_POS_MASK;
-    if (object_x_low(&g.objects[0]) != hud_walk_stop_x(6 + route()))
+    if (object_px_x_in_screen(&g.objects[0]) != hud_walk_stop_x(6 + route()))
         return WAIT_DONE;
     if (g.exit_route < WALK_OUT_SECTION_FROM) {
         if (g.exit_route != DOOR_LIST_A && g.exit_route != DOOR_LIST_B) {
@@ -368,6 +371,7 @@ WaitRun stage_cleared_walk(void)
 {
     static const Step steps[] = { wait_empty, walk_out_scroll, wait_scroll, walk_to_stop, next_room };
     static uint8_t at;
+    STATE_KEEP_LOCAL(at);
 
     return cleared_way(steps, &at);
 }
@@ -376,6 +380,7 @@ WaitRun stage_cleared_door(void)
 {
     static const Step steps[] = { wait_empty, stop_and_step, wait_scroll, scroll_on, door_walk_out };
     static uint8_t at;
+    STATE_KEEP_LOCAL(at);
 
     return cleared_way(steps, &at);
 }

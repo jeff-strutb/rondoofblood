@@ -61,14 +61,14 @@ static void knocked_up_when_hit(Object *o)
  */
 static void start_at_random_speed_and_height(unsigned slot, Object *o)
 {
-    const uint8_t *row;
+    Stage11LeaperStart start;
 
     (void)object_load_record(slot);
-    OBJECT_OWN(Stage11Leaper, o)->angle = next_random(g.random);
-    row = stage11_more_bytes(S11M_LEAPER_STARTS) + ((OBJECT_OWN(Stage11Leaper, o)->angle & 0x01u) << 2);
-    o->vx = (int16_t)object_table_word(row);
-    object_set_px_x(o, object_table_word(row + 2));
-    object_set_y_low(o, stage11_more_bytes(S11M_LEAPER_Y)[next_random(g.random) & 0x03u]);
+    OBJECT_OWN(Stage11Leaper, o)->angle = next_random(&g.random);
+    start = stage11_leaper_start(OBJECT_OWN(Stage11Leaper, o)->angle);
+    o->vx = start.vx;
+    object_set_px_x(o, start.x);
+    object_set_px_y_in_screen(o, stage11_leaper_y(next_random(&g.random)));
     o->facing_left = object_side_of_player(slot) & 0x01u;
 }
 
@@ -84,20 +84,20 @@ static void swing_on_cosine_then_leap(unsigned slot, Object *o)
 {
     Stage11Leaper *l = OBJECT_OWN(Stage11Leaper, o);
 
-    (void)object_step_frames(slot, stage11_more_bytes(S11M_LEAPER_LIST));
+    (void)object_play_list(slot, stage11_leaper_list());
     o->vy = (int16_t)(uint16_t)(scale_by_cosine(l->angle, SWING_SPEED) >> 8);
     object_apply_velocity_y(slot);
     l->angle++;
     object_apply_velocity_x(slot);
     if (object_distance_x(slot).distance >= LEAP_NEAR)
         return;
-    if (next_random(g.random) >= LEAP_CHANCE)
+    if (next_random(&g.random) >= LEAP_CHANCE)
         return;
     {
-        const uint8_t *leap = stage11_more_bytes(S11M_LEAPER_LEAPS) + ((next_random(g.random) & 0x07u) << 2);
+        Stage11Speed leap = stage11_leaper_leap(next_random(&g.random));
 
-        o->vx = (int16_t)object_table_word(leap);
-        o->vy = (int16_t)object_table_word(leap + 2);
+        o->vx = leap.vx;
+        o->vy = leap.vy;
     }
     if (o->facing_left != 0)
         object_negate_velocity_x(slot);
@@ -113,7 +113,7 @@ static void swing_on_cosine_then_leap(unsigned slot, Object *o)
  */
 static void fall_animated(unsigned slot, Object *o)
 {
-    (void)object_step_frames(slot, stage11_more_bytes(S11M_LEAPER_LIST));
+    (void)object_play_list(slot, stage11_leaper_list());
     stage11_land_on_row_then_debris(slot);
     o->vy = (int16_t)(o->vy + FALL_PULL);
     object_apply_velocity(slot);
@@ -174,14 +174,14 @@ static void start_piece_in_slots_from_28(unsigned slot, Object *o)
 {
     Stage11Thrower *t = OBJECT_OWN(Stage11Thrower, o);
 
-    if (object_y_low(&g.objects[PLAYER_SLOT]) < PLAYER_LOW_Y) {
+    if (object_px_y_in_screen(&g.objects[PLAYER_SLOT]) < PLAYER_LOW_Y) {
         int piece;
 
         t->pieces++;
         piece = object_find_free(PIECE_FIRST_SLOT, PIECE_END_SLOT);
         if (piece < 0)
             return;
-        object_start_at_place(stage11_more_bytes(S11M_THROWER_PIECES)[t->pieces & 0x07u], slot, (unsigned)piece);
+        object_start_at_place(stage11_thrower_piece(t->pieces), slot, (unsigned)piece);
     }
     t->wait = PIECE_WAIT;
 }
@@ -194,7 +194,7 @@ static void start_piece_in_slots_from_28(unsigned slot, Object *o)
  */
 static void spawn_passer_then_restart(unsigned slot, Object *o)
 {
-    if (o->start_arg == PASSER_ARG || object_y_low(&g.objects[PLAYER_SLOT]) >= PLAYER_LOW_Y) {
+    if (o->start_arg == PASSER_ARG || object_px_y_in_screen(&g.objects[PLAYER_SLOT]) >= PLAYER_LOW_Y) {
         int passer = object_find_free(THROWN_FIRST_SLOT, THROWN_END_SLOT);
 
         if (passer < 0)
@@ -221,7 +221,7 @@ static void throw_by_arg(unsigned slot, Object *o)
     which = (uint8_t)(o->start_arg - THROWN_ARG_BASE);
     g.objects[thrown].start_arg = which;
     OBJECT_OWN(Stage11Thrower, o)->wait =
-        (uint8_t)((next_random(g.random) & THROWN_RANDOM) + stage11_more_bytes(S11M_THROWER_WAITS)[which]);
+        (uint8_t)((next_random(&g.random) & THROWN_RANDOM) + stage11_thrower_wait(which));
 }
 
 /*
@@ -251,6 +251,7 @@ static void wait_then_throw_by_arg(unsigned slot, Object *o)
 /*
  * @routine 117A:40A RunThrowerInBank4_117A
  * @routine 1173:110 RunThrowerByState1171
+ * @routine 1173:12C LoadObjectRecordFromTable
  * WHAT IT DOES: Kind $28. State 0: its record (the stage's) and, with start argument 0, two pieces started (StartPieceInSlotsFrom28 twice).
  * After that WaitThenThrowByArg1171.
  * WAITS: no.

@@ -150,8 +150,10 @@ static void walker_pace(unsigned slot)
         o->state++;
         return;
     }
-    (void)object_step_frames(slot, stage14_list(S14_LIST_PACE));
-    object_set_vx_high(o, stage14_pace_speed(o->facing_left));
+    (void)object_play_list(slot, stage14_list(S14_LIST_PACE));
+    /* The walker's X speed is only ever written whole as a whole pixel speed (its low byte 0 from the slot's emptying, negation keeps
+       it 0): so the table's whole speed is the value. */
+    o->vx = stage14_pace_speed(o->facing_left);
     if (!object_bounce_at_walls(slot, WALKER_PACE_HEIGHT)) {
         if (own->turn_wait != 0) {
             own->turn_wait--;
@@ -175,9 +177,9 @@ static void walker_step_list(unsigned slot)
     Object *o = &g.objects[slot];
     Stage14WalkerOwn *own = OBJECT_OWN(Stage14WalkerOwn, o);
 
-    if (object_step_frames(slot, stage14_walk_list((uint8_t)(o->state - WALKER_STATE_TOWARD))) != FRAME_CHANGED)
+    if (object_play_list(slot, stage14_walk_list((uint8_t)(o->state - WALKER_STATE_TOWARD))) != FRAME_CHANGED)
         return;
-    object_set_vx_high(o, stage14_walk_speed(own->side));
+    o->vx = stage14_walk_speed(own->side);               /* its X speed's low byte is 0, as in walker_pace */
     (void)object_bounce_at_walls(slot, WALKER_STEP_HEIGHT);
 }
 
@@ -251,7 +253,7 @@ static void walker_strike(unsigned slot)
 
     if (o->anim_step == WALKER_STRIKE_SOUND_STEP && o->anim_timer == WALKER_STRIKE_SOUND_TIMER)
         object_sound_if_on_first_screen(WALKER_STRIKE_SOUND, slot);
-    if (object_step_frames(slot, stage14_list(S14_LIST_STRIKE)) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage14_list(S14_LIST_STRIKE)) != FRAME_LIST_ENDED)
         return;
     OBJECT_OWN(Stage14WalkerOwn, o)->wait = WALKER_STEP_WAIT;
     o->state = WALKER_STATE_TOWARD;
@@ -271,7 +273,7 @@ static void walker_spit(unsigned slot)
     Stage14WalkerOwn *own = OBJECT_OWN(Stage14WalkerOwn, o);
     int to;
 
-    if (object_step_frames(slot, stage14_list(S14_LIST_SPIT_ROW)) == FRAME_LIST_ENDED) {
+    if (object_play_list(slot, stage14_list(S14_LIST_SPIT_ROW)) == FRAME_LIST_ENDED) {
         own->wait = WALKER_SPIT_REST;
         o->state = WALKER_STATE_AWAY;
         o->substate = 0;
@@ -363,7 +365,7 @@ void stage14_kind_47(unsigned slot)
         break;
     case WALKER_STATE_PACE: walker_pace(slot); break;
     case 3:
-        if (object_step_frames(slot, stage14_list(S14_LIST_PACE_WAIT)) == FRAME_LIST_ENDED)
+        if (object_play_list(slot, stage14_list(S14_LIST_PACE_WAIT)) == FRAME_LIST_ENDED)
             o->state++;
         break;
     case WALKER_STATE_TOWARD: walker_toward(slot); break;
@@ -424,17 +426,19 @@ void stage14_kind_49(unsigned slot)
     Object *o = &g.objects[slot];
 
     if (o->state != 0) {
-        (void)object_step_frames(slot, stage14_list(S14_LIST_HOP));
+        (void)object_play_list(slot, stage14_list(S14_LIST_HOP));
         o->vy = (int16_t)((uint16_t)o->vy + HOP_FALL);
         object_apply_velocity(slot);
         return;
     }
     (void)object_load_record(slot);
-    object_set_vx_high(o, stage14_hop_step(o->facing_left));
-    object_set_vy_high(o, HOP_STEP_UP_HIGH);
+    /* Kind $49 starts in a slot object_find_free emptied: both speeds' low bytes are 0 until here, and the Y speed's still is when it is
+       set again below. */
+    o->vx = stage14_hop_step(o->facing_left);
+    o->vy = (int16_t)(HOP_STEP_UP_HIGH << 8);
     object_apply_velocity(slot);
-    o->vx = stage14_hop_vx(next_random(g.random) & HOP_PICKS);
-    object_set_vy_high(o, HOP_RISE_HIGH);
+    o->vx = stage14_hop_vx(next_random(&g.random) & HOP_PICKS);
+    o->vy = (int16_t)(HOP_RISE_HIGH << 8);
     if (o->facing_left != 0)
         object_negate_velocity_x(slot);
 }
@@ -472,7 +476,7 @@ void stage14_kind_51(unsigned slot)
     }
     o->vy = (int16_t)((uint16_t)o->vy + SHARD_FALL);
     object_apply_velocity(slot);
-    if ((next_random(g.random) & SHED_ROLL) != 0)
+    if ((next_random(&g.random) & SHED_ROLL) != 0)
         return;
     {
         int to = object_find_free(FIRST_SLOT_30, END_SLOT_30);
@@ -483,8 +487,9 @@ void stage14_kind_51(unsigned slot)
         object_start_at_place(SHED_KIND, slot, (unsigned)to);
         piece = &g.objects[to];
         piece->facing_left = o->facing_left;
-        object_set_vx_high(piece, stage14_shed_vx_high(o->start_arg));
-        object_set_vy_high(piece, stage14_shed_vy_high(o->start_arg));
+        /* The piece's slot was emptied by object_find_free: its speeds' low bytes are 0. */
+        piece->vx = stage14_shed_vx(o->start_arg);
+        piece->vy = stage14_shed_vy(o->start_arg);
         if (piece->facing_left != 0)
             object_negate_velocity_x((unsigned)to);
         object_apply_velocity((unsigned)to);

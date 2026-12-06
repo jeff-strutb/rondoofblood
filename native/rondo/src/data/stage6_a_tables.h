@@ -1,14 +1,14 @@
 /*
  * stage6_a_tables.h: the tables of zStage 6's first part of the objects' overlay (the record's stage06_calls_c.c: the routines of
- * sectors 0A9A to 0AA0 that the kinds' tables and states call, runs $AF00 to $DDFF), read from the objects' overlay
- * (data_internal.h overlay_bytes). Each lies at the address the original's code read it at; a reader says which routine reads it.
- * A frame list is a pointer for object_step_frames.
+ * sectors 0A9A to 0AA0 that the kinds' tables and states call), held in data/stage6_a_data.h. A reader says which routine reads
+ * it. A frame list is a FrameList for object_play_list.
  */
 #ifndef RONDO_STAGE6_A_TABLES_H
 #define RONDO_STAGE6_A_TABLES_H
 
 #include <stdint.h>
 
+#include "data/frame_list.h"
 #include "data/video_tables.h"
 
 /* The frame lists a routine steps that no table picks, by the routine. */
@@ -38,22 +38,22 @@ typedef enum Stage6AList {
     STAGE6_A_LIST_ARM,                  /* PlayListThenArm0AA0 */
     STAGE6_A_LIST_TURN_CHASE            /* TurnTowardPlayerSpeedUp0AA0 */
 } Stage6AList;
-const uint8_t *stage6_a_list(Stage6AList list);
+FrameList stage6_a_list(Stage6AList list);
 
 /* The frame lists a table of the overlay picks, by what picks. */
-const uint8_t *stage6_side_list(unsigned side);                 /* $B489 (PlayListByWorkE0A9B): by the side the player pushed from */
-const uint8_t *stage6_face_list(unsigned list);                 /* $C983 (FacePlayerPlayList0A9E): four lists */
-const uint8_t *stage6_shard_list(unsigned pick);                /* $CC38 (FlyThenBecomeKind9B0A9E): by the piece's pick */
-const uint8_t *stage6_alternate_list(unsigned round);           /* $CE6E (PlayAlternateListThenState1_0A9E): the round's two lists */
-const uint8_t *stage6_throw_list(uint8_t pick, uint8_t set);    /* $CF65 (PlayListByWorkIJ0A9E): a word at the pick doubled plus the set (0 or 6) */
-const uint8_t *stage6_group_list(unsigned round);               /* $CFF6 (RenumberKind30ThenClear0A9E): the round's two lists */
-const uint8_t *stage6_fall_list(unsigned pick);                 /* $D0E2 (PlayListMoveFall0A9F) */
-const uint8_t *stage6_timed_list(unsigned pick);                /* $D209 (TimedListFollowParent0A9F) */
+FrameList stage6_side_list(unsigned side);                 /* $B489 (PlayListByWorkE0A9B): by the side the player pushed from */
+FrameList stage6_face_list(unsigned list);                 /* $C983 (FacePlayerPlayList0A9E): four lists */
+FrameList stage6_shard_list(unsigned pick);                /* $CC38 (FlyThenBecomeKind9B0A9E): by the piece's pick */
+FrameList stage6_alternate_list(unsigned round);           /* $CE6E (PlayAlternateListThenState1_0A9E): the round's two lists */
+FrameList stage6_throw_list(uint8_t pick, uint8_t set);    /* $CF65 (PlayListByWorkIJ0A9E): a word at the pick doubled plus the set (0 or 6) */
+FrameList stage6_group_list(unsigned round);               /* $CFF6 (RenumberKind30ThenClear0A9E): the round's two lists */
+FrameList stage6_fall_list(unsigned pick);                 /* $D0E2 (PlayListMoveFall0A9F) */
+FrameList stage6_timed_list(unsigned pick);                /* $D209 (TimedListFollowParent0A9F) */
 
 /* ---- 0A9A and 0A9B ---- */
 typedef struct Stage6Place {            /* $AF74 (PlaceAndStartSixKind2B0A9A): eight places of four bytes */
-    uint8_t x_low;
-    uint16_t y;                         /* its Y pixel, high byte then low in the table */
+    uint16_t x;                         /* its X pixel (the table holds its low byte; the screen is 0) */
+    uint16_t y;                         /* its Y pixel */
     uint8_t direction;                  /* the first direction the ring's parts take */
 } Stage6Place;
 Stage6Place stage6_ring_place(unsigned pick);
@@ -61,9 +61,9 @@ uint8_t stage6_last_part_pick(unsigned pick);                   /* $AFF5 (LoadAn
 int16_t stage6_direction_speed_x(uint8_t direction);            /* $B0D8 and $B1D8 (MoveByDirectionFrame0A9B): the speed by direction, X then Y at the byte after */
 int16_t stage6_direction_speed_y(uint8_t direction);
 uint8_t stage6_direction_round(unsigned bit);                   /* $B0B5: the rounding added to the direction, by its bit 6 */
-uint8_t stage6_drop_speed(unsigned facing);                     /* $B0D6 (TurnAndDropAtPlayer0A9B): the X speed high byte by facing */
+int16_t stage6_drop_speed(unsigned facing);                     /* $B0D6 (TurnAndDropAtPlayer0A9B): the whole X speed by facing */
 uint16_t stage6_level_y_step(unsigned step);                    /* $B3C8 (SetLevelYSteps0A9B): the level's Y word for steps 0 to 3 */
-uint8_t stage6_start_speed(uint8_t arg);                        /* $B411 (RecordThenSpeedByArg0A9B): the X speed high byte by start argument */
+int16_t stage6_start_speed(uint8_t arg);                        /* $B411 (RecordThenSpeedByArg0A9B): the whole X speed by start argument */
 uint8_t stage6_light_frame(uint8_t arg);                        /* $B554 (FrameAndWaitByArg0A9B): the frame by start argument */
 uint8_t stage6_light_frame_wait(uint8_t arg);                   /* $B555: and the wait, at the byte after */
 uint8_t stage6_light_wait(uint8_t arg);                         /* $B556 (LoadBoxAndWaitByArg0A9B): the wait by start argument */
@@ -101,7 +101,7 @@ uint8_t stage6_thrown_kind(unsigned pick);                      /* $CF46 (ThrowK
 /* ---- 0A9F ---- */
 int16_t stage6_flight_speed_x(uint8_t pick, unsigned facing);   /* $D075 (SetFlightAndSpawnKind33_0A9F): four bytes, X then Y, by pick doubled and facing */
 int16_t stage6_flight_speed_y(uint8_t pick, unsigned facing);
-uint8_t stage6_shot_speed(unsigned facing);                     /* $D143 (MoveAndSpawnKind33_0A9F): the X speed high byte by facing */
+int16_t stage6_shot_speed(unsigned facing);                     /* $D143 (MoveAndSpawnKind33_0A9F): the whole X speed by facing */
 uint8_t stage6_carry_offset_x(uint8_t frame);                   /* $D2A0 (CarrySlotInWorkE0A9F): the X and Y offsets high bytes by frame from $9C, X then Y */
 uint8_t stage6_carry_offset_y(uint8_t frame);
 uint8_t stage6_drop_kind(uint8_t item);                         /* $D328 (SpawnDropByField93_0A9F): the kind by the item in hand */
@@ -109,16 +109,16 @@ int16_t stage6_walk_speed(uint8_t row, unsigned facing);        /* $D3AC (WalkUn
 int16_t stage6_jump_speed_x(unsigned pick);                     /* $D3FA (JumpAtRandomThenLand0A9F): four jumps, X then Y */
 int16_t stage6_jump_speed_y(unsigned pick);
 uint8_t stage6_faces_player_in_state(uint8_t state);            /* $D597 (FacePlayerEvery16_0A9F) */
-uint8_t stage6_bounce_speed_high(unsigned side);                /* $D6CA (BounceByListStep0A9F): the X speed high byte by side */
+int16_t stage6_bounce_speed(unsigned side);                /* $D6CA (BounceByListStep0A9F): the whole X speed by side */
 uint8_t stage6_round_wait(unsigned round);                      /* $D7AD (NextRoundToState4_0A9F): the wait by round */
-uint8_t stage6_leap_facing_speed(unsigned facing);              /* $D820 (LeapByFacingWithSound0A9F): the X speed high byte by facing */
+int16_t stage6_leap_facing_speed(unsigned facing);              /* $D820 (LeapByFacingWithSound0A9F): the whole X speed by facing */
 
 /* ---- 0AA0 ---- */
-uint8_t stage6_hop_first_speed(unsigned facing);                /* $D97F (HopTowardPlayer0AA0): the first X speed high byte by facing */
+int16_t stage6_hop_first_speed(unsigned facing);                /* $D97F (HopTowardPlayer0AA0): the first whole X speed by facing */
 int16_t stage6_hop_speed(unsigned band);                        /* $D981: the X speed by 32 pixels of distance */
 Stage6HitBox stage6_follow_box(uint8_t frame);                  /* $DA18 (FollowKind36HitBox0AA0): by frame less $AD (four bytes: X offset, Y offset, half width, half height) */
-uint8_t stage6_hand_offset_x(uint8_t frame);                    /* $DB17 (FollowTwoBackOrHandOff0AA0): the X and Y speed high bytes by frame less $AD, X then Y */
-uint8_t stage6_hand_offset_y(uint8_t frame);
+int16_t stage6_hand_offset_x(uint8_t frame);                    /* $DB17 (FollowTwoBackOrHandOff0AA0): the whole X and Y speeds by frame less $AD, X then Y */
+int16_t stage6_hand_offset_y(uint8_t frame);
 int16_t stage6_bounce_rest_speed(unsigned bounce);             /* $DB85 (BounceToRest0AA0): the Y speed by bounce */
 TileWord stage6_wipe_block(unsigned block);                     /* $DBDF (WipeVramBlock0AA0): where each of ten blocks of tiles starts */
 

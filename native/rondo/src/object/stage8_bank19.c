@@ -50,7 +50,7 @@ static void follow(unsigned slot, Object *o)
 
     if (c->link != 0) {
         object_copy_place(slot - 1u, slot);
-        object_set_velocity_from_angle(o, (uint8_t)(c->angle >> 8), (uint16_t)(stage8_chain_follow_speed(c->link) << 8));
+        object_set_velocity_from_angle(o, (uint8_t)(c->angle >> 8), stage8_chain_follow_speed(c->link));
         object_apply_velocity(slot);
     }
     if (--c->wait == 0)
@@ -102,7 +102,7 @@ void stage8_kind_43(unsigned slot)
     case CHAIN_START:
         (void)object_load_record(slot);
         o->hitbox_on = HEAD_HITBOX;
-        c->angle = (uint16_t)((c->angle & 0xFFu) | FIRST_ANGLE);
+        c->angle = FIRST_ANGLE;         /* the slot started empty: the angle's fraction was 0 */
         c->link = HEAD_LINK;
         for (unsigned n = 0; n < LINKS; n++) {
             unsigned to = slot - LINKS + n;
@@ -136,8 +136,8 @@ void stage8_kind_44(unsigned slot)
     switch (o->state) {
     case CHAIN_START:
         (void)object_load_record(slot);
-        c->angle = (uint16_t)((c->angle & 0xFFu) | FIRST_ANGLE);
-        object_set_vy_high(o, stage8_chain_drop(c->link));
+        c->angle = FIRST_ANGLE;         /* object_clear emptied the slot and the head wrote only the start argument: fraction 0 */
+        o->vy = stage8_chain_drop(c->link);   /* vy was 0 */
         object_apply_velocity_y(slot);
         c->wait = stage8_chain_wait(o->start_arg, c->link);
         break;
@@ -150,9 +150,9 @@ void stage8_kind_44(unsigned slot)
         if (object_x_screen(o) == 0)
             break;
         if ((object_x_screen(o) & 0x80u) == 0) {
-            if (object_x_low(o) >= LEAVE_RIGHT_LOW)
+            if (object_px_x_in_screen(o) >= LEAVE_RIGHT_LOW)
                 object_clear(slot);
-        } else if (object_x_low(o) < LEAVE_LEFT_LOW) {
+        } else if (object_px_x_in_screen(o) < LEAVE_LEFT_LOW) {
             object_clear(slot);
         }
         break;
@@ -209,6 +209,7 @@ static void set_up(Object *o)
 /*
  * @routine 0D2D:37D HitRoutineByArg0D2D
  * @routine 0D2D:3C0 CheckPlayerStillNoPad0D2D
+ * @routine 0D2D:3BE ReturnCarryClear0D2D
  * (and the check at $C39D the record leaves out: its table sends records 10 to 19 there)
  * WHAT IT DOES: Its invulnerability cleared; true when it was touched this frame (a hit of 1 to 4) with the player as its record
  * wants him: standing (state 0) with nothing on the pad, or kneeling (state 2).
@@ -267,7 +268,7 @@ void stage8_kind_5f(unsigned slot)
         }
         if (o->substate != 1)
             break;
-        object_add_y_low(o, -1);
+        object_add_px_y_in_screen(o, -1);
         if (--h->left != 0)
             break;
         (void)record_object_event(slot);

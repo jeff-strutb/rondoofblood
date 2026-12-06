@@ -1,8 +1,8 @@
 /*
  * attract.c: the attract scene (the title mode, 2): its sub-modes, one a frame by g.game_sub_mode, and the scene's
- * script, a list of commands the scene's frame counter runs when their time comes. The counter is two bytes,
- * wait_timer[2] (low) and wait_timer[3] (high). A script command is a byte, two time bytes and operands; its length
- * comes from the overlay's table (data/menu_tables.h). The scene's objects are scene_objects.c's.
+ * script, a list of commands the scene's frame counter runs when their time comes. The counter is a 16-bit number,
+ * g.scene_counter. A script command is a typed step (data/menu_tables.h: the command, the time it
+ * is due at and its operands); the script's position is the index of its step. The scene's objects are scene_objects.c's.
  */
 #include <stdint.h>
 
@@ -11,6 +11,7 @@
 #include "menu/menu.h"
 #include "menu/menu_internal.h"
 #include "system/channels.h"
+#include "system/dev_state.h"
 #include "system/pad.h"
 #include "system/reset.h"
 #include "system/state.h"
@@ -18,9 +19,6 @@
 #include "video/video.h"
 
 enum {
-    COUNTER_LOW = 2,                    /* g.wait_timer[2] and [3]: the scene's frame counter */
-    COUNTER_HIGH = 3,
-    OPERAND = 3,                        /* the offset of a command's first operand */
     BLINK_OBJECT = 0,                   /* the object whose frame the end's blink flips */
     BLINK_FLIP = 0x3F,
     BLINK_MASK = 0x0F,
@@ -41,15 +39,23 @@ enum {
     NO_COMMAND = 0xFF
 };
 
-static unsigned script_at;              /* the script's position: an index into the scene's script bytes */
+static uint8_t end_hold;                /* the end's countdown: frames a hold has left (the original kept it in the counter's low byte) */
+static uint8_t blink_step;              /* the blink's step: 0, 1, 2, then done (the counter's high byte in the original) */
+STATE_KEEP(end_hold);
+STATE_KEEP(blink_step);
+static unsigned script_at;              /* the script's position: an index into the scene's script steps */
+STATE_KEEP(script_at);
 static unsigned reset_at;               /* 0 on entry; 1 once a game reset has begun (the sub-modes that wait) */
+STATE_KEEP(reset_at);
 static bool script_waiting;             /* a command waited: the frame goes on from it, without counting again */
+STATE_KEEP(script_waiting);
 static unsigned command_at;             /* where the waiting command stopped */
+STATE_KEEP(command_at);
 
-/* The script byte `offset` past the position. */
-static uint8_t script(unsigned offset)
+/* The step at the position. */
+static const CutsceneStep *step(void)
 {
-    return menu_script_byte(script_at + offset);
+    return menu_script_step(script_at);
 }
 
 /*
@@ -59,8 +65,7 @@ static uint8_t script(unsigned offset)
  */
 static void frame_tick(void)
 {
-    if (++g.wait_timer[COUNTER_LOW] == 0)
-        g.wait_timer[COUNTER_HIGH]++;
+    g.scene_counter++;
 }
 
 /*
@@ -82,31 +87,31 @@ static void clear_all_objects(void)
  * high, at offsets 4 to 7).
  * WAITS: no.
  */
-static Object *place_object(unsigned object)
+static Object *place_object(const CutscenePlace *place)
 {
     Object *o;
 
-    object_clear(object);
-    o = &g.objects[object];
-    object_set_px_x(o, (uint16_t)(script(4) | script(5) << 8));     /* a cleared object: the fractions are zero */
-    object_set_px_y(o, (uint16_t)(script(6) | script(7) << 8));
+    object_clear(place->object);
+    o = &g.objects[place->object];
+    object_set_px_x(o, place->x);     /* a cleared object: the fractions are zero */
+    object_set_px_y(o, place->y);
     return o;
 }
 
 /* The two title objects of the script: emptied, one added to their kind (they become kind 1, the glyph objects), and
    four operands. */
-static void place_title_object(unsigned object, uint8_t y_low)
+static void place_title_object(unsigned object, uint8_t y)
 {
     Object *o;
+    const CutsceneTitle *title = &step()->title;
 
     object_clear(object);
     o = &g.objects[object];
     o->kind++;
-    o->start_arg = script(OPERAND);
-    GLYPH_STRING(o) = script(4);
-    GLYPH_WAIT_LOW(o) = script(5);
-    GLYPH_WAIT_HIGH(o) = script(6);
-    object_set_y_low(o, y_low);
+    o->start_arg = title->start_arg;
+    GLYPH_STRING(o) = title->string;
+    GLYPH_WAIT(o) = title->wait;
+    o->y = (uint32_t)y << 8;        /* object_clear above: screen and fraction 0 */
 }
 
 /*
@@ -140,12 +145,15 @@ static void place_title_object(unsigned object, uint8_t y_low)
 static WaitRun script_command(uint8_t command, bool *advance)
 {
     Object *o;
+    const CutsceneStep *st = step();
+    uint8_t operand = st->operand;
+    const CutscenePlace *place = &st->place;
 
     *advance = true;
     switch (command) {
     case 0:
         if (command_at == 0) {
-            list_channel_start(0, 2, script(OPERAND));
+            list_channel_start(0, 2, operand);
             command_at = 1;
         }
         if (screen_clear() == WAIT_ON)
@@ -154,36 +162,36 @@ static WaitRun script_command(uint8_t command, bool *advance)
         clear_all_objects();
         break;
     case 1:
-        script_slot_start(0, 1, script(OPERAND));
+        script_slot_start(0, 1, operand);
         break;
     case 2:
         g.game_sub_mode = SUB_END_COUNT;
-        g.wait_timer[COUNTER_LOW] = BLINK_HOLD;
+        end_hold = BLINK_HOLD;
         g.objects[8].kind = 0;
         g.objects[9].kind = 0;
         script_slot_start(0, 2, END_HOLD_SCRIPT);
         *advance = false;
         break;
     case 3:
-        o = place_object(script(OPERAND));
-        o->kind = script(8);
+        o = place_object(place);
+        o->kind = place->after[0];
         break;
     case 4:
-        o = place_object(script(OPERAND));
-        o->frame = script(8);
-        o->sprite_set = script(9);
+        o = place_object(place);
+        o->frame = place->after[0];
+        o->sprite_set = place->after[1];
         break;
     case 5:
-        voice_play(script(OPERAND));
+        voice_play(operand);
         break;
     case 6:
-        script_slot_start(0, 2, script(OPERAND));
+        script_slot_start(0, 2, operand);
         break;
     case 7:
-        script_slot_start(0, 3, script(OPERAND));
+        script_slot_start(0, 3, operand);
         break;
     case 8:
-        music_track(script(OPERAND), false);
+        music_track(operand, false);
         break;
     case 9:
         place_title_object(TITLE_OBJECT_A, TITLE_A_Y);
@@ -196,24 +204,24 @@ static WaitRun script_command(uint8_t command, bool *advance)
         g.game_sub_mode = SUB_START;
         break;
     case 12:
-        list_channel_start(0, 2, script(OPERAND));
+        list_channel_start(0, 2, operand);
         break;
     case 13:
-        o = place_object(script(OPERAND));
-        o->start_arg = script(8);
-        o->sprite_set = script(9);
+        o = place_object(place);
+        o->start_arg = place->after[0];
+        o->sprite_set = place->after[1];
         o->kind = 2;
         break;
     case 14:
-        o = place_object(script(OPERAND));
-        o->frame = script(8);
-        o->sprite_set = script(9);
-        o->start_arg = script(10);
-        SCENE_TIMER(o) = script(11);
+        o = place_object(place);
+        o->frame = place->after[0];
+        o->sprite_set = place->after[1];
+        o->start_arg = place->after[2];
+        SCENE_TIMER(o) = place->after[3];
         o->kind = 3;
         break;
     default:
-        sound_play(script(OPERAND));
+        sound_play(operand);
         break;
     }
     return WAIT_DONE;
@@ -234,10 +242,10 @@ static WaitRun script_step(void)
         bool advance;
 
         if (!script_waiting) {
-            if (script(1) != g.wait_timer[COUNTER_LOW] || script(2) != g.wait_timer[COUNTER_HIGH])
+            if (step()->time != g.scene_counter)
                 return WAIT_DONE;
         }
-        command = script(0);
+        command = step()->command;
         script_waiting = false;
         if (script_command(command, &advance) == WAIT_ON) {
             script_waiting = true;
@@ -245,7 +253,7 @@ static WaitRun script_step(void)
         }
         if (!advance)
             return WAIT_DONE;
-        script_at += menu_script_length(command);
+        script_at++;
     }
 }
 
@@ -278,8 +286,7 @@ static WaitRun attract_begin(void)
     if (reset_game() == WAIT_ON)
         return WAIT_ON;
     script_at = menu_script_start(SCRIPT_ATTRACT);
-    g.wait_timer[COUNTER_LOW] = 0xFF;
-    g.wait_timer[COUNTER_HIGH] = 0xFF;
+    g.scene_counter = 0xFFFFu;
     g.game_sub_mode++;
     return WAIT_DONE;
 }
@@ -298,8 +305,7 @@ static WaitRun attract_wait_start(void)
     if (g.title_save_read == 0 || (pad_pressed(0) & PAD_RUN) == 0)
         return WAIT_DONE;
     script_at = menu_script_start(SCRIPT_RESTART);
-    g.wait_timer[COUNTER_LOW] = 0xFF;
-    g.wait_timer[COUNTER_HIGH] = 0xFF;
+    g.scene_counter = 0xFFFFu;
     g.game_sub_mode++;
     music_fade(FADE_TYPE);
     return WAIT_DONE;
@@ -319,8 +325,8 @@ static WaitRun attract_start_check(void)
     if ((pad_pressed(0) & PAD_RUN) == 0)
         return WAIT_DONE;
     sound_play(SOUND_ATTRACT_END);
-    g.wait_timer[COUNTER_LOW] = ATTRACT_HOLD;
-    g.wait_timer[COUNTER_HIGH] = 0;
+    end_hold = ATTRACT_HOLD;
+    blink_step = 0;
     g.objects[8].kind = 0;
     g.objects[8].frame = 0;
     g.objects[9].kind = 0;
@@ -340,8 +346,7 @@ static WaitRun attract_restart(void)
     if (reset_game() == WAIT_ON)
         return WAIT_ON;
     script_at = menu_script_start(SCRIPT_RESTART);
-    g.wait_timer[COUNTER_LOW] = 0xFF;
-    g.wait_timer[COUNTER_HIGH] = 0xFF;
+    g.scene_counter = 0xFFFFu;
     g.game_sub_mode--;
     return WAIT_DONE;
 }
@@ -354,7 +359,7 @@ static WaitRun attract_restart(void)
  */
 static WaitRun attract_end_countdown(void)
 {
-    if (reset_at == 0 && --g.wait_timer[COUNTER_LOW] != 0)
+    if (reset_at == 0 && --end_hold != 0)
         return WAIT_DONE;
     if (reset_game() == WAIT_ON)
         return WAIT_ON;
@@ -372,18 +377,18 @@ static WaitRun attract_end_countdown(void)
  */
 static void attract_blink(void)
 {
-    if ((g.frame_tick & BLINK_MASK) == 0 && g.wait_timer[COUNTER_HIGH] == 0)
+    if ((g.frame_tick & BLINK_MASK) == 0 && blink_step == 0)
         g.objects[BLINK_OBJECT].frame ^= BLINK_FLIP;
-    if (--g.wait_timer[COUNTER_LOW] != 0)
+    if (--end_hold != 0)
         return;
-    switch (++g.wait_timer[COUNTER_HIGH]) {
+    switch (++blink_step) {
     case 1:
-        g.wait_timer[COUNTER_LOW] = BLINK_HOLD;
+        end_hold = BLINK_HOLD;
         g.objects[BLINK_OBJECT].frame = 0;
         script_slot_start(0, 2, SCRIPT_BLINK_OFF);
         break;
     case 2:
-        g.wait_timer[COUNTER_LOW] = BLINK_HOLD;
+        end_hold = BLINK_HOLD;
         script_slot_start(0, 2, SCRIPT_BLINK_ON);
         break;
     default:

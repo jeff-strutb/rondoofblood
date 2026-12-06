@@ -12,6 +12,7 @@
 #include "player/player_camera.h"
 #include "player/player_state.h"
 #include "player/player_terrain.h"
+#include "player/player_place.h"
 
 enum {
     FACING_RIGHT = 0,
@@ -178,7 +179,7 @@ bool player_on_marked_floor(void)
 {
     uint8_t marks;
 
-    if (object_y_low(richter()) < FLOOR_MARK_FROM)
+    if (object_px_y_in_screen(richter()) < FLOOR_MARK_FROM)
         return false;
     marks = g.column_hit[0] & FLOOR_MARKS;
     if (marks == 0)
@@ -198,7 +199,7 @@ uint8_t player_move_stopped(uint8_t move)
 {
     Object *o = richter();
 
-    object_set_x_low(o, (uint8_t)(object_x_low(o) + move));
+    player_place_x_add(o, (int)move);
     ANIMATION_TIMER(o) = 0xFF;
     SUBSTATE(o) = 0;
     return o->facing_left;
@@ -411,7 +412,7 @@ static void nudge_by_facing(PlayerTable table)
 {
     Object *o = richter();
 
-    object_set_x_low(o, (uint8_t)(object_x_low(o) + player_table8(table, o->facing_left)));
+    player_place_x_add(o, (int)(player_table8(table, o->facing_left)));
     g.may_leave_top = 0;
 }
 
@@ -557,7 +558,7 @@ void player_climb_start(const Ledge *ledge)
 {
     Object *o = richter();
     uint8_t offset = player_column_offset(ledge->column);
-    uint8_t ahead = (uint8_t)(offset + object_x_low(o) + CLIMB_PAST_EDGE);
+    uint8_t ahead = (uint8_t)(offset + object_px_x_in_screen(o) + CLIMB_PAST_EDGE);
     uint8_t across, reach, state;
     bool past;
 

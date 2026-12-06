@@ -13,6 +13,7 @@
 #include "object/stage12_more.h"
 #include "player/player.h"
 #include "system/channels.h"
+#include "system/save.h"
 #include "system/tile_script.h"
 
 #define FREE_FIRST 0x30u                /* the free slots the kinds start things in: $30 to $3F */
@@ -59,7 +60,7 @@ static void arena_wait(unsigned slot, Object *o)
 {
     player_force_pad(ARENA_HOLD_FRAMES, 0);
     g.start_pose = ARENA_START_POSE;
-    (void)object_step_frames(slot, stage12_arena_hold_list());
+    (void)object_play_list(slot, stage12_arena_hold_list());
     if (g.x_hi_screen[0] < ARENA_SCREEN)
         return;
     (void)record_object_event(slot);
@@ -82,7 +83,7 @@ static void arena_shoot(unsigned slot, Object *o)
     player_force_pad(ARENA_HOLD_FRAMES, 0);
     g.start_pose = ARENA_START_POSE;
     g.scroll_x_max = ARENA_SCROLL_LIMIT;
-    step = object_step_frames(slot, stage12_arena_shoot_list());
+    step = object_play_list(slot, stage12_arena_shoot_list());
     if (step == FRAME_LIST_ENDED) {
         restart_animation(o);
         a->wait = ARENA_FIRE_WAIT;
@@ -123,7 +124,7 @@ static void arena_fire(unsigned slot, Object *o)
 {
     Stage12Arena *a = OBJECT_OWN(Stage12Arena, o);
 
-    (void)object_step_frames(slot, stage12_arena_hold_list());
+    (void)object_play_list(slot, stage12_arena_hold_list());
     arena_splash(slot);
     if (--a->wait != 0)
         return;
@@ -137,6 +138,7 @@ static void arena_fire(unsigned slot, Object *o)
 
 /*
  * @routine 12DB:120 JumpByStateTable12DB120
+ * @routine 12DB:2A8 MoveY12DB_2A8
  * WHAT IT DOES: Kind $23. State 0 loads its record ($40D2); 1 waits for the scroll's screen 3; 2 holds the player and shoots; 3
  * counts, splashing, and fires; 4 (12DB:2A8) moves along Y.
  * WAITS: no.
@@ -187,10 +189,12 @@ OBJECT_OWN_FITS(Stage12Thrower);
 static void thrower_load(unsigned slot, Object *o)
 {
     (void)object_load_record(slot);
-    object_set_vy_high(o, THROWER_RISE_VY_HIGH);
+    /* Kind $25 is placed by the stream into an emptied slot and nothing wrote its speeds before this state 0: the low bytes are 0, so the
+       speeds are their high bytes alone, and the two last writes leave no speed at all. */
+    o->vy = (int16_t)(THROWER_RISE_VY_HIGH << 8);
     object_apply_velocity_y(slot);
-    object_set_vx_high(o, 0);
-    object_set_vy_high(o, 0);
+    o->vx = 0;
+    o->vy = 0;
     script_slot_start(5, 1, THROWER_SCRIPT);
     OBJECT_OWN(Stage12Thrower, o)->wait = THROWER_FIRST_WAIT;
 }
@@ -223,10 +227,10 @@ static void thrower_spiral(unsigned slot, Object *o)
     object_set_velocity_from_angle(o, t->angle, THROWER_SPEED);
     o->vy = (int16_t)(o->vy >> 1);
     object_apply_velocity(slot);
-    if (object_x_screen(o) != 0 || object_x_low(o) >= THROWER_LEFT_EDGE)
+    if (object_x_screen(o) != 0 || object_px_x_in_screen(o) >= THROWER_LEFT_EDGE)
         return;
     o->frame = 0;
-    object_set_y_low(o, THROWER_Y);
+    object_set_px_y_in_screen(o, THROWER_Y);
     t->wait = THROWER_SECOND_WAIT;
     o->state++;
 }
@@ -260,8 +264,9 @@ static void thrower_throw(unsigned slot, Object *o)
         return;
     object_start_at_place(KIND_THROWN_PIECE, slot, (unsigned)to);
     sound_play(THROWN_SOUND);
-    object_set_vx_high(&g.objects[to], stage12_toss_vx(entry));
-    object_set_vy_high(&g.objects[to], stage12_toss_vy(entry));
+    /* The piece's slot was emptied by object_find_free: its speeds' low bytes are 0, so each speed is the table's whole speed. */
+    g.objects[to].vx = stage12_toss_vx(entry);
+    g.objects[to].vy = stage12_toss_vy(entry);
     object_apply_velocity((unsigned)to);
 }
 
@@ -303,8 +308,6 @@ OBJECT_OWN_FITS(Stage12Rush);
 #define RUSH_BOSS_SCRIPT_SLOT 8u
 #define RUSH_BOSS_GAUGE 0x04u           /* g.stage_flags bit 2: the boss gauge runs */
 #define RUSH_LAST_STATE 5u
-#define RUSH_SAVE_FIRST 0x2Cu           /* the save file's bytes $2C to $33 */
-#define RUSH_SAVE_END 0x34u
 #define RUSH_BOSS_GONE_WAIT 0x50u
 #define RUSH_NEXT_SCRIPT 0x86u
 #define RUSH_NEXT_CHANNEL 1u
@@ -390,8 +393,7 @@ static void rush_start_boss(unsigned slot, Object *o)
  */
 static void rush_mark(Object *o)
 {
-    for (unsigned at = RUSH_SAVE_FIRST; at < RUSH_SAVE_END; at++)
-        g.save_file.bytes[at] = 1;
+    save_rush_marks_set(1);                 /* the save file's bytes $2C to $33 */
     if (g.objects[LEADER_SLOT].kind != 0)
         return;
     OBJECT_OWN(Stage12Rush, o)->wait = RUSH_BOSS_GONE_WAIT;
@@ -466,8 +468,6 @@ OBJECT_OWN_FITS(Stage12Carrier);
 #define CARRIER_PUSH_RIDING 0x10u       /* g.player_push: carried by what he stands on */
 #define CARRIER_PUSH_BARRED 0x20u
 #define CARRIER_PAUSE 3u
-#define CARRIER_SAVE_FIRST 0x2Cu        /* the save file's bytes $2C to $33 are cleared while he stands on it */
-#define CARRIER_SAVE_END 0x34u
 #define CARRIER_WALL_HEIGHT 8u
 #define CARRIER_WALL_REQUEST 0x02u
 #define CARRIER_ARRIVED_STATE 3u
@@ -493,8 +493,7 @@ static void carrier_carry(unsigned slot, Object *o)
         g.player_push |= CARRIER_PUSH_RIDING | CARRIER_PUSH_BARRED;
         g.push_x = (uint16_t)o->vx;
         c->carried = CARRIER_PAUSE;
-        for (unsigned at = CARRIER_SAVE_FIRST; at < CARRIER_SAVE_END; at++)
-            g.save_file.bytes[at] = 0;
+        save_rush_marks_set(0);             /* the save file's bytes $2C to $33 are cleared while he stands on it */
         return;
     }
     if (c->carried != 0) {
@@ -526,10 +525,14 @@ static void carrier_load(unsigned slot, Object *o)
     o->hitbox_on |= 0x80u;
     o->vy = (int16_t)CARRIER_RISE_VY;
     c->wait = CARRIER_RISE_WAIT;
-    object_set_px_x(o, stage12_carrier_x(o->start_arg));
+    {
+        uint16_t x = stage12_carrier_x(o->start_arg);
+
+        if (c->mirrored != 0)           /* only the pixel's low byte is negated; its screen byte stays */
+            x = (uint16_t)((x & 0xFF00u) | (uint8_t)(0u - (uint8_t)x));
+        object_set_px_x(o, x);
+    }
     object_set_px_y(o, stage12_carrier_y(o->start_arg));
-    if (c->mirrored != 0)
-        object_set_x_low(o, (uint8_t)(0u - object_x_low(o)));
 }
 
 /*
@@ -572,6 +575,7 @@ static void carrier_wait(unsigned slot, Object *o)
 
 /*
  * @routine 12DD:74C CarryThenByState12DD
+ * @routine 12DE:074 MoveX12DE_074
  * WHAT IT DOES: Kind $34. The carry, then the state's handler: 0 loads, 1 rises, 2 waits, 3 (12DE:074) moves along X.
  * WAITS: no.
  */
@@ -619,7 +623,7 @@ static void spinner_load(unsigned slot, Object *o)
     unsigned arg;
 
     (void)object_load_record(slot);
-    object_set_vy_high(o, SPINNER_LOAD_VY_HIGH);
+    o->vy = (int16_t)(SPINNER_LOAD_VY_HIGH << 8);     /* the spinner's slot was emptied by w1_start_big (object_clear): the low byte is 0 */
     object_apply_velocity_y(slot);
     arg = o->start_arg;
     s->wait = stage12_spinner_wait(arg);
@@ -700,6 +704,7 @@ static void spinner_leave(unsigned slot, Object *o)
 
 /*
  * @routine 12DE:078 AnimateByWorkDThenState12DE
+ * @routine 12DE:127 TurnQuarter12DE
  * WHAT IT DOES: Kind $35. It steps the frame list its angle's bits 4 to 6 pick (one of four), then its state's handler: 0 loads,
  * 1 turns, 2 drifts, 3 homes, 4 leaves.
  * WAITS: no.
@@ -709,7 +714,7 @@ void stage12_kind_35(unsigned slot)
     Object *o = &g.objects[slot];
     Stage12Spinner *s = OBJECT_OWN(Stage12Spinner, o);
 
-    (void)object_step_frames(slot, stage12_spinner_list((s->angle & SPINNER_LIST_MASK) >> SPINNER_LIST_SHIFT));
+    (void)object_play_list(slot, stage12_spinner_list((s->angle & SPINNER_LIST_MASK) >> SPINNER_LIST_SHIFT));
     switch (o->state) {
     case 0: spinner_load(slot, o); break;
     case 1: spinner_turn(slot, o); break;

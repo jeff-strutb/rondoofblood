@@ -16,6 +16,7 @@
 #include "menu/menu_internal.h"
 #include "npce/font.h"
 #include "system/channels.h"
+#include "system/dev_state.h"
 #include "system/state.h"
 #include "video/video.h"
 
@@ -33,6 +34,7 @@ enum {
 };
 
 static uint8_t buffer[BUFFER_BYTES];    /* the glyph buffer: the rows of the glyph being drawn */
+STATE_KEEP(buffer);
 
 /*
  * @routine 00DD:01C ClearVramBlock
@@ -104,6 +106,7 @@ static void or_words(TileWord at, int low_at, int high_at)
 /*
  * @routine 00DD:104 OverlayGlyphRows
  * @routine 00DD:0FA OverlayGlyphPass
+ * @routine 00DD:133 OrBufferIntoVramLow
  * WHAT IT DOES: Draws a glyph into the tiles of an object's row by overlaying it on what is there: two
  * places one glyph number apart are set, the first has the glyph buffer's even bytes ORed into its low bytes, the
  * second its odd bytes into its high bytes. A pass does it with the column offset 0, then shifts the buffer right a
@@ -158,9 +161,8 @@ static void glyph_pass_by_step(const Object *o)
 static void glyph_reveal_next(unsigned object)
 {
     Object *o = &g.objects[object];
-    const uint8_t *string = menu_glyph_string(GLYPH_STRING(o));
-    unsigned at = 2u * GLYPH_COUNT(o) + 1;
-    uint16_t code = (uint16_t)(string[at] << 8 | string[at + 1]);
+    const MenuGlyphString *string = menu_glyph_string(GLYPH_STRING(o));
+    uint16_t code = string->codes[GLYPH_COUNT(o)];
     uint8_t glyph[32];
     unsigned i;
 
@@ -177,9 +179,9 @@ static void glyph_reveal_next(unsigned object)
             shift_buffer_right();
     glyph_pass_by_step(o);
     GLYPH_COUNT(o)++;
-    if (string[2u * GLYPH_COUNT(o) + 1] != 0)
+    if (GLYPH_COUNT(o) < string->count)
         return;
-    object_set_x_low(o, string[0]);    /* the object's screen (0, as placed) stays */
+    o->x = (uint32_t)string->x << 8;    /* the object was cleared at its placement and nothing else writes its X: screen and fraction 0 */
     o->frame = menu_glyph_frame(o->start_arg);
     o->sprite_set = menu_glyph_sprite_set(o->start_arg);
     GLYPH_COUNT(o) = GLIDE_STEPS;
@@ -197,14 +199,14 @@ static void glyph_reveal_next(unsigned object)
 static void glide_up(Object *o)
 {
     if (!(GLYPH_COUNT(o) & 1))
-        object_set_y_low(o, (uint8_t)(object_y_low(o) - 1));
+        o->y -= 0x100;      /* the pixel's low byte starts at $C8 or $D8 and goes down at most 8 times: no borrow, so the whole value is the same */
     if (--GLYPH_COUNT(o) == 0)
         o->state++;
 }
 
 /*
  * @routine 00DD:1F5 WaitThenStartGlide
- * WHAT IT DOES: Waits out the object's two-byte count (GLYPH_WAIT_LOW, then GLYPH_WAIT_HIGH), then, for the first title object, starts
+ * WHAT IT DOES: Waits out the object's two-byte count (GLYPH_WAIT), then, for the first title object, starts
  * script slot 7 as kind 2 with script 6; sets the glide's step count to 16 and goes on a state. Nothing found reaches
  * it (the state before it is not left that way).
  * WAITS: no.
@@ -213,9 +215,10 @@ static void wait_then_start_glide(unsigned object)
 {
     Object *o = &g.objects[object];
 
-    if (--GLYPH_WAIT_LOW(o) != 0)
-        return;
-    if (!(--GLYPH_WAIT_HIGH(o) & 0x80))
+    /* The original counted a low byte down and, each time it reached 0, a high byte, and left when the high byte went negative:
+       for a nonzero low byte L and high byte H (every title command's wait has L != 0) that is L + 256 * H frames, which is the
+       16-bit count's decrement to 0. */
+    if (--GLYPH_WAIT(o) != 0)
         return;
     if (object == OBJECT_FIRST_TITLE)
         script_slot_start(SCRIPT_SLOT_GLIDE, 2, 6);
@@ -234,7 +237,7 @@ static void glide_down(unsigned object)
     Object *o = &g.objects[object];
 
     if (!(GLYPH_COUNT(o) & 1))
-        object_set_y_low(o, (uint8_t)(object_y_low(o) + 1));
+        o->y += 0x100;      /* from $C8 or $D8 it goes up at most 8 times: no carry (and the object is cleared at the end) */
     if (--GLYPH_COUNT(o) == 0)
         object_clear(object);
 }

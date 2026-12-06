@@ -4,7 +4,7 @@
  * turned by the way it faces, its step by facing, the test that it is at her, and the claims of her object slots.
  *
  * Maria is object 0 of g.objects. An object is a slot of g.objects, named by an `unsigned` index. An animation of her objects is a
- * list of pairs (frames to show, frame) in her overlay (data/maria_tables.h, maria_object_animation_list); the pair's first byte is $FF to stop the
+ * list of steps (frames to show, frame) (data/maria_tables.h, maria_object_animation_list); a step's first byte is $FF to stop the
  * animation and $FE to start the list over. The object keeps the animation in play (ANIMATION), the step in its list (scroll_band),
  * and the frames left on the step (hurt_timer), as the player does (player_internal.h's ANIMATION macros).
  */
@@ -116,15 +116,14 @@ void maria_object_add_x(unsigned slot, uint16_t amount)
 static bool read_entry(Object *o)
 {
     for (;;) {
-        const uint8_t *list = maria_object_animation_list(ANIMATION(o));
-        unsigned at = 2u * ANIMATION_AT(o);
-        uint8_t time = list[at];
+        MariaAnimationStep step = maria_animation_step(maria_object_animation_list(ANIMATION(o)), ANIMATION_AT(o));
+        uint8_t time = step.frames;
 
         ANIMATION_TIMER(o) = time;
         if (time == ANIMATION_STOPPED)
             return false;
         if (time != ANIMATION_LOOPS) {
-            o->frame = list[at + 1];
+            o->frame = step.frame;
             return true;
         }
         ANIMATION_AT(o) = 0;
@@ -156,7 +155,7 @@ static bool step_animation(Object *o)
         ANIMATION_AT(o)++;
         return read_entry(o);
     }
-    o->frame = maria_object_animation_list(ANIMATION(o))[2u * ANIMATION_AT(o) + 1];
+    o->frame = maria_animation_step(maria_object_animation_list(ANIMATION(o)), ANIMATION_AT(o)).frame;
     return true;
 }
 
@@ -305,14 +304,14 @@ bool maria_object_near_player(unsigned slot)
 
     if (object_y_screen(o) == NEAR_ON_NEXT_SCREEN)
         return true;
-    point = (uint8_t)(object_y_low(richter()) + richter()->hitbox_dy);
+    point = (uint8_t)(object_px_y_in_screen(richter()) + richter()->hitbox_dy);
     if (object_px_x(o) >= 0x100)
         return false;
-    if ((uint8_t)((uint8_t)(object_x_low(o) - object_x_low(richter())) + NEAR_ACROSS_HALF) >= NEAR_ACROSS)
+    if ((uint8_t)((uint8_t)(object_px_x_in_screen(o) - object_px_x_in_screen(richter())) + NEAR_ACROSS_HALF) >= NEAR_ACROSS)
         return false;
     if (object_px_y(o) >= 0x100)
         return false;
-    return (uint8_t)((uint8_t)(object_y_low(o) - point) + NEAR_DOWN_HALF) < NEAR_DOWN;
+    return (uint8_t)((uint8_t)(object_px_y_in_screen(o) - point) + NEAR_DOWN_HALF) < NEAR_DOWN;
 }
 
 /* ---- the claims of her object slots ----------------------------------------------------------------------------------- */

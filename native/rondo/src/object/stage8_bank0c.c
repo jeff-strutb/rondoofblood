@@ -94,11 +94,13 @@ static void throw_debris(unsigned slot, Object *o)
     d->start_arg = scene(o)->debris;
     d->sprite_attr = DEBRIS_ATTR;
     object_set_px_y(d, DEBRIS_Y);
-    object_set_vy_high(d, (uint8_t)((next_random(g.random) & 0x1Fu) - 0x10u));
+    /* object_find_free emptied the slot and object_start_at_place copied only the place, and only whole speeds are written here:
+       each write replaces a speed whose fraction is 0. */
+    d->vy = (int16_t)(((next_random(&g.random) & 0x1Fu) - 0x10u) * 0x100);
     object_apply_velocity_y((unsigned)to);
-    object_set_vx_high(d, stage8_scene_debris_step(d->start_arg));
+    d->vx = stage8_scene_debris_step(d->start_arg);
     object_apply_velocity_x((unsigned)to);
-    object_set_vx_high(d, (uint8_t)((next_random(g.random) & 0x07u) - 0x03u));
+    d->vx = (int16_t)(((next_random(&g.random) & 0x07u) - 0x03u) * 0x100);
     object_apply_velocity_x((unsigned)to);
     scene(o)->debris++;
 }
@@ -123,7 +125,7 @@ static void kind_59(unsigned slot, Object *o)
     switch (o->state) {
     case 0:
         draw_block_list(SCENE_FIRST_LIST);
-        object_set_y_low(o, SCENE_Y);
+        object_set_px_y_in_screen(o, SCENE_Y);
         g.stage_vram_buffer[VRAM_BUFFER_SCENE] = SCENE_VRAM_FIRST;
         g.scroll_x_max = SCENE_HOLD_X_MAX;
         o->state++;
@@ -195,8 +197,8 @@ OBJECT_OWN_FITS(Stage8WeakPoint);
 #define WEAK_DY 0x08
 #define WEAK_FLOOR 0xB0
 #define WEAK_BREAKING_HIT 5
-#define FALLEN_STEP_X 0xF4
-#define FALLEN_STEP_Y 0x08
+#define FALLEN_STEP_X ((int16_t)0xF400)
+#define FALLEN_STEP_Y 0x0800
 #define ROW_FRAMES 4
 #define ROWS 0x12
 #define DEBRIS_COUNT 0x81
@@ -215,9 +217,9 @@ static bool throw_piece(unsigned slot, uint8_t row)
         return false;
     object_start_at_place(KIND_PIECE, slot, (unsigned)to);
     p = &g.objects[to];
-    object_set_vx_high(p, step.x);
+    p->vx = step.x;                     /* the slot was emptied by object_find_free: both speeds were 0 */
     object_apply_velocity_x((unsigned)to);
-    object_set_vy_high(p, step.y);
+    p->vy = step.y;
     object_apply_velocity_y((unsigned)to);
     return true;
 }
@@ -271,9 +273,9 @@ static void kind_5b(unsigned slot, Object *o)
     case 1:
         object_apply_gravity(slot);
         object_apply_velocity_y(slot);
-        if (object_y_low(o) < WEAK_FLOOR)
+        if (object_px_y_in_screen(o) < WEAK_FLOOR)
             break;
-        object_set_y_low(o, WEAK_FLOOR);
+        object_set_px_y_in_screen(o, WEAK_FLOOR);
         o->hitbox_on = 1;
         o->state++;
         break;
@@ -282,9 +284,9 @@ static void kind_5b(unsigned slot, Object *o)
             break;
         object_clear(FALLEN_SLOT);
         object_start_at_place(KIND_FALLEN, slot, FALLEN_SLOT);
-        object_set_vx_high(fallen, FALLEN_STEP_X);
+        fallen->vx = FALLEN_STEP_X;     /* the slot was emptied by object_clear: both speeds were 0 */
         object_apply_velocity_x(FALLEN_SLOT);
-        object_set_vy_high(fallen, FALLEN_STEP_Y);
+        fallen->vy = FALLEN_STEP_Y;
         object_apply_velocity_y(FALLEN_SLOT);
         w->count = ROW_FRAMES;
         w->row = 0;
@@ -318,9 +320,9 @@ static void kind_5b(unsigned slot, Object *o)
         if (to < 0)
             break;
         object_start_at_place(KIND_DEBRIS, slot, (unsigned)to);
-        (void)next_random(g.random);
+        (void)next_random(&g.random);
         object_apply_velocity_x((unsigned)to);
-        (void)next_random(g.random);
+        (void)next_random(&g.random);
         object_apply_velocity_y((unsigned)to);
         sound_play(DEBRIS_SOUND);
         scene(&g.objects[SCENE_SLOT])->started = 1;

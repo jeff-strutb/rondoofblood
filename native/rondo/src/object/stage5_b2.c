@@ -102,7 +102,7 @@ void stage5_chase_and_rise(unsigned slot)
     throw_upward(o);
     (void)stage5_step_frames_facing_player(slot, LIST_FACING_CHASE);
     stage5_sound_every_fourth_frame(slot);
-    if (object_px_y(o) >= PAGE || object_y_low(o) >= COUNTER_RISE_HEIGHT(o))
+    if (object_px_y(o) >= PAGE || object_px_y_in_screen(o) >= COUNTER_RISE_HEIGHT(o))
         return;
     o->substate++;
 }
@@ -122,7 +122,7 @@ void stage5_hover_near_top(unsigned slot)
     object_apply_velocity(slot);
     if (object_px_y(o) >= PAGE)
         return;
-    if (object_y_low(o) >= 0x10u) {
+    if (object_px_y_in_screen(o) >= 0x10u) {
         if (FRAME_COUNT(o) & 0x01u)
             return;
         object_halve_velocity(&g.objects[slot]);
@@ -434,7 +434,7 @@ static void slash_along_list(unsigned slot)
     FrameStep step;
 
     WALKER_SLASH_ENDED(o) = 0;
-    step = object_step_frames(slot, stage5_b2_slash_list());
+    step = object_play_list(slot, stage5_b2_slash_list());
     if (step == FRAME_LIST_ENDED) {
         WALKER_SLASH_ENDED(o) = 0x01;
         o->state = STATE_NEAR;
@@ -444,7 +444,9 @@ static void slash_along_list(unsigned slot)
         return;
     if (o->frame == 0x2B)
         sound_play(SOUND_SLASH);
-    object_set_vx_high(o, stage5_b2_slash_speed(WALKER_SIDE(o)));      /* the fraction stays */
+    /* LIVE: the fraction is what this walker's last X speed left: a leap's speed (the shared leap table has fractions $40 and $C0, turned
+       about for a side) or the hop's */
+    o->vx = (int16_t)((o->vx & 0x00FF) | (uint16_t)stage5_b2_slash_speed(WALKER_SIDE(o)) << 8);
     if (move_turning_at_walls(slot))
         stage5_spawn_shot_from_frame(slot);
 }
@@ -458,7 +460,7 @@ static void land_then_wait(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    (void)object_step_frames(slot, stage5_b2_land_list());
+    (void)object_play_list(slot, stage5_b2_land_list());
     if (!lands(slot))
         return;
     sound_play(SOUND_LAND);
@@ -584,10 +586,10 @@ static bool find_nearby(Object *o)
         if (t->kind == 0 || (object_px_x(t) | object_px_y(t)) >= PAGE)
             continue;
         offset = t->facing_left ? (uint8_t)(0u - t->hitbox_dx) : t->hitbox_dx;
-        centre = (uint8_t)(object_x_low(t) + offset);
-        if (distance_between(centre, object_x_low(o)) >= GRAB_ACROSS)
+        centre = (uint8_t)(object_px_x_in_screen(t) + offset);
+        if (distance_between(centre, object_px_x_in_screen(o)) >= GRAB_ACROSS)
             continue;
-        if (distance_between(object_y_low(t), object_y_low(o)) >= GRAB_DOWN)
+        if (distance_between(object_px_y_in_screen(t), object_px_y_in_screen(o)) >= GRAB_DOWN)
             continue;
         PALE_HELD_SLOT(o) = (uint8_t)other;
         return true;

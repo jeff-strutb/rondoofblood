@@ -58,7 +58,6 @@ void stage4_kind_30(unsigned slot)
     Object *o = &g.objects[slot];
     unsigned to;
     int found;
-    uint8_t row;
 
     if (o->state == 0) {
         (void)object_load_record(slot);
@@ -84,8 +83,7 @@ void stage4_kind_30(unsigned slot)
     object_clear(to);
     object_start_at_place(0x31, slot, to);
     g.objects[to].start_arg = o->start_arg;
-    row = (uint8_t)((o->start_arg & 0x03u) << 1);
-    object_set_emit_wait(o, object_word(stage4_emit_wait(row, 1), stage4_emit_wait(row, 0)));
+    object_set_emit_wait(o, stage4_emit_wait(o->start_arg & 0x03u));
 }
 
 /* ---- kind $31: the part that enters ---- */
@@ -115,7 +113,7 @@ static bool scroll_short_of_right_end(void)
         return true;
     if (diff == 0)
         return false;
-    return scroll_low(g.scroll_x[0]) < 0xE0;
+    return scroll_px_in_screen(g.scroll_x[0]) < 0xE0;
 }
 
 /*
@@ -135,18 +133,18 @@ static void enter_by_side_or_float(unsigned slot)
         place_right_walking_left(o);
         o->hitbox_on = 0;
         o->sprite_flip = 0x80;
-        base = (uint8_t)((next_random(g.random) & 0x3Fu) + 0x48u);
-        offset = (uint8_t)(next_random(g.random) & 0x0Fu);
+        base = (uint8_t)((next_random(&g.random) & 0x3Fu) + 0x48u);
+        offset = (uint8_t)(next_random(&g.random) & 0x0Fu);
         object_set_px_y(o, (uint8_t)(offset + base));    /* screen 0, at the height chosen */
         o->loop_flags = 0x20;
         o->hit_reaction = 0;
         return;
     }
-    if (object_x_low(player) < 0x40) {
+    if (object_px_x_in_screen(player) < 0x40) {
         place_right_walking_left(o);
         return;
     }
-    if (object_x_low(player) < 0xC0 && scroll_short_of_right_end() && player->facing_left == 0) {
+    if (object_px_x_in_screen(player) < 0xC0 && scroll_short_of_right_end() && player->facing_left == 0) {
         place_right_walking_left(o);
         return;
     }
@@ -173,13 +171,14 @@ static void bob_on_cosine(unsigned slot)
 
 /*
  * @routine 07DD:5EB StepThenByState07DDC5EB
+ * @routine 07DD:604 StepList07DDC610
  * WHAT IT DOES: Steps its list ($C610) and goes to the state's handler: 0 enters (by the side or floating), 1 bobs on the cosine
  * (the table has no more).
  * WAITS: no.
  */
 void stage4_kind_31(unsigned slot)
 {
-    (void)object_step_frames(slot, stage4_step_list());
+    (void)object_play_list(slot, stage4_step_list());
     switch (g.objects[slot].state) {
     case 0: enter_by_side_or_float(slot); break;
     case 1: bob_on_cosine(slot); break;
@@ -205,7 +204,7 @@ static void bob_slowly_on_cosine(unsigned slot)
     RIDER_ANGLE(o) = (uint8_t)(angle + 2u);
     if (angle + 2u <= 0xFFu)
         return;
-    object_set_y_low(o, 0xCE);
+    object_set_px_y_in_screen(o, 0xCE);
 }
 
 /*
@@ -270,7 +269,7 @@ static void follow_carrier(unsigned slot)
     if ((object_px_x(o) | object_px_y(o)) >= 0x100)
         return;
     object_copy_place(o->start_arg, slot);
-    object_set_vy_high(o, 0x04);
+    o->vy = (int16_t)((o->vy & 0x00FF) | 0x0400);   /* the fraction stays: live (the callers' kinds also set this Y speed whole elsewhere) */
     object_apply_velocity_y(slot);
 }
 
@@ -305,7 +304,7 @@ static void raise_six_segments(unsigned slot)
     follow_carrier(slot);
     if (o->start_arg == 0xFF)
         bob_slowly_on_cosine(slot);
-    if (object_step_frames(slot, stage4_raise_list()) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage4_raise_list()) != FRAME_LIST_ENDED)
         return;
     restart_animation(o);
     o->state++;
@@ -337,7 +336,7 @@ static void homing_on_player(unsigned slot)
     uint8_t aim;
     uint16_t speed;
 
-    (void)object_step_frames(slot, stage4_homing_list());
+    (void)object_play_list(slot, stage4_homing_list());
     aim = angle_between_offset(object_px_x(o), object_px_y(o), object_px_x(player), object_px_y(player), 0x0000, 0xFFE0);
     RIDER_ANGLE(o) = turn_angle_toward(RIDER_ANGLE(o), aim, 0x01);
     pulse = scale_by_cosine(RIDER_PULSE(o), 0x00C0);
@@ -363,7 +362,7 @@ static void stop_at_place_of_rider(unsigned slot)
     if (object_px_x(o) >= 0x100)
         return;
     arg = (uint8_t)(g.objects[(uint8_t)(o->substate << 1)].start_arg & 0x7Fu);
-    if (object_x_low(o) >= stage4_rider_place(arg))
+    if (object_px_x_in_screen(o) >= stage4_rider_place(arg))
         return;
     o->vx = 0x0020;
     o->substate++;
@@ -381,9 +380,9 @@ static void bounce_to_rest(unsigned slot)
 
     object_apply_gravity(slot);
     object_apply_velocity(slot);
-    if (object_px_y(o) >= 0x100 || object_y_low(o) < 0xB8)
+    if (object_px_y(o) >= 0x100 || object_px_y_in_screen(o) < 0xB8)
         return;
-    object_set_y_low(o, 0xB8);
+    object_set_px_y_in_screen(o, 0xB8);
     if (RIDER_BOUNCES(o) >= 0x03) {
         o->state = 0x02;                        /* @routine 07DD:7DD StartState2_07DD */
         return;

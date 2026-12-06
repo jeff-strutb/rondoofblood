@@ -16,6 +16,7 @@
 #include "player/maria_internal.h"
 #include "player/maria_twins.h"
 #include "video/video.h"
+#include "player/player_place.h"
 
 enum {
     SLOT_ITEM = 5,
@@ -203,7 +204,7 @@ static int low_columns_blocked(uint8_t *answer)
     uint8_t read;
 
     for (column = 0; column < LOW_COLUMNS; column++) {
-        read = maria_read_below((uint8_t)(object_x_low(o) + maria_column_offset(column)), BELOW_LOW).answer;
+        read = maria_read_below((uint8_t)(object_px_x_in_screen(o) + maria_column_offset(column)), BELOW_LOW).answer;
         if (read & TILE_BLOCKS) {
             *answer = (uint8_t)(read & TILE_BLOCKS);
             return (int)column;
@@ -264,12 +265,12 @@ void maria_item4_walk(void)
         if (columns_marked()) {
             g.pad_overrides[2] = 0;
             g.pad_overrides[3] = 0;
-            if (object_y_low(o) >= ITEM4_LOW_Y) {
+            if (object_px_y_in_screen(o) >= ITEM4_LOW_Y) {
                 g.pad_overrides[2] = 1;
                 g.pad_overrides[3] = 1;
             }
         } else {
-            object_set_y_low(o, (uint8_t)(object_y_low(o) + 1));
+            player_place_y_add(o, 1);
             maria_read_columns();
             if (maria_has_no_footing()) {
                 maria_item4_to_air();
@@ -284,14 +285,14 @@ void maria_item4_walk(void)
     (void)maria_land_on_floor();
     if (g.pad_held & PAD_RIGHT_BIT) {
         o->facing_left = 0;
-        object_set_x_low(o, (uint8_t)(object_x_low(o) + 1));
+        player_place_x_add(o, 1);
         open = maria_item4_blocked();
-        object_set_x_low(o, (uint8_t)(object_x_low(o) - 1));
+        player_place_x_add(o, -1);
     } else if (g.pad_held & PAD_LEFT_BIT) {
         o->facing_left = 1;
-        object_set_x_low(o, (uint8_t)(object_x_low(o) - 1));
+        player_place_x_add(o, -1);
         open = maria_item4_blocked();
-        object_set_x_low(o, (uint8_t)(object_x_low(o) + 1));
+        player_place_x_add(o, 1);
     } else {
         maria_item4_still();
         return;
@@ -333,7 +334,7 @@ void maria_item4_air(void)
             }
         }
         if (landed) {
-            object_set_y_low(o, (uint8_t)(object_y_low(o) - g.column_row[column]));
+            player_place_y_add(o, -(int)g.column_row[column]);
             maria_replace_slots_one_two_kind5();
             sound_play(o->vy >= HARD_LANDING_SPEED * 0x100 ? SOUND_ITEM4_HARD : SOUND_ITEM4_LAND);
             maria_stop_moving();

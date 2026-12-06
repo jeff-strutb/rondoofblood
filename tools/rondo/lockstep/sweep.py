@@ -39,9 +39,15 @@ def run(stage, section, frames):
     os.makedirs(out, exist_ok=True)
     args = [sys.executable, os.path.join(HERE, 'lockstep.py'), '%02X' % stage, '--section', str(section), '--frames', str(frames),
             '--out', out]
+    env = dict(os.environ, PALTRACE_PSG=os.path.join(out, 'original.psg'), RONDO_DEV_PSG=os.path.join(out, 'port.psg'))
     try:
-        r = subprocess.run(args, capture_output=True, text=True, timeout=3600)
+        r = subprocess.run(args, capture_output=True, text=True, timeout=3600, env=env)
         text = r.stdout + r.stderr
+        p = subprocess.run([sys.executable, os.path.join(HERE, '..', 'psgcompare', 'psgcompare.py'), env['PALTRACE_PSG'],
+                            env['RONDO_DEV_PSG'], '--show', '10'], capture_output=True, text=True, timeout=600)
+        with open(os.path.join(out, 'psg.txt'), 'w') as f:
+            f.write(p.stdout + p.stderr)
+        text += 'psg: ' + ((p.stdout + p.stderr).strip().splitlines() or ['no output'])[-1] + '\n'
     except subprocess.TimeoutExpired:
         text = 'lockstep: timed out'
     with open(os.path.join(out, 'report.txt'), 'w') as f:
@@ -67,6 +73,7 @@ def main():
             head = next((l for l in lines if 'paired' in l), lines[0] if lines else 'no output')
             firsts = [l for l in lines if l.startswith('pair ') and 'random bytes part' not in l][:3]
             verdict = 'no differences' if any(l == 'no differences' for l in lines) else ('; '.join(firsts) or lines[-1] if lines else '')
+            verdict += ' | ' + next((l for l in lines if l.startswith('psg: ')), 'psg: none')
             results.append((stage, section, head, verdict))
             print('%02X s%d: %s | %s' % (stage, section, head, verdict), flush=True)
     with open(os.path.join(compare.NATIVE, 'build/lockstep/summary.txt'), 'w') as f:

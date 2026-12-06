@@ -45,7 +45,13 @@ typedef OBJECT_OWN_VIEW {
 OBJECT_OWN_FITS(AnnouncerFall);
 #define FALL_PULL_LOW(o) ((uint8_t)OBJECT_OWN(AnnouncerFall, o)->fall_pull)
 
-/* @routine 0255:067 ClearScrollSpeeds: every layer's scroll stopped. */
+/* @routine 0255:067 ClearScrollSpeeds: every layer's scroll stopped.
+   @routine 024D:0C5 StageScrollSpeedsOff
+   @routine 10BD:0C5 MapThenFade10BD
+   @routine 0A8D:66A StepField82Table0A8D
+   @routine 0BED:66A StepField82Table0BED
+   @routine 0D4D:66A StepField82Table0D4D
+   @routine 12CD:0C5 StageScrollSpeedsOff12CD */
 void stage_scroll_speeds_off(void)
 {
     for (unsigned i = 0; i < SCROLL_ENTRIES; i++) {
@@ -54,7 +60,25 @@ void stage_scroll_speeds_off(void)
     }
 }
 
-/* @routine 024D:66A StageSectionNext: the stage on to its next section: g.section_index counted on and g.section_entry from the order. */
+/* @routine 024D:66A StageSectionNext: the stage on to its next section: g.section_index counted on and g.section_entry from the order.
+   @routine 05BD:66A StageSectionNext05BD
+   @routine 071D:66A StageSectionNext071D
+   @routine 087D:66A StageSectionNext087D
+   @routine 09DD:66A StageSectionNext09DD
+   @routine 0B3D:66A StageSectionNext0B3D
+   @routine 0C9D:66A StageSectionNext0C9D
+   @routine 0DFD:66A StageSectionNext0DFD
+   @routine 0EAD:66A StageSectionNext0EAD
+   @routine 0F5D:66A StageSectionNext0F5D
+   @routine 100D:66A StageSectionNext100D
+   @routine 10BD:66A StageSectionNext10BD
+   @routine 116D:66A StageSectionNext116D
+   @routine 12CD:66A StageSectionNext12CD
+   @routine 160D:66A StageSectionNext160D
+   @routine 16BD:66A StageSectionNext16BD
+   @routine 18CD:66A StageSectionNext18CD
+   @routine 07CD:66A StageSectionNext07CD
+   @routine 092D:66A StageSectionNext092D */
 void stage_section_next(void)
 {
     g.section_index++;
@@ -86,7 +110,9 @@ static WaitRun forced_walk(void)
     return WAIT_DONE;
 }
 
-/* The last step of a fall: the stage set up again and the player walked on by `pad`. */
+/* The last step of a fall: the stage set up again and the player walked on by `pad`.
+   @routine 024D:39C StageFallRightDone
+   @routine 024D:3EC StageFallLeftDone */
 static WaitRun fall_done(uint8_t pad)
 {
     WaitRun run = stage_init();
@@ -100,7 +126,8 @@ static WaitRun fall_done(uint8_t pad)
     return WAIT_DONE;
 }
 
-/* @routine 024D:373 StageFallPose: the player's animation 0 and its sound, the fall's step counted on. */
+/* @routine 024D:373 StageFallPose: the player's animation 0 and its sound, the fall's step counted on.
+   @routine 024D:3E9 StageFallStepNext */
 static void fall_pose(void)
 {
     stage_player_animation_set(0);
@@ -109,13 +136,15 @@ static void fall_pose(void)
 }
 
 /* The fall's middle step: the player idle, his animation sound, and until his X passes `limit` on a screen past the first the
-   step counts on; else his landing. */
+   step counts on; else his landing.
+   @routine 024D:380 StageFallRightLand
+   @routine 024D:3D0 StageFallLeftLand */
 static void fall_land(bool right, uint8_t limit)
 {
     stage_player_animation_tick();
     stage_player_animation_sound();
     if (object_x_screen(&g.objects[0]) != 0
-        && (right ? object_x_low(&g.objects[0]) >= limit : object_x_low(&g.objects[0]) < limit)) {
+        && (right ? object_px_x_in_screen(&g.objects[0]) >= limit : object_px_x_in_screen(&g.objects[0]) < limit)) {
         g.fall_step++;
         return;
     }
@@ -152,6 +181,7 @@ static WaitRun fall(bool right)
 
 /*
  * @routine 024D:2E5 StageEntranceStep
+ * @routine 024D:30E StageEntranceByKind
  * WHAT IT DOES: A frame of the player's entrance: the music stopped (not in stage $10; faded for stage $87), the entrance run by
  * g.entrance_kind's kind, and once play has begun (sub-mode 1) the player moved, the other objects cleared and the stage's
  * objects set up.
@@ -281,17 +311,17 @@ static WaitRun cleared_finish(void)
         g.step_x[0] = 0x0100;
         /* DEC OBJ_X_LO (024D:5FC): the player is walked back a pixel against the scroll's pixel, so he stays where he stands on
            the map while the camera moves on; the low byte alone, as the original's DEC (no borrow into the screen byte) */
-        object_set_x_low(&g.objects[0], (uint8_t)(object_x_low(&g.objects[0]) - 1u));
+        object_set_px_x_in_screen(&g.objects[0], (uint8_t)(object_px_x_in_screen(&g.objects[0]) - 1u));
         run = stage_camera_step();
         if (run == WAIT_ON)
             return run;
         run = scroll_and_objects();
         if (run == WAIT_ON)
             return run;
-        if (scroll_high(g.scroll_x[0]) == SCROLL_END_SCREEN) {
+        if (scroll_screen(g.scroll_x[0]) == SCROLL_END_SCREEN) {
             stage_scroll_speeds_off();
-            g.step_x[0] = step_with_high(g.step_x[0], 0);
-            g.step_x[2] = step_with_low(g.step_x[2], 0);
+            g.step_x[0] = step_with_whole(g.step_x[0], 0);
+            g.step_x[2] = step_with_fraction(g.step_x[2], 0);
             sound_play(SOUND_LEAVE);
             g.exit_step++;
         }
@@ -325,7 +355,7 @@ static WaitRun cleared_finish(void)
         run = scroll_and_objects();
         if (run == WAIT_ON)
             return run;
-        if (object_x_low(&g.objects[0]) == WALK_ON_X) {
+        if (object_px_x_in_screen(&g.objects[0]) == WALK_ON_X) {
             g.display_delay = 2;                     /* the next section after the walk: the walk cleared, */
             PAD_FORCE_FRAMES(&g.objects[0]) = 0;
             g.hit_attack_flags = 0;
@@ -344,6 +374,7 @@ static WaitRun cleared_finish(void)
 
 /*
  * @routine 024D:70A StageClearedLeaveScene
+ * @routine 024D:720 StageLeaveByRoute
  * WHAT IT DOES: Stops the music, clears the objects; with g.exit_route's low bits zero changes section, else leaves by route
  * (StageLeaveByRoute: keeps the route, ends the mode, holds the display two frames and hides the player).
  */
@@ -431,6 +462,15 @@ void stage_state_enter(void)
 
 /*
  * @routine 024D:7A1 StageDeathByStep
+ * @routine 024D:7D5 StageDeathLeapStart
+ * @routine 024D:7DB StageNextDeathStep
+ * @routine 12CD:7A1 StageDeathByStep12CD
+ * @routine 024D:7F3 StagePauseCdThenStock
+ * @routine 024E:00B StageStockTake
+ * @routine 024E:023 StageWaitTimerStep
+ * @routine 024E:002 StageStockCheck
+ * @routine 024E:019 StageWaitThenStepTwo
+ * @routine 050E:019 StageWaitTimerToStep2
  * WHAT IT DOES: A frame of the death: but for step 3 the camera and objects run slowed (time-slowing mode 3) with their hit
  * tests; then the player's move; then the step g.mode_step names: the leap (0), the fall (1), the CD paused and a life taken
  * (2), the wait (3), the stage's state entered again (4), the stock check (5) and the wait to step 2 (6).
@@ -495,16 +535,7 @@ WaitRun stage_sub_death(void)
     case 2:
         music_pause();
         if (g.stock != 0) {
-            uint8_t stock = g.stock;                /* StageStockTake: one from the stock, in decimal */
-            uint8_t low = (uint8_t)((stock & 0x0F) - 1);
-            uint8_t high = (uint8_t)((stock >> 4) - ((low >> 4) & 1));
-
-            stock = (uint8_t)((high << 4) | (low & 0x0F));
-            if (low & 0x10)
-                stock = (uint8_t)(stock - 0x06);
-            if (high & 0x10)
-                stock = (uint8_t)(stock - 0x60);
-            g.stock = stock;
+            g.stock--;                              /* StageStockTake: one from the stock (it is not 0 here) */
             stock_wait();
         } else {
             g.mode_done = 0x80;

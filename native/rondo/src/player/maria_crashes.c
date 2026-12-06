@@ -16,6 +16,7 @@
 #include "data/maria_d4_tables.h"
 #include "object/object.h"
 #include "player/maria_d4.h"
+#include "player/player_place.h"
 
 /* Maria is object 0. */
 #define MARIA (&g.objects[0])
@@ -87,7 +88,7 @@ static void crash0_start(unsigned slot)
     o->hitbox_on = 1;
     HIT_KIND(o) = K13_HIT_KIND;
     maria_object_from_player(slot);
-    object_set_x_low(o, object_x_low(MARIA));     /* only the low byte: the slot keeps the rest of its place as it had it */
+    player_place_x_to(o, object_px_x_in_screen(MARIA));     /* only the low byte: the slot keeps the rest of its place as it had it */
     o->sprite_set = K13_SPRITE_SET;
     o->frame = K13_FRAME;
     maria_set_velocity_y_from_table(slot, K13_RISE_SPEED);
@@ -116,12 +117,12 @@ static void crash0_rise(unsigned slot)
             maria_object_next_state(slot);
             return;
         }
-        if (object_px_y(o) < 0x100 && (uint8_t)(object_y_low(o) - object_y_low(MARIA) + K13_NEAR) < K13_NEAR_SPAN) {
+        if (object_px_y(o) < 0x100 && (uint8_t)(object_px_y_in_screen(o) - object_px_y_in_screen(MARIA) + K13_NEAR) < K13_NEAR_SPAN) {
             g.crash_meeting = MET;
             return;
         }
     }
-    if (object_y_screen(o) == BELOW_SCREEN && object_y_low(o) < K13_LOW_Y)
+    if (object_y_screen(o) == BELOW_SCREEN && object_px_y_in_screen(o) < K13_LOW_Y)
         object_clear(slot);
 }
 
@@ -272,7 +273,7 @@ static bool near_maria(const Object *o)
 {
     if (object_px_x(o) >= 0x100)
         return false;
-    return (uint8_t)(object_x_low(o) - object_x_low(MARIA) + NEAR) < NEAR_SPAN;
+    return (uint8_t)(object_px_x_in_screen(o) - object_px_x_in_screen(MARIA) + NEAR) < NEAR_SPAN;
 }
 
 /*
@@ -322,9 +323,9 @@ static void crash1_start(unsigned slot)
     o->hitbox_on = 1;
     HIT_KIND(o) = K14_HIT_KIND;
     maria_object_from_player(slot);
-    object_set_y_low(o, object_y_low(MARIA));     /* only the low byte: the slot keeps the rest of its place as it had it */
-    KEPT_Y(o) = object_y_low(MARIA);
-    KEPT_X(o) = object_x_low(MARIA);
+    player_place_y_to(o, object_px_y_in_screen(MARIA));     /* only the low byte: the slot keeps the rest of its place as it had it */
+    KEPT_Y(o) = object_px_y_in_screen(MARIA);
+    KEPT_X(o) = object_px_x_in_screen(MARIA);
     o->sprite_set = K14_SPRITE_SET;
     o->frame = K14_FRAME;
     crash1_enter(slot);
@@ -380,7 +381,7 @@ static void crash1_cross(unsigned slot)
     maria_object_move(slot);
     if (!maria_object_far_off_screen(slot))
         return;
-    object_set_y_low(o, (uint8_t)(K14_MIRROR - object_y_low(o) + K14_MIRROR));
+    player_place_y_add(o, 2 * K14_MIRROR - 2 * (int)object_px_y_in_screen(o));     /* the low byte becomes K14_MIRROR - low + K14_MIRROR */
     o->facing_left = (uint8_t)(o->facing_left ^ 1);
     crash1_enter(slot);
 }

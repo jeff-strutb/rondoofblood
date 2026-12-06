@@ -1,6 +1,6 @@
 /*
  * stage5_more_tables.h: the one table of the routines zStage 5's piece B takes from other record files (enemies_stage09_temp.c's
- * TouchesPlayerMark), read from the objects' overlay at the address the original's code read it at.
+ * TouchesPlayerMark), held in data/stage5_data.h.
  */
 #ifndef RONDO_STAGE5_MORE_TABLES_H
 #define RONDO_STAGE5_MORE_TABLES_H

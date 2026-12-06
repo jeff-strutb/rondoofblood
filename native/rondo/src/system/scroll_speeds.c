@@ -9,6 +9,8 @@
 
 /*
  * @routine 0255:067 ClearScrollSpeeds
+ * @routine 10C5:3F7 ClearScrollSpeedsB
+ * @routine 12D5:3F0 ClearScrollSpeedsC
  * WHAT IT DOES: Stops every layer's scroll: the eight X speeds and the eight Y speeds go to zero.
  */
 void scroll_speeds_clear(void)
@@ -25,8 +27,8 @@ void scroll_speeds_clear(void)
 void scroll_speeds_from_bands(void)
 {
     for (unsigned entry = 0; entry < SCROLL_ENTRIES; entry++) {
-        g.speed_x[entry] = (uint8_t)(scroll_low(g.scroll_x[entry]) - scroll_low(g.band_x[entry]));
-        g.speed_y[entry] = (uint8_t)(scroll_low(g.scroll_y[entry]) - scroll_low(g.band_y[entry]));
+        g.speed_x[entry] = (uint8_t)(scroll_px_in_screen(g.scroll_x[entry]) - scroll_px_in_screen(g.band_x[entry]));
+        g.speed_y[entry] = (uint8_t)(scroll_px_in_screen(g.scroll_y[entry]) - scroll_px_in_screen(g.band_y[entry]));
     }
 }
 

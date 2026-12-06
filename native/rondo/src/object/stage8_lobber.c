@@ -51,7 +51,7 @@ static void restart_animation(Object *o)
 static FrameStep face_player_play_list(unsigned slot, Stage8LobberList list)
 {
     g.objects[slot].facing_left = object_side_of_player(slot) & 1u;
-    return object_step_frames(slot, stage8_lobber_list(list));
+    return object_play_list(slot, stage8_lobber_list(list));
 }
 
 /*
@@ -63,7 +63,7 @@ static void step_walk(unsigned slot, Object *o)
 {
     if (face_player_play_list(slot, STAGE8_LOBBER_WALK) != FRAME_CHANGED)
         return;
-    object_set_vx_high(o, stage8_lobber_step_speed(lobber(o)->way));
+    o->vx = stage8_lobber_step_speed(lobber(o)->way);   /* vx is 0: the slot started empty, the leap's landing zeroes it */
     object_apply_velocity_x(slot);
 }
 

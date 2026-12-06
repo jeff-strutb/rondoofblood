@@ -10,6 +10,7 @@
 #include "data/stage9_tables.h"
 #include "object/stage9.h"
 #include "player/player.h"
+#include "system/dev_state.h"
 #include "video/video.h"
 
 #define RIPPLE_COLUMNS_MAX 24u
@@ -28,7 +29,9 @@ typedef struct RippleSet {
 } RippleSet;
 
 static RippleSet ripple_a = { false, 0x17, 0x58, 0xB8, { 0 }, { 0 }, { 0 } };
+STATE_KEEP(ripple_a);
 static RippleSet ripple_b = { true, 0x14, 0x4C, 0x98, { 0 }, { 0 }, { 0 } };
+STATE_KEEP(ripple_b);
 
 /*
  * @routine 0ECB:4D7 ColumnPoint0ECB, 0ECB:788 ColumnPointB0ECB
@@ -65,16 +68,16 @@ static void ripple_under_player(RippleSet *set, unsigned slot)
 
     if ((g.column_hit[0] | g.column_hit[1] | g.column_hit[2]) == 0)
         return;
-    if ((object_y_low(player) & 0x80u) != 0)
+    if ((object_px_y_in_screen(player) & 0x80u) != 0)
         return;
     if ((object_y_screen(player) | object_y_screen(o) | object_x_screen(o)) != 0)
         return;
-    column = (uint8_t)(object_x_low(player) - object_x_low(o) + set->half);
+    column = (uint8_t)(object_px_x_in_screen(player) - object_px_x_in_screen(o) + set->half);
     if (column >= set->width)
         return;
     column >>= 3;
     set->bumps[column]++;
-    object_add_y_low(player, 2);
+    object_add_px_y_in_screen(player, 2);
     column--;
     if ((column & 0x80u) == 0)
         set->bumps[column]++;

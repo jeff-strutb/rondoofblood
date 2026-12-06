@@ -1,28 +1,35 @@
 /*
  * overlay_tables.h: the tables the palette effects and the list channels read, as one set the caller chooses: the title's
- * (data/menu_tables.h) or another overlay's, whose bank holds the same code with its own tables (the ending's:
- * data/ending_tables.h). A reader a set does not have is 0: the effect or the channel kind that needs it says so and gives up.
+ * (data/menu_tables.h) or another overlay's, whose bank holds the same code with its own tables (the cutscenes': data/
+ * scene_bank_tables.h; the ending's: data/ending_tables.h). A reader a set does not have is 0: the effect or the channel kind that
+ * needs it says so and gives up. Every table is typed (data/effect_lists.h, data/vram_list.h, data/menu_tables.h's lists of
+ * copies); no set has a kind 1 list channel's list, as no overlay of the front end starts a kind 1 channel.
  */
 #ifndef RONDO_OVERLAY_TABLES_H
 #define RONDO_OVERLAY_TABLES_H
 
 #include <stdint.h>
 
-#include "data/video_tables.h"
+#include "data/effect_lists.h"
+#include "data/menu_tables.h"
+#include "data/vram_list.h"
 #include "system/wait.h"
 
+/* Kind 5's palettes: the colour addresses the flash writes its colour over (as the list holds them: the effect masks them). */
+typedef struct OverlayFlashPalettes {
+    const uint16_t *at;
+    unsigned count;
+} OverlayFlashPalettes;
+
 typedef struct OverlayTables {
-    const uint8_t *(*effect_list)(uint8_t list);        /* kind 1's list of packed palettes */
-    const uint8_t *(*effect_fade_list)(uint8_t list);   /* kind 2's */
-    const uint8_t *(*effect_shade_list)(uint8_t list);  /* kind 3's */
-    const uint8_t *(*effect_colour)(uint8_t list);      /* kind 4's four bytes */
-    const uint8_t *(*effect_blocks)(const uint8_t *pointer);   /* the packed palette's blocks the pointer word names */
+    const EffectPaletteList *(*effect_list)(uint8_t list);      /* kind 1's list of packed palettes */
+    const EffectFadeList *(*effect_fade_list)(uint8_t list);    /* kind 2's */
+    const EffectShadeList *(*effect_shade_list)(uint8_t list);  /* kind 3's */
+    const EffectColour *(*effect_colour)(uint8_t list);         /* kind 4's colour */
     uint16_t (*flash_colour)(unsigned index);           /* kind 5's */
-    const uint8_t *(*flash_palettes)(void);
-    const uint8_t *(*channel_list)(uint8_t list);       /* a kind 1 channel's list */
-    uint16_t (*copy_list_start)(uint8_t list);          /* where a kind 3 channel's list of copies starts */
-    CopyStep (*copy_step)(uint16_t place, unsigned map_columns);              /* the step of a list of copies at a place */
-    VramList (*vram_list)(uint8_t number);              /* a video-memory list by number */
+    OverlayFlashPalettes (*flash_palettes)(void);
+    const OverlayCopyList *(*copy_list)(uint8_t list);  /* a kind 3 channel's list of copies */
+    VramPieceList (*vram_list)(uint8_t number);         /* a video-memory list by number */
 } OverlayTables;
 
 /* The title overlay's set. */

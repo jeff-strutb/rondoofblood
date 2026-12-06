@@ -14,6 +14,7 @@
 #include "player/player_camera.h"
 #include "player/player_internal.h"
 #include "player/player_state.h"
+#include "player/player_place.h"
 
 enum {
     FIRST_CLIMB_STATE = 5, FIRST_HIGH_CLIMB_STATE = 7,
@@ -312,7 +313,7 @@ static void climb_pull_up(void)
     if (--ANIMATION_TIMER(o) != 0)
         return;
     way = (uint8_t)(o->state - FIRST_CLIMB_STATE);
-    object_set_x_low(o, (uint8_t)(object_x_low(o) + player_table8(PT_CLIMB_PULL_STEPS, way)));
+    player_place_x_add(o, (int)(player_table8(PT_CLIMB_PULL_STEPS, way)));
     if ((g.pad_held & player_table8(PT_CLIMB_PULL_PADS, way)) == 0) {
         player_end_item_crash();
         return;

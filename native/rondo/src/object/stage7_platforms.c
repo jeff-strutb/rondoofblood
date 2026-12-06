@@ -73,7 +73,7 @@ static void sink_under_player(Object *o, unsigned slot)
     const Object *player = &g.objects[PLAYER_SLOT];
     bool on_top;
 
-    if (object_y_screen(player) == 1 || object_y_low(player) >= LOW_FLOOR)
+    if (object_y_screen(player) == 1 || object_px_y_in_screen(player) >= LOW_FLOOR)
         return;
     if (top(o)->height == 0)
         return;

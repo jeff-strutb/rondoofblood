@@ -16,15 +16,7 @@
 #include "video/video.h"
 
 #define MENU_SLOTS 3                    /* the save file's slots */
-#define SLOT_BYTES 0x30                 /* a slot's bytes in the file */
-#define SLOT_FIRST_BYTE 0x00            /* the slot's flags of what it has (bit 0 data, bit 2 a game begun...) */
-#define SLOT_GROUP_REACHED_A 0x01       /* four groups of five stage bits: reached, reached again, visited... */
-#define SLOT_GROUP_REACHED_B 0x06
-#define SLOT_GROUP_VISITED_A 0x0B
-#define SLOT_GROUP_VISITED_B 0x10
-#define SLOT_GROUP_BYTES 5
-#define SLOT_CONTINUES_BYTE 0x1D        /* the continues used, two bytes, low first */
-#define SLOT_NAME_AT 0x15               /* where the slot's name lies in it (eight tile numbers) */
+#define SLOT_GROUP_BYTES 5              /* a slot's stage bytes are two groups of five (by character) of the reached and of the visited bits */
 
 /* ---- events: the 32 bytes of flags that say which items of a page can be picked (file_slots.c) ---- */
 /*
@@ -48,9 +40,9 @@ unsigned slot_completion_bcd(unsigned slot);
 unsigned slot_last_cleared(void);
 /* @routine 00DD:699 SlotToWorkArea: the chosen slot's character, continues and stage bits into g's work area. */
 void slot_to_work_area(void);
-/* A slot's bytes in the save file. */
-uint8_t *slot_bytes(unsigned slot);
-/* @routine 00C3:34A FileMenuEraseWait (the erase) : slot `slot` emptied: its $30 bytes of the file, its character and its mark. */
+/* A slot of the save file. */
+SaveSlot *slot_data(unsigned slot);
+/* @routine 00C3:34A FileMenuEraseWait (the erase) : slot `slot` emptied: the slot of the file, its character and its mark. */
 void slot_erase(unsigned slot);
 /* @routine 00C3:469 FileMenuCopyMake (the copy): slot `from` copied over slot `to` with its progress, character and mark. */
 void slot_copy(unsigned from, unsigned to);

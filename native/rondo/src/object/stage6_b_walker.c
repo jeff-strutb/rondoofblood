@@ -115,7 +115,7 @@ void stage6_walk_by_way(unsigned slot)
 
     if (stage6_face_player_play_list(slot, LIST_WALK) != FRAME_CHANGED)
         return;
-    object_set_vx_high(o, (uint8_t)stage6_walk_way_speed(WALKER_WAY(o)));
+    o->vx = stage6_walk_way_speed(WALKER_WAY(o));       /* this kind's other X write (its jump) is a whole part too, and it is never negated: the fraction is 0 */
     object_apply_velocity_x(slot);
 }
 
@@ -236,13 +236,13 @@ void stage6_jump_after_list(unsigned slot)
     if (stage6_face_player_play_list(slot, LIST_JUMP) != FRAME_LIST_ENDED)
         return;
     if (o->start_arg != 0) {
-        way = (object_x_low(o) >> 7) ^ 0x01u;                           /* toward the middle of the screen */
+        way = (object_px_x_in_screen(o) >> 7) ^ 0x01u;                           /* toward the middle of the screen */
     } else {
         way = WALKER_WAY(o);
         if ((object_player_distance_sum(slot, false) & 0x03u) == 0)
             way ^= 0x01u;
     }
-    o->vx = (int16_t)((uint16_t)(uint8_t)stage6_jump_speed(way) << 8);
+    o->vx = stage6_jump_speed(way);
     o->vy = (int16_t)((uint16_t)JUMP_SPEED_Y_HIGH << 8);
     restart_animation(o);
     o->substate++;
@@ -355,11 +355,13 @@ void stage6_throw_by_next_kind(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    object_set_vx_high(o, (uint8_t)stage6_throw_speed(o->start_arg & 0x01u));    /* the speeds' fractions stay */
-    object_set_vy_high(o, (uint8_t)(0u - (uint8_t)(o->start_arg << 4)));
+    /* the slot was emptied when it was started (the stream or object_clear): the speeds' fractions are 0, and the two writes are the only
+       ones before the moves */
+    o->vx = stage6_throw_speed(o->start_arg & 0x01u);
+    o->vy = (int16_t)((uint16_t)(uint8_t)(0u - (uint8_t)(o->start_arg << 4)) << 8);
     object_apply_velocity(slot);
-    object_set_vx_high(o, 0);
-    object_set_vy_high(o, 0);
+    o->vx = 0;
+    o->vy = 0;
 }
 
 /*
@@ -370,9 +372,9 @@ void stage6_throw_by_next_kind(unsigned slot)
 void stage6_pick_timers_at_random(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    unsigned pair = next_random(g.random) & 0x03u;
+    unsigned pair = next_random(&g.random) & 0x03u;
 
-    object_set_thrower_timer(o, (uint16_t)(stage6_timer_pair(pair, 1) << 8 | stage6_timer_pair(pair, 0)));
+    object_set_thrower_timer(o, stage6_timer(pair));
 }
 
 /*
@@ -383,9 +385,9 @@ void stage6_pick_timers_at_random(unsigned slot)
 void stage6_pick_angle_at_random(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    unsigned pair = next_random(g.random) & 0x03u;
+    unsigned pair = next_random(&g.random) & 0x03u;
 
-    object_set_thrower_angle_wait(o, (uint16_t)(stage6_angle_pair(pair, 1) << 8 | stage6_angle_pair(pair, 0)));
+    object_set_thrower_angle_wait(o, stage6_angle(pair));
 }
 
 /*

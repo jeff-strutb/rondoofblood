@@ -4,23 +4,19 @@
  * A sequence is bytes of song data: a note (0 to $5F, with bit 7 set to take the last length), then $60 to $6F to set
  * the gate and $70 to $7F the volume of the notes that follow, $E0 a rest, $E1 a length, and from $E2 the commands that
  * set a channel's waveform, pan, vibrato, modulation, loops, tempo, tremolo, volume, glides, repeats and envelope, or
- * jump, call and return. SoundCommandLengths (audio_tables.h) says how many argument bytes each command from $E0 takes.
- * Reading goes on to the next note, rest or length, which is what a tick of the channel plays (channel.c).
+ * jump, call and return. The songs are held decoded (audio_tables.h): each command with its arguments, the command after
+ * it, and a jump's or call's target, by number. Reading goes on to the next note, rest or length, which is what a tick of the channel plays (channel.c).
  */
 #include "audio/driver.h"
 
 #define NOTES_END 0x60
 #define NOTE_REUSE_LENGTH 0x80
-#define COMMANDS_LONG_FIRST 0xE0
 #define COMMANDS_FIRST 0xE2
 #define COMMAND_REST 0xE0
 #define COMMAND_LENGTH 0xE1
 #define COMMAND_VOLUME_FIRST 0x70
 #define VOLUME_STEPS 0x0F
 #define RATE_TENS 10
-
-#define HI(v) ((uint8_t)((v) >> 8))
-#define LO(v) ((uint8_t)(v))
 
 /*
  * @routine 0053:6F1 SoundCommandLength
@@ -33,31 +29,17 @@
  */
 uint8_t sequence_read_command(Driver *d, unsigned channel, SongPos *pos)
 {
-    uint8_t command = song_byte(*pos);
-    uint8_t count;
-    uint8_t left;
-    unsigned read = 0;
+    const SongCommand *c = song_command(*pos);
+    uint8_t command = c->op;
 
-    (*pos)++;
-    if ((command & 0x7F) < NOTES_END) {
-        if (command < NOTE_REUSE_LENGTH) {
-            count = 1;
-        } else {
-            command &= 0x7F;
-            d->args[0] = d->ch[channel].last_length;
-            count = 0;
-        }
-    } else if (command < COMMANDS_LONG_FIRST) {
-        count = 0;
-    } else {
-        count = sequence_argument_count(command - COMMANDS_LONG_FIRST);
+    *pos = c->next;
+    if ((command & 0x7F) < NOTES_END && command >= NOTE_REUSE_LENGTH) {
+        command &= 0x7F;
+        d->args[0] = d->ch[channel].last_length;
     }
-    /* the count is taken down until it goes negative, so above $80 it reads none */
-    for (left = count; (int8_t)(left = (uint8_t)(left - 1)) >= 0; read++) {
-        if (read < sizeof d->args)
-            d->args[read] = song_byte(*pos);
-        (*pos)++;
-    }
+    /* the arguments the command read (tools/tablegen gen_audio.c counts them as the original did); the rest keep theirs */
+    for (unsigned i = 0; i < c->kept; i++)
+        d->args[i] = c->args[i];
     return command;
 }
 
@@ -171,8 +153,33 @@ static bool command_return(Driver *d, unsigned channel, SongPos *pos)
     return true;
 }
 
-/* A command from $E2 up, run by its handler; true when it ended the channel's sequence. */
-static bool run_command(Driver *d, unsigned channel, uint8_t command, SongPos *pos)
+/* A command from $E2 up, run by its handler; true when it ended the channel's sequence.
+   @routine 004E:2FF SoundCommandWave
+   @routine 004E:309 SoundCommandPan
+   @routine 004E:31A SoundCommandPanSlide
+   @routine 004E:33B SoundCommandVibrato
+   @routine 004E:354 SoundCommandVibratoGrow
+   @routine 004E:36E SoundCommandModulation
+   @routine 004E:387 SoundCommandLoopA
+   @routine 004E:39E SoundCommandLoopAEnd
+   @routine 004E:3F1 SoundCommandLoopB
+   @routine 004E:408 SoundCommandLoopBEnd
+   @routine 004E:45B SoundCommandTempo
+   @routine 004E:462 SoundCommandTempoSlide
+   @routine 004E:472 SoundCommandTranspose
+   @routine 004E:479 SoundCommandTremolo
+   @routine 004E:48C SoundCommandVolume
+   @routine 004E:499 SoundCommandVolumeSlide
+   @routine 004E:4BD SoundCommandGlideFromLast
+   @routine 004E:4CC SoundCommandGlideFromBelow
+   @routine 004E:4E5 SoundCommandFineTune
+   @routine 004E:4EC SoundCommandRepeatMark
+   @routine 004E:60C SoundCommandRamp
+   @routine 004E:613 SoundCommandNothing
+   @routine 0053:745 SoundCommandJump
+   @routine 0053:750 SoundCommandCall */
+/* `at` is the command read (its number), whose target a jump or call takes. */
+static bool run_command(Driver *d, unsigned channel, uint8_t command, SongPos at, SongPos *pos)
 {
     Channel *c = &d->ch[channel];
     const uint8_t *a = d->args;
@@ -190,12 +197,14 @@ static bool run_command(Driver *d, unsigned channel, uint8_t command, SongPos *p
         c->vibrato_delay = a[0];
         c->vibrato_speed = a[1];
         c->vibrato_depth_max = a[2];
-        c->vibrato_grow = (uint16_t)(a[2] << 8 | LO(c->vibrato_grow));
-        c->vibrato_depth = (uint16_t)(c->vibrato_depth & 0xFF00);
+        /* live: the grow's fraction keeps what SoundCommandVibratoGrow ($F9) gave it (a[0] << 4), the depth its whole part
+           (SoundCommandVibrato writes SoundVibratoGrowHi and SoundVibratoDepthLo only) */
+        c->vibrato_grow = (uint16_t)(a[2] * 256u + c->vibrato_grow % 256u);
+        c->vibrato_depth = (uint16_t)(c->vibrato_depth / 256u * 256u);
         break;
     case 0xE5:                                  /* SoundCommandModulation: the speed and the two masks, from the start */
         c->modulation_speed = a[0];
-        c->modulation_mask = (uint16_t)(a[1] << 8 | a[2]);
+        c->modulation_mask = (uint16_t)(a[1] * 256u + a[2]);
         c->modulation_phase = 0;
         break;
     case 0xE6:                                  /* SoundCommandLoopA */
@@ -211,11 +220,12 @@ static bool run_command(Driver *d, unsigned channel, uint8_t command, SongPos *p
         loop_end(a, &c->loop_b, pos);
         break;
     case 0xEA:                                  /* SoundCommandTempo: the tempo, its fraction kept */
-        c->tempo = (uint16_t)(a[0] << 8 | LO(c->tempo));
+        /* live: the fraction is what a tempo slide (SoundCommandTempoSlide's step added each tick) left in SoundTempoLo */
+        c->tempo = (uint16_t)(a[0] * 256u + c->tempo % 256u);
         break;
     case 0xEB:                                  /* SoundCommandTempoSlide: a step to a target tempo, from no fraction */
         c->tempo_slide_by = a[0];
-        c->tempo = (uint16_t)(c->tempo & 0xFF00);
+        c->tempo = (uint16_t)(c->tempo / 256u * 256u);      /* live: the whole part stays (SoundTempoLo cleared only) */
         c->tempo_target = a[1];
         break;
     case 0xEC:                                  /* SoundCommandTranspose */
@@ -230,7 +240,7 @@ static bool run_command(Driver *d, unsigned channel, uint8_t command, SongPos *p
         c->slide = (uint16_t)((uint8_t)(VOLUME_STEPS - a[0]) << 8);
         break;
     case 0xEF:                                  /* SoundCommandVolumeSlide: down in attenuation when the target is below */
-        slide_start(&c->slide_step, &c->slide_target, (uint8_t)(VOLUME_STEPS - a[1]), HI(c->slide), a[0]);
+        slide_start(&c->slide_step, &c->slide_target, (uint8_t)(VOLUME_STEPS - a[1]), fixed_whole(c->slide), a[0]);
         break;
     case 0xF0:                                  /* SoundCommandGlideFromLast: from the last note, with no delay */
         c->glide_from_last = true;
@@ -266,11 +276,11 @@ static bool run_command(Driver *d, unsigned channel, uint8_t command, SongPos *p
         c->ramp_by = a[0];
         break;
     case 0xFD:                                  /* SoundCommandJump */
-        *pos = (SongPos)(a[0] | a[1] << 8);
+        *pos = song_command(at)->target;
         break;
     case 0xFE:                                  /* SoundCommandCall: one level only */
         c->call_return = *pos;
-        *pos = (SongPos)(a[0] | a[1] << 8);
+        *pos = song_command(at)->target;
         break;
     case 0xFF:
         return command_return(d, channel, pos);
@@ -291,10 +301,11 @@ bool sequence_read(Driver *d, unsigned channel, SongPos *pos)
     Channel *c = &d->ch[channel];
 
     for (;;) {
+        SongPos at = *pos;
         uint8_t command = sequence_read_command(d, channel, pos);
 
         if (command >= COMMANDS_FIRST) {
-            if (run_command(d, channel, command, pos))
+            if (run_command(d, channel, command, at, pos))
                 return true;
         } else if (command == COMMAND_REST) {
             channel_rest(d, channel, d->args[0]);

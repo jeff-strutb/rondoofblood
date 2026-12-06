@@ -41,7 +41,8 @@ OBJECT_OWN_FITS(Stage2TilePiece);
 #define THROWN_VALUE(o) (OBJECT_OWN(ItemOwn, o)->first)
 #define THROWN_PIECE_NUMBER(o) (OBJECT_OWN(ItemOwn, o)->second)
 
-/* @routine 072A:055 BitMaskFromIndex072A: the byte with only bit `index` set; 0 for an index of 8 or more. */
+/* @routine 072A:055 BitMaskFromIndex072A: the byte with only bit `index` set; 0 for an index of 8 or more.
+   @routine 051A:055 BitMaskFromIndex */
 static uint8_t bit_mask(uint8_t index)
 {
     return index < 8 ? (uint8_t)(1u << index) : 0;
@@ -64,8 +65,8 @@ static void finish_breaking(Object *o)
     g.pieces_broken |= bit_mask(o->start_arg);
     o->kind = tile_piece_record(PIECE_RECORD(o), FIELD_RECORD_KIND);
     o->state = 0;
-    object_set_vx_high(o, 0);           /* the speeds' fractions stay */
-    object_set_vy_high(o, 0);
+    o->vx = (int16_t)(o->vx & 0x00FF);  /* the speeds' whole parts 0, the fractions stay (live: nothing proves them 0) */
+    o->vy = (int16_t)(o->vy & 0x00FF);
 }
 
 /* The code at $A90B: throws six pieces (kind $9A, `value` in THROWN_VALUE, their number in THROWN_PIECE_NUMBER) out from the piece. */
@@ -84,6 +85,39 @@ static void throw_pieces(unsigned slot, uint8_t value)
 
 /*
  * @routine 051A:0A8 (the code at $A8A8, left as bytes by the record)
+ * @routine 025A:0A8 HitTilePiece025A
+ * @routine 07DA:0A8 HitTilePiece07DA
+ * @routine 05CA:0A8 HitTilePiece05CA
+ * @routine 05CA:0BC BounceThenOpen05CA
+ * @routine 072A:0BC BounceThenOpen072A
+ * @routine 088A:0A8 HitTilePiece088A
+ * @routine 088A:0BC BounceThenOpen088A
+ * @routine 09EA:0A8 HitTilePiece09EA
+ * @routine 09EA:0BC BounceThenOpen09EA
+ * @routine 0B4A:0A8 HitTilePiece0B4A
+ * @routine 0B4A:0BC BounceThenOpen0B4A
+ * @routine 0CAA:0A8 HitTilePiece0CAA
+ * @routine 0CAA:0BC BounceThenOpen0CAA
+ * @routine 0E0A:0A8 HitTilePiece0E0A
+ * @routine 0E0A:0BC BounceThenOpen0E0A
+ * @routine 0EBA:0A8 HitTilePiece0EBA
+ * @routine 0EBA:0BC BounceThenOpen0EBA
+ * @routine 0F6A:0A8 HitTilePiece0F6A
+ * @routine 0F6A:0BC BounceThenOpen0F6A
+ * @routine 13FA:0A8 HitTilePiece13FA
+ * @routine 13FA:0BC BounceThenOpen13FA
+ * @routine 16CA:0A8 HitTilePiece16CA
+ * @routine 16CA:0BC BounceThenOpen16CA
+ * @routine 18DA:0A8 HitTilePiece18DA
+ * @routine 18DA:0BC BounceThenOpen18DA
+ * @routine 101A:0A8 HitTilePiece101A
+ * @routine 101A:0BC BounceThenOpen101A
+ * @routine 117A:0A8 HitTilePiece117A
+ * @routine 12DA:0A8 HitTilePiece12DA
+ * @routine 12DA:0BC BounceThenOpen12DA
+ * @routine 161A:0A8 HitTilePiece161A
+ * @routine 117A:0BC BounceThenOpen117A
+ * @routine 161A:0BC BounceThenOpen161A
  * WHAT IT DOES: A break: the piece cannot be hit for $18 frames, draws the next of its scripts, sounds $19, throws six pieces out,
  * counts the break and, when its record's breaks are used up, finishes; else takes the speed that break gives and moves.
  * WAITS: no.
@@ -103,13 +137,33 @@ static void break_piece(unsigned slot)
         return;
     }
     step = (uint8_t)((uint8_t)(PIECE_BREAKS(o) - 1u) * 2u + PIECE_RECORD(o));
-    object_set_vx_high(o, tile_piece_record(step, FIELD_RECORD_SPEEDS));        /* the speeds' fractions stay */
-    object_set_vy_high(o, tile_piece_record(step, FIELD_RECORD_SPEEDS + 1u));
+    /* the whole parts from the record's two bytes, the fractions stay (live: the table is shared with the other stages' pieces) */
+    o->vx = (int16_t)((o->vx & 0x00FF) | tile_piece_record(step, FIELD_RECORD_SPEEDS) << 8);
+    o->vy = (int16_t)((o->vy & 0x00FF) | tile_piece_record(step, FIELD_RECORD_SPEEDS + 1u) << 8);
     object_apply_velocity(slot);
 }
 
 /*
  * @routine 051A:082 DrawTilePiece051A (from $A890: the table entry)
+ * @routine 025A:082 DrawTilePiece025A
+ * @routine 05CA:082 DrawTilePiece05CA
+ * @routine 072A:01D TilePieceObject072A
+ * @routine 07DA:082 DrawTilePiece07DA
+ * @routine 088A:082 DrawTilePiece088A
+ * @routine 09EA:082 DrawTilePiece09EA
+ * @routine 0B4A:082 DrawTilePiece0B4A
+ * @routine 0CAA:082 DrawTilePiece0CAA
+ * @routine 0E0A:082 DrawTilePiece0E0A
+ * @routine 0EBA:082 DrawTilePiece0EBA
+ * @routine 0F6A:082 DrawTilePiece0F6A
+ * @routine 101A:082 DrawTilePiece101A
+ * @routine 10CA:082 DrawTilePiece10CA
+ * @routine 117A:082 DrawTilePiece117A
+ * @routine 12DA:082 DrawTilePiece12DA
+ * @routine 13FA:082 DrawTilePiece13FA
+ * @routine 161A:082 DrawTilePiece161A
+ * @routine 16CA:082 DrawTilePiece16CA
+ * @routine 18DA:082 DrawTilePiece18DA
  * WHAT IT DOES: Looks in the entries table at the row its record gives plus the hit taken: a non-zero entry breaks the piece.
  * WAITS: no.
  */
@@ -138,10 +192,10 @@ static void in_range(unsigned slot)
             return;
         }
         if (object_y_screen(o) == Y_SCREEN_ABOVE) {
-            if (object_y_low(o) < Y_ABOVE_FROM)
+            if (object_px_y_in_screen(o) < Y_ABOVE_FROM)
                 return;
         } else {
-            if (object_y_screen(o) != Y_SCREEN_BELOW || object_y_low(o) >= Y_BELOW_UNTIL)
+            if (object_y_screen(o) != Y_SCREEN_BELOW || object_px_y_in_screen(o) >= Y_BELOW_UNTIL)
                 return;
         }
     }

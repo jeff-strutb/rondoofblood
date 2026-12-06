@@ -31,31 +31,30 @@
 #define HIT_FRAMES(o) (OBJECT_OWN(PlayerOwn, o)->hit_frames)
 #define KNOCK_RIGHT(o) (OBJECT_OWN(PlayerOwn, o)->knock_right)
 
-/* An object's angle in Richter's objects' use (the flames of the flask, the leaves' nudge): a 16.8 value, its whole part a
-   16-bit field and its fraction the byte after it. */
+/* An object's angle in Richter's objects' use (the flames of the flask, the leaves' nudge): a 16.8 value (24 bits), one native field at the
+   original's column $3568, which the original split over $3568 (the whole part's low byte), $35C0 and $3618 (the fraction). The field is
+   four bytes and reaches the column $3670. Used only by kinds 4 and $0A (the flask and its flames) and the leaves' nudge; the views
+   those kinds use are ThrownItemOwn (player_items_objects.c: columns 0 to 2; kind 4 and $0A use the first two, the third is kind 3's)
+   and ObjectHitOwn (columns $3828 to $38D8): nothing of them is at $3670. */
 typedef OBJECT_OWN_VIEW {
     uint8_t unused[OWN_3568];
-    uint16_t angle_whole;
-    uint8_t angle_fraction;
+    uint32_t angle;                     /* 24 bits: bits 8 to 23 the whole part, bits 0 to 7 the fraction */
 } PlayerObjectAngle;
 OBJECT_OWN_FITS(PlayerObjectAngle);
 
 static inline uint32_t object_angle(Object *o)
 {
-    const PlayerObjectAngle *a = OBJECT_OWN(const PlayerObjectAngle, o);
-
-    return (uint32_t)a->angle_whole << 8 | a->angle_fraction;
+    return OBJECT_OWN(const PlayerObjectAngle, o)->angle;
 }
 
 static inline void object_set_angle(Object *o, uint32_t angle)
 {
-    OBJECT_OWN(PlayerObjectAngle, o)->angle_whole = (uint16_t)(angle >> 8);
-    OBJECT_OWN(PlayerObjectAngle, o)->angle_fraction = (uint8_t)angle;
+    OBJECT_OWN(PlayerObjectAngle, o)->angle = angle & 0xFFFFFFu;       /* the original held 24 bits */
 }
 
 /* The record's zero-page bytes of the player's own state that state.h names by address: the item in hand and the hearts. */
 #define ITEM_IN_HAND g.item_in_hand           /* zField93 ($2093): 0 and 1 the whip, 2 to 5 thrown, 6 to 8 special */
-#define HEARTS g.hearts                         /* zField94 ($2094): BCD */
+#define HEARTS g.hearts                         /* zField94 ($2094): a number 0 to 99 (the original kept it as BCD) */
 #define ITEMS 9
 
 typedef enum PlayerState {
@@ -119,6 +118,6 @@ int object_find_free(unsigned first, unsigned end);
 void start_debris_burst(unsigned slot, unsigned timer);
 
 /* Hearts less a cost, in BCD (the processor's decimal subtract). */
-uint8_t player_bcd_subtract(uint8_t hearts, uint8_t cost);
+uint8_t player_hearts_subtract(uint8_t hearts, uint8_t cost);
 
 #endif

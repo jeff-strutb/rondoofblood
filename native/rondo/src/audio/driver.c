@@ -10,8 +10,10 @@
  * in during a frame and held a frame off while a command went in. Here a command is a message taken whole between
  * frames, so none is dropped and no frame is held off.
  */
+#include <stdatomic.h>
 #include <string.h>
 
+#include "audio/dev_psg.h"
 #include "audio/driver.h"
 
 #define MUSIC_FIRST 0x55
@@ -30,6 +32,20 @@
 #define FADE_END 0x14
 
 static Driver driver;
+static VoiceNow voice_now;              /* the sample voice's last play, for save states (development aid) */
+
+DriverShared driver_shared;
+static _Atomic int shared_state;
+
+int driver_shared_state(void)
+{
+    return atomic_load_explicit(&shared_state, memory_order_acquire);
+}
+
+void driver_shared_set(int state)
+{
+    atomic_store_explicit(&shared_state, state, memory_order_release);
+}
 
 static unsigned channel_bit(unsigned channel)
 {
@@ -96,6 +112,7 @@ static void start_fade(Driver *d)
 
 /*
  * @routine 0053:3B6 SoundStartMusic
+ * @routine 0053:62E SoundReadPair
  * WHAT IT DOES: Starts a piece of music, commands $55 to $61, on the six PSG channels: each takes the command and its
  * sequence from the piece's list and starts from nothing; no fade, the main volume full.
  */
@@ -111,10 +128,10 @@ static void start_music(Driver *d, uint8_t command)
     psg_main_volume(true);
 }
 
-/* An effect's sequence started on a channel: its place from the list `at` names, then started from nothing. */
-static void start_effect_channel(Driver *d, unsigned channel, SongPos list_entry)
+/* An effect's sequence started on a channel, from nothing. */
+static void start_effect_channel(Driver *d, unsigned channel, SongPos sequence)
 {
-    d->ch[channel].sequence = song_word(list_entry);
+    d->ch[channel].sequence = sequence;
     channel_start(&d->ch[channel]);
 }
 
@@ -135,7 +152,7 @@ static void start_effect(Driver *d, uint8_t command)
     d->ch[channel].priority = entry.priority;
     d->channels_on |= channel_bit(channel);
     d->ch[channel].command = command;
-    start_effect_channel(d, channel, entry.list);
+    start_effect_channel(d, channel, entry.first);
     psg_main_volume(true);
 }
 
@@ -153,8 +170,8 @@ static void start_effect_pair(Driver *d, uint8_t command)
     d->channels_on |= EFFECT_CHANNEL_BITS;
     d->ch[EFFECT_CHANNEL_A].command = command;
     d->ch[EFFECT_CHANNEL_B].command = command;
-    start_effect_channel(d, EFFECT_CHANNEL_A, entry.list);
-    start_effect_channel(d, EFFECT_CHANNEL_B, (SongPos)(entry.list + 2));
+    start_effect_channel(d, EFFECT_CHANNEL_A, entry.first);
+    start_effect_channel(d, EFFECT_CHANNEL_B, entry.second);
     psg_main_volume(true);
 }
 
@@ -167,23 +184,32 @@ static bool unit_playing(void)
 
 /*
  * @routine 0046:4CE KernelAdpcmPlay
- * WHAT IT DOES: Plays ADPCM memory's bytes from a place at a rate, once. False when there is no sample to play (no
- * sound has been loaded).
+ * WHAT IT DOES: Plays the loaded sound from a place at a rate, once. False when there is no sample to play (no sound
+ * has been loaded).
  */
-static bool unit_play(const Driver *d, const VoicePlay *play)
+static bool unit_play(Driver *d, const VoicePlay *play)
 {
     npce_voice v = { 0 };
-    uint32_t codes = ADPCM_MEMORY_BYTES * 2u;
+    uint32_t codes = SOUND_BYTES * 2u;
 
-    if (d->adpcm_memory.id == 0 || play->start >= codes)
+    if (d->sound.id == 0 || play->start >= codes)
         return false;
-    v.sample = d->adpcm_memory;
+    v.sample = d->sound;
     v.start = play->start;
     v.length = play->length > codes - play->start ? codes - play->start : play->length;
     v.adpcm_rate = (uint8_t)(play->rate & 15);
     v.end = NPCE_END_STOP;
+    dev_psg_voice((uint16_t)(play->start / 2u), (uint16_t)(play->length / 2u), play->rate);
     npce_voice_play(ADPCM_VOICE, &v);
+    voice_now = (VoiceNow){ v.sample.id, v.start, v.length, v.adpcm_rate, 0, 0 };
+    d->voice_over = d->ticks + voice_frames(v.length, adpcm_rate_mhz(v.adpcm_rate));
     return true;
+}
+
+/* The unit holds a voice: one plays, and the frame it ends in has not come (voice_frames). */
+static bool unit_held(const Driver *d)
+{
+    return unit_playing() && d->ticks < d->voice_over;
 }
 
 /*
@@ -195,7 +221,7 @@ static void start_voice(Driver *d, const AudioMessage *m)
 {
     VoicePlay play;
 
-    if (voice_request(&d->voice, unit_playing(), m->command, m->stage, m->character, &play) == VOICE_DROPPED)
+    if (voice_request(&d->voice, unit_held(d), m->command, m->stage, m->character, &play) == VOICE_DROPPED)
         return;
     npce_voice_stop(ADPCM_VOICE);
     if (unit_playing() || !unit_play(d, &play)) {
@@ -308,8 +334,8 @@ static void run_channels(Driver *d, unsigned first)
 static void take_voice_message(Driver *d, const AudioMessage *m)
 {
     switch (m->kind) {
-    case MSG_ADPCM_MEMORY:
-        d->adpcm_memory.id = m->sample;
+    case MSG_SOUND_LOADED:
+        d->sound.id = m->sample;
         break;
     case MSG_VOICE_PLAY: {
         npce_voice v = { 0 };
@@ -318,6 +344,8 @@ static void take_voice_message(Driver *d, const AudioMessage *m)
         v.adpcm_rate = (uint8_t)(m->rate & 15);
         v.end = NPCE_END_STOP;
         npce_voice_play(ADPCM_VOICE, &v);
+        voice_now = (VoiceNow){ v.sample.id, 0, 0, v.adpcm_rate, 0, 0 };
+        d->voice_over = UINT32_MAX;     /* a stream from the disc holds the unit until it ends */
         break;
     }
     case MSG_VOICE_STOP:
@@ -334,6 +362,46 @@ static void take_voice_message(Driver *d, const AudioMessage *m)
     }
 }
 
+/* A save state's part (development aid, system/dev_state.c): the driver, the chip's registers and the voice's play, copied
+   for the game thread. */
+static void state_save(const Driver *d)
+{
+    npce_voice_state now = npce_voice_read(ADPCM_VOICE);
+
+    driver_shared.driver = *d;
+    psg_state_read(&driver_shared.psg);
+    driver_shared.voice = voice_now;
+    driver_shared.voice.playing = now.playing;
+    driver_shared.voice.left = now.left;
+    driver_shared_set(DRIVER_SHARED_READY);
+}
+
+/* A loaded state: the driver taken whole (the game thread has put this run's ADPCM memory sample in it), the chip's registers
+   written again, and the voice that was playing played on from where it was, with the codes it had left. */
+static void state_load(Driver *d)
+{
+    const VoiceNow *v = &driver_shared.voice;
+
+    *d = driver_shared.driver;
+    psg_state_restore(&driver_shared.psg);
+    npce_voice_stop(ADPCM_VOICE);
+    voice_now = *v;
+    if (v->playing && v->left != 0 && v->sample != 0) {
+        npce_voice voice = { 0 };
+        uint32_t end = v->start + v->length;
+
+        voice.sample.id = v->sample;
+        voice.start = end > v->left ? end - v->left : 0;
+        voice.length = v->left;
+        voice.adpcm_rate = v->rate;
+        voice.end = NPCE_END_STOP;
+        npce_voice_play(ADPCM_VOICE, &voice);
+        voice_now.start = voice.start;
+        voice_now.length = voice.length;
+    }
+    driver_shared_set(DRIVER_SHARED_IDLE);
+}
+
 /*
  * @routine 0053:521 SoundDriverTick
  * WHAT IT DOES: One frame of the driver: the pause followed; while paused, ADPCM stopped and only the two effect
@@ -345,29 +413,51 @@ void music_tick(void)
     Driver *d = &driver;
     AudioMessage m;
 
+    d->ticks++;
     while (npce_music_receive(&m, sizeof m) != 0) {
         switch (m.kind) {
         case MSG_RESET: {
-            npce_sample memory = d->adpcm_memory;
+            npce_sample sound = d->sound;
 
             memset(d, 0, sizeof *d);
-            d->adpcm_memory = memory;
+            d->sound = sound;
             break;
         }
         case MSG_INIT:
             init(d);
             break;
         case MSG_COMMAND:
+            if (dev_psg_replay_owns())
+                break;
+            dev_psg_command(m.command);
             take_command(d, &m);
             break;
         case MSG_PAUSE:
             d->pause_asked = m.on != 0;
+            break;
+        case MSG_STATE_SAVE:
+            state_save(d);
+            break;
+        case MSG_STATE_LOAD:
+            state_load(d);
             break;
         default:
             take_voice_message(d, &m);
             break;
         }
     }
+    {
+        AudioMessage replayed = { .kind = MSG_COMMAND };
+        uint8_t due[16];
+        unsigned n = dev_psg_replay_due(due, sizeof due, &replayed.stage, &replayed.character);
+
+        for (unsigned k = 0; k < n; k++) {
+            replayed.command = due[k];
+            dev_psg_command(due[k]);
+            take_command(d, &replayed);
+        }
+    }
+    dev_psg_tick();
     check_pause(d);
     if (d->paused) {
         if (unit_playing())
@@ -375,7 +465,7 @@ void music_tick(void)
         run_channels(d, EFFECT_CHANNEL_A);
         return;
     }
-    if ((d->voice.flags & VOICE_WAITING) && !unit_playing()) {
+    if ((d->voice.flags & VOICE_WAITING) && !unit_held(d)) {
         VoicePlay play = voice_retry(&d->voice);
 
         npce_voice_stop(ADPCM_VOICE);

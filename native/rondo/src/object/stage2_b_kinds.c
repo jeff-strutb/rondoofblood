@@ -62,7 +62,7 @@ void stage2_kind_4f(unsigned slot)
         }
         if ((RUBBLE_COUNT(o) & 0x01u) == 0)
             return;
-        if (object_step_frames(slot, rubble_list(o->start_arg)) == FRAME_LIST_ENDED) {
+        if (object_play_list(slot, rubble_list(o->start_arg)) == FRAME_LIST_ENDED) {
             object_clear(slot);
             return;
         }
@@ -76,7 +76,7 @@ void stage2_kind_4f(unsigned slot)
             return;
         o->state++;
         o->sprite_attr = RUBBLE_LANDED_ATTR;
-        object_set_y_low(o, (uint8_t)(object_y_low(o) + RUBBLE_LANDED_DROP));    /* the low byte alone: no carry to the screen */
+        object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(o) + RUBBLE_LANDED_DROP));    /* the low byte alone: no carry to the screen */
         return;
     }
     if (--RUBBLE_COUNT(o) == 0) {
@@ -110,7 +110,7 @@ void stage2_kind_50(unsigned slot)
         return;
     }
     object_apply_velocity_y(slot);
-    if (object_step_frames(slot, puff_list()) == FRAME_LIST_ENDED)
+    if (object_play_list(slot, puff_list()) == FRAME_LIST_ENDED)
         object_clear(slot);
 }
 
@@ -190,7 +190,7 @@ void stage2_kind_3f(unsigned slot)
 
     if (object_load_if_new(slot))
         o->sprite_set = SPRITE_SET_PICTURES;
-    (void)object_step_frames(slot, picture_list(o->start_arg));
+    (void)object_play_list(slot, picture_list(o->start_arg));
 }
 
 /*

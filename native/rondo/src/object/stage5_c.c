@@ -105,7 +105,7 @@ static void restart_animation(Object *o)
 
 static uint8_t random_byte(void)
 {
-    return next_random(g.random);
+    return next_random(&g.random);
 }
 
 static uint16_t place_x(const Object *o)
@@ -168,7 +168,7 @@ void stage5_step_then_next(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (object_step_frames(slot, stage5_c_list(STAGE5_C_LIST_WAKE)) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage5_c_list(STAGE5_C_LIST_WAKE)) != FRAME_LIST_ENDED)
         return;
     PALE_TURN_COUNT(o) = FIRST_TURN_COUNT;
     o->state++;
@@ -223,7 +223,7 @@ static void count_to_turn(Object *o)
  */
 static void step_waiting(unsigned slot)
 {
-    (void)object_step_frames(slot, stage5_c_list(STAGE5_C_LIST_WAIT));
+    (void)object_play_list(slot, stage5_c_list(STAGE5_C_LIST_WAIT));
     count_to_turn(&g.objects[slot]);
 }
 
@@ -256,7 +256,7 @@ static void curve_slowing(unsigned slot)
     Object *o = &g.objects[slot];
     uint16_t speed = object_pale_speed(o);
 
-    (void)object_step_frames(slot, stage5_c_list(STAGE5_C_LIST_CURVE));
+    (void)object_play_list(slot, stage5_c_list(STAGE5_C_LIST_CURVE));
     object_set_velocity_from_angle(o, PALE_ANGLE(o), speed);
     object_apply_velocity(slot);
     if (speed != 0)
@@ -296,7 +296,7 @@ static void drift_until_wait(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    (void)object_step_frames(slot, stage5_c_list(STAGE5_C_LIST_CURVE));
+    (void)object_play_list(slot, stage5_c_list(STAGE5_C_LIST_CURVE));
     object_apply_velocity(slot);
     if (--PALE_WAIT(o) == 0)
         o->state = STATE_WAIT;
@@ -390,7 +390,7 @@ static void dash_then_aim(unsigned slot)
     Object *o = &g.objects[slot];
 
     object_apply_velocity_x(slot);
-    if (object_step_frames(slot, stage5_c_list(STAGE5_C_LIST_DASH)) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage5_c_list(STAGE5_C_LIST_DASH)) != FRAME_LIST_ENDED)
         return;
     object_set_velocity_from_angle(o, angle_to_player(o), DASH_AIM_SPEED);
     o->facing_left = (uint8_t)(object_side_of_player(slot) & SIDE_LEFT);
@@ -408,7 +408,7 @@ static void fly_then_state_4(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    (void)object_step_frames(slot, stage5_c_list(STAGE5_C_LIST_FLY_TO_STATE_4));
+    (void)object_play_list(slot, stage5_c_list(STAGE5_C_LIST_FLY_TO_STATE_4));
     object_apply_velocity(slot);
     if (--PALE_WAIT(o) != 0)
         return;
@@ -446,7 +446,7 @@ static void fly_at_point(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    (void)object_step_frames(slot, stage5_c_list(STAGE5_C_LIST_FLY_AT_POINT));
+    (void)object_play_list(slot, stage5_c_list(STAGE5_C_LIST_FLY_AT_POINT));
     object_apply_velocity(slot);
     o->facing_left = (uint8_t)(object_side_of_player(slot) & SIDE_LEFT);
     if (--PALE_WAIT(o) == 0) {
@@ -470,7 +470,7 @@ static void fly_at_point(unsigned slot)
 static void throw_at_frame_6c(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    FrameStep step = object_step_frames(slot, stage5_c_list(STAGE5_C_LIST_THROW));
+    FrameStep step = object_play_list(slot, stage5_c_list(STAGE5_C_LIST_THROW));
     int to;
 
     if (step == FRAME_LIST_ENDED) {
@@ -514,8 +514,8 @@ static void fly_until_edge(unsigned slot)
     Object *o = &g.objects[slot];
 
     object_apply_velocity(slot);
-    if (object_step_frames(slot, stage5_c_list(STAGE5_C_LIST_FLY_TO_EDGE)) != FRAME_LIST_ENDED
-        && object_x_low(o) < EDGE_FAR && object_x_low(o) >= EDGE_NEAR)
+    if (object_play_list(slot, stage5_c_list(STAGE5_C_LIST_FLY_TO_EDGE)) != FRAME_LIST_ENDED
+        && object_px_x_in_screen(o) < EDGE_FAR && object_px_x_in_screen(o) >= EDGE_NEAR)
         return;
     restart_animation(o);
     o->substate++;
@@ -551,7 +551,7 @@ static void start_seven_flames(unsigned slot)
 static void spit_at_frame_6c(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    FrameStep step = object_step_frames(slot, stage5_c_list(STAGE5_C_LIST_SPIT));
+    FrameStep step = object_play_list(slot, stage5_c_list(STAGE5_C_LIST_SPIT));
 
     if (step == FRAME_LIST_ENDED) {
         restart_state_3(o);
@@ -621,7 +621,7 @@ static void lunge_away(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    (void)object_step_frames(slot, stage5_c_list(STAGE5_C_LIST_LUNGE_AWAY));
+    (void)object_play_list(slot, stage5_c_list(STAGE5_C_LIST_LUNGE_AWAY));
     object_apply_velocity(slot);
     if (--PALE_WAIT(o) != 0)
         return;
@@ -709,7 +709,7 @@ void stage5_kind_2f(unsigned slot)
         sound_play(SOUND_BURST);
         return;
     }
-    if (object_step_frames(slot, stage5_c_list(STAGE5_C_LIST_FLAME_BURST)) == FRAME_LIST_ENDED) {
+    if (object_play_list(slot, stage5_c_list(STAGE5_C_LIST_FLAME_BURST)) == FRAME_LIST_ENDED) {
         object_clear(slot);
         return;
     }
@@ -731,7 +731,7 @@ static void fly_flame(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    (void)object_step_frames(slot, stage5_c_list(STAGE5_C_LIST_FLAME_FLY));
+    (void)object_play_list(slot, stage5_c_list(STAGE5_C_LIST_FLAME_FLY));
     if ((object_px_x(o) | object_px_y(o)) >= PAGE) {
         object_clear(slot);
         return;
@@ -755,8 +755,8 @@ void stage5_kind_36(unsigned slot)
         return;
     }
     (void)object_load_record(slot);
-    object_set_vx_high(o, stage5_c_flame_launch_speed(o->facing_left));       /* the fractions stay as the record gave them */
-    object_set_vy_high(o, FLAME_RISE);
+    o->vx = stage5_c_flame_launch_speed(o->facing_left);       /* a started slot: the fractions are 0 (the speeds are replaced below) */
+    o->vy = (int16_t)(FLAME_RISE << 8);
     object_apply_velocity(slot);
     angle = (uint8_t)(stage5_c_flame_launch_angle(o->facing_left) + stage5_c_flame_spread(FLAME_NUMBER(o)));
     object_set_velocity_from_angle(o, angle, FLAME_SPEED);
@@ -854,8 +854,10 @@ static void drive_body_below(unsigned slot)
     body->facing_left = o->facing_left;
     body->sprite_attr = o->sprite_attr;
     offset = (uint8_t)((uint8_t)(o->frame - 1u) << 1);
-    object_set_vx_high(body, stage5_c_body_speed(offset));       /* the fractions stay */
-    object_set_vy_high(body, stage5_c_body_speed((uint8_t)(offset + 1u)));
+    /* only these writes (and the negate of a whole speed) touch the body's speeds until it is released, and then this is no longer run:
+       the fractions are 0 */
+    body->vx = stage5_c_body_speed(offset);
+    body->vy = stage5_c_body_speed((uint8_t)(offset + 1u));
     if (body->facing_left != 0)
         object_negate_velocity_x(slot - BODY_BELOW);
     object_apply_velocity(slot - BODY_BELOW);

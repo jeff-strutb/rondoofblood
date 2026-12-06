@@ -35,15 +35,17 @@ typedef OBJECT_OWN_VIEW {
 } Stage12sCry;
 OBJECT_OWN_FITS(Stage12sCry);
 
-/* @routine 13FD:46A: its next wait, $C0 or more at random. */
+/* @routine 13FD:46A, @routine 12DF:038 RandomTimerC0, @routine 12DF:03B TimerFromA_C0: its next wait, $C0 or more at random. */
 static void cry_wait(Stage12sCry *c)
 {
-    c->wait = (uint8_t)(next_random(g.random) | 0xC0u);
+    c->wait = (uint8_t)(next_random(&g.random) | 0xC0u);
 }
 
 /* @routine 13FD:458 TimedCry13FD: kind $21. Its record; a first wait of $C0 (for Maria $C0 or more at random); then, outside the
    section's first entry, at each wait's end script $89 in slot 5 and sound $4F; every frame list 0 to 7 by the scroll's X on channel
-   4 (kind 3). */
+   4 (kind 3).
+   @routine 12DF:026 RunTimerThenStep12DF
+   @routine 12DF:041 CountToSound12DF */
 void stage12s_kind_21(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -66,7 +68,7 @@ void stage12s_kind_21(unsigned slot)
         sound_play(0x4F);
         cry_wait(c);
     }
-    list_channel_start(4, 3, (uint8_t)((scroll_low(g.scroll_x[0]) >> 1) & 0x07u));
+    list_channel_start(4, 3, (uint8_t)((scroll_px_in_screen(g.scroll_x[0]) >> 1) & 0x07u));
 }
 
 typedef OBJECT_OWN_VIEW {
@@ -91,8 +93,9 @@ void stage12s_kind_22(unsigned slot)
     for (;;) {
         unsigned direction = s->direction & 7u;
 
-        object_set_vx_high(o, stage12s_spew_step_x(direction));
-        object_set_vy_high(o, stage12s_spew_step_y(direction));
+        /* Kind $22 is placed by the stream into an emptied slot and writes its speeds only here: their low bytes are 0 throughout. */
+        o->vx = stage12s_spew_step_x(direction);
+        o->vy = stage12s_spew_step_y(direction);
         object_apply_velocity(slot);
         s->direction++;
         to = object_find_free(0x30, 0x40);
@@ -100,21 +103,23 @@ void stage12s_kind_22(unsigned slot)
             break;
         object_start_at_place(KIND_THROWN, slot, (unsigned)to);
         THROWN_NUMBER(&g.objects[to]) = 1;
-        THROWN_ROW(&g.objects[to]) = (uint8_t)(next_random(g.random) & 0x07u);
+        THROWN_ROW(&g.objects[to]) = (uint8_t)(next_random(&g.random) & 0x07u);
     }
     o->kind = 0x88;
     o->state = 0;
-    object_set_vx_high(o, 0);
-    object_set_vy_high(o, 0);
-    x = (uint16_t)(0x020Cu - (uint16_t)(g.x_hi_screen[0] << 8 | scroll_low(g.scroll_x[0])));
-    object_set_x_low(o, (uint8_t)x);
-    object_set_x_screen(o, (uint8_t)(x >> 8));
-    object_set_y_low(o, 0xA8);
+    o->vx = 0;                          /* the speeds' low bytes are 0 (see above) */
+    o->vy = 0;
+    x = (uint16_t)(0x020Cu - scroll_level_x(0));
+    object_set_px_x(o, x);
+    object_set_px_y_in_screen(o, 0xA8);
 }
 
 /* @routine 13FB:13D JumpByStateTable13FB13D: kind $24, the room's door. Its record and tile script 5; past the scroll's fourth
    screen the player's pad held 3 frames (nothing) and the start pose 2, it bars him (a $10 by $26 block); when slot $50 reaches
-   state 3, tile script 6 and it is recorded; then it falls ($10 a frame), still barring him. */
+   state 3, tile script 6 and it is recorded; then it falls ($10 a frame), still barring him.
+   @routine 13FB:155 DrawScript5At13FB155
+   @routine 12DA:736 LoadThenDraw5_12DA
+   @routine 12DA:740 ArenaStartOnScreen3_12DA */
 void stage12s_kind_24(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -156,12 +161,13 @@ void stage12s_kind_3d(unsigned slot)
         return;
     }
     object_copy_place(LEAD_SLOT, slot);
-    if (object_y_screen(o) == 0 && object_y_low(o) >= 0xA8)
+    if (object_y_screen(o) == 0 && object_px_y_in_screen(o) >= 0xA8)
         object_clear(slot);
 }
 
 /* @routine 13FC:14D LoadScatter13FC: kind $3E. Its record; armed, a step by slot $10's facing and 32 down; a random step (up to 16
-   either way, 16 to 32 up), a random rise; then its list rising, and it goes at the list's end. */
+   either way, 16 to 32 up), a random rise; then its list rising, and it goes at the list's end.
+   @routine 13FC:1A8 ListMoveY13FC */
 void stage12s_kind_3e(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -169,19 +175,20 @@ void stage12s_kind_3e(unsigned slot)
     if (o->state == 0) {
         (void)object_load_record(slot);
         if (o->start_arg != 0) {
-            object_set_vx_high(o, stage12s_scatter_step_x(g.objects[LEAD_SLOT].facing_left));
-            object_set_vy_high(o, 0x20);
+            /* Kind $3E starts in a slot object_find_free emptied (stage12s_boss.c): its speeds' low bytes are 0, and so stay below. */
+            o->vx = stage12s_scatter_step_x(g.objects[LEAD_SLOT].facing_left);
+            o->vy = 0x2000;
             object_apply_velocity(slot);
         }
-        object_set_vx_high(o, (uint8_t)((next_random(g.random) & 0x1Fu) - 0x10u));
-        object_set_vy_high(o, (uint8_t)((next_random(g.random) & 0x0Fu) - 0x20u));
+        o->vx = (int16_t)((uint16_t)(uint8_t)((next_random(&g.random) & 0x1Fu) - 0x10u) << 8);
+        o->vy = (int16_t)((uint16_t)(uint8_t)((next_random(&g.random) & 0x0Fu) - 0x20u) << 8);
         object_apply_velocity(slot);
-        o->vy = stage12s_scatter_vy(next_random(g.random) & 0x03u);
+        o->vy = stage12s_scatter_vy(next_random(&g.random) & 0x03u);
         o->anim_step = 0;
         o->anim_timer = 0;
         return;
     }
-    if (object_step_frames(slot, stage12s_scatter_list()) == FRAME_LIST_ENDED) {
+    if (object_play_list(slot, stage12s_scatter_list()) == FRAME_LIST_ENDED) {
         object_clear(slot);
         return;
     }
@@ -235,7 +242,7 @@ static void core_seek_above(unsigned slot)
 
     object_set_velocity_from_angle(o, c->angle, 0x01C0);
     object_apply_velocity(slot);
-    target = angle_between(object_px_x(o), object_px_y(o), (uint16_t)(object_x_screen(p) << 8 | object_x_low(p)), 0x0030);
+    target = angle_between(object_px_x(o), object_px_y(o), object_px_x(p), 0x0030);
     c->angle = (uint8_t)(turn_angle_toward(c->angle, target, 8) & 0xF8u);
 }
 
@@ -257,8 +264,7 @@ void stage12s_kind_42(unsigned slot)
             o->state = 3;
             break;
         }
-        o->y &= ~0xFF0000u;
-        object_set_y_low(o, 0x70);
+        object_set_px_y(o, 0x0070);     /* Y screen 0, low byte $70 */
         break;
     case 1:                             /* @routine 13FD:2EB */
         if (g.objects[TWIN_A_SLOT].substate != 9 || g.objects[TWIN_B_SLOT].substate != 9)
@@ -299,7 +305,7 @@ void stage12s_kind_42(unsigned slot)
         core_glow(c);
         o->vy = (int16_t)(o->vy + 0x0C);
         object_apply_velocity_y(slot);
-        if (object_y_low(o) < 0xBC)
+        if (object_px_y_in_screen(o) < 0xBC)
             break;
         g.raster_stage = 0;
         object_clear(slot);

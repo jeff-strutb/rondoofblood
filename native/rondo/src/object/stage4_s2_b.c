@@ -111,7 +111,7 @@ static void step_and_walk(unsigned slot)
     Object *o = &g.objects[slot];
     uint16_t speed;
 
-    (void)object_step_frames(slot, stage4_thrower_walk_list());
+    (void)object_play_list(slot, stage4_thrower_walk_list());
     speed = stage4_thrower_walk_speed((uint8_t)(THROWER_WAY(o) << 1));
     o->vx = (int16_t)speed;
     (void)stage4_bounce_off_walls_high(slot, FLIP_MASK_WALK);
@@ -241,7 +241,7 @@ static void throw_at_frame_five(unsigned slot)
  */
 static void throw_along_list(unsigned slot, unsigned which)
 {
-    FrameStep step = object_step_frames(slot, stage4_thrower_list(which));
+    FrameStep step = object_play_list(slot, stage4_thrower_list(which));
 
     if (step == FRAME_LIST_ENDED)
         restart_in_state_3(slot);
@@ -259,7 +259,7 @@ static void dash_along_list(unsigned slot)
     Object *o = &g.objects[slot];
     uint16_t speed;
 
-    if (object_step_frames(slot, stage4_thrower_dash_list()) == FRAME_LIST_ENDED) {
+    if (object_play_list(slot, stage4_thrower_dash_list()) == FRAME_LIST_ENDED) {
         restart_in_state_3(slot);
         return;
     }
@@ -299,6 +299,7 @@ static void spark_by_count(unsigned slot)
     for (uint8_t row = 0; row < 0x08; row++) {
         int found;
         Object *spark;
+        Stage4Speed speed = stage4_thrower_spark_speed(row);
 
         if (THROWER_WAIT(o) != stage4_thrower_spark_time(row))
             continue;
@@ -308,8 +309,8 @@ static void spark_by_count(unsigned slot)
         spark = &g.objects[found];
         object_start_at_place(SPARK_KIND, slot, (unsigned)found);
         object_sound_if_on_first_screen(0x15, (unsigned)found);
-        spark->vx = (int16_t)object_word(stage4_thrower_spark_speed((uint8_t)(row << 1), 0), 0);   /* a slot just emptied: the fractions are zero */
-        spark->vy = (int16_t)object_word(stage4_thrower_spark_speed((uint8_t)(row << 1), 1), 0);
+        spark->vx = speed.vx;           /* a slot just emptied: the fractions are zero */
+        spark->vy = speed.vy;
         object_apply_velocity((unsigned)found);
         return;
     }
@@ -326,7 +327,7 @@ static void burning_debris(unsigned slot)
     Object *o = &g.objects[slot];
     uint16_t speed;
 
-    (void)object_step_frames(slot, stage4_thrower_burning_list());
+    (void)object_play_list(slot, stage4_thrower_burning_list());
     if (--THROWER_WAIT(o) == 0) {
         object_clear(slot);
         return;
@@ -344,6 +345,7 @@ static void burning_debris(unsigned slot)
 
 /*
  * @routine 07DC:344 ByState07DABB44
+ * @routine 07DC:38A NextStateOnLanding07DC38A
  * WHAT IT DOES: Goes to the state's handler (the table has six).
  * WAITS: no.
  */
@@ -367,6 +369,7 @@ static void by_state(unsigned slot)
 
 /*
  * @routine 07DC:291 ThrowFromHandAndMove07DB
+ * @routine 07DC:332 SetHitBoxByFrame12_07DB
  * WHAT IT DOES: Counts, faces the player in some states, handles a hit, sets the hit box and goes to the state's handler. While the
  * slot below holds kind $27 in a state under 2, places it at the hand with the speed the frame picks, mirrored by facing, and
  * moves it.
@@ -376,7 +379,7 @@ void stage4_kind_25(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Object *held = &g.objects[slot - 1u];
-    uint8_t row, throw_x;
+    Stage4Speed throw;
 
     THROWER_TICKS(o)++;
     face_player_in_some_states(slot);
@@ -386,12 +389,10 @@ void stage4_kind_25(unsigned slot)
     if (held->kind != HELD_KIND || held->state >= 0x02)
         return;
     object_copy_place(slot, slot - 1u);
-    row = (uint8_t)((uint8_t)(o->frame - 1u) << 1);
-    throw_x = stage4_thrower_throw_speed(row, 0);
+    throw = stage4_thrower_throw_speed((uint8_t)(o->frame - 1u));
     held->facing_left = o->facing_left;
-    if (o->facing_left != 0)
-        throw_x = (uint8_t)-throw_x;
-    object_set_vx_high(held, throw_x);          /* the speeds' fractions stay as the held object had them */
-    object_set_vy_high(held, stage4_thrower_throw_speed(row, 1));
+    /* whole speeds: the held object (kind $27) writes no speed in states 0 and 1, this routine's are its only ones, so its fractions are 0 */
+    held->vx = (int16_t)(o->facing_left != 0 ? -throw.vx : throw.vx);
+    held->vy = throw.vy;
     object_apply_velocity(slot - 1u);
 }

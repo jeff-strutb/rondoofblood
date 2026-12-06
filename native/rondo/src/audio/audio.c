@@ -2,7 +2,7 @@
  * audio.c: the sound as the game calls it (game thread; audio.h).
  *
  * The driver's commands become messages to the music code (driver.c). CD audio is the music player, which the game
- * thread calls directly. ADPCM memory is an image the loads fill, handed to the driver as a sample; what a wait on the
+ * thread calls directly. Each loaded sound is a sample of its own, handed to the driver; what a wait on the
  * unit became is counted here, in updates, from the length and rate of each play.
  */
 #include <stdio.h>
@@ -12,6 +12,7 @@
 #include "audio/driver.h"
 #include "data/data.h"
 #include "system/dev_record.h"
+#include "system/dev_state.h"
 #include "system/state.h"
 
 #define MUSIC_QUEUE_BYTES 4096          /* room for the messages of the updates the audio thread has not yet taken */
@@ -30,10 +31,69 @@
 
 static VoiceUnit unit_mirror;           /* the game's own copy of the voice unit's priority and flags */
 static uint64_t unit_ends;              /* the update by which the ADPCM unit's play has ended, by the game's count */
+static uint64_t unit_over;              /* the update from which the voice playing no longer holds the unit (voice_frames) */
 static bool pause_sent;
+STATE_KEEP(unit_mirror);
+STATE_KEEP(pause_sent);
+
+/* What the volumes were last set to and how: a fade from one level to another over a time, from an update. The engine's volumes
+   cannot be read, so a save state takes them from here (development aid, system/dev_state.c). */
+typedef struct Level {
+    uint8_t from, to;
+    uint32_t ms;
+    uint64_t at;
+} Level;
+
+static Level track_level = { 255, 255, 0, 0 };
+static Level voice_level = { 255, 255, 0, 0 };
+
+static uint32_t level_ms_gone(const Level *l)
+{
+    return (uint32_t)((npce_updates() - l->at) * 1000u / AUDIO_UPDATE_HZ);
+}
+
+static uint8_t level_now(const Level *l)
+{
+    uint32_t gone = level_ms_gone(l);
+
+    if (l->ms == 0 || gone >= l->ms)
+        return l->to;
+    return (uint8_t)(l->from + ((int)l->to - (int)l->from) * (int64_t)gone / (int64_t)l->ms);
+}
+
+static uint32_t level_ms_left(const Level *l)
+{
+    uint32_t gone = level_ms_gone(l);
+
+    return gone >= l->ms ? 0 : l->ms - gone;
+}
+
+static void level_set(Level *l, uint8_t to, uint32_t ms)
+{
+    l->from = level_now(l);
+    l->to = to;
+    l->ms = ms;
+    l->at = npce_updates();
+}
+
+static void track_volume(uint8_t volume)
+{
+    level_set(&track_level, volume, 0);
+    npce_track_volume(volume);
+}
+
+static void track_fade(uint8_t to, uint32_t ms)
+{
+    level_set(&track_level, to, ms);
+    npce_track_fade(to, ms);
+}
 
 static void send(const AudioMessage *m)
 {
+    if (m->kind == MSG_VOICE_RESTORE)
+        level_set(&voice_level, 255, 0);
+    else if (m->kind == MSG_VOICE_FADE)
+        level_set(&voice_level, m->volume, m->ms);
     npce_music_send(m, sizeof *m);
 }
 
@@ -71,14 +131,15 @@ void sound_reset(void)
     send_kind(MSG_RESET);
     memset(&unit_mirror, 0, sizeof unit_mirror);
     unit_ends = 0;
+    unit_over = 0;
     pause_sent = false;
 }
 
 void audio_init(void)
 {
-    audio_tables_load();
     memset(&unit_mirror, 0, sizeof unit_mirror);
     unit_ends = 0;
+    unit_over = 0;
     pause_sent = false;
     sound_init();
 }
@@ -97,8 +158,10 @@ void audio_update(void)
     m.kind = MSG_PAUSE;
     m.on = paused;
     send(&m);
-    if (paused)
+    if (paused) {
         unit_ends = 0;                  /* pausing stops the ADPCM unit */
+        unit_over = 0;
+    }
 }
 
 /*
@@ -122,9 +185,10 @@ void sound_play(uint8_t command)
     if (command >= 0x62 && command < 0xFC) {
         VoicePlay play;
 
-        if (voice_request(&unit_mirror, adpcm_playing(), command, m.stage, m.character, &play) == VOICE_PLAY) {
+        if (voice_request(&unit_mirror, npce_updates() < unit_over, command, m.stage, m.character, &play) == VOICE_PLAY) {
             unit_mirror.flags = 0;
             unit_ends = npce_updates() + play_updates(play.length, adpcm_rate_mhz(play.rate), AUDIO_UPDATE_HZ);
+            unit_over = npce_updates() + voice_frames(play.length, adpcm_rate_mhz(play.rate));
         }
     }
 }
@@ -171,6 +235,15 @@ static struct {
 
 static bool track_run_held;             /* the game's pause holds the track (a change by Jeff's choice: DEPARTURES.md, entry 6) */
 static bool track_game_held;            /* the game's own cd_pause (music_pause) holds it, until its next play */
+STATE_KEEP(track_run_held);
+STATE_KEEP(track_game_held);
+
+/* The track last played, as music_track played it (for save states, development aid). */
+static struct {
+    char asset[24];
+    uint64_t from;
+    bool repeat;
+} track_now;
 
 /*
  * A change by Jeff's choice, not the original's (docs/rondo/native/DEPARTURES.md, entry 6): the game's pause (g.paused
@@ -233,6 +306,9 @@ void music_track(unsigned entry, bool repeat)
         return;
     from = (uint64_t)t.start_frame * TRACK_FRAMES_PER_DISC_FRAME;
     npce_track_play(file, from, repeat, from);
+    snprintf(track_now.asset, sizeof track_now.asset, "%s", t.asset);
+    track_now.from = from;
+    track_now.repeat = repeat;
     track_game_held = false;            /* a play cancels the drive's pause */
     if (track_run_held)
         npce_track_pause(1);            /* played while the game is paused: held until it goes on (DEPARTURES.md, entry 6) */
@@ -273,7 +349,7 @@ void music_fade(uint8_t kind)
 
         m.kind = MSG_VOICE_RESTORE;
         send(&m);
-        npce_track_volume(VOLUME_FULL);
+        track_volume(VOLUME_FULL);
         return;
     }
     {
@@ -286,30 +362,61 @@ void music_fade(uint8_t kind)
             m.volume = 0;
             m.ms = ms;
             send(&m);
-            npce_track_volume(VOLUME_FULL);
+            track_volume(VOLUME_FULL);
         } else {
             AudioMessage m = { 0 };
 
             m.kind = MSG_VOICE_RESTORE;
             send(&m);
-            npce_track_fade(0, ms);
+            track_fade(0, ms);
         }
     }
 }
 
 /* ---- ADPCM ---- */
 
-static uint8_t adpcm_memory[ADPCM_MEMORY_BYTES];      /* what the game last loaded into the unit, from address 0 */
+#define SOUND_NONE 0xFFu                /* sound_loaded: nothing loaded yet */
+#define SOUND_FIXED ADPCM_SOUNDS        /* sound_loaded: the fixed sound (AdpcmLoadFixed), after the numbered ones */
+
+static uint8_t sound_loaded = SOUND_NONE;             /* the sound the voices play: a number, SOUND_FIXED, or none */
+static npce_sample sounds[ADPCM_SOUNDS + 1];          /* each sound's sample, made the first time it is loaded */
+static uint8_t sound_bytes[SOUND_BYTES];              /* a sound's bytes while its sample is made */
 static uint8_t stream_bytes[STREAM_BYTES_MAX];        /* a stream's bytes while its sample is made */
 static npce_sample streams[ADPCM_STREAMS];            /* each stream's sample, made the first time it plays */
+STATE_KEEP(sound_loaded);
 
-/* The memory as it is now, handed to the driver as the sample its voices play. */
-static void adpcm_memory_changed(void)
+/* A sound's file into `out`: a numbered one, or the fixed one; the bytes read (0: none packaged). */
+static uint32_t sound_read(uint8_t sound, void *out, uint32_t max)
+{
+    return sound == SOUND_FIXED ? adpcm_fixed_read(out, max) : adpcm_sound_read(sound, out, max);
+}
+
+/* A sound's sample, made the first time it is wanted; id 0 when none is packaged. */
+static npce_sample sound_sample(uint8_t sound)
+{
+    npce_sample none = { 0 };
+
+    if (sound > SOUND_FIXED)
+        return none;
+    if (sounds[sound].id == 0) {
+        uint32_t bytes = sound_read(sound, sound_bytes, sizeof sound_bytes);
+
+        if (bytes != 0)
+            sounds[sound] = npce_sample_load(sound_bytes, bytes, NPCE_SAMPLE_ADPCM);
+    }
+    return sounds[sound];
+}
+
+/* The sound the voices play from now on, handed to the driver. A sound with no file leaves the one there. */
+static void sound_load(uint8_t sound)
 {
     AudioMessage m = { 0 };
-    npce_sample s = npce_sample_load(adpcm_memory, sizeof adpcm_memory, NPCE_SAMPLE_ADPCM);
+    npce_sample s = sound_sample(sound);
 
-    m.kind = MSG_ADPCM_MEMORY;
+    if (s.id == 0)
+        return;
+    sound_loaded = sound;
+    m.kind = MSG_SOUND_LOADED;
     m.sample = s.id;
     send(&m);
 }
@@ -318,6 +425,7 @@ void adpcm_stop(void)
 {
     send_kind(MSG_VOICE_STOP);
     unit_ends = 0;
+    unit_over = 0;
 }
 
 bool adpcm_playing(void)
@@ -328,8 +436,8 @@ bool adpcm_playing(void)
 /*
  * @routine 0048:643 AdpcmLoad
  * WHAT IT DOES: Loads a sound into ADPCM memory from the disc, unless it is already there.
- * HOW: Stops the ADPCM, then the sound's sectors into the memory from address 0, which the driver's voices then play.
- * The memory past the sound keeps what was there before, as the unit's did.
+ * HOW: Stops the ADPCM; the sound is then the sample the driver's voices play. Every sound fills the unit's 64 KB
+ * whole, so nothing of the one before is left to play.
  */
 void adpcm_load(uint8_t sound)
 {
@@ -338,18 +446,28 @@ void adpcm_load(uint8_t sound)
         return;
     g.music_wanted = sound;
     adpcm_stop();
-    if (adpcm_sound_read(sound, adpcm_memory, sizeof adpcm_memory) != 0)
-        adpcm_memory_changed();
+    sound_load(sound);
 }
 
 /*
  * @routine 0048:69D AdpcmLoadFixed
- * WHAT IT DOES: Loads the fixed 32 sectors of ADPCM into the memory from address 0.
+ * WHAT IT DOES: Loads the fixed 32 sectors of ADPCM: the sound the voices play.
  */
 void adpcm_load_fixed(void)
 {
-    adpcm_fixed_read(adpcm_memory, sizeof adpcm_memory);
-    adpcm_memory_changed();
+    sound_load(SOUND_FIXED);
+}
+
+/* A stream's sample, made the first time it is wanted; its bytes. */
+static uint32_t stream_sample(uint8_t sound)
+{
+    if (streams[sound].id == 0) {
+        uint32_t bytes = adpcm_stream_read(sound, stream_bytes, sizeof stream_bytes);
+
+        streams[sound] = npce_sample_load(stream_bytes, bytes, NPCE_SAMPLE_ADPCM);
+        return bytes;
+    }
+    return adpcm_stream_sectors(sound) * ADPCM_SECTOR_BYTES;
 }
 
 /*
@@ -367,12 +485,7 @@ void voice_play(uint8_t sound)
 
     if (sound >= ADPCM_STREAMS || adpcm_stream_sectors(sound) == 0)
         return;
-    if (streams[sound].id == 0) {
-        bytes = adpcm_stream_read(sound, stream_bytes, sizeof stream_bytes);
-        streams[sound] = npce_sample_load(stream_bytes, bytes, NPCE_SAMPLE_ADPCM);
-    } else {
-        bytes = adpcm_stream_sectors(sound) * ADPCM_SECTOR_BYTES;
-    }
+    bytes = stream_sample(sound);
     if (streams[sound].id == 0)
         return;
     m.kind = MSG_VOICE_PLAY;
@@ -381,19 +494,145 @@ void voice_play(uint8_t sound)
     send(&m);
     unit_ends = npce_updates() +
                 play_updates(bytes * CODES_PER_BYTE, adpcm_rate_mhz(ADPCM_STREAM_RATE), AUDIO_UPDATE_HZ);
+    unit_over = unit_ends;
 }
 
-/*
- * @routine 0046:40C KernelAdpcmRead
- * WHAT IT DOES: Reads bytes of ADPCM memory, from an address, into memory. (The game keeps what it loaded; the unit
- * has none to read back.)
- */
-uint32_t adpcm_memory_read(uint32_t address, void *out, uint32_t bytes)
+/* ---- save states (a development aid, system/dev_state.c) ---- */
+
+enum { VOICE_FROM_NONE, VOICE_FROM_MEMORY, VOICE_FROM_STREAM };
+
+typedef struct AudioState {
+    uint32_t bytes;                     /* sizeof (AudioState): a state from a build whose sound differs is not taken */
+    DriverShared shared;                /* the audio thread's part; its voice's sample is named by the two below */
+    uint8_t voice_from, voice_stream;
+    uint64_t unit_ends_left, unit_over_left;       /* updates */
+    char track_asset[24];
+    uint64_t track_from, track_frame;
+    uint8_t track_repeat, track_playing, track_paused;
+    uint8_t track_level, track_to, voice_level_now, voice_to;
+    uint32_t track_ms_left, voice_ms_left;
+} AudioState;
+
+static AudioState asked;
+
+static uint64_t updates_left(uint64_t until)
 {
-    if (address >= ADPCM_MEMORY_BYTES)
+    uint64_t now = npce_updates();
+
+    return until > now ? until - now : 0;
+}
+
+/* The game thread's part as the key was pressed, and the audio thread asked for its own. */
+void audio_state_ask(void)
+{
+    npce_track_state track = npce_track_read();
+
+    memset(&asked, 0, sizeof asked);
+    asked.bytes = sizeof asked;
+    asked.unit_ends_left = updates_left(unit_ends);
+    asked.unit_over_left = updates_left(unit_over);
+    snprintf(asked.track_asset, sizeof asked.track_asset, "%s", track_now.asset);
+    asked.track_from = track_now.from;
+    asked.track_repeat = track_now.repeat;
+    asked.track_frame = track.frame;
+    asked.track_playing = track.playing && !track.ended;
+    asked.track_paused = track.paused;
+    asked.track_level = level_now(&track_level);
+    asked.track_to = track_level.to;
+    asked.track_ms_left = level_ms_left(&track_level);
+    asked.voice_level_now = level_now(&voice_level);
+    asked.voice_to = voice_level.to;
+    asked.voice_ms_left = level_ms_left(&voice_level);
+    driver_shared_set(DRIVER_SHARED_ASKED);
+    send_kind(MSG_STATE_SAVE);
+}
+
+bool audio_state_ready(void)
+{
+    return driver_shared_state() == DRIVER_SHARED_READY;
+}
+
+uint32_t audio_state_save(uint8_t *out, uint32_t max)
+{
+    VoiceNow *v;
+
+    if (max < sizeof asked || !audio_state_ready())
         return 0;
-    if (bytes > ADPCM_MEMORY_BYTES - address)
-        bytes = ADPCM_MEMORY_BYTES - address;
-    memcpy(out, adpcm_memory + address, bytes);
-    return bytes;
+    asked.shared = driver_shared;
+    driver_shared_set(DRIVER_SHARED_IDLE);
+    v = &asked.shared.voice;
+    asked.voice_from = VOICE_FROM_NONE;
+    if (v->sample != 0 && v->sample == asked.shared.driver.sound.id) {
+        asked.voice_from = VOICE_FROM_MEMORY;
+    } else {
+        for (unsigned n = 0; n < ADPCM_STREAMS && v->sample != 0; n++)
+            if (streams[n].id == v->sample) {
+                asked.voice_from = VOICE_FROM_STREAM;
+                asked.voice_stream = (uint8_t)n;
+                if (v->length == 0)
+                    v->length = adpcm_stream_sectors((uint8_t)n) * ADPCM_SECTOR_BYTES * CODES_PER_BYTE;
+            }
+    }
+    memcpy(out, &asked, sizeof asked);
+    return sizeof asked;
+}
+
+/* A loaded state's sound: the driver and the chip as they were, the loaded sound as this run's sample, the voice that played played
+   on, the unit's waits, the CD track from where it was heard, and both volumes. */
+bool audio_state_load(const uint8_t *in, uint32_t bytes)
+{
+    AudioState st;
+    VoiceNow *v;
+
+    if (bytes != sizeof st)
+        return false;
+    memcpy(&st, in, sizeof st);
+    if (st.bytes != sizeof st)
+        return false;
+    v = &st.shared.voice;
+    st.shared.driver.sound = sound_sample(sound_loaded);
+    if (st.voice_from == VOICE_FROM_MEMORY) {
+        v->sample = st.shared.driver.sound.id;
+    } else if (st.voice_from == VOICE_FROM_STREAM && st.voice_stream < ADPCM_STREAMS) {
+        (void)stream_sample(st.voice_stream);
+        v->sample = streams[st.voice_stream].id;
+    } else {
+        v->sample = 0;
+        v->playing = 0;
+    }
+    driver_shared = st.shared;
+    send_kind(MSG_STATE_LOAD);
+    unit_ends = npce_updates() + st.unit_ends_left;
+    unit_over = npce_updates() + st.unit_over_left;
+
+    {
+        AudioMessage m = { 0 };
+
+        m.kind = MSG_VOICE_FADE;
+        m.volume = st.voice_level_now;
+        send(&m);
+        if (st.voice_ms_left != 0) {
+            m.volume = st.voice_to;
+            m.ms = st.voice_ms_left;
+            send(&m);
+        }
+    }
+
+    npce_track_stop();
+    if (st.track_playing && st.track_asset[0] != '\0') {
+        npce_track file = track_file(st.track_asset);
+
+        if (file.id != 0) {
+            npce_track_play(file, st.track_frame, st.track_repeat, st.track_from);
+            snprintf(track_now.asset, sizeof track_now.asset, "%s", st.track_asset);
+            track_now.from = st.track_from;
+            track_now.repeat = st.track_repeat != 0;
+            if (st.track_paused || track_run_held || track_game_held)
+                npce_track_pause(1);
+        }
+    }
+    track_volume(st.track_level);
+    if (st.track_ms_left != 0)
+        track_fade(st.track_to, st.track_ms_left);
+    return true;
 }

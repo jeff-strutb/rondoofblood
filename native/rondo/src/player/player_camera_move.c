@@ -20,8 +20,7 @@ typedef struct Axis {
     const uint8_t *screen;          /* and the screen it is on */
     int16_t *step;                  /* what the frame moves the scroll by, 8.8 */
     uint8_t min_screen;             /* the screen the scroll starts on */
-    uint8_t max_screen;             /* the limit it stops at: a screen and a low byte */
-    uint8_t max_lo;
+    uint16_t max;                   /* the limit it stops at: the scroll's pixel (screen and low byte) */
     bool back_adds_step;            /* going back, the player's remainder is the step itself (Y) and not the overshoot (X) */
 } Axis;
 
@@ -37,7 +36,7 @@ static Axis axis_x(void)
     Axis a = {
         &o->x, (uint16_t)o->vx,
         &g.scroll_x[0], &g.x_hi_screen[0], &g.step_x[0],
-        g.scroll_x_min_screen, (uint8_t)(g.scroll_x_max >> 8), (uint8_t)g.scroll_x_max, false
+        g.scroll_x_min_screen, g.scroll_x_max, false
     };
 
     return a;
@@ -49,7 +48,7 @@ static Axis axis_y(void)
     Axis a = {
         &o->y, (uint16_t)o->vy,
         &g.scroll_y[0], &g.y_hi_screen[0], &g.step_y[0],
-        g.scroll_y_min_screen, (uint8_t)(g.scroll_y_max >> 8), (uint8_t)g.scroll_y_max, true
+        g.scroll_y_min_screen, g.scroll_y_max, true
     };
 
     return a;
@@ -58,6 +57,13 @@ static Axis axis_y(void)
 static void set_step(const Axis *a, uint16_t step)
 {
     *a->step = (int16_t)step;
+}
+
+/* Puts his X at the pixel `low` on the screen with no fraction: the place on the screen (its low 16 bits) written whole, the screen number
+   above it as it is. */
+static void set_screen_place(Object *o, uint8_t low)
+{
+    o->x = (o->x & ~0xFFFFu) | (uint32_t)low << 8;
 }
 
 static uint16_t place(const Axis *a)
@@ -76,12 +82,11 @@ static uint16_t scroll_place(const Axis *a)
     return (uint16_t)*a->scroll;
 }
 
-/* Whether a scroll position (screen, low byte) has reached the limit. */
-static bool scroll_reaches_limit(const Axis *a, uint8_t screen, uint8_t low)
+/* Whether a scroll pixel (screen and low byte as one 16-bit value) has reached the limit. The same as the original's test of the
+   screen first (past the limit's screen: reached; below it: not) and then of the low byte (from the limit's on). */
+static bool scroll_reaches_limit(const Axis *a, uint16_t pixel)
 {
-    if (screen != a->max_screen)
-        return screen > a->max_screen;
-    return low >= a->max_lo;
+    return pixel >= a->max;
 }
 
 /* Which of the three moves was made: the player, the scroll, or both (the scroll to its limit and the player the rest). */
@@ -98,26 +103,26 @@ static Moved move_forward(const Axis *a, uint16_t next)
     bool past = pos_low(a) >= SCREEN_MIDDLE;
     uint16_t step;
     uint32_t sum;
-    uint8_t screen;
+    uint16_t pixel;
 
     if ((next >> 8) < SCREEN_MIDDLE) {
         set_place(a, next);
         return MOVED_PLAYER;
     }
-    if (*a->screen == a->max_screen && scroll_low(*a->scroll) == a->max_lo) {
+    if ((uint16_t)(*a->screen << 8 | scroll_px_in_screen(*a->scroll)) == a->max) {     /* the scroll is at the limit */
         set_place(a, next);
         return MOVED_PLAYER;
     }
     step = past ? a->speed : (uint16_t)(next - (SCREEN_MIDDLE << 8));
     sum = (uint32_t)scroll_place(a) + step;
-    screen = (uint8_t)(*a->screen + (sum >> 16));
-    if (!scroll_reaches_limit(a, screen, (uint8_t)(sum >> 8))) {
+    pixel = (uint16_t)((*a->screen << 8) + (sum >> 8));   /* the screen takes the add's carry, wrapping in a byte as the original's did */
+    if (!scroll_reaches_limit(a, pixel)) {
         if (!past)
             set_place(a, SCREEN_MIDDLE << 8);
         set_step(a, step);
         return MOVED_SCROLL;
     }
-    step = (uint16_t)(object_word(a->max_lo, 0) - scroll_place(a));
+    step = (uint16_t)((uint16_t)(a->max << 8) - scroll_place(a));   /* the limit's low byte, no fraction, less the scroll */
     set_step(a, step);
     set_place(a, (uint16_t)(next - step));
     return MOVED_BOTH;
@@ -195,8 +200,7 @@ void player_at_right_edge(void)
 {
     Object *o = richter();
 
-    object_set_x_low(o, PLAYER_MAX_X);
-    o->x &= ~0xFFu;
+    set_screen_place(o, PLAYER_MAX_X);
 }
 
 /*
@@ -210,8 +214,7 @@ void player_at_left_edge(void)
 {
     Object *o = richter();
 
-    object_set_x_low(o, PLAYER_MIN_X);
-    o->x &= ~0xFFu;
+    set_screen_place(o, PLAYER_MIN_X);
 }
 
 /*
@@ -268,18 +271,17 @@ bool player_wall_right(void)
             player_stop_x();
         return true;
     }
-    moved = (uint8_t)(object_x_low(o) - wall.depth);
+    moved = (uint8_t)(object_px_x_in_screen(o) - wall.depth);
     if (moved < PLAYER_MIN_X) {
         player_at_left_edge();
         return true;
     }
-    kept = object_x_low(o);
-    object_set_x_low(o, moved);
-    o->x &= ~0xFFu;
+    kept = object_px_x_in_screen(o);
+    set_screen_place(o, moved);
     player_stop_x();
     g.player_push = 0;
     if (wall_stops_him(1))
-        object_set_x_low(o, kept);                         /* there is a wall there too: he stays where he was */
+        set_screen_place(o, kept);                         /* there is a wall there too: he stays where he was (the fraction was cleared above) */
     return true;
 }
 
@@ -303,18 +305,17 @@ bool player_wall_left(void)
             player_stop_x();
         return true;
     }
-    moved = (uint8_t)(wall_left_push(wall.depth) + object_x_low(o));
+    moved = (uint8_t)(wall_left_push(wall.depth) + object_px_x_in_screen(o));
     if (moved >= PLAYER_MAX_X) {
         player_at_right_edge();
         return true;
     }
-    kept = object_x_low(o);
-    object_set_x_low(o, moved);
-    o->x &= ~0xFFu;
+    kept = object_px_x_in_screen(o);
+    set_screen_place(o, moved);
     player_stop_x();
     g.player_push = 0;
     if (wall_stops_him(0))
-        object_set_x_low(o, kept);
+        set_screen_place(o, kept);                         /* (the fraction was cleared above) */
     return true;
 }
 
@@ -322,6 +323,11 @@ bool player_wall_left(void)
 
 /*
  * @routine 0048:017 MovePlayerRight
+ * @routine 0048:00C PlayerXFromNext
+ * @routine 0048:0B8 NextPastMiddle
+ * @routine 0048:0C9 PlayerXPastMiddle
+ * @routine 0048:0DC NextPastMiddleAmount
+ * @routine 0048:0EA CompareScrollWithRightLimit
  * WHAT IT DOES: Moves the player right, or the scroll under him. Before the middle, or with the scroll at the level's end,
  * the player moves; past the middle the scroll moves by what is left and he stays at the middle. At the level's end the
  * scroll takes only what reaches the limit and he the rest. He stops at the right edge.
@@ -342,6 +348,7 @@ void player_move_right(void)
 
 /*
  * @routine 0048:15A MovePlayerLeft
+ * @routine 0048:14F PlayerXFromNextAlt
  * WHAT IT DOES: Moves the player left, or the scroll under him, as MovePlayerRight does to the right, and stops him at the
  * left edge of the screen. (Unlike moving right, it leaves the scroll's step as it was: the frame cleared it already.)
  * WAITS: no.
@@ -461,6 +468,9 @@ void player_move_y_if_moving(void)
 
 /*
  * @routine 0048:298 MovePlayerDown
+ * @routine 0048:288 PlayerYFromNextWord
+ * @routine 0048:33D PlayerYPastMiddle
+ * @routine 0048:350 CompareScrollWithBottomLimit
  * WHAT IT DOES: Moves the player down, or the scroll under him, as MovePlayerRight does to the right. His position is 16.8
  * (the screen above it in the position's high byte): a move that stays on the screen takes the screen too; one the scroll shares leaves it.
  * WAITS: no.
@@ -479,6 +489,7 @@ void player_move_down(void)
 
 /*
  * @routine 0048:370 MovePlayerUp
+ * @routine 0048:365 PlayerYFromNext
  * WHAT IT DOES: Moves the player up, or the scroll under him, as MovePlayerLeft does to the left, and puts him at the top
  * of the map if the move would pass it (the position goes below zero or its high byte is zero). Going back to the scroll's
  * start, the player takes the step itself where moving left he takes the overshoot (as the record has it).

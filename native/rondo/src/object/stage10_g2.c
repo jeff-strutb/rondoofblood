@@ -169,7 +169,7 @@ static void shooter_face(unsigned slot, Object *o, Stage10Shooter *s)
  */
 static void shooter_walk(unsigned slot, Object *o, Stage10Shooter *s)
 {
-    if (object_step_frames(slot, stage10_g2_shooter_walk_list()) != FRAME_CHANGED)
+    if (object_play_list(slot, stage10_g2_shooter_walk_list()) != FRAME_CHANGED)
         return;
     o->vx = stage10_g2_shooter_walk_vx(o->facing_left);
     if (object_bounce_at_walls(slot, SHOOTER_WALK_HEIGHT)) {
@@ -238,7 +238,7 @@ static void shooter_pick(Object *o, Stage10Shooter *s)
  */
 static void shooter_fire_twice(unsigned slot)
 {
-    if (object_step_frames(slot, stage10_g2_shooter_fire_twice_list()) != FRAME_CHANGED)
+    if (object_play_list(slot, stage10_g2_shooter_fire_twice_list()) != FRAME_CHANGED)
         return;
     shooter_spawn_at_step(slot, 0x03, 0x01);
     shooter_spawn_at_step(slot, 0x18, 0x00);
@@ -252,7 +252,7 @@ static void shooter_fire_twice(unsigned slot)
  */
 static void shooter_fire_end(unsigned slot, Object *o)
 {
-    FrameStep step = object_step_frames(slot, stage10_g2_shooter_fire_end_list());
+    FrameStep step = object_play_list(slot, stage10_g2_shooter_fire_end_list());
 
     if (step == FRAME_LIST_ENDED) {
         o->frame = SHOOTER_FRAME_STAND;
@@ -273,7 +273,7 @@ static void shooter_fire_end(unsigned slot, Object *o)
  */
 static void shooter_fire_frame(unsigned slot, Object *o)
 {
-    FrameStep step = object_step_frames(slot, stage10_g2_shooter_fire_frame_list());
+    FrameStep step = object_play_list(slot, stage10_g2_shooter_fire_frame_list());
 
     if (step == FRAME_LIST_ENDED) {
         o->frame = SHOOTER_FRAME_STAND;
@@ -386,8 +386,8 @@ static void shot_load(unsigned slot, Object *o)
 {
     (void)object_load_record(slot);
     o->hitbox_dx = SHOT_BOX_DX;
-    object_set_vx_high(o, stage10_g2_shot_start_vx_high(o->facing_left));
-    object_set_vy_high(o, stage10_g2_shot_start_vy_high(o->start_arg));
+    o->vx = stage10_g2_shot_start_vx(o->facing_left);     /* state 0 of a shot started in an emptied slot: both speeds were 0 */
+    o->vy = stage10_g2_shot_start_vy(o->start_arg);
     object_apply_velocity(slot);
     o->vx = stage10_g2_shot_vx(o->facing_left);
 }
@@ -414,8 +414,10 @@ static void shot_fly(unsigned slot, Object *o, Stage10Shot *s)
     }
     if (o->hit_taken == 0)
         return;
-    object_set_vx_high(o, (uint8_t)(object_x_low(o) - object_x_low(player)));
-    object_set_vy_high(o, (uint8_t)(object_y_low(o) - object_y_low(player)));
+    /* In state 1 the X speed is shot_vx(facing), whose low byte is $80 for both facings ($FA80 and $0580, gen/stage10_g2_data.c shot_vxs[0..1]), and
+       the Y speed is the load's whole table step (low byte 0; nothing in state 1 changes it): so both speeds are whole values here. */
+    o->vx = (int16_t)(uint16_t)((uint16_t)(uint8_t)(object_px_x_in_screen(o) - object_px_x_in_screen(player)) << 8 | 0x0080u);
+    o->vy = (int16_t)(uint16_t)((uint16_t)(uint8_t)(object_px_y_in_screen(o) - object_px_y_in_screen(player)) << 8);
     o->hitbox_on = 0;
     s->follow = SHOT_FOLLOW_FRAMES;
     o->sprite_attr |= ATTR_FRONT;
@@ -461,7 +463,7 @@ static void shot_fall(unsigned slot)
         return;
     object_start_at_place(SHOT_DEBRIS_KIND, slot, (unsigned)to);
     p = &g.objects[to];
-    object_set_vx_high(p, (uint8_t)((next_random(g.random) & 0x0Fu) - 0x08u));
+    p->vx = (int16_t)(uint16_t)((uint16_t)(uint8_t)((next_random(&g.random) & 0x0Fu) - 0x08u) << 8);       /* object_find_free emptied the slot: fraction 0 */
     object_apply_velocity_x((unsigned)to);
 }
 
@@ -528,7 +530,7 @@ void stage10_kind_31(unsigned slot)
         o->sprite_attr = DRIFT_ATTR;
         o->sprite_flip = DRIFT_FLIP;
         d->pick = (uint8_t)(slot & 0x03u);
-        object_set_y_low(o, stage10_g2_drift_y((uint8_t)(slot - DRIFT_FIRST_SLOT)));
+        object_set_px_y_in_screen(o, stage10_g2_drift_y((uint8_t)(slot - DRIFT_FIRST_SLOT)));
         return;
     }
     if (o->start_arg == 0) {
@@ -538,7 +540,7 @@ void stage10_kind_31(unsigned slot)
     move_with_scroll_y(slot);
     if (object_x_screen(o) != DRIFT_WRAP_SCREEN)
         return;
-    if ((object_x_low(o) & 0x80u) != 0)
+    if ((object_px_x_in_screen(o) & 0x80u) != 0)
         return;
     object_set_x_screen(o, DRIFT_WRAP_TO);
 }
@@ -562,10 +564,10 @@ void stage10_kind_32(unsigned slot)
         object_clear(piece);
         p = &g.objects[piece];
         p->kind = DRIFT_KIND;
-        object_set_y_low(p, DRIFT_START_Y);
+        object_set_px_y_in_screen(p, DRIFT_START_Y);
         object_set_px_x(p, stage10_g2_drift_place((unsigned)i));
         p->start_arg = arg;
-        object_add_x_low(p, -(int)scroll_low);
+        object_add_px_x_in_screen(p, -(int)scroll_low);
     }
     stage10_kind_31(slot);
 }
@@ -604,16 +606,16 @@ OBJECT_OWN_FITS(Stage10Waver);
 static void waver_drift(unsigned slot, Object *o, Stage10Waver *w)
 {
     if (w->mode == 0) {
-        unsigned below = (unsigned)object_y_low(o) + WAVER_TILE_BELOW;
+        unsigned below = (unsigned)object_px_y_in_screen(o) + WAVER_TILE_BELOW;
 
         /* the original read Y's high byte from a scratch byte it never set for this read: 0 is what it meant */
         if ((uint8_t)(object_y_screen(o) + (below > 0xFFu ? 1u : 0u)) == 0
-            && stage_tile_read(object_x_low(o), (uint16_t)(uint8_t)below).answer != 0) {
+            && stage_tile_read(object_px_x_in_screen(o), (uint16_t)(uint8_t)below).answer != 0) {
             object_clear(slot);
             return;
         }
     }
-    if ((w->mode & 0x01u) != 0 && object_y_screen(o) == 0 && object_y_low(o) < WAVER_RISE_Y) {
+    if ((w->mode & 0x01u) != 0 && object_y_screen(o) == 0 && object_px_y_in_screen(o) < WAVER_RISE_Y) {
         w->mode = 0;
         o->sprite_flip = WAVER_FLIP;
     }
@@ -621,11 +623,11 @@ static void waver_drift(unsigned slot, Object *o, Stage10Waver *w)
         object_clear(slot);
         return;
     }
-    if (object_x_screen(o) != 0 && object_x_low(o) < WAVER_CLEAR_TO && object_x_low(o) >= WAVER_CLEAR_FROM) {
+    if (object_x_screen(o) != 0 && object_px_x_in_screen(o) < WAVER_CLEAR_TO && object_px_x_in_screen(o) >= WAVER_CLEAR_FROM) {
         object_clear(slot);
         return;
     }
-    (void)object_step_frames(slot, stage10_g2_waver_list(w->list));
+    (void)object_play_list(slot, stage10_g2_waver_list(w->list));
     o->vx = (int16_t)WAVER_VX;
     object_apply_velocity_x(slot);
     move_with_scroll_y(slot);
@@ -657,10 +659,10 @@ void stage10_kind_33(unsigned slot)
         o->sprite_flip = WAVER_FLIP;
     pick = w->pick & 0x07u;
     w->list = stage10_g2_waver_list_number(pick);
-    object_set_y_low(o, WAVER_Y);
+    object_set_px_y_in_screen(o, WAVER_Y);
     object_set_px_x(o, (uint16_t)(object_px_x(o) + (uint16_t)stage10_g2_waver_offset(pick)));
     w->step = stage10_g2_waver_step(pick);
-    (void)object_step_frames(slot, stage10_g2_waver_list(w->list));     /* JSR $40A8, RTS (1020:0B8): its list only, no drift */
+    (void)object_play_list(slot, stage10_g2_waver_list(w->list));     /* JSR $40A8, RTS (1020:0B8): its list only, no drift */
 }
 
 /* Kind $34's own state (the original's columns $34B8 to $3568). */
@@ -717,7 +719,7 @@ void stage10_kind_34(unsigned slot)
     }
     move_with_scroll_y(slot);
     if (r->delay == 0 && starter_start_piece(slot, r)) {
-        r->delay = (uint8_t)((next_random(g.random) & 0x0Fu) + STARTER_DELAY_BASE);
+        r->delay = (uint8_t)((next_random(&g.random) & 0x0Fu) + STARTER_DELAY_BASE);
         r->started++;
         return;
     }
@@ -762,18 +764,18 @@ void stage10_kind_37(unsigned slot)
 
         (void)object_load_record(slot);
         o->sprite_flip = CROSS_FLIP;
-        c->count = (uint8_t)((next_random(g.random) & 0x03u) + CROSS_COUNT_BASE);
-        o->substate = (uint8_t)(next_random(g.random) & 0x03u);
-        object_set_y_low(o, (uint8_t)((next_random(g.random) & 0x3Fu) + CROSS_Y_BASE));
+        c->count = (uint8_t)((next_random(&g.random) & 0x03u) + CROSS_COUNT_BASE);
+        o->substate = (uint8_t)(next_random(&g.random) & 0x03u);
+        object_set_px_y_in_screen(o, (uint8_t)((next_random(&g.random) & 0x3Fu) + CROSS_Y_BASE));
         side = o->substate & 0x01u;
         o->facing_left = (uint8_t)side;
         object_set_px_x(o, stage10_g2_cross_x(side));
         o->vx = stage10_g2_cross_vx(side);
         o->sprite_set = CROSS_SPRITES;
-        (void)object_step_frames(slot, stage10_g2_waver_list(c->list));
+        (void)object_play_list(slot, stage10_g2_waver_list(c->list));
         return;
     }
-    step = object_step_frames(slot, stage10_g2_waver_list(c->list));
+    step = object_play_list(slot, stage10_g2_waver_list(c->list));
     if (o->state == CROSS_RUN) {
         if (step == FRAME_LIST_ENDED && (o->substate & 0x02u) != 0) {
             if (--c->count == 0) {
@@ -966,15 +968,15 @@ static void segment_circle(unsigned slot, Object *o, Stage10Segment *s)
     uint8_t aim;
 
     if ((signal & 0x80u) == 0 && signal == o->start_arg) {
-        if ((object_y_screen(o) & 0x80u) != 0 || object_y_low(o) < SEG_SIGNAL_Y) {
+        if ((object_y_screen(o) & 0x80u) != 0 || object_px_y_in_screen(o) < SEG_SIGNAL_Y) {
             o->state++;
             o->substate = 0;
             return;
         }
     }
     if (s->count == 0) {
-        s->count = (uint8_t)((next_random(g.random) & 0x3Fu) + SEG_CIRCLE_COUNT_BASE);
-        s->point = (uint8_t)(next_random(g.random) & 0x07u);
+        s->count = (uint8_t)((next_random(&g.random) & 0x3Fu) + SEG_CIRCLE_COUNT_BASE);
+        s->point = (uint8_t)(next_random(&g.random) & 0x07u);
     }
     s->count--;
     speed = (uint16_t)((scale_by_cosine(s->swell, SEG_CIRCLE_SPEED) >> 8) + SEG_CIRCLE_ADD);
@@ -1050,7 +1052,7 @@ static void segment_fall(unsigned slot, Object *o, Stage10Segment *s)
         return;
     object_start_at_place(o->start_arg != 0 ? SEG_PIECE_KIND_ARG : SEG_PIECE_KIND_MASTER, slot, (unsigned)to);
     p = &g.objects[to];
-    object_set_vx_high(p, (uint8_t)((next_random(g.random) & 0x0Fu) - 0x08u));
+    p->vx = (int16_t)(uint16_t)((uint16_t)(uint8_t)((next_random(&g.random) & 0x0Fu) - 0x08u) << 8);       /* object_find_free emptied the slot: fraction 0 */
     object_apply_velocity_x((unsigned)to);
 }
 

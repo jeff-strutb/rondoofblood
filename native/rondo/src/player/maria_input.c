@@ -13,6 +13,7 @@
 #include "player/maria_input.h"
 #include "player/player_internal.h"
 #include "system/channels.h"
+#include "system/dev_state.h"
 #include "system/pad.h"
 
 enum {
@@ -40,8 +41,11 @@ enum {
 
 /* Her pad sequence's three bytes, which her overlay keeps after the hold's count ($3BE5 to $3BE7; no row in the shared state yet). */
 static uint8_t sequence_step;
+STATE_KEEP(sequence_step);
 static uint8_t sequence_timer;
+STATE_KEEP(sequence_timer);
 static uint8_t sequence_done;
+STATE_KEEP(sequence_done);
 
 /*
  * @routine 01E0:124 MariaReadPad
@@ -108,8 +112,8 @@ void maria_pad_sequence_clear(void)
     sequence_done = 0;
 }
 
-/* The pairs of the list of the animation in play. */
-static const uint8_t *animation_list(const Object *o)
+/* The list of the animation in play: its steps (frames to hold, frame), ending with the $FF or $FE record. */
+static MariaAnimationList animation_list(const Object *o)
 {
     return maria_animation_list(ANIMATION(o));
 }
@@ -124,15 +128,14 @@ static const uint8_t *animation_list(const Object *o)
 static bool read_entry(Object *o)
 {
     for (;;) {
-        const uint8_t *list = animation_list(o);
-        unsigned at = 2u * ANIMATION_AT(o);
-        uint8_t time = list[at];
+        MariaAnimationStep step = maria_animation_step(animation_list(o), ANIMATION_AT(o));
+        uint8_t time = step.frames;
 
         ANIMATION_TIMER(o) = time;
         if (time == ANIMATION_STOPPED)
             return false;
         if (time != ANIMATION_LOOPS) {
-            o->frame = list[at + 1];
+            o->frame = step.frame;
             return true;
         }
         ANIMATION_AT(o) = 0;
@@ -155,7 +158,7 @@ bool maria_animation_tick(void)
         ANIMATION_AT(o)++;
         read_entry(o);
     } else {
-        o->frame = animation_list(o)[2u * ANIMATION_AT(o) + 1];
+        o->frame = maria_animation_step(animation_list(o), ANIMATION_AT(o)).frame;
     }
     return true;
 }
@@ -278,7 +281,7 @@ bool maria_try_item_crash(void)
             script = maria_input_table8(MIT_ITEM_CRASH_SCRIPTS, item);
             if (script != 0)
                 script_slot_start(ITEM_SCRIPT_SLOT, SCRIPT_KIND, script);
-            HEARTS = player_bcd_subtract(HEARTS, cost);
+            HEARTS = player_hearts_subtract(HEARTS, cost);
             return true;
         }
     }
@@ -347,7 +350,7 @@ static bool throw_item(void)
             return false;
     }
     g.attack_kind = ATTACK_BY_THROW;
-    HEARTS = player_bcd_subtract(HEARTS, maria_input_table8(MIT_ITEM_COSTS, item));
+    HEARTS = player_hearts_subtract(HEARTS, maria_input_table8(MIT_ITEM_COSTS, item));
     start_item_delay();
     return true;
 }

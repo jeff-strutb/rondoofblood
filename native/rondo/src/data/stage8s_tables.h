@@ -1,12 +1,13 @@
 /*
- * stage8s_tables.h: the tables of stage 8's secret route's objects' overlay (sector 0E09) its own kinds read, at the addresses the
- * original's code read them at. A frame list is a pointer for object_step_frames; a reader says which routine reads it.
+ * stage8s_tables.h: the tables of stage 8's secret route's objects' overlay (sector 0E09) its own kinds read, held in
+ * data/stage8s_data.h. A frame list is a FrameList for object_play_list; a reader says which routine reads it.
  */
 #ifndef RONDO_STAGE8S_TABLES_H
 #define RONDO_STAGE8S_TABLES_H
 
 #include <stdint.h>
 
+#include "data/frame_list.h"
 #include "data/video_tables.h"
 
 typedef enum Stage8sList {
@@ -33,7 +34,7 @@ typedef enum Stage8sList {
     S8_LIST_BOSS_FALL,                  /* $B75A */
     S8_LISTS
 } Stage8sList;
-const uint8_t *stage8s_list(Stage8sList list);
+FrameList stage8s_list(Stage8sList list);
 
 typedef struct Stage8sSpeed {
     int16_t vx, vy;
@@ -45,8 +46,8 @@ typedef struct Stage8sHitbox {
 
 /* @routine 0E0C:045 LoadThenSwingAndDrop: its first step's and its swing's X speed's high byte by its facing, and its Y (screen and
    pixel) by its swings. */
-uint8_t stage8s_swing_step(unsigned facing_left);
-uint8_t stage8s_swing_vx_high(unsigned facing_left);
+int16_t stage8s_swing_step(unsigned facing_left);   /* X speeds, 8.8 */
+int16_t stage8s_swing_vx(unsigned facing_left);
 uint16_t stage8s_swing_y(unsigned swings);
 /* @routine 0E0C:381 LoadRandomFall0E0C: its frame and size (pick 0 to 3), its X speed (pick 0 to 15). */
 uint8_t stage8s_rain_frame(unsigned pick);
@@ -57,8 +58,8 @@ Stage8sHitbox stage8s_boss_box(uint8_t frame_less_one);
 /* @routine 0E0C:587: the bat's angle by its start argument. */
 uint8_t stage8s_bat_angle(unsigned arg);
 /* @routine 0E0C:5C0: a shard's first step (X and Y speeds' high bytes) and speeds by its start argument, and its bounces' Y speeds. */
-uint8_t stage8s_shard_step_x(unsigned arg);
-uint8_t stage8s_shard_step_y(unsigned arg);
+int16_t stage8s_shard_step_x(unsigned arg);   /* speeds, 8.8 */
+int16_t stage8s_shard_step_y(unsigned arg);
 Stage8sSpeed stage8s_shard_speed(unsigned arg);
 int16_t stage8s_shard_bounce(unsigned bounces);
 
@@ -76,7 +77,7 @@ uint8_t stage8s_boss_walk_wait(unsigned attacks);
 uint8_t stage8s_boss_attack_pick(unsigned index);
 uint8_t stage8s_boss_attack_step(unsigned pick);
 /* the lunge's X speed's high byte by its facing */
-uint8_t stage8s_boss_lunge_vx_high(unsigned facing_left);
+int16_t stage8s_boss_lunge_vx(unsigned facing_left);   /* an X speed, 8.8 */
 /* the leap's speeds by the player's X distance's top three bits */
 Stage8sSpeed stage8s_boss_leap(unsigned distance_eighth);
 /* the throw: the hold counts (0 to 2) its frame throws at */

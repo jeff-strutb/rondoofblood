@@ -3,35 +3,41 @@
  * hands over the uploads it comes to (data/video_tables.h); each is a run of map entries or of tile words (video.h). Nothing is
  * written to a port.
  */
-#include "data/video_tables.h"
+#include "system/stage.h"
 #include "system/state.h"
 #include "video/video.h"
 
-static void upload(const VramUpload *u)
-{
-    if (u->in_map) {
-        map_put_row(u->map.column, u->map.row, u->entries, u->count);
-    } else {
-        tile_words_put(u->tile.tile, u->tile.word, u->words, u->count);
-    }
-}
+#define KEPT_WORDS_MAX 0x200u          /* the stage's kept video memory: 512 tile words (system/stage_load.c) */
 
 /*
- * @routine 00C5:169 VramListRun
- * @routine 00C5:1CD VramCommandsFetch
- * @routine 00C5:201 VramCommandsNext
- * @routine 00C5:20E VramCommandsRepeat
- * @routine 00C5:22B VramCommandsPairs
- * @routine 00C5:247 VramCommandsAddressAdd
- * @routine 00C5:266 VramCommandsAddress
- * @routine 00C5:27F CopyWordsToVdc
- * WHAT IT DOES: Runs a VRAM list: each entry maps its tile bank, sets the video memory's write address, and copies words
- * or runs a stream of commands, until the list's end.
- * HOW: data/ reads the list (its entries, the streams' commands, the banks the entries name) and gives the uploads in order;
- * each is written to the map or the tiles. The bank byte is lowered by $18 from $28 up to $30 unless the idle flag's bit 0 is set, and a
- * zero one becomes $31 when it is.
+ * @routine 00C5:169 VramListRun (a list as the game holds it: data/vram_list.h)
+ * WHAT IT DOES: Runs a VRAM list: its pieces for the idle flag's bit 0, each a run of map entries put at the map entry it names
+ * (a place at the map's width now) or of tile words put at its tile word; a piece of the kept video memory takes its words from
+ * the stage's copy (SaveVramToRam).
  */
-void vram_list_run(VramList list)
+void vram_pieces_run(VramPieceList list)
 {
-    vram_list_uploads(list, (g.idle_flag & 1) != 0, map_columns(), upload);
+    static npce_map_entry entries[KEPT_WORDS_MAX];
+    const VramPieces *pieces = (g.idle_flag & 1) ? list.idle : list.busy;
+    unsigned columns = map_columns();
+
+    if (!pieces)
+        return;
+    for (unsigned i = 0; i < pieces->count; i++) {
+        const VramPiece *p = &pieces->pieces[i];
+        const uint16_t *kept = p->kept ? stage_kept_vram() + p->kept_from : NULL;
+
+        if (p->in_map) {
+            const npce_map_entry *from = p->entries;
+
+            if (kept) {
+                for (unsigned w = 0; w < p->count; w++)
+                    entries[w] = map_entry_from_word(kept[w]);
+                from = entries;
+            }
+            map_put_row(p->map_entry % columns, p->map_entry / columns, from, p->count);
+        } else {
+            tile_words_put(p->tile.tile, p->tile.word, kept ? kept : p->words, p->count);
+        }
+    }
 }

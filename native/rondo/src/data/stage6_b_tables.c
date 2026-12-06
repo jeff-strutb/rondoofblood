@@ -1,246 +1,214 @@
 /*
- * stage6_b_tables.c: the tables of stage 6's objects of the overlay at sectors 0A99 to 0AA0 that the second half of its routines read
- * (stage6_b_tables.h), at the addresses the original's code read them at, in the objects' overlay.
+ * stage6_b_tables.c: the readers of stage 6's second part of the objects' tables (stage6_b_tables.h), over the tables as the game
+ * holds them (stage6_b_data.h, written by tools/tablegen). Each reader indexes as the original's code did: an index in a byte where
+ * it took one; where the original's index had no bound of its own, the values the callers give (tools/tablegen/gen_stage6_b.c names
+ * them), and a reader given another index stops with a message.
  */
-#include "data/data_internal.h"
+#include <stdio.h>
+#include <stdlib.h>
+
+#include "data/stage6_b_data.h"
 #include "data/stage6_b_tables.h"
 
-#define SCROLL_DRIFT 0xAFB3u
-#define FACES_PLAYER 0xC00Fu
-#define FLIP_BY_STATE 0xC767u
-#define WALK_PHASES 0xC0EDu             /* four bytes a phase: the frame list's address, the X speed */
-#define MOVE_PICKS 0xC21Bu
-#define MOVE_STATES 0xC223u
-#define MOVE_WAITS 0xC226u
-#define LUNGE_SPEEDS 0xC25Eu
-#define LUNGE_LIST 0xC260u
-#define SHOUT_WAITS 0xC2E0u
-#define SHOUT_LISTS 0xC2E4u
-#define ARMOR_LIST 0xC347u
-#define POUNCE_SPEEDS 0xC3BDu
-#define POUNCE_LIST 0xC3C5u
-#define FLASH_LIST 0xC401u
-#define ARROW_CUES 0xC43Bu
-#define ARROW_SPEEDS 0xC443u
-#define PARTNER_BOXES 0xC4AAu
-#define X_RANGES 0xC626u                /* four bytes a start argument: from, to */
-#define WALK_WAY_SPEEDS 0xC96Cu
-#define ATTACK_WAITS 0xCA8Fu
-#define JUMP_SPEEDS 0xCAF7u
-#define FACING_BASES 0xC8ABu
-#define FACING_SPEEDS 0xC8ADu           /* four bytes a record: X speed, Y speed */
-#define HITBOX_DX 0xCD39u
-#define THROW_SPEEDS 0xCDB4u
-#define TIMER_PAIRS 0xCDCAu
-#define ANGLE_PAIRS 0xCDE6u
-#define DROP_WAITS 0xD2FBu
-#define BOXES_92 0xD1B9u
-#define BOXES_AD 0xDC3Du
-#define STAGGER_STATES 0xD5C2u
-#define PATTERN_SUBSTATES 0xD743u
-#define PATTERN_WORK_C 0xD74Bu
-#define LUNGE_FRAMES_LIST 0xD7E1u
-#define LUNGE_FRAMES_SPEEDS 0xD7FCu
+#define PARTNER_FIRST_FRAME 1u
+#define HITBOX_FIRST_FRAME 0x80u
+#define FIRST_BOX_92 0x92u
+#define FIRST_BOX_AD 0xADu
+#define FACING_STEPS 5u                 /* a leaper's steps 0 to 4 for each facing */
 
-static uint8_t byte_at(unsigned address)
+/* An index the callers never give: no table of the game holds an entry for it. */
+static unsigned within(unsigned index, unsigned count, const char *what)
 {
-    return *overlay_bytes((uint16_t)address);
+    if (index >= count) {
+        fprintf(stderr, "rondo: stage 6 has no %s %u\n", what, index);
+        exit(1);
+    }
+    return index;
 }
 
-static uint16_t word_at(unsigned address)
-{
-    return (uint16_t)(byte_at(address) | byte_at(address + 1u) << 8);
-}
-
-static Stage6Box box_at(unsigned address)
-{
-    Stage6Box box = { byte_at(address), byte_at(address + 1u), byte_at(address + 2u), byte_at(address + 3u) };
-
-    return box;
-}
-
+/* The side of the scroll speed's sign: 0 right, 1 left. */
 uint16_t stage6_scroll_drift_step(unsigned side)
 {
-    return word_at(SCROLL_DRIFT + 2u * side);
+    return stage6_b_data.scroll_drift_steps[within(side, 2, "scroll side")];
 }
 
 uint8_t stage6_faces_player(uint8_t state)
 {
-    return byte_at(FACES_PLAYER + state);
+    return stage6_b_data.faces_player[state];
 }
 
 uint8_t stage6_flip_by_state(uint8_t state)
 {
-    return byte_at(FLIP_BY_STATE + state);
+    return stage6_b_data.flip_by_state[state];
 }
 
-const uint8_t *stage6_walk_list(unsigned phase)
+FrameList stage6_walk_list(unsigned phase)
 {
-    return overlay_bytes(word_at(WALK_PHASES + 4u * phase));
+    return stage6_b_data.walk_lists[within(phase, 4, "walk phase")];
 }
 
 int16_t stage6_phase_walk_speed(unsigned phase)
 {
-    return (int16_t)word_at(WALK_PHASES + 4u * phase + 2u);
+    return stage6_b_data.phase_walk_speeds[within(phase, 4, "walk phase")];
 }
 
 uint8_t stage6_move_pick(uint8_t step)
 {
-    return byte_at(MOVE_PICKS + step);
+    return stage6_b_data.move_picks[within(step, 8, "move step")];
 }
 
 uint8_t stage6_move_state(uint8_t pick)
 {
-    return byte_at(MOVE_STATES + pick);
+    return stage6_b_data.move_states[within(pick, STAGE6_B_MOVE_STATES, "move entry")];
 }
 
 uint8_t stage6_move_wait(unsigned roll)
 {
-    return byte_at(MOVE_WAITS + (roll & 0x03u));
+    return stage6_b_data.move_waits[roll & 0x03u];
 }
 
-const uint8_t *stage6_lunge_list(void)
+FrameList stage6_lunge_list(void)
 {
-    return overlay_bytes(LUNGE_LIST);
+    return stage6_b_data.lunge_list;
 }
 
 int8_t stage6_lunge_speed(unsigned facing)
 {
-    return (int8_t)byte_at(LUNGE_SPEEDS + facing);
+    return stage6_b_data.lunge_speeds[within(facing, 2, "facing")];
 }
 
-const uint8_t *stage6_shout_list(uint8_t phase)
+FrameList stage6_shout_list(uint8_t phase)
 {
-    return overlay_bytes(word_at(SHOUT_LISTS + (uint8_t)(phase << 1)));
+    return stage6_b_data.shout_lists[within(phase, 2, "shout phase")];
 }
 
 uint8_t stage6_shout_wait(unsigned roll)
 {
-    return byte_at(SHOUT_WAITS + (roll & 0x03u));
+    return stage6_b_data.shout_waits[roll & 0x03u];
 }
 
-const uint8_t *stage6_armor_list(void)
+FrameList stage6_armor_list(void)
 {
-    return overlay_bytes(ARMOR_LIST);
+    return stage6_b_data.armor_list;
 }
 
-const uint8_t *stage6_pounce_list(void)
+FrameList stage6_pounce_list(void)
 {
-    return overlay_bytes(POUNCE_LIST);
+    return stage6_b_data.pounce_list;
 }
 
+/* Two words a frame, one for each facing: the frames $0C and $0D. */
 int16_t stage6_pounce_speed(unsigned step, unsigned facing)
 {
-    return (int16_t)word_at(POUNCE_SPEEDS + (uint8_t)((step << 2) + (facing << 1)));
+    return stage6_b_data.pounce_speeds[within(step, 2, "pounce frame") * 2u + within(facing, 2, "facing")];
 }
 
-const uint8_t *stage6_flash_list(void)
+FrameList stage6_flash_list(void)
 {
-    return overlay_bytes(FLASH_LIST);
+    return stage6_b_data.flash_list;
 }
 
 uint8_t stage6_arrow_cue(unsigned index)
 {
-    return byte_at(ARROW_CUES + index);
+    return stage6_b_data.arrow_cues[within(index, 8, "arrow cue")];
 }
 
-int8_t stage6_arrow_speed(unsigned cue, unsigned axis)
+int16_t stage6_arrow_speed(unsigned cue, unsigned axis)
 {
-    return (int8_t)byte_at(ARROW_SPEEDS + (uint8_t)(cue << 1) + axis);
+    Stage6Offset speed = stage6_b_data.arrow_speeds[within(cue, 8, "arrow cue")];
+
+    return within(axis, 2, "arrow axis") == 0 ? speed.x : speed.y;
 }
 
+/* Four bytes a frame at four times (frame less 1), in a byte. */
 Stage6Box stage6_partner_box(uint8_t frame)
 {
-    return box_at(PARTNER_BOXES + (uint8_t)((uint8_t)(frame - 1u) << 2));
+    return stage6_b_data.partner_boxes[(uint8_t)(frame - PARTNER_FIRST_FRAME) & 0x3Fu];
 }
 
+/* Four bytes an argument, at the argument quadrupled in a byte. */
 Stage6XRange stage6_x_range(uint8_t arg)
 {
-    unsigned at = X_RANGES + (uint8_t)(arg << 2);
-    Stage6XRange range = { word_at(at), word_at(at + 2u) };
-
-    return range;
+    return stage6_b_data.x_ranges[arg & 0x3Fu];
 }
 
-int8_t stage6_walk_way_speed(unsigned way)
+int16_t stage6_walk_way_speed(unsigned way)
 {
-    return (int8_t)byte_at(WALK_WAY_SPEEDS + way);
+    return stage6_b_data.walk_way_speeds[within(way, 2, "way")];
 }
 
 uint8_t stage6_attack_wait(unsigned arg, unsigned round)
 {
-    return byte_at(ATTACK_WAITS + (uint8_t)((uint8_t)(arg << 2) + (round & 0x03u)));
+    return stage6_b_data.attack_waits[(uint8_t)((uint8_t)(arg << 2) + (round & 0x03u))];
 }
 
-int8_t stage6_jump_speed(unsigned way)
+int16_t stage6_jump_speed(unsigned way)
 {
-    return (int8_t)byte_at(JUMP_SPEEDS + way);
+    return stage6_b_data.jump_speeds[within(way, 2, "way")];
 }
 
+/* Four bytes a record, at four times the step plus the facing's base (0 or 20), in a byte: the steps 0 to 4 of each facing. */
 Stage6Velocity stage6_facing_speed(unsigned facing, uint8_t step)
 {
-    unsigned at = FACING_SPEEDS + (uint8_t)((uint8_t)(step << 2) + byte_at(FACING_BASES + facing));
-    Stage6Velocity speed = { (int16_t)word_at(at), (int16_t)word_at(at + 2u) };
-
-    return speed;
+    return stage6_b_data.facing_speeds[within(facing, 2, "facing") * FACING_STEPS + within(step, FACING_STEPS, "leaper step")];
 }
 
 uint8_t stage6_hitbox_dx(uint8_t frame)
 {
-    return byte_at(HITBOX_DX + (uint8_t)(frame - 0x80u));
+    return stage6_b_data.hitbox_dx[(uint8_t)(frame - HITBOX_FIRST_FRAME)];
 }
 
-int8_t stage6_throw_speed(unsigned bit)
+int16_t stage6_throw_speed(unsigned bit)
 {
-    return (int8_t)byte_at(THROW_SPEEDS + bit);
+    return stage6_b_data.throw_speeds[within(bit, 2, "start argument bit")];
 }
 
-uint8_t stage6_timer_pair(unsigned pair, unsigned k)
+uint16_t stage6_timer(unsigned pair)
 {
-    return byte_at(TIMER_PAIRS + 2u * pair + k);
+    return stage6_b_data.timers[within(pair, 4, "timer pair")];
 }
 
-uint8_t stage6_angle_pair(unsigned pair, unsigned k)
+uint16_t stage6_angle(unsigned pair)
 {
-    return byte_at(ANGLE_PAIRS + 2u * pair + k);
+    return stage6_b_data.angles[within(pair, 4, "angle pair")];
 }
 
 uint8_t stage6_drop_wait(unsigned roll)
 {
-    return byte_at(DROP_WAITS + (roll & 0x03u));
+    return stage6_b_data.drop_waits[roll & 0x03u];
 }
 
 Stage6Box stage6_hit_box_92(uint8_t frame)
 {
-    return box_at(BOXES_92 + (uint8_t)((uint8_t)(frame - 0x92u) << 2));
+    return stage6_b_data.hit_boxes_92[(uint8_t)(frame - FIRST_BOX_92) & 0x3Fu];
 }
 
 Stage6Box stage6_hit_box_ad(uint8_t frame)
 {
-    return box_at(BOXES_AD + (uint8_t)((uint8_t)(frame - 0xADu) << 2));
+    return stage6_b_data.hit_boxes_ad[(uint8_t)(frame - FIRST_BOX_AD) & 0x3Fu];
 }
 
 uint8_t stage6_staggers_in_state(uint8_t state)
 {
-    return byte_at(STAGGER_STATES + state);
+    return stage6_b_data.staggers_in_state[state];
 }
 
 uint8_t stage6_pattern_substate(unsigned step)
 {
-    return byte_at(PATTERN_SUBSTATES + (step & 0x07u));
+    return stage6_b_data.pattern_substates[step & 0x07u];
 }
 
 uint8_t stage6_pattern_pose(uint8_t substate)
 {
-    return byte_at(PATTERN_WORK_C + substate);
+    return stage6_b_data.pattern_poses[within(substate, STAGE6_B_POSES, "pattern substate")];
 }
 
-const uint8_t *stage6_lunge_frames_list(void)
+FrameList stage6_lunge_frames_list(void)
 {
-    return overlay_bytes(LUNGE_FRAMES_LIST);
+    return stage6_b_data.lunge_frames_list;
 }
 
-int8_t stage6_lunge_frames_speed(unsigned facing)
+int16_t stage6_lunge_frames_speed(unsigned facing)
 {
-    return (int8_t)byte_at(LUNGE_FRAMES_SPEEDS + facing);
+    return stage6_b_data.lunge_frames_speeds[within(facing, 2, "facing")];
 }

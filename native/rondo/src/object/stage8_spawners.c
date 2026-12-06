@@ -34,7 +34,7 @@ static bool sent_one_short(uint8_t min_x, uint8_t min_y)
             return true;
         if (object_y_screen(p) != 0)
             continue;
-        if (object_x_low(p) < min_x || object_y_low(p) < min_y)
+        if (object_px_x_in_screen(p) < min_x || object_px_y_in_screen(p) < min_y)
             return true;
     }
     return false;
@@ -43,14 +43,14 @@ static bool sent_one_short(uint8_t min_x, uint8_t min_y)
 /* The place and start argument of the one sent, from the tables by the scroll's Y over 8. */
 static void place_by_scroll(Object *sent)
 {
-    uint16_t scroll = (uint16_t)(g.y_hi_screen[0] << 8 | scroll_low(g.scroll_y[0]));
+    uint16_t scroll = scroll_level_y(0);
     Stage8SendPlace place = stage8_sender_place((uint8_t)(scroll >> 3));
 
-    object_set_x_low(sent, place.x_low);
-    if ((place.y_low & 0x80u) == 0)
+    object_set_px_x_in_screen(sent, place.x_in_screen);
+    if ((place.y & 0x80u) == 0)
         object_set_px_y(sent, (uint16_t)(BELOW_TOP - scroll));
     else
-        object_set_px_y(sent, (uint16_t)(place.y_screen << 8 | place.y_low));
+        object_set_px_y(sent, place.y);
     sent->start_arg = place.arg;
 }
 
@@ -83,11 +83,11 @@ void stage8_kind_46(unsigned slot)
     sent = &g.objects[to];
     if (o->start_arg != 0) {
         object_set_px_y(sent, FIXED_Y);
-        object_set_x_low(sent, FIXED_X);
+        object_set_px_x_in_screen(sent, FIXED_X);
         sent->start_arg = 1;
     } else {
         place_by_scroll(sent);
-        if ((next_random(g.random) & 0x03u) == 0)
+        if ((next_random(&g.random) & 0x03u) == 0)
             return;
     }
     g.hit_slot = (uint8_t)to;
@@ -175,7 +175,7 @@ void stage8_kind_55(unsigned slot)
         f->frames = FOLLOW_FRAMES;
         return;
     }
-    (void)object_step_frames(slot, stage8_follower_list(f->pick));
+    (void)object_play_list(slot, stage8_follower_list(f->pick));
     if (--f->frames == 0) {
         object_clear(slot);
         return;
@@ -221,11 +221,11 @@ void stage8_kind_5e(unsigned slot)
     }
     if (g.wave_counter & 0x03u)
         return;
-    if (object_y_low(o) == RISE_TO_Y) {
+    if (object_px_y_in_screen(o) == RISE_TO_Y) {
         o->kind = KIND_RISEN;
         o->state = 0;
         o->substate = 0;
         return;
     }
-    object_add_y_low(o, -1);
+    object_add_px_y_in_screen(o, -1);
 }

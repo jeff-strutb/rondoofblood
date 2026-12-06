@@ -57,9 +57,9 @@ static void start_random_script_when_flagged(const Object *o)
 {
     if (BOSS_SCRIPTS_ON(o) == 0 || (BOSS_CLOCK(o) & 0x1F) != 0)
         return;
-    if ((next_random(g.random) & 0x07) >= 3)
+    if ((next_random(&g.random) & 0x07) >= 3)
         return;
-    script_slot_start(5, 1, boss_random_script(next_random(g.random) & 0x03));
+    script_slot_start(5, 1, boss_random_script(next_random(&g.random) & 0x03));
 }
 
 /*
@@ -158,8 +158,8 @@ static void state_0(unsigned slot)
     object_start_at_place(0x28, slot, 0x18);
     object_set_px_x(o, 0x3C);
     object_set_px_y(o, 0x30);
-    object_set_vx_low(o, 0x80);                     /* the low byte alone: the speed's whole part is the record's */
-    BOSS_TIMER_HIGH(o) = 4;
+    o->vx = 0x0080;                                 /* whole: the slot was emptied, the speed's whole part is 0 (the original wrote the low byte alone) */
+    boss_set_timer(o, 0x0400);                      /* whole: the slot was emptied, the count (the low byte) is 0 (the original wrote the high byte alone) */
     BOSS_SCRIPTS_ON(o) = 1;
 }
 
@@ -212,10 +212,10 @@ static void state_3(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    (void)object_step_frames(slot, boss_list(BOSS_LIST_MARKS_STEP));
+    (void)object_play_list(slot, boss_list(BOSS_LIST_MARKS_STEP));
     object_apply_velocity(slot);
     start_script_at_timer_marks(o);
-    if (object_x_low(o) != 0xC8)
+    if (object_px_x_in_screen(o) != 0xC8)
         return;
     sound_play(0x74);
     o->anim_step = 0;
@@ -237,7 +237,7 @@ static void state_4(unsigned slot)
     object_set_velocity_from_angle(o, BOSS_ANGLE(o), 0x0200);
     object_apply_velocity(slot);
     BOSS_ANGLE(o) = (uint8_t)(BOSS_ANGLE(o) + 4);
-    if (object_step_frames(slot, boss_list(BOSS_LIST_SPIN_OUT_STEP)) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, boss_list(BOSS_LIST_SPIN_OUT_STEP)) != FRAME_LIST_ENDED)
         return;
     g.objects[WATCHED_SLOT].state++;
     BOSS_PUSHES(o) = 1;
@@ -254,7 +254,7 @@ static void state_4(unsigned slot)
 /* The start of the three spin states: the list stepped, the player's fixed bytes, the circle. */
 static void spin_start(unsigned slot, bool player_fixed)
 {
-    (void)object_step_frames(slot, boss_list(BOSS_LIST_SPIN_STEP));
+    (void)object_play_list(slot, boss_list(BOSS_LIST_SPIN_STEP));
     if (player_fixed) {
         PLAYER_PAD_FRAMES(&g.objects[0]) = 2;
         PLAYER_PAD(&g.objects[0]) = 0;
@@ -329,7 +329,7 @@ static void state_7(unsigned slot)
 static void state_8(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    FrameStep step = object_step_frames(slot, boss_list(BOSS_LIST_BURST_STEP));
+    FrameStep step = object_play_list(slot, boss_list(BOSS_LIST_BURST_STEP));
 
     if (step == FRAME_LIST_ENDED) {
         boss_set_timer(o, 0x0180);
@@ -377,13 +377,13 @@ static void state_10(unsigned slot)
     Object *o = &g.objects[slot];
     uint8_t angle;
 
-    (void)object_step_frames(slot, boss_list(BOSS_LIST_SPIN_STEP));
+    (void)object_play_list(slot, boss_list(BOSS_LIST_SPIN_STEP));
     angle = angle_between(object_px_x(o), object_px_y(o), 0x00E0, 0x0030);
     object_set_velocity_from_angle(o, angle, 0x0100);
     object_apply_velocity(slot);
     if ((object_px_x(o) | object_px_y(o)) >= 0x100)
         return;
-    if ((uint8_t)((uint8_t)(object_x_low(o) - 0xE0) + 4) >= 8 || (uint8_t)((uint8_t)(object_y_low(o) - 0x30) + 4) >= 8)
+    if ((uint8_t)((uint8_t)(object_px_x_in_screen(o) - 0xE0) + 4) >= 8 || (uint8_t)((uint8_t)(object_px_y_in_screen(o) - 0x30) + 4) >= 8)
         return;
     sound_play(0x73);
     BOSS_MODE(o) = 4;

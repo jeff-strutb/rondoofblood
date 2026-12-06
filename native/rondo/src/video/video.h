@@ -34,6 +34,7 @@
 void video_init(void);                  /* once, at init: the engine's tile sets and map */
 void video_draw(void);                  /* in draw: everything above, from the state below */
 void video_reset(void);                 /* the state as at power-on: map, tiles, palette and sprite list zero */
+void video_state_loaded(void);          /* a save state was loaded into the state below: all of it sent again (development aid) */
 
 /* ---- the map ---- */
 /* The map's size now (map_size_set); 32 x 32 until the game sets another. */
@@ -79,8 +80,8 @@ void map_copy(MapPlace from, MapPlace to, unsigned count);
 void copy_step_words(const CopyStep *step, unsigned count);
 
 /* ---- the VRAM lists of the scene overlays (vram_list.c) ---- */
-/*  00C5:169 VramListRun: runs the list of entries `list` until its end. */
-void vram_list_run(VramList list);
+/*  00C5:169 VramListRun: runs a list as the game holds it (data/vram_list.h). */
+void vram_pieces_run(VramPieceList list);
 
 /* ---- the palette ---- */
 void palette_write(uint16_t first, uint16_t count, const uint16_t *grb9);   /* the colour encoder's address and data */

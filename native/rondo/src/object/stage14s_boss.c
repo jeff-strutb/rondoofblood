@@ -42,7 +42,7 @@ static void restart_list(Object *o)
 
 static FrameStep step(unsigned slot, Stage14sBossList list)
 {
-    return object_step_frames(slot, stage14s_boss_list(list));
+    return object_play_list(slot, stage14s_boss_list(list));
 }
 
 static void to_state(Object *o, uint8_t state)
@@ -85,8 +85,9 @@ static void smoke(unsigned slot)
         return;
     object_start_at_place(KIND_SMOKE, slot, (unsigned)to);
     s = &g.objects[to];
-    object_set_vx_high(s, (uint8_t)((next_random(g.random) & 0x1Fu) - 0x10u));
-    object_set_vy_high(s, (uint8_t)((next_random(g.random) & 0x1Fu) - 0x20u));
+    /* The smoke's slot was emptied by object_find_free: both speeds' low bytes are 0, so each speed is its high byte alone. */
+    s->vx = (int16_t)((uint16_t)(uint8_t)((next_random(&g.random) & 0x1Fu) - 0x10u) << 8);
+    s->vy = (int16_t)((uint16_t)(uint8_t)((next_random(&g.random) & 0x1Fu) - 0x20u) << 8);
     object_apply_velocity((unsigned)to);
     sound_play(0x13);
 }
@@ -154,13 +155,13 @@ static bool landed(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (object_y_low(o) < 0xB6)
+    if (object_px_y_in_screen(o) < 0xB6)
         return false;
     g.stage_flags |= 0x10u;
     sound_fade_music();
     sound_play(0x72);
     o->substate = 7;
-    object_set_y_low(o, 0xB6);
+    object_set_px_y_in_screen(o, 0xB6);
     own(slot)->wait = 0x20;
     return true;
 }
@@ -172,7 +173,7 @@ static void enter(unsigned slot)
 
     switch (o->substate) {
     case 0:                             /* @routine 16CB:24C: at the scroll's start the room cleared (slots $11 to $4E), a wait */
-        if ((g.x_hi_screen[0] | scroll_low(g.scroll_x[0])) != 0)
+        if ((g.x_hi_screen[0] | scroll_px_in_screen(g.scroll_x[0])) != 0)
             break;
         for (unsigned n = 0x11; n < 0x4F; n++)
             object_clear(n);
@@ -191,9 +192,8 @@ static void enter(unsigned slot)
             object_apply_velocity_y(slot);
             break;
         }
-        object_set_x_low(o, 0x7C);
-        o->y &= ~0xFF0000u;
-        object_set_y_low(o, 0x26);
+        object_set_px_x_in_screen(o, 0x7C);
+        object_set_px_y(o, 0x0026);     /* Y screen 0, low byte $26: the whole pixel, the fraction kept */
         o->frame = 0;
         b->wait = 0x30;
         o->substate++;
@@ -244,8 +244,8 @@ static void enter(unsigned slot)
         o->frame = 1;
         if (--b->wait != 0)
             break;
-        object_set_vx_high(o, 0x12);
-        object_set_vy_high(o, 0xE0);
+        object_set_vx_whole(o, 0x12);
+        object_set_vy_whole(o, 0xE0);
         object_apply_velocity(slot);
         restart_list(o);
         o->frame = 3;
@@ -297,7 +297,8 @@ static void fight(unsigned slot)
 }
 
 /* @routine 16CB:539: it calls the helper its calls made name (kind $23 or $27) into slot $16, then flies spitting (kind $22 every
-   other frame in its wait's first part) until the helper is gone. */
+   other frame in its wait's first part) until the helper is gone.
+   @routine 16CB:56F HomeSpawningThenRest16CB */
 static void call(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -347,9 +348,9 @@ static void recoil(unsigned slot)
     }
     object_apply_velocity(slot);
     o->vy = (int16_t)(o->vy + 0x20);
-    if (o->vy < 0 || object_y_low(o) < 0x94)
+    if (o->vy < 0 || object_px_y_in_screen(o) < 0x94)
         return;
-    object_set_y_low(o, 0x94);
+    object_set_px_y_in_screen(o, 0x94);
     o->hitbox_on = HIT_ON;
     o->facing_left ^= 1u;
     b->point ^= 2u;
@@ -361,7 +362,8 @@ static void recoil(unsigned slot)
 
 /* @routine 16CA:235 and 16CA:260 (the overlay's mask and pattern routines at $AA35 and $AA60, stage 8 secret's byte for byte): of
    each pattern's 64 words, every fourth from the row the step's high bits name loses the bit its low bits name; the patterns walked
-   are g.stream_count's high byte up to its low byte. */
+   are g.stream_count's high byte up to its low byte.
+   @routine 16CB:61D JumpByPhaseKeepingPoint16CB61D */
 static void dissolve(uint8_t step_now)
 {
     unsigned row = step_now >> 4;

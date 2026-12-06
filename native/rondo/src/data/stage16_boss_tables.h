@@ -1,12 +1,14 @@
 /*
  * stage16_boss_tables.h: the tables of stage 16's boss (kind $24, the record's ChannelByFrame18DB at $B153 in the objects' overlay,
- * sector 18D9) at the addresses the original's code read them at. A frame list is a pointer for object_step_frames; a reader says
- * which routine reads the table.
+ * sector 18D9), held in data/stage16_boss_data.h. A frame list is a FrameList for object_play_list; a reader says which routine
+ * reads the table.
  */
 #ifndef RONDO_DATA_STAGE16_BOSS_TABLES_H
 #define RONDO_DATA_STAGE16_BOSS_TABLES_H
 
 #include <stdint.h>
+
+#include "data/frame_list.h"
 
 typedef enum Stage16BossList {
     S16B_LIST_LOOK,                     /* $B24F @routine 18DB:22A ListThenSpawn26_18DB */
@@ -23,7 +25,7 @@ typedef enum Stage16BossList {
     S16B_LIST_BURST,                    /* $BA73 @routine 18DC:249 ListSoundThenSpawn30_18DC */
     S16B_LISTS
 } Stage16BossList;
-const uint8_t *stage16_boss_list(Stage16BossList list);
+FrameList stage16_boss_list(Stage16BossList list);
 
 /* @routine 18DB:153 ChannelByFrame18DB: the list channel 4's list by the frame less $52 (a byte: the table's bytes go on into the
    overlay's code past its fourteen). */

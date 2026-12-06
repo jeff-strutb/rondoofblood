@@ -64,7 +64,7 @@ static Object *player(void)
 /* @routine 0F6D:365: its list stepped. */
 static FrameStep step(unsigned slot)
 {
-    return object_step_frames(slot, stage9s_boss_list(own(slot)->list));
+    return object_play_list(slot, stage9s_boss_list(own(slot)->list));
 }
 
 /* @routine 0F6D:35F: its list from the start, stepped. */
@@ -104,8 +104,8 @@ static void set_vx(unsigned slot, int16_t vx)
 static bool wall_at(unsigned slot, unsigned index)
 {
     const Object *o = &g.objects[slot];
-    uint16_t x = (uint16_t)((object_x_screen(o) << 8 | object_x_low(o)) + stage9s_boss_wall_dx(index));
-    uint16_t y = (uint16_t)((object_y_screen(o) << 8 | object_y_low(o)) + 0x16u);
+    uint16_t x = (uint16_t)((object_px_x(o)) + stage9s_boss_wall_dx(index));
+    uint16_t y = (uint16_t)((object_px_y(o)) + 0x16u);
 
     return (stage_tile_read(x, y).answer & 0x02u) != 0;
 }
@@ -148,11 +148,6 @@ static void slide(unsigned slot, int16_t slowing)
     o->vx = (int16_t)(o->vx + slowing);
     if (((before ^ (uint8_t)((uint16_t)o->vx >> 8)) & 0x80u) != 0)
         o->vx = 0;
-}
-
-static uint8_t bcd_less_one(uint8_t value)
-{
-    return (value & 0x0Fu) != 0 ? (uint8_t)(value - 1u) : (uint8_t)(((value - 0x10u) & 0xF0u) | 0x09u);
 }
 
 /* ---- every frame ---- */
@@ -235,7 +230,7 @@ static bool grab(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (o->hit_taken != TOUCHED || object_y_low(player()) == PLAYER_FLOOR_Y || player()->state >= 0x10)
+    if (o->hit_taken != TOUCHED || object_px_y_in_screen(player()) == PLAYER_FLOOR_Y || player()->state >= 0x10)
         return false;
     o->hit_taken = 0;
     o->hitbox_on = 0;
@@ -255,7 +250,7 @@ static bool leap_away(unsigned slot)
         return false;
     object_clear(LEAPER_SLOT);
     object_start_at_place(KIND_LEAPER, slot, LEAPER_SLOT);
-    object_set_vy_high(o, 0xF8);
+    object_set_vy_whole(o, 0xF8);        /* kept, live: the boss lands under gravity ($20 a frame), so its Y fraction is run-time state */
     object_apply_velocity_y(slot);
     o->hit_taken = 0;
     o->hitbox_on = 0;
@@ -278,7 +273,8 @@ static void enter(unsigned slot)
 }
 
 /* @routine 0F6C:4A4: it walks; $40 or more from the player (or with him on the floor) it turns at walls; nearer it advances on him
-   faster (state 4, list $0B). */
+   faster (state 4, list $0B).
+   @routine 0F6C:4D3 BackAwayFromPlayer0F6C */
 static void walk(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -287,7 +283,7 @@ static void walk(unsigned slot)
         return;
     (void)step(slot);
     object_apply_velocity_x(slot);
-    if (object_distance_x(slot).distance >= 0x40 || object_y_low(player()) == PLAYER_FLOOR_Y) {
+    if (object_distance_x(slot).distance >= 0x40 || object_px_y_in_screen(player()) == PLAYER_FLOOR_Y) {
         if (wall_near(slot)) {
             turn(o);
             object_negate_velocity_x(slot);
@@ -316,7 +312,7 @@ static void advance(unsigned slot)
     }
     if (!wall_near(slot))
         return;
-    if (object_y_low(player()) == PLAYER_FLOOR_Y) {
+    if (object_px_y_in_screen(player()) == PLAYER_FLOOR_Y) {
         tease_start(slot);
         return;
     }
@@ -367,7 +363,7 @@ static void hold(unsigned slot)
         return;
     sound_play(0x0E);
     object_start_at_place(KIND_HEART, slot, (unsigned)to);
-    g.hearts = bcd_less_one(g.hearts);
+    g.hearts--;                                 /* one less (it is not 0 here) */
 }
 
 /* @routine 0F6C:622: it slides back from the throw, slowing; at its list's end, a wall or a stop, it teases, hittable. */
@@ -404,7 +400,7 @@ static void pull(unsigned slot)
     uint8_t target;
     bool right;
 
-    if (g.player_health == 0 || (object_y_low(p) == PLAYER_FLOOR_Y && p->state == 0)) {
+    if (g.player_health == 0 || (object_px_y_in_screen(p) == PLAYER_FLOOR_Y && p->state == 0)) {
         player_own()->pad_force_frames = 1;
         o->hitbox_on = HIT_ON;
         turn(o);
@@ -414,25 +410,25 @@ static void pull(unsigned slot)
     (void)step(slot);
     player_force_pad(HOLD_PAD_FRAMES, HOLD_PAD);
     if (p->facing_left == 0) {
-        target = (uint8_t)(object_x_low(p) + 8u);
-        if (target == object_x_low(o)) {
+        target = (uint8_t)(object_px_x_in_screen(p) + 8u);
+        if (target == object_px_x_in_screen(o)) {
             if (p->state != 0)
                 return;
             o->facing_left = 0;
             hold_start(slot);
             return;
         }
-        right = target > object_x_low(o);
+        right = target > object_px_x_in_screen(o);
     } else {
-        target = (uint8_t)(object_x_low(p) + 0xF8u);
-        if (target == object_x_low(o)) {
+        target = (uint8_t)(object_px_x_in_screen(p) + 0xF8u);
+        if (target == object_px_x_in_screen(o)) {
             if (p->state != 0)
                 return;
             o->facing_left = 1;
             hold_start(slot);
             return;
         }
-        right = target >= object_x_low(o);
+        right = target >= object_px_x_in_screen(o);
     }
     if (right) {
         o->facing_left = 1;
@@ -440,14 +436,14 @@ static void pull(unsigned slot)
             pulled_into_wall();
             return;
         }
-        object_add_x_low(o, 1);
+        object_add_px_x_in_screen(o, 1);
     } else {
         o->facing_left = 0;
         if (wall_at(slot, 2)) {
             pulled_into_wall();
             return;
         }
-        object_add_x_low(o, -1);
+        object_add_px_x_in_screen(o, -1);
     }
 }
 
@@ -493,7 +489,8 @@ static void close_in(unsigned slot)
     o->substate = 0;
 }
 
-/* @routine 0F6D:016: far, it backs off in a high jump (state $0B, list 3). */
+/* @routine 0F6D:016: far, it backs off in a high jump (state $0B, list 3).
+   @routine 0F6C:816 LeapBack0F6C */
 static void back_off(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -512,7 +509,7 @@ static void lunge(unsigned slot)
     Object *o = &g.objects[slot];
 
     sound_play(0xD4);
-    object_set_vy_high(o, 0xFC);
+    object_set_vy_whole(o, 0xFC);        /* kept, live: as above */
     object_apply_velocity_y(slot);
     set_vx(slot, (int16_t)0xFD40);
     o->vy = (int16_t)0xFE00;
@@ -731,9 +728,9 @@ static void dead(unsigned slot)
             break;
         object_start_at_place(KIND_SPARK, slot, (unsigned)to);
         s = &g.objects[to];
-        object_set_vx_high(s, (uint8_t)((next_random(g.random) & 0x0Fu) - 7u));
+        s->vx = (int16_t)(uint16_t)((uint16_t)(uint8_t)((next_random(&g.random) & 0x0Fu) - 7u) << 8);    /* started in an emptied slot: both fractions 0 */
         object_apply_velocity_x((unsigned)to);
-        object_set_vy_high(s, (uint8_t)(next_random(g.random) & 0x0Fu));
+        s->vy = (int16_t)(uint16_t)((uint16_t)(uint8_t)(next_random(&g.random) & 0x0Fu) << 8);
         object_apply_velocity_y((unsigned)to);
         to = object_find_free(0x30, 0x40);
         if (to >= 0)
@@ -757,6 +754,7 @@ static void dead(unsigned slot)
 
 /*
  * @routine 0F6C:39C BossFrameRoutinesD
+ * @routine 0F6C:3C0 JumpByStateTable0F6C3C0
  * WHAT IT DOES: Its death and hurt checks, its state (the table at $BBD2), then in its hittable states its hitbox by its frame.
  * WAITS: no.
  */

@@ -11,6 +11,8 @@
 
 #include <stdint.h>
 
+#include "data/cutscene_tables.h"
+#include "data/frame_list.h"
 #include "data/video_tables.h"
 
 #define AFTER_58 0x58
@@ -19,20 +21,16 @@
 /* The overlay holds two spawn cycles in $58 (the objects that spawn six slots in turn); $5A has the first only. */
 typedef enum AfterCycle { AFTER_CYCLE_FIRST, AFTER_CYCLE_SECOND } AfterCycle;
 
-/* The script engine's length of a command, in bytes (the overlay's table of the nineteen commands). */
-unsigned scene_after_command_length(unsigned scene, unsigned command);
-
-/* The script the scene's begin starts. */
-const uint8_t *scene_after_script(unsigned scene);
+/* The script the scene's begin starts: commands as the engine runs them (cutscene_tables.h), the last the end command. */
+const CutsceneStep *scene_after_script(unsigned scene);
 /* $58 only: where command 18 sends the script when the progress byte's low four bits are all set (the command it sets the
-   script at is itself an 18, whose length the engine steps past). */
-const uint8_t *scene_after_branch_script(void);
+   script at is itself an 18, which the engine steps past). */
+const CutsceneStep *scene_after_branch_script(void);
 
-/* The frame list number `list` of the scene's table. */
-const uint8_t *scene_after_frame_list(unsigned scene, unsigned list);
-/* The speed a slide object takes for start argument `argument`: byte `part` of its four tables (0 X low, 1 X high, 2 Y low,
-   3 Y high). */
-uint8_t scene_after_slide_speed(unsigned scene, unsigned part, unsigned argument);
+/* The frame list number `list` of the scene's table (its low seven bits): only the lists the scripts play. */
+FrameList scene_after_frame_list(unsigned scene, unsigned list);
+/* The speed (8.8, whole) a slide object takes along `axis` (0 X, 1 Y) for start argument `argument`. */
+int16_t scene_after_slide_speed(unsigned scene, unsigned axis, unsigned argument);
 
 /* The screen shake's scroll value for step `index` (0 to 3): axis 0 the X high byte, 1 the Y high byte. */
 uint8_t scene_after_shake(unsigned scene, unsigned axis, unsigned index);
@@ -45,13 +43,31 @@ uint8_t scene_after_cycle_step(unsigned scene, AfterCycle cycle, unsigned step, 
 /* The slot a sparkle takes for a random value (0 to 15). */
 uint8_t scene_after_sparkle_slot(unsigned scene, unsigned index);
 
-/* The 24-bit speed of the scrolling layer `layer` (1 to 4): byte `part` (0 fraction, 1 low, 2 high). */
-uint8_t scene_after_layer_speed(unsigned scene, unsigned part, unsigned layer);
+/* The 24-bit speed (16.8) of the scrolling layer `layer` (1 to 4). */
+uint32_t scene_after_layer_speed(unsigned scene, unsigned layer);
 
-/* The text object's tables. Line number `line` (the object's byte D): its bytes (the place's X, the attribute whose bit 7
-   marks a line drawn from patterns, then the line's codes). The video address of the line place `place` (the object's start
-   argument), the sprite frame and sprite set it shows with. The 32 bytes of the blank glyph. */
-const uint8_t *scene_after_text_line(unsigned scene, unsigned line);
+/* One line of the text object: the place's X, the attribute (whose bit 7 marks a line drawn from patterns) and `count` codes:
+   pattern codes in `patterns` for a line drawn from patterns, else font glyph codes (high byte first) in `glyphs`. The count
+   is where the original's end condition ends the line (scene_after_text.c). */
+typedef struct AfterTextLine {
+    uint8_t x;
+    uint8_t attribute;
+    unsigned count;
+    const uint8_t *patterns;
+    const uint16_t *glyphs;
+} AfterTextLine;
+
+/* The patterns the scenes' data bank holds (the fourth read of the scene pair's second scene): AFTER_PATTERN_ROWS rows of
+   AFTER_PATTERN_BYTES / 2 words, and the patterns of the text codes. */
+#define AFTER_PATTERN_ROWS 5
+#define AFTER_PATTERN_BYTES 0x80
+typedef struct AfterPattern {
+    uint16_t words[AFTER_PATTERN_BYTES / 2];
+} AfterPattern;
+
+/* The text object's tables. Line number `line` (the object's byte D, its low seven bits). The video address of the line place
+   `place` (the object's start argument), the sprite frame and sprite set it shows with. The 32 bytes of the blank glyph. */
+const AfterTextLine *scene_after_text_line(unsigned scene, unsigned line);
 TileWord scene_after_text_place(unsigned scene, unsigned place);
 uint8_t scene_after_text_frame(unsigned scene, unsigned place);
 uint8_t scene_after_text_sprite_set(unsigned scene, unsigned place);
@@ -60,15 +76,13 @@ const uint8_t *scene_after_blank_glyph(unsigned scene);
 /* $5A's quake and jitter: the scroll's Y for a random value (0 to 15). */
 uint8_t scene_after_quake_step(unsigned index);
 
-/* The patterns the scenes' data bank holds (the fourth read of the scene pair's second scene). */
-#define AFTER_PATTERN_ROWS 5
-#define AFTER_PATTERN_BYTES 0x80
-/* Row `row` (0 to 4) of the patterns the load-patterns object copies, AFTER_PATTERN_BYTES bytes (words low byte first),
-   and the tile word they are copied to (one row after the other). */
-const uint8_t *scene_after_pattern_row(unsigned row);
+/* Row `row` (0 to 4) of the patterns the load-patterns object copies, and the tile word they are copied to (one row after the
+   other). The patterns differ by pair: these two and the text pattern pick the pair by the scene the game holds (system/scene.c
+   scene_number(): $59 or $5B once the cutscene runs). */
+const AfterPattern *scene_after_pattern_row(unsigned row);
 TileWord scene_after_pattern_destination(void);
-/* The pattern of the text object's code `code` (below $80): AFTER_PATTERN_BYTES bytes, or 0 where the code names none. */
-const uint8_t *scene_after_text_pattern(unsigned code);
+/* The pattern of the text object's code `code` that a line holds: 0 where the code names none. */
+const AfterPattern *scene_after_text_pattern(unsigned code);
 
 
 #endif

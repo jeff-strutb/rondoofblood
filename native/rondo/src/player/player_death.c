@@ -8,6 +8,7 @@
  * until its animation ends), 2 (falls) and 3 (the last piece ends it).
  */
 #include "player/player_objects_internal.h"
+#include "player/player_place.h"
 
 /* His own state while he dies (PlayerOwn): */
 #define DEATH_COUNT(o) (OBJECT_OWN(PlayerOwn, o)->death_count)          /* the death's steps */
@@ -92,10 +93,10 @@ static void death_frame(void)
         return;
     }
     player_object_scroll_and_move(PLAYER_SLOT);
-    if (object_x_low(him) < DEATH_X_MIN)
-        object_set_x_low(him, DEATH_X_MIN);
-    else if (object_x_low(him) >= DEATH_X_MAX)
-        object_set_x_low(him, DEATH_X_MAX);
+    if (object_px_x_in_screen(him) < DEATH_X_MIN)
+        player_place_x_to(him, DEATH_X_MIN);
+    else if (object_px_x_in_screen(him) >= DEATH_X_MAX)
+        player_place_x_to(him, DEATH_X_MAX);
     player_object_fall(PLAYER_SLOT, 6);
     if (!player_animation_ended_after_tick())
         return;

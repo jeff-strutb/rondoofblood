@@ -48,7 +48,7 @@ static void restart_list(Object *o)
 
 static FrameStep step_list(unsigned slot, Stage5sBossList list)
 {
-    return object_step_frames(slot, stage5s_boss_list(list));
+    return object_play_list(slot, stage5s_boss_list(list));
 }
 
 static void start_with_facing(uint8_t kind, unsigned slot, unsigned to)
@@ -71,7 +71,7 @@ static void spawn_free(uint8_t kind, unsigned slot, bool facing)
 
 static uint8_t back_of_screen_x(void)
 {
-    return (uint8_t)(0xC0u - scroll_low(g.scroll_x[0]));
+    return (uint8_t)(0xC0u - scroll_px_in_screen(g.scroll_x[0]));
 }
 
 /* ---- on the shore ---- */
@@ -80,14 +80,13 @@ static uint8_t back_of_screen_x(void)
 static void walk_bounds(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    unsigned low;
-    uint8_t high;
+    uint16_t map;
     bool back;
 
     object_apply_velocity_x(slot);
-    low = (unsigned)object_x_low(o) + scroll_low(g.scroll_x[0]);
-    high = (uint8_t)(object_x_screen(o) + g.x_hi_screen[0] + (low >> 8));
-    back = high == 3 ? (uint8_t)low >= 0x30 : (uint8_t)low < 0x48;
+    /* the map X as one 16-bit sum (the carry into the screen byte is the word add's own) */
+    map = (uint16_t)(object_px_x(o) + scroll_level_x(0));
+    back = (map >> 8) == 3 ? (uint8_t)map >= 0x30 : (uint8_t)map < 0x48;
     if (!back)
         return;
     object_negate_velocity_x(slot);
@@ -117,14 +116,15 @@ static void next_move(unsigned slot)
         b->move_wait--;
         return;
     }
-    pick = next_random(g.random) & 0x01u;
+    pick = next_random(&g.random) & 0x01u;
     o->state = stage5s_boss_move_state(pick);
     sound_play(stage5s_boss_move_sound(pick));
     restart_list(o);
-    b->move_wait = stage5s_boss_move_wait(next_random(g.random) & 0x03u);
+    b->move_wait = stage5s_boss_move_wait(next_random(&g.random) & 0x03u);
 }
 
-/* @routine 09EA:792: at frames 8 and $0A, on the animation timers of its table, script $80 plus the index (kind 4) in slot 5. */
+/* @routine 09EA:792: at frames 8 and $0A, on the animation timers of its table, script $80 plus the index (kind 4) in slot 5.
+   @routine 09EA:7D0 StartCueScript */
 static void spit_scripts(unsigned slot)
 {
     const Object *o = &g.objects[slot];
@@ -158,7 +158,7 @@ static void at_least_3_frames_unhit(Object *o)
 /* @routine 09EB:16F: past map X $0100 to $01BF or from $03C0 on. */
 static bool swim_at_edge(const Object *o)
 {
-    unsigned low = (unsigned)object_x_low(o) + scroll_low(g.scroll_x[0]);
+    unsigned low = (unsigned)object_px_x_in_screen(o) + scroll_px_in_screen(g.scroll_x[0]);
     uint8_t high = (uint8_t)(object_x_screen(o) + g.x_hi_screen[0] + (low >> 8));
 
     if (high >= 3)
@@ -166,13 +166,14 @@ static bool swim_at_edge(const Object *o)
     return high == 1 && (uint8_t)low < 0xC0;
 }
 
-/* @routine 09EB:14D: at an edge, the next swim step picked at random. */
+/* @routine 09EB:14D: at an edge, the next swim step picked at random.
+   @routine 09EB:14A MoveThenPick */
 static void swim_edge_check(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
     if (swim_at_edge(o))
-        o->substate = stage5s_boss_swim_pick(next_random(g.random) & 0x0Fu);
+        o->substate = stage5s_boss_swim_pick(next_random(&g.random) & 0x0Fu);
 }
 
 /* @routine 09EB:196, 09EB:1E8: a swim at a speed by the player's distance, at Y $48 or $58, its bob restarted; towards the player. */
@@ -181,7 +182,8 @@ static void swim_start(unsigned slot, uint8_t y)
     Object *o = &g.objects[slot];
 
     o->vx = stage5s_boss_swim_vx(object_player_distance_sum(slot, false) & 0x03u);
-    object_set_y_low(o, y);
+    /* its Y's screen is 0 from state 8 on and its bob (at most 53 pixels about $48 or $58) never leaves it: the whole pixel is y */
+    o->y = (o->y & 0xFFu) | (uint32_t)y << 8;
     own(slot)->wave_angle &= 0x00FFu;
     o->substate++;
     if (object_side_of_player(slot) & 0x01u)
@@ -229,13 +231,19 @@ static void throw_on_counts(unsigned slot)
         object_start_at_place(0x9E, slot, (unsigned)to);
         sound_play(0x18);
         piece = &g.objects[to];
-        object_set_vx_high(piece, stage5s_boss_throw_vx_high(n));
-        object_set_vy_high(piece, stage5s_boss_throw_vy_high(n));
+        piece->vx = stage5s_boss_throw_vx(n);       /* find_free emptied the slot: the fractions were 0 */
+        piece->vy = stage5s_boss_throw_vy(n);
         object_apply_velocity((unsigned)to);
         return;
     }
 }
 
+/*
+ * @routine 09EB:449 SoundA0AndSink09EB
+ * @routine 09EB:465 RideWaterThrowing09EB
+ * @routine 09EA:630 JumpByStateTableF
+ * @routine 09EB:21A MaybeShootAhead
+ */
 static void run_state(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -304,8 +312,7 @@ static void run_state(unsigned slot)
             start_with_facing(0x28, slot, t);
         }
         restart_list(o);
-        object_set_x_screen(o, 0);
-        object_set_x_low(o, back_of_screen_x());
+        o->x = (o->x & 0xFFu) | (uint32_t)back_of_screen_x() << 8;        /* screen 0, pixel back_of_screen_x; its fraction stays */
         object_set_px_y(o, 0xFFC0);
         o->vy = 0;
         o->frame = 0;
@@ -319,7 +326,7 @@ static void run_state(unsigned slot)
         (void)step_list(slot, S5B_LIST_DROP);
         object_apply_gravity_unlimited(slot);
         object_apply_velocity_y(slot);
-        if (object_y_screen(o) != 0 || object_y_low(o) < 0x40)
+        if (object_y_screen(o) != 0 || object_px_y_in_screen(o) < 0x40)
             break;
         sound_play(0xA1);
         (void)script_slot_start_sole(3, 0);
@@ -351,7 +358,7 @@ static void run_state(unsigned slot)
             swim_start(slot, 0x58);
             break;
         case 4:                         /* @routine 09EB:211: every 32 frames, three times in four, a kind $2A */
-            if ((b->frames & 0x1Fu) == 0 && (next_random(g.random) & 0x03u) != 0)
+            if ((b->frames & 0x1Fu) == 0 && (next_random(&g.random) & 0x03u) != 0)
                 spawn_free(0x2A, slot, true);
             object_apply_velocity_x(slot);
             swim_edge_check(slot);
@@ -370,8 +377,7 @@ static void run_state(unsigned slot)
             object_start_at_place(0x2C, slot, t);
         }
         restart_list(o);
-        object_set_x_screen(o, 0);
-        object_set_x_low(o, back_of_screen_x());
+        o->x = (o->x & 0xFFu) | (uint32_t)back_of_screen_x() << 8;        /* screen 0, pixel back_of_screen_x; its fraction stays */
         object_set_px_y(o, 0x0180);
         b->wait = 0xE0;
         o->state++;
@@ -390,7 +396,8 @@ static void run_state(unsigned slot)
         break;
     case 0x0C:                          /* @routine 09EB:2AD: the wave rises, lifting the player on it */
         if (object_contact_with_player(slot, 0x20, 0x2C))
-            object_set_y_low(&g.objects[0], (uint8_t)(object_y_low(&g.objects[0]) - 2u));
+            /* the player's Y pixel low byte alone, no borrow into its screen (live) */
+            object_set_px_y(&g.objects[0], (uint16_t)((object_px_y(&g.objects[0]) & 0xFF00u) | (uint8_t)(object_px_y_in_screen(&g.objects[0]) - 2u)));
         g.player_push &= PLAYER_PUSH_KEPT;
         shake();
         (void)step_list(slot, S5B_LIST_RISE);
@@ -398,11 +405,11 @@ static void run_state(unsigned slot)
         object_apply_velocity_y(slot);
         if ((b->frames & 0x01u) == 0)
             spawn_free(0x2F, slot, false);
-        if (object_y_screen(o) != 0 || object_y_low(o) >= 0xA4)
+        if (object_y_screen(o) != 0 || object_px_y_in_screen(o) >= 0xA4)
             break;
         b->next_sound = 0x40;
         sound_play(0xA3);
-        object_set_y_low(o, 0xA4);
+        o->y = (o->y & 0xFFu) | 0xA400u;    /* the test just above left only with its Y screen 0; its fraction stays */
         o->touch_hit = 3;
         g.level_y_word = 0;
         g.raster_effect = 0;
@@ -415,7 +422,7 @@ static void run_state(unsigned slot)
         uint32_t sum;
 
         (void)step_list(slot, S5B_LIST_RISE);
-        object_set_y_low(o, 0xA4);
+        o->y = (o->y & 0xFFu) | 0xA400u;    /* state $0D is entered with its Y screen 0 and nothing moves it in Y here; its fraction stays */
         (void)object_contact_with_player(slot, 0x20, 0x2C);
         g.player_push &= PLAYER_PUSH_KEPT;
         every_64(slot);
@@ -430,8 +437,7 @@ static void run_state(unsigned slot)
         w->next_sound = 0x40;
         sound_play(0xA3);
         w->wave_angle = 0;
-        object_set_x_screen(o, 0);
-        object_set_x_low(o, back_of_screen_x());
+        o->x = (o->x & 0xFFu) | (uint32_t)back_of_screen_x() << 8;        /* screen 0, pixel back_of_screen_x; its fraction stays */
         w->wave = (uint8_t)((w->wave + 1u) & 0x03u);
         break;
     }

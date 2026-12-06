@@ -119,11 +119,12 @@ static void throw_by_next_kind(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    object_set_vx_high(o, stage5_shared_throw_speed(o->start_arg & 0x01u));      /* the speeds' fractions stay as the record gave them */
-    object_set_vy_high(o, (uint8_t)(0u - (uint8_t)(o->start_arg << 4)));
+    /* the slot was emptied when it was started (the stream or object_clear) and these are its first speed writes: the fractions are 0 */
+    o->vx = stage5_shared_throw_speed(o->start_arg & 0x01u);
+    o->vy = (int16_t)((uint16_t)(uint8_t)(0u - (uint8_t)(o->start_arg << 4)) << 8);
     object_apply_velocity(slot);
-    object_set_vx_high(o, 0);
-    object_set_vy_high(o, 0);
+    o->vx = 0;
+    o->vy = 0;
 }
 
 /*
@@ -134,9 +135,9 @@ static void throw_by_next_kind(unsigned slot)
 void stage5_pick_timers_at_random(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    unsigned pair = next_random(g.random) & 0x03u;
+    unsigned pair = next_random(&g.random) & 0x03u;
 
-    object_set_group_timer(o, (uint16_t)(stage5_shared_timer_pair(pair, 1) << 8 | stage5_shared_timer_pair(pair, 0)));
+    object_set_group_timer(o, stage5_shared_timer(pair));
 }
 
 /*
@@ -147,9 +148,9 @@ void stage5_pick_timers_at_random(unsigned slot)
 void stage5_pick_angle_at_random(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    unsigned pair = next_random(g.random) & 0x03u;
+    unsigned pair = next_random(&g.random) & 0x03u;
 
-    object_set_group_angle_wait(o, (uint16_t)(stage5_shared_angle_pair(pair, 1) << 8 | stage5_shared_angle_pair(pair, 0)));
+    object_set_group_angle_wait(o, stage5_shared_angle(pair));
 }
 
 /*
@@ -200,7 +201,7 @@ void stage5_animate_then_state_1(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (object_step_frames(slot, stage5_shared_group_list(GROUP_LISTS(o) & 0x01u)) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage5_shared_group_list(GROUP_LISTS(o) & 0x01u)) != FRAME_LIST_ENDED)
         return;
     GROUP_LISTS(o)++;
     o->state = STATE_FIRST;
@@ -221,9 +222,9 @@ void stage5_choose_next_move_when_facing_away(unsigned slot)
         o->state = STATE_FIRST;
         return;
     }
-    phase = stage5_shared_phase(next_random(g.random) & 0x0Fu);
+    phase = stage5_shared_phase(next_random(&g.random) & 0x0Fu);
     GROUP_PHASE(o) = (uint8_t)phase;
-    GROUP_PHASE_WAIT(o) = stage5_shared_phase_wait((phase << 2) + (next_random(g.random) & 0x03u));
+    GROUP_PHASE_WAIT(o) = stage5_shared_phase_wait((phase << 2) + (next_random(&g.random) & 0x03u));
     GROUP_SIDE(o) = stage5_shared_piece_pick(GROUP_LISTS(o) & 0x01u);
     o->substate++;
 }
@@ -239,7 +240,7 @@ void stage5_animate_then_next_step(unsigned slot)
     Object *o = &g.objects[slot];
     unsigned entry = ((unsigned)(GROUP_PHASE(o) << 1) + GROUP_SIDE(o)) >> 1;
 
-    if (object_step_frames(slot, stage5_shared_step_list(entry)) == FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage5_shared_step_list(entry)) == FRAME_LIST_ENDED)
         o->substate++;
 }
 
@@ -256,7 +257,7 @@ void stage5_animate_then_number_group_and_leave(unsigned slot)
     unsigned number = 0;
     unsigned first = 0;
 
-    if (object_step_frames(slot, stage5_shared_number_list(GROUP_LISTS(o) & 0x01u)) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage5_shared_number_list(GROUP_LISTS(o) & 0x01u)) != FRAME_LIST_ENDED)
         return;
     for (unsigned member = GROUP_FIRST(o); member <= GROUP_LAST(o) && member < OBJECT_END; member++) {
         Object *m = &g.objects[member];
@@ -296,7 +297,7 @@ void stage5_start_sideways_and_spawn_29b(unsigned slot)
         EXPIRE_PICK(&g.objects[found]) = 1;
         PARENT_SLOT(&g.objects[found]) = PARENT_SLOT(o);
     }
-    object_set_vx_high(o, stage5_shared_sideways_speed(o->facing_left));      /* the fraction stays as the record gave it */
+    o->vx = stage5_shared_sideways_speed(o->facing_left);      /* its X speed was 0 (a started slot, negated and moved above) or a toss's whole part: the fraction is 0 */
     object_apply_velocity_x(slot);
 }
 
@@ -345,7 +346,7 @@ void stage5_animate_hitbox_then_expire(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    (void)object_step_frames(slot, stage5_shared_expire_list());
+    (void)object_play_list(slot, stage5_shared_expire_list());
     set_hitbox_from_frame_rows(o);
     if (--SIDEWAYS_WAIT(o) == 0)
         object_clear(slot);
@@ -362,7 +363,7 @@ void stage5_follow_parent_y_and_leave(unsigned slot)
     Object *o = &g.objects[slot];
     const Object *parent = &g.objects[PARENT_SLOT(o)];
 
-    object_set_y_low(o, object_y_low(parent));       /* the screen it lies on stays its own */
+    object_set_px_y(o, (uint16_t)((object_px_y(o) & 0xFF00u) | object_px_y_in_screen(parent)));       /* the low byte alone: the screen it lies on stays its own (live) */
     if (parent->state == STATE_GROUP_LEAVES)
         object_clear(slot);
 }
@@ -378,7 +379,7 @@ void stage5_follow_parent_y_and_leave(unsigned slot)
 FrameStep stage5_step_frames_facing_player(unsigned slot, unsigned entry)
 {
     g.objects[slot].facing_left = (uint8_t)player_side(slot);
-    return object_step_frames(slot, stage5_shared_facing_list(entry));
+    return object_play_list(slot, stage5_shared_facing_list(entry));
 }
 
 /*
@@ -398,8 +399,9 @@ void stage5_start_charge_when_player_near(unsigned slot)
         return;
     restart_animation(o);
     o->scroll_band &= 0x80u;
-    object_set_vy_high(o, SPEED_Y);                     /* the fraction stays as it was */
-    COUNTER_RISE_HEIGHT(o) = (uint8_t)((next_random(g.random) & WAIT_MASK) + WAIT_BASE);
+    /* LIVE: the fraction is what the chase (an earlier cycle: its pull of $10, a halving) left in this walker's Y speed */
+    o->vy = (int16_t)((o->vy & 0x00FF) | SPEED_Y << 8);
+    COUNTER_RISE_HEIGHT(o) = (uint8_t)((next_random(&g.random) & WAIT_MASK) + WAIT_BASE);
     o->state = STATE_CHARGING;
     o->substate = SUBSTATE_CHARGE;
 }
@@ -438,8 +440,8 @@ void stage5_pick_speed_and_turn_c(unsigned slot)
     Object *o = &g.objects[slot];
     unsigned row = COUNTER_ROW(o) & (STAGE5_DISTANCE_STATES - 1u);
 
-    o->vx = (int16_t)(stage5_shared_speed_byte(row, 1) << 8 | stage5_shared_speed_byte(row, 0));
-    o->vy = (int16_t)(stage5_shared_speed_byte(row, 3) << 8 | stage5_shared_speed_byte(row, 2));
+    o->vx = stage5_shared_speed_x(row);
+    o->vy = stage5_shared_speed_y(row);
     COUNTER_WALKS(o)++;
     if (player_side(slot) != 0)
         object_negate_velocity_x(slot);
@@ -461,8 +463,8 @@ void stage5_turn_on_random_beat_walk_b(unsigned slot)
     if (o->substate == 0) {
         unsigned side = player_side(slot);
 
-        o->vx = (int16_t)(stage5_shared_beat_speed(side, 0) << 8 | stage5_shared_beat_speed(side, 1));
-        COUNTER_WAIT(o) = stage5_shared_beat_wait(next_random(g.random) & 0x07u);
+        o->vx = stage5_shared_beat_speed(side);
+        COUNTER_WAIT(o) = stage5_shared_beat_wait(next_random(&g.random) & 0x07u);
         restart_animation(o);
         COUNTER_WALKS(o)++;
         o->substate++;
@@ -515,7 +517,7 @@ void stage5_animate_move_then_set_up_at_random(unsigned slot)
         return;
     sound_play(SOUND_SET_UP);
     stage5_pick_speed_and_turn_c(slot);
-    COUNTER_RISE_HEIGHT(o) = (uint8_t)((next_random(g.random) & WAIT_MASK) + WAIT_BASE);
+    COUNTER_RISE_HEIGHT(o) = (uint8_t)((next_random(&g.random) & WAIT_MASK) + WAIT_BASE);
     restart_animation(o);
     o->substate++;
 }
@@ -557,7 +559,7 @@ void stage5_enter_state7_on_flag_or_y_sign_change(unsigned slot)
 {
     Object *o = &g.objects[slot];
     bool flagged = (o->hit_status & 0x80u) != 0;
-    bool sign_changed = object_y_screen(o) != 0 && ((object_y_screen(o) ^ object_y_low(o)) & 0x80u) != 0;
+    bool sign_changed = object_y_screen(o) != 0 && ((object_y_screen(o) ^ object_px_y_in_screen(o)) & 0x80u) != 0;
 
     if (flagged || sign_changed)
         o->state = STATE_WALKER_BURSTS;
@@ -615,9 +617,10 @@ void stage5_walk_while_frame_changes(unsigned slot, unsigned entry)
 {
     Object *o = &g.objects[slot];
 
-    if (object_step_frames(slot, stage5_shared_walk_list(entry)) != FRAME_CHANGED)
+    if (object_play_list(slot, stage5_shared_walk_list(entry)) != FRAME_CHANGED)
         return;
-    object_set_vx_high(o, stage5_shared_walk_speed(WALKER_SIDE(o) & 0x01u));      /* the fraction stays */
+    /* LIVE: the fraction is the last leap's or hop's X speed's (the shared leap table has fractions) */
+    o->vx = (int16_t)((o->vx & 0x00FF) | (uint16_t)stage5_shared_walk_speed(WALKER_SIDE(o) & 0x01u) << 8);
     object_apply_velocity_x(slot);
 }
 
@@ -653,7 +656,7 @@ void stage5_launch_hop_by_side(unsigned slot)
     enum { SPEED_UP = -3 * 0x100, WAIT = 8 };
     Object *o = &g.objects[slot];
 
-    o->vx = (int16_t)(stage5_shared_hop_speed(WALKER_SIDE(o) & 0x01u) << 8);
+    o->vx = stage5_shared_hop_speed(WALKER_SIDE(o) & 0x01u);
     o->vy = SPEED_UP;
     o->frame = FRAME_WALKER_HOP;
     WALKER_HOP_WAIT(o) = WAIT;
@@ -673,7 +676,7 @@ void stage5_next_phase_at_random(unsigned slot)
     WALKER_PHASES(o)++;
     WALKER_WAIT(o) = stage5_shared_phase_timer(WALKER_PHASES(o) & 0x03u);
     WALKER_SIDE(o) = (uint8_t)player_side(slot);
-    o->substate = (uint8_t)((next_random(g.random) & 0x01u) + 1u);
+    o->substate = (uint8_t)((next_random(&g.random) & 0x01u) + 1u);
 }
 
 /*
@@ -704,7 +707,7 @@ void stage5_animate_then_next_step_b(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (object_step_frames(slot, stage5_shared_next_step_list_b()) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage5_shared_next_step_list_b()) != FRAME_LIST_ENDED)
         return;
     restart_animation(o);
     o->substate++;
@@ -748,8 +751,8 @@ void stage5_burst_into_eight_pieces(unsigned slot)
         p->facing_left = o->facing_left;
         BURST_PIECE_FACE(p) = stage5_shared_burst_byte(piece, 0);
         BURST_PIECE_LIFE(p) = stage5_shared_burst_byte(piece, 1);
-        p->vx = (int16_t)(stage5_shared_burst_byte(piece, 2) << 8 | stage5_shared_burst_byte(piece, 3));
-        p->vy = (int16_t)(stage5_shared_burst_byte(piece, 4) << 8 | stage5_shared_burst_byte(piece, 5));
+        p->vx = stage5_shared_burst_vx(piece);
+        p->vy = stage5_shared_burst_vy(piece);
     }
     o->kind = KIND_BURST_OVER;
     o->state = 0;

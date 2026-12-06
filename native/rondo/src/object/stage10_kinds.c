@@ -173,7 +173,7 @@ OBJECT_OWN_FITS(Stage10BurstOwn);
 /* A jolt of the random move: the byte's low five bits less $10, -16 to 15. */
 static int jolt(void)
 {
-    return (int)(next_random(g.random) & 0x1Fu) - 0x10;
+    return (int)(next_random(&g.random) & 0x1Fu) - 0x10;
 }
 
 /* A piece of the burst (kind $9E) started at the object's place in a free slot from $50; its slot, or -1. */
@@ -213,12 +213,14 @@ void stage10_kind_2a(unsigned slot)
         if (o->hit_taken < BURST_DAMAGING_HIT)
             return;
         sound_play(BURST_HIT_SOUND);
-        object_set_vx_high(o, (uint8_t)jolt());
-        object_set_vy_high(o, (uint8_t)jolt());
+        /* Kind $2A never moves by speed except in these jolts, which set both whole parts (low bytes 0 since the stream emptied the
+           slot): so each speed is the whole value, and negating the whole part is negating the whole value. */
+        o->vx = (int16_t)(uint16_t)((uint16_t)(uint8_t)jolt() << 8);
+        o->vy = (int16_t)(uint16_t)((uint16_t)(uint8_t)jolt() << 8);
         object_apply_velocity(slot);
         start_debris_burst(slot, BURST_DEBRIS_TIMER);
-        object_set_vx_high(o, (uint8_t)(0u - (uint8_t)(o->vx >> 8)));
-        object_set_vy_high(o, (uint8_t)(0u - (uint8_t)(o->vy >> 8)));
+        object_negate_velocity_x(slot);
+        object_negate_velocity_y(slot);
         object_apply_velocity(slot);
         o->invuln_timer = BURST_INVULN;
         if (--own->bursts_left != 0)
@@ -348,9 +350,9 @@ void stage10_kind_3b(unsigned slot)
         if (own->shifts != 0) {
             own->shifts--;
             shift_own(slot + 1)->shifts--;
-            object_set_vx_high(o, SHIFT_SPEED_LEFT);
-            object_set_vx_high(&g.objects[slot - 1], SHIFT_SPEED_LEFT);
-            object_set_vx_high(&g.objects[slot + 1], SHIFT_SPEED_LEFT);
+            o->vx = (int16_t)(SHIFT_SPEED_LEFT << 8);         /* kind $3B only ever sets this byte, in a slot the stream emptied: its low byte is 0 */
+            g.objects[slot - 1].vx = (int16_t)(SHIFT_SPEED_LEFT << 8);
+            g.objects[slot + 1].vx = (int16_t)(SHIFT_SPEED_LEFT << 8);
             o->state++;
             g.objects[slot - 1].state++;
             if (g.objects[slot + 1].state >= 2) {
@@ -371,9 +373,9 @@ void stage10_kind_3b(unsigned slot)
             own->shifts++;
             shift_own(slot + 1)->shifts++;
             shift_own(slot + 2)->shifts++;
-            object_set_vx_high(o, SHIFT_SPEED_RIGHT);
-            object_set_vx_high(&g.objects[slot + 1], SHIFT_SPEED_RIGHT);
-            object_set_vx_high(&g.objects[slot + 2], SHIFT_SPEED_RIGHT);
+            o->vx = (int16_t)(SHIFT_SPEED_RIGHT << 8);
+            g.objects[slot + 1].vx = (int16_t)(SHIFT_SPEED_RIGHT << 8);
+            g.objects[slot + 2].vx = (int16_t)(SHIFT_SPEED_RIGHT << 8);
             o->state++;
             g.objects[slot + 1].state++;
             object_apply_velocity_x(slot);

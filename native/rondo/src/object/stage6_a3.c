@@ -197,7 +197,7 @@ void stage6_land_then_state_on_0a9e(unsigned slot)
 FrameStep stage6_face_player_play_list(unsigned slot, unsigned list)
 {
     g.objects[slot].facing_left = object_side_of_player(slot) & SIDE_LEFT;
-    return object_step_frames(slot, stage6_face_list(list));
+    return object_play_list(slot, stage6_face_list(list));
 }
 
 /*
@@ -255,7 +255,7 @@ void stage6_kind_2d(unsigned slot)
         return;
     }
     (void)object_load_record(slot);
-    object_set_vy_high(o, LEAP_LIFT);
+    o->vy = (int16_t)(LEAP_LIFT << 8);      /* a fresh slot and nothing wrote its Y speed before: the fraction is 0 (the speed is replaced below) */
     object_apply_velocity_y(slot);
     o->vx = stage6_leap_speed(object_distance_x(slot).distance >> LEAP_BAND_SHIFT);
     o->vy = LEAP_SPEED_Y;
@@ -272,7 +272,7 @@ void stage6_fly_list_with_gravity_0a9e(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    (void)object_step_frames(slot, stage6_a_list(STAGE6_A_LIST_LEAP_FLY));
+    (void)object_play_list(slot, stage6_a_list(STAGE6_A_LIST_LEAP_FLY));
     o->vy = (int16_t)(o->vy + FLY_GRAVITY);
     object_apply_velocity(slot);
 }
@@ -298,7 +298,7 @@ void stage6_kind_2e(unsigned slot)
         o->state = 0;
         return;
     }
-    (void)object_step_frames(slot, stage6_shard_list(SHARD_PICK(o)));
+    (void)object_play_list(slot, stage6_shard_list(SHARD_PICK(o)));
     object_apply_gravity_unlimited(slot);
     object_apply_velocity(slot);
 }
@@ -382,7 +382,7 @@ void stage6_play_alternate_list_then_state_1(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (object_step_frames(slot, stage6_alternate_list(THROWER_ROUND(o) & 0x01u)) == FRAME_LIST_ENDED) {
+    if (object_play_list(slot, stage6_alternate_list(THROWER_ROUND(o) & 0x01u)) == FRAME_LIST_ENDED) {
         THROWER_ROUND(o)++;
         o->state = 1;
     }
@@ -403,8 +403,8 @@ void stage6_pick_move_at_random(unsigned slot)
         o->state = STATE_STAND;
         return;
     }
-    THROWER_PICK(o) = stage6_throw_pick(next_random(g.random) & THROW_PICKS_MASK);
-    THROWER_REPEATS(o) = stage6_throw_repeats((unsigned)(THROWER_PICK(o) << THROW_PICK_REPEAT_ROWS) + (next_random(g.random) & THROW_REPEATS_MASK));
+    THROWER_PICK(o) = stage6_throw_pick(next_random(&g.random) & THROW_PICKS_MASK);
+    THROWER_REPEATS(o) = stage6_throw_repeats((unsigned)(THROWER_PICK(o) << THROW_PICK_REPEAT_ROWS) + (next_random(&g.random) & THROW_REPEATS_MASK));
     THROWER_SET(o) = stage6_throw_set(THROWER_ROUND(o) & 0x01u);
     o->substate++;
 }
@@ -432,9 +432,9 @@ void stage6_throw_picked_kind(unsigned slot)
     thrown->facing_left = o->facing_left;
     THROWN_THROWER(thrown) = (uint8_t)slot;
     if (THROWER_SET(o) == 0) {
-        object_set_vx_high(thrown, THROW_SPEED_FORWARD);
+        thrown->vx = (int16_t)(THROW_SPEED_FORWARD << 8);      /* find_free emptied the slot: the fraction is 0 */
     } else {
-        object_set_vx_high(thrown, THROW_SPEED_BACK);
+        thrown->vx = (int16_t)(THROW_SPEED_BACK << 8);
         thrown->facing_left ^= 0x01u;
     }
     o->substate++;
@@ -449,7 +449,7 @@ void stage6_play_list_by_work_ij(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (object_step_frames(slot, stage6_throw_list(THROWER_PICK(o), THROWER_SET(o))) == FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage6_throw_list(THROWER_PICK(o), THROWER_SET(o))) == FRAME_LIST_ENDED)
         o->substate++;
 }
 
@@ -477,7 +477,7 @@ void stage6_renumber_kind_30_then_clear(unsigned slot)
     Object *o = &g.objects[slot];
     uint8_t part, end, count = 0, first = 0;
 
-    if (object_step_frames(slot, stage6_group_list(THROWER_ROUND(o) & 0x01u)) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage6_group_list(THROWER_ROUND(o) & 0x01u)) != FRAME_LIST_ENDED)
         return;
     end = (uint8_t)(THROWER_LAST(o) + 1u);
     part = THROWER_FIRST(o);

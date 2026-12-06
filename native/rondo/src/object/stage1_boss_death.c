@@ -17,7 +17,7 @@
 
 static void list_ends_step(unsigned slot, BossList list)
 {
-    (void)object_step_frames(slot, boss_list(list));
+    (void)object_play_list(slot, boss_list(list));
 }
 
 static void animation_reset(Object *o)
@@ -66,6 +66,7 @@ static void sub_0(unsigned slot)
 
 /*
  * @routine 025C:0D8 StageDropFly
+ * @routine 025C:126 StageObjectRiseToTop
  * WHAT IT DOES: The flying thing: its frames stepped, moved along X and up to the top (a pixel up while its Y low byte is $30 or
  * more), slowed by $18 a frame; once its X speed is negative and it is back on the first screen at an X low byte under $E0: the
  * sound $73, its animation reset, the mode 4, the count $B0 and the next sub-state.
@@ -77,10 +78,10 @@ static void sub_1(unsigned slot)
 
     list_ends_step(slot, BOSS_LIST_DROP_STEP);
     object_apply_velocity_x(slot);
-    if (object_y_low(o) >= 0x30)
-        object_set_y_low(o, (uint8_t)(object_y_low(o) - 1));
+    if (object_px_y_in_screen(o) >= 0x30)
+        o->y = (o->y - 0x100u) & OBJ_POS_MASK;     /* a pixel up: the low byte is $30 or more, so no borrow reaches the screen and the whole pixel less one is the same */
     o->vx = (int16_t)(o->vx - 0x18);
-    if (o->vx >= 0 || object_px_x(o) >= 0x100 || object_x_low(o) >= 0xE0)
+    if (o->vx >= 0 || object_px_x(o) >= 0x100 || object_px_x_in_screen(o) >= 0xE0)
         return;
     sound_play(0x73);
     animation_reset(o);
@@ -138,7 +139,7 @@ static void sub_4(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (object_step_frames(slot, boss_list(BOSS_LIST_WAIT_STEP)) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, boss_list(BOSS_LIST_WAIT_STEP)) != FRAME_LIST_ENDED)
         return;
     BOSS_MODE(o) = 6;
     BOSS_COUNT(o) = 0x3A;
@@ -195,7 +196,7 @@ static void sub_7(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (object_step_frames(slot, boss_list(BOSS_LIST_TYPE_2E_STEP)) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, boss_list(BOSS_LIST_TYPE_2E_STEP)) != FRAME_LIST_ENDED)
         return;
     BOSS_SCRIPTS_ON(o) = 0;
     BOSS_MODE(o) = 8;
@@ -264,7 +265,7 @@ static void sub_10(unsigned slot)
     Object *o = &g.objects[slot];
 
     object_apply_velocity_x(slot);
-    if (object_px_x(o) < 0x100 || (object_x_low(o) & 0x80) == 0)
+    if (object_px_x(o) < 0x100 || (object_px_x_in_screen(o) & 0x80) == 0)
         return;
     BOSS_COUNT(o) = 0x20;
     o->substate++;

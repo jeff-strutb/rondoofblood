@@ -17,6 +17,7 @@
 #include "player/maria_objects_kind15.h"
 #include "system/channels.h"
 #include "system/state.h"
+#include "player/player_place.h"
 
 /* ---- the object's columns by their use on these kinds (the fly angle and the swoop speed are maria.h's) ---- */
 #define RAIN_COUNT(o) (MARIA_OBJECT_OWN(o)->rain_count)        /* the pieces of kind 11 it has dropped */
@@ -27,7 +28,7 @@
 enum {
     PLAYER_SLOT_OBJECT = 0, PLAYER_STATE_HURT = 9, PLAYER_FRAME_START = 0x51, SLOT_FIRST = 5,
     SPRITE_SET_MARIA_OBJECTS = 1, SCRIPT_SLOT_EFFECTS = 3, SCRIPT_EVERY_MASK = 0x1F,
-    KIND16_HALF = 0x40, KIND16_HIT_KIND = 0x0E, KIND16_PLACE_Y_LO = 0xA3, KIND16_PLACE_X = 0xFFC4,
+    KIND16_HALF = 0x40, KIND16_HIT_KIND = 0x0E, KIND16_PLACE_Y = 0xA3, KIND16_PLACE_X = 0xFFC4,
     KIND16_FRAME = 0x28, KIND16_SPEED = 0x300, KIND16_ANGLE = 0x24, KIND16_START_TIMER = 0x44, KIND16_FLY_TIMER = 0x10,
     KIND16_ENTRY_VY = 0x0D, KIND16_ENTRY_VX = 0x0E, KIND16_WAIT_TIMER = 8, KIND22 = 0x16, KIND16_DRIFT_TIMER = 0xD0,
     FLY_RESET_SPEED = 0x40, KIND16_CIRCLE_AT = 0x30, KIND16_CIRCLE_ANGLE = 0x38, KIND16_SCRIPT = 2,
@@ -94,7 +95,7 @@ static void kind16_start(unsigned slot)
     o->hitbox_half_w = KIND16_HALF;
     o->hitbox_on = 1;
     HIT_KIND(o) = KIND16_HIT_KIND;
-    object_set_y_low(o, KIND16_PLACE_Y_LO);
+    player_place_y_to(o, KIND16_PLACE_Y);
     object_set_px_x(o, KIND16_PLACE_X);
     o->sprite_set = SPRITE_SET_MARIA_OBJECTS;
     o->frame = KIND16_FRAME;
@@ -285,11 +286,11 @@ static void kind15_start(unsigned slot)
     HIT_KIND(o) = KIND15_HIT_KIND;
     index = 2u * (unsigned)(uint8_t)(slot - SLOT_FIRST);
     if (o->facing_left != 0) {
-        object_set_x_low(o, maria_kinds_table8(MKT_KIND15_START_PLACES_LEFT, index));
-        object_set_y_low(o, maria_kinds_table8(MKT_KIND15_START_PLACES_LEFT, index + 1));
+        player_place_x_to(o, maria_kinds_table8(MKT_KIND15_START_PLACES_LEFT, index));
+        player_place_y_to(o, maria_kinds_table8(MKT_KIND15_START_PLACES_LEFT, index + 1));
     } else {
-        object_set_x_low(o, maria_kinds_table8(MKT_KIND15_START_PLACES, index));
-        object_set_y_low(o, maria_kinds_table8(MKT_KIND15_START_PLACES, index + 1));
+        player_place_x_to(o, maria_kinds_table8(MKT_KIND15_START_PLACES, index));
+        player_place_y_to(o, maria_kinds_table8(MKT_KIND15_START_PLACES, index + 1));
     }
     index = slot - SLOT_FIRST;
     o->vx = (int16_t)maria_kinds_table16(MKT_KIND15_START_SPEEDS_X, index);
@@ -387,16 +388,16 @@ static void ride_on(unsigned slot)
     Object *o = &g.objects[slot];
 
     maria_object_move(slot);
-    o->vx = (int16_t)(o->vx + KIND15_RIDE_ADD + (maria_kinds_table8(MKT_KIND15_RIDE_SPEEDS_HI, o->facing_left) << 8));
+    o->vx = (int16_t)(o->vx + KIND15_RIDE_ADD + maria_kind15_ride_speed(o->facing_left));
     steer_by_pad(slot);
     if (object_px_x(o) < 0x100)
         return;
     if (o->vx < 0) {
-        if (object_x_low(o) < KIND15_EDGE_LEFT)
+        if (object_px_x_in_screen(o) < KIND15_EDGE_LEFT)
             object_clear(slot);
         return;
     }
-    if (object_x_low(o) >= KIND15_EDGE_RIGHT)
+    if (object_px_x_in_screen(o) >= KIND15_EDGE_RIGHT)
         object_clear(slot);
 }
 

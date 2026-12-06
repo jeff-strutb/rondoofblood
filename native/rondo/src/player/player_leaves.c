@@ -33,7 +33,7 @@ enum {
 uint8_t player_read_at_offset(unsigned offset)
 {
     Object *o = richter();
-    uint8_t x = (uint8_t)(object_x_low(o) + player_table8(PT_PROBE_OFFSETS, offset));
+    uint8_t x = (uint8_t)(object_px_x_in_screen(o) + player_table8(PT_PROBE_OFFSETS, offset));
 
     return player_read_on_screen(x, player_table8(PT_PROBE_OFFSETS, offset + 1)).answer;
 }
@@ -140,7 +140,7 @@ void player_clear_object_if_off_range(unsigned slot)
     if (object_px_y(o) < 0x100) {
         if (object_px_x(o) < 0x100)
             return;
-        if (object_x_low(o) < OFF_RANGE_LOW || object_x_low(o) >= OFF_RANGE_HIGH)
+        if (object_px_x_in_screen(o) < OFF_RANGE_LOW || object_px_x_in_screen(o) >= OFF_RANGE_HIGH)
             return;
     }
     object_clear(slot);
@@ -184,15 +184,15 @@ bool player_object_touches_player_box(unsigned slot)
 {
     const Object *o = &g.objects[slot];
     const Object *him = richter();
-    uint8_t centre_y = (uint8_t)(object_y_low(him) + him->hitbox_dy);
+    uint8_t centre_y = (uint8_t)(object_px_y_in_screen(him) + him->hitbox_dy);
 
     if (object_px_x(o) >= 0x100)
         return false;
-    if ((uint8_t)(object_x_low(o) - object_x_low(him) + TOUCH_HALF_WIDTH) >= 2 * TOUCH_HALF_WIDTH)
+    if ((uint8_t)(object_px_x_in_screen(o) - object_px_x_in_screen(him) + TOUCH_HALF_WIDTH) >= 2 * TOUCH_HALF_WIDTH)
         return false;
     if (object_px_y(o) >= 0x100)
         return false;
-    return (uint8_t)(object_y_low(o) - centre_y + TOUCH_HALF_HEIGHT) < 2 * TOUCH_HALF_HEIGHT;
+    return (uint8_t)(object_px_y_in_screen(o) - centre_y + TOUCH_HALF_HEIGHT) < 2 * TOUCH_HALF_HEIGHT;
 }
 
 /*

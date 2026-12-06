@@ -6,6 +6,7 @@
 #include "data/maria_kind_tables.h"
 #include "player/maria_kinds.h"
 #include "player/player_internal.h"
+#include "player/player_place.h"
 
 /* Maria's object columns by the use these kinds make of them. */
 #define SPAWNED(o) (MARIA_OBJECT_OWN(o)->spawned)      /* kind 17: 0 until it has made kind 23 */
@@ -21,11 +22,11 @@ enum {
     K17_HELD_ACROSS = 7, K17_HELD_DOWN = -23,   /* at $51 and $52 */
     K23_KIND = 0x17, K23_FIRST = 6, K23_PIECES = 9,
     /* kind 23 */
-    K23_FALL_LO = 6, K23_LAST_PIECE = 8, K23_LAST_ATTRIBUTE = 0x85, K23_HELD_FRAME = 0x52,
+    K23_FALL_PULL = 6, K23_LAST_PIECE = 8, K23_LAST_ATTRIBUTE = 0x85, K23_HELD_FRAME = 0x52,
     K23_SPEED_X_THROWN = 0, K23_SPEED_Y_THROWN = 0x10, K23_THROWN_FALL = 0xFFF0,
     EDGE_LEFT = 0x10, EDGE_RIGHT = 0xF0,
     /* kind 24 */
-    K24_FIRST = 0x0B, K24_ACROSS = -4, K24_DOWN = 0x17, K24_FALL_LO = 0x22, K24_ANIMATION = 0x14
+    K24_FIRST = 0x0B, K24_ACROSS = -4, K24_DOWN = 0x17, K24_FALL_PULL = 0x22, K24_ANIMATION = 0x14
 };
 
 /*
@@ -76,8 +77,8 @@ void maria_kind17(unsigned slot)
         /* Only the kind and the low bytes of the place are written; the slots are taken to be empty. */
         for (piece = K23_FIRST; piece < K23_FIRST + K23_PIECES; piece++) {
             g.objects[piece].kind = K23_KIND;
-            object_set_y_low(&g.objects[piece], object_y_low(o));
-            object_set_x_low(&g.objects[piece], object_x_low(o));
+            player_place_y_to(&g.objects[piece], object_px_y_in_screen(o));
+            player_place_x_to(&g.objects[piece], object_px_x_in_screen(o));
         }
         SPAWNED(o)++;
     }
@@ -103,9 +104,9 @@ void maria_kind23(unsigned slot)
     if (o->state == 0) {
         maria_object_from_player(slot);
         piece = slot - K23_FIRST;
-        object_set_fall_pull(o, K23_FALL_LO);
-        o->vy = (int16_t)(maria_kind_table8(MKT_KIND23_SPEEDS_Y_HI, piece) << 8 | maria_kind_table8(MKT_KIND23_SPEEDS_Y_LO, piece));
-        o->vx = (int16_t)(maria_kind_table8(MKT_KIND23_SPEEDS_X_HI, piece) << 8 | maria_kind_table8(MKT_KIND23_SPEEDS_X_LO, piece));
+        object_set_fall_pull(o, K23_FALL_PULL);
+        o->vy = maria_kind23_speed_y(piece);
+        o->vx = maria_kind23_speed_x(piece);
         if (piece == K23_LAST_PIECE)
             o->sprite_attr = K23_LAST_ATTRIBUTE;
         maria_item6_piece_hitbox(slot);
@@ -128,7 +129,7 @@ void maria_kind23(unsigned slot)
     maria_object_animation_tick(slot);
     maria_object_move(slot);
     maria_object_fall_capped(slot);
-    if (object_px_x(o) >= 0x100 && object_x_low(o) >= EDGE_LEFT && object_x_low(o) < EDGE_RIGHT)
+    if (object_px_x(o) >= 0x100 && object_px_x_in_screen(o) >= EDGE_LEFT && object_px_x_in_screen(o) < EDGE_RIGHT)
         object_clear(slot);
 }
 
@@ -143,7 +144,6 @@ void maria_kind23(unsigned slot)
 void maria_kind24(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    unsigned at;
 
     if (o->state != 0) {
         maria_object_fall_capped(slot);
@@ -154,11 +154,10 @@ void maria_kind24(unsigned slot)
     }
     maria_object_from_player(slot);
     maria_object_at_player(slot, K24_ACROSS, K24_DOWN);
-    at = (slot - K24_FIRST) * 4;
-    o->vx = (int16_t)(maria_kind_table8(MKT_KIND24_SPEEDS, at + 1) << 8 | maria_kind_table8(MKT_KIND24_SPEEDS, at));
-    o->vy = (int16_t)(maria_kind_table8(MKT_KIND24_SPEEDS, at + 3) << 8 | maria_kind_table8(MKT_KIND24_SPEEDS, at + 2));
+    o->vx = maria_kind24_speed_x(slot - K24_FIRST);
+    o->vy = maria_kind24_speed_y(slot - K24_FIRST);
     maria_object_facing_velocity(slot);
-    object_set_fall_pull(o, K24_FALL_LO);
+    object_set_fall_pull(o, K24_FALL_PULL);
     maria_object_start_animation(slot, K24_ANIMATION);
     ANIMATION_TIMER(o) = (uint8_t)(ANIMATION_TIMER(o) + (slot - K24_FIRST));
 }

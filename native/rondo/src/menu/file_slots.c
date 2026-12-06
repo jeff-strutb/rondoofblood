@@ -10,6 +10,7 @@
 #include "data/data.h"
 #include "data/file_menu_tables.h"
 #include "menu/file_menu.h"
+#include "system/dev_state.h"
 #include "system/state.h"
 
 #define EVENT_BYTES 32
@@ -18,11 +19,12 @@
 #define PERCENT_PER_FIRST_BIT 2
 #define PERCENT_PER_PAIR_BIT 4
 #define DECIMAL_BASE 10
-#define CLEARED_SECOND_GROUP 6          /* SlotClearedFlags ORs the byte at +$01 with the one at +$06 */
 #define DISPLAYED_ITEMS 13
 
 static uint8_t events[EVENT_BYTES];     /* the event flags (the record kept them at $26D3) */
+STATE_KEEP(events);
 static uint8_t cleared[DISPLAYED_ITEMS + 1];  /* a byte for each of the 13 things the slot has, then a zero (at $3D00) */
+STATE_KEEP(cleared);
 
 /*
  * @routine 00DE:201 EventBitMask
@@ -52,9 +54,9 @@ void menu_events_clear(void)
     memset(events, 0, sizeof events);
 }
 
-uint8_t *slot_bytes(unsigned slot)
+SaveSlot *slot_data(unsigned slot)
 {
-    return g.save_file.bytes + save_slot_offset(slot % MENU_SLOTS);
+    return &g.save_file.slots[slot % MENU_SLOTS];       /* a slot lies save_slot_offset (index times $30) bytes into the disk file */
 }
 
 static unsigned set_bits(uint8_t byte)
@@ -75,11 +77,11 @@ static unsigned set_bits(uint8_t byte)
  */
 unsigned slot_completion_bcd(unsigned slot)
 {
-    const uint8_t *s = slot_bytes(slot);
-    unsigned percent = PERCENT_PER_FIRST_BIT * set_bits(s[SLOT_FIRST_BYTE]);
+    const SaveSlot *s = slot_data(slot);
+    unsigned percent = PERCENT_PER_FIRST_BIT * set_bits(s->character_bits);
 
     for (unsigned i = 0; i < PERCENT_PAIRS; i++)
-        percent += PERCENT_PER_PAIR_BIT * set_bits((uint8_t)(s[SLOT_GROUP_VISITED_A + i] | s[SLOT_GROUP_VISITED_B + i]));
+        percent += PERCENT_PER_PAIR_BIT * set_bits((uint8_t)(s->visited[i] | s->visited[SLOT_GROUP_BYTES + i]));
     return ((percent / (DECIMAL_BASE * DECIMAL_BASE)) << 8) | (((percent / DECIMAL_BASE) % DECIMAL_BASE) << 4) |
            (percent % DECIMAL_BASE);
 }
@@ -93,12 +95,12 @@ unsigned slot_completion_bcd(unsigned slot)
  */
 unsigned slot_last_cleared(void)
 {
-    const uint8_t *s = slot_bytes(g.save_slot);
+    const SaveSlot *s = slot_data(g.save_slot);
     unsigned found = 0;
 
     for (unsigned item = 0; item < DISPLAYED_ITEMS; item++) {
         unsigned at = file_menu_cleared_offset(item);
-        uint8_t has = (uint8_t)((s[SLOT_GROUP_REACHED_A + at] | s[CLEARED_SECOND_GROUP + at]) & file_menu_cleared_mask(item));
+        uint8_t has = (uint8_t)((s->reached[at] | s->reached[SLOT_GROUP_BYTES + at]) & file_menu_cleared_mask(item));
 
         cleared[item] = has != 0;
         if (has != 0)
@@ -115,15 +117,13 @@ unsigned slot_last_cleared(void)
  */
 void slot_to_work_area(void)
 {
-    const uint8_t *s = slot_bytes(g.save_slot);
+    const SaveSlot *s = slot_data(g.save_slot);
 
-    g.progress_character = s[SAVE_CHARACTER];
-    g.continues = (uint16_t)(s[SLOT_CONTINUES_BYTE] | s[SLOT_CONTINUES_BYTE + 1] << 8);
-    for (unsigned i = 0; i < SLOT_GROUP_BYTES; i++) {
-        g.stages_reached[i] = s[SLOT_GROUP_REACHED_A + i];
-        g.stages_reached[SLOT_GROUP_BYTES + i] = s[SLOT_GROUP_REACHED_B + i];
-        g.stages_visited[i] = s[SLOT_GROUP_VISITED_A + i];
-        g.stages_visited[SLOT_GROUP_BYTES + i] = s[SLOT_GROUP_VISITED_B + i];
+    g.progress_character = s->character_bits;
+    g.continues = s->continues;
+    for (unsigned i = 0; i < SAVE_STAGE_BYTES; i++) {
+        g.stages_reached[i] = s->reached[i];
+        g.stages_visited[i] = s->visited[i];
     }
 }
 
@@ -135,7 +135,7 @@ void slot_erase(unsigned slot)
 {
     g.menu_slot_progress[slot % MENU_SLOTS] = 0;
     g.menu_slot_character[slot % MENU_SLOTS] = 0;
-    memset(slot_bytes(slot), 0, SLOT_BYTES);
+    memset(slot_data(slot), 0, sizeof(SaveSlot));
 }
 
 /*
@@ -145,7 +145,7 @@ void slot_erase(unsigned slot)
  */
 void slot_copy(unsigned from, unsigned to)
 {
-    memcpy(slot_bytes(to), slot_bytes(from), SLOT_BYTES);
+    *slot_data(to) = *slot_data(from);
     g.menu_slot_progress[to % MENU_SLOTS] = g.menu_slot_progress[from % MENU_SLOTS];
     g.menu_slot_character[to % MENU_SLOTS] = g.menu_slot_character[from % MENU_SLOTS];
     g.menu_slot_music[to % MENU_SLOTS] = g.menu_slot_music[from % MENU_SLOTS];

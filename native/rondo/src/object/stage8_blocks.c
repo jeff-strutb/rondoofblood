@@ -70,7 +70,7 @@ void stage8_kind_2d(unsigned slot)
 
     if (o->state == 0)
         (void)object_load_record(slot);
-    (void)object_step_frames(slot, stage8_grower_list());
+    (void)object_play_list(slot, stage8_grower_list());
     o->hitbox_half_h = stage8_grower_half_height(o->frame);
 }
 
@@ -113,7 +113,7 @@ void stage8_kind_2e(unsigned slot)
         face_as_moving(o, RIDER_FIRST_OWNER);
         return;
     }
-    (void)object_step_frames(slot, stage8_rider_list());
+    (void)object_play_list(slot, stage8_rider_list());
     owner = OBJECT_OWN(Stage8Rider, o)->owner % OBJECT_SLOTS;
     w = &g.objects[owner];
     if (w->kind == KIND_CART) {
@@ -195,6 +195,7 @@ static bool sink_block(unsigned slot)
  * @routine 0D5D:208 StartFrameC0D5D
  * @routine 0D5D:1DB StepWhenStoodOn0D5D
  * @routine 0D5D:213 SinkWhenStoodOn0D5D
+ * @routine 0D5D:216 SinkWhenStoodOn0D5D
  * WHAT IT DOES: Kind $2F. In state 0 keeps its Y plus 8 and loads its record with sprite set 6 and frame $0C. In state 1, once the
  * player stands on it alone, it sinks a pixel a frame to that Y, with a sound; then one with start argument 0 records its event
  * and goes, and another is down (state 2) until another of the three is down too, when it rises a pixel a frame back and waits
@@ -301,7 +302,7 @@ void stage8_kind_30(unsigned slot)
 /* ---- the block that moves on an event, kind $31 ---- */
 
 #define MOVER_HITBOX_DX 0x14
-#define MOVER_SPEED_HIGH 0x02
+#define MOVER_SPEED 0x0200
 #define MOVER_FRAMES_FIRST 0x28
 #define MOVER_WIDTH 0x18
 #define MOVER_HEIGHT 0x26
@@ -334,7 +335,7 @@ void stage8_kind_31(unsigned slot)
     case 0:
         (void)object_load_record(slot);
         o->hitbox_dx = MOVER_HITBOX_DX;
-        object_set_vx_high(o, MOVER_SPEED_HIGH);
+        o->vx = MOVER_SPEED;            /* the slot started empty: vx 0 before this */
         moving(o)->frames = MOVER_FRAMES_FIRST;
         return;
     case 1:
@@ -359,14 +360,14 @@ void stage8_kind_31(unsigned slot)
 /* ---- the sliding block, kind $32 ---- */
 
 #define SLIDER_HITBOX_DX 0xF8
-#define SLIDER_SPEED_HIGH 0xFC
+#define SLIDER_SPEED ((int16_t)0xFC00)
 #define SLIDER_FRAMES_FIRST 0x35
 #define SLIDER_WAKES_AT 0x25            /* the frames left when it wakes the object its start argument names */
 #define SLIDER_STAYS 0x80u              /* a start argument with this bit does not fall at the end of its slide */
 #define SLIDER_HITS_TO_FALL 3
 #define SLIDER_RIDE_FRAMES 0x10
 #define SLIDER_FALL_VX 0x0080
-#define SLIDER_FALL_VY_HIGH 0xFE
+#define SLIDER_FALL_VY ((int16_t)0xFE00)
 #define SLIDER_FALL_PULL 0x20
 #define SOUND_SLIDE 0x06
 
@@ -389,7 +390,7 @@ static void slide_fall(Object *o)
 {
     wake_named(o);
     o->vx = SLIDER_FALL_VX;
-    object_set_vy_high(o, SLIDER_FALL_VY_HIGH);
+    o->vy = SLIDER_FALL_VY;             /* nothing writes its vy before its fall: 0 */
     o->state++;
 }
 
@@ -411,7 +412,7 @@ void stage8_kind_32(unsigned slot)
     case SLIDER_START:
         (void)object_load_record(slot);
         o->hitbox_dx = SLIDER_HITBOX_DX;
-        object_set_vx_high(o, SLIDER_SPEED_HIGH);
+        o->vx = SLIDER_SPEED;           /* the slot started empty: vx 0 before this */
         moving(o)->frames = SLIDER_FRAMES_FIRST;
         break;
     case SLIDER_ASLEEP:

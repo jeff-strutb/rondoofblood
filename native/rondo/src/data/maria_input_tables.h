@@ -1,8 +1,8 @@
 /*
  * maria_input_tables.h: the tables of Maria's overlay that her pad, item, animation and turn routines read, as typed readers.
  *
- * Maria's player overlay is 16 KB run at $A000 (the same shape as Richter's). Where each table lies is written once, in
- * maria_input_tables.c. The overlay itself comes from maria_overlay_image (wanted from the foundation, data/maria_tables.c).
+ * Maria's overlay tables are written at build time as typed arrays (data/maria_input_data.h, from
+ * tools/tablegen/gen_maria_input.c) and read by maria_input_tables.c; an index past a table's domain ends the run with a message.
  */
 #ifndef RONDO_MARIA_INPUT_TABLES_H
 #define RONDO_MARIA_INPUT_TABLES_H
@@ -17,7 +17,7 @@ typedef enum MariaInputTable {
     MIT_TURN_STATES,                    /* RichterTurnStates at her address: whether a state lets her turn at the screen's middle */
     MIT_INVINCIBLE_SCRIPTS,             /* the potion's flashing scripts (6) */
     MIT_INVINCIBLE_MARKS,               /* the timer values the scripts start at (6) */
-    MIT_ITEM_COSTS,                     /* hearts (BCD) an item costs: for the crash and for the hearts check (9) */
+    MIT_ITEM_COSTS,                     /* hearts (a number) an item costs: for the crash and for the hearts check (9) */
     MIT_ITEM_CRASH_LISTS,               /* the sound list an item's crash starts (9) */
     MIT_ITEM_CRASH_SCRIPTS,             /* the script an item's crash starts (9) */
     MIT_ITEM_USE_SECOND_COSTS,          /* the hearts a second item in flight needs (9) */

@@ -91,9 +91,9 @@ static void toss_object_by_count(unsigned slot)
     piece->facing_left = o->facing_left;
     PARENT_SLOT(piece) = (uint8_t)slot;
     if (GROUP_SIDE(o) == 0) {
-        object_set_vx_high(piece, 0xF8);      /* the fraction stays as the slot had it */
+        piece->vx = (int16_t)0xF800;          /* find_free emptied the slot: the fraction is 0 */
     } else {
-        object_set_vx_high(piece, 0xEE);
+        piece->vx = (int16_t)0xEE00;
         piece->facing_left ^= 0x01u;
     }
     o->substate++;
@@ -118,6 +118,7 @@ static void by_substate_state_3(unsigned slot)
 
 /*
  * @routine 093C:02F ItemMarkThenByState093C
+ * @routine 093C:05D ContactWithPlayerBox14By20
  * WHAT IT DOES: Tests contact with the player (a box $14 by $20), lets a hit enter state 4 and asks the mark: touched by it the
  * object ends here; else probes from below, sets the hit box's X offset from the frame and goes to the state's handler (the table
  * at $B853): 0 starts a group and throws, 1 counts both pairs, 2 animates to state 1, 3 goes by its substates, 4 animates, numbers
@@ -148,6 +149,7 @@ void stage5_kind_26(unsigned slot)
 
 /*
  * @routine 093C:4DF TableThenFollow093C
+ * @routine 093C:4E5 JumpByStateTable093C4E5
  * WHAT IT DOES: Goes to the state's handler (the table at $BCF7): 0 starts sideways and spawns, 1 counts down with a sound to the
  * next state, 2 animates the hit box and expires; then follows the parent's Y and leaves.
  * WAITS: no.
@@ -185,8 +187,8 @@ static void scatter_six(unsigned slot)
         object_start_at_place(PIECE_KIND, slot, (unsigned)found);
         ORBIT_WAIT(to) = stage5_scatter_byte(piece, 0);
         ORBIT_COUNT(to) = stage5_scatter_byte(piece, 1);
-        object_set_vx_high(to, stage5_scatter_byte(piece, 2));       /* the fractions stay as the slot had them */
-        object_set_vy_high(to, stage5_scatter_byte(piece, 3));
+        to->vx = stage5_scatter_vx(piece);       /* find_free emptied the slot: the fractions are 0 */
+        to->vy = stage5_scatter_vy(piece);
     }
 }
 

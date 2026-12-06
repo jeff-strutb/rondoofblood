@@ -29,13 +29,13 @@
 /* The object's Y on the level: its Y plus the scroll's. */
 static uint16_t level_y(const Object *o)
 {
-    return (uint16_t)(object_px_y(o) + (uint16_t)(g.y_hi_screen[0] << 8 | scroll_low(g.scroll_y[0])));
+    return (uint16_t)(object_px_y(o) + scroll_level_y(0));
 }
 
 /* A Y on the level as the object's Y on the screen. */
 static void set_level_y(Object *o, uint16_t level)
 {
-    object_set_px_y(o, (uint16_t)(level - (uint16_t)(g.y_hi_screen[0] << 8 | scroll_low(g.scroll_y[0]))));
+    object_set_px_y(o, (uint16_t)(level - scroll_level_y(0)));
 }
 
 /*
@@ -122,8 +122,8 @@ typedef OBJECT_OWN_VIEW {
 } Stage8Carrier;
 OBJECT_OWN_FITS(Stage8Carrier);
 
-#define CARRIER_SPEED 0x08
-#define CARRIER_BACK 0xF8
+#define CARRIER_SPEED 0x0800            /* nothing else writes its vx: the fraction is 0 */
+#define CARRIER_BACK ((int16_t)0xF800)
 #define CART_PLACE_X 0xAC               /* where it takes a cart: X, and above this line on the level's first screen */
 #define CART_PLACE_ABOVE 0x62
 #define TAKE_FRAME 0x50
@@ -135,7 +135,7 @@ OBJECT_OWN_FITS(Stage8Carrier);
  */
 static FrameStep carrier_frames(unsigned slot, Object *o, unsigned list)
 {
-    FrameStep step = object_step_frames(slot, stage8_carrier_list(list));
+    FrameStep step = object_play_list(slot, stage8_carrier_list(list));
     Stage8CarrierBox box = stage8_carrier_box(o->frame);
 
     o->hitbox_dx = box.dx;
@@ -185,7 +185,7 @@ void stage8_kind_3f(unsigned slot)
     switch (o->state) {
     case 0:
         load_own_record(o);
-        object_set_vx_high(o, CARRIER_SPEED);
+        o->vx = CARRIER_SPEED;
         break;
     case 1:
         carrier_walk(slot, o, 0);
@@ -198,7 +198,7 @@ void stage8_kind_3f(unsigned slot)
             if (p->kind != KIND_CART || p->state != CART_RIDING)
                 continue;
             y = level_y(p);
-            if ((y >> 8) == 0 && object_x_low(p) == CART_PLACE_X && (uint8_t)y < CART_PLACE_ABOVE) {
+            if ((y >> 8) == 0 && object_px_x_in_screen(p) == CART_PLACE_X && (uint8_t)y < CART_PLACE_ABOVE) {
                 c->cart = (uint8_t)other;
                 o->state++;
                 return;
@@ -208,7 +208,7 @@ void stage8_kind_3f(unsigned slot)
     case 3:
         step = carrier_frames(slot, o, 1);
         if (step == FRAME_LIST_ENDED) {
-            object_set_vx_high(o, CARRIER_BACK);
+            o->vx = CARRIER_BACK;
             o->state++;
             break;
         }
@@ -235,7 +235,7 @@ void stage8_kind_3f(unsigned slot)
         step = carrier_frames(slot, o, 3);
         if (step == FRAME_LIST_ENDED) {
             o->state = 1;
-            object_set_vx_high(o, CARRIER_SPEED);
+            o->vx = CARRIER_SPEED;
             break;
         }
         if (step != FRAME_CHANGED || o->frame != SET_DOWN_FRAME)
@@ -274,13 +274,14 @@ OBJECT_OWN_FITS(Stage8Lift);
 #define LIFT_WIDTH 0x18
 #define LIFT_HEIGHT 0x08
 
-/* @routine 0D53:0AA PlatformSpeedByState0D53: its speeds for its state (the X speed's whole pixels stay). */
+/* @routine 0D53:0AA PlatformSpeedByState0D53: its speeds for its state. The X speed's whole pixels are 0 whenever this runs (nothing
+   else writes vx), so the whole speed is the table's. */
 static void lift_speeds(Object *o)
 {
     Stage8LiftSpeed s = stage8_lift_speed(o->state);
 
-    object_set_vx_low(o, s.vx_low);
-    o->vy = (int16_t)(uint16_t)(s.vy_high << 8 | s.vy_low);
+    o->vx = s.vx;
+    o->vy = s.vy;
 }
 
 /* @routine 0D53:1C5 PlatformCarryPlayer0D53: a player standing on it ($18 by 8) is pushed by its speeds. */
@@ -339,7 +340,7 @@ void stage8_kind_47(unsigned slot)
         for (unsigned other = 0x10; other < 0x58; other++) {
             Object *p = &g.objects[other];
 
-            if (p->kind == KIND_CART && p->state != CART_RIDING && object_x_screen(p) == 0 && object_x_low(p) >= CART_WAITING_FROM_X) {
+            if (p->kind == KIND_CART && p->state != CART_RIDING && object_x_screen(p) == 0 && object_px_x_in_screen(p) >= CART_WAITING_FROM_X) {
                 OBJECT_OWN(Stage8Cart, p)->owner = (uint8_t)slot;
                 p->state = CART_RIDING;
                 break;
@@ -351,7 +352,7 @@ void stage8_kind_47(unsigned slot)
         o->vy = (int16_t)(uint16_t)(scale_by_sine(l->angle, LIFT_SWING_SPEED) >> 8);
         object_apply_velocity(slot);
         lift_carry_player(slot, o);
-        if (object_x_low(o) != LIFT_SWING_END_X)
+        if (object_px_x_in_screen(o) != LIFT_SWING_END_X)
             break;
         o->y &= ~0xFFu;
         o->state++;
@@ -361,7 +362,7 @@ void stage8_kind_47(unsigned slot)
     case 3:
         object_apply_velocity(slot);
         lift_carry_player(slot, o);
-        if (l->playing != 0 && object_step_frames(slot, stage8_lift_list()) == FRAME_LIST_ENDED)
+        if (l->playing != 0 && object_play_list(slot, stage8_lift_list()) == FRAME_LIST_ENDED)
             l->playing = 0;
         if ((o->y & 0xFFu) != 0)
             break;
@@ -369,7 +370,7 @@ void stage8_kind_47(unsigned slot)
         if ((y >> 8) == LIFT_BOTTOM_SCREEN) {
             if ((uint8_t)y != LIFT_BOTTOM_LINE)
                 break;
-            object_set_x_low(o, LIFT_START_X);
+            object_set_px_x_in_screen(o, LIFT_START_X);
             o->state = 1;
             l->playing = 0;
             l->sent = 0;
@@ -414,20 +415,20 @@ void stage8_kind_49(unsigned slot)
 
         object_clear(lift);
         p->kind = KIND_LIFT;
-        object_set_x_low(p, piece.x_low);
+        object_set_px_x(p, piece.x_in_screen);    /* object_clear emptied the slot: screen 0 */
         set_level_y(p, piece.level_y);
         p->start_arg = piece.arg;
     }
     object_clear(CARRIER_SLOT);
     carrier->kind = KIND_CARRIER;
-    object_set_x_low(carrier, CARRIER_X);
+    object_set_px_x(carrier, CARRIER_X);   /* object_clear emptied the slot: screen 0 */
     set_level_y(carrier, CARRIER_LEVEL_Y);
     for (unsigned i = 0; i < ROOM_CARTS; i++)
         start_low_cart(CARRIER_SLOT);
     OBJECT_OWN(Stage8Cart, &g.objects[0x30])->owner = 0x11;
     OBJECT_OWN(Stage8Cart, &g.objects[0x32])->owner = 0x13;
     OBJECT_OWN(Stage8Cart, &g.objects[0x34])->owner = 0x15;
-    object_set_x_low(&g.objects[0x36], 0x76);
+    object_set_px_x(&g.objects[0x36], 0x76);   /* the cart there was set to X 0 above (screen 0) */
 }
 
 /* ---- kind $5D, the falling block ---- */
@@ -443,7 +444,7 @@ OBJECT_OWN_FITS(Stage8Block);
 #define PLAYER_HELD_FRAMES 0xA0         /* when the block starts, the player's pad is forced to $10 for $A0 frames */
 #define PLAYER_HELD_PAD 0x10
 #define THUD 0x4A
-#define BLOCK_STEP_BACK 0xF8
+#define BLOCK_STEP_BACK ((int16_t)0xF800)   /* nothing else writes the block's vx: the fraction is 0 */
 #define BLOCK_TOP 0xFFF0                /* it rises above the screen for the next fall */
 #define BLOCK_TILE_A 0x01CF             /* the two map words it draws where it lands */
 #define BLOCK_TILE_B 0x017E
@@ -497,10 +498,9 @@ void stage8_kind_5d(unsigned slot)
         object_apply_velocity_y(slot);
         object_apply_gravity(slot);
         number = o->start_arg;
-        if (object_y_screen(o) != 0 || object_y_low(o) < stage8_block_line(number))
+        if (object_y_screen(o) != 0 || object_px_y_in_screen(o) < stage8_block_line(number))
             break;
-        object_set_y_low(o, stage8_block_line(number));
-        o->y &= ~0xFFu;
+        o->y = (uint32_t)stage8_block_line(number) << 8;   /* its Y screen is 0 here (tested above); the fraction is cleared */
         sound_play(THUD);
         draw_block_tiles(number);
         if (--o->start_arg & 0x80u) {
@@ -510,7 +510,7 @@ void stage8_kind_5d(unsigned slot)
             break;
         }
         b->wait = stage8_block_wait(o->start_arg);
-        object_set_vx_high(o, BLOCK_STEP_BACK);
+        o->vx = BLOCK_STEP_BACK;
         object_apply_velocity_x(slot);
         object_set_px_y(o, BLOCK_TOP);
         break;

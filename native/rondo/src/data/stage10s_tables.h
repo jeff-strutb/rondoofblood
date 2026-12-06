@@ -1,12 +1,13 @@
 /*
- * stage10s_tables.h: the tables of stage 10's secret route's objects' overlay (sector 10C9) its own kinds read, at the addresses the
- * original's code read them at. A frame list is a pointer for object_step_frames; a reader says which routine reads it.
+ * stage10s_tables.h: the tables of stage 10's secret route's objects' overlay (sector 10C9) its own kinds read, held in
+ * data/stage10s_data.h. A frame list is a FrameList for object_play_list; a reader says which routine reads it.
  */
 #ifndef RONDO_STAGE10S_TABLES_H
 #define RONDO_STAGE10S_TABLES_H
 
 #include <stdint.h>
 
+#include "data/frame_list.h"
 #include "data/video_tables.h"
 
 typedef enum Stage10sList {
@@ -19,7 +20,7 @@ typedef enum Stage10sList {
     S10_LIST_SEEKER,                    /* $C314 @routine 10CD:23E */
     S10_LISTS
 } Stage10sList;
-const uint8_t *stage10s_list(Stage10sList list);
+FrameList stage10s_list(Stage10sList list);
 
 typedef struct Stage10sBox {
     uint8_t dx, dy, half_w, half_h;
@@ -30,7 +31,7 @@ int16_t stage10s_hopper_vx(unsigned facing_left);
 /* @routine 10CC:6AD ArmOfSlot10_10CC: the arm's hitbox by slot $10's frame less $A6 (0 to 7). */
 Stage10sBox stage10s_arm_box(unsigned frame_less_a6);
 /* @routine 10CC:7A4 LaunchByArg10CC: the first step's X speed's high byte by its facing; the angle's base by its direction. */
-uint8_t stage10s_chip_step_x(unsigned facing_left);
+int16_t stage10s_chip_step_x(unsigned facing_left);        /* a whole speed: the original byte is its high byte */
 uint8_t stage10s_chip_angle_base(unsigned direction);
 /* @routine 10CD:019 JumpByStateTable10CD019: the angle's base by the player's side, the flight's length (arg 0, arg not 0) by a
    random pick, and its speeds by a random pick. */
@@ -41,14 +42,14 @@ uint16_t stage10s_bat_speed(unsigned pick);
 /* @routine 10CD:1A1 LoadAimScattered10CD: its speed by a random pick. */
 uint16_t stage10s_spore_speed(unsigned pick);
 /* @routine 10CD:23E LoadArcBySlot10CD: by its slot less $13 (0 to 5) its first step's X and Y speeds' high bytes and its angle. */
-uint8_t stage10s_seeker_step_x(unsigned n);
-uint8_t stage10s_seeker_step_y(unsigned n);
+int16_t stage10s_seeker_step_x(unsigned n);       /* whole speeds: the original bytes are their high bytes */
+int16_t stage10s_seeker_step_y(unsigned n);
 uint8_t stage10s_seeker_angle(unsigned n);
 /* @routine 10CD:3F5 LoadAboveByWork10CD: by its pick (0 to 7) its list's number, its X offset from the player and its sway's turn. */
 uint8_t stage10s_riser_list_number(unsigned pick);
 int16_t stage10s_riser_dx(unsigned pick);
 uint16_t stage10s_riser_turn(unsigned pick);
-const uint8_t *stage10s_riser_list(unsigned number);
+FrameList stage10s_riser_list(unsigned number);
 
 /* @routine 10CB:17B PieceChannelByFrame10CB, the boss (kind $25): */
 typedef enum Stage10sBossList {
@@ -71,7 +72,7 @@ typedef enum Stage10sBossList {
     S10B_LIST_FALL,                     /* $BD97 */
     S10B_LISTS
 } Stage10sBossList;
-const uint8_t *stage10s_boss_list(Stage10sBossList list);
+FrameList stage10s_boss_list(Stage10sBossList list);
 /* the list number its frame cues on channel 5 (0 none), by its frame less 1 */
 uint8_t stage10s_boss_cue(uint8_t frame_less_one);
 /* the counts its rise and its roar cue scripts at (0 to $15, 0 to 7) */

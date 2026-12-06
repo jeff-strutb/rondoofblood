@@ -28,7 +28,7 @@ enum {
 static uint8_t probe(unsigned slot, uint16_t across, uint16_t down, uint8_t *depth)
 {
     Object *o = &g.objects[slot];
-    unsigned low = (unsigned)object_y_low(o) + (down & 0xFF);
+    unsigned low = (unsigned)object_px_y_in_screen(o) + (down & 0xFF);
     uint16_t x = (uint16_t)(object_px_x(o) + across);
     TerrainPoint point;
 
@@ -36,7 +36,9 @@ static uint8_t probe(unsigned slot, uint16_t across, uint16_t down, uint8_t *dep
         *depth = (uint8_t)low;
     if (low > 0xFF)
         return 0;
-    point = stage_tile_read(x, (uint16_t)((uint8_t)(object_y_screen(o) + (down >> 8)) << 8 | low));
+    /* no carry out of the low byte (checked above), so the pixel's Y plus `down` as one 16-bit add is the original's low-byte add and
+       the screen's add without that carry */
+    point = stage_tile_read(x, (uint16_t)(object_px_y(o) + down));
     if (depth != NULL)
         *depth = point.down;
     return point.answer;

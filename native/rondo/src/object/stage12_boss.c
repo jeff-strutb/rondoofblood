@@ -134,7 +134,7 @@ static void boss_flicker(unsigned slot, Object *o)
 {
     Stage12Boss *b = OBJECT_OWN(Stage12Boss, o);
 
-    (void)object_step_frames(slot, stage12_boss_flash_list());
+    (void)object_play_list(slot, stage12_boss_flash_list());
     if (o->frame != 0)
         b->shown = o->frame;
     o->frame = 0;
@@ -160,14 +160,14 @@ static void boss_orbit(unsigned slot, Object *o)
     uint8_t toward;
     uint8_t rate;
 
-    (void)object_step_frames(slot, stage12_boss_flash_list());
+    (void)object_play_list(slot, stage12_boss_flash_list());
     if ((b->frames & ORBIT_SOUND_MASK) == 0)
         sound_play(ORBIT_SOUND);
     object_set_velocity_from_angle(o, b->angle, ORBIT_SPEED);
     object_apply_velocity(slot);
-    point = next_random(g.random) & (ORBIT_POINTS - 1u);
+    point = next_random(&g.random) & (ORBIT_POINTS - 1u);
     toward = angle_between(object_px_x(o), object_px_y(o), stage12_boss_point_x(point), stage12_boss_point_y(point));
-    rate = stage12_boss_rate(next_random(g.random) & (ORBIT_RATES - 1u));
+    rate = stage12_boss_rate(next_random(&g.random) & (ORBIT_RATES - 1u));
     b->angle = turn_angle_toward(b->angle, toward, rate);
     if (--b->orbit != 0)
         return;
@@ -213,7 +213,7 @@ static void moves_spawn(unsigned slot, Object *o)
 {
     int to;
 
-    (void)object_step_frames(slot, stage12_boss_spawn_list());
+    (void)object_play_list(slot, stage12_boss_spawn_list());
     if (--OBJECT_OWN(Stage12Boss, o)->timer != 0)
         return;
     sound_play(SPAWN_SOUND);
@@ -243,7 +243,7 @@ static void moves_restart(Object *o)
  */
 static void moves_widen(unsigned slot, Object *o)
 {
-    if (object_step_frames(slot, stage12_boss_box_list()) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage12_boss_box_list()) != FRAME_LIST_ENDED)
         return;
     o->hitbox_half_w = WIDE_HALF_W;
     o->hitbox_half_h = WIDE_HALF_H;
@@ -261,10 +261,10 @@ static void moves_rise(unsigned slot, Object *o)
 {
     const Object *player = &g.objects[PLAYER_SLOT];
 
-    (void)object_step_frames(slot, stage12_boss_move_list());
+    (void)object_play_list(slot, stage12_boss_move_list());
     object_apply_velocity(slot);
     o->vy = (int16_t)(o->vy - RISE_PULL);
-    if (object_y_screen(o) == 0 && object_y_low(o) >= RISE_TOP_Y)
+    if (object_y_screen(o) == 0 && object_px_y_in_screen(o) >= RISE_TOP_Y)
         return;
     object_set_velocity_from_angle(o, angle_between(object_px_x(o), object_px_y(o), object_px_x(player), AIM_RISE_Y), AIM_RISE_SPEED);
     o->substate++;
@@ -277,7 +277,7 @@ static void moves_rise(unsigned slot, Object *o)
  */
 static void raster_when_low(const Object *o)
 {
-    if (object_y_screen(o) == 0 && object_y_low(o) >= RASTER_FROM_Y) {
+    if (object_y_screen(o) == 0 && object_px_y_in_screen(o) >= RASTER_FROM_Y) {
         g.raster_effect = RASTER_EFFECT;
         g.raster_arg = RASTER_LINE;
         return;
@@ -297,7 +297,7 @@ static void drip_when_low(unsigned slot, Object *o)
     const Stage12Boss *b = OBJECT_OWN(Stage12Boss, o);
     int to;
 
-    if (object_y_screen(o) != 0 || object_y_low(o) < DRIP_FROM_Y)
+    if (object_y_screen(o) != 0 || object_px_y_in_screen(o) < DRIP_FROM_Y)
         return;
     if ((b->frames & DRIP_COUNT_MASK) != 0)
         return;
@@ -306,8 +306,8 @@ static void drip_when_low(unsigned slot, Object *o)
         return;
     sound_play(DRIP_SOUND);
     object_start_at_place(KIND_PIECE, slot, (unsigned)to);
-    object_set_y_low(&g.objects[to], DRIP_PIECE_Y);
-    OBJECT_OWN(Stage12DripPiece, &g.objects[to])->number = (uint8_t)(next_random(g.random) & DRIP_NUMBER_MASK);
+    object_set_px_y(&g.objects[to], DRIP_PIECE_Y);      /* the boss's Y screen is 0 (drip_when_low's test), which the piece took */
+    OBJECT_OWN(Stage12DripPiece, &g.objects[to])->number = (uint8_t)(next_random(&g.random) & DRIP_NUMBER_MASK);
 }
 
 /*
@@ -318,14 +318,14 @@ static void drip_when_low(unsigned slot, Object *o)
  */
 static void moves_sink(unsigned slot, Object *o)
 {
-    (void)object_step_frames(slot, stage12_boss_move_list());
+    (void)object_play_list(slot, stage12_boss_move_list());
     object_apply_velocity(slot);
     raster_when_low(o);
     drip_when_low(slot, o);
     o->vy = (int16_t)(o->vy + RISE_PULL);
-    if (object_y_screen(o) != 0 || object_y_low(o) < SINK_FLOOR_Y)
+    if (object_y_screen(o) != 0 || object_px_y_in_screen(o) < SINK_FLOOR_Y)
         return;
-    object_set_y_low(o, SINK_FLOOR_Y);
+    object_set_px_y(o, SINK_FLOOR_Y);                   /* the Y screen is 0 (tested above) */
     OBJECT_OWN(Stage12Boss, o)->timer = SINK_WAIT;
     o->substate++;
 }
@@ -338,7 +338,7 @@ static void moves_sink(unsigned slot, Object *o)
  */
 static void moves_drip(unsigned slot, Object *o)
 {
-    (void)object_step_frames(slot, stage12_boss_move_list());
+    (void)object_play_list(slot, stage12_boss_move_list());
     raster_when_low(o);
     drip_when_low(slot, o);
     if (--OBJECT_OWN(Stage12Boss, o)->timer != 0)
@@ -355,14 +355,14 @@ static void moves_drip(unsigned slot, Object *o)
  */
 static void moves_top(unsigned slot, Object *o)
 {
-    (void)object_step_frames(slot, stage12_boss_move_list());
+    (void)object_play_list(slot, stage12_boss_move_list());
     object_apply_velocity(slot);
     raster_when_low(o);
     drip_when_low(slot, o);
     o->vy = (int16_t)(o->vy - RISE_PULL);
-    if (object_y_low(o) >= TOP_Y)
+    if (object_px_y_in_screen(o) >= TOP_Y)
         return;
-    object_set_y_low(o, TOP_Y);
+    object_set_px_y_in_screen(o, TOP_Y);
     restart_animation(o);
     o->substate++;
 }
@@ -374,7 +374,7 @@ static void moves_top(unsigned slot, Object *o)
  */
 static void moves_end(unsigned slot, Object *o)
 {
-    if (object_step_frames(slot, stage12_boss_end_list()) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage12_boss_end_list()) != FRAME_LIST_ENDED)
         return;
     o->hitbox_half_w = LOW_BOX_HALF_W;
     o->hitbox_half_h = LOW_BOX_HALF_H;
@@ -425,8 +425,9 @@ static void death_throw(unsigned slot, Object *o)
     if (to < 0)
         return;
     object_start_at_place(KIND_THROWN, slot, (unsigned)to);
-    object_set_vx_high(&g.objects[to], stage12_boss_throw_vx(entry));
-    object_set_vy_high(&g.objects[to], stage12_boss_throw_vy(entry));
+    /* The thrown object's slot was emptied by object_find_free: its speeds' low bytes are 0, so each speed is the table's whole speed. */
+    g.objects[to].vx = stage12_boss_throw_vx(entry);
+    g.objects[to].vy = stage12_boss_throw_vy(entry);
     object_apply_velocity((unsigned)to);
 }
 
@@ -479,7 +480,7 @@ static void death_fall(unsigned slot, Object *o)
     }
     if ((b->frames & FALL_FRAME_MASK) != 0)
         return;
-    (void)object_step_frames(slot, stage12_boss_flash_list());
+    (void)object_play_list(slot, stage12_boss_flash_list());
     object_apply_velocity(slot);
     o->vy = (int16_t)(o->vy + RISE_PULL);
 }
@@ -542,8 +543,9 @@ static void debris_load(unsigned slot, Object *o)
 
     (void)object_load_record(slot);
     OBJECT_OWN(Stage12Debris, o)->wait = stage12_debris_wait(number);
-    object_set_vx_high(o, stage12_debris_step_x(number));
-    object_set_vy_high(o, stage12_debris_step_y(number));
+    /* Each piece's slot was emptied by death_spread (object_clear) before it started: its speeds' low bytes are 0. */
+    o->vx = stage12_debris_step_x(number);
+    o->vy = stage12_debris_step_y(number);
     object_apply_velocity(slot);
     o->vx = 0;
     o->vy = stage12_debris_vy(number);
@@ -564,9 +566,9 @@ static void debris_fall(unsigned slot, Object *o)
     uint8_t screen;
     int to;
 
-    (void)object_step_frames(slot, stage12_debris_list());
+    (void)object_play_list(slot, stage12_debris_list());
     screen = object_y_screen(o);
-    if (--d->wait != 0 && (screen & 0x80u) == 0 && (screen != 0 || object_y_low(o) >= DEBRIS_TOP_Y)) {
+    if (--d->wait != 0 && (screen & 0x80u) == 0 && (screen != 0 || object_px_y_in_screen(o) >= DEBRIS_TOP_Y)) {
         if ((d->age & 0x01u) != 0)
             return;
         object_apply_velocity(slot);
@@ -579,7 +581,7 @@ static void debris_fall(unsigned slot, Object *o)
     to = object_find_free(FREE_FIRST, FREE_END);
     if (to < 0)
         return;
-    if (object_y_screen(o) != 0 || object_y_low(o) < DEBRIS_TOP_Y)
+    if (object_y_screen(o) != 0 || object_px_y_in_screen(o) < DEBRIS_TOP_Y)
         object_set_px_y(o, DEBRIS_TOP_Y);
     object_start_at_place(KIND_FLASH, slot, (unsigned)to);
 }

@@ -111,9 +111,8 @@ void stage6_kind_2a(unsigned slot)
             object_clear(slot);
         return;
     }
-    object_set_x_screen(o, 0);
     place = stage6_ring_place(object_player_distance_sum(slot, false) & 0x07u);
-    object_set_x_low(o, place.x_low);
+    o->x = (o->x & 0xFFu) | (uint32_t)place.x << 8;      /* screen 0, the place's pixel; its fraction stays (live: the stream's place) */
     object_set_px_y(o, place.y);
     stage6_drift_with_scroll_speed(slot);
     for (number = 0; number < RING_PARTS; number++) {
@@ -196,8 +195,8 @@ void stage6_turn_and_drop_at_player(unsigned slot)
 
     o->frame = FRAME_DROP;
     o->facing_left = object_side_of_player(slot) & 0x01u;
-    object_set_vx_high(o, stage6_drop_speed(o->facing_left));
-    object_set_vy_high(o, DROP_SPEED_Y);
+    o->vx = stage6_drop_speed(o->facing_left);      /* object_clear emptied the part's slot and only these writes touch its speeds: the fractions are 0 */
+    o->vy = (int16_t)(DROP_SPEED_Y << 8);
     object_apply_velocity(slot);
 }
 
@@ -275,7 +274,7 @@ void stage6_record_then_speed_by_arg(unsigned slot)
     if (g.objects[KIND_BONE_SLOT].kind == KIND_BONE_PIECE)
         return;
     (void)record_object_event(slot);
-    object_set_vx_high(o, stage6_start_speed(o->start_arg));
+    o->vx = stage6_start_speed(o->start_arg);       /* the stream emptied the slot and state 2 (gravity on Y) never writes X: the fraction is 0 */
     o->state++;
 }
 
@@ -322,7 +321,7 @@ void stage6_play_list_by_pushed_side(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (object_step_frames(slot, stage6_side_list(PUSHED_SIDE(o))) == FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage6_side_list(PUSHED_SIDE(o))) == FRAME_LIST_ENDED)
         o->state = 1;
 }
 
@@ -391,7 +390,7 @@ void stage6_rise_then_become_kind(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    object_add_y_low(o, -1);
+    object_set_px_y(o, (uint16_t)((object_px_y(o) & 0xFF00u) | (uint8_t)(object_px_y_in_screen(o) - 1)));      /* the low byte alone: no borrow into its screen (live) */
     if (--LIGHT_RISE(o) != 0)
         return;
     (void)record_object_event(slot);
@@ -436,7 +435,7 @@ void stage6_kind_48(unsigned slot)
  */
 void stage6_play_fixed_list(unsigned slot)
 {
-    (void)object_step_frames(slot, stage6_a_list(STAGE6_A_LIST_FIXED));
+    (void)object_play_list(slot, stage6_a_list(STAGE6_A_LIST_FIXED));
 }
 
 /*

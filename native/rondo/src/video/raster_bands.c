@@ -6,24 +6,25 @@
 #include "system/state.h"
 #include "video/video.h"
 
-/* The rows copied, from the entry's row down (the record's BAND_COPY_ROWS): each is one byte of the game's scroll for
-   one of the bands'. */
-typedef enum Part { X_LOW, X_HIGH, Y_LOW, Y_HIGH, WATER_LINE } Part;
+/* The rows copied, from the entry's row down (the record's BAND_COPY_ROWS): each is the whole pixel of one axis of the game's scroll for
+   one of the bands' (the original copied its low byte and its high byte in two rows, always together: every effect enters the list at
+   a pixel's low byte, never between the pair). The one row alone is the first, band 7's X low byte, which only effect $0D enters. */
+typedef enum Part { X_LOW, X_PIXEL, Y_PIXEL, WATER_LINE } Part;
 
 typedef struct Copy {
-    Part part;                          /* the byte of the pixel copied (the fraction is never copied), or the water line */
+    Part part;                          /* the pixel copied (the fraction is never copied), or the water line */
     uint8_t band;                       /* the entry copied and the band it goes to */
 } Copy;
 
 static const Copy copies[] = {
     { X_LOW, 7 },
-    { X_LOW, 6 }, { X_HIGH, 6 }, { Y_LOW, 6 }, { Y_HIGH, 6 },
-    { X_LOW, 5 }, { X_HIGH, 5 }, { Y_LOW, 5 }, { Y_HIGH, 5 },
-    { X_LOW, 4 }, { X_HIGH, 4 }, { Y_LOW, 4 }, { Y_HIGH, 4 },
-    { X_LOW, 3 }, { X_HIGH, 3 }, { Y_LOW, 3 }, { Y_HIGH, 3 },
+    { X_PIXEL, 6 }, { Y_PIXEL, 6 },
+    { X_PIXEL, 5 }, { Y_PIXEL, 5 },
+    { X_PIXEL, 4 }, { Y_PIXEL, 4 },
+    { X_PIXEL, 3 }, { Y_PIXEL, 3 },
     { WATER_LINE, 0 },                  /* the level's Y word's low byte to the water line */
-    { X_LOW, 2 }, { X_HIGH, 2 }, { Y_LOW, 2 }, { Y_HIGH, 2 },
-    { X_LOW, 1 }, { X_HIGH, 1 }, { Y_LOW, 1 }, { Y_HIGH, 1 }
+    { X_PIXEL, 2 }, { Y_PIXEL, 2 },
+    { X_PIXEL, 1 }, { Y_PIXEL, 1 }
 };
 #define COPY_ROWS ((unsigned)(sizeof copies / sizeof copies[0]))
 
@@ -43,8 +44,8 @@ static const Copy copies[] = {
 void bands_copy_start(uint8_t effect)
 {
     static const uint8_t first_row[32] = {
-        COPY_ROWS, 22, 22, 15, 22, 13, 1, 1, 1, 22, 22, COPY_ROWS, 1, 0, 9, 17, 1, 1, 17, 1, 1, 9, 17, COPY_ROWS, 17,
-        COPY_ROWS, COPY_ROWS, COPY_ROWS, 13, COPY_ROWS, 9, 17
+        COPY_ROWS, 12, 12, 8, 12, 7, 1, 1, 1, 12, 12, COPY_ROWS, 1, 0, 5, 9, 1, 1, 9, 1, 1, 5, 9, COPY_ROWS, 9,
+        COPY_ROWS, COPY_ROWS, COPY_ROWS, 7, COPY_ROWS, 5, 9
     };
 
     if (effect >= 32)
@@ -54,16 +55,13 @@ void bands_copy_start(uint8_t effect)
 
         switch (copies[row].part) {
         case X_LOW:
-            g.band_x[band] = scroll_with_low(g.band_x[band], scroll_low(g.scroll_x[band]));
+            g.band_x[band] = scroll_with_px_in_screen(g.band_x[band], scroll_px_in_screen(g.scroll_x[band]));
             break;
-        case X_HIGH:
-            g.band_x[band] = scroll_with_high(g.band_x[band], scroll_high(g.scroll_x[band]));
+        case X_PIXEL:
+            g.band_x[band] = scroll_with_px(g.band_x[band], scroll_px(g.scroll_x[band]));
             break;
-        case Y_LOW:
-            g.band_y[band] = scroll_with_low(g.band_y[band], scroll_low(g.scroll_y[band]));
-            break;
-        case Y_HIGH:
-            g.band_y[band] = scroll_with_high(g.band_y[band], scroll_high(g.scroll_y[band]));
+        case Y_PIXEL:
+            g.band_y[band] = scroll_with_px(g.band_y[band], scroll_px(g.scroll_y[band]));
             break;
         case WATER_LINE:
             g.water_line = (uint8_t)g.level_y_word;

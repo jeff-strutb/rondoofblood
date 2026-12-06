@@ -1,6 +1,6 @@
 /*
  * stage7_tables.h: the tables of zStage 7's objects' overlay (the record's stage07_calls_c.c and stage07_more_c.c, sectors
- * 0BF9 to 0C00), read from the objects' overlay (data_internal.h overlay_bytes). A reader says which routine reads it.
+ * 0BF9 to 0C00), held in data/stage7_data.h. A reader says which routine reads it.
  */
 #ifndef RONDO_STAGE7_TABLES_H
 #define RONDO_STAGE7_TABLES_H
@@ -8,6 +8,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "data/frame_list.h"
 #include "data/video_tables.h"
 
 /* The sinking top (kind $21): its full height and its contact width, by its start argument (StartSinkingTop0BFB,
@@ -44,7 +45,7 @@ uint16_t stage7_thrower_wait(unsigned pick);
 /* The crawler (kind $36): its first X speed's high byte, picked by three bits of the player's distance sum; its walking speed
    (8.8), picked by two bits of it (StartAtRandomSpeedTowardPlayer); its hit box's half width and half height by frame
    (SetHitboxSizeFromFrame). */
-uint8_t stage7_crawler_lunge(unsigned pick);
+int16_t stage7_crawler_lunge(unsigned pick);
 int16_t stage7_crawler_walk_speed(unsigned pick);
 uint8_t stage7_crawler_half_width(uint8_t frame);
 uint8_t stage7_crawler_half_height(uint8_t frame);
@@ -52,7 +53,7 @@ uint8_t stage7_crawler_half_height(uint8_t frame);
 /* A crawler's piece (kind $37): by its piece number, its first rise (whole pixels, moved once), its frame and its X and Y
    speeds (StartWithRecordTableRow). */
 typedef struct Stage7PieceStart {
-    int8_t first_rise;
+    int16_t rise;                       /* its first rise, a speed (8.8) moved once */
     uint8_t frame;
     int16_t vx, vy;
 } Stage7PieceStart;
@@ -67,10 +68,10 @@ typedef enum Stage7ThrowerList {
     STAGE7_THROWER_LEAP,
     STAGE7_THROWER_LAND
 } Stage7ThrowerList;
-const uint8_t *stage7_thrower_list(Stage7ThrowerList list);
-uint8_t stage7_thrower_step_speed(unsigned way);
+FrameList stage7_thrower_list(Stage7ThrowerList list);
+int16_t stage7_thrower_step_speed(unsigned way);
 uint8_t stage7_thrower_rest(unsigned turn);
-uint8_t stage7_thrower_leap_speed(unsigned way);
+int16_t stage7_thrower_leap_speed(unsigned way);
 #define STAGE7_THROWER_PIECES 6
 typedef struct Stage7Burst {
     uint8_t first, second;              /* the piece's own two values (its Faller view's first two places) */
@@ -82,9 +83,9 @@ Stage7Burst stage7_thrower_piece(unsigned piece);
 
 /* The hopper (kind $3B): its wobble's X speed high byte by step (eight steps), its leap's X speed (8.8) by the player's distance in
    steps of 32 pixels (WobbleThenLeap0BFB), and the list it plays in the air (AnimateUntilLanded0BFB). */
-uint8_t stage7_hopper_wobble(unsigned step);
+int16_t stage7_hopper_wobble(unsigned step);
 int16_t stage7_hopper_leap_speed(unsigned distance);
-const uint8_t *stage7_hopper_list(void);
+FrameList stage7_hopper_list(void);
 
 /* The column of throwers (kind $3C), the record's tables of sector 0BFD: its hit box's X offset by frame from $5C
    (HitBoxXByFrame0BFD); its first side step's X speed high byte by its start argument's bit 0 (SideStepByArg0BFD); its random
@@ -93,16 +94,16 @@ const uint8_t *stage7_hopper_list(void);
    the kind thrown by pick and the throwing list by pick and way (PickThrow0BFD, ThrowKindByPick0BFD, ListByPickAndJ0BFD); and
    its two leaving lists (NumberKind3CThenClear0BFD). */
 uint8_t stage7_column_hitbox_dx(uint8_t frame);
-uint8_t stage7_column_side_step(unsigned arg);
+int16_t stage7_column_side_step(unsigned arg);
 uint16_t stage7_column_wait(unsigned pick);
 uint16_t stage7_column_steps(unsigned pick);
-const uint8_t *stage7_column_stand_list(unsigned round);
+FrameList stage7_column_stand_list(unsigned round);
 uint8_t stage7_column_throw_pick(unsigned pick);
 uint8_t stage7_column_throw_repeats(unsigned index);
 uint8_t stage7_column_throw_way(unsigned round);
 uint8_t stage7_column_thrown_kind(unsigned pick);
-const uint8_t *stage7_column_throw_list(unsigned pick, unsigned way);
-const uint8_t *stage7_column_leave_list(unsigned round);
+FrameList stage7_column_throw_list(unsigned pick, unsigned way);
+FrameList stage7_column_leave_list(unsigned round);
 
 /* What the column throws (kinds $3D to $3F): a launch's speeds by its pick and facing (LaunchWithKind3F0BFD); the flight's list by
    its pick (FlyByListWorkD0BFD); the boxed thrown object's second step by facing, its list and its hit box by frame from $6E
@@ -111,14 +112,14 @@ typedef struct Stage7Launch {
     int16_t vx, vy;
 } Stage7Launch;
 Stage7Launch stage7_launch_speeds(unsigned pick, unsigned facing_left);
-const uint8_t *stage7_flight_list(unsigned pick);
-uint8_t stage7_boxed_step(unsigned facing_left);
-const uint8_t *stage7_boxed_list(void);
+FrameList stage7_flight_list(unsigned pick);
+int16_t stage7_boxed_step(unsigned facing_left);
+FrameList stage7_boxed_list(void);
 typedef struct Stage7Box {
     uint8_t dx, dy, half_w, half_h;
 } Stage7Box;
 Stage7Box stage7_boxed_box(uint8_t frame);
-const uint8_t *stage7_trail_list(unsigned pick);
+FrameList stage7_trail_list(unsigned pick);
 
 /* The chain's tables (kinds $40, $41 and $42) are data/chain_tables.h's. */
 
@@ -138,8 +139,8 @@ typedef enum Stage7KnightList {
     STAGE7_KNIGHT_FALL
 } Stage7KnightList;
 bool stage7_knight_faces_player(unsigned state);
-const uint8_t *stage7_knight_list(Stage7KnightList list);
-uint8_t stage7_knight_step_speed(unsigned way);
+FrameList stage7_knight_list(Stage7KnightList list);
+int16_t stage7_knight_step_speed(unsigned way);
 uint8_t stage7_knight_phase_substate(unsigned phase);
 uint8_t stage7_knight_phase_count(unsigned phase);
 int16_t stage7_knight_slide_speed(unsigned facing_left);
@@ -164,7 +165,7 @@ typedef enum Stage7WallList {
     STAGE7_WALL_AWAIT,
     STAGE7_WALL_ANIMATED
 } Stage7WallList;
-const uint8_t *stage7_wall_list(Stage7WallList list);
+FrameList stage7_wall_list(Stage7WallList list);
 
 /* A guard's (kind $2D) fall: the eight counts of it that drop a piece (FallDroppingPieces0BFC). */
 uint8_t stage7_guard_piece_count(unsigned index);
@@ -174,7 +175,7 @@ uint8_t stage7_orbit_start_angle(unsigned arg);
 
 /* The spawner of kind $34 (kind $33): its wait between spawns by its start argument (StartKind34OnTimer0BFC). */
 uint16_t stage7_spawn_wait(unsigned arg);
-const uint8_t *stage7_list(Stage7List list);
+FrameList stage7_list(Stage7List list);
 
 /* The opening object's (kind $2C) guards, started when it opens: record `index` of its list into `out`; false past the list's
    end (StartObjectsFromList0BFB). */
@@ -186,14 +187,14 @@ typedef struct Stage7Start {
 bool stage7_guard_start(unsigned index, Stage7Start *out);
 
 /* The three guards' offsets from the opening object, in whole pixels (HoldGuardsAroundIt0BFB). */
-int8_t stage7_guard_offset_x(unsigned guard);
-int8_t stage7_guard_offset_y(unsigned guard);
+int16_t stage7_guard_offset_x(unsigned guard);   /* as speeds (8.8): whole pixels a frame */
+int16_t stage7_guard_offset_y(unsigned guard);
 
 /* The pieces the beaten opening object drops: the eight counts of its fall that drop one, and each piece's speed in whole pixels
    (PieceOnCount0BFB). */
 #define STAGE7_PIECE_COUNTS 8
 uint8_t stage7_piece_count(unsigned index);
-int8_t stage7_piece_speed_x(unsigned index);
-int8_t stage7_piece_speed_y(unsigned index);
+int16_t stage7_piece_speed_x(unsigned index);
+int16_t stage7_piece_speed_y(unsigned index);
 
 #endif

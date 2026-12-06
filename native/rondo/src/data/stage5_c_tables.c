@@ -1,165 +1,136 @@
 /*
- * stage5_c_tables.c: the tables of zStage 5's pale enemy, flames and boss head (stage5_c_tables.h), at the addresses the
- * original's code read them at, in the objects' overlay.
+ * stage5_c_tables.c: the readers of zStage 5's pale enemy, flames and boss head's tables (stage5_c_tables.h), over the tables as
+ * the game holds them (stage5_data.h, written by tools/tablegen). Each reader indexes as the original's code did: an index in a byte
+ * where it took one; a facing or a side as the one bit it is.
  */
-#include "data/data_internal.h"
-#include "data/object_tables.h"
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "data/stage5_c_tables.h"
+#include "data/stage5_data.h"
 
-#define LIST_WAKE 0xC92Au
-#define LIST_WAIT 0xC9CEu
-#define LIST_CURVE 0xCA53u
-#define LIST_DASH 0xCB8Cu
-#define LIST_FLY_TO_STATE_4 0xCBC7u
-#define LIST_FLY_AT_POINT 0xCC3Du
-#define LIST_THROW 0xCC7Au
-#define LIST_FLY_TO_EDGE 0xCCE4u
-#define LIST_SPIT 0xCD25u
-#define LIST_LUNGE_AWAY 0xCDF3u
-#define LIST_FLAME_BURST 0xCED6u
-#define LIST_FLAME_FLY 0xCF41u
-
-#define CHOICE_ROWS 0xC967u
-#define CHOICE_STATES 0xC977u
-#define WAITS 0xC994u
-#define TURN_COUNTS 0xC9D5u
-#define AIM_OFFSETS 0xCA09u
-#define AIM_WAITS 0xCA11u
-#define DRIFT_SPEEDS 0xCAA7u
-#define DASH_SPEEDS 0xCB51u
-#define BESIDE_OFFSETS 0xCC02u
-#define EDGE_AIM_XS 0xCCBDu
-#define LUNGE_TURNS 0xCDD5u
-#define SPARK_TIMES 0xCE68u
-#define FLAME_BURST_BOXES 0xCF81u
-#define FLAME_LAUNCH_SPEEDS 0xCF1Du
-#define FLAME_LAUNCH_ANGLES 0xCF1Fu
-#define FLAME_SPREADS 0xCF21u
-#define HEAD_FACES_PLAYER 0xCFDAu
-#define HEAD_BOXES 0xD605u
-#define BODY_SPEEDS 0xD56Fu
-
-static uint8_t byte_at(unsigned address)
+/* An index the tables have no entry for: one no caller of the game passes (tools/tablegen gen_stage5.c). */
+static void outside(const char *what, unsigned index)
 {
-    return *overlay_bytes((uint16_t)address);
+    fprintf(stderr, "rondo: stage 5 has no %s %u\n", what, index);
+    exit(1);
 }
 
-static uint16_t word_at(unsigned address)
+FrameList stage5_c_list(Stage5CList list)
 {
-    return (uint16_t)(byte_at(address) | byte_at(address + 1u) << 8);
+    return stage5_data.c_lists[list];
 }
 
-const uint8_t *stage5_c_list(Stage5CList list)
-{
-    static const uint16_t places[] = {
-        [STAGE5_C_LIST_WAKE] = LIST_WAKE,
-        [STAGE5_C_LIST_WAIT] = LIST_WAIT,
-        [STAGE5_C_LIST_CURVE] = LIST_CURVE,
-        [STAGE5_C_LIST_DASH] = LIST_DASH,
-        [STAGE5_C_LIST_FLY_TO_STATE_4] = LIST_FLY_TO_STATE_4,
-        [STAGE5_C_LIST_FLY_AT_POINT] = LIST_FLY_AT_POINT,
-        [STAGE5_C_LIST_THROW] = LIST_THROW,
-        [STAGE5_C_LIST_FLY_TO_EDGE] = LIST_FLY_TO_EDGE,
-        [STAGE5_C_LIST_SPIT] = LIST_SPIT,
-        [STAGE5_C_LIST_LUNGE_AWAY] = LIST_LUNGE_AWAY,
-        [STAGE5_C_LIST_FLAME_BURST] = LIST_FLAME_BURST,
-        [STAGE5_C_LIST_FLAME_FLY] = LIST_FLAME_FLY,
-    };
-
-    return overlay_bytes(places[list]);
-}
-
+/* The random pick is four bits. */
 uint8_t stage5_c_choice_row(uint8_t pick)
 {
-    return byte_at(CHOICE_ROWS + pick);
+    return stage5_data.c_choice_rows[pick & 0x0Fu];
 }
 
+/* The rows are those of the table above (0 and 1). */
 uint8_t stage5_c_choice_state(uint8_t row)
 {
-    return byte_at(CHOICE_STATES + row);
+    if (row >= STAGE5_C_CHOICE_ROWS)
+        outside("choice row", row);
+    return stage5_data.c_choice_states[row];
 }
 
 uint8_t stage5_c_wait(uint8_t pick)
 {
-    return byte_at(WAITS + pick);
+    return stage5_data.c_waits[pick & 3u];
 }
 
 uint8_t stage5_c_turn_count(uint8_t pick)
 {
-    return byte_at(TURN_COUNTS + pick);
+    return stage5_data.c_turn_counts[pick & 3u];
 }
 
+/* The aim row is three bits. */
 uint8_t stage5_c_aim_offset(uint8_t row)
 {
-    return byte_at(AIM_OFFSETS + row);
+    return stage5_data.c_aim_offsets[row & 7u];
 }
 
 uint8_t stage5_c_aim_wait(uint8_t row)
 {
-    return byte_at(AIM_WAITS + row);
+    return stage5_data.c_aim_waits[row & 7u];
 }
 
 uint16_t stage5_c_drift_speed(unsigned side)
 {
-    return word_at(DRIFT_SPEEDS + side * 2u);
+    return stage5_data.c_drift_speeds[side & 1u];
 }
 
 uint16_t stage5_c_dash_speed(unsigned facing)
 {
-    return word_at(DASH_SPEEDS + facing * 2u);
+    return stage5_data.c_dash_speeds[facing & 1u];
 }
 
 uint16_t stage5_c_beside_offset(unsigned facing)
 {
-    return word_at(BESIDE_OFFSETS + facing * 2u);
+    return stage5_data.c_beside_offsets[facing & 1u];
 }
 
 uint8_t stage5_c_edge_aim_x(unsigned facing)
 {
-    return byte_at(EDGE_AIM_XS + facing);
+    return stage5_data.c_edge_aim_xs[facing & 1u];
 }
 
 uint8_t stage5_c_lunge_turn(unsigned pick)
 {
-    return byte_at(LUNGE_TURNS + pick);
+    return stage5_data.c_lunge_turns[pick & 1u];
 }
 
+/* The eight counts the dying enemy sparks at: the callers' loop is over rows 0 to 7. */
 uint8_t stage5_c_spark_time(uint8_t row)
 {
-    return byte_at(SPARK_TIMES + row);
+    if (row >= 8u)
+        outside("spark count", row);
+    return stage5_data.c_spark_times[row];
 }
 
+/* The burst's rows are 0 to 5 (the frame less $70, the last row kept). */
 uint8_t stage5_c_flame_burst_box(uint8_t index, unsigned k)
 {
-    return byte_at(FLAME_BURST_BOXES + index * 4u + k);
+    if (index >= STAGE5_C_BURST_BOXES)
+        outside("flame burst box", index);
+    return stage5_data.c_flame_burst_boxes[index][k & 3u];
 }
 
-uint8_t stage5_c_flame_launch_speed(unsigned facing)
+int16_t stage5_c_flame_launch_speed(unsigned facing)
 {
-    return byte_at(FLAME_LAUNCH_SPEEDS + facing);
+    return stage5_data.c_flame_launch_speeds[facing & 1u];
 }
 
 uint8_t stage5_c_flame_launch_angle(unsigned facing)
 {
-    return byte_at(FLAME_LAUNCH_ANGLES + facing);
+    return stage5_data.c_flame_launch_angles[facing & 1u];
 }
 
+/* The flame's number in the volley, 0 to 6. */
 uint8_t stage5_c_flame_spread(uint8_t number)
 {
-    return byte_at(FLAME_SPREADS + number);
+    if (number >= STAGE5_C_FLAME_SPREADS)
+        outside("flame number", number);
+    return stage5_data.c_flame_spreads[number];
 }
 
+/* By the head's state, a byte. */
 uint8_t stage5_c_head_faces_player(uint8_t state)
 {
-    return byte_at(HEAD_FACES_PLAYER + state);
+    return stage5_data.c_head_faces_player[state];
 }
 
+/* The head's rows are 0 to $22 (the frame less 1, the last row kept). */
 uint8_t stage5_c_head_box(uint8_t index, unsigned k)
 {
-    return byte_at(HEAD_BOXES + index * 4u + k);
+    if (index >= STAGE5_C_HEAD_BOXES)
+        outside("head box", index);
+    return stage5_data.c_head_boxes[index][k & 3u];
 }
 
-uint8_t stage5_c_body_speed(uint8_t offset)
+/* By an offset in a byte: a pair a frame, doubled, and the pair's second byte. */
+int16_t stage5_c_body_speed(uint8_t offset)
 {
-    return byte_at(BODY_SPEEDS + offset);
+    return stage5_data.c_body_speeds[offset];
 }

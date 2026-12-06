@@ -93,7 +93,7 @@ void stage5_by_substate_summon(unsigned slot)
 
     switch (o->substate) {
     case 0:
-        SUMMON_PICK(o) = (uint8_t)(next_random(g.random) & 0x01u);
+        SUMMON_PICK(o) = (uint8_t)(next_random(&g.random) & 0x01u);
         o->substate++;
         break;
     case 1:
@@ -148,7 +148,7 @@ void stage5_kind_3f(unsigned slot)
         return;
     object_clear(to);
     object_start_at_place(DROP_KIND, slot, to);
-    g.objects[to].start_arg = (uint8_t)(next_random(g.random) & 0x07u);
+    g.objects[to].start_arg = (uint8_t)(next_random(&g.random) & 0x07u);
 }
 
 /*
@@ -170,7 +170,7 @@ void stage5_kind_3d(unsigned slot)
         object_clear(slot);
         return;
     }
-    if (object_step_frames(slot, stage5_splash_list()) == FRAME_LIST_ENDED) {
+    if (object_play_list(slot, stage5_splash_list()) == FRAME_LIST_ENDED) {
         object_clear(slot);
         return;
     }
@@ -195,7 +195,7 @@ void stage5_kind_3e(unsigned slot)
         object_clear(slot);
         return;
     }
-    if (object_step_frames(slot, stage5_trail_list()) == FRAME_LIST_ENDED) {
+    if (object_play_list(slot, stage5_trail_list()) == FRAME_LIST_ENDED) {
         object_clear(slot);
         return;
     }
@@ -240,11 +240,11 @@ void stage5_float_to_line(uint8_t line, unsigned slot)
     Object *o = &g.objects[slot];
 
     object_apply_velocity_y(slot);
-    if (object_y_low(o) > line) {
+    if (object_px_y_in_screen(o) > line) {
         o->vy = (int16_t)(o->vy - 0x40);
         return;
     }
-    object_set_y_low(o, line);       /* the screen it lies on stays */
+    object_set_px_y(o, (uint16_t)((object_px_y(o) & 0xFF00u) | line));       /* the low byte alone: the screen it lies on stays (live) */
     o->vy = 0;
 }
 
@@ -259,7 +259,7 @@ static void drift_with_the_current(unsigned slot)
     Object *o = &g.objects[slot];
     bool turned = false;
 
-    if (object_step_frames(slot, stage5_drift_list()) == FRAME_CHANGED) {
+    if (object_play_list(slot, stage5_drift_list()) == FRAME_CHANGED) {
         uint8_t arg = o->start_arg;
 
         if (arg != 0)
@@ -308,7 +308,10 @@ void object_move_against_scroll_band(unsigned slot)
     o->y = (o->y & ~0xFFu) | down_frac_new;
 }
 
-/* The player's hold while the platform carries him: state, pose and the platform's own flags. */
+/* The player's hold while the platform carries him: state, pose and the platform's own flags.
+   @routine 0940:202 HoldPlayerForRide0940
+   @routine 0940:215 NextStateOfPlatform0940
+   @routine 0940:219 HoldPlayerForOtherRide0940 */
 static void hold_player_for_ride(unsigned slot, uint8_t place)
 {
     Object *o = &g.objects[slot];
@@ -387,7 +390,7 @@ static void ride_and_carry_player(unsigned slot)
     }
     g.player_push = (uint8_t)((g.player_push | 0x10u) & 0xF9u);
     g.push_x = (uint16_t)o->vx;
-    if (PLATFORM_STOOD_ON(o) == 0 && object_y_low(o) == FLOAT_LINE)
+    if (PLATFORM_STOOD_ON(o) == 0 && object_px_y_in_screen(o) == FLOAT_LINE)
         o->vy = 0x0140;
     PLATFORM_STOOD_ON(o) = 0x01;
 }
@@ -451,7 +454,7 @@ static void fish_sink(unsigned slot)
 {
     g.objects[slot].sprite_attr = 0x8B;
     object_apply_velocity_y(slot);
-    if (object_step_frames(slot, stage5_fish_sink_list()) == FRAME_LIST_ENDED)
+    if (object_play_list(slot, stage5_fish_sink_list()) == FRAME_LIST_ENDED)
         object_clear(slot);
 }
 
@@ -482,14 +485,14 @@ static void fish_flight(unsigned slot)
         o->sprite_attr = (uint8_t)((FISH_PALING(o) >> 4) + 0x8C);
         FISH_PALING(o)--;
     }
-    if ((object_y_low(o) & 0xF0u) == 0xA0) {
+    if ((object_px_y_in_screen(o) & 0xF0u) == 0xA0) {
         sound_play(0x23);
         start_debris_burst(slot, 0);
         o->sprite_attr = 0x8F;
     }
     object_apply_velocity(slot);
     object_apply_gravity(slot);
-    (void)object_step_frames(slot, stage5_fish_flight_list());
+    (void)object_play_list(slot, stage5_fish_flight_list());
 }
 
 /*
@@ -508,8 +511,9 @@ void stage5_kind_46(unsigned slot)
     }
     (void)object_load_record(slot);
     o->sprite_attr = 0x8F;
-    object_set_y_low(o, stage5_fish_y((uint8_t)(next_random(g.random) & 0x03u)));       /* the screen it lies on stays */
-    object_set_x_low(o, stage5_fish_x((uint8_t)(next_random(g.random) & 0x07u)));
+    /* the low bytes alone: the screens it lies on stay (live: the stream's place) */
+    object_set_px_y(o, (uint16_t)((object_px_y(o) & 0xFF00u) | stage5_fish_y((uint8_t)(next_random(&g.random) & 0x03u))));
+    object_set_px_x(o, (uint16_t)((object_px_x(o) & 0xFF00u) | stage5_fish_x((uint8_t)(next_random(&g.random) & 0x07u))));
     o->facing_left = (uint8_t)(object_side_of_player(slot) & 0x01u);
     o->vy = -0x0980;
     FISH_PALING(o) = 0x40;

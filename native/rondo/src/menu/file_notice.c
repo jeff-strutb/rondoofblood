@@ -131,8 +131,9 @@ void menu_place_marks(void)
 
         object_clear(object);
         g.objects[object].sprite_set = PICTURE_SET_NOTICE;
-        object_set_y_low(&g.objects[object], MARK_Y);       /* a cleared object: the screens are 0 */
-        object_set_x_low(&g.objects[object], file_menu_mark_x(i));
+        /* object_clear above: screens and fractions 0 */
+        g.objects[object].y = (uint32_t)MARK_Y << 8;
+        g.objects[object].x = (uint32_t)file_menu_mark_x(i) << 8;
     }
 }
 
@@ -147,8 +148,9 @@ void menu_place_portraits(void)
 
         object_clear(object);
         g.objects[object].sprite_set = PICTURE_SET_NOTICE;
-        object_set_y_low(&g.objects[object], PORTRAIT_Y);
-        object_set_x_low(&g.objects[object], file_menu_portrait_x(i));
+        /* object_clear above: screens and fractions 0 */
+        g.objects[object].y = (uint32_t)PORTRAIT_Y << 8;
+        g.objects[object].x = (uint32_t)file_menu_portrait_x(i) << 8;
         g.objects[object].frame = (uint8_t)((i + 1) ^ 0x03);
     }
 }
@@ -171,9 +173,9 @@ void menu_animate_marks(void)
  */
 static void draw_menu_notice(void)
 {
-    menu_draw_glyph_text(file_menu_message(g.continue_choice ? 1 : 0));
-    menu_draw_glyph_text(file_menu_message(MESSAGE_FIRST_EXTRA));
-    menu_draw_glyph_text(file_menu_message(MESSAGE_FIRST_EXTRA + 1));
+    menu_draw_file_text(file_menu_message(g.continue_choice ? 1 : 0));
+    menu_draw_file_text(file_menu_message(MESSAGE_FIRST_EXTRA));
+    menu_draw_file_text(file_menu_message(MESSAGE_FIRST_EXTRA + 1));
 }
 
 /*

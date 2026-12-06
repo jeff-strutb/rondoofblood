@@ -1,12 +1,13 @@
 /*
- * stage3s_tables.h: the tables of stage 3's secret route's objects' overlay (sector 0729) its own kinds read, at the addresses the
- * original's code read them at. A reader says which routine reads it. A frame list is a pointer for object_step_frames.
+ * stage3s_tables.h: the tables of stage 3's secret route's objects' overlay (sector 0729) its own kinds read, held in
+ * data/stage3s_data.h. A reader says which routine reads it. A frame list is a FrameList for object_play_list.
  */
 #ifndef RONDO_STAGE3S_TABLES_H
 #define RONDO_STAGE3S_TABLES_H
 
 #include <stdint.h>
 
+#include "data/frame_list.h"
 #include "data/video_tables.h"
 
 /* @routine 072B:11B RisingDriftBlock and @routine 072B:179 LevelDriftBlock: the Y (screen and pixel) each starts at, by its start
@@ -14,7 +15,7 @@
 uint16_t stage3s_rising_block_y(unsigned arg);
 uint16_t stage3s_level_block_y(unsigned arg);
 /* @routine 072B:1DC StepPieceOnParent and 072B:219: the rising piece's frame list. */
-const uint8_t *stage3s_rising_piece_list(void);
+FrameList stage3s_rising_piece_list(void);
 /* @routine 072B:2B5 BreakIntoPieces: piece `n`'s (0 to 2) X and Y speeds. */
 int16_t stage3s_break_vx(unsigned n);
 int16_t stage3s_break_vy(unsigned n);
@@ -35,7 +36,7 @@ typedef enum Stage3sChainList {
     CHAIN_LIST_THROWN_BREAK,            /* $C010 */
     CHAIN_LISTS
 } Stage3sChainList;
-const uint8_t *stage3s_chain_list(Stage3sChainList list);
+FrameList stage3s_chain_list(Stage3sChainList list);
 
 /* @routine 072B:3A4 FlashByHeight: the attribute by the Y's high nibble. */
 uint8_t stage3s_chain_attr_by_height(unsigned y_nibble);
@@ -56,7 +57,7 @@ int16_t stage3s_chain_dive_vy(unsigned pick);
 uint8_t stage3s_chain_hitbox_by_sign(unsigned negative);
 /* @routine 072C:1F0 StartPieceStreamC and 072C:242 AccelerateAndSway: by its side, its X, X speed's high byte and X speed's gain. */
 uint8_t stage3s_chain_leap_x(unsigned side);
-uint8_t stage3s_chain_leap_vx_high(unsigned side);
+uint16_t stage3s_chain_leap_vx(unsigned side);       /* the whole part of the X speed in the high byte, 0 below */
 int16_t stage3s_chain_leap_vx_add(unsigned side);
 /* Its dissolve: word `word` (0 to 63) of pattern `pattern` (0 to 7) of its graphics. */
 #define STAGE3S_CHAIN_PATTERNS 8u

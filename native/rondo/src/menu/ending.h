@@ -35,8 +35,8 @@ void ending_object_step(unsigned kind, unsigned object);
 bool ending_hold_running(unsigned object);
 /* @routine 010E:1F6 EndingFrameList: the object's animation stepped along the ending's list `list`. */
 FrameStep ending_play_list(unsigned object, unsigned list);
-/* The raster effect $13 and the Y low bytes of the scroll's two pairs of bands (slots 1 and 5 `first`, 2 and 6 `second`). */
-void ending_set_bands(uint8_t first, uint8_t second);
+/* The raster effect $13 and the whole pixel Y of the scroll's bands: slot 1 `a`, slot 5 `c`, slot 2 `b`, slot 6 `d`. */
+void ending_set_bands(uint16_t a, uint16_t c, uint16_t b, uint16_t d);
 
 /* ending_credits.c */
 void ending_wait_for_list(unsigned object);

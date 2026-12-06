@@ -12,6 +12,7 @@
 
 #include "npce/npce.h"
 #include "data/video_tables.h"
+#include "system/dev_state.h"
 #include "system/state.h"
 #include "video/raster.h"
 #include "video/raster_more.h"
@@ -28,7 +29,9 @@ typedef struct Band {
 } Band;
 
 static Band plan[PLAN_MAX];
+STATE_KEEP(plan);
 static unsigned plan_count;
+STATE_KEEP(plan_count);
 
 /* The other changes an effect's handler made by line: the sprites or the layer off and on, palette entries. */
 typedef struct Event {
@@ -38,7 +41,9 @@ typedef struct Event {
 } Event;
 
 static Event events[EVENT_MAX];
+STATE_KEEP(events);
 static unsigned event_count;
+STATE_KEEP(event_count);
 
 /* A band of the tables: its scroll as the controller's registers hold it (BXR 10 bits, BYR 9 bits). */
 static int32_t band_scroll_x(unsigned band)
@@ -63,9 +68,9 @@ static void work_y(uint16_t pixel)
     g.band_y[WORK_BAND] = scroll_with_px(g.band_y[WORK_BAND], pixel);
 }
 
-static void work_y_low(uint8_t low)
+static void work_y_in_screen(uint8_t low)
 {
-    g.band_y[WORK_BAND] = scroll_with_low(g.band_y[WORK_BAND], low);
+    g.band_y[WORK_BAND] = scroll_with_px_in_screen(g.band_y[WORK_BAND], low);
 }
 
 /* @routine 0043:2F9 WriteBandScroll, from a handler: band `band`'s scroll holds from picture line `line` on. */
@@ -106,6 +111,7 @@ static void effect_1(uint32_t first)
 /*
  * @routine 0043:536 RasterEffect2
  * @routine 0045:0F0 RasterBandThenLine
+ * @routine 0045:0ED RasterSetNextLine
  * @routine 0043:532 RasterEndWorkBand
  * WHAT IT DOES: Effect 2: two bands, split at compare $BF. Step 0 writes band 1 and asks for the next interrupt at
  * compare $BF; step 1 builds the working band from band 0's X scroll, band 0's Y high byte and Y low $7F, and writes it.
@@ -114,7 +120,7 @@ static void effect_2(uint32_t first)
 {
     band_from(first, 1);
     work_x(0);
-    work_y((uint16_t)(scroll_high(g.band_y[0]) << 8 | 0x7F));
+    work_y((uint16_t)((scroll_px(g.band_y[0]) & 0xFF00u) + 0x7Fu));       /* band 0's Y high byte live, the low byte $7F */
     band_from(line_of_compare(0xBF), WORK_BAND);
 }
 
@@ -138,12 +144,12 @@ static void effect_12(uint32_t first)
     band_from(first, 2);
     line = line_of_compare(0x7F);
     for (unsigned step = 1; step <= 3; step++) {
-        work_from(raster_table_byte(RASTER_EFFECT12_BANDS, step), raster_table_byte(RASTER_EFFECT12_Y_ADDS, step));
+        work_from(raster_step_band(RASTER_STEPS_12, step), raster_step_y_add(RASTER_STEPS_12, step));
         band_from(line, WORK_BAND);
-        line = raster_table_byte(RASTER_EFFECT12_LINES, step);
+        line = raster_step_line(RASTER_STEPS_12, step);
     }
     work_x(5);
-    work_y_low(0xB8);                                   /* its Y high stays as the last step left it */
+    work_y_in_screen(0xB8);                                   /* its Y high stays as the last step left it */
     band_from(line, WORK_BAND);
 }
 
@@ -155,13 +161,13 @@ static void effect_12(uint32_t first)
  */
 static void effect_18(uint32_t first)
 {
-    unsigned height = scroll_low(g.band_y[2]);
+    unsigned height = scroll_px_in_screen(g.band_y[2]);
     unsigned low;
 
-    g.band_x[WORK_BAND] = scroll_with_px(g.band_x[WORK_BAND], (uint16_t)(0x100 | scroll_low(g.band_x[0])));
+    g.band_x[WORK_BAND] = scroll_with_px(g.band_x[WORK_BAND], (uint16_t)(0x100 | scroll_px_in_screen(g.band_x[0])));
     work_y(0x168);
     band_from(first, WORK_BAND);
-    low = scroll_low(g.band_y[0]) + height;
+    low = scroll_px_in_screen(g.band_y[0]) + height;
     g.band_x[1] = scroll_with_px(g.band_x[1], scroll_px(g.band_x[0]));
     g.band_y[1] = scroll_with_px(g.band_y[1], (uint16_t)low);
     band_from(height, 1);
@@ -181,7 +187,7 @@ static void effect_21(uint32_t first)
     work_x(0);
     work_y(0xBF);
     band_from(line_of_compare(0xFF), WORK_BAND);
-    work_y_low(0xC7);                    /* the same X from band 0, the last band's Y */
+    work_y(0xC7);                        /* the same X from band 0, the last band's Y: the line above set work_y(0xBF), high byte 0, nothing wrote it between */
     band_from(0x107u - COMPARE_BASE, WORK_BAND);
     if (g.raster_stage == 3)
         split_sprites_off_from(0x107u - COMPARE_BASE);       /* the handler cleared the VDC's sprite enable (bit 6 of its control) */

@@ -38,6 +38,7 @@
  * @routine 160D:0CB ResetStageVariables160D
  * @routine 16BD:0CB ResetStageVariables16BD
  * @routine 18CD:0CB ResetStageVariables18CD
+ * @routine 13ED:0CB ResetKernelWords13ED
  * WHAT IT DOES: While the game runs, clears the four random bytes, the wave counter, the frame tick and the demo's two pad
  * bytes (the pad it gave the frame before, and the frames left of the record's current pad), and points the demo reader at
  * the record of stage program `program`.
@@ -45,12 +46,9 @@
  */
 void player_stage_start_reset(unsigned program)
 {
-    unsigned i;
-
     if (g.game_running == 0)
         return;
-    for (i = 0; i < sizeof g.random; i++)
-        g.random[i] = 0;
+    g.random = 0;
     g.wave_counter = 0;
     g.frame_tick = 0;
     g.demo_pad_last = 0;

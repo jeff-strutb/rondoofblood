@@ -1,6 +1,8 @@
+#include "system/dev_state.h"
 #include "system/overlay.h"
 
 static const Overlay *current;
+STATE_KEEP_POINTER(current);
 
 void overlay_set(const Overlay *overlay)
 {

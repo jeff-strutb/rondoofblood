@@ -83,8 +83,7 @@ void dev_start_random(void)
     taken = true;
     if (sscanf(text, "%u,%u,%u,%u,%u", &v[0], &v[1], &v[2], &v[3], &v[4]) != 5)
         return;
-    for (unsigned i = 0; i < 4; i++)
-        g.random[i] = (uint8_t)v[i];
+    g.random = (uint8_t)v[0] | (uint32_t)(uint8_t)v[1] << 8 | (uint32_t)(uint8_t)v[2] << 16 | (uint32_t)(uint8_t)v[3] << 24;
     g.frame_tick = (uint8_t)v[4];
     fprintf(stderr, "rondo: development start's random bytes %u %u %u %u, frame tick %u\n", v[0], v[1], v[2], v[3], v[4]);
 }

@@ -36,7 +36,6 @@ OBJECT_OWN_FITS(BreakableTile);
 #define FIELD_RECORD_ITEM 3u
 #define FIELD_RECORD_ROW 4u
 #define FIELD_RECORD_KIND 5u
-#define FIELD_RECORD_SPEEDS 6u
 
 /* @routine 072A:055 BitMaskFromIndex072A: the byte with only bit `index` set; 0 for an index of 8 or more. */
 static uint8_t bit_mask(uint8_t index)
@@ -61,8 +60,8 @@ static void finish_breaking(Object *o)
     g.pieces_broken |= bit_mask(o->start_arg);
     o->kind = stage5_tile_record(RECORD_OFFSET(o), FIELD_RECORD_KIND);
     o->state = 0;
-    object_set_vx_high(o, 0);        /* the fractions stay */
-    object_set_vy_high(o, 0);
+    o->vx = 0;                      /* the stream emptied the slot and this kind only ever wrote speeds' whole parts: the fractions are 0 */
+    o->vy = 0;
 }
 
 /*
@@ -86,13 +85,14 @@ static void break_piece(unsigned slot)
         return;
     }
     step = (uint8_t)((uint8_t)(BREAKS_TAKEN(o) - 1u) * 2u + RECORD_OFFSET(o));
-    object_set_vx_high(o, stage5_tile_record(step, FIELD_RECORD_SPEEDS));       /* the fractions stay */
-    object_set_vy_high(o, stage5_tile_record(step, FIELD_RECORD_SPEEDS + 1u));
+    o->vx = stage5_tile_speed_x(step);      /* whole speeds: the fractions are 0 (as above) */
+    o->vy = stage5_tile_speed_y(step);
     object_apply_velocity(slot);
 }
 
 /*
  * @routine 072A:082 DrawTilePiece072A
+ * @routine 093A:082 DrawTilePiece093A
  * WHAT IT DOES: Looks in the entries table at the row its record gives plus the hit taken: a non-zero entry breaks the piece.
  * WAITS: no.
  */
@@ -121,10 +121,10 @@ static void in_range(unsigned slot)
             return;
         }
         if (object_y_screen(o) == Y_SCREEN_ABOVE) {
-            if (object_y_low(o) < Y_ABOVE_FROM)
+            if (object_px_y_in_screen(o) < Y_ABOVE_FROM)
                 return;
         } else {
-            if (object_y_screen(o) != Y_SCREEN_BELOW || object_y_low(o) >= Y_BELOW_UNTIL)
+            if (object_y_screen(o) != Y_SCREEN_BELOW || object_px_y_in_screen(o) >= Y_BELOW_UNTIL)
                 return;
         }
     }

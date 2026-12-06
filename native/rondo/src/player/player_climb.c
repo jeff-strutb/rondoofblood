@@ -25,7 +25,7 @@ enum {
     CLIMB_MARK = 0x04,
     STEP_ATTACK = 1, STEP_REACH = 2, STEP_PULL = 3, STEP_STEPPING = 4, STEP_TIMER = 5,
     FRAME_LOW_STEPPING = 7, TIMER_LOW_STEPPING = 4, FRAME_HIGH_STEPPING = 5, TIMER_HIGH_STEPPING = 2,
-    HIGH_OFFSET_BASE = 4,
+    HIGH_PROBE_FIRST = 2,               /* the high climb's probes are the third and fourth of the probe table */
     TURN_UNTIL = 3,
     REACH_FRAME = 6, REACH_TIMER = 6, ANIMATION_HIGH_REACH = 8, ANIMATION_PULL_UP = 4
 };
@@ -45,11 +45,11 @@ static void climb_back(uint8_t way)
         return;
     }
     g.climb_turn_count = 0;
-    ANIMATION(o) = player_table8(PT_CLIMB_BACK_ANIMATIONS, way);
+    ANIMATION(o) = player_climb_back_animation(way);
     ANIMATION_TIMER(o) = ANIMATION_STOPPED;
-    o->frame = player_table8(PT_CLIMB_BACK_FRAMES, way);
-    o->facing_left = player_table8(PT_CLIMB_BACK_FACINGS, way);
-    o->state = player_table8(PT_CLIMB_BACK_STATES, way);
+    o->frame = player_climb_back_frame(way);
+    o->facing_left = player_climb_back_facing(way);
+    o->state = player_climb_back_state(way);
     SUBSTATE(o) = 0;
     o->x &= ~0xFFu;                     /* the fractions of his place cleared */
     o->y &= ~0xFFu;
@@ -65,7 +65,7 @@ static void climb_on(uint8_t way)
 {
     if (g.pad_held & PAD_BUTTONS)
         return;
-    player_animation_set((uint8_t)(((ANIMATION(richter()) + 1) & 1) + player_table8(PT_CLIMB_ANIMATIONS, way)));
+    player_animation_set((uint8_t)(((ANIMATION(richter()) + 1) & 1) + player_climb_animation(way)));
 }
 
 /*
@@ -79,19 +79,19 @@ static void climb_pad(void)
     uint8_t way = (uint8_t)(richter()->state - FIRST_CLIMB_STATE);
     uint8_t held = g.pad_held & PAD_DIRECTIONS;
 
-    if (held == player_table8(PT_CLIMB_PAD_ON, way) || held == player_table8(PT_CLIMB_PAD_ON_ACROSS, way)) {
+    if (held == player_climb_pad_on(way) || held == player_climb_pad_on_across(way)) {
         climb_on(way);
         return;
     }
-    if (g.forced_press_b == 0 && held == player_table8(PT_CLIMB_PAD_ON_UP_DOWN, way)) {
+    if (g.forced_press_b == 0 && held == player_climb_pad_on_up_down(way)) {
         climb_on(way);
         return;
     }
-    if (held == player_table8(PT_CLIMB_PAD_BACK, way) || held == player_table8(PT_CLIMB_PAD_BACK_ACROSS, way)) {
+    if (held == player_climb_pad_back(way) || held == player_climb_pad_back_across(way)) {
         climb_back(way);
         return;
     }
-    if (g.forced_press_b == 0 && held == player_table8(PT_CLIMB_PAD_BACK_UP_DOWN, way))
+    if (g.forced_press_b == 0 && held == player_climb_pad_back_up_down(way))
         climb_back(way);
 }
 
@@ -113,9 +113,9 @@ static void climb_step_speed(void)
     if (ANIMATION_AT(o) == before)
         return;
     at = (uint8_t)((o->state - FIRST_CLIMB_STATE) << 1);
-    /* the speeds' whole parts; their fractions are 0 (stopped just above) */
-    o->vx = (int16_t)(player_table8(PT_CLIMB_STEP_SPEEDS, at) << 8);
-    o->vy = (int16_t)(player_table8(PT_CLIMB_STEP_SPEEDS, at + 1u) << 8);
+    /* the speeds are whole pixels, their fractions 0 (stopped just above) */
+    o->vx = player_climb_step_speed(at);
+    o->vy = player_climb_step_speed(at + 1u);
 }
 
 /*
@@ -129,7 +129,7 @@ void player_climb_attack(void)
     uint8_t way = (uint8_t)(richter()->state - FIRST_CLIMB_STATE);
     uint8_t held = g.pad_held & PAD_ACROSS;
 
-    if (held != 0 && held != player_table8(PT_CLIMB_PAD_ON_ACROSS, way))
+    if (held != 0 && held != player_climb_pad_on_across(way))
         climb_back(way);
     g.whip_struck = 0;
     g.forced_press_b = 0;
@@ -157,7 +157,7 @@ static void climb_after_mark(bool high)
     if (high) {
         uint8_t way = (uint8_t)(o->state - FIRST_HIGH_CLIMB_STATE);
 
-        if (!(player_read_at_offset((uint8_t)((way << 1) + HIGH_OFFSET_BASE)) & CLIMB_MARK)) {
+        if (!(player_read_at_probe(HIGH_PROBE_FIRST + way) & CLIMB_MARK)) {
             player_speed_walk();
             SUBSTATE(o) = STEP_STEPPING;
             o->frame = FRAME_HIGH_STEPPING;
@@ -201,7 +201,7 @@ static void climb_low_step0(void)
     way = (uint8_t)(o->state - FIRST_CLIMB_STATE);
     g.pad_overrides[way] = 1;
     o->frame = FRAME_CLIMB_LOW;
-    if (player_read_at_offset(player_table8(PT_CLIMB_LOW_OFFSETS, way)) & CLIMB_MARK) {
+    if (player_read_at_probe(player_climb_low_probe(way)) & CLIMB_MARK) {
         climb_after_mark(false);
         return;
     }
@@ -251,7 +251,7 @@ static void reach_end(uint8_t way)
 {
     Object *o = richter();
 
-    o->facing_left = player_table8(PT_CLIMB_REACH_FACINGS, way);
+    o->facing_left = player_climb_reach_facing(way);
     o->x &= ~0xFFu;                     /* the fractions of his place cleared */
     o->y &= ~0xFFu;
     player_stop_x();
@@ -313,8 +313,8 @@ static void climb_pull_up(void)
     if (--ANIMATION_TIMER(o) != 0)
         return;
     way = (uint8_t)(o->state - FIRST_CLIMB_STATE);
-    player_place_x_add(o, (int)(player_table8(PT_CLIMB_PULL_STEPS, way)));
-    if ((g.pad_held & player_table8(PT_CLIMB_PULL_PADS, way)) == 0) {
+    player_place_x_add(o, player_climb_pull_step(way));
+    if ((g.pad_held & player_climb_pull_pad(way)) == 0) {
         player_end_item_crash();
         return;
     }

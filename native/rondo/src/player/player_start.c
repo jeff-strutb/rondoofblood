@@ -158,7 +158,6 @@ void player_leap_clearing_others(void)
 {
     Object *o = richter();
     unsigned object;
-    uint16_t speed;
 
     for (object = OWN_OBJECTS_FIRST; object < OWN_OBJECTS_END; object++)
         object_clear(object);
@@ -168,8 +167,7 @@ void player_leap_clearing_others(void)
         player_start_hit_script(LEAP_SCRIPT_UNLESS_HELD);
     o->vy = -0x0180;
     player_animation_set(LEAP_ANIMATION);
-    speed = player_table16(PT_LEAP_SPEEDS, o->facing_left);
-    o->vx = (int16_t)speed;
+    o->vx = player_leap_speed(o->facing_left);
     o->state = STATE_STAND;
     o->kind = LEAP_KIND;
 }

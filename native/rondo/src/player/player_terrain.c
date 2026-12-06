@@ -117,9 +117,9 @@ static TerrainPoint read_if_on_page(uint8_t x, uint16_t y)
  * WHAT IT DOES: Gives how far across a probe's column lies from his X, by column and by the way he faces.
  * WAITS: no.
  */
-uint8_t player_column_offset(unsigned column)
+int8_t player_column_offset(unsigned column)
 {
-    return player_table8(PT_COLUMN_OFFSETS, column * 2 + richter()->facing_left);
+    return player_column_offset_at(column * 2 + richter()->facing_left);
 }
 
 /* One column's point read `below` rows under him: its offset from his X, then the read. */
@@ -212,9 +212,9 @@ PlayerWallProbe player_wall(uint8_t side)
         probe.barred = true;
         return probe;
     }
-    if (g.player_push & player_table8(PT_WALL_PUSH_BITS, side))
+    if (g.player_push & player_wall_push_bit(side))
         return wall_pushed();
-    x = (uint8_t)(object_px_x_in_screen(o) + player_table8(PT_WALL_REACH, side));
+    x = (uint8_t)(object_px_x_in_screen(o) + player_wall_reach(side));
     if (o->state == STATE_AIR || o->state == STATE_FALL)
         column = WALL_FIRST_IN_AIR;
     else if (o->state == STATE_CROUCH)
@@ -222,7 +222,7 @@ PlayerWallProbe player_wall(uint8_t side)
     else
         column = WALL_FIRST_STANDING;
     for (; column < WALL_COLUMNS; column++) {
-        uint16_t lift = player_table16(PT_WALL_LIFTS, column);
+        int16_t lift = player_wall_lift(column);
         uint16_t y = (uint16_t)(object_px_y(o) + lift);
         TerrainPoint point = read_if_on_page(x, y);
 

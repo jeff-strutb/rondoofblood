@@ -141,12 +141,10 @@ bool player_on_marked_under_feet(uint8_t *row)
 static void air_turn_speed(void)
 {
     Object *o = richter();
-    uint16_t speed;
 
     if (SUBSTATE(o) == STEP_ATTACK)
         return;
-    speed = player_table16(PT_AIR_TURN_SPEEDS, o->facing_left);
-    o->vx = (int16_t)speed;
+    o->vx = player_air_turn_speed(o->facing_left);
 }
 
 /* A turn in the air counted, and he faces the way given. */
@@ -227,7 +225,7 @@ void player_air_control(void)
 void player_air_attack(void)
 {
     player_pad_overrides_off();
-    player_attack_with_animation(player_table8(PT_AIR_ATTACK_ANIMATIONS, g.attack_kind));
+    player_attack_with_animation(player_air_attack_animation(g.attack_kind));
 }
 
 /*
@@ -241,7 +239,7 @@ void player_fall_attacking(void)
     Object *o = richter();
 
     player_pad_overrides_off();
-    ANIMATION(o) = player_table8(PT_AIR_ATTACK_ANIMATIONS, g.attack_kind);
+    ANIMATION(o) = player_air_attack_animation(g.attack_kind);
     if (player_animation_ended_after_tick()) {
         player_to_fall();
         return;
@@ -296,9 +294,9 @@ static void climb_land_set(uint8_t at)
 {
     Object *o = richter();
 
-    o->frame = player_table8(PT_CLIMB_LAND_FRAMES, at);
-    o->state = player_table8(PT_CLIMB_LAND_STATES, at);
-    ANIMATION(o) = player_table8(PT_CLIMB_LAND_ANIMATIONS, at);
+    o->frame = player_climb_land_frame(at);
+    o->state = player_climb_land_state(at);
+    ANIMATION(o) = player_climb_land_animation(at);
 }
 
 /* The same landing while attacking: the state, and the attack's animation for that climb, which is stepped. */
@@ -307,9 +305,9 @@ static void climb_land_attacking(uint8_t at)
     Object *o = richter();
     uint8_t pair;
 
-    o->state = player_table8(PT_CLIMB_LAND_STATES, at);
+    o->state = player_climb_land_state(at);
     pair = (uint8_t)((o->state - FIRST_CLIMB_STATE) >> 1);
-    ANIMATION(o) = player_table8(PT_CLIMB_LAND_ATTACK_ANIMATIONS, (uint8_t)((g.attack_kind << 1) + pair));
+    ANIMATION(o) = player_climb_land_attack_animation((uint8_t)((g.attack_kind << 1) + pair));
     player_animation_tick();
 }
 
@@ -318,15 +316,15 @@ static void climb_land_attacking(uint8_t at)
 static void climb_land_right(void)
 {
     Object *o = richter();
-    uint8_t move;
+    int8_t move;
 
     if (g.climb_land_facing != 0) {
         player_land();
         return;
     }
-    move = player_table8(PT_CLIMB_LAND_STEPS_RIGHT, g.column_x[0]);
+    move = player_climb_land_step_right(g.column_x[0]);
     if (SUBSTATE(o) == STEP_ATTACK) {
-        player_place_x_add(o, (int)move);
+        player_place_x_add(o, move);
         climb_land_attacking(o->facing_left);
         return;
     }
@@ -338,10 +336,10 @@ static void climb_land_right(void)
 static void climb_land_left(void)
 {
     Object *o = richter();
-    uint8_t move = player_table8(PT_CLIMB_LAND_STEPS_LEFT, g.column_x[0]);
+    int8_t move = player_climb_land_step_left(g.column_x[0]);
 
     if (SUBSTATE(o) == STEP_ATTACK) {
-        player_place_x_add(o, (int)move);
+        player_place_x_add(o, move);
         climb_land_attacking((uint8_t)(o->facing_left + 2));
         return;
     }
@@ -432,7 +430,7 @@ void player_land_attacking(void)
     player_pad_overrides_off();
     g.jump_kind = 0;
     o->state = STATE_STAND;
-    ANIMATION(o) = player_table8(PT_LAND_ATTACK_ANIMATIONS, g.attack_kind);
+    ANIMATION(o) = player_land_attack_animation(g.attack_kind);
     if (player_animation_ended_after_tick())
         player_stand();
     else
@@ -563,16 +561,13 @@ void player_state_fall(void)
 {
     Object *o = richter();
     uint8_t column;
-    uint16_t speed;
 
     if (air_landing(&column)) {
         player_land_on_column(column);
         return;
     }
-    if (FALL_DRIFT_DELAY(o) != 0 && --FALL_DRIFT_DELAY(o) == 0) {
-        speed = player_table16(PT_FALL_DRIFT_SPEEDS, o->facing_left);
-        o->vx = (int16_t)speed;
-    }
+    if (FALL_DRIFT_DELAY(o) != 0 && --FALL_DRIFT_DELAY(o) == 0)
+        o->vx = player_fall_drift_speed(o->facing_left);
     player_debris_on_marked_columns();
     if (air_marked_landing())
         return;
@@ -688,7 +683,7 @@ static void air_step3(void)
 {
     Object *o = richter();
 
-    o->frame = player_table8(PT_AIR_STEP3_FRAMES, (ANIMATION_TIMER(o) >> 1) & 1);
+    o->frame = player_air_step3_frame((ANIMATION_TIMER(o) >> 1) & 1);
     if (--ANIMATION_TIMER(o) != 0)
         return;
     player_start_hit_script(SCRIPT_FLICKER_END);
@@ -696,7 +691,7 @@ static void air_step3(void)
     if (g.objects[SLOT_FIVE].kind != KIND_SHORT)
         HIT_TIMER(o) = FLICKER_END_HIT_TIMER;
     g.item_first_use = 1;
-    player_animation_set(player_table8(PT_AIR_STEP3_ANIMATIONS, ITEM_IN_HAND));
+    player_animation_set(player_air_step3_animation(ITEM_IN_HAND));
     SUBSTATE(o) = 0;
     o->hitbox_on = 1;
     if (g.objects[SLOT_FIVE].kind == KIND_NEXT_STEP)

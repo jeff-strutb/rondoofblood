@@ -101,7 +101,7 @@ void maria_start(void)
  */
 void maria_animation_sound(void)
 {
-    list_channel_start(LIST_CHANNEL_PLAYER, LIST_KIND_2, maria_table8(MT_ANIMATION_SOUNDS, maria()->frame));
+    list_channel_start(LIST_CHANNEL_PLAYER, LIST_KIND_2, maria_frame_sound_list(maria()->frame));
 }
 
 /* ---- stand, crouch, fall ---- */
@@ -197,13 +197,13 @@ static bool spike_below(void)
     unsigned column;
 
     for (column = 0; column < SPIKE_COLUMNS; column++) {
-        uint8_t across = maria_column_offset(column);
+        int8_t across = maria_column_offset(column);
         TerrainPoint point;
 
         /* One pixel in toward her, whichever side the column lies. */
         if (across != 0)
-            across = (across & 0x80) ? (uint8_t)(across + 1) : (uint8_t)(across - 1);
-        point = maria_read_above((uint8_t)(across + object_px_x_in_screen(o)), maria_table8(MT_FOOT_Y_BY_STATE, o->state));
+            across = (int8_t)(across < 0 ? across + 1 : across - 1);
+        point = maria_read_above((uint8_t)(across + object_px_x_in_screen(o)), maria_foot_y(o->state));
         if (point.answer & TILE_SPIKE)
             return true;
     }
@@ -321,7 +321,7 @@ void maria_hit_react(void)
     Object *o = maria();
 
     maria_pad_forces_off();
-    HIT_TIMER(o) = maria_table8(MT_HIT_TIMERS, o->hit_taken & HIT_KINDS);
+    HIT_TIMER(o) = maria_hit_timer(o->hit_taken & HIT_KINDS);
     STATE_BEFORE_HIT(o) = o->state;
     STEP_BEFORE_HIT(o) = SUBSTATE(o);
     o->state = MARIA_STATE_HURT;

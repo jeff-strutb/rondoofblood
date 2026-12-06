@@ -129,9 +129,9 @@ static TerrainPoint read_if_on_page(uint8_t x, uint16_t y)
  * WHAT IT DOES: Gives how far across a probe's column lies from her X, by column and by the way she faces.
  * WAITS: no.
  */
-uint8_t maria_column_offset(unsigned column)
+int8_t maria_column_offset(unsigned column)
 {
-    return maria_table8(MT_COLUMN_OFFSETS, column * 2 + richter()->facing_left);
+    return maria_column_across(column, richter()->facing_left);
 }
 
 /* One column's point read `below` rows under her: its offset from her X, then the read. */
@@ -234,11 +234,11 @@ PlayerWallProbe maria_wall(uint8_t side)
         probe.barred = true;
         return probe;
     }
-    if (g.player_push & maria_table8(MT_WALL_PUSH_BITS, side))
+    if (g.player_push & maria_wall_push_bits(side))
         return wall_pushed();
-    x = (uint8_t)(object_px_x_in_screen(o) + maria_table8(MT_WALL_REACH, side));
+    x = (uint8_t)(object_px_x_in_screen(o) + maria_wall_reach(side));
     for (column = wall_first_column(o->state); column < WALL_COLUMNS; column++) {
-        uint16_t lift = maria_table16(MT_WALL_LIFTS, column);
+        int16_t lift = maria_wall_lift(column);
         uint16_t y = (uint16_t)(object_px_y(o) + lift);
         TerrainPoint point = read_if_on_page(x, y);
 
@@ -583,12 +583,12 @@ static int marked_column(bool above, uint8_t rows)
     int column;
 
     for (column = 0; column < MARKED_COLUMNS; column++) {
-        uint8_t offset = maria_column_offset((unsigned)column);
+        int8_t offset = maria_column_offset((unsigned)column);
         uint8_t x;
         TerrainPoint point;
 
         if (above && offset != 0)
-            offset = (offset & 0x80) ? (uint8_t)(offset + 1) : (uint8_t)(offset - 1);
+            offset = (int8_t)(offset < 0 ? offset + 1 : offset - 1);
         x = (uint8_t)(object_px_x_in_screen(richter()) + offset);
         point = above ? maria_read_above(x, rows) : maria_read_below(x, rows);
         if (point.answer & TILE_MARKED)

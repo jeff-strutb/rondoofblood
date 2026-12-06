@@ -165,7 +165,7 @@ void player_check_turn_window(void)
     g.door_ready = 0;
     if (SUBSTATE(o) != 0)
         return;
-    g.door_ready = player_table8(PT_TURN_STATES, o->state);
+    g.door_ready = player_turn_state(o->state);
     if ((o->facing_left == 0) != right_half)
         g.door_ready = 0;
 }
@@ -189,7 +189,7 @@ void player_note_item_press(void)
 void player_check_item_hearts(void)
 {
     g.item_ready = 0;
-    if (HEARTS >= player_table8(PT_ITEM_COSTS, ITEM_IN_HAND))
+    if (HEARTS >= player_item_cost(ITEM_IN_HAND))
         g.item_ready = ITEM_READY_VALUE;
 }
 

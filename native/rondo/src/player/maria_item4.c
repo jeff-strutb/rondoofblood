@@ -234,11 +234,9 @@ bool maria_item4_blocked(void)
 static void item4_step(void)
 {
     Object *o = maria();
-    uint16_t speed;
 
     maria_animation_tick();
-    speed = maria_table16(MT_ITEM4_WALK_SPEEDS, o->facing_left);
-    o->vx = (int16_t)speed;
+    o->vx = maria_item4_walk_speed(o->facing_left);
     other_side_off();
 }
 

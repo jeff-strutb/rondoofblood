@@ -13,7 +13,6 @@ enum {
     WHIP_CHARGED = 0x0E,                /* the count from which the charged colours show */
     WHIP_TOP = 0x28,                    /* above this row the whip is marked */
     KIND_SPARK = 0x16, SPARK_FRAME = 0x7D, SPARK_ANIMATION = 0x1A,
-    CHARGE_COLOURS = 2,                 /* the charge pads' bytes from this one on hold the charged colours */
     KIND7_FRAME_STEP = 5,               /* his animation's step at which kind 7 appears */
     KIND7_HIT_KIND = 0x0D,
     KIND_COMPANION3 = 3,
@@ -82,7 +81,7 @@ void player_whip_frame(unsigned slot)
         HIT_KIND(o) = WHIP_HIT_KIND;
         player_object_from_player(slot);
         player_object_at_player_place(slot);
-        player_object_start_animation(slot, player_table8(PT_WHIP_ANIMATIONS, richter()->state));
+        player_object_start_animation(slot, player_whip_animation(richter()->state));
         return;
     }
     player_object_mark_off(slot);
@@ -90,7 +89,7 @@ void player_whip_frame(unsigned slot)
     OUT_COUNT(o)++;                             /* how long it has been out: the charge's count */
     player_object_charge(slot);
     player_object_at_player_place(slot);
-    animation = player_table8(PT_WHIP_ANIMATIONS, richter()->state);
+    animation = player_whip_animation(richter()->state);
     ANIMATION(o) = animation;
     if (animation == WHIP_NO_ANIMATION || SUBSTATE(richter()) != PLAYER_STEP_ATTACK) {
         object_clear(slot);
@@ -102,7 +101,7 @@ void player_whip_frame(unsigned slot)
         return;
     }
     if (OUT_COUNT(o) >= WHIP_CHARGED)
-        o->sprite_attr = (uint8_t)(player_table8(PT_CHARGE_PADS, CHARGE_COLOURS + (uint8_t)(OUT_COUNT(o) - WHIP_CHARGED)) | 0x80);
+        o->sprite_attr = (uint8_t)(player_charge_colour((uint8_t)(OUT_COUNT(o) - WHIP_CHARGED)) | 0x80);
     player_object_flash(slot);
     whip_strike(slot);
     player_object_hitbox_on(slot);
@@ -199,7 +198,7 @@ void player_kind7_frame(unsigned slot)
     if (o->state == 0) {
         if (ANIMATION_AT(him) != KIND7_FRAME_STEP)
             return;
-        o->frame = player_object_table8(POT_KIND7_FRAMES, him->state);
+        o->frame = player_object_kind7_frame(him->state);
         o->sprite_set = SPRITE_SET_PLAYER_OBJECTS;
         player_object_from_player(slot);
         player_object_hitbox_on(slot);
@@ -208,7 +207,7 @@ void player_kind7_frame(unsigned slot)
         player_object_next_state(slot);
         return;
     }
-    o->frame = player_object_table8(POT_KIND7_FRAMES, him->state);
+    o->frame = player_object_kind7_frame(him->state);
     if (KIND7_STRUCK(o) == 0) {
         hitter = HIT_BY_SLOT(o);
         if (hitter >= SLOT_FIRST_ENEMY && g.objects[hitter].hitbox_on >= STRIKING)

@@ -32,8 +32,7 @@ enum {
     PAD_DIRECTIONS = 0xF0,
     LIFE_LOST_SUB_STEP = 4,             /* g.sub_step when the health has run out */
     SOUND_LIFE_LOST = 0x68,
-    KEEP_LAST_POINT = 1,
-    HITBOX_ENTRY_SHIFT = 2              /* four bytes a hitbox */
+    KEEP_LAST_POINT = 1
 };
 
 /*
@@ -268,7 +267,7 @@ WaitRun maria_frame(void)
 {
     Object *o = maria();
     uint8_t before;
-    unsigned hitbox;
+    MariaHitbox hitbox;
 
     if (PAD_FORCE_FRAMES(o) != 0) {
         PAD_FORCE_FRAMES(o)--;
@@ -291,10 +290,10 @@ WaitRun maria_frame(void)
     maria_check_item_hearts();
     if (o->frame != before)
         maria_animation_sound();
-    hitbox = (uint8_t)(maria_table8(MT_ANIMATION_HITBOX_INDEX, o->frame) << HITBOX_ENTRY_SHIFT);
-    o->hitbox_dx = maria_table8(MT_ANIMATION_HITBOX, hitbox);
-    o->hitbox_dy = maria_table8(MT_ANIMATION_HITBOX, hitbox + 1);
-    o->hitbox_half_w = maria_table8(MT_ANIMATION_HITBOX, hitbox + 2);
-    o->hitbox_half_h = maria_table8(MT_ANIMATION_HITBOX, hitbox + 3);
+    hitbox = maria_hitbox(maria_hitbox_number(o->frame));
+    o->hitbox_dx = (uint8_t)hitbox.dx;
+    o->hitbox_dy = (uint8_t)hitbox.dy;
+    o->hitbox_half_w = hitbox.half_w;
+    o->hitbox_half_h = hitbox.half_h;
     return WAIT_DONE;
 }

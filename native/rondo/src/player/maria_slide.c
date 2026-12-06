@@ -53,9 +53,7 @@ static void slide_end(void)
 static void to_slide_air(void)
 {
     Object *o = maria();
-    uint16_t speed = maria_table16(MT_SLIDE_AIR_SPEEDS, o->facing_left);
-
-    o->vx = (int16_t)speed;
+    o->vx = maria_slide_air_speed(o->facing_left);
     o->state = MARIA_STATE_SLIDE_AIR;
     SUBSTATE(o) = 0;
 }
@@ -73,7 +71,7 @@ static void slide_slow(void)
 
     if (o->vx == 0)
         return;
-    o->vx = (int16_t)(o->vx + maria_table16(MT_SLIDE_FRICTION, o->facing_left));
+    o->vx = (int16_t)(o->vx + maria_slide_friction(o->facing_left));
     if ((o->vx < 0) != was_left)
         maria_stop_x();
 }
@@ -139,7 +137,6 @@ void maria_state_slide_held(void)
 void maria_state_slide(void)
 {
     Object *o = maria();
-    uint16_t speed;
 
     if (SUBSTATE(o) == 0) {
         maria_feet_marked();
@@ -169,8 +166,7 @@ void maria_state_slide(void)
     maria_stop_x();
     if (!(g.pad_held & PAD_HORIZONTAL))
         return;
-    speed = maria_table16(MT_CRAWL_SPEEDS, (g.pad_held & PAD_RIGHT_BIT) ? 0 : 1);
-    o->vx = (int16_t)speed;
+    o->vx = maria_crawl_speed((g.pad_held & PAD_RIGHT_BIT) ? 0 : 1);
 }
 
 /*

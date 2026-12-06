@@ -122,10 +122,9 @@ static void piece_start(unsigned slot)
 
     if (--o->anim_timer != 0)
         return;
-    player_object_at_player(slot, (int8_t)player_table8(PT_DEATH_PIECE_X_OFFSET, slot),
-                            (int8_t)player_table8(PT_DEATH_PIECE_Y_OFFSET, slot));
-    o->vy = (int16_t)player_table16(PT_DEATH_PIECE_Y_SPEED, slot);     /* flung up: a negative speed, the whole value */
-    player_object_set_vx(slot, player_table16(PT_DEATH_PIECE_X_SPEED, slot));
+    player_object_at_player(slot, player_death_piece_x_offset(slot), player_death_piece_y_offset(slot));
+    o->vy = player_death_piece_y_speed(slot);                   /* flung up: a negative speed, the whole value */
+    player_object_set_vx(slot, player_death_piece_x_speed(slot));
     player_object_mark_on(slot);
     player_object_start_animation(slot, PIECE_ANIMATION);
 }

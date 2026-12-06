@@ -23,7 +23,7 @@
 #define OBJECT_SLOW_SKIPS 32            /* each: the wave counter's low three bits plus a row of $00, $08, $10 or $18 */
 #define OBJECT_SPAWN_ROWS 8
 #define OBJECT_TILE_HANDLERS 28         /* the attributes $80 to $9B */
-#define OBJECT_TILE_TABLES 10           /* TileTable's */
+#define OBJECT_TILE_TABLE_BYTES 256     /* each tile table as the overlay lays it out: every index a byte reaches */
 #define OBJECT_DEBRIS_KINDS 4           /* the dispatch gives object_kind_debris the kinds $1B to $1E (and $9B to $9E): index 0, 2, 4, 6 */
 #define OBJECT_PROBE_COLUMNS 4
 
@@ -46,7 +46,18 @@ typedef struct ObjectData {
     uint8_t frame_by_kind[2];
     StageSpawnRow spawn_rows[OBJECT_SPAWN_ROWS];
     TileHandler tile_handlers[OBJECT_TILE_HANDLERS];        /* by the attribute less $80 */
-    uint8_t tile_tables[OBJECT_TILE_TABLES][256];           /* by TileTable, then the index in a byte */
+    /* the slope handlers' tables, each by its own index in a byte (an index past the table'"'"'s end reads what follows it, as the original does);
+       every value is a signed row offset in pixels (the table values run -8 to +6 where the handlers read them) */
+    int8_t tile_half_steps_a[OBJECT_TILE_TABLE_BYTES];      /* steps for the tiles $87 to $8A by half of the tile */
+    int8_t tile_half_steps_b[OBJECT_TILE_TABLE_BYTES];      /* steps for the tiles $8C to $8F by half of the tile */
+    int8_t tile_steps_c[OBJECT_TILE_TABLE_BYTES];           /* steps for tile $80 by column */
+    int8_t tile_rows_a[OBJECT_TILE_TABLE_BYTES];            /* new rows for tile $81 by row and column */
+    int8_t tile_rows_b[OBJECT_TILE_TABLE_BYTES];            /* new rows for tile $82 by row and column */
+    int8_t tile_steps_d[OBJECT_TILE_TABLE_BYTES];           /* steps for tile $83 by column */
+    int8_t tile_rows_c[OBJECT_TILE_TABLE_BYTES];            /* new rows for tile $84 by row and column */
+    int8_t tile_rows_d[OBJECT_TILE_TABLE_BYTES];            /* new rows for tile $85 by row and column */
+    int8_t tile_rows_e[OBJECT_TILE_TABLE_BYTES];            /* new rows for tile $90 by row and column */
+    int8_t tile_row_offsets[OBJECT_TILE_TABLE_BYTES];       /* offsets by column for the tiles $91 to $93 */
     uint8_t item_heart_sound[256];                          /* the items' tables, each by its own index (src/data/object_tables.h) */
     uint8_t item_heart_add[256];                            /* hearts, numbers */
     uint8_t item_score_add[256];                            /* points, numbers */

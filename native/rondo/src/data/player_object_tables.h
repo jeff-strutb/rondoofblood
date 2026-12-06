@@ -15,42 +15,47 @@
 
 #include "data/player_tables.h"
 
-typedef enum PlayerObjectTable {
-    /* bytes */
-    POT_COMPANION_PLACES,               /* RichterCompanionPlaces: a kind 4 companion's (across, down) offsets from him, signed */
-    POT_COMPANION_PLACE_BY_STATE,       /* RichterCompanionPlaceByState: where in the places, by his state (13) */
-    POT_KIND3_EDGE_SCREENS,             /* RichterKind3EdgeScreens: the X high byte kind 3 is emptied at, by facing */
-    POT_KIND3_ANIMATIONS,               /* RichterKind3Animations: by the high nibble of its count (16) */
-    POT_KIND3_TOP_SPEEDS,               /* RichterKind3TopSpeeds: the X speed's high byte it eases to, by facing */
-    POT_KIND6_TIMERS,                   /* RichterKind6Timers: two bytes by slot less 4 */
-    POT_KIND7_FRAMES,                   /* RichterKind7Frames: kind 7's frame, by his state (13) */
-    POT_KIND11_WOBBLE,                  /* RichterKind11Wobble: the angle's step, by facing plus OBJ_WORK_J (8) */
-    POT_KIND11_WOBBLE_STEPS,            /* RichterKind11WobbleSteps: OBJ_WORK_J by the speed's high byte */
-    POT_KIND11_ANGLES,                  /* RichterKind11Angles: the starting angle, by slot */
-    POT_KIND6_ANGLES,                   /* RichterKind6Angles: kind 6's starting angle, by slot */
-    POT_KIND8_DELAYS,                   /* RichterKind8Delays: kind 8's delay (and count), by slot */
-    POT_KIND15_FRAMES,                  /* RichterKind15Frames: kind $0F's frame (4) */
-    POT_KIND17_ATTRIBUTES,              /* RichterKind17Attributes: kind $11's sprite attribute (2) */
-    POT_KIND18_SOUNDS,                  /* RichterKind18Sounds: kind $12's sound by the side it crosses to (2) */
-    POT_KIND20_ANGLES,                  /* RichterKind20Angles: kind $14's starting angle, by slot */
-    POT_BYTE_TABLES,
-    /* words (low byte first; an element is two bytes) */
-    POT_KIND3_EASES = 0x100,            /* RichterKind3Eases: kind 3's X speed step, by facing */
-    POT_KIND5_SPEEDS_Y,                 /* RichterKind5SpeedsY: kind 5's Y speed, by slot less 5 */
-    POT_BOUNCE_SPEEDS_X,                /* RichterBounceSpeedsX: the X speed of a bounce, by facing */
-    POT_KIND4_WALL_REACH,               /* RichterKind4WallReach: how far across kind 4 looks for a wall, by facing */
-    POT_KIND12_ACROSS,                  /* RichterKind12Across: kind $0C's offset across, by facing */
-    POT_KIND12_DROPS,                   /* RichterKind12Drops: kind $0C's offset down, by slot less 5 */
-    POT_KIND13_REACH_A,                 /* RichterKind13ReachA: kind $0D's offset across in his state $0B, by facing */
-    POT_KIND13_REACH_B,                 /* RichterKind13ReachB: the same in his state $0C */
-    POT_KIND19_PULLS,                   /* RichterKind19Pulls: kind $13's X speed step, by facing */
-    POT_WORD_TABLES
-} PlayerObjectTable;
+/* A kind 4 companion's offsets from him: across and down, in pixels. */
+typedef struct PlayerCompanionPlace {
+    int8_t across, down;
+} PlayerCompanionPlace;
 
-/* Element `index` of a table of bytes or of words (the enum says which). A table has as many elements as the game can ask for
-   (player_object_data.h says why for each); an index past them ends the run with a message. */
-uint8_t player_object_table8(PlayerObjectTable table, unsigned index);
-uint16_t player_object_table16(PlayerObjectTable table, unsigned index);
+/* Kind 6's two timers by its slot: the first goes to the animation timer (ANIMATION_TIMER), the second to the object's anim_timer. */
+typedef struct PlayerKind6Timers {
+    uint8_t animation_timer;
+    uint8_t timer;
+} PlayerKind6Timers;
+
+/* Each table is read by what it holds. A table has as many elements as the game can ask for (player_object_data.h says why for
+   each); an index past them ends the run with a message naming the table. */
+
+/* RichterCompanionPlaces: a kind 4 companion's offsets from him, by the pair's number: (slot less 1) plus the state's place. */
+PlayerCompanionPlace player_object_companion_place(unsigned pair);
+uint8_t player_object_companion_state_place(unsigned state);    /* RichterCompanionPlaceByState: the state's part of the pair's number */
+uint8_t player_object_kind3_edge_screen(unsigned facing);       /* RichterKind3EdgeScreens: the X screen kind 3 is emptied at, by facing */
+uint8_t player_object_kind3_animation(unsigned nibble);         /* RichterKind3Animations: by the high nibble of its count */
+int8_t player_object_kind3_top_speed(unsigned facing);          /* RichterKind3TopSpeeds: the X speed's high byte it eases to */
+/* RichterKind6Timers: kind 6's two timers by its slot less 4, taken in seven bits as the original's (slot less 4) << 1 in a byte. */
+PlayerKind6Timers player_object_kind6_timers(unsigned slot_less_4);
+uint8_t player_object_kind7_frame(unsigned state);              /* RichterKind7Frames: kind 7's frame, by his state */
+int8_t player_object_kind11_wobble(unsigned index);             /* RichterKind11Wobble: the angle's step, by facing plus the wobble step */
+uint8_t player_object_kind11_wobble_step(unsigned speed_high);  /* RichterKind11WobbleSteps: the wobble step by the speed's high byte */
+uint8_t player_object_kind11_angle(unsigned slot);              /* RichterKind11Angles: the starting angle, by slot */
+uint8_t player_object_kind6_angle(unsigned slot);               /* RichterKind6Angles */
+uint8_t player_object_kind8_delay(unsigned slot);               /* RichterKind8Delays: kind 8's delay (and count), by slot */
+uint8_t player_object_kind15_frame(unsigned index);             /* RichterKind15Frames */
+uint8_t player_object_kind17_attribute(unsigned index);         /* RichterKind17Attributes: the sprite attribute */
+uint8_t player_object_kind18_sound(unsigned side);              /* RichterKind18Sounds: the sound by the side it crosses to */
+uint8_t player_object_kind20_angle(unsigned slot);              /* RichterKind20Angles: the starting angle, by slot */
+int16_t player_object_kind3_ease(unsigned facing);              /* RichterKind3Eases: kind 3's X speed step, by facing */
+int16_t player_object_kind5_speed_y(unsigned slot_less_5);      /* RichterKind5SpeedsY: kind 5's Y speed */
+int16_t player_object_bounce_speed_x(unsigned facing);          /* RichterBounceSpeedsX: the X speed of a bounce */
+int16_t player_object_kind4_wall_reach(unsigned facing);        /* RichterKind4WallReach: how far across kind 4 looks for a wall */
+int16_t player_object_kind12_across(unsigned facing);           /* RichterKind12Across: kind $0C's offset across */
+int16_t player_object_kind12_drop(unsigned slot_less_5);        /* RichterKind12Drops: kind $0C's offset down */
+int16_t player_object_kind13_reach_a(unsigned facing);          /* RichterKind13ReachA: kind $0D's offset across in his state $0B */
+int16_t player_object_kind13_reach_b(unsigned facing);          /* RichterKind13ReachB: the same in his state $0C */
+int16_t player_object_kind19_pull(unsigned facing);             /* RichterKind19Pulls: kind $13's X speed step */
 
 /* Kind 3's X speed after a deflection (8.8), by facing (RichterKind3DeflectSpeeds: the byte of both halves of the speed). */
 int16_t player_object_kind3_deflect_speed(unsigned facing);

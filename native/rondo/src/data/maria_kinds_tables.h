@@ -11,25 +11,27 @@
 
 #include <stdint.h>
 
-typedef enum MariaKindsTable {
-    /* bytes */
-    MKT_KIND15_START_PLACES,            /* MariaKind15StartPlaces: kind 15's X low and Y low at its start facing right, a pair by slot less 5 */
-    MKT_KIND15_START_PLACES_LEFT,       /* MariaKind15StartPlacesLeft: the same pairs facing left */
-    MKT_KIND19_TARGETS_X,               /* MariaKind19TargetsX: the X low byte each kind 19 object aims at, by slot less 5 */
-    MKT_KIND19_TARGETS_Y,               /* MariaKind19TargetsY: the Y low byte each kind 19 object aims at and stops past */
-    MKT_KIND19_ANIMATIONS,              /* MariaKind19Animations: each kind 19 object's animation at its start */
-    MKT_KIND19_WAITS,                   /* MariaKind19Waits: each kind 19 object's wait once it has arrived */
-    MKT_BYTE_TABLES,
-    /* words (low byte first; an element is two bytes) */
-    MKT_KIND15_START_SPEEDS_X = 0x100,  /* MariaKind15StartSpeedsX: kind 15's X speed at its start, by slot less 5 */
-    MKT_KIND15_START_SPEEDS_Y,          /* MariaKind15StartSpeedsY: kind 15's Y speed at its start, by slot less 5 */
-    MKT_KIND15_RAIN_PLACES,             /* MariaKind15RainPlaces: a kind 11 piece's place from kind 15: X then Y, two words by (count and 7) */
-    MKT_WORD_TABLES
-} MariaKindsTable;
+/* A place by its two bytes: the pixels across and down within the screen (an X low byte and a Y low byte). */
+typedef struct MariaKindsPlace {
+    uint8_t x;
+    uint8_t y;
+} MariaKindsPlace;
 
-/* Element `index` of a table of bytes or of words (the enum says which). */
-uint8_t maria_kinds_table8(MariaKindsTable table, unsigned index);
-uint16_t maria_kinds_table16(MariaKindsTable table, unsigned index);
+/* A place's offset in pixels (signed), added to another place. */
+typedef struct MariaKindsOffset {
+    int16_t x;
+    int16_t y;
+} MariaKindsOffset;
+
+/* Each table by what it holds (symbols of src/rondo/include/ram.h); an index past a table's domain ends the run with the table's name
+   (data/maria_kinds_data.h gives the domains). */
+MariaKindsPlace maria_kind15_start_place(unsigned left, unsigned index);   /* MariaKind15StartPlaces / MariaKind15StartPlacesLeft: kind 15's place at its start (facing right, or left when `left`), by slot less 5 */
+int16_t maria_kind15_start_speed_x(unsigned index);     /* MariaKind15StartSpeedsX: kind 15's X speed at its start (8.8, signed), by slot less 5 */
+int16_t maria_kind15_start_speed_y(unsigned index);     /* MariaKind15StartSpeedsY: kind 15's Y speed at its start (8.8, signed), by slot less 5 */
+MariaKindsOffset maria_kind15_rain_place(unsigned count);   /* MariaKind15RainPlaces: a kind 11 piece's offset from kind 15, by (count and 7) */
+MariaKindsPlace maria_kind19_target(unsigned index);    /* MariaKind19TargetsX and Y: the place each kind 19 object aims at (Y: and stops past), by slot less 5 */
+uint8_t maria_kind19_animation(unsigned index);         /* MariaKind19Animations: each kind 19 object's animation at its start */
+uint8_t maria_kind19_wait(unsigned index);              /* MariaKind19Waits: each kind 19 object's wait once it has arrived */
 
 /* Kind 15's X speed step added each frame of its ride (8.8, signed), by facing (MariaKind15RideSpeedsHi as the whole speed). */
 int16_t maria_kind15_ride_speed(unsigned facing);

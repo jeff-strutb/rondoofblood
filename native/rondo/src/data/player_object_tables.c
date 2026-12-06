@@ -1,7 +1,7 @@
 /*
  * player_object_tables.c: the tables of Richter's objects (player_object_tables.h), over the tables as the game holds them
  * (player_object_data.h, written by tools/tablegen/gen_player_object.c from the player overlay). This file knows no address and
- * no place on the disc: it maps each table to its array, and an index past the array's end (an index the game cannot give; see
+ * no place on the disc: it reads each table as the type it holds, and an index past the array's end (an index the game cannot give; see
  * player_object_data.h) ends the run.
  */
 #include <stdio.h>
@@ -10,52 +10,6 @@
 #include "data/player_object_data.h"
 #include "data/player_object_tables.h"
 
-typedef struct Bytes {
-    const char *name;
-    const uint8_t *at;
-    unsigned count;
-} Bytes;
-
-typedef struct Words {
-    const char *name;
-    const uint16_t *at;
-    unsigned count;
-} Words;
-
-#define BYTES(field) { #field, player_object_data.field, (unsigned)(sizeof player_object_data.field / sizeof player_object_data.field[0]) }
-#define WORDS(field) BYTES(field)
-
-static const Bytes byte_tables[POT_BYTE_TABLES] = {
-    [POT_COMPANION_PLACES] = BYTES(companion_places),
-    [POT_COMPANION_PLACE_BY_STATE] = BYTES(companion_place_by_state),
-    [POT_KIND3_EDGE_SCREENS] = BYTES(kind3_edge_screens),
-    [POT_KIND3_ANIMATIONS] = BYTES(kind3_animations),
-    [POT_KIND3_TOP_SPEEDS] = BYTES(kind3_top_speeds),
-    [POT_KIND6_TIMERS] = BYTES(kind6_timers),
-    [POT_KIND7_FRAMES] = BYTES(kind7_frames),
-    [POT_KIND11_WOBBLE] = BYTES(kind11_wobble),
-    [POT_KIND11_WOBBLE_STEPS] = BYTES(kind11_wobble_steps),
-    [POT_KIND11_ANGLES] = BYTES(kind11_angles),
-    [POT_KIND6_ANGLES] = BYTES(kind6_angles),
-    [POT_KIND8_DELAYS] = BYTES(kind8_delays),
-    [POT_KIND15_FRAMES] = BYTES(kind15_frames),
-    [POT_KIND17_ATTRIBUTES] = BYTES(kind17_attributes),
-    [POT_KIND18_SOUNDS] = BYTES(kind18_sounds),
-    [POT_KIND20_ANGLES] = BYTES(kind20_angles)
-};
-
-static const Words word_tables[POT_WORD_TABLES - POT_KIND3_EASES] = {
-    [POT_KIND3_EASES - POT_KIND3_EASES] = WORDS(kind3_eases),
-    [POT_KIND5_SPEEDS_Y - POT_KIND3_EASES] = WORDS(kind5_speeds_y),
-    [POT_BOUNCE_SPEEDS_X - POT_KIND3_EASES] = WORDS(bounce_speeds_x),
-    [POT_KIND4_WALL_REACH - POT_KIND3_EASES] = WORDS(kind4_wall_reach),
-    [POT_KIND12_ACROSS - POT_KIND3_EASES] = WORDS(kind12_across),
-    [POT_KIND12_DROPS - POT_KIND3_EASES] = WORDS(kind12_drops),
-    [POT_KIND13_REACH_A - POT_KIND3_EASES] = WORDS(kind13_reach_a),
-    [POT_KIND13_REACH_B - POT_KIND3_EASES] = WORDS(kind13_reach_b),
-    [POT_KIND19_PULLS - POT_KIND3_EASES] = WORDS(kind19_pulls)
-};
-
 static void outside(const char *name, unsigned index, unsigned count)
 {
     fprintf(stderr, "rondo: the table %s of Richter's objects has %u elements, none at %u (tools/tablegen/gen_player_object.c says which the game gives)\n",
@@ -63,22 +17,51 @@ static void outside(const char *name, unsigned index, unsigned count)
     exit(1);
 }
 
-uint8_t player_object_table8(PlayerObjectTable table, unsigned index)
+static unsigned in_table(const char *name, unsigned index, unsigned count)
 {
-    const Bytes *t = &byte_tables[table];
-
-    if (index >= t->count)
-        outside(t->name, index, t->count);
-    return t->at[index];
+    if (index >= count)
+        outside(name, index, count);
+    return index;
 }
 
-uint16_t player_object_table16(PlayerObjectTable table, unsigned index)
-{
-    const Words *t = &word_tables[table - POT_KIND3_EASES];
+#define ELEMENTS(field) (unsigned)(sizeof player_object_data.field / sizeof player_object_data.field[0])
+#define AT(field, index) player_object_data.field[in_table(#field, index, ELEMENTS(field))]
 
-    if (index >= t->count)
-        outside(t->name, index, t->count);
-    return t->at[index];
+/* One reader per table: the element `index`, in the table's own type. */
+#define TABLE(type, name, field) type name(unsigned index) { return AT(field, index); }
+TABLE(uint8_t, player_object_companion_state_place, companion_place_by_state)
+TABLE(uint8_t, player_object_kind3_edge_screen, kind3_edge_screens)
+TABLE(uint8_t, player_object_kind3_animation, kind3_animations)
+TABLE(int8_t, player_object_kind3_top_speed, kind3_top_speeds)
+TABLE(uint8_t, player_object_kind7_frame, kind7_frames)
+TABLE(int8_t, player_object_kind11_wobble, kind11_wobble)
+TABLE(uint8_t, player_object_kind11_wobble_step, kind11_wobble_steps)
+TABLE(uint8_t, player_object_kind11_angle, kind11_angles)
+TABLE(uint8_t, player_object_kind6_angle, kind6_angles)
+TABLE(uint8_t, player_object_kind8_delay, kind8_delays)
+TABLE(uint8_t, player_object_kind15_frame, kind15_frames)
+TABLE(uint8_t, player_object_kind17_attribute, kind17_attributes)
+TABLE(uint8_t, player_object_kind18_sound, kind18_sounds)
+TABLE(uint8_t, player_object_kind20_angle, kind20_angles)
+TABLE(int16_t, player_object_kind3_ease, kind3_eases)
+TABLE(int16_t, player_object_kind5_speed_y, kind5_speeds_y)
+TABLE(int16_t, player_object_bounce_speed_x, bounce_speeds_x)
+TABLE(int16_t, player_object_kind4_wall_reach, kind4_wall_reach)
+TABLE(int16_t, player_object_kind12_across, kind12_across)
+TABLE(int16_t, player_object_kind12_drop, kind12_drops)
+TABLE(int16_t, player_object_kind13_reach_a, kind13_reach_a)
+TABLE(int16_t, player_object_kind13_reach_b, kind13_reach_b)
+TABLE(int16_t, player_object_kind19_pull, kind19_pulls)
+
+PlayerCompanionPlace player_object_companion_place(unsigned pair)
+{
+    return AT(companion_places, pair);
+}
+
+/* the original read the pair of timers at (slot less 4) << 1 in a byte: the pair's number is in seven bits */
+PlayerKind6Timers player_object_kind6_timers(unsigned slot_less_4)
+{
+    return player_object_data.kind6_timers[slot_less_4 & (PLAYER_KIND6_TIMERS - 1u)];
 }
 
 PlayerAnimList player_object_animation_list(unsigned animation)
@@ -103,16 +86,6 @@ Kind13List player_object_kind13_list(unsigned index)
     }
     return list;
 }
-
-static unsigned in_table(const char *name, unsigned index, unsigned count)
-{
-    if (index >= count)
-        outside(name, index, count);
-    return index;
-}
-
-#define ELEMENTS(field) (unsigned)(sizeof player_object_data.field / sizeof player_object_data.field[0])
-#define AT(field, index) player_object_data.field[in_table(#field, index, ELEMENTS(field))]
 
 int16_t player_object_kind3_deflect_speed(unsigned facing) { return AT(kind3_deflect_speeds, facing); }
 uint16_t player_object_kind6_place_x(unsigned index) { return AT(kind6_places_x, index & (PLAYER_KIND6_PLACES - 1u)); }

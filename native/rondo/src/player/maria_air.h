@@ -77,8 +77,8 @@ void maria_climb_turn(void);
 void maria_climb_up(void);
 /* @routine 01DE:79B MariaClimbLetGo: lets go of the ledge: a jump, or a drop down a ladder. */
 void maria_climb_let_go(void);
-/* @routine 01E0:2C7 MariaReadAtOffset: the terrain read at her place plus the pair at `offset` of the probe offsets; its answer. */
-uint8_t maria_read_at_offset(unsigned offset);
+/* @routine 01E0:2C7 MariaReadAtOffset: the terrain read at her place plus the probe offsets' pair number `probe_number`; its answer. */
+uint8_t maria_read_at_offset(unsigned probe_number);
 /* @routine 01E0:37A MariaJumpOrClimb: the jump pressed; with down held, only when a ladder is below. */
 bool maria_jump_or_climb(void);
 /* @routine 01E0:414 MariaNotePressesB: keeps this frame's presses of buttons II and I in g.forced_press_b. */

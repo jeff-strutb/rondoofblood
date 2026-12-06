@@ -281,10 +281,18 @@ TileHandler tile_handler(uint8_t attribute)
     return selected()->tile_handlers[attribute - 0x80u];
 }
 
-uint8_t tile_table_byte(TileTable table, uint8_t index)
-{
-    return selected()->tile_tables[below((unsigned)table, OBJECT_TILE_TABLES, "tile table")][index];
-}
+#define TILE_TABLE(name, field) \
+    int8_t name(uint8_t index) { return selected()->field[index]; }
+TILE_TABLE(tile_half_step_a, tile_half_steps_a)
+TILE_TABLE(tile_half_step_b, tile_half_steps_b)
+TILE_TABLE(tile_step_c, tile_steps_c)
+TILE_TABLE(tile_row_a, tile_rows_a)
+TILE_TABLE(tile_row_b, tile_rows_b)
+TILE_TABLE(tile_step_d, tile_steps_d)
+TILE_TABLE(tile_row_c, tile_rows_c)
+TILE_TABLE(tile_row_d, tile_rows_d)
+TILE_TABLE(tile_row_e, tile_rows_e)
+TILE_TABLE(tile_row_offset, tile_row_offsets)
 
 /* ---- the objects the death of an enemy leaves (kinds $9B to $9E): the index is the kind less $9B, doubled in a byte ---- */
 uint16_t debris_speed(uint8_t index)

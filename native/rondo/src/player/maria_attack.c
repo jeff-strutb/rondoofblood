@@ -5,7 +5,7 @@
  *
  * Her attack is an object: slot 3, or 4 when 3 is out, of kind 1, with sound 4. An item thrown is an object of the item's number
  * in slot 5 (8 when 5 is out); item 7 also takes an attack slot and an object of kind 7 in slots 5 to 14 that keeps the attack's
- * slot; item 4 is a state of its own ($10, maria_item4.c). The item crash puts the item's crash object in slot 5 (MT_CRASH_KINDS),
+ * slot; item 4 is a state of its own ($10, maria_item4.c). The item crash puts the item's crash object in slot 5 (maria_crash_kind),
  * slows time (g.time_slow_mode 2) and runs a frame handler by its kind.
  */
 #include <stdbool.h>
@@ -27,7 +27,7 @@ enum {
     SOUND_ATTACK = 4, SOUND_THROW = 0x69, SOUND_SEQUENCE = 0x6A,
     ITEM_FOUR = 4, ITEM_SEVEN = 7,
     ITEM4_EXTRA_HEARTS = 50,            /* hearts from which item 4 also puts its second object in slot 9 */
-    ITEM4_NOT_NOW = 2,                  /* MT_ITEM4_BY_STATE's answer for a state item 4 cannot be thrown in */
+    ITEM4_NOT_NOW = 2,                  /* maria_item4_throw's answer for a state item 4 cannot be thrown in */
     ATTACK_SEQUENCE = 0x80,             /* g.attack_kind's bit 7: her pad sequence's move */
     STEP_ATTACK = 1, STEP_CRASH = 2, STEP_CRASH_AIR = 5,
     ANIM_ATTACK = 0x20, ANIM_CRASH = 0x2A, ANIM_CRASH_AIR = 0x2B, ANIM_SEQUENCE = 0x29,
@@ -48,11 +48,11 @@ static void crash_start(uint8_t animation)
     maria_animation_set(animation);
     maria_stop_moving();
     object_clear(SLOT_ITEM);
-    kind = maria_table8(MT_CRASH_KINDS, ITEM_IN_HAND);
+    kind = maria_crash_kind(ITEM_IN_HAND);
     g.objects[SLOT_ITEM].kind = kind;
     index = (uint8_t)(kind - CRASH_KIND_BASE);
     CRASH_KIND = index;
-    sound = maria_table8(MT_CRASH_SOUNDS, index);
+    sound = maria_crash_sound(index);
     if (sound != 0)
         sound_play(sound);
     CRASH_PHASE = 0;
@@ -203,7 +203,7 @@ void maria_attack_from_use(void)
  * @routine 01DD:42D MariaThrowItem
  * WHAT IT DOES: Throws the item in hand, with sound $69. Item 7 starts her attack and, with it, an object of kind 7 in the first
  * empty slot of 5 to 14 that keeps the attack's slot (OBJ_WORK_D). Item 4 is a state of its own: state $10 with animation $26
- * standing or $27 walking (nothing in a state MT_ITEM4_BY_STATE gives 2), no speed, an object of kind 4 in slot 5 and, with $50
+ * standing or $27 walking (nothing in a state maria_item4_throw gives 2), no speed, an object of kind 4 in slot 5 and, with $50
  * hearts or more, one of kind $0C in slot 9. Any other item is an object of the item's number in slot 5, or in 8 when 5 is out,
  * and g.forced_press_b is cleared.
  * WAITS: no.
@@ -231,7 +231,7 @@ bool maria_throw_item(void)
         return true;
     }
     if (item == ITEM_FOUR) {
-        choice = maria_table8(MT_ITEM4_BY_STATE, o->state);
+        choice = maria_item4_throw(o->state);
         if (choice == ITEM4_NOT_NOW)
             return true;
         maria_animation_set(choice == 0 ? ANIM_ITEM4 : ANIM_ITEM4_WALK);
@@ -494,9 +494,7 @@ void maria_set_animation_zero(void)
 void maria_speed_walk(void)
 {
     Object *o = maria();
-    uint16_t speed = maria_table16(MT_WALK_SPEEDS, o->facing_left);
-
-    o->vx = (int16_t)speed;
+    o->vx = maria_walk_speed(o->facing_left);
 }
 
 /*
@@ -582,8 +580,8 @@ void maria_climb_hold(void)
     unsigned high = (unsigned)(o->state - 5) >> 1;
 
     g.attack_kind = 0;
-    o->frame = maria_table8(MT_CLIMB_FRAMES, high);
-    ANIMATION(o) = maria_table8(MT_CLIMB_WORK, high);
+    o->frame = maria_climb_hold_frame(high);
+    ANIMATION(o) = maria_climb_hold_animation(high);
     ANIMATION_TIMER(o) = TIMER_STOPPED;
     SUBSTATE(o) = 0;
 }

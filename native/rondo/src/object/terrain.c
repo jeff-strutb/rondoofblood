@@ -87,30 +87,29 @@ static uint8_t slope_row(uint8_t attribute, uint8_t column, uint8_t row)
     TileHandler handler = tile_handler(attribute);
     unsigned right = (column & 4u) != 0;
     unsigned pair;
-    uint8_t offset;
+    int8_t offset;
 
     switch (handler) {
-    case TILE_HANDLER_STEP_C: return (uint8_t)(row + tile_table_byte(TILE_TABLE_STEPS_C, column));
-    case TILE_HANDLER_STEP_D: return (uint8_t)(row + tile_table_byte(TILE_TABLE_STEPS_D, column));
-    case TILE_HANDLER_ROW_A: return tile_table_byte(TILE_TABLE_ROWS_A, (uint8_t)((row << 3) + column));
-    case TILE_HANDLER_ROW_B: return tile_table_byte(TILE_TABLE_ROWS_B, (uint8_t)((row << 3) + column));
-    case TILE_HANDLER_ROW_C: return tile_table_byte(TILE_TABLE_ROWS_C, (uint8_t)((row << 3) + column));
-    case TILE_HANDLER_ROW_D: return tile_table_byte(TILE_TABLE_ROWS_D, (uint8_t)((row << 3) + column));
-    case TILE_HANDLER_ROW_E: return tile_table_byte(TILE_TABLE_ROWS_E, (uint8_t)((row << 3) + column));
+    case TILE_HANDLER_STEP_C: return (uint8_t)(row + tile_step_c(column));
+    case TILE_HANDLER_STEP_D: return (uint8_t)(row + tile_step_d(column));
+    case TILE_HANDLER_ROW_A: return (uint8_t)tile_row_a((uint8_t)((row << 3) + column));
+    case TILE_HANDLER_ROW_B: return (uint8_t)tile_row_b((uint8_t)((row << 3) + column));
+    case TILE_HANDLER_ROW_C: return (uint8_t)tile_row_c((uint8_t)((row << 3) + column));
+    case TILE_HANDLER_ROW_D: return (uint8_t)tile_row_d((uint8_t)((row << 3) + column));
+    case TILE_HANDLER_ROW_E: return (uint8_t)tile_row_e((uint8_t)((row << 3) + column));
     case TILE_HANDLER_HALF_STEP_A:              /* the tiles $87 to $8A: the second byte of the tile's pair for the right half */
         pair = (unsigned)(uint8_t)((attribute - 0x83u) << 1);
-        return (uint8_t)(row + tile_table_byte(TILE_TABLE_HALF_STEPS_A, (uint8_t)(pair + (right ? 1u : 0u))));
+        return (uint8_t)(row + tile_half_step_a((uint8_t)(pair + (right ? 1u : 0u))));
     case TILE_HANDLER_HALF_STEP_B:              /* the tiles $8C to $8F: the second byte for the left half */
         pair = (unsigned)(uint8_t)((attribute - 0x8Cu) << 1);
-        return (uint8_t)(row + tile_table_byte(TILE_TABLE_HALF_STEPS_B, (uint8_t)(pair + (right ? 0u : 1u))));
+        return (uint8_t)(row + tile_half_step_b((uint8_t)(pair + (right ? 0u : 1u))));
     case TILE_HANDLER_NUDGE: return (uint8_t)(row + 1);
     case TILE_HANDLER_STEP_TWICE:               /* the offset found through the column's offset */
-        offset = tile_table_byte(TILE_TABLE_OFFSETS, (uint8_t)(tile_table_byte(TILE_TABLE_OFFSETS, column) + 1));
+        offset = tile_row_offset((uint8_t)(tile_row_offset(column) + 1));
         return (uint8_t)(row + offset + 1);
     case TILE_HANDLER_ROW_OFFSET:               /* a new row from the rows table, with the column's offset for its column */
-        return tile_table_byte(TILE_TABLE_ROWS_E,
-                               (uint8_t)((uint8_t)(row << 3) + tile_table_byte(TILE_TABLE_OFFSETS, column) + 1));
-    case TILE_HANDLER_STEP_OFFSET: return (uint8_t)(row + tile_table_byte(TILE_TABLE_OFFSETS, column) + 1);
+        return (uint8_t)tile_row_e((uint8_t)((uint8_t)(row << 3) + tile_row_offset(column) + 1));
+    case TILE_HANDLER_STEP_OFFSET: return (uint8_t)(row + tile_row_offset(column) + 1);
     case TILE_HANDLER_LIFT_7: return (uint8_t)(row - 7);
     case TILE_HANDLER_LIFT_6: return (uint8_t)(row - 6);
     case TILE_HANDLER_LIFT_5: return (uint8_t)(row - 5);

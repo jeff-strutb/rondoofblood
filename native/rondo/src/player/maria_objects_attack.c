@@ -88,7 +88,7 @@ static void attack_fall(unsigned slot)
     maria_object_fall_capped(slot);
     if (!maria_object_animation_ended_after_tick(slot))
         return;
-    OBJECT_FLY_ANGLE(o) = maria_table8(MT_ATTACK_ANGLES, o->facing_left);
+    OBJECT_FLY_ANGLE(o) = maria_attack_angle(o->facing_left);
     maria_object_start_animation(slot, ANIMATION_RETURN);
 }
 

@@ -88,7 +88,7 @@ void player_end_item_crash(void);
 /* @routine 01BA:73A RichterCrashFrame: the frame an item crash shows, by the pair of crash states and the attack's kind. */
 uint8_t player_crash_frame(void);
 /* @routine 01BA:62F RichterMoveStopped: moves him along X by `move`, stops his animation, step 0. Returns his facing. */
-uint8_t player_move_stopped(uint8_t move);
+uint8_t player_move_stopped(int8_t move);
 /* @routine 01B9:2E4 RichterTurnOnPress: turns him to the way just pressed; true when he turned. */
 bool player_turn_on_press(void);
 /* @routine 01B9:1B6 RichterDeathSound: fades the music out and plays the death's sound. */

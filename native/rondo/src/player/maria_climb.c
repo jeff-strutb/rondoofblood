@@ -29,7 +29,7 @@ enum {
     PAD_DIRECTIONS = 0xF0, PAD_BUTTONS = 0x03,
     TURN_AFTER = 7,                     /* frames the pad is held the other way before her hold changes */
     LEDGE_BIT = 0x04,
-    BEHIND_LOOKS = 4,                   /* the offsets of the hold behind her start here in the probe offsets */
+    BEHIND_LOOKS = 2,                   /* the probes of the hold behind her start here in the probe offsets (pair numbers) */
     PAD_II = 0x02, PAD_I = 0x01
 };
 
@@ -62,11 +62,12 @@ void maria_note_presses_b(void)
  * gives the tile's answer. (RichterReadAtOffset in her overlay.)
  * WAITS: no.
  */
-uint8_t maria_read_at_offset(unsigned offset)
+uint8_t maria_read_at_offset(unsigned probe_number)
 {
-    uint8_t x = (uint8_t)(object_px_x_in_screen(maria()) + maria_table8(MT_PROBE_OFFSETS, offset));
+    MariaProbeOffset probe = maria_probe_offset(probe_number);
+    uint8_t x = (uint8_t)(object_px_x_in_screen(maria()) + probe.x);
 
-    return maria_read_on_screen(x, maria_table8(MT_PROBE_OFFSETS, offset + 1)).answer;
+    return maria_read_on_screen(x, (uint8_t)probe.y).answer;
 }
 
 /*
@@ -110,7 +111,7 @@ void maria_climb_move(void)
 {
     Object *o = maria();
     uint8_t before;
-    unsigned at;
+    unsigned way;
 
     maria_stop_moving();
     before = ANIMATION_AT(o);
@@ -118,9 +119,9 @@ void maria_climb_move(void)
         return;
     if (ANIMATION_AT(o) == before)
         return;
-    at = (unsigned)(o->state - FIRST_CLIMB_STATE) << 1;
-    o->vx = (int16_t)(maria_table8(MT_CLIMB_MOVE_SPEEDS, at) << 8);
-    o->vy = (int16_t)(maria_table8(MT_CLIMB_MOVE_SPEEDS, at + 1) << 8);
+    way = (unsigned)(o->state - FIRST_CLIMB_STATE);
+    o->vx = maria_climb_move_speed_x(way);
+    o->vy = maria_climb_move_speed_y(way);
 }
 
 /*
@@ -136,8 +137,8 @@ void maria_climb_pad(void)
     Object *o = maria();
     unsigned way = (unsigned)(o->state - FIRST_CLIMB_STATE);
     uint8_t held = (uint8_t)(g.pad_held & PAD_DIRECTIONS);
-    bool goes_on = held == maria_table8(MT_CLIMB_PADS_A, way) || held == maria_table8(MT_CLIMB_PADS_B, way)
-        || (g.forced_press_b == 0 && held == maria_table8(MT_CLIMB_PADS_C, way));
+    bool goes_on = held == maria_climb_pad_a(way) || held == maria_climb_pad_b(way)
+        || (g.forced_press_b == 0 && held == maria_climb_pad_c(way));
     bool turns;
 
     if (goes_on) {
@@ -146,8 +147,8 @@ void maria_climb_pad(void)
         maria_animation_set(ANIMATION(o));
         return;
     }
-    turns = held == maria_table8(MT_CLIMB_TURN_PADS_A, way) || held == maria_table8(MT_CLIMB_TURN_PADS_B, way)
-        || (g.forced_press_b == 0 && held == maria_table8(MT_CLIMB_TURN_PADS_C, way));
+    turns = held == maria_climb_turn_pad_a(way) || held == maria_climb_turn_pad_b(way)
+        || (g.forced_press_b == 0 && held == maria_climb_turn_pad_c(way));
     if (!turns)
         return;
     if (g.climb_turn_count < TURN_AFTER) {
@@ -155,11 +156,11 @@ void maria_climb_pad(void)
         return;
     }
     g.climb_turn_count = 0;
-    ANIMATION(o) = maria_table8(MT_CLIMB_TURN_ANIMATIONS, way);
+    ANIMATION(o) = maria_climb_turn_animation(way);
     ANIMATION_TIMER(o) = HOLD_STOPPED;
-    o->frame = maria_table8(MT_CLIMB_TURN_FRAMES, way);
-    o->facing_left = maria_table8(MT_CLIMB_TURN_FACINGS, way);
-    o->state = maria_table8(MT_CLIMB_TURN_STATES, way);
+    o->frame = maria_climb_turn_frame(way);
+    o->facing_left = maria_climb_turn_facing(way);
+    o->state = maria_climb_turn_state(way);
     SUBSTATE(o) = 0;
     o->x &= ~0xFFu;
     o->y &= ~0xFFu;
@@ -205,7 +206,7 @@ void maria_climb_attack(void)
 /*
  * @routine 01DE:608 MariaClimbLowFrame
  * WHAT IT DOES: Step 0 of the hold on the ledge ahead (states 5 and 6): the move, the presses noted, a jump lets go; once her
- * animation has stopped: this hold's pad override set, frame 5, and a look ahead (MT_CLIMB_LOW_LOOKS): with no ledge there she
+ * animation has stopped: this hold's pad override set, frame 5, and a look ahead (maria_climb_low_look): with no ledge there she
  * goes up (step 4, animation 0, the walking speed, animation number $15); else the item crash, the attack, or the pad.
  * WAITS: no.
  */
@@ -225,7 +226,7 @@ void maria_climb_low_frame(void)
     way = (unsigned)(o->state - FIRST_CLIMB_STATE);
     g.pad_overrides[way] = 1;
     o->frame = FRAME_HOLD;
-    if (!(maria_read_at_offset(maria_table8(MT_CLIMB_LOW_LOOKS, way)) & LEDGE_BIT)) {
+    if (!(maria_read_at_offset(maria_climb_low_look(way)) & LEDGE_BIT)) {
         SUBSTATE(o) = STEP_UP;
         maria_set_animation_zero();
         maria_speed_walk();
@@ -274,7 +275,7 @@ void maria_climb_high_frame(void)
         maria_climb_attack();
         return;
     }
-    if (maria_read_at_offset((way << 1) + BEHIND_LOOKS) & LEDGE_BIT) {
+    if (maria_read_at_offset(way + BEHIND_LOOKS) & LEDGE_BIT) {
         maria_climb_pad();
         return;
     }
@@ -298,7 +299,7 @@ static void across_face(unsigned way)
 {
     Object *o = maria();
 
-    o->facing_left = maria_table8(MT_CLIMB_FACINGS, way);
+    o->facing_left = maria_climb_facing(way);
     o->x &= ~0xFFu;
     o->y &= ~0xFFu;
     maria_stop_x();
@@ -345,7 +346,7 @@ void maria_climb_across(void)
 /*
  * @routine 01DE:6E2 MariaClimbTurn
  * WHAT IT DOES: Step 3 of the hold on the ledge ahead: a jump lets go into a jump; when the timer runs out, with this hold's pad
- * (MT_CLIMB_TURN_PADS) held she turns (animation $12, step 0), else she is back in the hold.
+ * (maria_climb_turn_hold_pad) held she turns (animation $12, step 0), else she is back in the hold.
  * WAITS: no.
  */
 void maria_climb_turn(void)
@@ -358,7 +359,7 @@ void maria_climb_turn(void)
     }
     if (--ANIMATION_TIMER(o) != 0)
         return;
-    if ((g.pad_held & maria_table8(MT_CLIMB_TURN_PADS, (unsigned)(o->state - FIRST_CLIMB_STATE))) == 0) {
+    if ((g.pad_held & maria_climb_turn_hold_pad((unsigned)(o->state - FIRST_CLIMB_STATE))) == 0) {
         maria_climb_hold();
         return;
     }

@@ -11,30 +11,21 @@
 
 #include "data/maria_tables.h"
 
-typedef enum MariaInputTable {
-    /* bytes */
-    MIT_PAD_SEQUENCE,                   /* her pad sequence's directions: two bytes (by facing) a step */
-    MIT_TURN_STATES,                    /* RichterTurnStates at her address: whether a state lets her turn at the screen's middle */
-    MIT_INVINCIBLE_SCRIPTS,             /* the potion's flashing scripts (6) */
-    MIT_INVINCIBLE_MARKS,               /* the timer values the scripts start at (6) */
-    MIT_ITEM_COSTS,                     /* hearts (a number) an item costs: for the crash and for the hearts check (9) */
-    MIT_ITEM_CRASH_LISTS,               /* the sound list an item's crash starts (9) */
-    MIT_ITEM_CRASH_SCRIPTS,             /* the script an item's crash starts (9) */
-    MIT_ITEM_USE_SECOND_COSTS,          /* the hearts a second item in flight needs (9) */
-    MIT_ITEM_USE_COSTS,                 /* hearts an item's throw costs (9) */
-    MIT_ITEM_USE_LISTS,                 /* the sound list a throw's first use starts (9) */
-    MIT_ITEM_USE_SCRIPTS,               /* the script a throw's first use starts (9) */
-    MIT_BYTE_TABLES,
-    /* words */
-    MIT_WALK_SPEEDS = 0x100,            /* her X speed on a turn on the ground, by facing */
-    MIT_AIR_SPEEDS,                     /* her X speed on a turn in the air, by facing */
-    MIT_OBJECT_SPEEDS_Y,                /* the Y speeds of the objects of her overlay (SetVelocityYFromTable) */
-    MIT_OBJECT_SPEEDS_X,                /* the X speeds of the objects of her overlay (SetVelocityXFromTable) */
-    MIT_WORD_TABLES
-} MariaInputTable;
-
-/* Element `index` of a table of bytes or of words (the enum says which; words are low byte first). */
-uint8_t maria_input_table8(MariaInputTable table, unsigned index);
-uint16_t maria_input_table16(MariaInputTable table, unsigned index);
+/* Each table by what it holds; an index past a table's domain ends the run with the table's name (data/maria_input_data.h gives the
+   domains). */
+uint8_t maria_pad_sequence_direction(unsigned index);   /* her pad sequence's directions: two bytes (by facing) a step */
+uint8_t maria_turn_state_ready(unsigned state);         /* RichterTurnStates at her address: whether a state lets her turn at the screen's middle (a flag) */
+uint8_t maria_invincible_script(unsigned mark);         /* the potion's flashing scripts (6): a script number */
+uint8_t maria_invincible_mark(unsigned mark);           /* the timer values the scripts start at (6) */
+uint8_t maria_item_cost(unsigned item);                 /* hearts (a number) an item costs: for the crash and for the hearts check (9) */
+uint8_t maria_item_crash_list(unsigned item);           /* the sound list an item's crash starts (9): a list number */
+uint8_t maria_item_crash_script(unsigned item);         /* the script an item's crash starts (9): a script number */
+uint8_t maria_item_second_cost(unsigned item);          /* the hearts a second item in flight needs (9) */
+uint8_t maria_item_use_list(unsigned item);             /* the sound list a throw's first use starts (9): a list number */
+uint8_t maria_item_use_script(unsigned item);           /* the script a throw's first use starts (9): a script number */
+int16_t maria_turn_walk_speed(unsigned facing);              /* her X speed on a turn on the ground, by facing */
+int16_t maria_air_speed(unsigned facing);               /* her X speed on a turn in the air, by facing */
+int16_t maria_object_speed_y(unsigned entry);           /* the Y speeds of the objects of her overlay (SetVelocityYFromTable) */
+int16_t maria_object_speed_x(unsigned entry);           /* the X speeds of the objects of her overlay (SetVelocityXFromTable) */
 
 #endif

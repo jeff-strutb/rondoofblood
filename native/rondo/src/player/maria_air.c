@@ -212,9 +212,9 @@ void maria_ledge_pose(uint8_t pose)
 {
     Object *o = maria();
 
-    o->frame = maria_table8(MT_LEDGE_FRAMES, pose);
-    o->state = maria_table8(MT_LEDGE_STATES, pose);
-    ANIMATION(o) = maria_table8(MT_LEDGE_ANIMATIONS, pose);
+    o->frame = maria_ledge_frame(pose);
+    o->state = maria_ledge_state(pose);
+    ANIMATION(o) = maria_ledge_animation(pose);
 }
 
 /*
@@ -231,25 +231,25 @@ uint8_t maria_ledge_floor_below(void)
 
 /* The hold on a ledge by tables of nudges: X and Y moved by the entries of the pixel across column 0's tile, her pose by her
    facing plus `pose_base`, and her Y moved back when no ledge lies under the nudge. */
-static void ledge_hold(MariaTable nudge_x, MariaTable nudge_y, uint8_t pose_base)
+static void ledge_hold(int8_t (*nudge_x)(unsigned), int8_t (*nudge_y)(unsigned), uint8_t pose_base)
 {
     Object *o = maria();
     uint8_t column = g.column_x[0];
     uint8_t pose;
 
-    player_place_x_add(o, maria_table8(nudge_x, column));
-    player_place_y_add(o, maria_table8(nudge_y, column));     /* the original set the Y low byte to its sum with the table's byte */
+    player_place_x_add(o, nudge_x(column));
+    player_place_y_add(o, nudge_y(column));     /* the original set the Y low byte to its sum with the table's byte */
     pose = maria_ledge_hold_at();
     maria_ledge_pose((uint8_t)(pose + pose_base));
     if (maria_ledge_floor_below() != 0)
         return;
-    player_place_y_add(o, -(int)(maria_table8(nudge_y, column)));
+    player_place_y_add(o, -nudge_y(column));
 }
 
 /* The ledge ahead: nudged by the pixel column 0 read across its tile, held, posed, and set back when nothing is below. */
 static void ledge_ahead(void)
 {
-    ledge_hold(MT_LEDGE_NUDGE_X, MT_LEDGE_NUDGE_Y, 0);
+    ledge_hold(maria_ledge_nudge_x, maria_ledge_nudge_y, 0);
 }
 
 /* A read of the ledge's edge behind her (8 pixels back), `below` rows down: its bit 2. */
@@ -262,7 +262,7 @@ static bool edge_behind(uint8_t below)
  * @routine 01DE:38D MariaLandOnMarkedBack
  * WHAT IT DOES: The landing on a mark when nothing is 8 across from her: where the point 8 back and $0E below reads bit 2 she
  * takes the hold behind her; where it does not and the point 8 back and $1E below does, the hold of the ledge ahead; else the
- * hold behind her (poses 2 and 3 of the tables, MT_LEDGE_NUDGE_X_BEHIND and MT_LEDGE_NUDGE_Y_BEHIND).
+ * hold behind her (poses 2 and 3 of the tables, maria_ledge_nudge_x_behind and maria_ledge_nudge_y_behind).
  * WAITS: no.
  */
 void maria_land_on_marked_back(void)
@@ -271,7 +271,7 @@ void maria_land_on_marked_back(void)
         ledge_ahead();
         return;
     }
-    ledge_hold(MT_LEDGE_NUDGE_X_BEHIND, MT_LEDGE_NUDGE_Y_BEHIND, BEHIND_POSES);
+    ledge_hold(maria_ledge_nudge_x_behind, maria_ledge_nudge_y_behind, BEHIND_POSES);
 }
 
 /* What both landings on a mark do once her Y is set: at the fastest fall the landing's sound and slots 1 and 2 replaced; she may
@@ -386,15 +386,15 @@ void maria_state_fall(void)
 {
     Object *o = maria();
     uint8_t column;
-    uint16_t speed;
+    int16_t speed;
 
     if (floor_to_land_on(&column)) {
         maria_jump_land(column);
         return;
     }
     if (FALL_DRIFT_DELAY(o) != 0 && --FALL_DRIFT_DELAY(o) == 0) {
-        speed = maria_table16(MT_FALL_DRIFT_SPEEDS, o->facing_left);
-        o->vx = (int16_t)speed;
+        speed = maria_fall_drift_speed(o->facing_left);
+        o->vx = speed;
     }
     if (marked_landing())
         return;

@@ -91,11 +91,9 @@ void maria_clear_objects_but(void)
  */
 void maria_object_place_by_state(unsigned slot)
 {
-    unsigned index = (unsigned)(uint8_t)((uint8_t)(slot - 1) << 1) +
-                     maria_table8(MT_SLOT_PLACE_BY_STATE, maria()->state);
+    MariaSlotPlace place = maria_slot_place((slot - 1u) + maria_slot_place_start(maria()->state));
 
-    maria_object_at_player(slot, (int8_t)maria_table8(MT_SLOT_PLACES, index),
-                           (int8_t)maria_table8(MT_SLOT_PLACES, index + 1));
+    maria_object_at_player(slot, place.across, place.down);
 }
 
 /*
@@ -247,7 +245,7 @@ void maria_object_frame24_next(unsigned slot)
  */
 void maria_object_frame_by_player_frame(unsigned slot)
 {
-    g.objects[slot].frame = maria_table8(MT_FRAME_BY_PLAYER_FRAME, (uint8_t)(maria()->frame - FRAME_TABLE_FIRST));
+    g.objects[slot].frame = maria_object_frame_for((uint8_t)(maria()->frame - FRAME_TABLE_FIRST));
 }
 
 /*

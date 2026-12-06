@@ -11,98 +11,115 @@
 
 #include <stdint.h>
 
-/* The tables of Richter (slot 0). An element is a byte or a 16-bit word, as noted; an index counts elements. A table has as
-   many elements as the game can ask for (player_data.h says why for each); an index past them ends the run with a message. */
-typedef enum PlayerTable {
-    /* bytes */
-    PT_FOOT_Y_BY_STATE,                 /* PlayerFootYByState: how far above his position the spike probe reads */
-    PT_HIT_INVULNERABLE_FRAMES,         /* HitInvulnerableFrames: frames of invulnerability by hit kind (8) */
-    PT_ATTACK_ANIMATIONS,               /* RichterAttackAnimations: the standing attack's animation by attack kind */
-    PT_LEDGE_NUDGE,                     /* LedgeNudge: an X nudge off a ledge by facing */
-    PT_LEDGE_NUDGE_B,                   /* LedgeNudgeB */
-    PT_AIR_STEP3_FRAMES,                /* RichterAirStep3Frames */
-    PT_AIR_STEP3_ANIMATIONS,            /* RichterAirStep3Animations: by item in hand (9) */
-    PT_AIR_ATTACK_ANIMATIONS,           /* RichterAirAttackAnimations: by attack kind */
-    PT_LAND_ATTACK_ANIMATIONS,          /* RichterLandAttackAnimations (4) */
-    PT_CLIMB_LAND_ATTACK_ANIMATIONS,    /* RichterClimbLandAttackAnimations */
-    PT_CLIMB_LAND_STATES,               /* RichterClimbLandStates (4) */
-    PT_CLIMB_LAND_FRAMES,               /* RichterClimbLandFrames (4) */
-    PT_CLIMB_LAND_ANIMATIONS,           /* RichterClimbLandAnimations (4) */
-    PT_CLIMB_LAND_STEPS_RIGHT,          /* RichterClimbLandStepsRight (8) */
-    PT_CLIMB_LAND_STEPS_LEFT,           /* RichterClimbLandStepsLeft (8) */
-    PT_CRASH_FRAMES,                    /* RichterCrashFrames */
-    PT_CLIMB_STEP_SPEEDS,               /* RichterClimbStepSpeeds (8) */
-    PT_CLIMB_PAD_ON,                    /* RichterClimbPadOn (4) */
-    PT_CLIMB_PAD_ON_ACROSS,             /* RichterClimbPadOnAcross (4) */
-    PT_CLIMB_PAD_ON_UP_DOWN,            /* RichterClimbPadOnUpDown (4) */
-    PT_CLIMB_PAD_BACK,                  /* RichterClimbPadBack (4) */
-    PT_CLIMB_PAD_BACK_ACROSS,           /* RichterClimbPadBackAcross (4) */
-    PT_CLIMB_PAD_BACK_UP_DOWN,          /* RichterClimbPadBackUpDown (4) */
-    PT_CLIMB_BACK_ANIMATIONS,           /* RichterClimbBackAnimations (4) */
-    PT_CLIMB_BACK_FRAMES,               /* RichterClimbBackFrames (4) */
-    PT_CLIMB_BACK_FACINGS,              /* RichterClimbBackFacings (4) */
-    PT_CLIMB_BACK_STATES,               /* RichterClimbBackStates (4) */
-    PT_CLIMB_ANIMATIONS,                /* RichterClimbAnimations (4) */
-    PT_CLIMB_LOW_OFFSETS,               /* RichterClimbLowOffsets */
-    PT_CLIMB_REACH_FACINGS,             /* RichterClimbReachFacings (2) */
-    PT_CLIMB_PULL_STEPS,                /* RichterClimbPullSteps (2) */
-    PT_CLIMB_PULL_PADS,                 /* RichterClimbPullPads (2) */
-    PT_CRASH_END_FRAMES,                /* RichterCrashEndFrames (2) */
-    PT_CRASH_END_ANIMATIONS,            /* RichterCrashEndAnimations (2) */
-    PT_CLIMB_STEPS_HURT_AS_STANDING,    /* RichterClimbStepsHurtAsStanding (6) */
-    PT_HURT_FROM_AIR_STATES,            /* RichterHurtFromAirStates (13) */
-    PT_HURT_RESUME_FRAMES,              /* RichterHurtResumeFrames (4) */
-    PT_TURN_STATES,                     /* RichterTurnStates: whether a state lets him turn at the screen's middle (13) */
-    PT_INVINCIBLE_SCRIPTS,              /* RichterInvincibleScripts (6) */
-    PT_INVINCIBLE_MARKS,                /* RichterInvincibleMarks (6) */
-    PT_PROBE_OFFSETS,                   /* RichterProbeOffsets: (X, Y) pairs */
-    PT_ITEM_COSTS,                      /* RichterItemCosts: hearts (a number) an item costs (9) */
-    PT_ITEM_CRASH_LISTS,                /* RichterItemCrashLists (9) */
-    PT_ITEM_CRASH_SCRIPTS,              /* RichterItemCrashScripts (9) */
-    PT_ITEM_THIRD_COSTS,                /* RichterItemThirdCosts (9) */
-    PT_ITEM_SECOND_COSTS,               /* RichterItemSecondCosts (9) */
-    PT_ITEM_USE_COSTS,                  /* RichterItemUseCosts (9) */
-    PT_ITEM_USE_LISTS,                  /* RichterItemUseLists (9) */
-    PT_ITEM_USE_SCRIPTS,                /* RichterItemUseScripts (9) */
-    PT_ITEM_ATTACKS,                    /* RichterItemAttacks: attack kind of each item (9) */
-    PT_COLUMN_OFFSETS,                  /* RichterColumnOffsets: probe column X offset (5 columns x 2 facings) */
-    PT_WALL_REACH,                      /* RichterWallReach (2) */
-    PT_WALL_PUSH_BITS,                  /* RichterWallPushBits (2) */
-    PT_ANIMATION_SOUNDS,                /* AnimationSounds: the sound list started when the frame changes, by animation */
-    PT_ANIMATION_HITBOX_INDEX,          /* AnimationHitboxIndex: by frame */
-    PT_ANIMATION_HITBOX,                /* AnimationHitbox: four bytes (X, Y, half width, half height) each */
-    PT_DEATH_PIECE_X_OFFSET,             /* death piece tables (src/rondo/object/richter_objects.c) */
-    PT_DEATH_PIECE_Y_OFFSET,
-    PT_COMPANION_PLACE_Y,               /* RichterCompanion places */
-    PT_COMPANION_PLACE_X,
-    PT_WHIP_ANIMATIONS,                 /* RichterWhipAnimations: by player state ($FF none) */
-    PT_CHARGE_PADS,                     /* RichterChargePads */
-    PT_FLASH_FLAGS,                     /* RichterFlashFlags */
-    PT_FRAME_HITBOXES,                  /* RichterFrameHitboxes: by object frame */
-    PT_OBJECT_HITBOXES,                 /* RichterObjectHitboxes: four bytes each */
-    PT_BYTE_TABLES,
-    /* words */
-    PT_WALK_SPEEDS = 0x100,             /* WalkSpeeds: X speed by facing */
-    PT_BACKSTEP_SPEEDS,                 /* BackstepSpeeds */
-    PT_JUMP_SPEEDS,                     /* JumpSpeeds */
-    PT_KNOCK_SPEEDS,                    /* KnockSpeeds */
-    PT_FALL_DRIFT_SPEEDS,               /* RichterFallDriftSpeeds */
-    PT_AIR_TURN_SPEEDS,                 /* RichterAirTurnSpeeds */
-    PT_THROW_SPEEDS_X,                  /* RichterThrowSpeedsX */
-    PT_THROWN_LAND_SPEEDS_X,            /* RichterThrownLandSpeedsX */
-    PT_KNOCK_SPEEDS_X,                  /* RichterKnockSpeedsX */
-    PT_LEAP_SPEEDS,                     /* RichterLeapSpeeds */
-    PT_OBJECT_SPEEDS_Y,                 /* RichterObjectSpeedsY */
-    PT_OBJECT_SPEEDS_X,                 /* RichterObjectSpeedsX */
-    PT_DEATH_PIECE_X_SPEED,             /* death piece X speeds */
-    PT_DEATH_PIECE_Y_SPEED,             /* death piece Y speeds: the whole negative speed by slot */
-    PT_WALL_LIFTS,                      /* RichterWallLift and RichterWallLiftHigh as one 16-bit lift by column (6) */
-    PT_WORD_TABLES
-} PlayerTable;
+/* A hitbox: the centre's X and Y offsets (signed) from the object and the half width and half height. */
+typedef struct PlayerHitbox {
+    int8_t dx, dy;
+    uint8_t half_w, half_h;
+} PlayerHitbox;
 
-/* Element `index` of a table of bytes or of words (the enum says which). */
-uint8_t player_table8(PlayerTable table, unsigned index);
-uint16_t player_table16(PlayerTable table, unsigned index);
+/* A probe: how far across (signed) from his X and how far down (a row count) from his Y a point of the terrain lies. */
+typedef struct PlayerProbeOffset {
+    int8_t across;
+    uint8_t down;
+} PlayerProbeOffset;
+
+/* The tables of Richter (slot 0), each read by what it holds and by what it is indexed. A table has as many elements as the game
+   can ask for (player_data.h says why for each); an index past them ends the run with a message naming the table. Each comment
+   names the record's symbol (src/rondo/include/ram.h). */
+
+/* ---- by state ---- */
+uint8_t player_foot_y(unsigned state);                          /* PlayerFootYByState: how far above his position the spike probe reads */
+uint8_t player_turn_state(unsigned state);                      /* RichterTurnStates: whether a state lets him turn at the screen's middle */
+uint8_t player_whip_animation(unsigned state);                  /* RichterWhipAnimations: the whip's animation ($FF none) */
+uint8_t player_hurt_from_air_state(unsigned state);             /* RichterHurtFromAirStates: not 0 when hit in the air */
+/* ---- attacks, items ---- */
+uint8_t player_hit_invulnerable_frames(unsigned kind);          /* HitInvulnerableFrames: frames of invulnerability by hit kind (8) */
+uint8_t player_attack_animation(unsigned kind);                 /* RichterAttackAnimations: the standing attack's animation by attack kind */
+uint8_t player_air_attack_animation(unsigned kind);             /* RichterAirAttackAnimations */
+uint8_t player_land_attack_animation(unsigned kind);            /* RichterLandAttackAnimations */
+uint8_t player_climb_land_attack_animation(unsigned index);     /* RichterClimbLandAttackAnimations */
+uint8_t player_crash_frame_at(unsigned index);                  /* RichterCrashFrames */
+uint8_t player_item_cost(unsigned item);                        /* RichterItemCosts: hearts (a number) an item costs */
+uint8_t player_item_crash_list(unsigned item);                  /* RichterItemCrashLists */
+uint8_t player_item_crash_script(unsigned item);                /* RichterItemCrashScripts */
+uint8_t player_item_third_cost(unsigned item);                  /* RichterItemThirdCosts */
+uint8_t player_item_second_cost(unsigned item);                 /* RichterItemSecondCosts */
+uint8_t player_item_use_cost(unsigned item);                    /* RichterItemUseCosts */
+uint8_t player_item_use_list(unsigned item);                    /* RichterItemUseLists */
+uint8_t player_item_use_script(unsigned item);                  /* RichterItemUseScripts */
+uint8_t player_item_attack(unsigned item);                      /* RichterItemAttacks: attack kind of each item */
+uint8_t player_air_step3_frame(unsigned index);                 /* RichterAirStep3Frames */
+uint8_t player_air_step3_animation(unsigned item);              /* RichterAirStep3Animations */
+/* ---- the climb ---- */
+uint8_t player_climb_land_state(unsigned index);                /* RichterClimbLandStates */
+uint8_t player_climb_land_frame(unsigned index);                /* RichterClimbLandFrames */
+uint8_t player_climb_land_animation(unsigned index);            /* RichterClimbLandAnimations */
+int8_t player_climb_land_step_right(unsigned index);            /* RichterClimbLandStepsRight: a move in pixels, by a byte */
+int8_t player_climb_land_step_left(unsigned index);             /* RichterClimbLandStepsLeft */
+int16_t player_climb_step_speed(unsigned index);                /* RichterClimbStepSpeeds: the 8.8 speed, by twice the climb way and that plus 1 */
+uint8_t player_climb_pad_on(unsigned way);                      /* RichterClimbPadOn */
+uint8_t player_climb_pad_on_across(unsigned way);               /* RichterClimbPadOnAcross */
+uint8_t player_climb_pad_on_up_down(unsigned way);              /* RichterClimbPadOnUpDown */
+uint8_t player_climb_pad_back(unsigned way);                    /* RichterClimbPadBack */
+uint8_t player_climb_pad_back_across(unsigned way);             /* RichterClimbPadBackAcross */
+uint8_t player_climb_pad_back_up_down(unsigned way);            /* RichterClimbPadBackUpDown */
+uint8_t player_climb_back_animation(unsigned way);              /* RichterClimbBackAnimations */
+uint8_t player_climb_back_frame(unsigned way);                  /* RichterClimbBackFrames */
+uint8_t player_climb_back_facing(unsigned way);                 /* RichterClimbBackFacings */
+uint8_t player_climb_back_state(unsigned way);                  /* RichterClimbBackStates */
+uint8_t player_climb_animation(unsigned way);                   /* RichterClimbAnimations */
+uint8_t player_climb_low_probe(unsigned way);                   /* RichterClimbLowOffsets: the number of the probe (player_probe_offset) of the low climb */
+uint8_t player_climb_reach_facing(unsigned way);                /* RichterClimbReachFacings */
+int8_t player_climb_pull_step(unsigned way);                    /* RichterClimbPullSteps: a move in pixels */
+uint8_t player_climb_pull_pad(unsigned way);                    /* RichterClimbPullPads */
+uint8_t player_crash_end_frame(unsigned index);                 /* RichterCrashEndFrames */
+uint8_t player_crash_end_animation(unsigned index);             /* RichterCrashEndAnimations */
+uint8_t player_climb_step_hurts_as_standing(unsigned step);     /* RichterClimbStepsHurtAsStanding: not 0 when the step is hurt as standing */
+uint8_t player_hurt_resume_frame(unsigned index);               /* RichterHurtResumeFrames */
+/* ---- invincibility ---- */
+uint8_t player_invincible_script(unsigned mark);                /* RichterInvincibleScripts */
+uint8_t player_invincible_mark(unsigned mark);                  /* RichterInvincibleMarks: the timer value that starts the script */
+/* ---- terrain probes ---- */
+PlayerProbeOffset player_probe_offset(unsigned probe);          /* RichterProbeOffsets: probes 0, 1 (the low climb's) and 2, 3 (the high's) */
+int8_t player_column_offset_at(unsigned index);                 /* RichterColumnOffsets: a probe column's X offset, by twice the column plus facing */
+int8_t player_wall_reach(unsigned side);                        /* RichterWallReach */
+uint8_t player_wall_push_bit(unsigned side);                    /* RichterWallPushBits */
+int16_t player_wall_lift(unsigned column);                      /* RichterWallLift and RichterWallLiftHigh as one lift by column */
+/* ---- off a ledge ---- */
+int8_t player_ledge_nudge(unsigned facing);                     /* LedgeNudge: an X nudge in pixels off a ledge by facing */
+int8_t player_ledge_nudge_b(unsigned facing);                   /* LedgeNudgeB */
+/* ---- speeds (8.8) by facing, side or entry ---- */
+int16_t player_walk_speed(unsigned facing);                     /* WalkSpeeds */
+int16_t player_backstep_speed(unsigned facing);                 /* BackstepSpeeds */
+int16_t player_jump_speed_x(unsigned facing);                   /* JumpSpeeds */
+int16_t player_knock_speed(unsigned facing);                    /* KnockSpeeds */
+int16_t player_fall_drift_speed(unsigned facing);               /* RichterFallDriftSpeeds */
+int16_t player_air_turn_speed(unsigned facing);                 /* RichterAirTurnSpeeds */
+int16_t player_throw_speed_x(unsigned knock_right);             /* RichterThrowSpeedsX */
+int16_t player_thrown_land_speed_x(unsigned knock_right);       /* RichterThrownLandSpeedsX */
+int16_t player_knock_side_speed_x(unsigned side);            /* RichterKnockSpeedsX */
+int16_t player_leap_speed(unsigned facing);                     /* RichterLeapSpeeds */
+int16_t player_object_speed_y(unsigned entry);                  /* RichterObjectSpeedsY */
+int16_t player_object_speed_x(unsigned entry);                  /* RichterObjectSpeedsX */
+/* ---- animations ---- */
+uint8_t player_animation_sound_list(unsigned frame);            /* AnimationSounds: the sound list started when the frame changes */
+uint8_t player_animation_hitbox_index(unsigned frame);          /* AnimationHitboxIndex: a hitbox number by frame */
+/* The hitbox of number `hitbox` of the animations' table (AnimationHitbox: four bytes each; the original took four times the number
+   in a byte, so the number counts in its low six bits). */
+PlayerHitbox player_animation_hitbox(unsigned hitbox);
+/* ---- the objects' (slots 1 to 15) tables that Richter's own share ---- */
+int8_t player_death_piece_x_offset(unsigned slot);              /* the death pieces' offsets across and down (richter_objects.c) */
+int8_t player_death_piece_y_offset(unsigned slot);
+int16_t player_death_piece_x_speed(unsigned slot);              /* the death pieces' speeds */
+int16_t player_death_piece_y_speed(unsigned slot);              /* the whole (negative) speed by slot */
+int8_t player_companion_place_y(unsigned index);                /* RichterCompanion places */
+int8_t player_companion_place_x(unsigned index);
+uint8_t player_charge_pad(unsigned facing);                     /* RichterChargePads: the pad a charge is made with, by facing */
+uint8_t player_charge_colour(unsigned count);                   /* the charged whip's colour by its count less $0E, in a byte (RichterChargePads' bytes from 2 on) */
+uint8_t player_flash_flags(unsigned count);                     /* RichterFlashFlags: by the count less $0E, in a byte */
+uint8_t player_frame_hitbox(unsigned frame);                    /* RichterFrameHitboxes: an object's hitbox number by frame */
+/* The hitbox of number `hitbox` of the objects' table (RichterObjectHitboxes), the number counting in its low six bits as above. */
+PlayerHitbox player_object_hitbox_record(unsigned hitbox);
 
 /* One step of an animation's list: how many frames to hold the frame. A hold of $FF stops the animation (its timer is left at
    $FF) and one of $FE starts the list over; the frame of those two is not used. */

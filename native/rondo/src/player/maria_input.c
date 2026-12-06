@@ -95,7 +95,7 @@ void maria_pad_sequence(void)
         direction = g.pad_held & PAD_DIRECTION_BITS;
         if (direction == 0)
             return;
-        if (direction != maria_input_table8(MIT_PAD_SEQUENCE, 2u * sequence_step + richter()->facing_left))
+        if (direction != maria_pad_sequence_direction(2u * sequence_step + richter()->facing_left))
             return;
         sequence_step++;
         if (sequence_step == SEQUENCE_STEPS)
@@ -223,7 +223,7 @@ void maria_check_turn_window(void)
     g.door_ready = 0;
     if (SUBSTATE(o) != 0)
         return;
-    g.door_ready = maria_input_table8(MIT_TURN_STATES, o->state);
+    g.door_ready = maria_turn_state_ready(o->state);
     if ((o->facing_left == 0) != right_half)
         g.door_ready = 0;
 }
@@ -247,7 +247,7 @@ void maria_note_item_press(void)
 void maria_check_item_hearts(void)
 {
     g.item_ready = 0;
-    if (HEARTS >= maria_input_table8(MIT_ITEM_COSTS, ITEM_IN_HAND))
+    if (HEARTS >= maria_item_cost(ITEM_IN_HAND))
         g.item_ready = ITEM_READY_VALUE;
 }
 
@@ -272,13 +272,13 @@ bool maria_try_item_crash(void)
         for (slot = ITEM_SLOT_END - 1; slot >= FIRST_ITEM_SLOT; slot--)
             object_clear(slot);
         item = ITEM_IN_HAND;
-        cost = maria_input_table8(MIT_ITEM_COSTS, item);
+        cost = maria_item_cost(item);
         if (HEARTS >= cost) {
-            list = maria_input_table8(MIT_ITEM_CRASH_LISTS, item);
+            list = maria_item_crash_list(item);
             if (list != 0)
                 list_channel_start(ITEM_CHANNEL, LIST_KIND, list);
             g.item_first_use = 0;
-            script = maria_input_table8(MIT_ITEM_CRASH_SCRIPTS, item);
+            script = maria_item_crash_script(item);
             if (script != 0)
                 script_slot_start(ITEM_SCRIPT_SLOT, SCRIPT_KIND, script);
             HEARTS = player_hearts_subtract(HEARTS, cost);
@@ -335,22 +335,22 @@ static bool throw_item(void)
     if (g.item_first_use != 0) {
         if (find_live_object())
             return false;
-        list = maria_input_table8(MIT_ITEM_USE_LISTS, item);
+        list = maria_item_use_list(item);
         if (list != 0)
             list_channel_start(ITEM_CHANNEL, LIST_KIND, list);
         g.item_first_use = 0;
-        script = maria_input_table8(MIT_ITEM_USE_SCRIPTS, item);
+        script = maria_item_use_script(item);
         if (script != 0)
             script_slot_start(ITEM_SCRIPT_SLOT, SCRIPT_KIND, script);
     }
     if (g.objects[SLOT_A].kind != 0) {
-        if (HEARTS < maria_input_table8(MIT_ITEM_USE_SECOND_COSTS, item))
+        if (HEARTS < maria_item_second_cost(item))
             return false;
         if (g.objects[SLOT_B].kind != 0)
             return false;
     }
     g.attack_kind = ATTACK_BY_THROW;
-    HEARTS = player_hearts_subtract(HEARTS, maria_input_table8(MIT_ITEM_COSTS, item));
+    HEARTS = player_hearts_subtract(HEARTS, maria_item_cost(item));
     start_item_delay();
     return true;
 }
@@ -360,7 +360,7 @@ static void use_item_throw(void)
 {
     uint8_t item = ITEM_IN_HAND;
 
-    if (HEARTS >= maria_input_table8(MIT_ITEM_COSTS, item) && item >= ITEM_THROWN_FIRST && throw_item())
+    if (HEARTS >= maria_item_cost(item) && item >= ITEM_THROWN_FIRST && throw_item())
         return;
     g.attack_kind = 0;
     start_item_delay();

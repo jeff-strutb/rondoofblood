@@ -30,7 +30,7 @@ TerrainPoint maria_read_on_screen(uint8_t x, uint8_t dy);
 TerrainPoint maria_read_under_feet(void);
 /* @routine 01E0:220 MariaColumnOffset: how far across probe column `column` (0 to 4) lies from her X, by the way she faces. A
    signed byte (add it to X with wrap). */
-uint8_t maria_column_offset(unsigned column);
+int8_t maria_column_offset(unsigned column);
 
 /* ---- terrain: the five columns, the floor, the wall (the camera's contract too: player_terrain.h) -------------------------- */
 

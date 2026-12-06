@@ -47,13 +47,13 @@ bool player_try_item_crash(void)
         for (slot = ITEM_SLOT_END - 1; slot >= FIRST_ITEM_SLOT; slot--)
             object_clear(slot);
         item = ITEM_IN_HAND;
-        cost = player_table8(PT_ITEM_COSTS, item);
+        cost = player_item_cost(item);
         if (HEARTS >= cost) {
-            list = player_table8(PT_ITEM_CRASH_LISTS, item);
+            list = player_item_crash_list(item);
             if (list != 0)
                 list_channel_start(ITEM_CHANNEL, LIST_KIND, list);
             g.item_first_use = 0;
-            script = player_table8(PT_ITEM_CRASH_SCRIPTS, item);
+            script = player_item_crash_script(item);
             if (script != 0)
                 script_slot_start(ITEM_SCRIPT_SLOT, SCRIPT_KIND, script);
             HEARTS = player_hearts_subtract(HEARTS, cost);
@@ -91,8 +91,8 @@ static void use_item_pay(void)
 {
     uint8_t item = ITEM_IN_HAND;
 
-    g.attack_kind = player_table8(PT_ITEM_ATTACKS, item);
-    HEARTS = player_hearts_subtract(HEARTS, player_table8(PT_ITEM_USE_COSTS, item));
+    g.attack_kind = player_item_attack(item);
+    HEARTS = player_hearts_subtract(HEARTS, player_item_use_cost(item));
 }
 
 /*
@@ -111,17 +111,17 @@ static void use_thrown_item(void)
             use_whip();
             return;
         }
-        list_channel_start(ITEM_CHANNEL, LIST_KIND, player_table8(PT_ITEM_USE_LISTS, item));
+        list_channel_start(ITEM_CHANNEL, LIST_KIND, player_item_use_list(item));
         g.item_first_use = 0;
-        script_slot_start(ITEM_SCRIPT_SLOT, SCRIPT_KIND, player_table8(PT_ITEM_USE_SCRIPTS, item));
+        script_slot_start(ITEM_SCRIPT_SLOT, SCRIPT_KIND, player_item_use_script(item));
     }
     if (g.objects[SLOT_A].kind != 0) {
-        if (HEARTS < player_table8(PT_ITEM_SECOND_COSTS, item)) {
+        if (HEARTS < player_item_second_cost(item)) {
             use_whip();
             return;
         }
         if (g.objects[SLOT_B].kind != 0) {
-            if (HEARTS < player_table8(PT_ITEM_THIRD_COSTS, item)) {
+            if (HEARTS < player_item_third_cost(item)) {
                 use_whip();
                 return;
             }
@@ -196,7 +196,7 @@ void player_use_item_paid(void)
 {
     uint8_t item = ITEM_IN_HAND;
 
-    if (HEARTS < player_table8(PT_ITEM_USE_COSTS, item)) {
+    if (HEARTS < player_item_use_cost(item)) {
         use_whip();
         return;
     }

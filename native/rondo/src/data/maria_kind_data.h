@@ -22,10 +22,10 @@
 #define MARIA_KIND24_SLOTS 4
 
 typedef struct MariaKindData {
-    uint8_t kind2_wall_ahead[MARIA_KIND_FACINGS];
-    uint8_t kind2_drop_ahead[MARIA_KIND_FACINGS];
-    uint8_t kind2_floor_ahead[MARIA_KIND_FACINGS];
-    uint8_t kind2_step_ahead[MARIA_KIND_FACINGS];
+    int8_t kind2_wall_ahead[MARIA_KIND_FACINGS];
+    int8_t kind2_drop_ahead[MARIA_KIND_FACINGS];
+    int8_t kind2_floor_ahead[MARIA_KIND_FACINGS];
+    int8_t kind2_step_ahead[MARIA_KIND_FACINGS];
     int16_t kind23_speeds_y[MARIA_KIND23_PIECES];           /* speeds (8.8), by slot less 6 */
     int16_t kind23_speeds_x[MARIA_KIND23_PIECES];
     int16_t kind24_speeds_x[MARIA_KIND24_SLOTS];            /* by slot less 11 */

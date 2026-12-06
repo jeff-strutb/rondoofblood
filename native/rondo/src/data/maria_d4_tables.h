@@ -11,31 +11,27 @@
 
 #include <stdint.h>
 
-typedef enum MariaD4Table {
-    /* bytes */
-    MD4_CRASH0_PIECE_FRAMES,            /* MariaCrash0PieceFrames (4): the frames of crash kind 0's pieces */
-    MD4_CRASH1_SOUNDS,                  /* MariaCrash1Sounds (2): the sound crash kind 1's object enters with, by the way it moves */
-    MD4_ITEM3_ANGLES,                   /* MariaItem3Angles (2): item 3's first angle, by facing */
-    MD4_ITEM3_TURNS,                    /* MariaItem3Turns (4): item 3's angle turns, by facing (flight) and facing + 2 (rush) */
-    MD4_KIND2_WALL_AHEAD,               /* MariaKind2WallAhead (2, signed): how far across item 6 looks for a wall, by facing */
-    MD4_PIECE_FACINGS,                  /* MariaPieceFacings (6): item 6's pieces' facing, by slot less 6 */
-    MD4_PIECE_VX,                       /* MariaPieceVx (6): their X speed entries */
-    MD4_ITEM8_TIMERS,                   /* MariaItem8Timers (8): item 8's objects' delay, by slot less 5 */
-    MD4_ITEM8_ANGLES,                   /* MariaItem8Angles (8): their first angle */
-    MD4_ITEM8_ANIMATIONS,               /* MariaItem8Animations (8): their animation */
-    MD4_BYTE_TABLES,
-    /* words (low byte first; an element is two bytes) */
-    MD4_PIECE_SPEEDS_X = 0x100,         /* MariaPieceSpeedsX (4): the X speed of each of kind 9's four pieces, by slot less 5 */
-    MD4_CRASH1_SIDES,                   /* MariaCrash1Sides (2): the X crash kind 1's object enters at, by facing */
-    MD4_CRASH0_PIECE_PLACES,            /* MariaCrash0PiecePlaces (32): sixteen places of two words: Y, then X */
-    MD4_WORD_TABLES
-} MariaD4Table;
+/* A place of crash kind 0's pieces: a Y word and an X word (pixels in the stage, as the original's words). */
+typedef struct MariaCrash0PiecePlace {
+    uint16_t y;
+    uint16_t x;
+} MariaCrash0PiecePlace;
 
-/* Element `index` of a table of bytes or of words (the enum says which). */
-uint8_t maria_d4_table8(MariaD4Table table, unsigned index);
-uint16_t maria_d4_table16(MariaD4Table table, unsigned index);
-
-/* Item 6's pieces' Y speed (8.8, signed) by slot less 6 (MariaPieceVyLo and MariaPieceVyHi as one value). */
-int16_t maria_d4_piece_vy(unsigned index);
+/* Each table by what it holds (symbols of src/rondo/include/ram.h); an index past a table's domain ends the run with the table's name
+   (data/maria_d4_data.h gives the domains). */
+uint8_t maria_crash0_piece_frame(unsigned index);       /* MariaCrash0PieceFrames (4): the frames of crash kind 0's pieces */
+uint8_t maria_crash1_sound(unsigned way);               /* MariaCrash1Sounds (2): the sound crash kind 1's object enters with, by the way it moves */
+uint8_t maria_item3_angle(unsigned facing);             /* MariaItem3Angles (2): item 3's first angle, by facing */
+int8_t maria_item3_turn(unsigned index);                /* MariaItem3Turns (4, signed): item 3's angle turns, by facing (flight) and facing + 2 (rush) */
+int8_t maria_item6_wall_ahead(unsigned facing);         /* MariaKind2WallAhead (2, signed): how far across item 6 looks for a wall, by facing */
+uint8_t maria_piece_facing(unsigned index);             /* MariaPieceFacings (6): item 6's pieces' facing, by slot less 6 */
+int16_t maria_piece_vy(unsigned index);                 /* item 6's pieces' Y speed (8.8, signed), by slot less 6 (MariaPieceVyLo and MariaPieceVyHi as one value) */
+uint8_t maria_piece_speed_entry(unsigned index);        /* MariaPieceVx (6): the entry of the objects' X speeds each takes */
+uint8_t maria_item8_timer(unsigned index);              /* MariaItem8Timers (8): item 8's objects' delay, by slot less 5 */
+uint8_t maria_item8_angle(unsigned index);              /* MariaItem8Angles (8): their first angle */
+uint8_t maria_item8_animation(unsigned index);          /* MariaItem8Animations (8): their animation */
+int16_t maria_piece_speed_x(unsigned index);            /* MariaPieceSpeedsX (4): the X speed (8.8, signed) of each of kind 9's four pieces, by slot less 5 */
+uint16_t maria_crash1_side(unsigned facing);            /* MariaCrash1Sides (2): the X crash kind 1's object enters at, by facing */
+MariaCrash0PiecePlace maria_crash0_piece_place(unsigned place);   /* MariaCrash0PiecePlaces (16): a place's Y and X */
 
 #endif

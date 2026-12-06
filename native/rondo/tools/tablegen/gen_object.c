@@ -85,8 +85,18 @@ static uint16_t w_debris_speed(unsigned i) { return debris_speed((uint8_t)(2u * 
 
 static unsigned w_slow_mode;
 static uint8_t w_slow_skip(unsigned i) { return loop_slow_skip(cur, w_slow_mode + 1u, (uint8_t)i); }   /* the row is mode less one */
-static unsigned w_tile_table;
-static uint8_t w_tile_byte(unsigned i) { return tile_table_byte((TileTable)w_tile_table, (uint8_t)i); }
+/* the handlers' tables as signed row offsets (the reader's byte, reinterpreted) */
+#define W_TILE(name, table) static int8_t name(unsigned i) { return (int8_t)tile_table_byte(table, (uint8_t)i); }
+W_TILE(w_tile_half_steps_a, TILE_TABLE_HALF_STEPS_A)
+W_TILE(w_tile_half_steps_b, TILE_TABLE_HALF_STEPS_B)
+W_TILE(w_tile_steps_c, TILE_TABLE_STEPS_C)
+W_TILE(w_tile_rows_a, TILE_TABLE_ROWS_A)
+W_TILE(w_tile_rows_b, TILE_TABLE_ROWS_B)
+W_TILE(w_tile_steps_d, TILE_TABLE_STEPS_D)
+W_TILE(w_tile_rows_c, TILE_TABLE_ROWS_C)
+W_TILE(w_tile_rows_d, TILE_TABLE_ROWS_D)
+W_TILE(w_tile_rows_e, TILE_TABLE_ROWS_E)
+W_TILE(w_tile_row_offsets, TILE_TABLE_OFFSETS)
 /* The items' tables as typed whole-value tables: a table by its own index, a number where the original held BCD, a speed where it held
    its two bytes (low, high). */
 static uint8_t item_byte(ItemTable table, unsigned i) { return item_table_byte(table, i); }
@@ -358,7 +368,6 @@ static unsigned sections(void)
 #define DEBRIS_KINDS 4u                 /* OBJECT_DEBRIS_KINDS in data/object_data.h: the kinds $1B to $1E (and $9B to $9E) */
 #define HIT_HANDLER_KINDS 15u
 #define TILE_HANDLERS 28u               /* the attributes $80 to $9B */
-#define TILE_TABLES 10u
 #define SLOW_MODES 2u
 #define SLOW_SKIPS 32u
 
@@ -453,7 +462,16 @@ static void emit_overlay(ObjectOverlay overlay, const char *sector)
     for (unsigned a = 0; a < TILE_HANDLERS; a++)
         tg_print("%s%s,", a % 4 == 0 ? "\n        " : " ", tile_handler_name(tile_handler((uint8_t)(0x80u + a))));
     tg_print("\n    },\n");
-    byte_rows("tile_tables", TILE_TABLES, 256, &w_tile_table, w_tile_byte);
+    tg_i8_array("tile_half_steps_a", 256, w_tile_half_steps_a);
+    tg_i8_array("tile_half_steps_b", 256, w_tile_half_steps_b);
+    tg_i8_array("tile_steps_c", 256, w_tile_steps_c);
+    tg_i8_array("tile_rows_a", 256, w_tile_rows_a);
+    tg_i8_array("tile_rows_b", 256, w_tile_rows_b);
+    tg_i8_array("tile_steps_d", 256, w_tile_steps_d);
+    tg_i8_array("tile_rows_c", 256, w_tile_rows_c);
+    tg_i8_array("tile_rows_d", 256, w_tile_rows_d);
+    tg_i8_array("tile_rows_e", 256, w_tile_rows_e);
+    tg_i8_array("tile_row_offsets", 256, w_tile_row_offsets);
     tg_u8_array("item_heart_sound", 256, w_item_heart_sound);
     tg_u8_array("item_heart_add", 256, w_item_heart_add);
     tg_u8_array("item_score_add", 256, w_item_score_add);

@@ -30,12 +30,13 @@ enum {
  * the pair's first byte, his Y low plus its second (the carry going into the Y high). Gives the tile's answer.
  * WAITS: no.
  */
-uint8_t player_read_at_offset(unsigned offset)
+uint8_t player_read_at_probe(unsigned probe)
 {
     Object *o = richter();
-    uint8_t x = (uint8_t)(object_px_x_in_screen(o) + player_table8(PT_PROBE_OFFSETS, offset));
+    PlayerProbeOffset at = player_probe_offset(probe);
+    uint8_t x = (uint8_t)(object_px_x_in_screen(o) + at.across);
 
-    return player_read_on_screen(x, player_table8(PT_PROBE_OFFSETS, offset + 1)).answer;
+    return player_read_on_screen(x, at.down).answer;
 }
 
 /*
@@ -57,7 +58,7 @@ void player_turn_on_pad(void)
             return;
         o->facing_left = 0;
     }
-    o->state = player_table8(PT_CLIMB_BACK_STATES, (uint8_t)(o->state - FIRST_CLIMB_STATE));
+    o->state = player_climb_back_state((uint8_t)(o->state - FIRST_CLIMB_STATE));
 }
 
 /*
@@ -99,9 +100,7 @@ bool player_flags_against_four(void)
  */
 void player_set_velocity_y_from_table(unsigned slot, unsigned entry)
 {
-    uint16_t speed = player_table16(PT_OBJECT_SPEEDS_Y, entry);
-
-    g.objects[slot].vy = (int16_t)speed;
+    g.objects[slot].vy = player_object_speed_y(entry);
 }
 
 /*
@@ -111,9 +110,7 @@ void player_set_velocity_y_from_table(unsigned slot, unsigned entry)
  */
 void player_set_velocity_x_from_table(unsigned slot, unsigned entry)
 {
-    uint16_t speed = player_table16(PT_OBJECT_SPEEDS_X, entry);
-
-    g.objects[slot].vx = (int16_t)speed;
+    g.objects[slot].vx = player_object_speed_x(entry);
 }
 
 /*

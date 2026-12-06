@@ -27,15 +27,17 @@
 #define PLAYER_ATTACK_KINDS 4
 #define PLAYER_CLIMB_WAYS 4
 #define PLAYER_ANIMATIONS 256
+#define PLAYER_PROBES 4                 /* the probe pairs: two of the low climb, two of the high */
+#define PLAYER_HITBOXES 64              /* a hitbox number is taken times four in a byte: 64 of four bytes */
 #define PLAYER_OWN_SLOTS 16             /* slots 1 to 15, indexed by the slot */
 
 typedef struct PlayerData {
-    /* ---- bytes ---- */
+    /* ---- the tables ---- */
     uint8_t foot_y_by_state[PLAYER_STATES];                         /* by state */
     uint8_t hit_invulnerable_frames[8];                             /* by the hit's kind, hit_taken & 7 */
     uint8_t attack_animations[PLAYER_ATTACK_KINDS];                 /* by attack kind */
-    uint8_t ledge_nudge[PLAYER_FACINGS];                            /* by facing */
-    uint8_t ledge_nudge_b[PLAYER_FACINGS];
+    int8_t ledge_nudge[PLAYER_FACINGS];                            /* by facing */
+    int8_t ledge_nudge_b[PLAYER_FACINGS];
     uint8_t air_step3_frames[2];                                    /* by bit 0 of half the animation timer */
     uint8_t air_step3_animations[PLAYER_ITEMS];                     /* by item */
     uint8_t air_attack_animations[PLAYER_ATTACK_KINDS];             /* by attack kind */
@@ -44,10 +46,10 @@ typedef struct PlayerData {
     uint8_t climb_land_states[4];                                   /* by facing, or facing plus 2 */
     uint8_t climb_land_frames[4];
     uint8_t climb_land_animations[4];
-    uint8_t climb_land_steps_right[256];                            /* byte: g.column_x[0], a pixel across a tile, or the point's own X low byte off the map */
-    uint8_t climb_land_steps_left[256];
+    int8_t climb_land_steps_right[256];                            /* byte: g.column_x[0], a pixel across a tile, or the point's own X low byte off the map */
+    int8_t climb_land_steps_left[256];
     uint8_t crash_frames[4 + PLAYER_ATTACK_KINDS];                  /* by 0 (states 5, 6) or 4 (states 7, 8) plus attack kind */
-    uint8_t climb_step_speeds[8];                                   /* by twice the climb way, and that plus 1 */
+    int16_t climb_step_speeds[8];                                   /* by twice the climb way, and that plus 1: the 8.8 speed (a whole number of pixels) */
     uint8_t climb_pad_on[PLAYER_CLIMB_WAYS];                        /* by climb way */
     uint8_t climb_pad_on_across[PLAYER_CLIMB_WAYS];
     uint8_t climb_pad_on_up_down[PLAYER_CLIMB_WAYS];
@@ -59,9 +61,9 @@ typedef struct PlayerData {
     uint8_t climb_back_facings[PLAYER_CLIMB_WAYS];
     uint8_t climb_back_states[PLAYER_CLIMB_WAYS];
     uint8_t climb_animations[PLAYER_CLIMB_WAYS];
-    uint8_t climb_low_offsets[2];                                   /* by the way of states 5 and 6 */
+    uint8_t climb_low_probes[2];                                  /* by the way of states 5 and 6: the number of the probe pair (the original's byte offset halved) */
     uint8_t climb_reach_facings[2];                                 /* by the way less its pair: states 5, 6 or 7, 8 */
-    uint8_t climb_pull_steps[2];                                    /* by the way of states 5 and 6 */
+    int8_t climb_pull_steps[2];                                    /* by the way of states 5 and 6 */
     uint8_t climb_pull_pads[2];
     uint8_t crash_end_frames[2];                                    /* by (state less 5) >> 1 of states 5 to 8 */
     uint8_t crash_end_animations[2];
@@ -71,7 +73,7 @@ typedef struct PlayerData {
     uint8_t turn_states[PLAYER_STATES];                             /* by state */
     uint8_t invincible_scripts[6];                                  /* by mark, below INVINCIBLE_MARKS */
     uint8_t invincible_marks[6];
-    uint8_t probe_offsets[8];                                       /* pairs at the offsets 0, 2 (the low climb's) and 4, 6 (the high's) */
+    PlayerProbeOffset probe_offsets[PLAYER_PROBES];                 /* by the probe's number: 0, 1 (the low climb's) and 2, 3 (the high's) */
     uint8_t item_costs[PLAYER_ITEMS];                               /* by item: hearts, a number */
     uint8_t item_crash_lists[PLAYER_ITEMS];
     uint8_t item_crash_scripts[PLAYER_ITEMS];
@@ -81,37 +83,37 @@ typedef struct PlayerData {
     uint8_t item_use_lists[PLAYER_ITEMS];
     uint8_t item_use_scripts[PLAYER_ITEMS];
     uint8_t item_attacks[PLAYER_ITEMS];
-    uint8_t column_offsets[10];                                     /* by twice the column (0 to 4) plus facing */
-    uint8_t wall_reach[2];                                          /* by side, 0 or 1 */
+    int8_t column_offsets[10];                                     /* by twice the column (0 to 4) plus facing */
+    int8_t wall_reach[2];                                          /* by side, 0 or 1 */
     uint8_t wall_push_bits[2];                                      /* by side */
     uint8_t animation_sounds[256];                                  /* byte: by frame */
     uint8_t animation_hitbox_index[256];                            /* byte: by frame */
-    uint8_t animation_hitbox[256];                                  /* byte: four times the index, in a byte, plus 0 to 3 */
-    uint8_t death_piece_x_offset[PLAYER_OWN_SLOTS];
-    uint8_t death_piece_y_offset[PLAYER_OWN_SLOTS];
-    uint8_t companion_place_y[4];                                   /* by (the frame tick's bit 1) | (slot less 1) of slots 1, 2 */
-    uint8_t companion_place_x[4];
+    PlayerHitbox animation_hitbox[PLAYER_HITBOXES];                        /* by the hitbox number's low six bits (four times it, in a byte, was the original's index) */
+    int8_t death_piece_x_offset[PLAYER_OWN_SLOTS];
+    int8_t death_piece_y_offset[PLAYER_OWN_SLOTS];
+    int8_t companion_place_y[4];                                   /* by (the frame tick's bit 1) | (slot less 1) of slots 1, 2 */
+    int8_t companion_place_x[4];
     uint8_t whip_animations[PLAYER_STATES];                         /* by state */
-    uint8_t charge_pads[244];                                       /* by facing, and 2 plus a byte less $0E (a charged whip's count, $0E on) */
+    uint8_t charge_pads[2];                                         /* by facing */
+    uint8_t charge_colours[242];                                    /* by a charged whip's count less $0E, a byte (2 plus it was the original's index in the pads' table) */
     uint8_t flash_flags[256];                                       /* byte: the count less $0E, in a byte */
     uint8_t frame_hitboxes[256];                                    /* byte: by frame */
-    uint8_t object_hitboxes[256];                                   /* byte: four times the hitbox, in a byte, plus 0 to 3 */
-    /* ---- words ---- */
-    uint16_t walk_speeds[PLAYER_FACINGS];                           /* by facing */
-    uint16_t backstep_speeds[PLAYER_FACINGS];
-    uint16_t jump_speeds[PLAYER_FACINGS];
-    uint16_t knock_speeds[PLAYER_FACINGS];
-    uint16_t fall_drift_speeds[PLAYER_FACINGS];
-    uint16_t air_turn_speeds[PLAYER_FACINGS];
-    uint16_t throw_speeds_x[PLAYER_FACINGS];                        /* by KNOCK_RIGHT, 0 or 1 */
-    uint16_t thrown_land_speeds_x[PLAYER_FACINGS];
-    uint16_t knock_speeds_x[PLAYER_FACINGS];                        /* by side */
-    uint16_t leap_speeds[PLAYER_FACINGS];
-    uint16_t object_speeds_y[9];                                    /* by the entries the objects ask for: 1 to 6 and 8 */
-    uint16_t object_speeds_x[8];                                    /* by the entries 0 to 7 */
-    uint16_t death_piece_x_speed[PLAYER_OWN_SLOTS];                 /* by slot, 1 to 15 */
-    uint16_t death_piece_y_speed[PLAYER_OWN_SLOTS];                 /* by slot, 1 to 15: the whole (negative) speed, as 16 bits */
-    uint16_t wall_lifts[6];                                         /* by the wall probe's column, below 6 */
+    PlayerHitbox object_hitboxes[PLAYER_HITBOXES];                         /* by the hitbox number's low six bits (four times it, in a byte, was the original's index) */
+    int16_t walk_speeds[PLAYER_FACINGS];                           /* by facing */
+    int16_t backstep_speeds[PLAYER_FACINGS];
+    int16_t jump_speeds[PLAYER_FACINGS];
+    int16_t knock_speeds[PLAYER_FACINGS];
+    int16_t fall_drift_speeds[PLAYER_FACINGS];
+    int16_t air_turn_speeds[PLAYER_FACINGS];
+    int16_t throw_speeds_x[PLAYER_FACINGS];                        /* by KNOCK_RIGHT, 0 or 1 */
+    int16_t thrown_land_speeds_x[PLAYER_FACINGS];
+    int16_t knock_speeds_x[PLAYER_FACINGS];                        /* by side */
+    int16_t leap_speeds[PLAYER_FACINGS];
+    int16_t object_speeds_y[9];                                    /* by the entries the objects ask for: 1 to 6 and 8 */
+    int16_t object_speeds_x[8];                                    /* by the entries 0 to 7 */
+    int16_t death_piece_x_speed[PLAYER_OWN_SLOTS];                 /* by slot, 1 to 15 */
+    int16_t death_piece_y_speed[PLAYER_OWN_SLOTS];                 /* by slot, 1 to 15: the whole (negative) speed, as 16 bits */
+    int16_t wall_lifts[6];                                         /* by the wall probe's column, below 6 */
     /* ---- the animations' lists, by animation: only those the game starts ---- */
     PlayerAnimList animations[PLAYER_ANIMATIONS];
 } PlayerData;

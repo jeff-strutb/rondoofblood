@@ -162,7 +162,7 @@ static void crash0_drop(unsigned slot)
     Object *o = &g.objects[slot];
     Object *piece;
     unsigned piece_slot, place;
-    uint16_t x;
+    MariaCrash0PiecePlace at;
 
     if ((g.wave_counter & 1) != 0)
         return;
@@ -172,12 +172,12 @@ static void crash0_drop(unsigned slot)
         return;
     piece->kind = KIND_PIECE;
     place = PIECE_PLACE(o);
-    object_set_px_y(piece, maria_d4_table16(MD4_CRASH0_PIECE_PLACES, 2 * place));
-    x = maria_d4_table16(MD4_CRASH0_PIECE_PLACES, 2 * place + 1);
+    at = maria_crash0_piece_place(place);
+    object_set_px_y(piece, at.y);
     /* The X low byte takes the frame count's low three bits with no carry into the high byte, as the record does. Every X in the table
        has a low byte of $E0 or less ($20 $A0 $60 $20 $20 $40 $E0 $40 $00 $90 $C0 $30 $D0 $60 $10 $80), so adding up to 7 never
        carries: it is the whole add. */
-    object_set_px_x(piece, (uint16_t)(x + (g.wave_counter & 7)));
+    object_set_px_x(piece, (uint16_t)(at.x + (g.wave_counter & 7)));
     piece->sprite_set = PIECE_SPRITE_SET;
     piece->frame = PIECE_FRAME;
     maria_set_velocity_x_from_table(piece_slot, PIECE_SPEED_X);
@@ -261,7 +261,7 @@ void maria_crash0_piece(unsigned slot)
     o->hitbox_half_w = P21_HALF_W;
     o->hitbox_dx = P21_HALF_W;
     o->hitbox_dy = P21_DY;
-    o->frame = maria_d4_table8(MD4_CRASH0_PIECE_FRAMES, ((slot & 1) ^ g.wave_counter) & 3);
+    o->frame = maria_crash0_piece_frame(((slot & 1) ^ g.wave_counter) & 3);
     maria_object_move(slot);
     if (object_y_screen(o) == BELOW_SCREEN) {
         object_clear(slot);
@@ -290,13 +290,13 @@ static bool near_maria(const Object *o)
 static void crash1_enter(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint16_t side = maria_d4_table16(MD4_CRASH1_SIDES, o->facing_left);
+    uint16_t side = maria_crash1_side(o->facing_left);
 
     object_set_px_x(o, side);
     maria_object_next_state(slot);
     maria_set_velocity_x_from_table(slot, K14_SPEED_X);
     maria_object_facing_velocity(slot);
-    sound_play(maria_d4_table8(MD4_CRASH1_SOUNDS, (uint16_t)o->vx >> 15));
+    sound_play(maria_crash1_sound((uint16_t)o->vx >> 15));
 }
 
 /*

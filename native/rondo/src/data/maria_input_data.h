@@ -19,7 +19,6 @@
 
 #include <stdint.h>
 
-#include "data/maria_input_tables.h"
 
 #define MARIA_INPUT_STATES 18
 #define MARIA_INPUT_ITEMS 9
@@ -37,13 +36,12 @@ typedef struct MariaInputData {
     uint8_t item_crash_lists[MARIA_INPUT_ITEMS];
     uint8_t item_crash_scripts[MARIA_INPUT_ITEMS];
     uint8_t item_use_second_costs[MARIA_INPUT_ITEMS];       /* hearts, a number */
-    uint8_t item_use_costs[MARIA_INPUT_ITEMS];              /* hearts, a number */
     uint8_t item_use_lists[MARIA_INPUT_ITEMS];
     uint8_t item_use_scripts[MARIA_INPUT_ITEMS];
-    uint16_t walk_speeds[2];
-    uint16_t air_speeds[2];
-    uint16_t object_speeds_y[MARIA_INPUT_SPEEDS_Y];
-    uint16_t object_speeds_x[MARIA_INPUT_SPEEDS_X];
+    int16_t walk_speeds[2];                                 /* X speeds (8.8, signed) */
+    int16_t air_speeds[2];
+    int16_t object_speeds_y[MARIA_INPUT_SPEEDS_Y];          /* Y speeds (8.8, signed) */
+    int16_t object_speeds_x[MARIA_INPUT_SPEEDS_X];          /* X speeds (8.8, signed) */
 } MariaInputData;
 
 extern const MariaInputData maria_input_data;

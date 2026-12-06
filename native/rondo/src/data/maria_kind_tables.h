@@ -10,16 +10,11 @@
 
 #include <stdint.h>
 
-typedef enum MariaKindTable {
-    MKT_KIND2_WALL_AHEAD,               /* MariaKind2WallAhead: how far across kind 2 reads for a wall, by facing: $0C, -$0C (signed) */
-    MKT_KIND2_DROP_AHEAD,               /* MariaKind2DropAhead: how far across it reads for bit 1 in state 2, by facing (signed) */
-    MKT_KIND2_FLOOR_AHEAD,              /* MariaKind2FloorAhead: how far across it reads for its floor in state 2, by facing (signed) */
-    MKT_KIND2_STEP_AHEAD,               /* MariaKind2StepAhead: how far across it reads for bit 1 on the step, by facing (signed) */
-    MKT_TABLES
-} MariaKindTable;
-
-/* Element `index` of a table. */
-uint8_t maria_kind_table8(MariaKindTable table, unsigned index);
+/* How far across kind 2 reads, by facing (0 or 1), in signed pixels. */
+int8_t maria_kind2_wall_ahead(unsigned facing);         /* MariaKind2WallAhead: for a wall: $0C, -$0C */
+int8_t maria_kind2_drop_ahead(unsigned facing);         /* MariaKind2DropAhead: for bit 1 in state 2 */
+int8_t maria_kind2_floor_ahead(unsigned facing);        /* MariaKind2FloorAhead: for its floor in state 2 */
+int8_t maria_kind2_step_ahead(unsigned facing);         /* MariaKind2StepAhead: for bit 1 on the step */
 
 /* Kind 23's speeds at its start (8.8, signed), by slot less 6 (MariaKind23SpeedsYLo/Hi, XLo/Hi as one value each), and kind 24's by
    slot less 11 (MariaKind24Speeds). */

@@ -21,9 +21,9 @@ static void load(unsigned character, uint8_t fill)
 static char checks[4096];
 static size_t checks_len;
 
-static void u8(const char *field, unsigned count, uint8_t (*at)(unsigned i))
+static void i8(const char *field, unsigned count, int8_t (*at)(unsigned i))
 {
-    tg_u8_array(field, count, at);
+    tg_i8_array(field, count, at);
     checks_len += (size_t)snprintf(checks + checks_len, sizeof checks - checks_len,
                                    "_Static_assert(sizeof maria_kind_data.%s / sizeof maria_kind_data.%s[0] == %u, \"%s\");\n",
                                    field, field, count, field);
@@ -41,7 +41,8 @@ static void i16(const char *field, unsigned count, int16_t (*at)(unsigned i))
         tg_fail("the checks do not fit");
 }
 
-#define T8(name, table) static uint8_t name(unsigned i) { return maria_kind_table8(table, i); }
+/* How far across kind 2 reads: signed pixels ($0C, -$0C and the like; the original held the byte). */
+#define T8(name, table) static int8_t name(unsigned i) { return (int8_t)maria_kind_table8(table, i); }
 T8(kind2_wall_ahead, MKT_KIND2_WALL_AHEAD)
 T8(kind2_drop_ahead, MKT_KIND2_DROP_AHEAD)
 T8(kind2_floor_ahead, MKT_KIND2_FLOOR_AHEAD)
@@ -58,10 +59,10 @@ static void emit(void)
     checks_len = 0;
     checks[0] = '\0';
     tg_print("\nconst MariaKindData maria_kind_data = {\n");
-    u8("kind2_wall_ahead", FACINGS, kind2_wall_ahead);
-    u8("kind2_drop_ahead", FACINGS, kind2_drop_ahead);
-    u8("kind2_floor_ahead", FACINGS, kind2_floor_ahead);
-    u8("kind2_step_ahead", FACINGS, kind2_step_ahead);
+    i8("kind2_wall_ahead", FACINGS, kind2_wall_ahead);
+    i8("kind2_drop_ahead", FACINGS, kind2_drop_ahead);
+    i8("kind2_floor_ahead", FACINGS, kind2_floor_ahead);
+    i8("kind2_step_ahead", FACINGS, kind2_step_ahead);
     i16("kind23_speeds_y", KIND23_PIECES, kind23_speeds_y);
     i16("kind23_speeds_x", KIND23_PIECES, kind23_speeds_x);
     i16("kind24_speeds_x", KIND24_SLOTS, kind24_speeds_x);

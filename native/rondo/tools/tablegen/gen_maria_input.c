@@ -41,9 +41,9 @@ static void u8(const char *field, unsigned count, uint8_t (*at)(unsigned i))
     check(field, count);
 }
 
-static void u16(const char *field, unsigned count, uint16_t (*at)(unsigned i))
+static void i16(const char *field, unsigned count, int16_t (*at)(unsigned i))
 {
-    tg_u16_array(field, count, at);
+    tg_i16_array(field, count, at);
     check(field, count);
 }
 
@@ -55,7 +55,8 @@ static uint8_t decimal_cost(uint8_t bcd)
     return (uint8_t)((bcd >> 4) * 10u + (bcd & 0x0Fu));
 }
 #define C8(name, table) static uint8_t name(unsigned i) { return decimal_cost(maria_input_table8(table, i)); }
-#define T16(name, table) static uint16_t name(unsigned i) { return maria_input_table16(table, i); }
+/* the speeds are signed 8.8 values: the reader's word, reinterpreted */
+#define T16(name, table) static int16_t name(unsigned i) { return (int16_t)maria_input_table16(table, i); }
 T8(pad_sequence, MIT_PAD_SEQUENCE)
 T8(turn_states, MIT_TURN_STATES)
 T8(invincible_scripts, MIT_INVINCIBLE_SCRIPTS)
@@ -64,7 +65,6 @@ C8(item_costs, MIT_ITEM_COSTS)
 T8(item_crash_lists, MIT_ITEM_CRASH_LISTS)
 T8(item_crash_scripts, MIT_ITEM_CRASH_SCRIPTS)
 C8(item_use_second_costs, MIT_ITEM_USE_SECOND_COSTS)
-C8(item_use_costs, MIT_ITEM_USE_COSTS)
 T8(item_use_lists, MIT_ITEM_USE_LISTS)
 T8(item_use_scripts, MIT_ITEM_USE_SCRIPTS)
 T16(walk_speeds, MIT_WALK_SPEEDS)
@@ -146,13 +146,12 @@ static void emit(void)
     u8("item_crash_lists", ITEMS, item_crash_lists);
     u8("item_crash_scripts", ITEMS, item_crash_scripts);
     u8("item_use_second_costs", ITEMS, item_use_second_costs);
-    u8("item_use_costs", ITEMS, item_use_costs);
     u8("item_use_lists", ITEMS, item_use_lists);
     u8("item_use_scripts", ITEMS, item_use_scripts);
-    u16("walk_speeds", 2, walk_speeds);
-    u16("air_speeds", 2, air_speeds);
-    u16("object_speeds_y", SPEEDS_Y, object_speeds_y);
-    u16("object_speeds_x", SPEEDS_X, object_speeds_x);
+    i16("walk_speeds", 2, walk_speeds);
+    i16("air_speeds", 2, air_speeds);
+    i16("object_speeds_y", SPEEDS_Y, object_speeds_y);
+    i16("object_speeds_x", SPEEDS_X, object_speeds_x);
     tg_print("};\n\n%s", checks);
 }
 

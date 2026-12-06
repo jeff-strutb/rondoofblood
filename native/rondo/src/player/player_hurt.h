@@ -22,9 +22,9 @@ void player_knock_speed_x(unsigned side);
 
 /* ---- player_leaves.c: helpers of Richter's overlay ---- */
 
-/* @routine 01BB:79E RichterReadAtOffset: the terrain read at a point offset from his own place by the pair at `offset` of
-   the probe offsets table; the tile's answer. */
-uint8_t player_read_at_offset(unsigned offset);
+/* @routine 01BB:79E RichterReadAtOffset: the terrain read at a point offset from his own place by the probe `probe` of the probe
+   offsets table (the original's pair at twice the number); the tile's answer. */
+uint8_t player_read_at_probe(unsigned probe);
 /* @routine 01BB:0A0 RichterTurnOnPad: turns him round when the pad holds the other way, and moves a climbing state to the
    one on the other side. */
 void player_turn_on_pad(void);

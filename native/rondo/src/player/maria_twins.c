@@ -229,8 +229,8 @@ void maria_invincible_tick(void)
         return;
     }
     for (mark = 0; mark < INVINCIBLE_MARKS; mark++) {
-        if (timer == maria_input_table8(MIT_INVINCIBLE_MARKS, mark)) {
-            maria_start_hit_script(maria_input_table8(MIT_INVINCIBLE_SCRIPTS, mark));
+        if (timer == maria_invincible_mark(mark)) {
+            maria_start_hit_script(maria_invincible_script(mark));
             return;
         }
     }
@@ -247,13 +247,10 @@ void maria_pad_forces_off(void)
     g.forced_press_b = 0;
 }
 
-/* Her X speed for the way she faces, from a table of two words. */
-static void speed_by_facing(MariaInputTable table)
+/* Her X speed, set whole. */
+static void speed_by_facing(int16_t speed)
 {
-    Object *o = richter();
-    uint16_t speed = maria_input_table16(table, o->facing_left);
-
-    o->vx = (int16_t)speed;
+    richter()->vx = speed;
 }
 
 /*
@@ -274,7 +271,7 @@ void maria_turn_on_press(void)
         g.air_turn_count++;
         o->facing_left = o->facing_left == 0 ? 1 : 0;
     }
-    speed_by_facing(MIT_WALK_SPEEDS);
+    speed_by_facing(maria_turn_walk_speed(o->facing_left));
 }
 
 /*
@@ -303,7 +300,7 @@ void maria_air_turn(void)
         o->facing_left = 0;
     }
     g.air_turn_count++;
-    speed_by_facing(MIT_AIR_SPEEDS);
+    speed_by_facing(maria_air_speed(o->facing_left));
 }
 
 /*
@@ -323,9 +320,7 @@ uint8_t maria_state_doubled(void)
  */
 void maria_set_velocity_y_from_table(unsigned slot, unsigned entry)
 {
-    uint16_t speed = maria_input_table16(MIT_OBJECT_SPEEDS_Y, entry);
-
-    g.objects[slot].vy = (int16_t)speed;
+    g.objects[slot].vy = maria_object_speed_y(entry);
 }
 
 /*
@@ -335,7 +330,5 @@ void maria_set_velocity_y_from_table(unsigned slot, unsigned entry)
  */
 void maria_set_velocity_x_from_table(unsigned slot, unsigned entry)
 {
-    uint16_t speed = maria_input_table16(MIT_OBJECT_SPEEDS_X, entry);
-
-    g.objects[slot].vx = (int16_t)speed;
+    g.objects[slot].vx = maria_object_speed_x(entry);
 }

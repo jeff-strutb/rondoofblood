@@ -79,7 +79,7 @@ static void companion_kind1(unsigned slot)
         index = COMPANION_INDEX(o);
         /* Y: the low byte only, as the original wrote it; state 0 set the whole Y (her whole Y plus the offset, so the screen number is 1
            when she is low on the screen) and the fraction, and both stay: run-time state, kept by the named operation */
-        object_set_px_y_in_screen(o, (uint8_t)((uint8_t)-COMPANION_ROWS(o) + maria_table8(MT_COMPANION_Y_OFFSETS, index) + object_px_y_in_screen(she)));
+        object_set_px_y_in_screen(o, (uint8_t)((uint8_t)-COMPANION_ROWS(o) + maria_companion_y_offset(index) + object_px_y_in_screen(she)));
         COMPANION_ROWS(o)++;
         if (!maria_object_animation_wait(slot))
             return;
@@ -98,10 +98,10 @@ static void companion_kind1(unsigned slot)
     o->state++;
     index = (uint8_t)((g.frame_tick & 0x02) | (uint8_t)(slot - 1));
     COMPANION_INDEX(o) = index;
-    object_set_px_y(o, (uint16_t)(object_px_y(she) + maria_table8(MT_COMPANION_Y_OFFSETS, index)));
+    object_set_px_y(o, (uint16_t)(object_px_y(she) + maria_companion_y_offset(index)));
     /* slots 1 and 2 are emptied by every routine that gives them a kind, are not scrolled (under $10), and their X is written only
        here: its screen byte and fraction stay 0, so the low-byte write is the whole X */
-    o->x = (uint32_t)(uint8_t)(object_px_x_in_screen(she) + maria_table8(MT_COMPANION_X_OFFSETS, index)) << 8;
+    o->x = (uint32_t)(uint8_t)(object_px_x_in_screen(she) + maria_companion_x_offset(index)) << 8;
     sum = (unsigned)object_px_y_in_screen(she) + COMPANION_FOOT_ROWS;
     high = (sum & 0xFF) + (sum >> 8);
     if (high > 0xFF)

@@ -167,7 +167,7 @@ static void kind3_count(unsigned slot)
         return;
     }
     BOOMERANG_COUNT(o)++;
-    ANIMATION(o) = player_object_table8(POT_KIND3_ANIMATIONS, count >> 4);
+    ANIMATION(o) = player_object_kind3_animation(count >> 4);
     if (ANIMATION(o) == KIND3_ANIMATION_SLOW_COUNT) {
         if ((BOOMERANG_COUNT(o) & 0x03) == 0)
             sound_play(SOUND_KIND3_SLOW);
@@ -192,10 +192,10 @@ static void kind3_move(unsigned slot)
     player_object_animation_tick(slot);
     player_object_hitbox_on(slot);
     player_object_scroll_and_move(slot);
-    if ((uint8_t)(o->vx >> 8) == player_object_table8(POT_KIND3_TOP_SPEEDS, o->facing_left))
+    if ((int8_t)(o->vx >> 8) == player_object_kind3_top_speed(o->facing_left))
         return;
     before = o->vx;
-    o->vx = (int16_t)(before + player_object_table16(POT_KIND3_EASES, o->facing_left));
+    o->vx = (int16_t)(before + player_object_kind3_ease(o->facing_left));
     if ((o->vx < 0) != (before < 0))
         o->state++;
 }
@@ -234,7 +234,7 @@ static void kind3_back(unsigned slot)
     bool timer_out = o->anim_timer == 0 || --o->anim_timer == 0;
 
     if (timer_out && HIT_RESULT(o) == HIT_DEFLECTED) {
-        player_object_set_vx(slot, player_object_table16(POT_BOUNCE_SPEEDS_X, (o->facing_left + 1) & 0x01));
+        player_object_set_vx(slot, player_object_bounce_speed_x((o->facing_left + 1) & 0x01));
         player_set_velocity_y_from_table(slot, KIND3_SPEED_Y_BACK);
         o->anim_timer = KIND3_BACK_TIMER;
         ANIMATION(o) = KIND3_BACK_ANIMATION;
@@ -249,7 +249,7 @@ static void kind3_back(unsigned slot)
         object_clear(slot);
         return;
     }
-    if (object_x_screen(o) == player_object_table8(POT_KIND3_EDGE_SCREENS, o->facing_left)) {
+    if (object_x_screen(o) == player_object_kind3_edge_screen(o->facing_left)) {
         object_clear(slot);
         return;
     }
@@ -374,7 +374,7 @@ void player_kind5_throw(unsigned slot)
 /* $C8A6 on: kind 5's Y speed by its place among the three (the words of the table), then the throw. */
 static void kind5_aim(unsigned slot)
 {
-    player_object_set_vy(slot, player_object_table16(POT_KIND5_SPEEDS_Y, slot - KIND5_FIRST));
+    player_object_set_vy(slot, player_object_kind5_speed_y(slot - KIND5_FIRST));
     player_kind5_throw(slot);
 }
 
@@ -428,7 +428,7 @@ void player_kind5_fly(unsigned slot)
         }
         if (HIT_RESULT(o) == HIT_DEFLECTED) {
             o->hitbox_on = 0;
-            player_object_set_vx(slot, player_object_table16(POT_BOUNCE_SPEEDS_X, o->facing_left));
+            player_object_set_vx(slot, player_object_bounce_speed_x(o->facing_left));
             player_object_animation_set(slot, KIND5_DEFLECT_ANIMATION);
             player_set_velocity_y_from_table(slot, KIND2_SPEED_Y_DEFLECTED);
             sound_play(SOUND_ITEM_DEFLECTED);
@@ -491,9 +491,9 @@ void player_kind5_frame(unsigned slot)
 static void kind12_start(unsigned slot)
 {
     player_kind5_throw(slot);
-    player_object_set_y(slot, (uint16_t)(player_object_y(slot) + player_object_table16(POT_KIND12_DROPS, slot - KIND5_FIRST)));
+    player_object_set_y(slot, (uint16_t)(player_object_y(slot) + player_object_kind12_drop(slot - KIND5_FIRST)));
     player_object_from_player(slot);
-    player_object_add_x(slot, player_object_table16(POT_KIND12_ACROSS, richter()->facing_left));
+    player_object_add_x(slot, player_object_kind12_across(richter()->facing_left));
 }
 
 /*
@@ -714,7 +714,7 @@ static void kind4_burn(unsigned slot)
         player_set_velocity_y_from_table(slot, KIND4_SPEED_Y_STEP);
     else
         player_move_object_up_by_signed(slot, depth);
-    found = (uint8_t)player_object_probe(slot, player_object_table16(POT_KIND4_WALL_REACH, o->facing_left), 0, &wall_depth);
+    found = (uint8_t)player_object_probe(slot, player_object_kind4_wall_reach(o->facing_left), 0, &wall_depth);
     if ((found & TILE_WALL) != 0)
         player_object_stop_x(slot);
 }

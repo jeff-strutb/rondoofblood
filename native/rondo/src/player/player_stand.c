@@ -117,7 +117,7 @@ void player_attack(void)
     player_face_by_pad();
     richter()->state = STATE_STAND;
     player_stop_moving();
-    player_attack_with_animation(player_table8(PT_ATTACK_ANIMATIONS, g.attack_kind));
+    player_attack_with_animation(player_attack_animation(g.attack_kind));
 }
 
 /*

@@ -134,7 +134,7 @@ static void kind6_circle_start(unsigned slot)
     Object *o = &g.objects[slot];
 
     object_set_flight_speed(o, CIRCLE_SPEED);
-    FLIGHT_ANGLE(o) = player_object_table8(POT_KIND6_ANGLES, slot);
+    FLIGHT_ANGLE(o) = player_object_kind6_angle(slot);
     o->anim_timer = CIRCLE_START_COUNT;
 }
 
@@ -227,12 +227,12 @@ static void kind6_circle(unsigned slot)
 static void kind6_hold(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    unsigned index = (unsigned)(uint8_t)((uint8_t)(slot - FIRST_CRASH_SLOT) << 1);
+    PlayerKind6Timers timers = player_object_kind6_timers(slot - FIRST_CRASH_SLOT);
 
     if (!player_object_animation_wait(slot))
         return;
-    ANIMATION_TIMER(o) = player_object_table8(POT_KIND6_TIMERS, index);
-    o->anim_timer = player_object_table8(POT_KIND6_TIMERS, index + 1);
+    ANIMATION_TIMER(o) = timers.animation_timer;
+    o->anim_timer = timers.timer;
     player_object_next_state(slot);
 }
 
@@ -470,7 +470,7 @@ static void kind11_start(unsigned slot)
     player_object_mark_then_from_player(slot);
     player_object_at_player(slot, 0, KIND11_START_DOWN);
     object_set_flight_speed(o, (uint16_t)(object_flight_speed(o) + 0x100));    /* the speed's whole part up one */
-    FLIGHT_ANGLE(o) = player_object_table8(POT_KIND11_ANGLES, slot);
+    FLIGHT_ANGLE(o) = player_object_kind11_angle(slot);
     HIT_KIND(o) = KIND11_HIT_KIND;
     WOBBLE_COUNT(o) = KIND11_WOBBLE_FRAMES;
     player_object_start_animation(slot, KIND11_ANIMATION);
@@ -512,7 +512,7 @@ static void kind11_fly(unsigned slot)
     Object *o = &g.objects[slot];
     bool grow = true;
 
-    FLIGHT_ANGLE(o) = (uint8_t)(FLIGHT_ANGLE(o) + player_object_table8(POT_KIND11_WOBBLE, o->facing_left + WOBBLE_STEP(o)));
+    FLIGHT_ANGLE(o) = (uint8_t)(FLIGHT_ANGLE(o) + player_object_kind11_wobble(o->facing_left + WOBBLE_STEP(o)));
     if (WOBBLE_COUNT(o) != 0) {
         if (--WOBBLE_COUNT(o) == 0) {
             player_object_mark_off(slot);
@@ -527,7 +527,7 @@ static void kind11_fly(unsigned slot)
         if ((speed >> 8) == KIND11_SPEED_TURN)
             speed &= 0xFF00u;           /* at the turning speed the fraction is dropped */
         object_set_flight_speed(o, speed);
-        WOBBLE_STEP(o) = player_object_table8(POT_KIND11_WOBBLE_STEPS, (unsigned)(speed >> 8));
+        WOBBLE_STEP(o) = player_object_kind11_wobble_step(speed >> 8);
     }
     if (object_y_screen(o) == 2) {
         object_clear(slot);
@@ -604,9 +604,9 @@ static void kind13_at_player(unsigned slot)
 
     player_object_at_player_place(slot);
     if (state == PLAYER_STATE_REACH_A)
-        player_object_add_x(slot, player_object_table16(POT_KIND13_REACH_A, g.objects[slot].facing_left));
+        player_object_add_x(slot, player_object_kind13_reach_a(g.objects[slot].facing_left));
     else if (state == PLAYER_STATE_REACH_B)
-        player_object_add_x(slot, player_object_table16(POT_KIND13_REACH_B, g.objects[slot].facing_left));
+        player_object_add_x(slot, player_object_kind13_reach_b(g.objects[slot].facing_left));
 }
 
 /*
@@ -723,7 +723,7 @@ static void kind8_fly(unsigned slot)
         return;
     }
     if (slot == SLOT_KIND8_LEAD) {
-        FLIGHT_ANGLE(o) = (uint8_t)(FLIGHT_ANGLE(o) + player_object_table8(POT_KIND11_WOBBLE, o->facing_left));
+        FLIGHT_ANGLE(o) = (uint8_t)(FLIGHT_ANGLE(o) + player_object_kind11_wobble(o->facing_left));
         object_set_flight_speed(o, (uint16_t)(object_flight_speed(o) + KIND8_GROW));
         kind11_move(slot);
         index = CHAIN_COUNT(o) % KIND8_PATH_ENTRIES;
@@ -782,7 +782,7 @@ void player_kind8_frame(unsigned slot)
     object_set_flight_speed(o, KIND8_SPEED);
     FLIGHT_ANGLE(o) = KIND8_ANGLE;
     HIT_KIND(o) = KIND8_HIT_KIND;
-    CHAIN_DELAY(o) = player_object_table8(POT_KIND8_DELAYS, slot);
+    CHAIN_DELAY(o) = player_object_kind8_delay(slot);
     CHAIN_COUNT(o) = CHAIN_DELAY(o);
     player_object_mark_on(slot);
     player_object_start_animation(slot, KIND8_TAIL_ANIMATION);
@@ -888,7 +888,7 @@ void player_kind15_frame(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    o->frame = player_object_table8(POT_KIND15_FRAMES, ((slot & 0x01) ^ g.wave_counter) & 0x03);
+    o->frame = player_object_kind15_frame(((slot & 0x01) ^ g.wave_counter) & 0x03);
     player_object_mark_on(slot);
     player_object_scroll_and_move(slot);
     if (HIT_BY_SLOT(o) != 0)
@@ -924,7 +924,7 @@ void player_kind17_frame(unsigned slot)
     }
     if (o->state != 0) {
         player_object_at_player_place(slot);
-        o->sprite_attr = player_object_table8(POT_KIND17_ATTRIBUTES, g.wave_counter & 0x01);
+        o->sprite_attr = player_object_kind17_attribute(g.wave_counter & 0x01);
         return;
     }
     if (ANIMATION_AT(richter()) != KIND17_STEP_FIRST)
@@ -1054,7 +1054,7 @@ static void kind18_rise(unsigned slot)
     if (object_px_y(o) >= 0x100) {
         object_set_px_y(o, object_px_y_in_screen(o));
         player_place_x_add(o, (int)KIND18_STEP_ACROSS);
-        sound_play(player_object_table8(POT_KIND18_SOUNDS, object_px_x_in_screen(o) >> 7));
+        sound_play(player_object_kind18_sound(object_px_x_in_screen(o) >> 7));
         kind18_pair(slot);
     }
     player_object_mark_on(slot);
@@ -1182,7 +1182,7 @@ static void kind19_fly(unsigned slot)
         LINK_STOPS_DONE(o)++;
     }
     player_object_scroll_and_move(slot);
-    o->vx = (int16_t)(o->vx + player_object_table16(POT_KIND19_PULLS, o->facing_left));
+    o->vx = (int16_t)(o->vx + player_object_kind19_pull(o->facing_left));
     if (object_px_x(o) < 0x100)
         return;
     if (object_px_x(o) & 0x8000) {
@@ -1271,7 +1271,7 @@ void player_kind20_frame(unsigned slot)
         kind20_swing(slot);
         return;
     }
-    LINK_ANGLE(o) = player_object_table8(POT_KIND20_ANGLES, slot);
+    LINK_ANGLE(o) = player_object_kind20_angle(slot);
     o->frame = KIND20_FRAME;
     o->sprite_set = SPRITE_SET_PLAYER_OBJECTS;
     player_object_next_state(slot);

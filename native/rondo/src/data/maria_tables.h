@@ -15,69 +15,85 @@
 
 #include <stdint.h>
 
-/* The tables of Maria's overlay. An element is a byte or a 16-bit word (low byte first), as the group says; an index counts
-   elements. */
-typedef enum MariaTable {
-    /* bytes */
-    MT_FOOT_Y_BY_STATE,                    /* the row below her the spike check reads, by state (MariaSpikeBelow) */
-    MT_HIT_TIMERS,                        /* her hit timer by the hit's kind (OBJ_HIT_TAKEN bits 0-2) (MariaHitReact) */
-    MT_CRASH_KINDS,                       /* the item crash's object kind by item (zField93) (MariaCrashStart) */
-    MT_CRASH_SOUNDS,                      /* the sound an item crash starts with, by its kind less $0D; 0 none (MariaCrashStart) */
-    MT_ITEM4_BY_STATE,                    /* item 4's throw by state: 0 animation $26, 1 animation $27, 2 none (MariaThrowItem) */
-    MT_LEDGE_STATES,                      /* the hold she takes on a ledge from a jump, by facing, plus 2 for the ledge behind her: states 5, 8, 7, 6 (MariaLedgePose) */
-    MT_LEDGE_FRAMES,                      /* her frame in that hold (MariaLedgePose) */
-    MT_LEDGE_ANIMATIONS,                  /* her OBJ_ANIMATION in that hold (MariaLedgePose) */
-    MT_LEDGE_NUDGE_X,                     /* what her X moves by onto the ledge ahead, by column 0's pixel across its tile (MariaLandOnMarked) */
-    MT_LEDGE_NUDGE_Y,                     /* what her Y moves by onto the ledge ahead, by the same pixel (MariaLandOnMarked) */
-    MT_LEDGE_NUDGE_X_BEHIND,               /* what her X moves by onto the ledge behind her, by the same pixel (MariaLandOnMarked) */
-    MT_LEDGE_NUDGE_Y_BEHIND,               /* what her Y moves by onto the ledge behind her, by the same pixel (MariaLandOnMarked) */
-    MT_CLIMB_MOVE_SPEEDS,                 /* her X and Y speed high bytes on a ledge's step, by state less 5 doubled (MariaClimbMove) */
-    MT_CLIMB_PADS_A,                      /* the first pad she holds to climb, by state less 5 (MariaClimbPad) */
-    MT_CLIMB_PADS_B,                      /* the second (MariaClimbPad) */
-    MT_CLIMB_PADS_C,                      /* the third, without the pad's second forced press (MariaClimbPad) */
-    MT_CLIMB_TURN_PADS_A,                 /* the first pad she holds to change her hold, by state less 5 (MariaClimbPad) */
-    MT_CLIMB_TURN_PADS_B,                 /* the second (MariaClimbPad) */
-    MT_CLIMB_TURN_PADS_C,                 /* the third, with the pad's second forced press (MariaClimbPad) */
-    MT_CLIMB_TURN_ANIMATIONS,             /* her OBJ_ANIMATION in the new hold (MariaClimbPad) */
-    MT_CLIMB_TURN_FRAMES,                 /* her frame in the new hold (MariaClimbPad) */
-    MT_CLIMB_TURN_FACINGS,                /* her facing in the new hold (MariaClimbPad) */
-    MT_CLIMB_TURN_STATES,                 /* her state in the new hold (MariaClimbPad) */
-    MT_CLIMB_LOW_LOOKS,                   /* the MariaReadAtOffset offset of states 5 and 6's look ahead (MariaClimbLowFrame) */
-    MT_CLIMB_FACINGS,                     /* her facing as she goes up from a ledge, by state less 5 or 7 (MariaClimbAcross) */
-    MT_CLIMB_TURN_PADS,                   /* the pad that turns her hold, by state less 5 (MariaClimbTurn) */
-    MT_CLIMB_FRAMES,                      /* her frame in a ledge's hold, by low or high ledge (MariaClimbHold) */
-    MT_CLIMB_WORK,                        /* her OBJ_WORK_A in a ledge's hold, by low or high ledge (MariaClimbHold) */
-    MT_SLIDE_AHEAD,                       /* how far ahead the slide check reads, by facing: 7, -7 (MariaSlideCheck) */
-    MT_PROBE_OFFSETS,                     /* the X and Y offsets of MariaReadAtOffset's point from her own: pairs by the offset */
-    MT_COLUMN_OFFSETS,                    /* her probe columns' offsets across, by column and facing (MariaColumnOffset) */
-    MT_WALL_REACH,                        /* her wall probe's reach by side (MariaWall) */
-    MT_WALL_PUSH_BITS,                    /* the push bits her wall probe tests by side (MariaWall) */
-    MT_ANIMATION_SOUNDS,                  /* the list started on the player's channel, by animation (MariaAnimationSound) */
-    MT_ANIMATION_HITBOX_INDEX,            /* hitbox index by animation (MariaFrame) */
-    MT_ANIMATION_HITBOX,                  /* her hitboxes, four bytes each: X and Y offsets, half width and half height (MariaFrame) */
-    MT_COMPANION_Y_OFFSETS,                /* a companion's Y offset from her by OBJ_WORK_E (its slot less one and bit 1 of the frame tick) (MariaObjectKind1) */
-    MT_COMPANION_X_OFFSETS,                /* a companion's X offset from her by OBJ_WORK_E (MariaObjectKind1) */
-    MT_SLOT_PLACES,                       /* her companions' places beside her: X and Y offset pairs (MariaObjectPlaceByState) */
-    MT_SLOT_PLACE_BY_STATE,               /* the first pair in MariaSlotPlaces by her state (MariaObjectPlaceByState) */
-    MT_ATTACK_ANGLES,                     /* the angle her attack's object turns back on, by its facing (MariaAttackFall) */
-    MT_FRAME_BY_PLAYER_FRAME,             /* an object's frame by her frame less $53 (MariaObjectFrameByPlayerFrame) */
-    MT_BYTE_TABLES,
-    /* words */
-    MT_WALK_SPEEDS = 0x100,                       /* her X speed by facing, two words (MariaSpeedWalk) */
-    MT_FALL_DRIFT_SPEEDS,                 /* her X speed when the fall's drift delay ends, by facing: $0040, $FFC0 (MariaStateFall) */
-    MT_SLIDE_SPEEDS,                      /* her slide's X speed by facing, two words: $02C0, $FD40 (MariaSlideStart) */
-    MT_SLIDE_FRICTION,                    /* the slide's slowing added to her X speed each frame, by facing: $FFE0, $0020 (MariaSlideSlow) */
-    MT_SLIDE_AIR_SPEEDS,                  /* her X speed as a slide goes off a floor, by facing (MariaToSlideAir) */
-    MT_CRAWL_SPEEDS,                      /* her X speed crawling on a mark, right or left: $0080, $FF80 (MariaStateSlide) */
-    MT_ITEM4_WALK_SPEEDS,                 /* item 4's walking X speed by facing: $0050, $FFB0 (MariaItem4Walk) */
-    MT_OBJECT_ACCEL_STEPS,                /* the X speed step words her objects add by facing: $FFD0, $0030 (MariaObjectAccelerate) */
-    MT_WALL_LIFTS,                        /* her wall probe's lift (16 bits) by column (MariaWall: MariaWallLift and MariaWallLiftHigh as one) */
-    MT_WORD_TABLES
-} MariaTable;
+/* A pair of signed pixel offsets of the point her climb probe reads from her own place: across (X) and down (Y). */
+typedef struct MariaProbeOffset {
+    int8_t x;
+    int8_t y;
+} MariaProbeOffset;
 
-/* Element `index` of a table of bytes or of words (the enum says which). */
-uint8_t maria_table8(MariaTable table, unsigned index);
-uint16_t maria_table16(MariaTable table, unsigned index);
+/* A hitbox: the centre's X and Y offsets (signed) and the half width and half height. */
+typedef struct MariaHitbox {
+    int8_t dx;
+    int8_t dy;
+    uint8_t half_w;
+    uint8_t half_h;
+} MariaHitbox;
+
+/* A companion's place beside her: signed pixels across and down. */
+typedef struct MariaSlotPlace {
+    int8_t across;
+    int8_t down;
+} MariaSlotPlace;
+
+/* Her tables, each by what it holds. An index past a table's domain (maria_data.h says each) ends the run with a message. */
+
+/* Frames, states, animations, ids, masks and counts (unsigned). */
+uint8_t maria_frame_sound_list(unsigned frame);               /* the list started on the player's channel, by her frame (MariaAnimationSound) */
+uint8_t maria_foot_y(unsigned state);                         /* the row below her the spike check reads, by state (MariaSpikeBelow) */
+uint8_t maria_hit_timer(unsigned kind);                       /* her hit timer by the hit's kind (OBJ_HIT_TAKEN bits 0-2) (MariaHitReact) */
+uint8_t maria_crash_kind(unsigned item);                      /* the item crash's object kind by item (MariaCrashStart) */
+uint8_t maria_crash_sound(unsigned index);                    /* the sound an item crash starts with, by its kind less $0D; 0 none (MariaCrashStart) */
+uint8_t maria_item4_throw(unsigned state);                    /* item 4's throw by state: 0 animation $26, 1 animation $27, 2 none (MariaThrowItem) */
+uint8_t maria_ledge_state(unsigned pose);                     /* the hold she takes on a ledge, by pose (MariaLedgePose) */
+uint8_t maria_ledge_frame(unsigned pose);                     /* her frame in that hold (MariaLedgePose) */
+uint8_t maria_ledge_animation(unsigned pose);                 /* her animation in that hold (MariaLedgePose) */
+uint8_t maria_climb_pad_a(unsigned way);                      /* the first pad she holds to climb, by state less 5 (MariaClimbPad) */
+uint8_t maria_climb_pad_b(unsigned way);                      /* the second */
+uint8_t maria_climb_pad_c(unsigned way);                      /* the third, without the pad's second forced press */
+uint8_t maria_climb_turn_pad_a(unsigned way);                 /* the first pad she holds to change her hold (MariaClimbPad) */
+uint8_t maria_climb_turn_pad_b(unsigned way);                 /* the second */
+uint8_t maria_climb_turn_pad_c(unsigned way);                 /* the third, with the pad's second forced press */
+uint8_t maria_climb_turn_animation(unsigned way);             /* her animation in the new hold (MariaClimbPad) */
+uint8_t maria_climb_turn_frame(unsigned way);                 /* her frame in the new hold (MariaClimbPad) */
+uint8_t maria_climb_turn_facing(unsigned way);                /* her facing in the new hold (MariaClimbPad) */
+uint8_t maria_climb_turn_state(unsigned way);                 /* her state in the new hold (MariaClimbPad) */
+uint8_t maria_climb_low_look(unsigned way);                   /* the probe's number of states 5 and 6's look ahead (MariaClimbLowFrame) */
+uint8_t maria_climb_facing(unsigned way);                     /* her facing as she goes up from a ledge (MariaClimbAcross) */
+uint8_t maria_climb_turn_hold_pad(unsigned way);              /* the pad that turns her hold, by state less 5 (MariaClimbTurn) */
+uint8_t maria_climb_hold_frame(unsigned high);                /* her frame in a ledge's hold, by low or high ledge (MariaClimbHold) */
+uint8_t maria_climb_hold_animation(unsigned high);            /* her animation in a ledge's hold, by low or high ledge (MariaClimbHold) */
+uint8_t maria_wall_push_bits(unsigned side);                  /* the push bits her wall probe tests by side (MariaWall) */
+uint8_t maria_hitbox_number(unsigned frame);                  /* the hitbox's number by her frame (MariaFrame) */
+uint8_t maria_slot_place_start(unsigned state);               /* the number of her state's first companion place (MariaObjectPlaceByState) */
+uint8_t maria_attack_angle(unsigned facing);                  /* the angle her attack's object turns back on, by its facing (MariaAttackFall) */
+uint8_t maria_object_frame_for(unsigned index);               /* an object's frame by her frame less $53 (MariaObjectFrameByPlayerFrame) */
+
+/* Signed offsets in pixels. */
+int8_t maria_ledge_nudge_x(unsigned across);                  /* what her X moves by onto the ledge ahead, by column 0's pixel across its tile (MariaLandOnMarked) */
+int8_t maria_ledge_nudge_y(unsigned across);                  /* what her Y moves by onto the ledge ahead */
+int8_t maria_ledge_nudge_x_behind(unsigned across);           /* what her X moves by onto the ledge behind her */
+int8_t maria_ledge_nudge_y_behind(unsigned across);           /* what her Y moves by onto the ledge behind her */
+int8_t maria_slide_ahead(unsigned facing);                    /* how far ahead the slide check reads, by facing (MariaSlideCheck) */
+int8_t maria_column_across(unsigned column, unsigned facing); /* her probe columns' offsets across (MariaColumnOffset) */
+int8_t maria_wall_reach(unsigned side);                       /* her wall probe's reach by side (MariaWall) */
+int8_t maria_companion_y_offset(unsigned index);              /* a companion's Y offset from her (MariaObjectKind1) */
+int8_t maria_companion_x_offset(unsigned index);              /* a companion's X offset from her (MariaObjectKind1) */
+MariaProbeOffset maria_probe_offset(unsigned number);         /* the offsets of MariaReadAtOffset's point from her own, by the probe's number */
+MariaHitbox maria_hitbox(unsigned number);                    /* her hitbox, by its number (MariaFrame) */
+MariaSlotPlace maria_slot_place(unsigned number);             /* her companions' places beside her, by number (MariaObjectPlaceByState) */
+
+/* Speeds and lifts: whole signed values (8.8 speeds, pixel lifts). */
+int16_t maria_climb_move_speed_x(unsigned way);               /* her X speed on a ledge's step, by state less 5 (MariaClimbMove) */
+int16_t maria_climb_move_speed_y(unsigned way);               /* her Y speed on a ledge's step (MariaClimbMove) */
+int16_t maria_wall_lift(unsigned column);                     /* her wall probe's lift by column (MariaWall) */
+int16_t maria_walk_speed(unsigned facing);                    /* her X speed by facing (MariaSpeedWalk) */
+int16_t maria_fall_drift_speed(unsigned facing);              /* her X speed when the fall's drift delay ends (MariaStateFall) */
+int16_t maria_slide_speed(unsigned facing);                   /* her slide's X speed (MariaSlideStart) */
+int16_t maria_slide_friction(unsigned facing);                /* the slide's slowing added to her X speed each frame (MariaSlideSlow) */
+int16_t maria_slide_air_speed(unsigned facing);               /* her X speed as a slide goes off a floor (MariaToSlideAir) */
+int16_t maria_crawl_speed(unsigned side);                     /* her X speed crawling on a mark, right (0) or left (1) (MariaStateSlide) */
+int16_t maria_item4_walk_speed(unsigned facing);              /* item 4's walking X speed (MariaItem4Walk) */
+int16_t maria_object_accel_step(unsigned facing);             /* the X speed step her objects add (MariaObjectAccelerate) */
 
 /* One step of an animation's list: how many frames to hold, then the frame to show. The first `frames` of $FF stops the animation
    and $FE starts the list over (not the FrameList form of data/frame_list.h, where 0 ends). The list ends with the record whose

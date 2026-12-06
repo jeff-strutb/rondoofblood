@@ -87,7 +87,6 @@ void maria_object_kind9(unsigned slot)
 {
     Object *o = &g.objects[slot];
     unsigned piece, index;
-    uint16_t speed;
 
     if (o->state != 0) {
         maria_object_move(slot);
@@ -106,8 +105,7 @@ void maria_object_kind9(unsigned slot)
     o->facing_left = 0;
     maria_object_at_player_place(slot);
     index = slot - PIECE9_FIRST;
-    speed = maria_d4_table16(MD4_PIECE_SPEEDS_X, index);
-    o->vx = (int16_t)speed;
+    o->vx = maria_piece_speed_x(index);
     if ((slot & 1) == 0)
         maria_set_velocity_y_from_table(slot, 0);
     ANIMATION_TIMER(o) = PIECE9_TIMER;
@@ -215,7 +213,7 @@ static void item3_start(unsigned slot)
     o->hitbox_half_w = I3_HALF_W;
     o->hitbox_on = 1;
     HIT_KIND(o) = I3_HIT_KIND;
-    OBJECT_FLY_ANGLE(o) = maria_d4_table8(MD4_ITEM3_ANGLES, o->facing_left);
+    OBJECT_FLY_ANGLE(o) = maria_item3_angle(o->facing_left);
     object_set_fly_speed(o, I3_SPEED);
     maria_object_start_animation(slot, I3_ANIMATION);
 }
@@ -238,7 +236,7 @@ static void item3_fly(unsigned slot)
         maria_object_next_state(slot);
         return;
     }
-    OBJECT_FLY_ANGLE(o) = (uint8_t)(OBJECT_FLY_ANGLE(o) + maria_d4_table8(MD4_ITEM3_TURNS, o->facing_left));
+    OBJECT_FLY_ANGLE(o) = (uint8_t)(OBJECT_FLY_ANGLE(o) + maria_item3_turn(o->facing_left));
     maria_object_velocity_from_work(slot);
 }
 
@@ -256,7 +254,7 @@ static void item3_rush(unsigned slot)
     maria_object_animation_tick(slot);
     object_set_fly_speed(o, (uint16_t)(object_fly_speed(o) + I3_SPEED_STEP));
     if ((g.wave_counter & I3_TURN_EVERY) == 0)
-        OBJECT_FLY_ANGLE(o) = (uint8_t)(OBJECT_FLY_ANGLE(o) + maria_d4_table8(MD4_ITEM3_TURNS, o->facing_left + 2u));
+        OBJECT_FLY_ANGLE(o) = (uint8_t)(OBJECT_FLY_ANGLE(o) + maria_item3_turn(o->facing_left + 2u));
     maria_object_velocity_from_work(slot);
     maria_object_move(slot);
     if (object_px_x(o) >= 0x100 && object_px_x_in_screen(o) >= I3_EDGE_LEFT && object_px_x_in_screen(o) < I3_EDGE_RIGHT)
@@ -329,10 +327,10 @@ void maria_item6_piece(unsigned slot)
         item6_piece_fly(slot);
         return;
     }
-    o->facing_left = maria_d4_table8(MD4_PIECE_FACINGS, index);
+    o->facing_left = maria_piece_facing(index);
     object_set_fall_pull(o, P6_FALL);
-    o->vy = maria_d4_piece_vy(index);
-    maria_set_velocity_x_from_table(slot, maria_d4_table8(MD4_PIECE_VX, index));
+    o->vy = maria_piece_vy(index);
+    maria_set_velocity_x_from_table(slot, maria_piece_speed_entry(index));
     maria_object_facing_velocity(slot);
     maria_item6_piece_hitbox(slot);
 }
@@ -392,7 +390,7 @@ void maria_item6(unsigned slot)
                 return;
             }
         }
-        if (maria_object_probe_at_bit1(slot, (int8_t)maria_d4_table8(MD4_KIND2_WALL_AHEAD, o->facing_left), 0) != 0)
+        if (maria_object_probe_at_bit1(slot, maria_item6_wall_ahead(o->facing_left), 0) != 0)
             maria_object_stop_x(slot);
         return;
     case 2:
@@ -457,10 +455,10 @@ void maria_item8(unsigned slot)
         HIT_KIND(o) = I8_HIT_KIND;
         maria_set_velocity_x_from_table(slot, I8_SPEED_X);
         maria_object_facing_velocity(slot);
-        OBJECT_FLY_ANGLE(o) = maria_d4_table8(MD4_ITEM8_ANGLES, index);
-        o->anim_timer = maria_d4_table8(MD4_ITEM8_TIMERS, index);
+        OBJECT_FLY_ANGLE(o) = maria_item8_angle(index);
+        o->anim_timer = maria_item8_timer(index);
         o->facing_left = 0;
-        maria_object_start_animation(slot, maria_d4_table8(MD4_ITEM8_ANIMATIONS, index));
+        maria_object_start_animation(slot, maria_item8_animation(index));
         return;
     }
     if (o->anim_timer != 0) {

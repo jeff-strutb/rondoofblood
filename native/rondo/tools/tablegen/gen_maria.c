@@ -47,14 +47,21 @@ static void u8(const char *field, unsigned count, uint8_t (*at)(unsigned i))
     check(field, count);
 }
 
-static void u16(const char *field, unsigned count, uint16_t (*at)(unsigned i))
+static void i8(const char *field, unsigned count, int8_t (*at)(unsigned i))
 {
-    tg_u16_array(field, count, at);
+    tg_i8_array(field, count, at);
+    check(field, count);
+}
+
+static void i16(const char *field, unsigned count, int16_t (*at)(unsigned i))
+{
+    tg_i16_array(field, count, at);
     check(field, count);
 }
 
 #define B8(name, table) static uint8_t name(unsigned i) { return maria_table8(table, i); }
-#define B16(name, table) static uint16_t name(unsigned i) { return maria_table16(table, i); }
+#define B8S(name, table) static int8_t name(unsigned i) { return (int8_t)maria_table8(table, i); }
+#define B16S(name, table) static int16_t name(unsigned i) { return (int16_t)maria_table16(table, i); }
 
 B8(animation_sounds, MT_ANIMATION_SOUNDS)
 B8(foot_y_by_state, MT_FOOT_Y_BY_STATE)
@@ -65,11 +72,10 @@ B8(item4_by_state, MT_ITEM4_BY_STATE)
 B8(ledge_states, MT_LEDGE_STATES)
 B8(ledge_frames, MT_LEDGE_FRAMES)
 B8(ledge_animations, MT_LEDGE_ANIMATIONS)
-B8(ledge_nudge_x, MT_LEDGE_NUDGE_X)
-B8(ledge_nudge_y, MT_LEDGE_NUDGE_Y)
-B8(ledge_nudge_x_behind, MT_LEDGE_NUDGE_X_BEHIND)
-B8(ledge_nudge_y_behind, MT_LEDGE_NUDGE_Y_BEHIND)
-B8(climb_move_speeds, MT_CLIMB_MOVE_SPEEDS)
+B8S(ledge_nudge_x, MT_LEDGE_NUDGE_X)
+B8S(ledge_nudge_y, MT_LEDGE_NUDGE_Y)
+B8S(ledge_nudge_x_behind, MT_LEDGE_NUDGE_X_BEHIND)
+B8S(ledge_nudge_y_behind, MT_LEDGE_NUDGE_Y_BEHIND)
 B8(climb_pads_a, MT_CLIMB_PADS_A)
 B8(climb_pads_b, MT_CLIMB_PADS_B)
 B8(climb_pads_c, MT_CLIMB_PADS_C)
@@ -80,34 +86,40 @@ B8(climb_turn_animations, MT_CLIMB_TURN_ANIMATIONS)
 B8(climb_turn_frames, MT_CLIMB_TURN_FRAMES)
 B8(climb_turn_facings, MT_CLIMB_TURN_FACINGS)
 B8(climb_turn_states, MT_CLIMB_TURN_STATES)
-B8(climb_low_looks, MT_CLIMB_LOW_LOOKS)
 B8(climb_facings, MT_CLIMB_FACINGS)
 B8(climb_turn_pads, MT_CLIMB_TURN_PADS)
 B8(climb_frames, MT_CLIMB_FRAMES)
 B8(climb_work, MT_CLIMB_WORK)
-B8(slide_ahead, MT_SLIDE_AHEAD)
-B8(probe_offsets, MT_PROBE_OFFSETS)
-B8(column_offsets, MT_COLUMN_OFFSETS)
-B8(wall_reach, MT_WALL_REACH)
+B8S(slide_ahead, MT_SLIDE_AHEAD)
+B8S(column_offsets, MT_COLUMN_OFFSETS)
+B8S(wall_reach, MT_WALL_REACH)
 /* the lift: the original's low-byte and high-byte tables (MT_WALL_LIFT, MT_WALL_LIFT_HIGH), held as one 16-bit value by column */
-static uint16_t wall_lifts(unsigned i) { return (uint16_t)(maria_table8(MT_WALL_LIFT_HIGH, i) << 8 | maria_table8(MT_WALL_LIFT, i)); }
+static int16_t wall_lifts(unsigned i) { return (int16_t)(maria_table8(MT_WALL_LIFT_HIGH, i) << 8 | maria_table8(MT_WALL_LIFT, i)); }
 B8(wall_push_bits, MT_WALL_PUSH_BITS)
-B8(animation_hitbox_index, MT_ANIMATION_HITBOX_INDEX)
-B8(animation_hitbox, MT_ANIMATION_HITBOX)
-B8(companion_y_offsets, MT_COMPANION_Y_OFFSETS)
-B8(companion_x_offsets, MT_COMPANION_X_OFFSETS)
-B8(slot_places, MT_SLOT_PLACES)
-B8(slot_place_by_state, MT_SLOT_PLACE_BY_STATE)
+B8S(companion_y_offsets, MT_COMPANION_Y_OFFSETS)
+B8S(companion_x_offsets, MT_COMPANION_X_OFFSETS)
 B8(attack_angles, MT_ATTACK_ANGLES)
 B8(frame_by_player_frame, MT_FRAME_BY_PLAYER_FRAME)
-B16(walk_speeds, MT_WALK_SPEEDS)
-B16(fall_drift_speeds, MT_FALL_DRIFT_SPEEDS)
-B16(slide_speeds, MT_SLIDE_SPEEDS)
-B16(slide_friction, MT_SLIDE_FRICTION)
-B16(slide_air_speeds, MT_SLIDE_AIR_SPEEDS)
-B16(crawl_speeds, MT_CRAWL_SPEEDS)
-B16(item4_walk_speeds, MT_ITEM4_WALK_SPEEDS)
-B16(object_accel_steps, MT_OBJECT_ACCEL_STEPS)
+B16S(walk_speeds, MT_WALK_SPEEDS)
+B16S(fall_drift_speeds, MT_FALL_DRIFT_SPEEDS)
+B16S(slide_speeds, MT_SLIDE_SPEEDS)
+B16S(slide_friction, MT_SLIDE_FRICTION)
+B16S(slide_air_speeds, MT_SLIDE_AIR_SPEEDS)
+B16S(crawl_speeds, MT_CRAWL_SPEEDS)
+B16S(item4_walk_speeds, MT_ITEM4_WALK_SPEEDS)
+B16S(object_accel_steps, MT_OBJECT_ACCEL_STEPS)
+
+/* The climb's step speeds, each held whole: the original's table held the high byte of the X and the Y speed (the low byte 0), the X
+   at twice (state less 5) and the Y after it. */
+static int16_t climb_move_speeds_x(unsigned i) { return (int16_t)(maria_table8(MT_CLIMB_MOVE_SPEEDS, 2u * i) << 8); }
+static int16_t climb_move_speeds_y(unsigned i) { return (int16_t)(maria_table8(MT_CLIMB_MOVE_SPEEDS, 2u * i + 1u) << 8); }
+
+/* Tables read by the number of a pair or a record. The original counted bytes: the probe's offset (an even byte of the pair table),
+   the places' byte index (twice the slot less 1, plus an even start) and the hitbox's number shifted left by two in a byte (so only
+   its low six bits count). Each is held here as the pair's or record's number; the evenness is checked (check_domains). */
+static uint8_t climb_low_looks(unsigned i) { return (uint8_t)(maria_table8(MT_CLIMB_LOW_LOOKS, i) / 2u); }
+static uint8_t slot_place_by_state(unsigned i) { return (uint8_t)(maria_table8(MT_SLOT_PLACE_BY_STATE, i) / 2u); }
+static uint8_t animation_hitbox_index(unsigned i) { return (uint8_t)(maria_table8(MT_ANIMATION_HITBOX_INDEX, i) & 63u); }
 
 /* ---- the counts that come from the values of the game's own tables ---- */
 
@@ -182,6 +194,14 @@ static void check_domains(void)
     for (unsigned i = 0; i < 6u; i++)
         if (maria_table8(MT_PIECE_FACINGS, i) >= FACINGS)
             tg_fail("MariaPieceFacings %u is not a facing", i);
+    for (unsigned i = 0; i < 2u; i++)
+        if (maria_table8(MT_CLIMB_LOW_LOOKS, i) & 1u)
+            tg_fail("MariaClimbLowLooks %u is not the start of a pair", i);
+    for (unsigned state = 0; state < STATES; state++)
+        if (maria_table8(MT_SLOT_PLACE_BY_STATE, state) & 1u)
+            tg_fail("MariaSlotPlaceByState %u is not the start of a pair", state);
+    if (probe_offset_count() % 2u || slot_place_count() % 2u)
+        tg_fail("the probe offsets' or slot places' byte count is not whole pairs");
     if (crash_sound_count() != 244u)
         tg_fail("the crash sounds' count is not the header's 244");
     if (probe_offset_count() != 8u)
@@ -347,6 +367,27 @@ static void list_table(const char *field, const char *prefix, unsigned count, bo
     check(field, count);
 }
 
+/* Tables of pairs or records, printed as typed structs from the original's bytes: `per` bytes a record, the first two as signed
+   values (`signed_fields` says how many of the first fields are signed). */
+static void records(const char *field, unsigned count, unsigned per, unsigned signed_fields, MariaTable table)
+{
+    tg_print("    .%s = {", field);
+    for (unsigned n = 0; n < count; n++) {
+        tg_print("\n        { ");
+        for (unsigned f = 0; f < per; f++) {
+            unsigned byte = maria_table8(table, n * per + f);
+
+            if (f < signed_fields)
+                tg_print("%d%s", (int)(int8_t)byte, f + 1u < per ? ", " : " ");
+            else
+                tg_print("%u%s", byte, f + 1u < per ? ", " : " ");
+        }
+        tg_print("},");
+    }
+    tg_print("\n    },\n");
+    check(field, count);
+}
+
 static void emit(void)
 {
     checks_len = 0;
@@ -363,11 +404,12 @@ static void emit(void)
     u8("ledge_states", 4, ledge_states);                                /* her facing plus 0 or 2: maria_air.c ledge_hold */
     u8("ledge_frames", 4, ledge_frames);
     u8("ledge_animations", 4, ledge_animations);
-    u8("ledge_nudge_x", 256, ledge_nudge_x);                            /* g.column_x[0], a byte */
-    u8("ledge_nudge_y", 256, ledge_nudge_y);
-    u8("ledge_nudge_x_behind", 256, ledge_nudge_x_behind);
-    u8("ledge_nudge_y_behind", 256, ledge_nudge_y_behind);
-    u8("climb_move_speeds", 8, climb_move_speeds);                      /* twice (state 5 to 8 less 5), and 1 more */
+    i8("ledge_nudge_x", 256, ledge_nudge_x);                            /* g.column_x[0], a byte */
+    i8("ledge_nudge_y", 256, ledge_nudge_y);
+    i8("ledge_nudge_x_behind", 256, ledge_nudge_x_behind);
+    i8("ledge_nudge_y_behind", 256, ledge_nudge_y_behind);
+    i16("climb_move_speeds_x", CLIMB_WAYS, climb_move_speeds_x);        /* state 5 to 8 less 5 */
+    i16("climb_move_speeds_y", CLIMB_WAYS, climb_move_speeds_y);
     u8("climb_pads_a", CLIMB_WAYS, climb_pads_a);                       /* state 5 to 8 less 5: maria_climb_pad, from the two frames */
     u8("climb_pads_b", CLIMB_WAYS, climb_pads_b);
     u8("climb_pads_c", CLIMB_WAYS, climb_pads_c);
@@ -383,28 +425,28 @@ static void emit(void)
     u8("climb_turn_pads", 2, climb_turn_pads);                          /* states 5 and 6 less 5 (maria_climb_turn) */
     u8("climb_frames", 2, climb_frames);                                /* (state less 5) / 2, states 5 to 8 (maria_climb_hold) */
     u8("climb_work", 2, climb_work);
-    u8("slide_ahead", FACINGS, slide_ahead);
-    u8("probe_offsets", probe_offset_count(), probe_offsets);
-    u8("column_offsets", 10, column_offsets);                           /* twice a column (0 to 4) plus her facing */
-    u8("wall_reach", 2, wall_reach);                                    /* the side, 0 or 1 (player_camera_move.c) */
+    i8("slide_ahead", FACINGS, slide_ahead);
+    records("probe_offsets", probe_offset_count() / 2u, 2u, 2u, MT_PROBE_OFFSETS);
+    i8("column_offsets", 10, column_offsets);                           /* twice a column (0 to 4) plus her facing */
+    i8("wall_reach", 2, wall_reach);                                    /* the side, 0 or 1 (player_camera_move.c) */
     u8("wall_push_bits", 2, wall_push_bits);
     u8("animation_hitbox_index", 256, animation_hitbox_index);          /* her frame, a byte */
-    u8("animation_hitbox", 256, animation_hitbox);                      /* (index << 2) in a byte, plus 0 to 3: a byte */
-    u8("companion_y_offsets", 4, companion_y_offsets);                  /* (slot less 1) of slots 1 and 2, or'd with bit 1 */
-    u8("companion_x_offsets", 4, companion_x_offsets);
-    u8("slot_places", slot_place_count(), slot_places);
+    records("animation_hitbox", 64, 4u, 2u, MT_ANIMATION_HITBOX);       /* (index << 2) in a byte, plus 0 to 3: 64 records */
+    i8("companion_y_offsets", 4, companion_y_offsets);                  /* (slot less 1) of slots 1 and 2, or'd with bit 1 */
+    i8("companion_x_offsets", 4, companion_x_offsets);
+    records("slot_places", slot_place_count() / 2u, 2u, 2u, MT_SLOT_PLACES);
     u8("slot_place_by_state", STATES, slot_place_by_state);             /* her state */
     u8("attack_angles", FACINGS, attack_angles);
     u8("frame_by_player_frame", 256, frame_by_player_frame);            /* her frame less $53, in a byte */
-    u16("wall_lifts", 6, wall_lifts);                                   /* the wall probe's columns, 0 to 5 (WALL_COLUMNS) */
-    u16("walk_speeds", FACINGS, walk_speeds);
-    u16("fall_drift_speeds", FACINGS, fall_drift_speeds);
-    u16("slide_speeds", FACINGS, slide_speeds);
-    u16("slide_friction", FACINGS, slide_friction);
-    u16("slide_air_speeds", FACINGS, slide_air_speeds);
-    u16("crawl_speeds", FACINGS, crawl_speeds);                         /* 0 right, 1 left (maria_slide.c) */
-    u16("item4_walk_speeds", FACINGS, item4_walk_speeds);
-    u16("object_accel_steps", FACINGS, object_accel_steps);
+    i16("wall_lifts", 6, wall_lifts);                                   /* the wall probe's columns, 0 to 5 (WALL_COLUMNS) */
+    i16("walk_speeds", FACINGS, walk_speeds);
+    i16("fall_drift_speeds", FACINGS, fall_drift_speeds);
+    i16("slide_speeds", FACINGS, slide_speeds);
+    i16("slide_friction", FACINGS, slide_friction);
+    i16("slide_air_speeds", FACINGS, slide_air_speeds);
+    i16("crawl_speeds", FACINGS, crawl_speeds);                         /* 0 right, 1 left (maria_slide.c) */
+    i16("item4_walk_speeds", FACINGS, item4_walk_speeds);
+    i16("object_accel_steps", FACINGS, object_accel_steps);
     list_table("animations", "animation", ANIMATIONS, player_started, maria_animation_list, true);
     list_table("object_animations", "object_animation", OBJECT_ANIMATIONS, object_started, maria_object_animation_list, false);
     tg_print("};\n\n%s", checks);

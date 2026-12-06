@@ -182,12 +182,18 @@ typedef enum TileHandler {
 } TileHandler;
 /* The handler the overlay's table names for an attribute from $80 to $9B. */
 TileHandler tile_handler(uint8_t attribute);
-typedef enum TileTable {
-    TILE_TABLE_HALF_STEPS_A, TILE_TABLE_HALF_STEPS_B, TILE_TABLE_STEPS_C, TILE_TABLE_ROWS_A, TILE_TABLE_ROWS_B,
-    TILE_TABLE_STEPS_D, TILE_TABLE_ROWS_C, TILE_TABLE_ROWS_D, TILE_TABLE_ROWS_E, TILE_TABLE_OFFSETS
-} TileTable;
-/* A byte of one of the handlers' tables, by its index from the table's start (an index past its end reads the next table, as the original does). */
-uint8_t tile_table_byte(TileTable table, uint8_t index);
+/* The handlers' tables, each by its index from the table's start (an index past its end reads what follows, as the original does). Every
+   value is a signed row offset in pixels (added to the row, or the new row relative to the tile's top). */
+int8_t tile_half_step_a(uint8_t index);         /* steps for the tiles $87 to $8A by half of the tile */
+int8_t tile_half_step_b(uint8_t index);         /* steps for the tiles $8C to $8F by half of the tile */
+int8_t tile_step_c(uint8_t index);              /* steps for tile $80 by column */
+int8_t tile_row_a(uint8_t index);               /* new rows for tile $81 by row and column */
+int8_t tile_row_b(uint8_t index);               /* new rows for tile $82 by row and column */
+int8_t tile_step_d(uint8_t index);              /* steps for tile $83 by column */
+int8_t tile_row_c(uint8_t index);               /* new rows for tile $84 by row and column */
+int8_t tile_row_d(uint8_t index);               /* new rows for tile $85 by row and column */
+int8_t tile_row_e(uint8_t index);               /* new rows for tile $90 by row and column */
+int8_t tile_row_offset(uint8_t index);          /* offsets by column for the tiles $91 to $93 */
 
 /* ---- the death debris, kinds $9B to $9E (0519:36D StepFallingItem): the Y speed and animation list by the index (kind less $9B, doubled) ---- */
 uint16_t debris_speed(uint8_t index);

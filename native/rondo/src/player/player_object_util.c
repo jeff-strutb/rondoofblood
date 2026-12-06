@@ -129,7 +129,7 @@ void player_object_flash(unsigned slot)
         if (o->frame != flash_frames[i])
             continue;
         o->frame = (uint8_t)(FLASH_FRAME_FIRST + i);
-        o->sprite_attr = (uint8_t)(player_table8(PT_FLASH_FLAGS, (uint8_t)(OUT_COUNT(o) - CHARGE_FLASH_FIRST)) | FLASH_BIT);
+        o->sprite_attr = (uint8_t)(player_flash_flags((uint8_t)(OUT_COUNT(o) - CHARGE_FLASH_FIRST)) | FLASH_BIT);
         return;
     }
 }
@@ -148,7 +148,7 @@ void player_object_charge(unsigned slot)
         return;
     if (CHARGED(o) != 0)
         return;
-    if ((g.pad_pressed & player_table8(PT_CHARGE_PADS, o->facing_left)) == 0)
+    if ((g.pad_pressed & player_charge_pad(o->facing_left)) == 0)
         return;
     CHARGED(o)++;
 }
@@ -196,7 +196,7 @@ void player_object_to_point(unsigned slot, uint16_t x, uint16_t y)
  * WHAT IT DOES: Moves an object's X position by a 16-bit amount (the low byte, then the high byte with the carry).
  * WAITS: no.
  */
-void player_object_add_x(unsigned slot, uint16_t amount)
+void player_object_add_x(unsigned slot, int16_t amount)
 {
     player_object_set_x(slot, (uint16_t)(player_object_x(slot) + amount));
 }
@@ -280,12 +280,12 @@ void player_object_hitbox_off(unsigned slot)
 void player_object_hitbox_from(unsigned slot, uint8_t hitbox)
 {
     Object *o = &g.objects[slot];
-    unsigned entry = (uint8_t)(hitbox << 2);
+    PlayerHitbox box = player_object_hitbox_record(hitbox);     /* the number counts in six bits: four times it, in a byte, was the index */
 
-    o->hitbox_dx = player_table8(PT_OBJECT_HITBOXES, entry);
-    o->hitbox_dy = player_table8(PT_OBJECT_HITBOXES, entry + 1);
-    o->hitbox_half_w = player_table8(PT_OBJECT_HITBOXES, entry + 2);
-    o->hitbox_half_h = player_table8(PT_OBJECT_HITBOXES, entry + 3);
+    o->hitbox_dx = box.dx;
+    o->hitbox_dy = box.dy;
+    o->hitbox_half_w = box.half_w;
+    o->hitbox_half_h = box.half_h;
 }
 
 /*
@@ -295,7 +295,7 @@ void player_object_hitbox_from(unsigned slot, uint8_t hitbox)
  */
 void player_object_hitbox_by_frame(unsigned slot)
 {
-    uint8_t hitbox = player_table8(PT_FRAME_HITBOXES, g.objects[slot].frame);
+    uint8_t hitbox = player_frame_hitbox(g.objects[slot].frame);
 
     if (hitbox == 0)
         player_object_hitbox_off(slot);
@@ -347,7 +347,7 @@ void player_object_scroll_and_move(unsigned slot)
         uint8_t step_x = (uint8_t)-g.speed_x[0];
         uint8_t step_y = (uint8_t)-g.speed_y[0];
 
-        player_object_add_x(slot, (uint16_t)(int16_t)(int8_t)step_x);
+        player_object_add_x(slot, (int8_t)step_x);
         player_object_set_y(slot, (uint16_t)(player_object_y(slot) + (uint16_t)(int16_t)(int8_t)step_y));
     }
     player_object_move_by_velocity(slot);
@@ -360,7 +360,7 @@ void player_object_scroll_and_move(unsigned slot)
  * the tile read leaves it, or for a point past the bottom the Y low byte of the sum.
  * WAITS: no.
  */
-uint8_t player_object_probe(unsigned slot, uint16_t across, uint16_t down, uint8_t *depth)
+uint8_t player_object_probe(unsigned slot, int16_t across, uint16_t down, uint8_t *depth)
 {
     Object *o = &g.objects[slot];
     unsigned low = (unsigned)object_px_y_in_screen(o) + (down & 0xFF);

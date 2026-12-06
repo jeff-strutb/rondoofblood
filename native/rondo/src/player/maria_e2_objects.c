@@ -286,7 +286,7 @@ bool maria_object_accelerate(unsigned slot)
     Object *o = &g.objects[slot];
     bool was_left = o->vx < 0;
 
-    o->vx = (int16_t)(o->vx + maria_table16(MT_OBJECT_ACCEL_STEPS, o->facing_left));
+    o->vx = (int16_t)(o->vx + maria_object_accel_step(o->facing_left));
     return (o->vx < 0) != was_left;
 }
 

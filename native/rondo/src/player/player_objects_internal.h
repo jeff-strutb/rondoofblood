@@ -107,7 +107,7 @@ void player_object_at_player_place(unsigned slot);
 /* @routine 01BE:6D2 RichterObjectToPoint: puts the object at the point (x, y). */
 void player_object_to_point(unsigned slot, uint16_t x, uint16_t y);
 /* @routine 01BD:00C RichterObjectAddXLow, 01BD:014 RichterObjectAddXHigh: the object's X moved by a word. */
-void player_object_add_x(unsigned slot, uint16_t amount);
+void player_object_add_x(unsigned slot, int16_t amount);
 /* @routine 01BD:1CF RichterObjectFall (+6), 01BD:1E0 RichterObjectFallSlow (+3), 01BD:1D5 RichterObjectSetFall: the object's Y
    speed made larger by `pull`. */
 void player_object_fall(unsigned slot, uint8_t pull);
@@ -132,7 +132,7 @@ void player_object_move_by_velocity(unsigned slot);
 void player_object_scroll_and_move(unsigned slot);
 /* @routine 01BE:3CC RichterObjectProbe: the stage's tile attribute at the point offset from the object by (across, down);
    0 for a point past the bottom of the first screen. *depth gets how far into the tile the point lies. */
-uint8_t player_object_probe(unsigned slot, uint16_t across, uint16_t down, uint8_t *depth);
+uint8_t player_object_probe(unsigned slot, int16_t across, uint16_t down, uint8_t *depth);
 /* @routine 01BE:3BE RichterObjectProbeBelow: the probe straight below by `below`, its bits 0, 4 and 5. */
 uint8_t player_object_probe_below(unsigned slot, uint8_t below, uint8_t *depth);
 /* @routine 01BE:428 RichterObjectHitAndMove: the object's hitbox on, then moved with the scroll. */

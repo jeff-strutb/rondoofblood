@@ -20,15 +20,11 @@ static void load(unsigned character, uint8_t fill)
     (void)fill;
 }
 
-#define BYTE_TABLES(X) \
-    X(companion_places, POT_COMPANION_PLACES, 16) \
-    X(companion_place_by_state, POT_COMPANION_PLACE_BY_STATE, 13) \
+/* unsigned bytes: states, frames, animations, angles, delays, attributes, sound ids, screens */
+#define U8_TABLES(X) \
     X(kind3_edge_screens, POT_KIND3_EDGE_SCREENS, 2) \
     X(kind3_animations, POT_KIND3_ANIMATIONS, 16) \
-    X(kind3_top_speeds, POT_KIND3_TOP_SPEEDS, 2) \
-    X(kind6_timers, POT_KIND6_TIMERS, 256) \
     X(kind7_frames, POT_KIND7_FRAMES, 13) \
-    X(kind11_wobble, POT_KIND11_WOBBLE, WOBBLES) \
     X(kind11_wobble_steps, POT_KIND11_WOBBLE_STEPS, 256) \
     X(kind11_angles, POT_KIND11_ANGLES, 16) \
     X(kind6_angles, POT_KIND6_ANGLES, 16) \
@@ -38,7 +34,13 @@ static void load(unsigned character, uint8_t fill)
     X(kind18_sounds, POT_KIND18_SOUNDS, 2) \
     X(kind20_angles, POT_KIND20_ANGLES, 16)
 
-#define WORD_TABLES(X) \
+/* signed bytes: the high byte of a speed, an angle's step (two's complement in the original's byte) */
+#define I8_TABLES(X) \
+    X(kind3_top_speeds, POT_KIND3_TOP_SPEEDS, 2) \
+    X(kind11_wobble, POT_KIND11_WOBBLE, WOBBLES)
+
+/* signed 16-bit: speeds (8.8) and offsets, the original's words */
+#define I16_TABLES(X) \
     X(kind3_eases, POT_KIND3_EASES, 2) \
     X(kind5_speeds_y, POT_KIND5_SPEEDS_Y, 9) \
     X(bounce_speeds_x, POT_BOUNCE_SPEEDS_X, 2) \
@@ -54,10 +56,25 @@ static void load(unsigned character, uint8_t fill)
 #define PIECE_BYTES 5u                  /* kind $0D's piece: Y word, X word, hitbox byte */
 #define KIND13_LISTS 128u               /* (frame less $6E) & $7F */
 
-#define DEFINE_BYTE(field, pt, count) static uint8_t byte_##field(unsigned i) { return player_object_table8(pt, i); }
-#define DEFINE_WORD(field, pt, count) static uint16_t word_##field(unsigned i) { return player_object_table16(pt, i); }
-BYTE_TABLES(DEFINE_BYTE)
-WORD_TABLES(DEFINE_WORD)
+#define KIND6_TIMERS 128u               /* two bytes by ((slot less 4) << 1 in a byte): 128 pairs */
+#define COMPANION_PLACES 8u             /* the 16 bytes as eight (across, down) pairs */
+
+#define DEFINE_U8(field, pt, count) static uint8_t u8_##field(unsigned i) { return player_object_table8(pt, i); }
+#define DEFINE_I8(field, pt, count) static int8_t i8_##field(unsigned i) { return (int8_t)player_object_table8(pt, i); }
+#define DEFINE_I16(field, pt, count) static int16_t i16_##field(unsigned i) { return (int16_t)player_object_table16(pt, i); }
+U8_TABLES(DEFINE_U8)
+I8_TABLES(DEFINE_I8)
+I16_TABLES(DEFINE_I16)
+
+/* The by-state table's place: the original's byte offset into the pairs (0, 4, 8, $0C), held as the pair's number */
+static uint8_t u8_companion_place_by_state(unsigned i)
+{
+    unsigned offset = player_object_table8(POT_COMPANION_PLACE_BY_STATE, i);
+
+    if (offset % 2u != 0)
+        tg_fail("a companion place offset %u is not at a pair", offset);
+    return (uint8_t)(offset / 2u);
+}
 
 /* Values the original held as byte pairs, each held whole here: the original's tables are read through the extraction readers
    (POT_KIND3_DEFLECT_SPEEDS, POT_KIND6_PLACES, POT_KIND14_DROPS). */
@@ -259,10 +276,22 @@ static void emit(void)
     lists();
     kind13_lists();
     tg_print("\nconst PlayerObjectData player_object_data = {\n");
-#define EMIT_BYTE(field, pt, count) tg_u8_array(#field, count, byte_##field);
-#define EMIT_WORD(field, pt, count) tg_u16_array(#field, count, word_##field);
-    BYTE_TABLES(EMIT_BYTE)
-    WORD_TABLES(EMIT_WORD)
+#define EMIT_U8(field, pt, count) tg_u8_array(#field, count, u8_##field);
+#define EMIT_I8(field, pt, count) tg_i8_array(#field, count, i8_##field);
+#define EMIT_I16(field, pt, count) tg_i16_array(#field, count, i16_##field);
+    U8_TABLES(EMIT_U8)
+    I8_TABLES(EMIT_I8)
+    I16_TABLES(EMIT_I16)
+    tg_u8_array("companion_place_by_state", 13, u8_companion_place_by_state);
+    tg_print("    .companion_places = {");
+    for (unsigned r = 0; r < COMPANION_PLACES; r++)
+        tg_print("\n        { %d, %d },", (int)(int8_t)player_object_table8(POT_COMPANION_PLACES, 2u * r),
+                 (int)(int8_t)player_object_table8(POT_COMPANION_PLACES, 2u * r + 1u));
+    tg_print("\n    },\n    .kind6_timers = {");
+    for (unsigned r = 0; r < KIND6_TIMERS; r++)
+        tg_print("\n        { %u, %u },", (unsigned)player_object_table8(POT_KIND6_TIMERS, 2u * r),
+                 (unsigned)player_object_table8(POT_KIND6_TIMERS, 2u * r + 1u));
+    tg_print("\n    },\n");
     tg_i16_array("kind3_deflect_speeds", 2, word_kind3_deflect_speeds);
     tg_u16_array("kind6_places_x", KIND6_PLACES, word_kind6_places_x);
     tg_u16_array("kind6_places_y", KIND6_PLACES, word_kind6_places_y);
@@ -278,8 +307,12 @@ static void emit(void)
             tg_print("\n        [0x%02X] = { kind13_list_%02X, sizeof kind13_list_%02X / sizeof kind13_list_%02X[0] },", i, i, i, i);
     tg_print("\n    },\n};\n");
 #define CHECK(field, pt, count) check_length(#field, count);
-    BYTE_TABLES(CHECK)
-    WORD_TABLES(CHECK)
+    U8_TABLES(CHECK)
+    I8_TABLES(CHECK)
+    I16_TABLES(CHECK)
+    check_length("companion_place_by_state", 13);
+    check_length("companion_places", COMPANION_PLACES);
+    check_length("kind6_timers", KIND6_TIMERS);
     check_length("kind3_deflect_speeds", 2);
     check_length("kind6_places_x", KIND6_PLACES);
     check_length("kind6_places_y", KIND6_PLACES);

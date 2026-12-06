@@ -368,7 +368,7 @@ void maria_bit3_burst(void)
  * WHAT IT DOES: Reads the terrain `distance` across from her and 16 rows below, for bit 1.
  * WAITS: no.
  */
-static uint8_t read_ahead(uint8_t distance)
+static uint8_t read_ahead(int8_t distance)
 {
     return (uint8_t)(maria_read_below((uint8_t)(object_px_x_in_screen(maria()) + distance), AHEAD_BELOW).answer & TILE_AHEAD_BLOCKS);
 }
@@ -389,7 +389,7 @@ bool maria_slide_check(void)
     if (maria_jump_pressed()) {
         bool inside = o->facing_left != 0 ? object_px_x_in_screen(o) > EDGE_LEFT : object_px_x_in_screen(o) < EDGE_RIGHT;
 
-        if (inside && read_ahead(maria_table8(MT_SLIDE_AHEAD, o->facing_left)) == 0)
+        if (inside && read_ahead(maria_slide_ahead(o->facing_left)) == 0)
             return true;
     }
     o->facing_left = before;
@@ -412,15 +412,12 @@ static bool bit3_below(uint8_t below)
 void maria_slide_start(void)
 {
     Object *o = maria();
-    uint16_t speed;
-
     if (bit3_below(AHEAD_BELOW) || bit3_below(NEAR_BELOW))
         maria_bit3_burst();
     else
         maria_replace_slots_one_two();
     maria_stop_moving();
-    speed = maria_table16(MT_SLIDE_SPEEDS, o->facing_left);
-    o->vx = (int16_t)speed;
+    o->vx = maria_slide_speed(o->facing_left);
     if (g.pad_held & PAD_HORIZONTAL) {
         o->state = MARIA_STATE_SLIDE_HELD;
         SUBSTATE(o) = 0;

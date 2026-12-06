@@ -1,7 +1,7 @@
 /*
  * maria_d4_tables.c: the readers of the tables of Maria's crash and item objects (maria_d4_tables.h), over the tables as the game
- * holds them (maria_d4_data.h, written by tools/tablegen/gen_maria_d4.c). An index past a table's domain ends the run with a
- * message.
+ * holds them (maria_d4_data.h, written by tools/tablegen/gen_maria_d4.c). An index past a table's domain ends the run with the
+ * table's name.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -9,63 +9,31 @@
 #include "data/maria_d4_data.h"
 #include "data/maria_d4_tables.h"
 
-typedef struct ByteTable {
-    const uint8_t *at;
-    unsigned count;
-} ByteTable;
-typedef struct WordTable {
-    const uint16_t *at;
-    unsigned count;
-} WordTable;
-
-#define B(table, field) [table] = { maria_d4_data.field, sizeof maria_d4_data.field / sizeof maria_d4_data.field[0] }
-#define W(table, field) \
-    [table - MD4_PIECE_SPEEDS_X] = { maria_d4_data.field, sizeof maria_d4_data.field / sizeof maria_d4_data.field[0] }
-
-static const ByteTable byte_tables[MD4_BYTE_TABLES] = {
-    B(MD4_CRASH0_PIECE_FRAMES, crash0_piece_frames),
-    B(MD4_CRASH1_SOUNDS, crash1_sounds),
-    B(MD4_ITEM3_ANGLES, item3_angles),
-    B(MD4_ITEM3_TURNS, item3_turns),
-    B(MD4_KIND2_WALL_AHEAD, kind2_wall_ahead),
-    B(MD4_PIECE_FACINGS, piece_facings),
-    B(MD4_PIECE_VX, piece_vx),
-    B(MD4_ITEM8_TIMERS, item8_timers),
-    B(MD4_ITEM8_ANGLES, item8_angles),
-    B(MD4_ITEM8_ANIMATIONS, item8_animations),
-};
-
-static const WordTable word_tables[MD4_WORD_TABLES - MD4_PIECE_SPEEDS_X] = {
-    W(MD4_PIECE_SPEEDS_X, piece_speeds_x),
-    W(MD4_CRASH1_SIDES, crash1_sides),
-    W(MD4_CRASH0_PIECE_PLACES, crash0_piece_places),
-};
-
-static void no_element(unsigned table, unsigned index)
+static void no_element(const char *table, unsigned index)
 {
-    fprintf(stderr, "rondo: Maria's crash and item table %u has no element %u\n", table, index);
+    fprintf(stderr, "rondo: Maria's crash and item table %s has no element %u\n", table, index);
     exit(1);
 }
 
-uint8_t maria_d4_table8(MariaD4Table table, unsigned index)
-{
-    if (index >= byte_tables[table].count)
-        no_element(table, index);
-    return byte_tables[table].at[index];
-}
+#define TABLE(type, name, field) \
+    type name(unsigned index) \
+    { \
+        if (index >= sizeof maria_d4_data.field / sizeof maria_d4_data.field[0]) \
+            no_element(#field, index); \
+        return maria_d4_data.field[index]; \
+    }
 
-uint16_t maria_d4_table16(MariaD4Table table, unsigned index)
-{
-    const WordTable *t = &word_tables[table - MD4_PIECE_SPEEDS_X];
-
-    if (index >= t->count)
-        no_element(table, index);
-    return t->at[index];
-}
-
-int16_t maria_d4_piece_vy(unsigned index)
-{
-    if (index >= sizeof maria_d4_data.piece_vy / sizeof maria_d4_data.piece_vy[0])
-        no_element(MD4_PIECE_FACINGS, index);
-    return maria_d4_data.piece_vy[index];
-}
+TABLE(uint8_t, maria_crash0_piece_frame, crash0_piece_frames)
+TABLE(uint8_t, maria_crash1_sound, crash1_sounds)
+TABLE(uint8_t, maria_item3_angle, item3_angles)
+TABLE(int8_t, maria_item3_turn, item3_turns)
+TABLE(int8_t, maria_item6_wall_ahead, kind2_wall_ahead)
+TABLE(uint8_t, maria_piece_facing, piece_facings)
+TABLE(int16_t, maria_piece_vy, piece_vy)
+TABLE(uint8_t, maria_piece_speed_entry, piece_vx)
+TABLE(uint8_t, maria_item8_timer, item8_timers)
+TABLE(uint8_t, maria_item8_angle, item8_angles)
+TABLE(uint8_t, maria_item8_animation, item8_animations)
+TABLE(int16_t, maria_piece_speed_x, piece_speeds_x)
+TABLE(uint16_t, maria_crash1_side, crash1_sides)
+TABLE(MariaCrash0PiecePlace, maria_crash0_piece_place, crash0_piece_places)

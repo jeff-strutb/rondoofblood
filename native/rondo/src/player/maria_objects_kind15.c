@@ -286,11 +286,11 @@ static void kind15_start(unsigned slot)
     o->hitbox_half_w = KIND15_START_HALF;
     o->hitbox_on = 1;
     HIT_KIND(o) = KIND15_HIT_KIND;
-    index = 2u * (unsigned)(uint8_t)(slot - SLOT_FIRST);
+    index = (unsigned)(uint8_t)(slot - SLOT_FIRST);
     {
-        MariaKindsTable places = o->facing_left != 0 ? MKT_KIND15_START_PLACES_LEFT : MKT_KIND15_START_PLACES;
-        uint8_t x = maria_kinds_table8(places, index);
-        uint8_t y = maria_kinds_table8(places, index + 1);
+        MariaKindsPlace start = maria_kind15_start_place(o->facing_left, index);
+        uint8_t x = start.x;
+        uint8_t y = start.y;
 
         if (slot == SLOT_FIRST) {
             /* slot 5 is the crash's (crash_start emptied it) and has not moved: its place is 0, so these are the whole place */
@@ -304,8 +304,8 @@ static void kind15_start(unsigned slot)
         }
     }
     index = slot - SLOT_FIRST;
-    o->vx = (int16_t)maria_kinds_table16(MKT_KIND15_START_SPEEDS_X, index);
-    o->vy = (int16_t)maria_kinds_table16(MKT_KIND15_START_SPEEDS_Y, index);
+    o->vx = maria_kind15_start_speed_x(index);
+    o->vy = maria_kind15_start_speed_y(index);
     maria_object_facing_velocity(slot);
     o->sprite_set = SPRITE_SET_MARIA_OBJECTS;
     o->frame = KIND15_FRAME;
@@ -475,7 +475,8 @@ static void kind15_rain(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Object *piece;
-    unsigned n, place;
+    unsigned n;
+    MariaKindsOffset place;
     uint16_t x, y;
 
     maria_object_move(slot);
@@ -486,9 +487,9 @@ static void kind15_rain(unsigned slot)
             object_clear(n);
             piece = &g.objects[n];
             piece->kind = KIND11;
-            place = 2u * (RAIN_COUNT(o) & 0x07);
-            x = (uint16_t)(maria_kinds_table16(MKT_KIND15_RAIN_PLACES, place) + object_px_x(o));
-            y = (uint16_t)(maria_kinds_table16(MKT_KIND15_RAIN_PLACES, place + 1) + object_px_y(o));
+            place = maria_kind15_rain_place(RAIN_COUNT(o) & 0x07);
+            x = (uint16_t)(place.x + object_px_x(o));      /* the signed offset added to the place: the same 16-bit sum as the word's */
+            y = (uint16_t)(place.y + object_px_y(o));
             object_set_px_x(piece, x);
             object_set_px_y(piece, y);
             sound_play(KIND15_RAIN_SOUND);

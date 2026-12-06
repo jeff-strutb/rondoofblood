@@ -53,9 +53,9 @@ static void set_velocity_y(Object *o, uint16_t speed)
     o->vy = (int16_t)speed;
 }
 
-static void set_velocity_x(Object *o, uint16_t speed)
+static void set_velocity_x(Object *o, int16_t speed)
 {
-    o->vx = (int16_t)speed;
+    o->vx = speed;
 }
 
 /*
@@ -105,7 +105,7 @@ static void hurt_land_sound(void)
  */
 void player_knock_speed_x(unsigned side)
 {
-    set_velocity_x(richter(), player_table16(PT_KNOCK_SPEEDS_X, side));
+    set_velocity_x(richter(), player_knock_side_speed_x(side));
 }
 
 /*
@@ -193,7 +193,7 @@ static void hurt_resume(void)
     Object *o = richter();
     uint8_t index = (uint8_t)((uint8_t)(STATE_BEFORE_HIT(o) - FIRST_CLIMB_STATE) >> 1);
 
-    o->frame = player_table8(PT_HURT_RESUME_FRAMES, index);
+    o->frame = player_hurt_resume_frame(index);
     if (--HIT_FRAMES(o) != 0)
         return;
     o->state = STATE_BEFORE_HIT(o);
@@ -310,7 +310,7 @@ static void hurt_while_climbing(void)
         hurt_climb_kind_five();
         return;
     }
-    if (player_table8(PT_CLIMB_STEPS_HURT_AS_STANDING, STEP_BEFORE_HIT(o)) != 0) {
+    if (player_climb_step_hurts_as_standing(STEP_BEFORE_HIT(o)) != 0) {
         hurt_from_stand();
         return;
     }
@@ -340,13 +340,13 @@ static void hurt_kind_three(void)
 {
     Object *o = richter();
 
-    if (player_table8(PT_HURT_FROM_AIR_STATES, STATE_BEFORE_HIT(o)) != 0) {
+    if (player_hurt_from_air_state(STATE_BEFORE_HIT(o)) != 0) {
         set_velocity_y(o, THROWN_AIR_UP);
     } else {
         player_lift_three();
         set_velocity_y(o, THROWN_GROUND_UP);
     }
-    set_velocity_x(o, player_table16(PT_THROW_SPEEDS_X, KNOCK_RIGHT(o)));
+    set_velocity_x(o, player_throw_speed_x(KNOCK_RIGHT(o)));
     thrown_end(STEP_THROWN_THREE);
 }
 
@@ -478,7 +478,7 @@ static void hurt_thrown(void)
         player_animation_set(ANIM_THROWN_LAND);
     }
     SUBSTATE(o)++;
-    set_velocity_x(o, player_table16(PT_THROWN_LAND_SPEEDS_X, SUBSTATE(o) == STEP_THROWN_LAST ? 1 : KNOCK_RIGHT(o)));
+    set_velocity_x(o, player_thrown_land_speed_x(SUBSTATE(o) == STEP_THROWN_LAST ? 1 : KNOCK_RIGHT(o)));
 }
 
 /*

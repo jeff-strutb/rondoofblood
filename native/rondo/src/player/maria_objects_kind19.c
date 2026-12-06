@@ -117,7 +117,7 @@ static void kind19_start(unsigned slot)
     maria_object_from_player(slot);
     maria_object_at_player(slot, KIND19_ACROSS, KIND19_DOWN);
     o->facing_left = 0;
-    maria_object_start_animation(slot, maria_kinds_table8(MKT_KIND19_ANIMATIONS, slot - SLOT_FIRST));
+    maria_object_start_animation(slot, maria_kind19_animation(slot - SLOT_FIRST));
 }
 
 /*
@@ -131,10 +131,11 @@ static void aim_at_place(unsigned slot)
     Object *o = &g.objects[slot];
     unsigned index = slot - SLOT_FIRST;
     uint8_t target, angle;
+    MariaKindsPlace place;
     AngleVelocity v;
 
-    target = angle_between(object_px_x(o), object_px_y(o),
-                           maria_kinds_table8(MKT_KIND19_TARGETS_X, index), maria_kinds_table8(MKT_KIND19_TARGETS_Y, index));
+    place = maria_kind19_target(index);
+    target = angle_between(object_px_x(o), object_px_y(o), place.x, place.y);
     angle = (uint8_t)(turn_angle_toward(OBJECT_FLY_ANGLE(o), target, KIND19_TURN_STEP) & KIND19_ANGLE_MASK);
     OBJECT_FLY_ANGLE(o) = angle;
     v = velocity_from_angle(angle, KIND19_AIM_SPEED);
@@ -157,7 +158,7 @@ static void kind19_aim(unsigned slot)
     maria_object_animation_tick(slot);
     aim_at_place(slot);
     maria_object_move_by_velocity(slot);
-    if (object_px_y_in_screen(o) >= maria_kinds_table8(MKT_KIND19_TARGETS_Y, index))
+    if (object_px_y_in_screen(o) >= maria_kind19_target(index).y)
         return;
     if (slot == SLOT_LAST) {
         sound_play(KIND19_SOUND);
@@ -165,7 +166,7 @@ static void kind19_aim(unsigned slot)
         g.fade_count = 1;
         g.fade_active = 1;
     }
-    o->anim_timer = maria_kinds_table8(MKT_KIND19_WAITS, index);
+    o->anim_timer = maria_kind19_wait(index);
     maria_object_stop(slot);
     maria_object_next_state(slot);
 }

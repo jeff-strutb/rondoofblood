@@ -234,7 +234,7 @@ static void kind2_walk(unsigned slot)
         kind2_step(slot, depth);
         return;
     }
-    if (maria_object_probe_at_bit1(slot, (int8_t)maria_kind_table8(MKT_KIND2_WALL_AHEAD, o->facing_left), 0) == 0) {
+    if (maria_object_probe_at_bit1(slot, maria_kind2_wall_ahead(o->facing_left), 0) == 0) {
         kind2_edge(slot);
         return;
     }
@@ -267,11 +267,11 @@ static void kind2_walk2(unsigned slot)
         player_place_y_add(o, -(int)depth);
         return;
     }
-    if (maria_object_probe_at_solid(slot, (int8_t)maria_kind_table8(MKT_KIND2_FLOOR_AHEAD, o->facing_left), ROWS) == 0) {
+    if (maria_object_probe_at_solid(slot, maria_kind2_floor_ahead(o->facing_left), ROWS) == 0) {
         kind2_drop(slot);
         return;
     }
-    if (maria_object_probe_at_bit1(slot, (int8_t)maria_kind_table8(MKT_KIND2_DROP_AHEAD, o->facing_left), 2) != 0) {
+    if (maria_object_probe_at_bit1(slot, maria_kind2_drop_ahead(o->facing_left), 2) != 0) {
         kind2_drop(slot);
         return;
     }
@@ -364,7 +364,7 @@ static void kind2_state5(unsigned slot)
     if (g.camera_mode == CAMERA_SPECIAL)
         kind2_special(slot);
     maria_object_move(slot);
-    if (maria_object_probe_at_bit1(slot, (int8_t)maria_kind_table8(MKT_KIND2_STEP_AHEAD, o->facing_left), 2) == 0)
+    if (maria_object_probe_at_bit1(slot, maria_kind2_step_ahead(o->facing_left), 2) == 0)
         return;
     player_place_y_add(o, (int)(uint8_t)STEP_DROP);
     kind2_drop(slot);

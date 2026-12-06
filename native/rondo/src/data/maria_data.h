@@ -28,29 +28,33 @@
 #define MARIA_CLIMB_WAYS 4              /* the climb states 5 to 8 less 5 */
 #define MARIA_CLIMB_LOW_WAYS 2          /* states 5 and 6 less 5 (states 7 and 8 less 7) */
 #define MARIA_ACROSS_COUNT 256          /* column 0's pixel across its tile: a byte (a point off the map gives its X low byte) */
-#define MARIA_PROBE_OFFSET_COUNT 8      /* climb low looks 0 and 2 (and the byte after each), and the hold behind's 4 to 7 */
-#define MARIA_SLOT_PLACE_COUNT 20       /* twice (slot less 1) of slots 1 and 2, plus a state's first place (at most 16), and 1 more */
+#define MARIA_PROBE_OFFSET_COUNT 4      /* pairs: climb low looks 0 and 1, and the hold behind's 2 and 3 */
+#define MARIA_HITBOX_COUNT 64           /* the hitbox table's 256 bytes, four a record */
+#define MARIA_SLOT_PLACE_COUNT 10       /* pairs: (slot less 1) of slots 1 and 2, plus a state's first place (at most 8), and 1 more */
 #define MARIA_CRASH_SOUND_COUNT 244     /* the crash kind less $0D of an item's kind: 0 to 6 and $F3 (item 1's kind 0) */
 #define MARIA_ANIMATIONS 48             /* the table of animation lists: 48 words ($BF3D to $BF9C) */
 #define MARIA_OBJECT_ANIMATIONS 22      /* the table of her objects' animation lists: 22 words ($DDDD to $DE08) */
 
 typedef struct MariaData {
-    /* bytes */
-    uint8_t animation_sounds[MARIA_FRAME_COUNT];            /* by her frame, a byte */
-    uint8_t foot_y_by_state[MARIA_STATE_COUNT];
+    /* bytes: ids, frames, states, counts and masks (unsigned) */
+    uint8_t animation_sounds[MARIA_FRAME_COUNT];            /* the sound list by her frame, a byte */
+    uint8_t foot_y_by_state[MARIA_STATE_COUNT];             /* the row below her the spike check reads */
     uint8_t hit_timers[8];                                  /* by the hit's kind, its bits 0 to 2 */
     uint8_t crash_kinds[9];                                 /* by the item in hand, 0 to 8 */
     uint8_t crash_sounds[MARIA_CRASH_SOUND_COUNT];          /* by the crash kind less $0D, in a byte, of the kinds above */
-    uint8_t item4_by_state[MARIA_STATE_COUNT];
+    uint8_t item4_by_state[MARIA_STATE_COUNT];              /* 0, 1 or 2: the throw's choice */
     uint8_t ledge_states[MARIA_POSES];
     uint8_t ledge_frames[MARIA_POSES];
     uint8_t ledge_animations[MARIA_POSES];
-    uint8_t ledge_nudge_x[MARIA_ACROSS_COUNT];
-    uint8_t ledge_nudge_y[MARIA_ACROSS_COUNT];
-    uint8_t ledge_nudge_x_behind[MARIA_ACROSS_COUNT];
-    uint8_t ledge_nudge_y_behind[MARIA_ACROSS_COUNT];
-    uint8_t climb_move_speeds[8];                           /* by twice (state less 5), plus 1 */
-    uint8_t climb_pads_a[MARIA_CLIMB_WAYS];
+    /* signed pixel moves of her place onto a ledge, by column 0's pixel across its tile (a byte; past the tables' own bytes the
+       overlay's next bytes, as the original read them) */
+    int8_t ledge_nudge_x[MARIA_ACROSS_COUNT];
+    int8_t ledge_nudge_y[MARIA_ACROSS_COUNT];
+    int8_t ledge_nudge_x_behind[MARIA_ACROSS_COUNT];
+    int8_t ledge_nudge_y_behind[MARIA_ACROSS_COUNT];
+    int16_t climb_move_speeds_x[MARIA_CLIMB_WAYS];          /* by state less 5: the whole speed (the original held the high byte, low byte 0) */
+    int16_t climb_move_speeds_y[MARIA_CLIMB_WAYS];
+    uint8_t climb_pads_a[MARIA_CLIMB_WAYS];                 /* pad masks */
     uint8_t climb_pads_b[MARIA_CLIMB_WAYS];
     uint8_t climb_pads_c[MARIA_CLIMB_WAYS];
     uint8_t climb_turn_pads_a[MARIA_CLIMB_WAYS];
@@ -60,34 +64,34 @@ typedef struct MariaData {
     uint8_t climb_turn_frames[MARIA_CLIMB_WAYS];
     uint8_t climb_turn_facings[MARIA_CLIMB_WAYS];
     uint8_t climb_turn_states[MARIA_CLIMB_WAYS];
-    uint8_t climb_low_looks[MARIA_CLIMB_LOW_WAYS];
+    uint8_t climb_low_looks[MARIA_CLIMB_LOW_WAYS];          /* the probe offset (the pair's number) of states 5 and 6's look ahead */
     uint8_t climb_facings[MARIA_CLIMB_LOW_WAYS];            /* by state less 5 (states 5, 6) or less 7 (states 7, 8) */
     uint8_t climb_turn_pads[MARIA_CLIMB_LOW_WAYS];
     uint8_t climb_frames[MARIA_CLIMB_LOW_WAYS];             /* by (state less 5) / 2 */
-    uint8_t climb_work[MARIA_CLIMB_LOW_WAYS];
-    uint8_t slide_ahead[MARIA_FACINGS];
-    uint8_t probe_offsets[MARIA_PROBE_OFFSET_COUNT];
-    uint8_t column_offsets[10];                             /* by twice the column (0 to 4) plus her facing */
-    uint8_t wall_reach[2];                                  /* by side, 0 or 1 */
+    uint8_t climb_work[MARIA_CLIMB_LOW_WAYS];               /* her animation in that hold */
+    int8_t slide_ahead[MARIA_FACINGS];                      /* signed pixels across */
+    MariaProbeOffset probe_offsets[MARIA_PROBE_OFFSET_COUNT]; /* by the probe's number */
+    int8_t column_offsets[10];                              /* by twice the column (0 to 4) plus her facing: signed pixels across */
+    int8_t wall_reach[2];                                   /* by side, 0 or 1: signed pixels across */
     uint8_t wall_push_bits[2];
-    uint8_t animation_hitbox_index[MARIA_FRAME_COUNT];      /* by her frame, a byte */
-    uint8_t animation_hitbox[256];                          /* four bytes a hitbox, the entry's number at four times, in a byte */
-    uint8_t companion_y_offsets[4];                         /* (slot less 1) of slots 1 and 2, or'd with bit 1 of the frame tick */
-    uint8_t companion_x_offsets[4];
-    uint8_t slot_places[MARIA_SLOT_PLACE_COUNT];
-    uint8_t slot_place_by_state[MARIA_STATE_COUNT];
+    uint8_t animation_hitbox_index[MARIA_FRAME_COUNT];      /* by her frame: the hitbox's number (0 to 63: the original shifted it by two in a byte) */
+    MariaHitbox animation_hitbox[MARIA_HITBOX_COUNT];
+    int8_t companion_y_offsets[4];                          /* (slot less 1) of slots 1 and 2, or'd with bit 1 of the frame tick */
+    int8_t companion_x_offsets[4];
+    MariaSlotPlace slot_places[MARIA_SLOT_PLACE_COUNT];
+    uint8_t slot_place_by_state[MARIA_STATE_COUNT];         /* the number of the state's first place */
     uint8_t attack_angles[MARIA_FACINGS];
     uint8_t frame_by_player_frame[256];                     /* by her frame less $53, in a byte */
-    /* words */
-    uint16_t wall_lifts[6];                                 /* by the wall probe's column, 0 to 5 */
-    uint16_t walk_speeds[MARIA_FACINGS];
-    uint16_t fall_drift_speeds[MARIA_FACINGS];
-    uint16_t slide_speeds[MARIA_FACINGS];
-    uint16_t slide_friction[MARIA_FACINGS];
-    uint16_t slide_air_speeds[MARIA_FACINGS];
-    uint16_t crawl_speeds[MARIA_FACINGS];
-    uint16_t item4_walk_speeds[MARIA_FACINGS];
-    uint16_t object_accel_steps[MARIA_FACINGS];
+    /* words: whole signed values */
+    int16_t wall_lifts[6];                                  /* by the wall probe's column, 0 to 5 */
+    int16_t walk_speeds[MARIA_FACINGS];
+    int16_t fall_drift_speeds[MARIA_FACINGS];
+    int16_t slide_speeds[MARIA_FACINGS];
+    int16_t slide_friction[MARIA_FACINGS];
+    int16_t slide_air_speeds[MARIA_FACINGS];
+    int16_t crawl_speeds[MARIA_FACINGS];
+    int16_t item4_walk_speeds[MARIA_FACINGS];
+    int16_t object_accel_steps[MARIA_FACINGS];
     /* her animations' lists: only those the code starts (the others have no steps), see gen_maria.c */
     MariaAnimationList animations[MARIA_ANIMATIONS];
     MariaAnimationList object_animations[MARIA_OBJECT_ANIMATIONS];

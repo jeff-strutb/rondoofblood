@@ -63,7 +63,7 @@ void player_read_columns_high(void);
 
 /* @routine 01BB:6F9 RichterColumnOffset: how far across the probe column `column` (0 to 4) lies from his X, by the way he
    faces. A signed byte (add it to X with wrap). */
-uint8_t player_column_offset(unsigned column);
+int8_t player_column_offset(unsigned column);
 
 /* @routine 01BB:6DD RichterReadBelow: the map at X `x` and his Y low byte plus `dy`; nothing when the sum passes 255. */
 TerrainPoint player_read_below(uint8_t x, uint8_t dy);

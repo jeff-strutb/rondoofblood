@@ -1,114 +1,13 @@
 /*
  * player_tables.c: Richter's tables (player_tables.h), over the tables as the game holds them (player_data.h, written by
- * tools/tablegen/gen_player.c from the player overlay). This file knows no address and no place on the disc: it maps each table
- * to its array, and an index past the array's end (an index the game cannot give; see player_data.h) ends the run.
+ * tools/tablegen/gen_player.c from the player overlay). This file knows no address and no place on the disc: it reads each table
+ * as the type it holds, and an index past the array's end (an index the game cannot give; see player_data.h) ends the run.
  */
 #include <stdio.h>
 #include <stdlib.h>
 
 #include "data/player_data.h"
 #include "data/player_tables.h"
-
-typedef struct Bytes {
-    const char *name;
-    const uint8_t *at;
-    unsigned count;
-} Bytes;
-
-typedef struct Words {
-    const char *name;
-    const uint16_t *at;
-    unsigned count;
-} Words;
-
-#define BYTES(field) { #field, player_data.field, (unsigned)(sizeof player_data.field / sizeof player_data.field[0]) }
-#define WORDS(field) BYTES(field)
-
-static const Bytes byte_tables[PT_BYTE_TABLES] = {
-    [PT_FOOT_Y_BY_STATE] = BYTES(foot_y_by_state),
-    [PT_HIT_INVULNERABLE_FRAMES] = BYTES(hit_invulnerable_frames),
-    [PT_ATTACK_ANIMATIONS] = BYTES(attack_animations),
-    [PT_LEDGE_NUDGE] = BYTES(ledge_nudge),
-    [PT_LEDGE_NUDGE_B] = BYTES(ledge_nudge_b),
-    [PT_AIR_STEP3_FRAMES] = BYTES(air_step3_frames),
-    [PT_AIR_STEP3_ANIMATIONS] = BYTES(air_step3_animations),
-    [PT_AIR_ATTACK_ANIMATIONS] = BYTES(air_attack_animations),
-    [PT_LAND_ATTACK_ANIMATIONS] = BYTES(land_attack_animations),
-    [PT_CLIMB_LAND_ATTACK_ANIMATIONS] = BYTES(climb_land_attack_animations),
-    [PT_CLIMB_LAND_STATES] = BYTES(climb_land_states),
-    [PT_CLIMB_LAND_FRAMES] = BYTES(climb_land_frames),
-    [PT_CLIMB_LAND_ANIMATIONS] = BYTES(climb_land_animations),
-    [PT_CLIMB_LAND_STEPS_RIGHT] = BYTES(climb_land_steps_right),
-    [PT_CLIMB_LAND_STEPS_LEFT] = BYTES(climb_land_steps_left),
-    [PT_CRASH_FRAMES] = BYTES(crash_frames),
-    [PT_CLIMB_STEP_SPEEDS] = BYTES(climb_step_speeds),
-    [PT_CLIMB_PAD_ON] = BYTES(climb_pad_on),
-    [PT_CLIMB_PAD_ON_ACROSS] = BYTES(climb_pad_on_across),
-    [PT_CLIMB_PAD_ON_UP_DOWN] = BYTES(climb_pad_on_up_down),
-    [PT_CLIMB_PAD_BACK] = BYTES(climb_pad_back),
-    [PT_CLIMB_PAD_BACK_ACROSS] = BYTES(climb_pad_back_across),
-    [PT_CLIMB_PAD_BACK_UP_DOWN] = BYTES(climb_pad_back_up_down),
-    [PT_CLIMB_BACK_ANIMATIONS] = BYTES(climb_back_animations),
-    [PT_CLIMB_BACK_FRAMES] = BYTES(climb_back_frames),
-    [PT_CLIMB_BACK_FACINGS] = BYTES(climb_back_facings),
-    [PT_CLIMB_BACK_STATES] = BYTES(climb_back_states),
-    [PT_CLIMB_ANIMATIONS] = BYTES(climb_animations),
-    [PT_CLIMB_LOW_OFFSETS] = BYTES(climb_low_offsets),
-    [PT_CLIMB_REACH_FACINGS] = BYTES(climb_reach_facings),
-    [PT_CLIMB_PULL_STEPS] = BYTES(climb_pull_steps),
-    [PT_CLIMB_PULL_PADS] = BYTES(climb_pull_pads),
-    [PT_CRASH_END_FRAMES] = BYTES(crash_end_frames),
-    [PT_CRASH_END_ANIMATIONS] = BYTES(crash_end_animations),
-    [PT_CLIMB_STEPS_HURT_AS_STANDING] = BYTES(climb_steps_hurt_as_standing),
-    [PT_HURT_FROM_AIR_STATES] = BYTES(hurt_from_air_states),
-    [PT_HURT_RESUME_FRAMES] = BYTES(hurt_resume_frames),
-    [PT_TURN_STATES] = BYTES(turn_states),
-    [PT_INVINCIBLE_SCRIPTS] = BYTES(invincible_scripts),
-    [PT_INVINCIBLE_MARKS] = BYTES(invincible_marks),
-    [PT_PROBE_OFFSETS] = BYTES(probe_offsets),
-    [PT_ITEM_COSTS] = BYTES(item_costs),
-    [PT_ITEM_CRASH_LISTS] = BYTES(item_crash_lists),
-    [PT_ITEM_CRASH_SCRIPTS] = BYTES(item_crash_scripts),
-    [PT_ITEM_THIRD_COSTS] = BYTES(item_third_costs),
-    [PT_ITEM_SECOND_COSTS] = BYTES(item_second_costs),
-    [PT_ITEM_USE_COSTS] = BYTES(item_use_costs),
-    [PT_ITEM_USE_LISTS] = BYTES(item_use_lists),
-    [PT_ITEM_USE_SCRIPTS] = BYTES(item_use_scripts),
-    [PT_ITEM_ATTACKS] = BYTES(item_attacks),
-    [PT_COLUMN_OFFSETS] = BYTES(column_offsets),
-    [PT_WALL_REACH] = BYTES(wall_reach),
-    [PT_WALL_PUSH_BITS] = BYTES(wall_push_bits),
-    [PT_ANIMATION_SOUNDS] = BYTES(animation_sounds),
-    [PT_ANIMATION_HITBOX_INDEX] = BYTES(animation_hitbox_index),
-    [PT_ANIMATION_HITBOX] = BYTES(animation_hitbox),
-    [PT_DEATH_PIECE_X_OFFSET] = BYTES(death_piece_x_offset),
-    [PT_DEATH_PIECE_Y_OFFSET] = BYTES(death_piece_y_offset),
-    [PT_COMPANION_PLACE_Y] = BYTES(companion_place_y),
-    [PT_COMPANION_PLACE_X] = BYTES(companion_place_x),
-    [PT_WHIP_ANIMATIONS] = BYTES(whip_animations),
-    [PT_CHARGE_PADS] = BYTES(charge_pads),
-    [PT_FLASH_FLAGS] = BYTES(flash_flags),
-    [PT_FRAME_HITBOXES] = BYTES(frame_hitboxes),
-    [PT_OBJECT_HITBOXES] = BYTES(object_hitboxes)
-};
-
-static const Words word_tables[PT_WORD_TABLES - PT_WALK_SPEEDS] = {
-    [PT_WALK_SPEEDS - PT_WALK_SPEEDS] = WORDS(walk_speeds),
-    [PT_BACKSTEP_SPEEDS - PT_WALK_SPEEDS] = WORDS(backstep_speeds),
-    [PT_JUMP_SPEEDS - PT_WALK_SPEEDS] = WORDS(jump_speeds),
-    [PT_KNOCK_SPEEDS - PT_WALK_SPEEDS] = WORDS(knock_speeds),
-    [PT_FALL_DRIFT_SPEEDS - PT_WALK_SPEEDS] = WORDS(fall_drift_speeds),
-    [PT_AIR_TURN_SPEEDS - PT_WALK_SPEEDS] = WORDS(air_turn_speeds),
-    [PT_THROW_SPEEDS_X - PT_WALK_SPEEDS] = WORDS(throw_speeds_x),
-    [PT_THROWN_LAND_SPEEDS_X - PT_WALK_SPEEDS] = WORDS(thrown_land_speeds_x),
-    [PT_KNOCK_SPEEDS_X - PT_WALK_SPEEDS] = WORDS(knock_speeds_x),
-    [PT_LEAP_SPEEDS - PT_WALK_SPEEDS] = WORDS(leap_speeds),
-    [PT_OBJECT_SPEEDS_Y - PT_WALK_SPEEDS] = WORDS(object_speeds_y),
-    [PT_OBJECT_SPEEDS_X - PT_WALK_SPEEDS] = WORDS(object_speeds_x),
-    [PT_DEATH_PIECE_X_SPEED - PT_WALK_SPEEDS] = WORDS(death_piece_x_speed),
-    [PT_DEATH_PIECE_Y_SPEED - PT_WALK_SPEEDS] = WORDS(death_piece_y_speed),
-    [PT_WALL_LIFTS - PT_WALK_SPEEDS] = WORDS(wall_lifts)
-};
 
 static void outside(const char *name, unsigned index, unsigned count)
 {
@@ -117,22 +16,100 @@ static void outside(const char *name, unsigned index, unsigned count)
     exit(1);
 }
 
-uint8_t player_table8(PlayerTable table, unsigned index)
-{
-    const Bytes *t = &byte_tables[table];
+#define ELEMENTS(field) (unsigned)(sizeof player_data.field / sizeof player_data.field[0])
+#define AT(field, index) player_data.field[(index) < ELEMENTS(field) ? (index) : (outside(#field, (index), ELEMENTS(field)), 0u)]
 
-    if (index >= t->count)
-        outside(t->name, index, t->count);
-    return t->at[index];
+/* One reader per table: the element `index`, in the table's own type. */
+#define TABLE(type, name, field) type name(unsigned index) { return AT(field, index); }
+TABLE(uint8_t, player_foot_y, foot_y_by_state)
+TABLE(uint8_t, player_turn_state, turn_states)
+TABLE(uint8_t, player_whip_animation, whip_animations)
+TABLE(uint8_t, player_hurt_from_air_state, hurt_from_air_states)
+TABLE(uint8_t, player_hit_invulnerable_frames, hit_invulnerable_frames)
+TABLE(uint8_t, player_attack_animation, attack_animations)
+TABLE(uint8_t, player_air_attack_animation, air_attack_animations)
+TABLE(uint8_t, player_land_attack_animation, land_attack_animations)
+TABLE(uint8_t, player_climb_land_attack_animation, climb_land_attack_animations)
+TABLE(uint8_t, player_crash_frame_at, crash_frames)
+TABLE(uint8_t, player_item_cost, item_costs)
+TABLE(uint8_t, player_item_crash_list, item_crash_lists)
+TABLE(uint8_t, player_item_crash_script, item_crash_scripts)
+TABLE(uint8_t, player_item_third_cost, item_third_costs)
+TABLE(uint8_t, player_item_second_cost, item_second_costs)
+TABLE(uint8_t, player_item_use_cost, item_use_costs)
+TABLE(uint8_t, player_item_use_list, item_use_lists)
+TABLE(uint8_t, player_item_use_script, item_use_scripts)
+TABLE(uint8_t, player_item_attack, item_attacks)
+TABLE(uint8_t, player_air_step3_frame, air_step3_frames)
+TABLE(uint8_t, player_air_step3_animation, air_step3_animations)
+TABLE(uint8_t, player_climb_land_state, climb_land_states)
+TABLE(uint8_t, player_climb_land_frame, climb_land_frames)
+TABLE(uint8_t, player_climb_land_animation, climb_land_animations)
+TABLE(int8_t, player_climb_land_step_right, climb_land_steps_right)
+TABLE(int8_t, player_climb_land_step_left, climb_land_steps_left)
+TABLE(int16_t, player_climb_step_speed, climb_step_speeds)
+TABLE(uint8_t, player_climb_pad_on, climb_pad_on)
+TABLE(uint8_t, player_climb_pad_on_across, climb_pad_on_across)
+TABLE(uint8_t, player_climb_pad_on_up_down, climb_pad_on_up_down)
+TABLE(uint8_t, player_climb_pad_back, climb_pad_back)
+TABLE(uint8_t, player_climb_pad_back_across, climb_pad_back_across)
+TABLE(uint8_t, player_climb_pad_back_up_down, climb_pad_back_up_down)
+TABLE(uint8_t, player_climb_back_animation, climb_back_animations)
+TABLE(uint8_t, player_climb_back_frame, climb_back_frames)
+TABLE(uint8_t, player_climb_back_facing, climb_back_facings)
+TABLE(uint8_t, player_climb_back_state, climb_back_states)
+TABLE(uint8_t, player_climb_animation, climb_animations)
+TABLE(uint8_t, player_climb_low_probe, climb_low_probes)
+TABLE(uint8_t, player_climb_reach_facing, climb_reach_facings)
+TABLE(int8_t, player_climb_pull_step, climb_pull_steps)
+TABLE(uint8_t, player_climb_pull_pad, climb_pull_pads)
+TABLE(uint8_t, player_crash_end_frame, crash_end_frames)
+TABLE(uint8_t, player_crash_end_animation, crash_end_animations)
+TABLE(uint8_t, player_climb_step_hurts_as_standing, climb_steps_hurt_as_standing)
+TABLE(uint8_t, player_hurt_resume_frame, hurt_resume_frames)
+TABLE(uint8_t, player_invincible_script, invincible_scripts)
+TABLE(uint8_t, player_invincible_mark, invincible_marks)
+TABLE(PlayerProbeOffset, player_probe_offset, probe_offsets)
+TABLE(int8_t, player_column_offset_at, column_offsets)
+TABLE(int8_t, player_wall_reach, wall_reach)
+TABLE(uint8_t, player_wall_push_bit, wall_push_bits)
+TABLE(int16_t, player_wall_lift, wall_lifts)
+TABLE(int8_t, player_ledge_nudge, ledge_nudge)
+TABLE(int8_t, player_ledge_nudge_b, ledge_nudge_b)
+TABLE(int16_t, player_walk_speed, walk_speeds)
+TABLE(int16_t, player_backstep_speed, backstep_speeds)
+TABLE(int16_t, player_jump_speed_x, jump_speeds)
+TABLE(int16_t, player_knock_speed, knock_speeds)
+TABLE(int16_t, player_fall_drift_speed, fall_drift_speeds)
+TABLE(int16_t, player_air_turn_speed, air_turn_speeds)
+TABLE(int16_t, player_throw_speed_x, throw_speeds_x)
+TABLE(int16_t, player_thrown_land_speed_x, thrown_land_speeds_x)
+TABLE(int16_t, player_knock_side_speed_x, knock_speeds_x)
+TABLE(int16_t, player_leap_speed, leap_speeds)
+TABLE(int16_t, player_object_speed_y, object_speeds_y)
+TABLE(int16_t, player_object_speed_x, object_speeds_x)
+TABLE(uint8_t, player_animation_sound_list, animation_sounds)
+TABLE(uint8_t, player_animation_hitbox_index, animation_hitbox_index)
+TABLE(int8_t, player_death_piece_x_offset, death_piece_x_offset)
+TABLE(int8_t, player_death_piece_y_offset, death_piece_y_offset)
+TABLE(int16_t, player_death_piece_x_speed, death_piece_x_speed)
+TABLE(int16_t, player_death_piece_y_speed, death_piece_y_speed)
+TABLE(int8_t, player_companion_place_y, companion_place_y)
+TABLE(int8_t, player_companion_place_x, companion_place_x)
+TABLE(uint8_t, player_charge_pad, charge_pads)
+TABLE(uint8_t, player_charge_colour, charge_colours)
+TABLE(uint8_t, player_flash_flags, flash_flags)
+TABLE(uint8_t, player_frame_hitbox, frame_hitboxes)
+
+/* A hitbox is read by its number; the original took four times it in a byte, so the number counts in its low six bits. */
+PlayerHitbox player_animation_hitbox(unsigned hitbox)
+{
+    return player_data.animation_hitbox[hitbox & (PLAYER_HITBOXES - 1u)];
 }
 
-uint16_t player_table16(PlayerTable table, unsigned index)
+PlayerHitbox player_object_hitbox_record(unsigned hitbox)
 {
-    const Words *t = &word_tables[table - PT_WALK_SPEEDS];
-
-    if (index >= t->count)
-        outside(t->name, index, t->count);
-    return t->at[index];
+    return player_data.object_hitboxes[hitbox & (PLAYER_HITBOXES - 1u)];
 }
 
 PlayerAnimList player_animation_list(unsigned animation)

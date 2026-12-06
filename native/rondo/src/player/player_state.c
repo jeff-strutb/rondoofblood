@@ -51,8 +51,7 @@ enum {
     INVINCIBLE_HIT_TIMER = 0x80,        /* the hit timer value that holds hits off */
     INVINCIBLE_START = 0x80,            /* the timer at which the start sound plays */
     INVINCIBLE_ENDING = 0x10,           /* the timer at which the ending sound plays */
-    INVINCIBLE_MARKS = 6,
-    HITBOX_ENTRY_SHIFT = 2              /* four bytes a hitbox */
+    INVINCIBLE_MARKS = 6
 };
 
 /* The script of the player's slot started: the record's StartScriptSlotKind1 with slot 7. */
@@ -73,7 +72,7 @@ void player_start_hit_script(uint8_t script)
  */
 void player_animation_sound(void)
 {
-    list_channel_start(LIST_CHANNEL_PLAYER, LIST_KIND_2, player_table8(PT_ANIMATION_SOUNDS, richter()->frame));
+    list_channel_start(LIST_CHANNEL_PLAYER, LIST_KIND_2, player_animation_sound_list(richter()->frame));
 }
 
 /*
@@ -88,13 +87,15 @@ static bool spike_below(void)
     unsigned column;
 
     for (column = 0; column < SPIKE_COLUMNS; column++) {
-        uint8_t across = player_column_offset(column);
+        int8_t across = player_column_offset(column);
         TerrainPoint point;
 
         /* One pixel in toward him, whichever side the column lies. */
-        if (across != 0)
-            across = (across & 0x80) ? (uint8_t)(across + 1) : (uint8_t)(across - 1);
-        point = player_read_above((uint8_t)(across + object_px_x_in_screen(o)), player_table8(PT_FOOT_Y_BY_STATE, o->state));
+        if (across > 0)
+            across--;
+        else if (across < 0)
+            across++;
+        point = player_read_above((uint8_t)(across + object_px_x_in_screen(o)), player_foot_y(o->state));
         if (point.answer & TILE_SPIKE)
             return true;
     }
@@ -210,8 +211,8 @@ static void invincible_tick(void)
         return;
     }
     for (mark = 0; mark < INVINCIBLE_MARKS; mark++) {
-        if (timer == player_table8(PT_INVINCIBLE_MARKS, mark)) {
-            player_start_hit_script(player_table8(PT_INVINCIBLE_SCRIPTS, mark));
+        if (timer == player_invincible_mark(mark)) {
+            player_start_hit_script(player_invincible_script(mark));
             return;
         }
     }
@@ -228,7 +229,7 @@ static void hit_react(void)
     Object *o = richter();
 
     player_pad_overrides_off();
-    HIT_TIMER(o) = player_table8(PT_HIT_INVULNERABLE_FRAMES, o->hit_taken & HIT_KINDS);
+    HIT_TIMER(o) = player_hit_invulnerable_frames(o->hit_taken & HIT_KINDS);
     STATE_BEFORE_HIT(o) = o->state;
     STEP_BEFORE_HIT(o) = SUBSTATE(o);
     o->state = STATE_HURT;
@@ -403,7 +404,7 @@ WaitRun player_frame(void)
     Object *o = richter();
     uint8_t forced_left = 0;
     uint8_t before;
-    unsigned hitbox;
+    PlayerHitbox box;
 
     if (PAD_FORCE_FRAMES(o) != 0) {
         g.pad_previous = g.pad_held;
@@ -424,10 +425,10 @@ WaitRun player_frame(void)
     player_check_item_hearts();
     if (o->frame != before)
         player_animation_sound();
-    hitbox = (uint8_t)(player_table8(PT_ANIMATION_HITBOX_INDEX, o->frame) << HITBOX_ENTRY_SHIFT);
-    o->hitbox_dx = player_table8(PT_ANIMATION_HITBOX, hitbox);
-    o->hitbox_dy = player_table8(PT_ANIMATION_HITBOX, hitbox + 1);
-    o->hitbox_half_w = player_table8(PT_ANIMATION_HITBOX, hitbox + 2);
-    o->hitbox_half_h = player_table8(PT_ANIMATION_HITBOX, hitbox + 3);
+    box = player_animation_hitbox(player_animation_hitbox_index(o->frame));
+    o->hitbox_dx = box.dx;
+    o->hitbox_dy = box.dy;
+    o->hitbox_half_w = box.half_w;
+    o->hitbox_half_h = box.half_h;
     return WAIT_DONE;
 }

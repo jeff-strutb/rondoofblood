@@ -9,28 +9,21 @@
 #include "data/maria_kind_data.h"
 #include "data/maria_kind_tables.h"
 
-typedef struct Table {
-    const uint8_t *at;
-    unsigned count;
-} Table;
-
-#define T(table, field) [table] = { maria_kind_data.field, sizeof maria_kind_data.field / sizeof maria_kind_data.field[0] }
-
-static const Table tables[MKT_TABLES] = {
-    T(MKT_KIND2_WALL_AHEAD, kind2_wall_ahead),
-    T(MKT_KIND2_DROP_AHEAD, kind2_drop_ahead),
-    T(MKT_KIND2_FLOOR_AHEAD, kind2_floor_ahead),
-    T(MKT_KIND2_STEP_AHEAD, kind2_step_ahead),
-};
-
-uint8_t maria_kind_table8(MariaKindTable table, unsigned index)
+static int8_t ahead_at(const char *name, const int8_t *at, unsigned count, unsigned index)
 {
-    if (index >= tables[table].count) {
-        fprintf(stderr, "rondo: Maria's kind table %u has no element %u\n", (unsigned)table, index);
+    if (index >= count) {
+        fprintf(stderr, "rondo: Maria's table %s has no element %u\n", name, index);
         exit(1);
     }
-    return tables[table].at[index];
+    return at[index];
 }
+
+#define AHEAD(field) ahead_at(#field, maria_kind_data.field, sizeof maria_kind_data.field / sizeof maria_kind_data.field[0], facing)
+
+int8_t maria_kind2_wall_ahead(unsigned facing) { return AHEAD(kind2_wall_ahead); }
+int8_t maria_kind2_drop_ahead(unsigned facing) { return AHEAD(kind2_drop_ahead); }
+int8_t maria_kind2_floor_ahead(unsigned facing) { return AHEAD(kind2_floor_ahead); }
+int8_t maria_kind2_step_ahead(unsigned facing) { return AHEAD(kind2_step_ahead); }
 
 static int16_t speed_at(const char *name, const int16_t *at, unsigned count, unsigned index)
 {

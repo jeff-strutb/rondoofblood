@@ -167,8 +167,8 @@ WaitRun stage_ending_step(void)
             g.stage_flags |= FLAG_DONE;
             return WAIT_DONE;
         }
-        y->vy = speed_word(stage_ending_byte(ENDING_SPEEDS, ENDING_STEP(y)));
-        ENDING_TIMER(y) = stage_ending_byte(ENDING_TIMERS, ENDING_STEP(y));
+        y->vy = speed_word(stage_ending_speed(ENDING_STEP(y)));
+        ENDING_TIMER(y) = stage_ending_timer(ENDING_STEP(y));
     }
     if (ENDING_STEP(y) == LAST_STEP) {
         if (ENDING_TIMER(y) == BLEND_KEEP)
@@ -178,8 +178,8 @@ WaitRun stage_ending_step(void)
     object_apply_velocity_y(OBJECT_Y);
     if (--ENDING_TIMER(x) == 0) {
         ENDING_STEP(x)++;
-        x->vx = speed_word(stage_ending_byte(ENDING_SPEEDS, ENDING_STEP(x)));
-        ENDING_TIMER(x) = stage_ending_byte(ENDING_TIMERS, ENDING_STEP(x));
+        x->vx = speed_word(stage_ending_speed(ENDING_STEP(x)));
+        ENDING_TIMER(x) = stage_ending_timer(ENDING_STEP(x));
     }
     object_apply_velocity_x(OBJECT_X);
     if (ENDING_STEP(x) == LAST_STEP)

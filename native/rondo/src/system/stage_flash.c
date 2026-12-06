@@ -35,9 +35,9 @@ static void flash_restart(Object *o)
     uint8_t frame;
 
     FLASH_TIMER(o) = FLASH_FRAME_TIME;
-    frame = (uint8_t)(stage_flash_byte(FLASH_FRAMES, kind) + FLASH_LIST_COUNTER(o));
+    frame = (uint8_t)(stage_flash_first_frame(kind) + FLASH_LIST_COUNTER(o));
     o->frame = frame;
-    list_channel_start(FLASH_CHANNEL, FLASH_LIST_KIND, (uint8_t)(frame + stage_flash_byte(FLASH_LISTS, kind)));
+    list_channel_start(FLASH_CHANNEL, FLASH_LIST_KIND, (uint8_t)(frame + stage_flash_list_base(kind)));
 }
 
 /*

@@ -21,11 +21,11 @@ uint8_t attract_stage(unsigned step);
    set and its X and Y low bytes; false when the row is past the eight. */
 bool stage_spawn_row_values(unsigned row, uint8_t *slot, uint8_t *frame, uint8_t *sprite_set, uint8_t *x_in_screen, uint8_t *y_in_screen);
 
-/* The stage ending's tables in the stage overlay (those of g.stage): the byte `index` (a step, 0 to 255) of the table of speeds or of timers,
+/* The stage ending's tables in the stage overlay (those of g.stage): the speed and the timer of step `step` (0 to 255),
    the row `row` of the fade table (a byte offset in it: 0, 4, 8 or 12) and the offset `index` (0 to 7) of the mask buffer's cells one
    masking step touches. */
-enum { ENDING_SPEEDS, ENDING_TIMERS };
-uint8_t stage_ending_byte(unsigned table, unsigned index);
+uint8_t stage_ending_speed(unsigned step);        /* twice the step's speed in pixels a frame (an unsigned count: the original shifts it right) */
+uint8_t stage_ending_timer(unsigned step);        /* the frames the step lasts */
 /* A row of the fade table: the pattern word it starts at (a word of the sprite cells of objects 84 and 85), the columns it masks and the
    step each column moves on by, in words. */
 typedef struct StageEndingFade {
@@ -35,9 +35,9 @@ typedef struct StageEndingFade {
 StageEndingFade stage_ending_fade(unsigned row);
 uint8_t stage_mask_offset(unsigned index);
 
-/* The stage's screen-flash object (the tables of g.stage's overlay): byte `index` (0 or 1) of the table of first frames or of lists, by the flash's kind's bit 0. */
-enum { FLASH_FRAMES, FLASH_LISTS };
-uint8_t stage_flash_byte(unsigned table, unsigned index);
+/* The stage's screen-flash object (the tables of g.stage's overlay): the first frame and the list base of the flash's kind (0 or 1: its start argument's bit 0). */
+uint8_t stage_flash_first_frame(unsigned kind);   /* the frame the flash starts at (its list counter is added) */
+uint8_t stage_flash_list_base(unsigned kind);     /* the number added to the frame to give the list the flash starts */
 
 
 /* The stage's palette effects' flash: kind 5's colours and palettes (the lists are data/system_lists_tables.h's). */

@@ -524,7 +524,7 @@ void stage14_kind_3f(unsigned slot)
         if (object_play_list(slot, stage14_list(S14_LIST_CRYSTAL_UP)) != FRAME_CHANGED)
             return;
         if (own->cells != CRYSTAL_CELLS) {
-            unsigned address = stage14_word(S14_W_CRYSTAL_ADDRESSES, own->cells);
+            unsigned address = stage14_crystal_address(own->cells);
 
             for (unsigned i = 0; i < 2; i++)
                 map_put((address + i) % SCREEN_MAP_COLUMNS, address / SCREEN_MAP_COLUMNS, map_entry_of(CRYSTAL_ENTRY_ATTR, CRYSTAL_ENTRY_TILE));
@@ -636,7 +636,7 @@ void stage14_kind_42(unsigned slot)
         return;
     }
     g.player_push |= CONVEYOR_PUSH_BIT;
-    g.push_x = stage14_word(S14_W_CONVEYOR_PUSH, own->side >> 1);       /* its side is 2 or 4 here: the word at that byte place */
+    g.push_x = (uint16_t)stage14_conveyor_push(own->side >> 1);       /* its side is 2 or 4 here: the word at that byte place */
 }
 
 /* Kind $45's own state. */
@@ -675,7 +675,7 @@ static void lift_push(unsigned slot)
     /* The push's whole part set, its fraction kept, as the original: g.push_x is 0 at the start of the frame (the player's camera clears it),
        but a kind $24 lift or a kind $41/$42 ring or conveyor (all in section 6 with this lift) that touches the player earlier in the frame
        writes the whole push first, and its fraction is what stays. */
-    g.push_x = (uint16_t)(stage14_lift_push_x(o->start_arg) * 256u + g.push_x % 256u);
+    g.push_x = (uint16_t)(stage14_lift_push_x(o->start_arg) * 256 + g.push_x % 256);   /* the high byte is signed: the sum mod $10000 is the same */
     g.push_y = (uint16_t)o->vy;
 }
 
@@ -715,7 +715,7 @@ void stage14_kind_45(unsigned slot)
             own->direction = LIFT_DOWN;
         }
     }
-    o->vy = (int16_t)stage14_word(S14_W_LIFT_VY, own->direction >> 1);
+    o->vy = stage14_lift_vy(own->direction >> 1);
 }
 
 #define BOX_FIRST_FRAME 0x57

@@ -99,8 +99,8 @@ bool stage14_dragon_hit_allowed(unsigned index) { return stage14_data.dragon_hit
 bool stage14_dragon_side_allowed(unsigned index) { return stage14_data.dragon_side_alloweds[index & 0xFFu]; }
 uint8_t stage14_bat_heading(unsigned index) { return stage14_data.bat_headings[index & 0xFFu]; }
 uint8_t stage14_bat_turn(unsigned index) { return stage14_data.bat_turns[index & 0xFFu]; }
-uint8_t stage14_hold_target(unsigned index) { return stage14_data.hold_targets[index & 0xFFu]; }
-uint8_t stage14_hold_step(unsigned index) { return stage14_data.hold_steps[index & 0xFFu]; }
+int8_t stage14_hold_target(unsigned index) { return stage14_data.hold_targets[index & 0xFFu]; }
+int8_t stage14_hold_step(unsigned index) { return stage14_data.hold_steps[index & 0xFFu]; }
 bool stage14_brute_face_state(unsigned index) { return stage14_data.brute_face_states[index & 0xFFu]; }
 uint8_t stage14_brute_count(unsigned index) { return stage14_data.brute_counts[index & 0xFFu]; }
 uint8_t stage14_brute_substate(unsigned index) { return stage14_data.brute_substates[index & 0xFFu]; }
@@ -108,17 +108,28 @@ uint8_t stage14_block_height(unsigned index) { return stage14_data.block_heights
 uint8_t stage14_column_first(unsigned index) { return stage14_data.column_firsts[index & 0xFFu]; }
 uint8_t stage14_column_row(unsigned index) { return stage14_data.column_rows[index & 0xFFu]; }
 uint8_t stage14_column_tile(unsigned index) { return stage14_data.column_tiles[index & 0xFFu]; }
-uint8_t stage14_lift_push_x(unsigned index) { return stage14_data.lift_push_xs[index & 0xFFu]; }
+int8_t stage14_lift_push_x(unsigned index) { return stage14_data.lift_push_xs[index & 0xFFu]; }
 uint8_t stage14_lift_reach(unsigned index) { return stage14_data.lift_reachs[index & 0xFFu]; }
 uint8_t stage14_conveyor_reach(unsigned index) { return stage14_data.conveyor_reachs[index & 0xFFu]; }
 uint8_t stage14_delay_wait(unsigned index) { return stage14_data.delay_waits[index & 0xFFu]; }
 uint8_t stage14_chain_height(unsigned index) { return stage14_data.chain_heights[index & 0xFFu]; }
 uint8_t stage14_lift_height(unsigned index) { return stage14_data.lift_heights[index & 0xFFu]; }
 
-/* A word at twice the index, in a byte. */
-uint16_t stage14_word(Stage14WordTable table, unsigned index)
+/* A word at twice the index, in a byte (a point: two words, at four times the start argument). */
+Stage14Point stage14_dragon_point(unsigned start_arg) { return stage14_data.dragon_points[start_arg & 0x3Fu]; }
+int16_t stage14_dragon_toss_vx(unsigned start_arg) { return stage14_data.dragon_toss_vxs[start_arg & 0x7Fu]; }
+int16_t stage14_brute_walk_vx(unsigned direction) { return stage14_data.brute_walk_vxs[direction & 0x7Fu]; }
+int16_t stage14_brute_lunge_vx(unsigned facing) { return stage14_data.brute_lunge_vxs[facing & 0x7Fu]; }
+int16_t stage14_brute_slide_vx(unsigned facing) { return stage14_data.brute_slide_vxs[facing & 0x7Fu]; }
+int16_t stage14_brute_slide_ease(unsigned facing) { return stage14_data.brute_slide_eases[facing & 0x7Fu]; }
+uint16_t stage14_crystal_address(unsigned step) { return stage14_data.crystal_addresses[step & 0x7Fu]; }
+int16_t stage14_lift_vy(unsigned direction) { return stage14_data.lift_vys[direction & 0x7Fu]; }
+int16_t stage14_conveyor_push(unsigned side) { return stage14_data.conveyor_pushes[side & 0x7Fu]; }
+
+/* The word at start argument + 2 for the far half (the original added 4 to the byte place of twice the argument). */
+int16_t stage14_lift_push(unsigned start_arg, bool far_half)
 {
-    return stage14_data.words[table][index & 0x7Fu];
+    return stage14_data.lift_pushes[(start_arg + (far_half ? 2u : 0u)) & 0x7Fu];
 }
 
 /* Four bytes a box, at four times the frame less $57, in a byte. */

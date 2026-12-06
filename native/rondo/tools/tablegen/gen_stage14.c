@@ -124,8 +124,8 @@ static uint8_t b_DRAGON_HIT_ALLOWED(unsigned i) { return stage14_byte(S14_T_DRAG
 static uint8_t b_DRAGON_SIDE_ALLOWED(unsigned i) { return stage14_byte(S14_T_DRAGON_SIDE_ALLOWED, i) != 0; }
 static uint8_t b_BAT_HEADING(unsigned i) { return stage14_byte(S14_T_BAT_HEADINGS, i); }
 static uint8_t b_BAT_TURN(unsigned i) { return stage14_byte(S14_T_BAT_TURNS, i); }
-static uint8_t b_HOLD_TARGET(unsigned i) { return stage14_byte(S14_T_HOLD_TARGETS, i); }
-static uint8_t b_HOLD_STEP(unsigned i) { return stage14_byte(S14_T_HOLD_STEPS, i); }
+static int8_t b_HOLD_TARGET(unsigned i) { return (int8_t)stage14_byte(S14_T_HOLD_TARGETS, i); }
+static int8_t b_HOLD_STEP(unsigned i) { return (int8_t)stage14_byte(S14_T_HOLD_STEPS, i); }
 static uint8_t b_BRUTE_FACE_STATE(unsigned i) { return stage14_byte(S14_T_BRUTE_FACE_STATES, i) != 0; }
 static uint8_t b_BRUTE_COUNT(unsigned i) { return stage14_byte(S14_T_BRUTE_COUNTS, i); }
 static uint8_t b_BRUTE_SUBSTATE(unsigned i) { return stage14_byte(S14_T_BRUTE_SUBSTATES, i); }
@@ -133,23 +133,24 @@ static uint8_t b_BLOCK_HEIGHT(unsigned i) { return stage14_byte(S14_T_BLOCK_HEIG
 static uint8_t b_COLUMN_FIRST(unsigned i) { return stage14_byte(S14_T_COLUMN_FIRST, i); }
 static uint8_t b_COLUMN_ROW(unsigned i) { return stage14_byte(S14_T_COLUMN_ROWS, i); }
 static uint8_t b_COLUMN_TILE(unsigned i) { return stage14_byte(S14_T_COLUMN_TILES, i); }
-static uint8_t b_LIFT_PUSH_X(unsigned i) { return stage14_byte(S14_T_LIFT_PUSH_X, i); }
+static int8_t b_LIFT_PUSH_X(unsigned i) { return (int8_t)stage14_byte(S14_T_LIFT_PUSH_X, i); }
 static uint8_t b_LIFT_REACH(unsigned i) { return stage14_byte(S14_T_LIFT_REACH, i); }
 static uint8_t b_CONVEYOR_REACH(unsigned i) { return stage14_byte(S14_T_CONVEYOR_REACH, i); }
 static uint8_t b_DELAY_WAIT(unsigned i) { return stage14_byte(S14_T_DELAY_WAITS, i); }
 static uint8_t b_CHAIN_HEIGHT(unsigned i) { return stage14_byte(S14_T_CHAIN_HEIGHTS, i); }
 static uint8_t b_LIFT_HEIGHT(unsigned i) { return stage14_byte(S14_T_LIFT_HEIGHTS, i); }
 
-/* A word table: 128 words by the index (the word at twice it, in a byte). */
-static void word_table(const char *name, Stage14Table old)
-{
-    tg_print("        [%s] = {", name);
-    for (unsigned i = 0; i < 128u; i++)
-        tg_print("%s0x%04X,", i % 8 == 0 ? "\n            " : " ", stage14_word(old, i));
-    tg_print("\n        },\n");
-}
-
-#define WORD_TABLE(NEW, OLD) word_table(#NEW, OLD)
+/* The word tables, 128 words by the index (the word at twice it, in a byte); a speed or push is signed, a map address unsigned. */
+#define WORD_I16(NAME, OLD) static int16_t NAME(unsigned i) { return (int16_t)stage14_word(OLD, i); }
+WORD_I16(w_DRAGON_TOSS_VX, S14_T_DRAGON_TOSS_VX)
+WORD_I16(w_BRUTE_WALK_VX, S14_T_BRUTE_WALK_VX)
+WORD_I16(w_BRUTE_LUNGE_VX, S14_T_BRUTE_LUNGE_VX)
+WORD_I16(w_BRUTE_SLIDE_VX, S14_T_BRUTE_SLIDE_VX)
+WORD_I16(w_BRUTE_SLIDE_EASE, S14_T_BRUTE_SLIDE_EASE)
+WORD_I16(w_LIFT_VY, S14_T_LIFT_VY)
+WORD_I16(w_CONVEYOR_PUSH, S14_T_CONVEYOR_PUSH)
+WORD_I16(w_LIFT_PUSHES, S14_T_LIFT_PUSHES)
+static uint16_t w_CRYSTAL_ADDRESS(unsigned i) { return stage14_word(S14_T_CRYSTAL_ADDRESSES, i); }
 
 static void emit(void)
 {
@@ -209,7 +210,7 @@ static void emit(void)
     for (unsigned i = 0; i < 128u; i++) {
         Stage14Box b = stage14_partner_box(i);
 
-        tg_print("%s{ 0x%02X, 0x%02X },", i % 8 == 0 ? "\n        " : " ", b.dx, b.dy);
+        tg_print("%s{ %d, %d },", i % 8 == 0 ? "\n        " : " ", (int)(int8_t)b.dx, (int)(int8_t)b.dy);
     }
     tg_print("\n    },\n");
     tg_i16_array("hop_steps", 256, hop_step);
@@ -228,8 +229,8 @@ static void emit(void)
     tg_u8_array("dragon_side_alloweds", 256, b_DRAGON_SIDE_ALLOWED);
     tg_u8_array("bat_headings", 256, b_BAT_HEADING);
     tg_u8_array("bat_turns", 256, b_BAT_TURN);
-    tg_u8_array("hold_targets", 256, b_HOLD_TARGET);
-    tg_u8_array("hold_steps", 256, b_HOLD_STEP);
+    tg_i8_array("hold_targets", 256, b_HOLD_TARGET);
+    tg_i8_array("hold_steps", 256, b_HOLD_STEP);
     tg_u8_array("brute_face_states", 256, b_BRUTE_FACE_STATE);
     tg_u8_array("brute_counts", 256, b_BRUTE_COUNT);
     tg_u8_array("brute_substates", 256, b_BRUTE_SUBSTATE);
@@ -237,27 +238,30 @@ static void emit(void)
     tg_u8_array("column_firsts", 256, b_COLUMN_FIRST);
     tg_u8_array("column_rows", 256, b_COLUMN_ROW);
     tg_u8_array("column_tiles", 256, b_COLUMN_TILE);
-    tg_u8_array("lift_push_xs", 256, b_LIFT_PUSH_X);
+    tg_i8_array("lift_push_xs", 256, b_LIFT_PUSH_X);
     tg_u8_array("lift_reachs", 256, b_LIFT_REACH);
     tg_u8_array("conveyor_reachs", 256, b_CONVEYOR_REACH);
     tg_u8_array("delay_waits", 256, b_DELAY_WAIT);
     tg_u8_array("chain_heights", 256, b_CHAIN_HEIGHT);
     tg_u8_array("lift_heights", 256, b_LIFT_HEIGHT);
-    tg_print("    .words = {\n");
-    WORD_TABLE(S14_W_DRAGON_POINTS, S14_T_DRAGON_POINTS);
-    WORD_TABLE(S14_W_DRAGON_TOSS_VX, S14_T_DRAGON_TOSS_VX);
-    WORD_TABLE(S14_W_BRUTE_WALK_VX, S14_T_BRUTE_WALK_VX);
-    WORD_TABLE(S14_W_BRUTE_LUNGE_VX, S14_T_BRUTE_LUNGE_VX);
-    WORD_TABLE(S14_W_BRUTE_SLIDE_VX, S14_T_BRUTE_SLIDE_VX);
-    WORD_TABLE(S14_W_BRUTE_SLIDE_EASE, S14_T_BRUTE_SLIDE_EASE);
-    WORD_TABLE(S14_W_CRYSTAL_ADDRESSES, S14_T_CRYSTAL_ADDRESSES);
-    WORD_TABLE(S14_W_LIFT_VY, S14_T_LIFT_VY);
-    WORD_TABLE(S14_W_CONVEYOR_PUSH, S14_T_CONVEYOR_PUSH);
-    WORD_TABLE(S14_W_LIFT_PUSHES, S14_T_LIFT_PUSHES);
-    tg_print("    },\n    .block_partner_boxes = {");
+    tg_print("    .dragon_points = {");
     for (unsigned i = 0; i < 64u; i++)
-        tg_print("%s{ 0x%02X, 0x%02X, 0x%02X, 0x%02X },", i % 4 == 0 ? "\n        " : " ", stage14_byte(S14_T_PARTNER_BOXES, 4u * i),
-                 stage14_byte(S14_T_PARTNER_BOXES, 4u * i + 1u), stage14_byte(S14_T_PARTNER_BOXES, 4u * i + 2u),
+        tg_print("%s{ 0x%04X, 0x%04X },", i % 4 == 0 ? "\n        " : " ", stage14_word(S14_T_DRAGON_POINTS, 2u * i),
+                 stage14_word(S14_T_DRAGON_POINTS, 2u * i + 1u));
+    tg_print("\n    },\n");
+    tg_i16_array("dragon_toss_vxs", 128, w_DRAGON_TOSS_VX);
+    tg_i16_array("brute_walk_vxs", 128, w_BRUTE_WALK_VX);
+    tg_i16_array("brute_lunge_vxs", 128, w_BRUTE_LUNGE_VX);
+    tg_i16_array("brute_slide_vxs", 128, w_BRUTE_SLIDE_VX);
+    tg_i16_array("brute_slide_eases", 128, w_BRUTE_SLIDE_EASE);
+    tg_u16_array("crystal_addresses", 128, w_CRYSTAL_ADDRESS);
+    tg_i16_array("lift_vys", 128, w_LIFT_VY);
+    tg_i16_array("conveyor_pushes", 128, w_CONVEYOR_PUSH);
+    tg_i16_array("lift_pushes", 128, w_LIFT_PUSHES);
+    tg_print("    .block_partner_boxes = {");
+    for (unsigned i = 0; i < 64u; i++)
+        tg_print("%s{ %d, %d, 0x%02X, 0x%02X },", i % 4 == 0 ? "\n        " : " ", (int)(int8_t)stage14_byte(S14_T_PARTNER_BOXES, 4u * i),
+                 (int)(int8_t)stage14_byte(S14_T_PARTNER_BOXES, 4u * i + 1u), stage14_byte(S14_T_PARTNER_BOXES, 4u * i + 2u),
                  stage14_byte(S14_T_PARTNER_BOXES, 4u * i + 3u));
     tg_print("\n    },\n    .fall_offsets = {");
     for (unsigned i = 0; i < 128u; i++)

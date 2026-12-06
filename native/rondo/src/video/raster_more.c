@@ -63,16 +63,10 @@ static void work_y_in_screen(uint8_t low)
     g.band_y[WORK] = scroll_with_px_in_screen(g.band_y[WORK], low);
 }
 
-/* The working band's Y is band `band`'s with `add` added (the carry from the low byte into the high). */
-static void work_y_plus(unsigned band, uint8_t add)
+/* The working band's Y is band `band`'s with `add` added (a byte add's carry into the high byte is the 16-bit add). */
+static void work_y_plus(unsigned band, uint16_t add)
 {
     work_y((uint16_t)(scroll_px(g.band_y[band]) + add));
-}
-
-/* The same with a word added: the table's word Y add for the step. */
-static void work_y_plus_word(unsigned band, RasterStepTable table, unsigned step)
-{
-    work_y((uint16_t)(scroll_px(g.band_y[band]) + raster_step_y_add_word(table, step)));
 }
 
 /* The working band's X is band 1's moved by a wave's word. */
@@ -94,19 +88,15 @@ static unsigned wave_phase(uint8_t counter, unsigned shift, unsigned step)
     return ((unsigned)(counter >> shift) + step) & 7u;
 }
 
-/* A table step of the many-band effects: the working band takes the band the table names for `step`, its Y moved on by the Y adds, and is
-   written at `*line`; the next line comes from the lines table. `words` selects Y adds of a word each. */
-static void table_step(uint32_t *line, unsigned step, RasterStepTable table, int words)
+/* A table step of the many-band effects: the working band takes the band the step names, its Y moved on by the step's Y add (a byte in
+   some effects' tables, a word in others: one 16-bit add, the same result on every path), and is written at `*line`; the next line comes
+   from the step. */
+static void table_step(uint32_t *line, RasterStep step)
 {
-    unsigned band = raster_step_band(table, step);
-
-    work_x(band);
-    if (words)
-        work_y_plus_word(band, table, step);
-    else
-        work_y_plus(band, raster_step_y_add(table, step));
+    work_x(step.band);
+    work_y_plus(step.band, step.y_add);
     write_band(*line, WORK);
-    *line = raster_step_line(table, step);
+    *line = step.line;
 }
 
 /* The sprite palette 0's colours 1 to 15 flattened from `line`, and put back at the frame's end. */
@@ -186,7 +176,7 @@ static void effect_6_7(uint32_t first, int words)
     write_band(first, 4);
     line = loc(0x67);
     for (unsigned step = 1; step <= 5; step++)
-        table_step(&line, step, words ? RASTER_STEPS_7 : RASTER_STEPS_6, words);
+        table_step(&line, words ? raster_step_effect7(step) : raster_step_effect6(step));
     work_x(1);
     if (words)
         work_y(0x11B);
@@ -213,8 +203,8 @@ static void effect_8(uint32_t first)
     write_band(first, 5);
     band_y_high_add(5, -1);
     line = loc(0x5F);
-    table_step(&line, 1, RASTER_STEPS_8, 1);
-    table_step(&line, 2, RASTER_STEPS_8, 1);
+    table_step(&line, raster_step_effect8(1));
+    table_step(&line, raster_step_effect8(2));
     work_x(0);
     work_y(0x6F);
     write_band(line, WORK);
@@ -280,7 +270,7 @@ static void effect_13(uint32_t first)
     band_y_high_add(4, -1);
     line = loc(0x5F);
     for (unsigned step = 1; step <= 4; step++)
-        table_step(&line, step, RASTER_STEPS_13, 1);
+        table_step(&line, raster_step_effect13(step));
     work_x(0);
     work_y_in_screen(0xCF);
     write_band(line, WORK);
@@ -339,7 +329,7 @@ static void effect_16(uint32_t first)
     write_band(first, 5);
     line = loc(0x57);
     for (unsigned step = 1; step <= 4; step++)
-        table_step(&line, step, RASTER_STEPS_16, 0);
+        table_step(&line, raster_step_effect16(step));
     work_x(1);
     work_y_in_screen(0xBF);
     write_band(line, WORK);
@@ -356,7 +346,7 @@ static void effect_17(uint32_t first)
     write_band(first, 4);
     line = loc(0x67);
     for (unsigned step = 1; step <= 4; step++)
-        table_step(&line, step, RASTER_STEPS_17, 0);
+        table_step(&line, raster_step_effect17(step));
     work_x(2);
     work_y_in_screen(0xD7);
     write_band(line, WORK);
@@ -589,7 +579,7 @@ static void effect_30(uint32_t first)
     write_band(first, 1);
     line = loc(0x8F);
     for (unsigned step = 1; step <= 3; step++)
-        table_step(&line, step, RASTER_STEPS_30, 0);
+        table_step(&line, raster_step_effect30(step));
     work_x(0);
     work_y(0xAF);
     write_band(line, WORK);

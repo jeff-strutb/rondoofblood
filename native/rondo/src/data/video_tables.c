@@ -70,63 +70,29 @@ uint16_t map_entry_word(npce_map_entry entry)
     return (uint16_t)((entry.tile & MAP_WORD_TILE_MASK) | (unsigned)entry.palette << MAP_WORD_PALETTE_SHIFT);
 }
 
-static const RasterSteps *raster_steps(RasterStepTable table, unsigned step)
+static RasterStep raster_step_of(const RasterStep *steps, unsigned last, unsigned step, const char *effect)
 {
-    static const RasterSteps *const by_table[] = {
-        [RASTER_STEPS_6] = &video_data.effect6,
-        [RASTER_STEPS_7] = &video_data.effect7,
-        [RASTER_STEPS_8] = &video_data.effect8,
-        [RASTER_STEPS_12] = &video_data.effect12,
-        [RASTER_STEPS_13] = &video_data.effect13,
-        [RASTER_STEPS_16] = &video_data.effect16,
-        [RASTER_STEPS_17] = &video_data.effect17,
-        [RASTER_STEPS_30] = &video_data.effect30,
-    };
-    const RasterSteps *t;
-
-    if ((unsigned)table >= sizeof by_table / sizeof by_table[0]) {
-        fprintf(stderr, "rondo: raster table %u is not a table\n", (unsigned)table);
+    if (step < 1u || step > last) {
+        fprintf(stderr, "rondo: raster effect %s table read at step %u, outside its steps 1 to %u\n", effect, step, last);
         exit(1);
     }
-    t = by_table[table];
-    if (step < 1u || step > t->steps) {
-        fprintf(stderr, "rondo: raster table %u read at step %u, outside its steps 1 to %u\n", (unsigned)table, step, t->steps);
-        exit(1);
+    return steps[step];
+}
+
+#define RASTER_STEP_ACCESSOR(n) \
+    RasterStep raster_step_effect##n(unsigned step) \
+    { \
+        return raster_step_of(video_data.effect##n, sizeof video_data.effect##n / sizeof video_data.effect##n[0] - 1u, step, #n); \
     }
-    return t;
-}
 
-uint8_t raster_step_band(RasterStepTable table, unsigned step)
-{
-    return raster_steps(table, step)->bands[step];
-}
-
-uint8_t raster_step_line(RasterStepTable table, unsigned step)
-{
-    return raster_steps(table, step)->lines[step];
-}
-
-uint8_t raster_step_y_add(RasterStepTable table, unsigned step)
-{
-    const RasterSteps *t = raster_steps(table, step);
-
-    if (!t->y_adds) {
-        fprintf(stderr, "rondo: raster table %u has word Y adds, read as bytes\n", (unsigned)table);
-        exit(1);
-    }
-    return t->y_adds[step];
-}
-
-uint16_t raster_step_y_add_word(RasterStepTable table, unsigned step)
-{
-    const RasterSteps *t = raster_steps(table, step);
-
-    if (!t->y_add_words) {
-        fprintf(stderr, "rondo: raster table %u has byte Y adds, read as words\n", (unsigned)table);
-        exit(1);
-    }
-    return t->y_add_words[step];
-}
+RASTER_STEP_ACCESSOR(6)
+RASTER_STEP_ACCESSOR(7)
+RASTER_STEP_ACCESSOR(8)
+RASTER_STEP_ACCESSOR(12)
+RASTER_STEP_ACCESSOR(13)
+RASTER_STEP_ACCESSOR(16)
+RASTER_STEP_ACCESSOR(17)
+RASTER_STEP_ACCESSOR(30)
 
 uint8_t raster_flicker_mask(unsigned bit)
 {

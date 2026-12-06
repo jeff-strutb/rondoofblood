@@ -138,8 +138,9 @@ static void dragon_head_for_point(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Stage14DragonOwn *own = dragon_own(slot);
-    uint16_t point_x = stage14_word(S14_W_DRAGON_POINTS, (unsigned)o->start_arg * 2u);
-    uint16_t point_y = stage14_word(S14_W_DRAGON_POINTS, (unsigned)o->start_arg * 2u + 1u);
+    Stage14Point point = stage14_dragon_point(o->start_arg);
+    uint16_t point_x = point.x;
+    uint16_t point_y = point.y;
     uint8_t aim, now;
 
     o->facing_left = object_side_of_player(slot) & 1u;
@@ -356,7 +357,7 @@ static void dragon_launch_player(unsigned slot)
     }
     if (step != FRAME_CHANGED || o->anim_step != DRAGON_TOSS_STEP)
         return;
-    p->vx = (int16_t)stage14_word(S14_W_DRAGON_TOSS_VX, o->start_arg);
+    p->vx = stage14_dragon_toss_vx(o->start_arg);
     p->vy = DRAGON_TOSS_VY;
 }
 
@@ -718,7 +719,7 @@ static void brute_walk(unsigned slot)
     Object *o = &g.objects[slot];
 
     (void)object_play_list(slot, stage14_list(S14_LIST_BRUTE_WALK));
-    o->vx = (int16_t)stage14_word(S14_W_BRUTE_WALK_VX, OBJECT_OWN(Stage14BruteOwn, o)->direction);
+    o->vx = stage14_brute_walk_vx(OBJECT_OWN(Stage14BruteOwn, o)->direction);
     (void)object_bounce_at_walls(slot, BRUTE_WALK_HEIGHT);
 }
 
@@ -804,7 +805,7 @@ static void brute_lunge(unsigned slot)
         sound_play(BRUTE_LUNGE_SOUND);
         object_sound_if_on_first_screen(BRUTE_LUNGE_SOUND_B, slot);
     }
-    o->vx = (int16_t)stage14_word(S14_W_BRUTE_LUNGE_VX, o->facing_left);
+    o->vx = stage14_brute_lunge_vx(o->facing_left);
     (void)object_bounce_at_walls(slot, BRUTE_WALK_HEIGHT);
 }
 
@@ -813,7 +814,7 @@ static void brute_speed(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    o->vx = (int16_t)stage14_word(S14_W_BRUTE_SLIDE_VX, o->facing_left);
+    o->vx = stage14_brute_slide_vx(o->facing_left);
     o->substate++;
 }
 
@@ -839,7 +840,7 @@ static void brute_slide(unsigned slot)
         o->vx = 0;
         return;
     }
-    o->vx = (int16_t)((uint16_t)o->vx + stage14_word(S14_W_BRUTE_SLIDE_EASE, o->facing_left));
+    o->vx = (int16_t)(o->vx + stage14_brute_slide_ease(o->facing_left));      /* the sum mod $10000, as the original's 16-bit add */
 }
 
 /*

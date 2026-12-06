@@ -59,12 +59,16 @@ bool stage_spawn_row_values(unsigned row, uint8_t *slot, uint8_t *frame, uint8_t
 }
 
 /* ---- the stage ending (StepStageEnding, 024E:7C4): its tables in the stage overlay ---- */
-uint8_t stage_ending_byte(unsigned table, unsigned index)
+uint8_t stage_ending_speed(unsigned step)
 {
-    const SystemStage *d = this_stage();
+    in_table(step, SYSTEM_ENDING_STEPS, "ending step");
+    return this_stage()->ending_speeds[step];
+}
 
-    in_table(index, SYSTEM_ENDING_STEPS, "ending step");
-    return table == ENDING_TIMERS ? d->ending_timers[index] : d->ending_speeds[index];
+uint8_t stage_ending_timer(unsigned step)
+{
+    in_table(step, SYSTEM_ENDING_STEPS, "ending step");
+    return this_stage()->ending_timers[step];
 }
 
 /* Four rows of four bytes; the caller's row is the byte offset in the table. */
@@ -81,11 +85,14 @@ uint8_t stage_mask_offset(unsigned index)
 }
 
 /* ---- the stage's screen-flash object (the four step routines of system/stage_flash.c): two tables of two bytes in the overlay ---- */
-uint8_t stage_flash_byte(unsigned table, unsigned index)
+uint8_t stage_flash_first_frame(unsigned kind)
 {
-    const SystemStage *d = this_stage();
+    return this_stage()->flash_frames[kind & 1u];
+}
 
-    return table == FLASH_LISTS ? d->flash_lists[index & 1u] : d->flash_frames[index & 1u];
+uint8_t stage_flash_list_base(unsigned kind)
+{
+    return this_stage()->flash_lists[kind & 1u];
 }
 
 /* ---- the stage's palette effects (system/stage_effects.c): the lists are the generated tables' (data/system_lists_tables.h), picked by the

@@ -5,6 +5,7 @@
 #ifndef RONDO_DATA_STAGE14_TABLES_H
 #define RONDO_DATA_STAGE14_TABLES_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "data/frame_list.h"
@@ -16,8 +17,9 @@ typedef struct Stage14Point {
 typedef struct Stage14Speed {
     int16_t vx, vy;
 } Stage14Speed;
-typedef struct Stage14BlockBox {                        /* kind $4E's hit box: offsets and half sizes */
-    uint8_t dx, dy, half_w, half_h;
+typedef struct Stage14BlockBox {                        /* kind $4E's hit box: offsets (signed) and half sizes */
+    int8_t dx, dy;
+    uint8_t half_w, half_h;
 } Stage14BlockBox;
 
 /* ---- the frame lists (pairs of frames to hold and a graphic, ended by a hold of 0) ---- */
@@ -87,7 +89,7 @@ uint8_t stage14_walker_sound(unsigned pick);            /* $BB18: the sound of i
 uint8_t stage14_walker_health(unsigned pick);           /* $BB8B: its health by the start argument's high nibble */
 typedef struct Stage14Row { uint8_t first, end; } Stage14Row;
 Stage14Row stage14_row(unsigned pick);                  /* $BDEE: the start arguments of the pieces it starts (first, one past last) */
-typedef struct Stage14Box { uint8_t dx, dy; } Stage14Box;
+typedef struct Stage14Box { int8_t dx, dy; } Stage14Box;      /* offsets, signed */
 Stage14Box stage14_partner_box(unsigned frame_less_10); /* $BF6F: its partner's box offset by the frame $10 to $16 */
 int16_t stage14_hop_step(unsigned facing);              /* $BE2C: its X speed by facing: a whole pixel speed */
 int16_t stage14_hop_vx(unsigned pick);                  /* $BE2E: words */
@@ -104,8 +106,8 @@ bool stage14_dragon_hit_allowed(unsigned index);            /* $BFD2: by state, 
 bool stage14_dragon_side_allowed(unsigned index);           /* $C058: by state, whether the player's side starts its attack */
 uint8_t stage14_bat_heading(unsigned index);                /* $C4A0: kind $4C's heading by its slot less $12 */
 uint8_t stage14_bat_turn(unsigned index);                   /* $C4A3: and added by its facing */
-uint8_t stage14_hold_target(unsigned index);                /* $C59A: the X offset the player is held at, by the start argument (negated) */
-uint8_t stage14_hold_step(unsigned index);                  /* $C5A2: the step an offset takes toward it by the offset's sign bit */
+int8_t stage14_hold_target(unsigned index);                 /* $C59A: the X offset the player is held at, by the start argument (negated) */
+int8_t stage14_hold_step(unsigned index);                   /* $C5A2: the step an offset takes toward it by the offset's sign bit */
 bool stage14_brute_face_state(unsigned index);              /* $C5E8: by state, whether it faces the player every 8th frame */
 uint8_t stage14_brute_count(unsigned index);                /* $C6C6: the count of its walk by its place 3's low two bits */
 uint8_t stage14_brute_substate(unsigned index);             /* $C717: the substate it takes by its place 3's low three bits */
@@ -113,28 +115,24 @@ uint8_t stage14_block_height(unsigned index);               /* $CBD4: the Y low 
 uint8_t stage14_column_first(unsigned index);               /* $CDC5: the first row of the picture a column draws, by its place 0 */
 uint8_t stage14_column_row(unsigned index);                 /* $CDC9: its row's first tile in the list by the row */
 uint8_t stage14_column_tile(unsigned index);                /* $CDD1: the tile list: four tiles a row */
-uint8_t stage14_lift_push_x(unsigned index);                /* $CEEA: the high byte of the push along X by the start argument */
+int8_t stage14_lift_push_x(unsigned index);                 /* $CEEA: the high byte of the push along X by the start argument */
 uint8_t stage14_lift_reach(unsigned index);                 /* $CEEC: the height of its block by the distance across */
 uint8_t stage14_conveyor_reach(unsigned index);             /* $CF6B: the reach of kind $42 by its pick */
 uint8_t stage14_delay_wait(unsigned index);                 /* $C943: the wait of kind $4F's fall by its start argument */
 uint8_t stage14_chain_height(unsigned index);               /* $D5B0: the height added to a ring link's block by the X distance past 6 */
 uint8_t stage14_lift_height(unsigned index);                /* $D17D: the height of its block by the distance across */
 
-/* ---- and the word tables (stage14_word, the word at twice the index, in a byte) ---- */
-typedef enum Stage14WordTable {
-    S14_W_DRAGON_POINTS,                /* $C1C8: a point's X and Y in the level, a pair by the start argument */
-    S14_W_DRAGON_TOSS_VX,               /* $C362: the X speed it gives the player by the start argument */
-    S14_W_BRUTE_WALK_VX,                /* $C6A2: its walk's X speed by its direction */
-    S14_W_BRUTE_LUNGE_VX,               /* $C789: by its facing */
-    S14_W_BRUTE_SLIDE_VX,               /* $C7A2: by its facing: the speed it slides at */
-    S14_W_BRUTE_SLIDE_EASE,             /* $C7A6: by its facing: what it eases by */
-    S14_W_CRYSTAL_ADDRESSES,            /* $D02C: the map word address of the pair of cells each step of kind $3F draws */
-    S14_W_LIFT_VY,                      /* $CEB4: kind $45's Y speed by its direction (0 going up, 1 down) */
-    S14_W_CONVEYOR_PUSH,                /* $CF6D: the push along X of kind $42 by its side (1 or 2: its place 0 over 2) */
-    S14_W_LIFT_PUSHES,                  /* $D0EF: the push of kind $24 by its start argument and which half */
-    S14_WORD_TABLES
-} Stage14WordTable;
-uint16_t stage14_word(Stage14WordTable table, unsigned index);
+/* ---- and the word tables (a word at twice the index, in a byte): each a typed table ---- */
+Stage14Point stage14_dragon_point(unsigned start_arg);  /* $C1C8: a point's X and Y in the level, a pair by the start argument */
+int16_t stage14_dragon_toss_vx(unsigned start_arg);     /* $C362: the X speed it gives the player by the start argument */
+int16_t stage14_brute_walk_vx(unsigned direction);      /* $C6A2: its walk's X speed by its direction */
+int16_t stage14_brute_lunge_vx(unsigned facing);        /* $C789: by its facing */
+int16_t stage14_brute_slide_vx(unsigned facing);        /* $C7A2: by its facing: the speed it slides at */
+int16_t stage14_brute_slide_ease(unsigned facing);      /* $C7A6: by its facing: what it eases by */
+uint16_t stage14_crystal_address(unsigned step);        /* $D02C: the map word address of the pair of cells each step of kind $3F draws */
+int16_t stage14_lift_vy(unsigned direction);            /* $CEB4: kind $45's Y speed by its direction (0 going up, 1 down) */
+int16_t stage14_conveyor_push(unsigned side);           /* $CF6D: the push along X of kind $42 by its side (1 or 2: its place 0 over 2) */
+int16_t stage14_lift_push(unsigned start_arg, bool far_half);   /* $D0EF: the push of kind $24 by its start argument and which half */
 
 /* ---- tables read as records ---- */
 Stage14BlockBox stage14_block_partner_box(unsigned frame_less_57);   /* $C8B5: four bytes a frame from $57: the box of kind $4E (a byte) */

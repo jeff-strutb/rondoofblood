@@ -46,8 +46,8 @@ typedef struct Stage14Data {
     bool dragon_side_alloweds[256];
     uint8_t bat_headings[256];
     uint8_t bat_turns[256];
-    uint8_t hold_targets[256];
-    uint8_t hold_steps[256];
+    int8_t hold_targets[256];
+    int8_t hold_steps[256];
     bool brute_face_states[256];
     uint8_t brute_counts[256];
     uint8_t brute_substates[256];
@@ -55,13 +55,22 @@ typedef struct Stage14Data {
     uint8_t column_firsts[256];
     uint8_t column_rows[256];
     uint8_t column_tiles[256];
-    uint8_t lift_push_xs[256];
+    int8_t lift_push_xs[256];
     uint8_t lift_reachs[256];
     uint8_t conveyor_reachs[256];
     uint8_t delay_waits[256];
     uint8_t chain_heights[256];
     uint8_t lift_heights[256];
-    uint16_t words[S14_WORD_TABLES][128];       /* by Stage14WordTable: a word at an even byte place, in a byte */
+    Stage14Point dragon_points[64];             /* by four bytes the start argument, in a byte */
+    int16_t dragon_toss_vxs[128];               /* by the word at twice the index, in a byte (as the tables below) */
+    int16_t brute_walk_vxs[128];
+    int16_t brute_lunge_vxs[128];
+    int16_t brute_slide_vxs[128];
+    int16_t brute_slide_eases[128];
+    uint16_t crystal_addresses[128];
+    int16_t lift_vys[128];
+    int16_t conveyor_pushes[128];
+    int16_t lift_pushes[128];
     Stage14BlockBox block_partner_boxes[64];    /* by four bytes the frame less $57, in a byte */
     Stage14Speed fall_offsets[128];              /* by two bytes the start argument, in a byte */
     FrameHold copy_steps[128];                  /* the mirror's frames: by two bytes the animation step, in a byte (not ended: see its reader) */

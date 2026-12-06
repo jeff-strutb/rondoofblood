@@ -42,31 +42,28 @@ npce_map_entry map_entry_from_word(uint16_t word);
 uint16_t map_entry_word(npce_map_entry entry);
 
 /* ---- the raster effects' tables (the resident kernel's, RasterEffect*, src/rondo/system/raster.c) ----
-   Each many-band effect reads its bands, Y adds and lines by the step it is at, from 1 (the Y adds of some are words); a wave is a
+   Each many-band effect reads its steps (band, Y add, line) by the step it is at, from 1; a wave is a
    table of words by the wave's phase. data/video_data.h holds them; a step or word outside what the effect's code reads stops. */
 #define RASTER_WAVE_WORDS 8u            /* a wave's phase: three bits */
 
-typedef struct RasterSteps {            /* an effect's tables by step: a byte or a word of Y add */
-    const uint8_t *bands, *lines, *y_adds;
-    const uint16_t *y_add_words;
-    uint8_t steps;                      /* the last step its code reads */
-} RasterSteps;
+/* A step of a many-band effect: the band the working band is built from, the Y add (a pixel count added to that band's 16-bit Y,
+   wrapping at 16 bits; the original's tables hold it as a byte for some effects and a word for others, both added whole), and the line
+   the band after it starts at. */
+typedef struct RasterStep {
+    uint8_t band;
+    uint16_t y_add;
+    uint8_t line;
+} RasterStep;
 
-typedef enum RasterStepTable {
-    RASTER_STEPS_6,
-    RASTER_STEPS_7,                     /* effect 6's bands and lines, its Y adds words */
-    RASTER_STEPS_8,
-    RASTER_STEPS_12,
-    RASTER_STEPS_13,
-    RASTER_STEPS_16,
-    RASTER_STEPS_17,
-    RASTER_STEPS_30
-} RasterStepTable;
-
-uint8_t raster_step_band(RasterStepTable table, unsigned step);
-uint8_t raster_step_line(RasterStepTable table, unsigned step);
-uint8_t raster_step_y_add(RasterStepTable table, unsigned step);
-uint16_t raster_step_y_add_word(RasterStepTable table, unsigned step);
+/* The effect's step `step` (from 1 to the last step its code reads; outside them stops). Effect 7 shares effect 6's bands and lines. */
+RasterStep raster_step_effect6(unsigned step);
+RasterStep raster_step_effect7(unsigned step);
+RasterStep raster_step_effect8(unsigned step);
+RasterStep raster_step_effect12(unsigned step);
+RasterStep raster_step_effect13(unsigned step);
+RasterStep raster_step_effect16(unsigned step);
+RasterStep raster_step_effect17(unsigned step);
+RasterStep raster_step_effect30(unsigned step);
 /* Effect 8's flicker mask by the frame count's bit 0. */
 uint8_t raster_flicker_mask(unsigned bit);
 /* Word `word` (< RASTER_WAVE_WORDS) of the water wave (effect 15) and the deep wave (effects 24, 26, 27). */

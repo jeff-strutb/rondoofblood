@@ -125,11 +125,11 @@ static void effect_2(uint32_t first)
 }
 
 /* The effects' tables are in the resident kernel (data/video_tables.h). */
-/* The working band takes band `band`'s X, and its Y with `add` added to the low byte, the carry into the high. */
-static void work_from(unsigned band, uint8_t add)
+/* The working band takes the step's band's X, and its Y with the step's Y add added (a byte add's carry into the high byte is the 16-bit add). */
+static void work_from(RasterStep step)
 {
-    work_x(band);
-    work_y((uint16_t)(scroll_px(g.band_y[band]) + add));
+    work_x(step.band);
+    work_y((uint16_t)(scroll_px(g.band_y[step.band]) + step.y_add));
 }
 
 /*
@@ -144,9 +144,11 @@ static void effect_12(uint32_t first)
     band_from(first, 2);
     line = line_of_compare(0x7F);
     for (unsigned step = 1; step <= 3; step++) {
-        work_from(raster_step_band(RASTER_STEPS_12, step), raster_step_y_add(RASTER_STEPS_12, step));
+        RasterStep t = raster_step_effect12(step);
+
+        work_from(t);
         band_from(line, WORK_BAND);
-        line = raster_step_line(RASTER_STEPS_12, step);
+        line = t.line;
     }
     work_x(5);
     work_y_in_screen(0xB8);                                   /* its Y high stays as the last step left it */

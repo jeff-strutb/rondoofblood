@@ -58,7 +58,7 @@ void stage14_kind_24(unsigned slot)
         if (!object_contact_with_player(slot, LIFT_BLOCK_WIDTH, height)) {
             own->carrying = 0;
         } else {
-            g.push_x = stage14_word(S14_W_LIFT_PUSHES, (unsigned)o->start_arg + (distance >= LIFT_FAR_HALF ? 2u : 0u));
+            g.push_x = (uint16_t)stage14_lift_push(o->start_arg, distance >= LIFT_FAR_HALF);
             g.player_push |= LIFT_PUSH_BIT;
             if (own->carrying != 0) {
                 g.player_push |= LIFT_SINK_BIT;

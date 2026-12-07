@@ -58,27 +58,24 @@ PlayerCompanionPlace player_object_companion_place(unsigned pair)
     return AT(companion_places, pair);
 }
 
-/* the original read the pair of timers at (slot less 4) << 1 in a byte: the pair's number is in seven bits */
 PlayerKind6Timers player_object_kind6_timers(unsigned slot_less_4)
 {
-    return player_object_data.kind6_timers[slot_less_4 & (PLAYER_KIND6_TIMERS - 1u)];
+    return AT(kind6_timers, slot_less_4);
 }
 
 PlayerAnimList player_object_animation_list(unsigned animation)
 {
-    PlayerAnimList list = animation < PLAYER_OBJECT_ANIMATIONS ? player_object_data.animations[animation] : (PlayerAnimList){ 0, 0 };
-
-    if (!list.steps) {
-        fprintf(stderr, "rondo: Richter's objects have no animation %u (tools/tablegen/gen_player_object.c names those they start)\n",
-                animation);
-        exit(1);
-    }
-    return list;
+    for (unsigned i = 0; i < player_object_data.animation_count; i++)
+        if (player_object_data.animations[i].number == animation)
+            return player_object_data.animations[i].list;
+    fprintf(stderr, "rondo: Richter's objects have no animation %u (tools/tablegen/gen_player_object.c names those they start)\n",
+            animation);
+    exit(1);
 }
 
 Kind13List player_object_kind13_list(unsigned index)
 {
-    Kind13List list = index < PLAYER_KIND13_LISTS ? player_object_data.kind13_lists[index] : (Kind13List){ 0, 0 };
+    Kind13List list = AT(kind13_lists, index);
 
     if (!list.pieces) {
         fprintf(stderr, "rondo: kind $0D has no piece list %u (tools/tablegen/gen_player_object.c names the frames it shows)\n", index);
@@ -88,7 +85,7 @@ Kind13List player_object_kind13_list(unsigned index)
 }
 
 int16_t player_object_kind3_deflect_speed(unsigned facing) { return AT(kind3_deflect_speeds, facing); }
-uint16_t player_object_kind6_place_x(unsigned index) { return AT(kind6_places_x, index & (PLAYER_KIND6_PLACES - 1u)); }
-uint16_t player_object_kind6_place_y(unsigned index) { return AT(kind6_places_y, index & (PLAYER_KIND6_PLACES - 1u)); }
+uint16_t player_object_kind6_place_x(unsigned index) { return AT(kind6_places_x, index); }
+uint16_t player_object_kind6_place_y(unsigned index) { return AT(kind6_places_y, index); }
 uint16_t player_object_kind14_drop_y(unsigned place) { return AT(kind14_drops_y, place); }
 uint16_t player_object_kind14_drop_x(unsigned place) { return AT(kind14_drops_x, place); }

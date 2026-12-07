@@ -104,8 +104,7 @@ int16_t player_object_speed_x(unsigned entry);                  /* RichterObject
 /* ---- animations ---- */
 uint8_t player_animation_sound_list(unsigned frame);            /* AnimationSounds: the sound list started when the frame changes */
 uint8_t player_animation_hitbox_index(unsigned frame);          /* AnimationHitboxIndex: a hitbox number by frame */
-/* The hitbox of number `hitbox` of the animations' table (AnimationHitbox: four bytes each; the original took four times the number
-   in a byte, so the number counts in its low six bits). */
+/* The hitbox of number `hitbox` of the animations' table (AnimationHitbox: four bytes each; the table's own 12). */
 PlayerHitbox player_animation_hitbox(unsigned hitbox);
 /* ---- the objects' (slots 1 to 15) tables that Richter's own share ---- */
 int8_t player_death_piece_x_offset(unsigned slot);              /* the death pieces' offsets across and down (richter_objects.c) */
@@ -118,7 +117,7 @@ uint8_t player_charge_pad(unsigned facing);                     /* RichterCharge
 uint8_t player_charge_colour(unsigned count);                   /* the charged whip's colour by its count less $0E, in a byte (RichterChargePads' bytes from 2 on) */
 uint8_t player_flash_flags(unsigned count);                     /* RichterFlashFlags: by the count less $0E, in a byte */
 uint8_t player_frame_hitbox(unsigned frame);                    /* RichterFrameHitboxes: an object's hitbox number by frame */
-/* The hitbox of number `hitbox` of the objects' table (RichterObjectHitboxes), the number counting in its low six bits as above. */
+/* The hitbox of number `hitbox` of the objects' table (RichterObjectHitboxes: the 31 the game reads). */
 PlayerHitbox player_object_hitbox_record(unsigned hitbox);
 
 /* One step of an animation's list: how many frames to hold the frame. A hold of $FF stops the animation (its timer is left at
@@ -138,6 +137,11 @@ typedef struct PlayerAnimList {
     const PlayerAnimStep *steps;
     unsigned count;
 } PlayerAnimList;
+
+typedef struct PlayerAnimEntry {
+    uint8_t number;
+    PlayerAnimList list;
+} PlayerAnimEntry;
 
 /* The list of animation `animation` (a byte: the animations the game starts have lists, no other does and one asked for ends
    the run with a message). */

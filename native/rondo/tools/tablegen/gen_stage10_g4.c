@@ -38,13 +38,13 @@ static void emit(void)
     tg_print("\nconst Stage10G4Data stage10_g4_data = {\n");
     tg_print("    .lead_land_list = lead_land_list,\n    .lead_walk_list = lead_walk_list,\n    .lead_turn_list = lead_turn_list,\n"
              "    .lead_bob_list = lead_bob_list,\n");
-    tg_i16_array("lead_walk_speeds", 128, lead_walk_speed);
-    tg_u8_array("lead_turns", 256, lead_turn);
-    tg_u16_array("lead_offsets", 128, lead_offset);
-    tg_u8_array("piece_frames", 256, piece_frame);
-    tg_u8_array("piece_lags", 256, piece_lag);
+    tg_i16_array("lead_walk_speeds", 2, lead_walk_speed);
+    tg_u8_array("lead_turns", 2, lead_turn);
+    tg_u16_array("lead_offsets", 2, lead_offset);
+    tg_u8_array("piece_frames", 15, piece_frame);
+    tg_u8_array("piece_lags", 16, piece_lag);
     tg_print("    .piece_first_moves = {");
-    for (unsigned i = 0; i < 128u; i++) {
+    for (unsigned i = 0; i < 19u; i++) {
         G4Move m = g4_piece_first_move((uint8_t)(i + 1u));
 
         /* the table bytes are the high bytes of speeds; the table holds the whole speed (low byte 0), and the one site that keeps a live low byte
@@ -52,33 +52,33 @@ static void emit(void)
         tg_print("%s{ %d, %d },", i % 8 == 0 ? "\n        " : " ", (int)(int16_t)(uint16_t)(m.x_high << 8), (int)(int16_t)(uint16_t)(m.y_high << 8));
     }
     tg_print("\n    },\n");
-    tg_u8_array("orbit_turns", 256, orbit_turn);
+    tg_u8_array("orbit_turns", 2, orbit_turn);
     tg_print("    .drop_moves = {");
-    for (unsigned i = 0; i < 128u; i++) {
+    for (unsigned i = 0; i < 9u; i++) {
         G4Move m = g4_drop_move(i);
 
         tg_print("%s{ %d, %d },", i % 8 == 0 ? "\n        " : " ", (int)(int16_t)(uint16_t)(m.x_high << 8), (int)(int16_t)(uint16_t)(m.y_high << 8));
     }
     tg_print("\n    },\n    .drop_speeds = {");
-    for (unsigned i = 0; i < 64u; i++) {
+    for (unsigned i = 0; i < 8u; i++) {
         G4DropSpeed s = g4_drop_speed(i);
 
         tg_print("%s{ %d, %d },", i % 8 == 0 ? "\n        " : " ", s.vx, s.vy);
     }
     tg_print("\n    },\n    .circle_points = {");
-    for (unsigned i = 0; i < 64u; i++) {
+    for (unsigned i = 0; i < 8u; i++) {
         G4Point p = g4_circle_point(i);
 
         tg_print("%s{ 0x%04X, 0x%04X },", i % 4 == 0 ? "\n        " : " ", p.x, p.y);
     }
     tg_print("\n    },\n    .circle_list = circle_list,\n    .scout_boxes = {");
-    for (unsigned i = 0; i < 256u; i++) {
+    for (unsigned i = 0; i < 40u; i++) {
         G4Box b = g4_scout_box((uint8_t)(i + 0x74u));
 
         tg_print("%s{ 0x%02X, 0x%02X },", i % 8 == 0 ? "\n        " : " ", b.half_w, b.half_h);
     }
     tg_print("\n    },\n    .scout_walk_list = scout_walk_list,\n");
-    tg_i16_array("scout_walk_speeds", 128, scout_walk_speed);
+    tg_i16_array("scout_walk_speeds", 2, scout_walk_speed);
     tg_u8_array("scout_next_substates", 8, scout_next_substate);
     tg_u8_array("scout_next_counts", 8, scout_next_count);
     tg_print("    .scout_twice_list = scout_twice_list,\n    .scout_end_list = scout_end_list,\n"

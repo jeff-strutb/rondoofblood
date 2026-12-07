@@ -12,6 +12,7 @@
 #include "object/stage2.h"
 #include "object/stage5.h"
 #include "player/player.h"
+#include "object/stage5_stop.h"
 
 /* The summoner (kind $3C) and its minions. */
 typedef OBJECT_OWN_VIEW {
@@ -42,8 +43,7 @@ OBJECT_OWN_FITS(FloatingPlatform);
 #define PLATFORM_TURNS(o) (OBJECT_OWN(FloatingPlatform, o)->turns)
 /* Kind $46, the fish. */
 typedef OBJECT_OWN_VIEW {
-    uint8_t unused[OWN_3618];
-    uint8_t paling;                     /* frames its paling has left */
+    uint8_t paling;                     /* frames its paling has left (only this file reads or writes it; the fish's state 0 sets it) */
 } Fish;
 OBJECT_OWN_FITS(Fish);
 #define FISH_PALING(o) (OBJECT_OWN(Fish, o)->paling)
@@ -115,7 +115,8 @@ void stage5_by_substate_summon(unsigned slot)
             end_summon(o);
         break;
     default:
-        break;                                  /* the table has three handlers: a later substate is never reached */
+        stage5_stop("BySubstate0940D81C", "substate", (unsigned)(o->substate), 3u);
+        break;
     }
 }
 
@@ -185,7 +186,7 @@ void stage5_kind_3d(unsigned slot)
 void stage5_kind_3e(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint8_t row;
+    Stage5Offset offset;
 
     if (o->state == 0) {
         (void)object_load_record(slot);
@@ -199,9 +200,9 @@ void stage5_kind_3e(unsigned slot)
         object_clear(slot);
         return;
     }
-    row = (uint8_t)((uint8_t)(o->frame - 0x8Eu) << 1);
-    o->hitbox_dx = stage5_trail_offset(row, 0);
-    o->hitbox_dy = stage5_trail_offset(row, 1);
+    offset = stage5_trail_offset((uint8_t)(o->frame - 0x8Eu));
+    o->hitbox_dx = offset.dx;
+    o->hitbox_dy = offset.dy;
 }
 
 /* ---- the doors ---- */
@@ -288,7 +289,7 @@ static void drift_with_the_current(unsigned slot)
 void object_move_against_scroll_band(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    unsigned band = o->scroll_band & 0x7Fu;
+    unsigned band = o->scroll_band & OBJ_SCROLL_BAND_MASK;
     uint16_t across, down;
     uint8_t down_frac, down_frac_new;
     uint32_t across_whole;
@@ -296,7 +297,7 @@ void object_move_against_scroll_band(unsigned slot)
     /* the scroll's pixel low byte and fraction less the band's, as 8.8 */
     across = (uint16_t)((uint16_t)g.scroll_x[band] - (uint16_t)g.band_x[band]);
     down = (uint16_t)((uint16_t)g.scroll_y[band] - (uint16_t)g.band_y[band]);
-    down_frac = (uint8_t)down;
+    down_frac = step_fraction((int16_t)down);
     if (band < sizeof g.band_y_frac_step)
         g.band_y_frac_step[band] = down_frac;
     /* X takes the band's sign-extended 16.8 difference off its 24-bit position, the borrow running through all three bytes */
@@ -304,8 +305,8 @@ void object_move_against_scroll_band(unsigned slot)
     o->x = (o->x - across_whole) & OBJ_POS_MASK;
     /* Y does not borrow from its fraction into its pixel (as the original): the pixel takes the signed whole part alone */
     down_frac_new = (uint8_t)(o->y - down_frac);
-    object_set_px_y(o, (uint16_t)(object_px_y(o) - (uint16_t)(int16_t)(int8_t)(down >> 8)));
-    o->y = (o->y & ~0xFFu) | down_frac_new;
+    object_set_px_y(o, (uint16_t)(object_px_y(o) - (uint16_t)(int16_t)step_whole((int16_t)down)));
+    object_set_y_fraction(o, down_frac_new);
 }
 
 /* The player's hold while the platform carries him: state, pose and the platform's own flags.
@@ -389,7 +390,7 @@ static void ride_and_carry_player(unsigned slot)
         return;
     }
     g.player_push = (uint8_t)((g.player_push | 0x10u) & 0xF9u);
-    g.push_x = (uint16_t)o->vx;
+    g.push_x = o->vx;
     if (PLATFORM_STOOD_ON(o) == 0 && object_px_y_in_screen(o) == FLOAT_LINE)
         o->vy = 0x0140;
     PLATFORM_STOOD_ON(o) = 0x01;
@@ -408,7 +409,9 @@ void stage5_kind_30(unsigned slot)
     case 1: elevator_wait_for_rider(slot); break;
     case 2: float_then_next(slot); break;
     case 3: ride_and_carry_player(slot); break;
-    default: break;                             /* the original would jump into what follows the table: never reached */
+    default:
+        stage5_stop("ByState0940D9AC", "state", (unsigned)(g.objects[slot].state), 4u);
+        break;
     }
 }
 
@@ -514,7 +517,7 @@ void stage5_kind_46(unsigned slot)
     /* the low bytes alone: the screens it lies on stay (live: the stream's place) */
     object_set_px_y_in_screen(o, stage5_fish_y((uint8_t)(next_random(&g.random) & 0x03u)));
     object_set_px_x_in_screen(o, stage5_fish_x((uint8_t)(next_random(&g.random) & 0x07u)));
-    o->facing_left = (uint8_t)(object_side_of_player(slot) & 0x01u);
+    o->facing_left = object_left_of_player(slot);
     o->vy = -0x0980;
     FISH_PALING(o) = 0x40;
     sound_play(0x98);

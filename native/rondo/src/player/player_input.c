@@ -7,6 +7,8 @@
  * keeps the animation in play, its step, and the frames left on the step (player_internal.h).
  */
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "player/player_internal.h"
 #include "system/pad.h"
@@ -60,7 +62,7 @@ void player_clear_pad_overrides(void)
    @routine 01BB:69C RichterAnimationPoint */
 static PlayerAnimList animation_list(const Object *o)
 {
-    return player_animation_list(ANIMATION(o));
+    return player_animation_list(o->animation);
 }
 
 /* The entry of the step in play: how long, then which frame; a mark of $FE starts the list over. False at the end mark. */
@@ -110,7 +112,7 @@ void player_animation_set(uint8_t animation)
 {
     Object *o = richter();
 
-    ANIMATION(o) = animation;
+    o->animation = animation;
     ANIMATION_AT(o) = 0;
     read_entry(o);
 }
@@ -193,8 +195,16 @@ void player_check_item_hearts(void)
         g.item_ready = ITEM_READY_VALUE;
 }
 
-/* Hearts less a cost: the original's decimal subtract with no borrow in, which comes round past 0 to 99 (hearts and cost are numbers 0 to 99). */
+/* Hearts less a cost (both numbers 0 to 99). Richter's callers pay only after their own check that the hearts are at least the cost
+   (player_items.c: HEARTS >= cost before the crash's pay, HEARTS < player_item_use_cost(item) returning before use_item_pay),
+   so a cost above the hearts is not reached from them; if a caller ever does reach it
+   (Maria's two callers in maria_input.c are another file's) the run stops here. */
 uint8_t player_hearts_subtract(uint8_t hearts, uint8_t cost)
 {
-    return (uint8_t)((hearts + 100u - cost) % 100u);
+    if (hearts < cost) {
+        fprintf(stderr, "player_hearts_subtract: hearts %u less than the cost %u (a caller paid without its check)\n",
+                (unsigned)hearts, (unsigned)cost);
+        exit(1);
+    }
+    return (uint8_t)(hearts - cost);
 }

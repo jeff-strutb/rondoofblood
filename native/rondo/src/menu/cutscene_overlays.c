@@ -21,17 +21,21 @@
 #define CUTSCENE_0F 0x0F
 #define CUTSCENE_0D 0x0D
 
-/* The tables the copy in the effects bank reads: kinds 1 to 3 of the effects and the video-memory lists, which the cutscenes'
-   scripts use; the colour and flash kinds and the lists of copies no cutscene starts (nor a channel of kind 1). */
+/* The tables the copy in the effects bank reads: kinds 1 to 3 of the effects and the video-memory lists, which the tables
+   generator (tools/tablegen/gen_scene_bank.c) finds the cutscenes' scripts reach. The other readers are absent; an effect or a
+   channel that needs one stops the run with a message (effects.c, list_channels.c). */
 static const OverlayTables scene_bank_tables = {
-    scene_bank_effect_list, scene_bank_effect_fade_list, scene_bank_effect_shade_list, 0, 0, 0, 0, scene_bank_vram_list
+    .effect_list = scene_bank_effect_list,
+    .effect_fade_list = scene_bank_effect_fade_list,
+    .effect_shade_list = scene_bank_effect_shade_list,
+    .vram_list = scene_bank_vram_list
 };
 
 /*
  * @routine 267F:003 SceneEffectsVecStep
  * @routine 2707:362 EffectFade2707
  * WHAT IT DOES: The palette effects' step with the tables of the copy in the effects bank (the code is the title's, effects.c;
- * each pair's copy, at $224F, $23FA, $20C0, $1E65, $267F, $2707 and $25D7, is its bytes with its own tables).
+ * each pair's copy is its bytes with its own tables).
  */
 static WaitRun scene_effects_frame(void)
 {
@@ -114,6 +118,6 @@ const Overlay *cutscene_overlay(uint8_t scene)
     case 0x5B:
         return &overlay_5a;
     default:
-        return 0;
+        return 0;           /* a scene with no front-end overlay: scene_load keeps the overlay set for it (system/scene.c) */
     }
 }

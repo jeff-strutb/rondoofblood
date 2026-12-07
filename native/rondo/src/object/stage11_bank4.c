@@ -3,10 +3,12 @@
  * and thrower (kind $28: it sends out the flyers and leapers, the passing object and the thrown objects of its start argument). The
  * objects' overlay at sector 1179 maps the stage's bank four at $8000 and runs these routines there (RunLeaperInBank4_117A at $ABF8,
  * RunThrowerInBank4_117A at $AC0A: the stage's bank four code is tag 1173); natively the mapping is not wanted. Written from the
- * assembly (asm/rondo/object: stage0b_objects_c.s, enemies_stage0b_temp.s).
+ * reference's typed C (object/stage0b_objects_c.c).
  */
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "data/stage11_more_tables.h"
 #include "math/math.h"
@@ -17,6 +19,13 @@
 #define SPECIAL_SLOT 0x54u              /* the object in slot $54: while its frame is 4 the thrower waits */
 #define SPECIAL_FRAME 0x04u
 #define HIT_DEAD 0x80u
+
+/* A state or start argument the routine has no handler for stops the run with a message. */
+static void stop_unhandled(const char *routine, const char *what, unsigned value, unsigned limit)
+{
+    fprintf(stderr, "rondo: %s: %s %u has no handler (the table has entries up to %u)\n", routine, what, value, limit);
+    exit(1);
+}
 
 /* ---- kind $26: the leaper ---- */
 
@@ -31,7 +40,7 @@ enum LeaperState { LEAPER_START, LEAPER_SWING, LEAPER_FALL, LEAPER_KNOCKED };
 #define LEAP_NEAR 0x60u                 /* it leaps only with the player nearer than this along X... */
 #define LEAP_CHANCE 0x02u               /* ...and a random byte below this */
 #define FALL_PULL 0x0020
-#define KNOCK_VY ((int16_t)0xFEFE)
+#define KNOCK_VY (-0x0102)
 #define KNOCK_SPRITE_SET 0x03u
 
 /*
@@ -70,7 +79,7 @@ static void start_at_random_speed_and_height(unsigned slot, Object *o)
     object_set_px_x(o, start.x);
     /* B: the stream gave its Y screen (kept); only the place within it is set; its fraction is the stream's 0. */
     object_set_px_y_in_screen(o, stage11_leaper_y(next_random(&g.random)));
-    o->facing_left = object_side_of_player(slot) & 0x01u;
+    o->facing_left = object_left_of_player(slot);
 }
 
 /*
@@ -86,7 +95,7 @@ static void swing_on_cosine_then_leap(unsigned slot, Object *o)
     Stage11Leaper *l = OBJECT_OWN(Stage11Leaper, o);
 
     (void)object_play_list(slot, stage11_leaper_list());
-    o->vy = (int16_t)(uint16_t)(scale_by_cosine(l->angle, SWING_SPEED) >> 8);
+    o->vy = scale_by_cosine(l->angle, SWING_SPEED);
     object_apply_velocity_y(slot);
     l->angle++;
     object_apply_velocity_x(slot);
@@ -95,7 +104,7 @@ static void swing_on_cosine_then_leap(unsigned slot, Object *o)
     if (next_random(&g.random) >= LEAP_CHANCE)
         return;
     {
-        Stage11Speed leap = stage11_leaper_leap(next_random(&g.random));
+        Stage11Speed leap = stage11_leaper_leap(next_random(&g.random) & 7u);
 
         o->vx = leap.vx;
         o->vy = leap.vy;
@@ -138,7 +147,9 @@ void stage11_kind_26(unsigned slot)
     case LEAPER_SWING: swing_on_cosine_then_leap(slot, o); break;
     case LEAPER_FALL: fall_animated(slot, o); break;
     case LEAPER_KNOCKED: stage11_flash_fall_then_remove(slot); break;
-    default: break;
+    default:
+        /* RunLeaperByState1171's table at $9262 on the disc (sector $1171 maps at $8000): four words ($9299 $92E0 $936F $BE09), then code */
+        stop_unhandled("stage11_kind_26", "state", o->state, LEAPER_KNOCKED);
     }
 }
 
@@ -245,7 +256,10 @@ static void wait_then_throw_by_arg(unsigned slot, Object *o)
     case 0: start_piece_in_slots_from_28(slot, o); break;
     case 1: case 4: spawn_passer_then_restart(slot, o); break;
     case 2: case 3: throw_by_arg(slot, o); break;
-    default: break;
+    default:
+        /* WaitThenThrowByArg1171's table at $91CC on the disc (sector $1171 maps at $8000): five words ($91D6 $920C $922A $922A $920C),
+           then code */
+        stop_unhandled("stage11_kind_28", "start argument", o->start_arg, 4);
     }
 }
 

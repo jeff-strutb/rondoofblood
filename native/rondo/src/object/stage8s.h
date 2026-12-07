@@ -5,7 +5,17 @@
 #ifndef RONDO_OBJECT_STAGE8S_H
 #define RONDO_OBJECT_STAGE8S_H
 
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "object/object.h"
+
+/* A value outside what a routine's table or switch covers: the run stops with a message naming the routine, the value and the limit. */
+static inline _Noreturn void stage8s_stop(const char *routine, const char *what, unsigned value, unsigned limit)
+{
+    fprintf(stderr, "rondo: %s: %s %u is not below %u\n", routine, what, value, limit);
+    exit(1);
+}
 
 /* stage8s_boss.c */
 void stage8s_kind_23(unsigned slot);

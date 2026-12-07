@@ -1,8 +1,7 @@
 /*
- * stage4s.c: zStage 4's secret route's object overlay (the record's sector 0889 set): the dispatch by kind of its table at
+ * stage4s.c: Stage 4's secret route's object overlay (the record's sector 0889 set): the dispatch by kind of its table at
  * $AA35, which names the same common objects as the other stages' (the candle, the things an enemy drops, the debris, the
- * thrown item, the score marker, the gate and the tile piece) and the stage's own kinds. A kind not converted yet prints its
- * number once on stderr and does nothing.
+ * thrown item, the score marker, the gate and the tile piece) and the stage's own kinds.
  *
  * The stage's own kinds (kind, the handler's address in the overlay, the record's routine where the record names it):
  *   $20  $AD6A  RunAndRecordPath088A
@@ -23,6 +22,7 @@
  *   $2F  $BBE6  LoadScriptInStageFiveClear088C
  */
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "object/gate.h"
 #include "object/object.h"
@@ -32,19 +32,6 @@
 #include "object/stage4s.h"
 #include "system/dev_state.h"
 
-#define KINDS 256u
-
-static void unconverted(unsigned slot)
-{
-    static uint8_t said[KINDS];
-    uint8_t kind = g.objects[slot].kind;
-
-    if (!said[kind]) {
-        said[kind] = 1;
-        fprintf(stderr, "rondo: object kind $%02X is not converted yet (zStage 4 secret's dispatch): a stand-in does nothing\n", kind);
-    }
-}
-
 /*
  * @routine 0889:313 DispatchByKind0889 (the table is at $AA35; kind 0 does nothing)
  * @routine 088A:01D TilePieceObject088A
@@ -53,7 +40,8 @@ static void unconverted(unsigned slot)
  */
 static void dispatch(unsigned slot)
 {
-    /* the table is indexed by the kind less one, doubled in a byte: a kind from $81 on goes round to the table's start again */
+    /* the table is indexed by the kind less one, doubled in a byte: a kind from $81 on goes round to the table's start again (the
+       stage's object stream starts kinds $81, $97, $99, $A1, $A2, $A4, $A7 and $AF, the kinds $01, $17, $19, $21, $22, $24, $27 and $2F here) */
     unsigned kind = g.objects[slot].kind;
     unsigned entry = kind == 0 ? 0 : ((kind - 1u) & 0x7Fu) + 1u;
 
@@ -91,8 +79,8 @@ static void dispatch(unsigned slot)
     /* the overlay's empty handlers */
     case 0x14: case 0x15: case 0x16: case 0x18:
         break;
-    case 0x2D: secret_pickup(slot, OVERLAY_SECTOR_0889); break;
-    case 0x2E: secret_piece(slot, OVERLAY_SECTOR_0889); break;
+    case 0x2D: secret_pickup(slot, OBJECT_TABLES_STAGE4S); break;
+    case 0x2E: secret_piece(slot, OBJECT_TABLES_STAGE4S); break;
     case 0x20: stage4s_kind_20(slot); break;
     case 0x21: stage4s_kind_21(slot); break;
     case 0x22: stage4s_kind_22(slot); break;
@@ -103,13 +91,18 @@ static void dispatch(unsigned slot)
     case 0x27: stage4s_kind_27(slot); break;
     case 0x28: stage4s_kind_28(slot); break;
     case 0x29: stage4s_kind_29(slot); break;
-    case 0x2A: stage2s_kind_20(slot); break;   /* @routine 088C:592 StartFrameByArgSet6_088C: stage 2 secret's $20, byte for byte */
+    case 0x2A: stage2s_kind_20(slot); break;   /* @routine 088C:592 StartFrameByArgSet6_088C: the reference's frame_by_arg_at body, as stage 2 secret's $20 */
     case 0x2B: stage4s_kind_2b(slot); break;
     case 0x2C: stage4s_kind_2c(slot); break;
     case 0x2F: stage4s_kind_2f(slot); break;
-    default: unconverted(slot); break;
+    /* The original's table has 47 entries (kinds 1 to $2F); a kind whose wrapped entry is 0x30 to 0x80 indexes code bytes past the
+     * table there, so the original has no handler for it. The stage's stream starts no such kind. */
+    default:
+        fprintf(stderr, "rondo: DispatchByKind0889: object kind 0x%02X (table entry 0x%02X) is past the table's last entry 0x2F\n",
+                kind, entry);
+        exit(1);
     }
 }
 
-const ObjectStage stage4s_objects = { OVERLAY_SECTOR_0889, dispatch };
+const ObjectStage stage4s_objects = { OBJECT_TABLES_STAGE4S, dispatch };
 STATE_TARGET(stage4s_objects);

@@ -22,22 +22,25 @@
 #include "data/maria_tables.h"
 
 #define MARIA_STATE_COUNT 18
-#define MARIA_FRAME_COUNT 256
+#define MARIA_ANIMATION_SOUNDS 88       /* MariaAnimationSounds $C1A8 to MariaAnimationHitboxIndex $C200 (ram.h) */
+#define MARIA_HITBOX_INDEXES 88         /* MariaAnimationHitboxIndex $C200 to MariaAnimationHitbox $C258 */
+#define MARIA_FRAME_BY_PLAYER_FRAMES 2  /* MariaFrameByPlayerFrame $D3D1 up to the routine MariaCrash0Object 01E3:3D3 at $D3D3 (01E3:000 is $D000): her frames $53 and $54 */
+#define MARIA_FRAME_PAST_FRAMES 6       /* the bytes after the table, $D3D3 to $D3D8: the code of MariaCrash0Object, which the original reads for her frames $55 to $5A */
 #define MARIA_FACINGS 2
 #define MARIA_POSES 4                   /* a ledge hold: her facing, plus 2 for the ledge behind her */
 #define MARIA_CLIMB_WAYS 4              /* the climb states 5 to 8 less 5 */
 #define MARIA_CLIMB_LOW_WAYS 2          /* states 5 and 6 less 5 (states 7 and 8 less 7) */
-#define MARIA_ACROSS_COUNT 256          /* column 0's pixel across its tile: a byte (a point off the map gives its X low byte) */
+#define MARIA_ACROSS_COUNT 8            /* column 0's pixel across its tile: each ledge nudge table is 8 bytes ($ABFF, $AC07, $AC0F, $AC17; the last ends at the routine MariaStateLanded 01DE:41F = $AC1F, 01DE:000 being $A800) */
 #define MARIA_PROBE_OFFSET_COUNT 4      /* pairs: climb low looks 0 and 1, and the hold behind's 2 and 3 */
-#define MARIA_HITBOX_COUNT 64           /* the hitbox table's 256 bytes, four a record */
+#define MARIA_HITBOX_COUNT 16           /* MariaAnimationHitbox $C258 to MariaObjectSpeedsY $C29A: 66 bytes, 16 whole records of four */
 #define MARIA_SLOT_PLACE_COUNT 10       /* pairs: (slot less 1) of slots 1 and 2, plus a state's first place (at most 8), and 1 more */
-#define MARIA_CRASH_SOUND_COUNT 244     /* the crash kind less $0D of an item's kind: 0 to 6 and $F3 (item 1's kind 0) */
+#define MARIA_CRASH_SOUND_COUNT 7       /* the crash kinds $0D to $13, less $0D: 0 to 6 (item 1's kind 0 is no crash: maria_attack.c stops on it) */
 #define MARIA_ANIMATIONS 48             /* the table of animation lists: 48 words ($BF3D to $BF9C) */
 #define MARIA_OBJECT_ANIMATIONS 22      /* the table of her objects' animation lists: 22 words ($DDDD to $DE08) */
 
 typedef struct MariaData {
     /* bytes: ids, frames, states, counts and masks (unsigned) */
-    uint8_t animation_sounds[MARIA_FRAME_COUNT];            /* the sound list by her frame, a byte */
+    uint8_t animation_sounds[MARIA_ANIMATION_SOUNDS];            /* the sound list by her frame, a byte */
     uint8_t foot_y_by_state[MARIA_STATE_COUNT];             /* the row below her the spike check reads */
     uint8_t hit_timers[8];                                  /* by the hit's kind, its bits 0 to 2 */
     uint8_t crash_kinds[9];                                 /* by the item in hand, 0 to 8 */
@@ -46,8 +49,7 @@ typedef struct MariaData {
     uint8_t ledge_states[MARIA_POSES];
     uint8_t ledge_frames[MARIA_POSES];
     uint8_t ledge_animations[MARIA_POSES];
-    /* signed pixel moves of her place onto a ledge, by column 0's pixel across its tile (a byte; past the tables' own bytes the
-       overlay's next bytes, as the original read them) */
+    /* signed pixel moves of her place onto a ledge, by column 0's pixel across its tile (0 to 7) */
     int8_t ledge_nudge_x[MARIA_ACROSS_COUNT];
     int8_t ledge_nudge_y[MARIA_ACROSS_COUNT];
     int8_t ledge_nudge_x_behind[MARIA_ACROSS_COUNT];
@@ -74,14 +76,15 @@ typedef struct MariaData {
     int8_t column_offsets[10];                              /* by twice the column (0 to 4) plus her facing: signed pixels across */
     int8_t wall_reach[2];                                   /* by side, 0 or 1: signed pixels across */
     uint8_t wall_push_bits[2];
-    uint8_t animation_hitbox_index[MARIA_FRAME_COUNT];      /* by her frame: the hitbox's number (0 to 63: the original shifted it by two in a byte) */
+    uint8_t animation_hitbox_index[MARIA_HITBOX_INDEXES];   /* by her frame: the hitbox's number (the original shifted it by two in a byte) */
     MariaHitbox animation_hitbox[MARIA_HITBOX_COUNT];
     int8_t companion_y_offsets[4];                          /* (slot less 1) of slots 1 and 2, or'd with bit 1 of the frame tick */
     int8_t companion_x_offsets[4];
     MariaSlotPlace slot_places[MARIA_SLOT_PLACE_COUNT];
     uint8_t slot_place_by_state[MARIA_STATE_COUNT];         /* the number of the state's first place */
     uint8_t attack_angles[MARIA_FACINGS];
-    uint8_t frame_by_player_frame[256];                     /* by her frame less $53, in a byte */
+    uint8_t frame_by_player_frame[MARIA_FRAME_BY_PLAYER_FRAMES]; /* by her frame less $53 */
+    uint8_t frame_by_player_frame_past[MARIA_FRAME_PAST_FRAMES]; /* second part: indexes 2 to 7, $D3D3 to $D3D8, the next routine's bytes the original reads for those frames */
     /* words: whole signed values */
     int16_t wall_lifts[6];                                  /* by the wall probe's column, 0 to 5 */
     int16_t walk_speeds[MARIA_FACINGS];
@@ -92,7 +95,8 @@ typedef struct MariaData {
     int16_t crawl_speeds[MARIA_FACINGS];
     int16_t item4_walk_speeds[MARIA_FACINGS];
     int16_t object_accel_steps[MARIA_FACINGS];
-    /* her animations' lists: only those the code starts (the others have no steps), see gen_maria.c */
+    /* her animations' lists: only those the code starts (the others have no steps), see gen_maria.c: the constants and tables of her code, and the
+       idle chain of maria_stand.c (the animation after the one that stopped, idle_chain_started) */
     MariaAnimationList animations[MARIA_ANIMATIONS];
     MariaAnimationList object_animations[MARIA_OBJECT_ANIMATIONS];
 } MariaData;

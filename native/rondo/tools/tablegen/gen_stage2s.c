@@ -9,6 +9,12 @@
 
 #define STAGE 2u
 
+/* Each table's entry count: the table's own extent on the disc (the next table or code starts where it ends, as the dump of the overlay
+   shows; the addresses are in read/data/stage2s_tables.c), which the readers' callers stay under (object/stage2s_kinds.c, stage2s_boss.c). */
+#define FOLLOW_PLACES 4u                /* BA90 to BA94: the follower's slot less the first, doubled, plus its leader's facing */
+#define FACINGS 2u                      /* B92E, B930, BBB6 (and the two after), BBF7, B462, B532: a facing or a side */
+#define BOSS_FRAMES 64u                 /* B169 to B1A9: frames 1 to $40 */
+
 static void load(unsigned character, uint8_t fill)
 {
     tg_load_stage(STAGE, true, character, fill);
@@ -60,22 +66,35 @@ static void flings(void)
     tg_print("\n    },\n");
 }
 
+/* The boss's frames come from its lists (and frame 5, object/stage2s_boss.c): each has an entry in the frame table's 64. */
+static void boss_frames_check(void)
+{
+    for (unsigned i = 0; i < BOSS_LISTS; i++) {
+        const uint8_t *list = stage2s_boss_list((Stage2sBossList)i);
+
+        for (unsigned pair = 0; pair < 128u && list[2u * pair] != 0; pair++)
+            if (list[2u * pair + 1u] > BOSS_FRAMES)
+                tg_fail("stage 2's secret boss list %u shows frame $%02X, past the frame table's %u entries", i, list[2u * pair + 1u], BOSS_FRAMES);
+    }
+}
+
 static void emit(void)
 {
+    boss_frames_check();
     lists();
     tg_print("\nconst Stage2sData stage2s_data = {\n");
-    tg_i16_array("follow_vxs", 256, follow_vx);
+    tg_i16_array("follow_vxs", FOLLOW_PLACES, follow_vx);
     tg_u8_array("aim_steps", 2, aim_step);
-    tg_i16_array("bouncer_launch_vxs", 256, bouncer_launch_vx);
-    tg_i16_array("bouncer_vx_afters", 128, bouncer_vx_after);
+    tg_i16_array("bouncer_launch_vxs", FACINGS, bouncer_launch_vx);
+    tg_i16_array("bouncer_vx_afters", FACINGS, bouncer_vx_after);
     tg_print("    .bouncer_list = bouncer_list,\n");
     tg_i16_array("bouncer_vxs", 16, bouncer_vx);
     tg_i16_array("bouncer_vys", 8, bouncer_vy);
     tg_print("    .bouncer_fall_list = bouncer_fall_list,\n    .bouncer_end_list = bouncer_end_list,\n    .struck_list = struck_list,\n");
-    tg_i16_array("launch_vxs", 256, launch_vx);
-    tg_i16_array("launch_vxs_after", 256, launch_vx_after);
+    tg_i16_array("launch_vxs", FACINGS, launch_vx);
+    tg_i16_array("launch_vxs_after", FACINGS, launch_vx_after);
     tg_print("    .fall_list = fall_list,\n");
-    tg_i16_array("turn_speeds", 128, turn_speed);
+    tg_i16_array("turn_speeds", FACINGS, turn_speed);
     tg_print("    .run_list = run_list,\n");
     flings();
 
@@ -83,9 +102,9 @@ static void emit(void)
     for (unsigned i = 0; i < BOSS_LISTS; i++)
         tg_print(" boss_list_%u,", i);
     tg_print(" },\n");
-    tg_u8_array("boss_frame_lists", 256, boss_frame_list);
-    tg_i16_array("boss_walk_speeds", 128, boss_walk_speed);
-    tg_i16_array("boss_jump_vxs", 128, boss_jump_vx);
+    tg_u8_array("boss_frame_lists", BOSS_FRAMES, boss_frame_list);
+    tg_i16_array("boss_walk_speeds", FACINGS, boss_walk_speed);
+    tg_i16_array("boss_jump_vxs", FACINGS, boss_jump_vx);
     tg_u8_array("boss_attack_picks", 8, boss_attack_pick);
     tg_u8_array("boss_attr_counts", STAGE2S_BOSS_ATTR_STEPS, boss_attr_count);
     tg_u8_array("boss_attrs", STAGE2S_BOSS_ATTR_STEPS, boss_attr);

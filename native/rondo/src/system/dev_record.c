@@ -8,7 +8,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "menu/menu.h"
 #include "system/dev_record.h"
+#include "system/mode.h"
+#include "system/stage.h"
 #include "system/state.h"
 #include "video/video.h"
 
@@ -55,9 +58,65 @@ static void put(uint8_t *ram, unsigned address, uint8_t value)
     ram[address - RAM_FIRST] = value;
 }
 
+/* The slots the scripts placed a list-playing object in (dev_record_list_object). */
+static struct {
+    bool holds;
+    uint8_t kind;
+} list_note[OBJECT_SLOTS];
+
+void dev_record_list_object(unsigned slot, bool holds, uint8_t kind)
+{
+    if (slot >= OBJECT_SLOTS) {
+        fprintf(stderr, "rondo: dev_record_list_object: slot %u is not an object slot\n", slot);
+        exit(1);
+    }
+    list_note[slot].holds = holds;
+    list_note[slot].kind = kind;
+}
+
 static void column(uint8_t *ram, unsigned address, unsigned slot, uint8_t value)
 {
     put(ram, address + slot, value);
+}
+
+/* The port holds some values as an entry number where the original held a byte offset into its table (the table pass: the readers take
+   the entry, no caller scales it). This image is the original's memory, so these fields are written back as the original held them.
+   Each is for exactly the kind that holds the value, in the stages whose handler for the kind stores it:
+   - stage 2's kind $3F (the overlay of stage 2, not its secret route): the start argument is the entry (0, 1, 2) of its list table,
+     tools/tablegen/gen_object.c writes it halved; the original's is the word's byte offset (0, 2, 4);
+   - kind $17 (the tile piece, a piece in every stage: object/stage2_tile.c, tile_piece_debris.c, stage5_a_tile.c) and stage 2's kind
+     $42 (stage2_c_pieces.c): own byte 1 is the piece's record number; the original's is the record's offset, the number times 16;
+   - stage 5's kind $26 (stage5_views.h Stage5GroupMark): own byte 6 is the piece's pick, 0 or 3 (generator: tools/tablegen/gen_stage5.c
+     shared_piece_pick); the original's is 0 or 6;
+   - stage 7's kind $3C (stage7_column.c) and stage 8's kind $52 (stage8_pillar.c): own byte 6 is the throw's way / the breath's variant,
+     0 or 3 (the entry its turned lists are on); the original's is 0 or 6 (the byte offset of the turned lists' words). */
+/* The kind the stage's dispatch runs for the slot: the object's kind is held with bit 7 set for some objects (the stream's kind $3F is held
+   as $BF), and the dispatch's table is indexed by the kind less one in seven bits (object/stage2.c dispatch), so $BF runs $3F's code. */
+static unsigned dispatched_kind(const Object *o)
+{
+    return o->kind == 0 ? 0u : ((o->kind - 1u) & 0x7Fu) + 1u;
+}
+
+static uint8_t recorded_start_arg(const Object *o)
+{
+    if (dispatched_kind(o) == 0x3F && (g.stage & (STAGE_INDEX_MASK | STAGE_SECRET_BIT)) == 2)
+        return (uint8_t)(o->start_arg * 2u);
+    return o->start_arg;
+}
+
+static uint8_t recorded_own(const Object *o, unsigned k)
+{
+    unsigned stage = g.stage & (STAGE_INDEX_MASK | STAGE_SECRET_BIT);
+    unsigned kind = dispatched_kind(o);
+    bool in_stage = g.game_mode >= MODE_STAGE_LOAD && g.game_mode <= MODE_GAME_OVER;
+
+    if (!in_stage)
+        return o->own[k];
+    if (k == 1 && (kind == 0x17 || (kind == 0x42 && stage == 2)))
+        return (uint8_t)(o->own[k] << 4);
+    if (k == 6 && ((kind == 0x3C && stage == 7) || (kind == 0x52 && stage == 8) || (kind == 0x26 && stage == 5)))
+        return (uint8_t)(o->own[k] * 2u);
+    return o->own[k];
 }
 
 static void objects(uint8_t *ram)
@@ -86,7 +145,7 @@ static void objects(uint8_t *ram)
         column(ram, 0x2F38, s, o->scroll_band);
         column(ram, 0x2F90, s, o->hurt_timer);
         column(ram, 0x2FE8, s, o->sprite_flip);
-        column(ram, 0x3040, s, o->start_arg);
+        column(ram, 0x3040, s, (uint8_t)(recorded_start_arg(o) | (list_note[s].holds && list_note[s].kind == o->kind ? 0x80u : 0u)));
         column(ram, 0x3098, s, o->event_id);
         column(ram, 0x30F0, s, o->loop_flags);
         column(ram, 0x3148, s, o->pace);
@@ -100,7 +159,7 @@ static void objects(uint8_t *ram)
         column(ram, 0x3408, s, o->anim_step);
         column(ram, 0x3460, s, o->anim_timer);
         for (unsigned k = 0; k < OBJECT_OWN_BYTES; k++)
-            column(ram, 0x34B8 + 0x58 * k, s, o->own[k]);   /* raw: a kind's native field may order its bytes otherwise */
+            column(ram, 0x34B8 + 0x58 * k, s, recorded_own(o, k));   /* raw: a kind's native field may order its bytes otherwise */
         column(ram, 0x3930, s, o->hitbox_dx);
         column(ram, 0x3988, s, o->hitbox_half_w);
         column(ram, 0x39E0, s, o->hitbox_dy);
@@ -108,6 +167,34 @@ static void objects(uint8_t *ram)
         column(ram, 0x3A90, s, o->invuln_timer);
         column(ram, 0x3AE8, s, o->saved_attr);
     }
+}
+
+/* The original keeps the stage mask buffer and the menus' glyph buffer at the same place ($3B40..). The port keeps them apart, so
+   the image takes the bytes of whichever the original has there: the glyph buffer of the menu writer that wrote last, while the
+   game is in a menu, title, cutscene or ending mode; the stage mask buffer otherwise (every mask writer runs in the stage modes
+   4 to 8, which also drop the note). Recorder only: no game logic reads the note. */
+static DevRecordGlyph glyph_writer;
+
+void dev_record_glyph_writer(DevRecordGlyph who)
+{
+    glyph_writer = who;
+}
+
+static void glyph_image(uint8_t *ram)
+{
+    const uint8_t *bytes;
+    unsigned count;
+
+    if (g.game_mode >= MODE_STAGE_LOAD && g.game_mode <= MODE_GAME_OVER)
+        glyph_writer = DEV_GLYPH_NONE;
+    switch (glyph_writer) {
+    case DEV_GLYPH_TITLE: bytes = menu_title_glyph_buffer(&count); break;
+    case DEV_GLYPH_FILE: bytes = menu_file_glyph_buffer(&count); break;
+    case DEV_GLYPH_SCENE: bytes = menu_scene_glyph_buffer(&count); break;
+    default: return;
+    }
+    for (unsigned i = 0; i < count && i < sizeof g.stage_mask_buffer; i++)
+        put(ram, 0x3B40 + i, bytes[i]);
 }
 
 static void globals(uint8_t *ram)
@@ -119,7 +206,7 @@ static void globals(uint8_t *ram)
     put(ram, 0x2032, g.frame_tick);
     put(ram, 0x2035, g.game_running);
     put(ram, 0x2093, g.item_in_hand);
-    put(ram, 0x2094, decimal_pair(g.hearts, 0));        /* the RAM image keeps BCD */
+    put(ram, 0x2094, (uint8_t)g.hearts);             /* the number; the comparison tool reads the original's BCD as a number */
     put(ram, 0x2098, g.player_health);
     put(ram, 0x20C0, g.pad_held);
     put(ram, 0x20C1, g.pad_pressed);
@@ -127,6 +214,7 @@ static void globals(uint8_t *ram)
     put(ram, 0x2080, g.mode_step);
     for (unsigned i = 0; i < sizeof g.stage_mask_buffer; i++)
         put(ram, 0x3B40 + i, g.stage_mask_buffer[i]);
+    glyph_image(ram);
     for (unsigned i = 0; i < SCROLL_ENTRIES; i++) {
         put(ram, 0x3E00 + i, (uint8_t)g.scroll_x[i]);
         put(ram, 0x3E08 + i, (uint8_t)(g.scroll_x[i] >> 8));
@@ -134,7 +222,7 @@ static void globals(uint8_t *ram)
         put(ram, 0x3E18 + i, (uint8_t)g.scroll_y[i]);
         put(ram, 0x3E20 + i, (uint8_t)(g.scroll_y[i] >> 8));
         put(ram, 0x3E28 + i, (uint8_t)(g.scroll_y[i] >> 16));
-        put(ram, 0x3E9E + i, g.speed_x[i]);
+        put(ram, 0x3E9E + i, (uint8_t)g.speed_x[i]);
     }
 }
 

@@ -5,6 +5,9 @@
  *
  * The kinds' own bytes are named by use below (PART_ANGLE and PART_WAIT, which kind $2B's swing uses, are in stage4_s2.h).
  */
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "audio/audio.h"
 #include "data/object_tables.h"
 #include "data/stage4_s2_tables.h"
@@ -49,7 +52,6 @@ void stage4_swing_around_next_and_sound(unsigned slot)
 {
     Object *o = &g.objects[slot];
     AngleVelocity velocity;
-    uint16_t vy;
     unsigned angle;
 
     (void)object_play_list(slot, stage4_water_list());
@@ -57,10 +59,8 @@ void stage4_swing_around_next_and_sound(unsigned slot)
     object_set_vy_whole(o, 0x23);   /* the fraction stays: live (the last frame's halved Y speed, below) */
     object_apply_velocity_y(slot);
     velocity = velocity_from_angle(PART_ANGLE(o), 0x1000);
-    vy = velocity.y;
-    vy = (uint16_t)((vy & 0x8000u) | (vy >> 1));          /* the sign kept, the speed halved */
     o->vx = (int16_t)velocity.x;
-    o->vy = (int16_t)vy;
+    o->vy = (int16_t)((int16_t)velocity.y >> 1);          /* the speed halved, its sign kept */
     object_apply_velocity(slot);
     angle = PART_ANGLE(o);
     PART_ANGLE(o) = (uint8_t)(angle + 0x08u);
@@ -79,7 +79,7 @@ static void hurt_time_by_hit(Object *o)
 {
     if (o->hit_taken == 0)
         return;
-    o->hurt_timer = hit_hurt_frames(OVERLAY_SECTOR_07D9, o->hit_taken);
+    o->hurt_timer = hit_hurt_frames(OBJECT_TABLES_STAGE4, o->hit_taken);
     o->invuln_timer = 0x18;
 }
 
@@ -122,7 +122,7 @@ static void tail_by_body_state(unsigned slot)
         return;
     }
     object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(o) + stage4_tail_bob((uint8_t)((TAIL_TICKS(o) >> 2) & 0x01u))));
-    speed = stage4_tail_speed((uint8_t)((object_x_screen(o) & 0x01u) << 1));
+    speed = stage4_tail_speed(object_x_screen(o) & 0x01u);
     o->vx = (int16_t)speed;
     object_apply_velocity_x(slot);
 }
@@ -175,7 +175,7 @@ static void burning_water_at_counts(unsigned slot)
         object_clear(slot);
         return;
     }
-    g.level_y_word = stage4_burning_level((uint8_t)((TAIL_WAIT(o) & 0x07u) << 1));
+    g.level_y_word = stage4_burning_level(TAIL_WAIT(o) & 0x07u);
     TAIL_WAIT(o)--;
     for (uint8_t row = 0; row < 0x08; row++)
         if (TAIL_WAIT(o) == stage4_burning_time(row)) {
@@ -202,7 +202,12 @@ void stage4_kind_2c(unsigned slot)
     case 1: tail_by_body_state(slot); break;
     case 2: next_state_after_wait30(o); break;
     case 3: burning_water_at_counts(slot); break;
-    default: break;
+    case 4: break;                              /* NothingState07DD: the table's last entry */
+    /* The original's table has 5 entries (0 to 4), each named by a case above; a state past them indexes code bytes there, so the
+     * original has no handler for it. */
+    default:
+        fprintf(stderr, "rondo: stage4_kind_2c: state %u is past its table of 5 entries\n", (unsigned)(o->state));
+        exit(1);
     }
 }
 
@@ -218,7 +223,6 @@ void stage4_kind_28(unsigned slot)
 {
     Object *o = &g.objects[slot];
     unsigned to;
-    uint8_t row;
 
     if (o->state == 0) {
         (void)object_load_record(slot);
@@ -236,8 +240,7 @@ void stage4_kind_28(unsigned slot)
     object_clear(to);
     object_start_at_place(0x29, slot, to);
     g.objects[to].start_arg = o->start_arg;
-    row = (uint8_t)((next_random(&g.random) & 0x03u) + (uint8_t)(o->start_arg << 2));
-    SPAWN_WAIT(o) = stage4_spawn_wait(row);
+    SPAWN_WAIT(o) = stage4_spawn_wait(o->start_arg, next_random(&g.random) & 0x03u);
 }
 
 /*
@@ -263,7 +266,7 @@ static void enter_from_random_side(unsigned slot)
         facing = (uint8_t)(next_random(&g.random) & 0x01u);
     }
     o->facing_left = facing;
-    place = stage4_enter_place((uint8_t)((uint8_t)(o->start_arg << 2) + (uint8_t)(facing << 1)));
+    place = stage4_enter_place(o->start_arg, facing);
     object_set_px_x(o, place);
 }
 
@@ -279,7 +282,7 @@ static void walk_on_landing(unsigned slot)
 
     if ((object_stop_on_landing(slot, HEIGHT_WALKER, true, false) & PROBE_FLOOR) == 0)
         return;
-    speed = stage4_walk_speed((uint8_t)(o->facing_left << 1));
+    speed = stage4_walk_speed(o->facing_left);
     o->vx = (int16_t)speed;
     o->state++;
 }
@@ -317,7 +320,7 @@ static void walk_until_near_slot_4d(unsigned slot)
         o->state = 0;
         return;
     }
-    step = object_play_list(slot, stage4_walk_list((uint8_t)(o->start_arg << 1)));
+    step = object_play_list(slot, stage4_walk_list(o->start_arg));
     (void)step;
     hits = object_move_and_land(slot, HEIGHT_WALKER);
     if (hits & PROBE_WALL) {
@@ -364,6 +367,10 @@ void stage4_kind_29(unsigned slot)
     case 1: walk_on_landing(slot); break;
     case 2: walk_until_near_slot_4d(slot); break;
     case 3: spark_on_first_screen(slot); break;
-    default: break;
+    /* The original's table has 4 entries (0 to 3), each named by a case above; a state past them indexes code bytes there, so the
+     * original has no handler for it. */
+    default:
+        fprintf(stderr, "rondo: stage4_kind_29: state %u is past its table of 4 entries\n", (unsigned)(g.objects[slot].state));
+        exit(1);
     }
 }

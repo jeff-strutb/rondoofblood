@@ -9,6 +9,12 @@
 
 #define STAGE 14u
 #define CRIES 5u                        /* object/stage14s_boss.c: the cry cues' loop, n = 0 to 4 */
+#define POINTS 8u                       /* STAGE14S_POINTS (data/stage14s_data.h) */
+#define CALL_KINDS 4u
+#define PAIR 2u
+#define ARM_STEPS 10u
+#define SEGMENTS 5u
+#define SHARDS 6u
 #define BOSS_PATTERNS 10u               /* g.stream_count is set to $000A (object/stage14s_boss.c): patterns 0 to 9 */
 
 static void load(unsigned character, uint8_t fill)
@@ -60,11 +66,11 @@ static void emit(void)
     tg_u8_array("boss_cry_counts", CRIES, boss_cry_count);
     tg_u8_array("boss_cry_scripts", CRIES, boss_cry_script);
     tg_print("    .boss_points = {");
-    for (unsigned i = 0; i < 64u; i++)
+    for (unsigned i = 0; i < POINTS; i++)
         tg_print("%s{ 0x%04X, 0x%04X },", i % 4 == 0 ? "\n        " : " ", stage14s_boss_point_x(i), stage14s_boss_point_y(i));
     tg_print("\n    },\n");
-    tg_u8_array("boss_call_kinds", 256, boss_call_kind);
-    tg_i16_array("boss_recoil_vx", 128, boss_recoil_vx);
+    tg_u8_array("boss_call_kinds", CALL_KINDS, boss_call_kind);
+    tg_i16_array("boss_recoil_vx", PAIR, boss_recoil_vx);
     tg_print("    .boss_patterns = {");
     for (unsigned p = 0; p < BOSS_PATTERNS; p++) {
         tg_print("\n        {");
@@ -80,14 +86,14 @@ static void emit(void)
     list_refs("lists", "list", S14_LISTS);
     tg_i16_array("spit_vx", 4, spit_vx);
     tg_i16_array("spit_vy", 4, spit_vy);
-    tg_u8_array("arm_steps", 256, arm_step);
-    tg_u8_array("segment_waits", 256, segment_wait);
-    tg_u8_array("segment_frames", 256, segment_frame);
-    tg_i16_array("hand_steps", 256, hand_step);
+    tg_u8_array("arm_steps", ARM_STEPS, arm_step);
+    tg_u8_array("segment_waits", SEGMENTS, segment_wait);
+    tg_u8_array("segment_frames", SEGMENTS, segment_frame);
+    tg_i16_array("hand_steps", PAIR, hand_step);
     tg_u8_array("pull_ease", 2, pull_ease);
-    tg_u8_array("shard_frames", 256, shard_frame);
+    tg_u8_array("shard_frames", SHARDS, shard_frame);
     tg_print("    .shard_speeds = {");
-    for (unsigned i = 0; i < 64u; i++)
+    for (unsigned i = 0; i < SHARDS; i++)
         tg_print("%s{ %d, %d },", i % 8 == 0 ? "\n        " : " ", stage14s_shard_vx(i), stage14s_shard_vy(i));
     tg_print("\n    },\n};\n");
 }

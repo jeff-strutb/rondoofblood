@@ -61,6 +61,7 @@ static inline void object_set_start_wait(Object *o, uint16_t wait) { OBJECT_OWN(
 #define WALK_BEAT 0xB0u
 #define START_WAIT 0x40u                /* its wait when it starts */
 #define PROBE_HEIGHT 4u                 /* the probe height of its landing and of its walks */
+#define ONE_PIXEL 0x100                 /* 8.8: one pixel a frame */
 #define SLOW_WITHIN 5u                  /* within this many pixels of the player along X the walk slows to that distance */
 #define ATTACK_NEAR_Y 0x20u
 #define ATTACK_NEAR_X 0x18u
@@ -178,8 +179,8 @@ void stage6_slow_to_player(unsigned slot)
 
     if (distance >= SLOW_WITHIN)
         return;
-    o->vx = (int16_t)(distance << 8);
-    CAVE_WAY(o) = (uint8_t)((object_side_of_player(slot) & 0x01u) ^ 0x01u);
+    o->vx = (int16_t)(distance * ONE_PIXEL);
+    CAVE_WAY(o) = (uint8_t)(object_left_of_player(slot) ^ 0x01u);
 }
 
 /*
@@ -218,7 +219,7 @@ void stage6_turn_when_wait_ends(unsigned slot)
     if (--CAVE_WAIT(o) != 0)
         return;
     restart_animation(o);
-    CAVE_ABOVE(o) = object_side_of_player(slot) >> 1;
+    CAVE_ABOVE(o) = object_above_player(slot);
     o->state = STATE_TURNED;
 }
 
@@ -253,7 +254,7 @@ void stage6_choose_next_move(unsigned slot)
 
     if (g.objects[PLAYER_SLOT].substate == PLAYER_SUBSTATE_WATCHED &&
         object_distance_x(slot).distance >= MOVE_FAR_FROM_PLAYER &&
-        (object_player_distance_sum(slot, false) & 0x01u) == 0) {
+        (object_player_distance_sum(slot) & 0x01u) == 0) {
         restart_animation(o);
         o->state = STATE_SHOUT_WAIT;
         return;
@@ -261,7 +262,7 @@ void stage6_choose_next_move(unsigned slot)
     if (--CAVE_WAIT(o) != 0)
         return;
     restart_animation(o);
-    CAVE_WAIT(o) = stage6_move_wait(object_player_distance_sum(slot, false));
+    CAVE_WAIT(o) = stage6_move_wait(object_player_distance_sum(slot));
     o->state = stage6_move_state(stage6_move_pick(CAVE_MOVES(o) & 0x07u));
     CAVE_MOVES(o)++;
 }
@@ -280,7 +281,7 @@ void stage6_step_and_shout(unsigned slot)
     if (step == FRAME_LIST_ENDED) {
         restart_animation(o);
         o->state = STATE_SHOUT_ENDS;
-        CAVE_WAIT(o) = stage6_shout_wait(object_player_distance_sum(slot, false));
+        CAVE_WAIT(o) = stage6_shout_wait(object_player_distance_sum(slot));
         return;
     }
     if (step != FRAME_CHANGED)
@@ -549,7 +550,7 @@ void stage6_kind_24(unsigned slot)
     case 9: stage6_step_with_armor(slot); break;
     case 10: stage6_step_and_pounce(slot); break;
     case 11: stage6_flash_and_count(slot); break;
-    default: break;                             /* the table has twelve handlers: a later state is never reached */
+    default: stage6_past_the_table("stage6_kind_24", (unsigned)o->state, 12); break;
     }
 }
 
@@ -602,6 +603,13 @@ void stage6_flip_below_row_50_at_right(unsigned slot)
     o->sprite_flip = 0;
 }
 
+/* The place the original builds for the player across the stage: the scroll's X plus the player's pixel in its screen, with the object's
+   screen in place of the player's (one 16-bit sum, as the original's byte adds with the carry gave). */
+static uint16_t player_stage_x(const Object *o)
+{
+    return (uint16_t)(scroll_level_x(0) + (object_px_x(o) - object_px_x_in_screen(o)) + object_px_x_in_screen(&g.objects[PLAYER_SLOT]));
+}
+
 /*
  * @routine 0A9D:5EF PlayerXInRange0A9D
  * WHAT IT DOES: Says whether the player's place across the stage (the scroll's X plus the player's X low byte, with the object's X screen byte
@@ -612,11 +620,10 @@ bool stage6_player_x_in_range(unsigned slot)
 {
     const Object *o = &g.objects[slot];
     Stage6XRange range = stage6_x_range(o->start_arg);
-    /* the scroll's X plus the player's X low byte, the high byte the scroll's screen plus the object's screen byte: one 16-bit sum (its low
-       byte is the low bytes' sum, its high byte takes the carry, as the original's byte adds did) */
-    uint16_t x = (uint16_t)(((g.x_hi_screen[0] + object_x_screen(o)) << 8) + scroll_px_in_screen(g.scroll_x[0]) + object_px_x_in_screen(&g.objects[PLAYER_SLOT]));
-    /* the original compared the sum's high byte against the range's, then the low; for the one start argument kind $26 is ever given (0, the
-       stream's only record: range $0420 up to $0760) that is exactly from <= x < to (checked over all 65536 values of x) */
+    uint16_t x = player_stage_x(o);
+
+    /* The original compares the sum's high byte against the range's, then the low byte. For a range whose low end is not above its high
+       end (the records $0420-$0760 and $0640-$07D0 are) that is exactly from <= x < to. */
     return x >= range.from && x < range.to;
 }
 
@@ -659,7 +666,7 @@ void stage6_face_player_then_choose(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    o->facing_left = object_side_of_player(slot) & 0x01u;
+    o->facing_left = object_left_of_player(slot);
     WALKER_PICK(o) = 0;
     stage6_choose_by_player_distance(slot);
     o->state++;

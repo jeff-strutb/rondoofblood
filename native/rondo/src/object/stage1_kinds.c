@@ -4,6 +4,9 @@
  * objects (its state says how far the stage's opening has gone and its SEQUENCE_FALL is a fall they follow); the record does not
  * name it, and neither do these.
  */
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "audio/audio.h"
 #include "data/object_tables.h"
 #include "math/math.h"
@@ -92,7 +95,7 @@ void object_kind_23(unsigned slot)
 
     if (object_load_if_new(slot))
         o->x = (o->x - 0x10000u) & OBJ_POS_MASK;      /* one screen ($100 pixels) to the left: the screen byte less one, wrapping in its byte */
-    object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(o) + SEQUENCE_FALL(&g.objects[WATCHED_SLOT])));
+    object_add_px_y_in_screen(o, SEQUENCE_FALL(&g.objects[WATCHED_SLOT]));
     (void)object_play_list(slot, kind23_list(o->start_arg));
 }
 
@@ -110,7 +113,7 @@ void object_kind_24(unsigned slot)
         o->frame = 6;
         o->x = (o->x - 0x10000u) & OBJ_POS_MASK;      /* one screen ($100 pixels) to the left: the screen byte less one, wrapping in its byte */
     }
-    object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(o) + SEQUENCE_FALL(&g.objects[WATCHED_SLOT])));
+    object_add_px_y_in_screen(o, SEQUENCE_FALL(&g.objects[WATCHED_SLOT]));
 }
 
 /*
@@ -166,9 +169,9 @@ void object_kind_25(unsigned slot)
         return;
     }
     object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(o) + 1));
-    if ((object_px_x_in_screen(o) & 0x80) != 0 || object_px_x(o) < 0x8000)
+    if (object_px_x_in_screen(o) >= 0x80 || object_px_x_signed(o) >= 0)
         return;
-    list_channel_start(5, 2, 0x82);
+    list_channel_start(5, LIST_KIND_ONCE, 0x82);
     object_clear(slot);
 }
 
@@ -196,11 +199,11 @@ void object_kind_26(unsigned slot)
         return;
     }
     object_apply_velocity(slot);
-    if ((object_px_x_in_screen(o) & 0x80) != 0 && (object_px_x(o) & 0x8000) != 0) {
+    if (object_px_x_in_screen(o) >= 0x80 && object_px_x_signed(o) < 0) {
         o->x = (o->x + 0x10000u) & OBJ_POS_MASK;    /* the pixel's high byte up one */
         object_set_px_x_in_screen(o, (uint8_t)(object_px_x_in_screen(o) + (next_random(&g.random) & 0x0F)));
     }
-    if ((object_px_y_in_screen(o) & 0x80) != 0 || object_px_y(o) < 0x100)
+    if (object_px_y_in_screen(o) >= 0x80 || object_px_y(o) < 0x100)
         return;
     o->y = (o->y - 0x10000u) & OBJ_POS_MASK;       /* the pixel's high byte down one */
     object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(o) - (next_random(&g.random) & 0x0F)));
@@ -354,7 +357,8 @@ void object_kind_31(unsigned slot)
  * speed (both axes) and the timer the overlay's tables hold for its number, and the frame $28 plus the number.
  * State 1 pulls it down and moves it; when its timer counts down to zero it takes sprite set 3, frame 0, the speed X -$0400, Y -$0100,
  * clears the animation and goes to the next state. State 2 steps an animation list while it moves by its speed, and empties it when
- * the list ends.
+ * the list ends. The state is 0 at the start, load_record makes it 1, state 1 raises it to 2, and state 2 empties the object: only
+ * these three are reached.
  * WAITS: no.
  */
 void object_kind_2a(unsigned slot)
@@ -394,7 +398,8 @@ void object_kind_2a(unsigned slot)
             object_apply_velocity(slot);
         break;
     default:
-        break;
+        fprintf(stderr, "rondo: object_kind_2a: state %u is outside 0 to 2\n", (unsigned)(o->state));
+        exit(1);
     }
 }
 
@@ -409,7 +414,7 @@ void object_kind_2a(unsigned slot)
 void object_kind_debris(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint8_t index = (uint8_t)((uint8_t)(o->kind - 0x9B) << 1);
+    uint8_t index = (uint8_t)(o->kind - 0x9B);
 
     if (o->state == 0) {
         uint16_t speed;

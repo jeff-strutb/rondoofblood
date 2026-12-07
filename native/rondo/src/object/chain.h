@@ -15,13 +15,14 @@ typedef OBJECT_OWN_VIEW {
     uint8_t owner;                      /* the head that started it */
     uint8_t link;                       /* the link it rides down from */
     uint8_t ticks;                      /* its frames on each link */
-    uint8_t unused[OWN_3778 - OWN_35C0];
+    uint8_t unused[5];
     uint8_t becomes;                    /* stage 8's: the kind it becomes in its last state */
 } ChainShot;
 OBJECT_OWN_FITS(ChainShot);
+OBJECT_OWN_PLACE(ChainShot, becomes, 8);
 
 typedef struct ChainLook {
-    ObjectOverlay overlay;              /* whose tables (data/chain_tables.h) */
+    ObjectTablesStage tables;              /* whose tables (data/chain_tables.h) */
     uint8_t angle_offset;               /* the angle at rest: the trail's fill, and the turn from the head's angle to its heading */
     uint8_t link_kind;                  /* the kind of its nine links */
     uint8_t shot_kind;                  /* what it starts in its third state */

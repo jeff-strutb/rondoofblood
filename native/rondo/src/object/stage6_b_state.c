@@ -14,25 +14,9 @@
 
 /* Kind $32, the follower: frames before it arms, then $40 (stage6.h's Stage6Thrown: its wait). */
 #define FOLLOW_WAIT(o) (OBJECT_OWN(Stage6Thrown, o)->wait)
-/* Kind $34, the one that carries (stage6.h's Stage6LeapingWalker): frames it has run, counted up (it picks anew when the low seven
-   bits are 0), and the wait the light hit gives its state 4 (the same place as its steps). */
-#define CARRIER_FRAMES(o) (OBJECT_OWN(Stage6LeapingWalker, o)->beat)
-#define CARRIER_WAIT(o) (OBJECT_OWN(Stage6LeapingWalker, o)->steps)
-/* Kind $36 as the walker that closes in, backs off, lunges and leaps: its own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t unused;
-    uint8_t count;                      /* the frames it keeps on before it stops, counted down */
-    uint8_t way;                        /* the way it moves along its list (a facing) */
-    uint8_t unused2[OWN_3670 - OWN_35C0];
-    uint8_t frames;                     /* frames it has run, counted up (it turns to the player when the low four bits are 0) */
-    uint8_t unused3;
-    uint8_t step;                       /* the step of its eight-step pattern, counted up */
-} ClosingWalker;
-OBJECT_OWN_FITS(ClosingWalker);
-#define WALKER_FRAMES(o) (OBJECT_OWN(ClosingWalker, o)->frames)
-#define WALKER_COUNT(o) (OBJECT_OWN(ClosingWalker, o)->count)
-#define WALKER_WAY(o) (OBJECT_OWN(ClosingWalker, o)->way)
-#define WALKER_STEP(o) (OBJECT_OWN(ClosingWalker, o)->step)
+/* Kind $34, the one that carries (stage6.h's Stage6LeapingWalker): its beat counts the frames it has run (it picks anew when the low
+   seven bits are 0); its steps are the steps of its walk it has left, which the light hit sets for its state 4. */
+/* Kind $36 as the walker that closes in, backs off, lunges and leaps: stage6.h's Stage6Boss. */
 
 #define SOUND_ARM 0x26u
 #define ARMED_WAIT 0x40u
@@ -48,6 +32,7 @@ OBJECT_OWN_FITS(ClosingWalker);
 #define FRAME_LUNGE_FIRST 0xB7u         /* the frames $B7 to $BA lunge */
 #define FRAME_LUNGE_END 0xBBu
 #define BOUNCE_HEIGHT 0x0Fu             /* the probe height of the walker's moves */
+#define COLUMN_MASK 0xFFF0u             /* the column (16 pixels) of an X on the stage's first screen: its start argument is the column's X; a larger X names none */
 #define FRAME_BOX_END 0xCDu             /* from this frame on kind $36's hit box is empty */
 
 /*
@@ -62,7 +47,7 @@ void stage6_kind_31(unsigned slot)
     case 0: stage6_set_flight_and_spawn_kind_33(slot); break;
     case 1: stage6_wait_then_arm_follow_y(slot); break;
     case 2: stage6_play_list_move_fall(slot); break;
-    default: break;                             /* the table has three handlers: a later state is never reached */
+    default: stage6_past_the_table("stage6_kind_31", (unsigned)g.objects[slot].state, 3); break;
     }
 }
 
@@ -73,7 +58,7 @@ void stage6_kind_31(unsigned slot)
  */
 void stage6_kind_32(unsigned slot)
 {
-    stage6_run_by_state_0f6(slot);
+    stage6_kind_32_run_by_state(slot);
     stage6_follow_parent_y_or_clear(slot);
 }
 
@@ -83,13 +68,13 @@ void stage6_kind_32(unsigned slot)
  * clears (part A's).
  * WAITS: no.
  */
-void stage6_run_by_state_0f6(unsigned slot)
+void stage6_kind_32_run_by_state(unsigned slot)
 {
     switch (g.objects[slot].state) {
     case 0: stage6_move_and_spawn_kind_33(slot); break;
     case 1: stage6_count_then_arm(slot); break;
     case 2: stage6_play_boxed_list_then_clear(slot); break;
-    default: break;                             /* the table has three handlers: a later state is never reached */
+    default: stage6_past_the_table("stage6_kind_32_run_by_state", (unsigned)g.objects[slot].state, 3); break;
     }
 }
 
@@ -115,7 +100,7 @@ void stage6_count_then_arm(unsigned slot)
  * WHAT IT DOES: Gives the object the hit box of its frame from $92 on.
  * WAITS: no.
  */
-void stage6_hit_box_by_frame_197(unsigned slot)
+void stage6_hit_box_from_frame_92(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Stage6Box box = stage6_hit_box_92(o->frame);
@@ -136,7 +121,7 @@ void stage6_kind_34(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    CARRIER_FRAMES(o)++;
+    WALKER_BEAT(o)++;
     stage6_carry_held_slot(slot);
     stage6_random_work_d_on_zero_g(slot);
     stage6_light_hit_drop_then_state_4(slot);
@@ -146,8 +131,8 @@ void stage6_kind_34(unsigned slot)
     case 2: stage6_play_face_then_walk(slot); break;
     case 3: stage6_jump_at_random_then_land(slot); break;
     case 4: stage6_walk_right_counted(slot); break;
-    case 5: stage6_run_by_substate_49a(slot); break;
-    default: break;                             /* the table has six handlers: a later state is never reached */
+    case 5: stage6_kind_34_run_by_substate(slot); break;
+    default: stage6_past_the_table("stage6_kind_34", (unsigned)o->state, 6); break;
     }
 }
 
@@ -166,7 +151,7 @@ void stage6_light_hit_drop_then_state_4(unsigned slot)
     stage6_spawn_drop_by_field_93(slot);
     o->anim_step = 0;
     o->anim_timer = 0;
-    CARRIER_WAIT(o) = stage6_drop_wait(object_player_distance_sum(slot, false));
+    WALKER_STEPS(o) = stage6_drop_wait(object_player_distance_sum(slot));
     o->state = STATE_DROPPED;
 }
 
@@ -176,13 +161,13 @@ void stage6_light_hit_drop_then_state_4(unsigned slot)
  * list, moves in Y and clears.
  * WAITS: no.
  */
-void stage6_run_by_substate_49a(unsigned slot)
+void stage6_kind_34_run_by_substate(unsigned slot)
 {
     switch (g.objects[slot].substate) {
-    case 0: stage6_play_list_then_rise_4b2(slot); break;
+    case 0: stage6_kind_34_play_list_then_rise(slot); break;
     case 1: stage6_fly_list_then_spawn_kind_35(slot); break;
     case 2: stage6_play_list_move_y_clear(slot); break;
-    default: break;                             /* the table has three handlers: a later substate is never reached */
+    default: stage6_past_the_table("stage6_kind_34_run_by_substate", (unsigned)g.objects[slot].substate, 3); break;
     }
 }
 
@@ -196,22 +181,22 @@ void stage6_kind_36(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    WALKER_FRAMES(o)++;
+    BOSS_BEAT(o)++;
     stage6_face_player_every_16(slot);
     stage6_stagger_when_hit(slot);
     stage6_state_8_when_hit(slot);
-    stage6_hit_box_by_frame_5f4(slot);
+    stage6_kind_36_hit_box_by_frame(slot);
     switch (o->state) {
     case 0: stage6_start_parts_hold_doors(slot); break;
     case 1: stage6_state_on_when_near_60(slot); break;
-    case 2: stage6_play_list_then_rise_652(slot); break;
+    case 2: stage6_kind_36_play_list_then_rise(slot); break;
     case 3: stage6_land_sound_arm(slot); break;
     case 4: stage6_advance_until_close(slot); break;
     case 5: stage6_back_off_until_far(slot); break;
-    case 6: stage6_run_by_substate_706(slot); break;
+    case 6: stage6_kind_36_run_by_substate(slot); break;
     case 7: stage6_quarter_work_e_then_state_5(slot); break;
     case 8: stage6_land_then_wipe(slot); break;
-    default: break;                             /* the table has nine handlers: a later state is never reached */
+    default: stage6_past_the_table("stage6_kind_36", (unsigned)o->state, 9); break;
     }
 }
 
@@ -236,7 +221,7 @@ void stage6_stagger_when_hit(unsigned slot)
  * WHAT IT DOES: Gives the object the hit box of its frame $AD to $CC; from frame $CD on it has none.
  * WAITS: no.
  */
-void stage6_hit_box_by_frame_5f4(unsigned slot)
+void stage6_kind_36_hit_box_by_frame(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Stage6Box box;
@@ -264,7 +249,7 @@ void stage6_advance_until_close(unsigned slot)
     Object *o = &g.objects[slot];
 
     stage6_bounce_by_list_step(slot);
-    WALKER_WAY(o) = o->facing_left;
+    BOSS_BOUNCE_SIDE(o) = o->facing_left;
     if (object_distance_x(slot).distance < CLOSE_DISTANCE) {
         o->state = STATE_CLOSE;
         return;
@@ -281,8 +266,8 @@ void stage6_count_to_state_6(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (WALKER_COUNT(o) != 0) {
-        WALKER_COUNT(o)--;
+    if (BOSS_ROUND_WAIT(o) != 0) {
+        BOSS_ROUND_WAIT(o)--;
         return;
     }
     o->state = STATE_COUNTED;
@@ -300,7 +285,7 @@ void stage6_back_off_until_far(unsigned slot)
     Object *o = &g.objects[slot];
 
     stage6_bounce_by_list_step(slot);
-    WALKER_WAY(o) = (uint8_t)(o->facing_left ^ 0x01u);
+    BOSS_BOUNCE_SIDE(o) = (uint8_t)(o->facing_left ^ 0x01u);
     if (object_distance_x(slot).distance >= FAR_DISTANCE) {
         o->state = STATE_BACK_OFF_ENDS;
         return;
@@ -314,7 +299,7 @@ void stage6_back_off_until_far(unsigned slot)
  * 4 leaps (all but the pattern and the lunge part A's), 5 and 6 are the wait, fall and land and the list of the next round.
  * WAITS: no.
  */
-void stage6_run_by_substate_706(unsigned slot)
+void stage6_kind_36_run_by_substate(unsigned slot)
 {
     switch (g.objects[slot].substate) {
     case 0: stage6_next_pattern_step(slot); break;
@@ -324,7 +309,7 @@ void stage6_run_by_substate_706(unsigned slot)
     case 4: stage6_leap_by_facing_with_sound(slot); break;
     case 5: stage6_wait_fall_land(slot); break;
     case 6: stage6_play_list_then_next_round(slot); break;
-    default: break;                             /* the table has seven handlers: a later substate is never reached */
+    default: stage6_past_the_table("stage6_kind_36_run_by_substate", (unsigned)g.objects[slot].substate, 7); break;
     }
 }
 
@@ -339,9 +324,9 @@ void stage6_next_pattern_step(unsigned slot)
 
     o->anim_step = 0;
     o->anim_timer = 0;
-    o->substate = stage6_pattern_substate(WALKER_STEP(o));
+    o->substate = stage6_pattern_substate(BOSS_PATTERN_STEP(o));
     o->touch_hit = stage6_pattern_pose(o->substate);     /* each move of its pattern hurts by touch as its table gives */
-    WALKER_STEP(o)++;
+    BOSS_PATTERN_STEP(o)++;
 }
 
 /*
@@ -378,7 +363,8 @@ void stage6_kind_39(unsigned slot)
     case 2: (void)object_load_record(slot); break;
     case 1: stage6_follow_two_back_or_hand_off(slot); break;
     case 3: stage6_bounce_to_rest(slot); break;
-    default: break;                             /* state 4 is a bare return; the table has five handlers */
+    case 4: break;                              /* the table names a bare return */
+    default: stage6_past_the_table("stage6_kind_39", (unsigned)g.objects[slot].state, 5); break;
     }
 }
 
@@ -407,8 +393,6 @@ void stage6_state_on_at_column(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (object_x_screen(o) != 0)
-        return;
-    if ((object_px_x_in_screen(o) & 0xF0u) == o->start_arg)
+    if ((object_px_x(o) & COLUMN_MASK) == o->start_arg)
         o->state++;
 }

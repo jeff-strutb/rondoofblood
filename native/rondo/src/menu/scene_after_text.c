@@ -9,51 +9,54 @@
  * the glyph written, TEXT_WAIT the wait.
  */
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 #include "data/menu_tables.h"
 #include "data/scene_after_tables.h"
+#include "menu/menu.h"
 #include "menu/scene_after.h"
 #include "npce/font.h"
 #include "object/object.h"
+#include "system/dev_record.h"
 #include "system/dev_state.h"
 #include "system/state.h"
 #include "video/video.h"
 
 enum {
     PLACE_WORDS = 0x400,                /* the words a line's place is blanked over */
-    FONT_DOTS = 16,                     /* the card's font was asked for its 16-dot size (the size byte 0) */
+    FONT_DOTS = 16,                     /* the font's 16-dot size */
     GLYPH_BYTES = 32,                   /* 16 rows of two bytes */
     LOWER_BYTES = 30,                   /* the lower quarters are a row short */
-    GLYPH_WORDS_PER_COLUMN = 0x40,      /* a column of the line is one sprite pattern: 64 words */
     LOWER_PLANE = 0x10,                 /* the second plane lies 16 words on */
     NEXT_ROW = 1,
     PATTERN_WORDS = AFTER_PATTERN_BYTES / 2,
     SPACE_CODE = 0x20,                  /* a pattern line's code that draws nothing */
     BLANK_CODE = 0xE0,                  /* a font code's high byte for the blank glyph */
-    LINE_PATTERNS = 0x80,               /* the line's attribute bit that says it is drawn from patterns */
-    RISE_SPEED_HIGH = 0xFF,             /* -$60: a third of a dot up a frame */
-    RISE_SPEED_LOW = 0xA0,
+    RISE_SPEED = -0x60,                 /* up three eighths of a dot a frame: the original's bytes $FF and $A0 */
     WRITE_WAIT = 0x12,
     STATE_START = 0,
     STATE_WRITE = 1,
     STATE_SHOW = 2,
     STATE_RISE = 3,
-    STATE_END = 4
+    STATE_END = 4,
+    TEXT_STATES = 5                     /* the disc's table of the five steps' addresses, after the routine's first $12 bytes */
 };
 
-static uint8_t buffer[GLYPH_BYTES];     /* the glyph buffer the glyph being drawn is in (the original's, at $3B40) */
+static uint8_t buffer[GLYPH_BYTES];     /* the glyph buffer the glyph being drawn is in  */
 STATE_KEEP(buffer);
+
+const uint8_t *menu_scene_glyph_buffer(unsigned *bytes)
+{
+    *bytes = sizeof buffer;
+    return buffer;
+}
 
 /*
  * @routine 267C:180 Scene58TextGlyphVramAddress
  * @routine 2704:092 Scene5ATextGlyphVramAddress
  * WHAT IT DOES: The tile word of the glyph's place: the line place's tile word (by the object's start argument), four tiles on
  * (one 64 word column) for each glyph of the line written, plus `row` words (zBiosAl) and `plane` words (zTemp08).
- * HOW: The original added these to the address by bytes with the first carry dropped; the places' low bytes and the offsets never
- * carry, so it is the sum.
+ * HOW: The sum of the place and the offsets.
  */
 static TileWord glyph_place(unsigned scene, const Object *o, unsigned row, unsigned plane)
 {
@@ -118,8 +121,8 @@ static void draw_glyph(unsigned scene, const Object *o)
  */
 static void line_done(Object *o, const AfterTextLine *line)
 {
-    o->x = (uint32_t)line->x << 8;      /* the text object is placed by command 3 from a cleared object (X 0) and has no X speed: screen and fraction 0 */
-    object_set_px_y(o, object_px_y_in_screen(o));       /* the Y screen byte cleared */
+    object_set_px_x_in_screen(o, line->x);      /* the original stores X's low byte alone */
+    object_set_y_screen(o, 0);                          /* and 0 in Y's high byte */
     TEXT_GLYPH(o) = 0;
     o->state++;
 }
@@ -136,7 +139,7 @@ static void text_start(unsigned scene, Object *o)
     TileWord place = scene_after_text_place(scene, o->start_arg);
 
     tile_words_fill(place.tile, place.word, 0, PLACE_WORDS);
-    o->vy = (int16_t)(RISE_SPEED_HIGH << 8 | RISE_SPEED_LOW);
+    o->vy = RISE_SPEED;
     o->sprite_attr = line->attribute;
     TEXT_WAIT(o) = WRITE_WAIT;
     o->state++;
@@ -156,10 +159,8 @@ static void write_patterns(unsigned scene, Object *o, const AfterTextLine *line)
     const AfterPattern *pattern;
     TileWord place;
 
-    if (TEXT_GLYPH(o) >= line->count) {
-        fprintf(stderr, "scene after a stage: a text line is written past its %u codes\n", line->count);
-        exit(1);
-    }
+    if (TEXT_GLYPH(o) >= line->count)
+        menu_stop("TextPatterns", TEXT_GLYPH(o), line->count);
     code = line->patterns[TEXT_GLYPH(o)];
     if (code == SPACE_CODE) {
         TEXT_GLYPH(o)++;
@@ -194,15 +195,14 @@ static void text_write(unsigned scene, Object *o)
     unsigned code;
 
     TEXT_WAIT(o)--;
-    if ((o->sprite_attr & LINE_PATTERNS) != 0) {
+    if (line->patterns != 0) {                          /* a line the attribute's bit 7 marks: the generator gives only those their patterns */
         write_patterns(scene, o, line);
         return;
     }
-    if (TEXT_GLYPH(o) >= line->count) {
-        fprintf(stderr, "scene after a stage: a text line is written past its %u glyphs\n", line->count);
-        exit(1);
-    }
+    if (TEXT_GLYPH(o) >= line->count)
+        menu_stop("TextWrite", TEXT_GLYPH(o), line->count);
     code = line->glyphs[TEXT_GLYPH(o)];
+    dev_record_glyph_writer(DEV_GLYPH_SCENE);
     if ((code >> 8) == BLANK_CODE) {
         memcpy(buffer, scene_after_blank_glyph(scene), GLYPH_BYTES);
     } else {
@@ -243,8 +243,8 @@ static void text_show(unsigned scene, Object *o)
  * @routine 267C:1DF Scene58TextEnd
  * @routine 2704:0F1 Scene5ATextEnd
  * WHAT IT DOES: Kind 1: runs the step of the object's state: 0 start, 1 write, 2 show, 3 rise (moves by its Y speed, and
- * stays in the state until the cycle that started it empties the slot), 4 clear. A state past these has no step (the original's
- * table ends there; the cycles never take an object past state 3).
+ * stays in the state until the cycle that started it empties the slot), 4 clear. The disc's table of steps has five words; a
+ * state past them would run the bytes after it, so it stops.
  */
 void after_text_object(unsigned scene, unsigned object)
 {
@@ -267,6 +267,6 @@ void after_text_object(unsigned scene, unsigned object)
         object_clear(object);
         break;
     default:
-        break;
+        menu_stop("SceneTextObject", o->state, TEXT_STATES);
     }
 }

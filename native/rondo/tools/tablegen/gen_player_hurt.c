@@ -100,6 +100,10 @@ static unsigned record_pairs(unsigned program, const Pair **at)
     *at = (const Pair *)(const void *)record.pairs;
     while (2u * n + 1u < record.bytes && record.pairs[2u * n] != 0)
         n++;
+    /* A record's own end is its 0-frame pair (the demo's play stops there); one that ran to the end of the window would hold
+       neighbouring bytes as pairs, so the unit stops. */
+    if (record.bytes != 0 && 2u * n + 1u >= record.bytes)
+        tg_fail("stage program %u: the demo record has no 0-frame pair before the end of the window", program);
     return n;
 }
 

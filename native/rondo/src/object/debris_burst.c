@@ -11,7 +11,6 @@
 #define DEBRIS_FIRST_SLOT 0x30u         /* FindFreeSlotFrom30 */
 #define DEBRIS_END_SLOT 0x40u
 
-void start_debris_burst(unsigned slot, unsigned timer);
 
 /*
  * @routine 025A:10B StartDebrisBurst

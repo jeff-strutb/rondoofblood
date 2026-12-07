@@ -5,7 +5,29 @@
 #ifndef RONDO_OBJECT_STAGE7_H
 #define RONDO_OBJECT_STAGE7_H
 
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "object/object.h"
+
+/* A slot number the reference reaches by adding to or taking from the object's own slot (its neighbours, or a partner named in
+   its start argument), checked against the table: the reference never makes one outside the slots, and one here stops the game. */
+static inline unsigned stage7_slot(unsigned slot)
+{
+    if (slot >= OBJECT_SLOTS) {
+        fprintf(stderr, "rondo: stage 7 object code names slot %u, past the object table's %u slots\n", slot, (unsigned)OBJECT_SLOTS);
+        exit(1);
+    }
+    return slot;
+}
+
+/* A state or substate past its jump table's last entry: the original reads the bytes after the table as an address, so the run stops
+   with the routine, the value and the table's entry count. */
+static inline void stage7_past_the_table(const char *routine, unsigned value, unsigned count)
+{
+    fprintf(stderr, "rondo: stage 7: %s: %u is past the table's %u entries\n", routine, value, count);
+    exit(1);
+}
 
 /* A thrown object's own state (kinds $3D, $3E and $3F), which its thrower (the column, kind $3C) sets. */
 typedef OBJECT_OWN_VIEW {
@@ -64,6 +86,5 @@ void stage7_kind_51(unsigned slot);     /* the partner flagged by the character'
 void stage7_kind_52(unsigned slot);     /* the breakable wall */
 
 /* @routine 025A:10B StartDebrisBurst (the core's): the burst of debris at the object in `slot`. */
-void start_debris_burst(unsigned slot, unsigned timer);
 
 #endif

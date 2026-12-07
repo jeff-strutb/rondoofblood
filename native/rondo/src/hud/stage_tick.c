@@ -8,6 +8,7 @@
 #include "object/object.h"
 #include "system/channels.h"
 #include "system/stage.h"
+#include "video/picture_places.h"
 #include "video/video.h"
 
 #define WAVE_MASK 0x07
@@ -25,8 +26,6 @@
 #define SOUND_HEALTH_UP 0x0F
 #define SOUND_HEALTH_DOWN 0x54
 #define BAR_FULL 0x5E                   /* the bar's cell counts down from here by the health shown */
-#define BAR_FIRST_TILE 0x650u           /* the tile of the bar's first cell */
-#define BAR_ROW_TILES 8u                /* the tiles from one row of cells to the next */
 #define BAR_ON_BITS 0x0F00u             /* the bits of the cell's word that show a point of health */
 #define HEARTS_LOW_STEP 8               /* the tile steps of the hearts */
 #define HEARTS_HIGH_STEP 9
@@ -63,7 +62,7 @@ static bool health_bar_word(TileWord *at)
 
     if (g.health_shown == 0)
         return false;
-    at->tile = BAR_FIRST_TILE + (cell >> 4) * BAR_ROW_TILES;
+    at->tile = HEALTH_BAR_FIRST_TILE + (cell >> 4) * HEALTH_BAR_ROW_TILES;
     at->word = cell & 0x0Fu;
     return true;
 }

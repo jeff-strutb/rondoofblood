@@ -27,7 +27,7 @@ static const CameraStage *camera(void)
     exit(1);
 }
 
-CameraOffset camera_scroll_offset(unsigned index)
+uint16_t camera_scroll_offset(unsigned index)
 {
     if (index >= OFFSETS) {
         fprintf(stderr, "rondo: the camera has no scroll offset %u\n", index);
@@ -66,7 +66,13 @@ uint8_t camera_effect_blocks(unsigned effect)
  */
 CameraBlockSet camera_block_set(uint8_t map)
 {
-    return camera()->block_sets[map];
+    const CameraStage *c = camera();
+
+    if (map >= c->block_set_count) {
+        fprintf(stderr, "rondo: the camera's block set %u of the stage is past its %u\n", map, c->block_set_count);
+        exit(1);
+    }
+    return c->block_sets[map];
 }
 
 void camera_block_entries(uint8_t block, unsigned bit, npce_map_entry entries[CAMERA_BLOCK_WORDS])

@@ -69,9 +69,10 @@ typedef struct StageListsRecord {
     unsigned run_count;
 } StageListsRecord;
 
-/* A section's VRAM runs: stores into the stage's VRAM buffer, in order (the index is a byte, the value has bit 7 clear). */
+/* A section's VRAM runs: stores into the stage's screen map, in order (the original's index byte is the row and the column), the value
+   has bit 7 clear. */
 typedef struct StageVramStore {
-    uint8_t at, value;
+    uint8_t row, column, value;
 } StageVramStore;
 
 typedef struct StageVramRunsRecord {
@@ -83,7 +84,8 @@ typedef struct StageVramRunsRecord {
 /* An entry record (load_stage_entry), its fourteen bytes named by what the stage start does with them. */
 typedef struct StageEntryRecord {
     bool present;
-    uint8_t x_screen, y_screen, x_in_screen, y_in_screen, camera_mode, column_blocks, x_min_screen, x_max_high, y_min_screen, y_max_high;
+    uint16_t x, y;                          /* the camera's level position: the screen and the pixel within it (the record's bytes 0 and 2, 1 and 3) */
+    uint8_t camera_mode, column_blocks, x_min_screen, x_max_screen, y_min_screen, y_max_screen;   /* the limits' screens: the high bytes alone */
     uint8_t start_x;                        /* 0: the camera's X is kept */
     uint8_t start_y;
     uint8_t raster_effect;

@@ -7,7 +7,7 @@
  * is hers: her states, her use of the slot's columns that are not his, the names of the columns her companions and objects
  * (slots 1 to 15) use for what their kinds keep, and the globals her code uses that state.h names by function.
  *
- * Including this header includes player_internal.h: ANIMATION, ANIMATION_AT, ANIMATION_TIMER, SUBSTATE, HIT_TIMER, HIT_DAMAGE,
+ * Including this header includes player_internal.h: ANIMATION_AT, ANIMATION_TIMER, SUBSTATE, HIT_TIMER, HIT_DAMAGE,
  * CRASH_TIMER, FALL_DRIFT_DELAY, PAD_FORCE_FRAMES, PAD_FORCED, STATE_BEFORE_HIT, STEP_BEFORE_HIT, HIT_FRAMES, KNOCK_RIGHT,
  * HIT_BY_SLOT, ITEM_IN_HAND, HEARTS and the pad bits (PAD_*). Its PlayerState enum is Richter's: Maria's is MariaState below.
  */
@@ -16,8 +16,11 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "data/maria_tables.h"
+#include "object/object.h"
 #include "player/maria.h"
 #include "player/player_internal.h"
 #include "system/state.h"
@@ -51,29 +54,49 @@ static inline Object *maria(void)
     return &g.objects[PLAYER_SLOT];
 }
 
+/* A state, step or kind past the end of the table the original's routine dispatches by: the original has no routine there (its table ends),
+   so the run stops with the routine's name, the value and the table's word count. */
+static inline __attribute__((noreturn)) void maria_stop_past_table(const char *routine, unsigned value, unsigned words)
+{
+    fprintf(stderr, "rondo: %s is given %u, but its table has %u words\n", routine, value, words);
+    exit(1);
+}
+
+/* The reference tests an object's Y high byte against 1 (past the bottom of the first screen down) and $FF (above the top): the
+   whole Y, an int16_t, in those two ranges ($100 to $1FF, and -$100 to -1). */
+static inline bool maria_y_below_screen(const Object *o)
+{
+    int16_t y = object_px_y_signed(o);
+
+    return y >= 0x100 && y < 0x200;
+}
+
+static inline bool maria_y_above_screen(const Object *o)
+{
+    int16_t y = object_px_y_signed(o);
+
+    return y >= -0x100 && y < 0;
+}
+
+/* An object's 16.8 position set to its whole pixel: the fraction is dropped, the pixel and the screen above it stay. */
+static inline void maria_whole_pixel_x(Object *o) { o->x = (uint32_t)object_px_x(o) << 8; }
+static inline void maria_whole_pixel_y(Object *o) { o->y = (uint32_t)object_px_y(o) << 8; }
+
 /* ---- her use of the slot's columns that Richter's code does not use ---- */
 #define KNOCK_FORWARD(o) (OBJECT_OWN(PlayerOwn, o)->knock_forward)
 
 /* ---- globals her code uses, by their use (state.h names them by address-function) ---- */
-#define JUMP_START_Y g.jump_start_y             /* PlayerJumpStartYLo/Hi: her Y on the map when the jump started */
-#define FEET_ON_MARK g.feet_on_mark             /* PlayerFeetOnMark: 1 when one of her three columns 4 rows below reads bit 2 */
 #define CRASH_KIND g.crash_kind                 /* zCrashKind: her item crash's kind less $0D */
 #define CRASH_PHASE g.crash_phase               /* zCrashPhase */
 #define CRASH_WAIT g.crash_meeting              /* zFieldD2: cleared when the crash starts; its phases wait on it, its objects set it */
-#define BURST_COUNT g.hit_slot                  /* zBurstCount: MariaStart9AObjects's use of zHitSlot: $9A objects started */
-#define CLIMB_STEP_BEFORE g.richter_object      /* zClimbStepBefore: MariaClimbMove's use of zRichterObject: the step before the tick */
 
 /* ---- the columns her companions and objects (slots 1 to 15) use for what their kinds keep ---- */
-#define OBJECT_ANIMATION(o) ANIMATION(o)       /* OBJ_ANIMATION: the animation of an object of hers (MariaObjectAnimations) */
-#define OBJECT_ANIMATION_AT(o) ((o)->scroll_band) /* OBJ_ANIMATION_AT: its step in the list */
-#define OBJECT_ANIMATION_TIMER(o) ((o)->hurt_timer) /* OBJ_HURT_TIMER: frames left on the step */
 #define OBJECT_WALL_TURNS(o) (MARIA_OBJECT_OWN(o)->wall_turns)
 #define OBJECT_ATTACK_SLOT(o) (MARIA_OBJECT_OWN(o)->attack_slot)
 #define OBJECT_ATTACK_POWER(o) (object_hit_own(o)->hit_kind)       /* an attack object: the hit it gives the object it reports on */
-#define OBJECT_ATTACK_SIDE(o) (object_hit_own(o)->strike_report)   /* an attack object: which side its hit report counts, 1 or 2 */
 #define OBJECT_DISSOLVE_PHASE(o) (OBJECT_OWN(PlayerOwn, o)->death_progress) /* her dissolve: the phase 0 to 63 */
 #define OBJECT_DISSOLVE_CLOCK(o) (OBJECT_OWN(PlayerOwn, o)->death_count)    /* her dissolve: the count whose low bits say which frames dissolve */
 
-/* ---- wanted from n-object (object/object.h): the declarations player_internal.h makes are Maria's too ---- */
+/* ---- from the object system (object/object.h): the declarations player_internal.h makes are Maria's too ---- */
 
 #endif

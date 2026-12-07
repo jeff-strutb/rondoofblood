@@ -36,8 +36,8 @@
 #define HOLD_PAD_FRAMES 0x40
 #define HOLD_PAD 0x10
 #define LAND_HEIGHT 4
-#define BIT_ROWS_FIRST 0x3C00u          /* its dissolve: three points $40 apart */
-#define BIT_ROWS_GAP 0x40u
+#define BIT_ROWS_FIRST_TILE 0x3C0u      /* its dissolve: three points apart, the first at the pattern words $3C00 (tile $3C0, word 0) */
+#define BIT_ROWS_GAP_TILES 4u           /* $40 words */
 #define BIT_ROWS_POINTS 3u
 
 enum {
@@ -89,7 +89,7 @@ static void turn(Object *o)
 
 static void face_player(unsigned slot)
 {
-    g.objects[slot].facing_left = object_side_of_player(slot) & 0x01u;
+    g.objects[slot].facing_left = object_left_of_player(slot);
 }
 
 /* An X speed, turned for facing left. */
@@ -100,11 +100,11 @@ static void set_vx(unsigned slot, int16_t vx)
         object_negate_velocity_x(slot);
 }
 
-/* @routine 0F6D:32D: a wall in the map at the X offset `index` names, $16 below its Y. */
-static bool wall_at(unsigned slot, unsigned index)
+/* @routine 0F6D:32D: a wall in the map at the X offset the table's word `word` (0 to 3) names, $16 below its Y. */
+static bool wall_at(unsigned slot, unsigned word)
 {
     const Object *o = &g.objects[slot];
-    uint16_t x = (uint16_t)((object_px_x(o)) + stage9s_boss_wall_dx(index));
+    uint16_t x = (uint16_t)((object_px_x(o)) + stage9s_boss_wall_dx(word));
     uint16_t y = (uint16_t)((object_px_y(o)) + 0x16u);
 
     return (stage_tile_read(x, y).answer & 0x02u) != 0;
@@ -113,12 +113,12 @@ static bool wall_at(unsigned slot, unsigned index)
 /* @routine 0F6D:324 (near: 8 ahead) and 0F6D:316 (far: 16 ahead): a wall the way it moves. */
 static bool wall_near(unsigned slot)
 {
-    return wall_at(slot, g.objects[slot].vx < 0 ? 2u : 0u);
+    return wall_at(slot, g.objects[slot].vx < 0 ? 1u : 0u);
 }
 
 static bool wall_far(unsigned slot)
 {
-    return wall_at(slot, g.objects[slot].vx < 0 ? 6u : 4u);
+    return wall_at(slot, g.objects[slot].vx < 0 ? 3u : 2u);
 }
 
 /* wall_far, stopping it along X there. */
@@ -141,12 +141,12 @@ static bool land(unsigned slot)
 static void slide(unsigned slot, int16_t slowing)
 {
     Object *o = &g.objects[slot];
-    uint8_t before = (uint8_t)((uint16_t)o->vx >> 8);
+    bool was_negative = o->vx < 0;
 
     if (o->vx == 0)
         return;
     o->vx = (int16_t)(o->vx + slowing);
-    if (((before ^ (uint8_t)((uint16_t)o->vx >> 8)) & 0x80u) != 0)
+    if (was_negative != (o->vx < 0))
         o->vx = 0;
 }
 
@@ -250,7 +250,7 @@ static bool leap_away(unsigned slot)
         return false;
     object_clear(LEAPER_SLOT);
     object_start_at_place(KIND_LEAPER, slot, LEAPER_SLOT);
-    object_set_vy_whole(o, 0xF8);        /* kept, live: the boss lands under gravity ($20 a frame), so its Y fraction is run-time state */
+    object_set_vy_whole(o, -8);        /* kept, live: the boss lands under gravity ($20 a frame), so its Y fraction is run-time state */
     object_apply_velocity_y(slot);
     o->hit_taken = 0;
     o->hitbox_on = 0;
@@ -306,7 +306,7 @@ static void advance(unsigned slot)
         return;
     (void)step(slot);
     object_apply_velocity_x(slot);
-    if (object_distance_x(slot).distance >= 0x60 && ((object_side_of_player(slot) & 0x01u) ^ o->facing_left) != 0) {
+    if (object_distance_x(slot).distance >= 0x60 && (object_left_of_player(slot) ^ o->facing_left) != 0) {
         tease_start(slot);
         return;
     }
@@ -370,13 +370,13 @@ static void hold(unsigned slot)
 static void throw_slide(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint8_t before;
+    bool was_negative;
 
     object_apply_velocity_x(slot);
     if (step(slot) != FRAME_LIST_ENDED && !wall_near(slot)) {
-        before = (uint8_t)((uint16_t)o->vx >> 8);
+        was_negative = o->vx < 0;
         o->vx = (int16_t)(o->vx + stage9s_boss_throw_slowing(o->facing_left));
-        if (((before ^ (uint8_t)((uint16_t)o->vx >> 8)) & 0x80u) == 0)
+        if (was_negative == (o->vx < 0))
             return;
     }
     o->vx = 0;
@@ -440,7 +440,7 @@ static void pull(unsigned slot)
         object_add_px_x_in_screen(o, 1);
     } else {
         o->facing_left = 0;
-        if (wall_at(slot, 2)) {
+        if (wall_at(slot, 1)) {
             pulled_into_wall();
             return;
         }
@@ -510,7 +510,7 @@ static void lunge(unsigned slot)
     Object *o = &g.objects[slot];
 
     sound_play(0xD4);
-    object_set_vy_whole(o, 0xFC);        /* kept, live: as above */
+    object_set_vy_whole(o, -4);        /* kept, live: as above */
     object_apply_velocity_y(slot);
     set_vx(slot, (int16_t)0xFD40);
     o->vy = (int16_t)0xFE00;
@@ -558,7 +558,7 @@ static void hops(unsigned slot)
         close_in(slot);
         return;
     }
-    if ((uint8_t)((uint16_t)o->vx >> 8) == 0) {     /* the original tests the speed's high byte only */
+    if (o->vx >= 0 && o->vx < 0x0100) {
         back_off(slot);
         return;
     }
@@ -615,7 +615,7 @@ static void lunging(unsigned slot)
         set_vx(slot, (int16_t)0xFE80);
         o->substate++;
         break;
-    default:
+    default:                            /* the reference's compare chain ends in this branch, for every substate past the ones above (0F6D:085 (calls_b47.c:559-)) */
         if (step(slot) == FRAME_LIST_ENDED) {
             after_landing(slot);
             break;
@@ -666,7 +666,7 @@ static void struck(unsigned slot)
         set_vx(slot, 0x0140);
         o->substate++;
         break;
-    default:
+    default:                            /* the reference's compare chain ends in this branch, for every substate past the ones above (0F6D:164 (calls_b48.c:181-)) */
         if (step(slot) == FRAME_LIST_ENDED) {
             o->sprite_attr = 0;
             o->invuln_timer = 0x60;
@@ -684,12 +684,12 @@ static void struck(unsigned slot)
    apart from $3C00, each from its progress; the last's is kept. */
 static void dissolve_rows(Stage9sBoss *b)
 {
-    uint16_t address = BIT_ROWS_FIRST;
+    TileWord place = { BIT_ROWS_FIRST_TILE, 0 };
     uint8_t progress = b->dissolve_progress;
 
     for (unsigned n = BIT_ROWS_POINTS; n != 0; n--) {
-        progress = stage_clear_bit_rows(address, b->dissolve_progress);
-        address = (uint16_t)(address + BIT_ROWS_GAP);
+        progress = stage_clear_bit_rows_at(place, b->dissolve_progress);
+        place.tile += BIT_ROWS_GAP_TILES;
     }
     b->dissolve_progress = progress;
 }
@@ -729,15 +729,15 @@ static void dead(unsigned slot)
             break;
         object_start_at_place(KIND_SPARK, slot, (unsigned)to);
         s = &g.objects[to];
-        s->vx = (int16_t)(uint16_t)((uint16_t)(uint8_t)((next_random(&g.random) & 0x0Fu) - 7u) << 8);    /* started in an emptied slot: both fractions 0 */
+        s->vx = (int16_t)(((next_random(&g.random) & 0x0F) - 7) * 256);    /* started in an emptied slot: both fractions 0 */
         object_apply_velocity_x((unsigned)to);
-        s->vy = (int16_t)(uint16_t)((uint16_t)(uint8_t)(next_random(&g.random) & 0x0Fu) << 8);
+        s->vy = (int16_t)((next_random(&g.random) & 0x0F) * 256);
         object_apply_velocity_y((unsigned)to);
         to = object_find_free(0x30, 0x40);
         if (to >= 0)
             object_start_at_place(KIND_HEART, slot, (unsigned)to);
         break;
-    default:
+    default:                            /* the reference's compare chain ends in this branch, for every substate past the ones above (0F6D:226 (calls_b48.c:251-)) */
         if (b->dissolve_count >= 0x10 && (g.wave_counter & 0x0Fu) == 0) {
             to = object_find_free(0x20, 0x40);
             if (to >= 0)
@@ -790,7 +790,7 @@ void stage9s_kind_28(unsigned slot)
     case STATE_LUNGE: lunging(slot); break;
     case STATE_HURT: struck(slot); break;
     case STATE_DEAD: dead(slot); break;
-    default: break;
+    default: stage9s_past_the_table("stage9s_kind_28", o->state, 15); break;   /* the table at $BBD2 has 15 entries */
     }
     if (stage9s_boss_hittable(o->state) != 0)
         hitbox(slot);

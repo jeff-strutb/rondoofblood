@@ -4,9 +4,11 @@
  *
  * An animation of these objects is a list of pairs (frames to show, frame) in the overlay (data/player_object_tables.h); the
  * pair's first byte is $FF to stop the animation and $FE to start the list over. The object keeps the animation in play
- * (ANIMATION), the step in its list, and the frames left on the step (hurt_timer), as Richter himself does (player_input.c).
+ * (animation), the step in its list, and the frames left on the step (hurt_timer), as Richter himself does (player_input.c).
  */
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "math/math.h"
@@ -16,12 +18,13 @@ enum {
     ANIMATION_STOPPED = 0xFF,
     ANIMATION_LOOPS = 0xFE,
     CAMERA_HOLDS_STILL = 0x17,          /* the camera mode in which the scroll does not move the objects */
-    FALL_LIMIT = 7,                     /* the Y speed's high byte a fall is held at ($0700) */
+    FALL_LIMIT_SPEED = 0x0700,          /* the Y speed a fall is held at (8.8) */
     CHARGE_FROM = 0x0C,                 /* the count from which a thrown whip can be charged */
     CHARGE_FLASH_FIRST = 0x0E,          /* the count from which a charged object flashes */
     FLASH_FRAME_FIRST = 0x8E,           /* the first of the four flashing frames */
     FLASH_BIT = 0x80,
-    QUICKEN_STEP = 6, QUICKEN_BY = 4
+    QUICKEN_STEP = 6, QUICKEN_BY = 4,
+    FIRST_SCREEN_LAST_ROW = 0xFF        /* the last row of the first screen down; the Y low byte's add carrying is past it */
 };
 
 /* The four frames of the whip that have a flashing form (each shows as the flash frame of the same place in the list). */
@@ -106,6 +109,7 @@ void player_object_quicken(unsigned slot)
         return;
     if (g.whip_struck == 0)
         return;
+    /* RichterObjectQuicken: byte adds of the original on the frame counts (a step's count and the one after it, far below $FF) */
     ANIMATION_TIMER(o) = (uint8_t)(ANIMATION_TIMER(o) + QUICKEN_BY);
     ANIMATION_TIMER(richter()) = (uint8_t)(ANIMATION_TIMER(o) - 1);
     QUICKENED(o)++;
@@ -193,7 +197,8 @@ void player_object_to_point(unsigned slot, uint16_t x, uint16_t y)
 /*
  * @routine 01BD:00C RichterObjectAddXLow
  * @routine 01BD:014 RichterObjectAddXHigh
- * WHAT IT DOES: Moves an object's X position by a 16-bit amount (the low byte, then the high byte with the carry).
+ * WHAT IT DOES: Moves an object's X position by a 16-bit amount (the original added the low byte, then the high byte with the
+ * carry: one add of the 16-bit pixel position).
  * WAITS: no.
  */
 void player_object_add_x(unsigned slot, int16_t amount)
@@ -226,8 +231,8 @@ void player_object_fall_capped(unsigned slot, uint8_t pull)
     Object *o = &g.objects[slot];
 
     player_object_fall(slot, pull);
-    if (o->vy >= FALL_LIMIT * 0x100)
-        o->vy = FALL_LIMIT * 0x100;
+    if (o->vy >= FALL_LIMIT_SPEED)      /* RichterObjectFallCapped: a speed whose high byte is 7 or more and not negative is held at $0700 */
+        o->vy = FALL_LIMIT_SPEED;
 }
 
 /*
@@ -355,22 +360,23 @@ void player_object_scroll_and_move(unsigned slot)
 
 /*
  * @routine 01BE:3CC RichterObjectProbe
- * WHAT IT DOES: Reads the stage's terrain at a point offset from an object (`across` along X, `down` along Y, both 16-bit);
+ * WHAT IT DOES: Reads the stage's terrain at a point offset from an object (`across` along X, `down` along Y, both signed 16-bit);
  * a point past the bottom of the first screen down (a carry out of the Y low byte) reads as nothing. The depth comes back as
  * the tile read leaves it, or for a point past the bottom the Y low byte of the sum.
  * WAITS: no.
  */
-uint8_t player_object_probe(unsigned slot, int16_t across, uint16_t down, uint8_t *depth)
+uint8_t player_object_probe(unsigned slot, int16_t across, int16_t down, uint8_t *depth)
 {
     Object *o = &g.objects[slot];
-    unsigned low = (unsigned)object_px_y_in_screen(o) + (down & 0xFF);
+    unsigned low = (unsigned)object_px_y_in_screen(o) + (uint8_t)down;
     TerrainPoint point;
 
     *depth = (uint8_t)low;
-    if (low > 0xFF)
+    if (low > FIRST_SCREEN_LAST_ROW)    /* RichterObjectProbe: the add of the offset's low byte to OBJ_Y_LO carried: the answer is 0 */
         return 0;
-    /* no carry out of the low byte (checked above), so the pixel's Y plus `down` as one 16-bit add is the original's low-byte add and
-       the screen's add without that carry */
+    /* The original adds the offset's high byte to OBJ_Y_HI without the low add's carry (richter_objects.c RichterObjectProbe); with no
+       carry out of the low byte (just checked) that is the whole 16-bit add of the pixel position and the offset. X is the 16-bit add
+       (the low bytes' carry into the high byte). */
     point = stage_tile_read((uint16_t)(player_object_x(slot) + across), (uint16_t)(object_px_y(o) + down));
     *depth = point.down;
     return point.answer;
@@ -412,7 +418,7 @@ uint8_t player_angle_to_object(unsigned slot, unsigned target)
 static bool read_entry(Object *o)
 {
     for (;;) {
-        PlayerAnimStep step = player_animation_step(player_object_animation_list(ANIMATION(o)), ANIMATION_AT(o));
+        PlayerAnimStep step = player_animation_step(player_object_animation_list(o->animation), ANIMATION_AT(o));
 
         ANIMATION_TIMER(o) = step.hold;
         if (step.hold == ANIMATION_STOPPED)
@@ -420,6 +426,12 @@ static bool read_entry(Object *o)
         if (step.hold != ANIMATION_LOOPS) {
             o->frame = step.frame;
             return true;
+        }
+        /* a list is started over at its first step; a list whose first step is the loop mark would start over for ever (the original
+           would too) */
+        if (ANIMATION_AT(o) == 0) {
+            fprintf(stderr, "player_object_animation: animation %u starts with the loop mark\n", (unsigned)o->animation);
+            exit(1);
         }
         ANIMATION_AT(o) = 0;
     }
@@ -435,25 +447,25 @@ void player_object_animation_set(unsigned slot, uint8_t animation)
 {
     Object *o = &g.objects[slot];
 
-    ANIMATION(o) = animation;
+    o->animation = animation;
     ANIMATION_AT(o) = 0;
     read_entry(o);
 }
 
-/* One step of an object's animation. Gives the frame now shown, or 0 once the animation has stopped (the record leaves the
-   frame in the processor's zero flag, which RichterObjectAnimationWait reads). */
-static uint8_t step_animation(Object *o)
+/* One step of an object's animation. True when the record's zero flag is set at its end: the animation has stopped or the frame
+   now shown is 0 (RichterObjectAnimationWait reads that flag). */
+static bool step_animation(Object *o)
 {
     if (ANIMATION_TIMER(o) == ANIMATION_STOPPED)
-        return 0;
+        return true;
     if (--ANIMATION_TIMER(o) == 0) {
         ANIMATION_AT(o)++;
         if (!read_entry(o))
-            return 0;
+            return true;
     } else {
-        o->frame = player_animation_step(player_object_animation_list(ANIMATION(o)), ANIMATION_AT(o)).frame;
+        o->frame = player_animation_step(player_object_animation_list(o->animation), ANIMATION_AT(o)).frame;
     }
-    return o->frame;
+    return o->frame == 0;
 }
 
 /*
@@ -489,7 +501,7 @@ bool player_object_animation_ended_after_tick(unsigned slot)
  */
 bool player_object_animation_wait(unsigned slot)
 {
-    return step_animation(&g.objects[slot]) == 0;
+    return step_animation(&g.objects[slot]);
 }
 
 /*
@@ -502,16 +514,4 @@ void player_object_start_animation(unsigned slot, uint8_t animation)
     player_object_animation_set(slot, animation);
     g.objects[slot].sprite_set = SPRITE_SET_PLAYER_OBJECTS;
     player_object_next_state(slot);
-}
-
-/*
- * @routine 01BD:409 RichterObjectSlot
- * @routine 01C0:23D RichterObjectSlotLast
- * WHAT IT DOES: The handler of a slot with no object, and of kind $15, which no object has: nothing. (The original's reads the
- * slot being run into a register; no caller uses it.)
- * WAITS: no.
- */
-void player_object_empty(unsigned slot)
-{
-    (void)slot;
 }

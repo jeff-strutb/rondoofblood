@@ -1,6 +1,5 @@
 /*
- * stage14.h: zStage 14's object kinds, one function for each handler its table (the objects' overlay at sector 1619, the table at
- * $AB77) names that the stage owns. stage14.c is the dispatch; a kind is added here and as a case there.
+ * stage14.h: zStage 14's object kinds, one function for each handler its dispatch table names that the stage owns. stage14.c is the dispatch; a kind is added here and as a case there.
  */
 #ifndef RONDO_OBJECT_STAGE14_H
 #define RONDO_OBJECT_STAGE14_H

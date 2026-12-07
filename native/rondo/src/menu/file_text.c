@@ -10,7 +10,9 @@
 #include "data/file_menu_tables.h"
 #include "data/menu_tables.h"
 #include "menu/file_menu.h"
+#include "menu/menu.h"
 #include "npce/font.h"
+#include "system/dev_record.h"
 #include "system/dev_state.h"
 #include "video/video.h"
 
@@ -24,17 +26,18 @@ enum {
     MAP_FIRST_ROW_BEHIND = 6,           /* the first row's tiles are the tile place's less 6, 5 and 4; the second's less 3, 2 and 1 */
     MAP_PALETTE = 0xF000,               /* the map entries' attribute: palette 15 */
     PLANE_HIGH = 0xFF00,                /* each row's word has its high byte full */
-    CODE_TABLE = 0x9C,                  /* a code whose glyph the menu keeps itself */
-    CODE_C9 = 0xC9,
-    CODE_72 = 0x72,
-    CODE_E0 = 0xE0,
-    CODE_81 = 0x81,
     MAP_COUNT = 3
 };
 
 /* The two glyphs' buffer, one after the other: the first, then the second. */
 static uint8_t buffer[2 * GLYPH_BYTES];
 STATE_KEEP(buffer);
+
+const uint8_t *menu_file_glyph_buffer(unsigned *bytes)
+{
+    *bytes = sizeof buffer;
+    return buffer;
+}
 
 /* A glyph from the font into a buffer; a code the font does not hold leaves the buffer as the last glyph left it, as the
    card's font call did. */
@@ -76,47 +79,39 @@ static void write_tile(TileWord *at, unsigned offset)
  * @routine 00C1:4D5 DrawGlyphPair
  * @routine 00C1:228 IncrementTempWord
  * WHAT IT DOES: Draws the next two glyphs of the string as one tile group: each glyph's dots from the card's font (or from a
- * table for the codes $9C?? as a first glyph, and $9CC9, $9C72 and $E081 as a second; a zero byte in place of the second glyph
+ * table the text data names (the codes $9C?? as a first glyph, and $9CC9, $9C72 and $E081 as a second); a zero byte in place of the second glyph
  * leaves it blank), the second shifted right four dots and merged over the first, then written to the tiles at the tile
  * place, which moves on by six tiles. `code` is the first glyph's code (its first byte high); `second` is the second glyph's code,
  * or 0 for the zero byte that stood in its place.
  */
-static void draw_pair(unsigned code, unsigned second, TileWord *tile_place)
+static void draw_pair(unsigned code, FileMenuGlyph first_from, unsigned second, FileMenuGlyph second_from, TileWord *tile_place)
 {
     TileWord at = *tile_place;
 
-    if (code >> 8 == CODE_TABLE)
-        table_glyph(GLYPH_FIRST, buffer);
+    dev_record_glyph_writer(DEV_GLYPH_FILE);
+    if (first_from != GLYPH_FONT)
+        table_glyph(first_from, buffer);
     else
         font_glyph(code, buffer);
     if (second == 0) {
         for (unsigned i = 0; i < GLYPH_BYTES; i++)
             buffer[GLYPH_BYTES + i] = 0;
     } else {
-        unsigned high = second >> 8;
-        unsigned low = second & 0xFF;
-
-        if (high == CODE_TABLE && low == CODE_C9)
-            table_glyph(GLYPH_C9, buffer + GLYPH_BYTES);
-        else if (high == CODE_TABLE && low == CODE_72)
-            table_glyph(GLYPH_72, buffer + GLYPH_BYTES);
-        else if (high == CODE_E0 && low == CODE_81)
-            table_glyph(GLYPH_E081, buffer + GLYPH_BYTES);
+        if (second_from != GLYPH_FONT)
+            table_glyph(second_from, buffer + GLYPH_BYTES);
         else
-            font_glyph(high << 8 | low, buffer + GLYPH_BYTES);
+            font_glyph(second, buffer + GLYPH_BYTES);
     }
-    /* Each row of the second glyph (two bytes, left then right) moves right by four dots; its left byte, which the
-       original's loop reads at the byte before the pair, joins the first glyph's right byte. */
+    /* Each row of the second glyph moves right by four dots; its left byte, which the original's loop reads at the byte before
+       the pair, joins the first glyph's right byte. The rows are picture data (two bytes a row, left half then right half, the
+       engine's font form): a row is joined to one 16-bit word here to shift it, and split again to be written back. */
     for (int x = GLYPH_BYTES - 1; x >= 0; x -= 2) {
         uint8_t *left = buffer + GLYPH_BYTES + x - 1;
         uint8_t *right = buffer + GLYPH_BYTES + x;
+        uint16_t row = (uint16_t)(((unsigned)*left << 8 | *right) >> PAIR_SHIFT);
 
-        for (unsigned shifts = 0; shifts < PAIR_SHIFT; shifts++) {
-            unsigned carry = *left & 1;
-
-            *left = (uint8_t)(*left >> 1);
-            *right = (uint8_t)((*right >> 1) | (carry << 7));
-        }
+        *left = (uint8_t)(row >> 8);
+        *right = (uint8_t)(row & 0xFF);
         buffer[x] |= *left;
     }
     write_tile(&at, 0x00);
@@ -150,35 +145,8 @@ static void write_map_rows(MapPlace *map_at, const TileWord *tile_place)
 
 /*
  * @routine 00C1:4AC DrawGlyphText
- * WHAT IT DOES: Draws a string of glyph pairs: the string's first four bytes are the map place and the tile place (each two
- * bytes, low first); then, until a zero byte, each pair of glyphs is drawn and its map entries written.
- * This is the walker of the byte strings other tables still hold (the title's stage select, menu_tables.h); the file menu's own
- * texts are FileMenuText records, drawn by menu_draw_file_text below with the same pair drawing.
- */
-void menu_draw_glyph_text(const uint8_t *string)
-{
-    MapPlace map_at;
-    TileWord tile_place;
-
-    string = file_menu_glyph_text(string, &map_at, &tile_place);
-    while (*string != 0) {
-        unsigned first = (unsigned)(string[0] << 8 | string[1]);
-        unsigned second = 0;
-
-        string += 2;
-        if (string[0] != 0) {
-            second = (unsigned)(string[0] << 8 | string[1]);
-            string += 2;
-        }
-        draw_pair(first, second, &tile_place);
-        write_map_rows(&map_at, &tile_place);
-    }
-}
-
-/*
- * @routine 00C1:4AC DrawGlyphText
- * WHAT IT DOES: The same for a text of the file menu as the tables give it (FileMenuText): the map place and the tile place, then
- * the glyph codes two at a time, each pair drawn and its map entries written; an odd last glyph has a blank second.
+ * WHAT IT DOES: Draws a text of the file menu as the tables give it (FileMenuText): the map place and the tile place, then the
+ * glyph codes two at a time, each pair drawn and its map entries written; an odd last glyph has a blank second.
  */
 void menu_draw_file_text(const FileMenuText *text)
 {
@@ -186,7 +154,10 @@ void menu_draw_file_text(const FileMenuText *text)
     TileWord tile_place = text->tile;
 
     for (unsigned i = 0; i < text->count; i += 2) {
-        draw_pair(text->codes[i], i + 1 < text->count ? text->codes[i + 1] : 0, &tile_place);
+        bool has_second = i + 1 < text->count;
+
+        draw_pair(text->codes[i], text->sources[i], has_second ? text->codes[i + 1] : 0,
+                  has_second ? text->sources[i + 1] : GLYPH_FONT, &tile_place);
         write_map_rows(&map_at, &tile_place);
     }
 }

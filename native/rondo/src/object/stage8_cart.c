@@ -30,8 +30,9 @@
 #define LEDGE_BIT 0x20u
 #define WALL_BIT 0x02u
 #define FALL_STEP 0x10
-#define FALL_TOP 0x0400
-#define HARD_LANDING 2                  /* a landing at this Y speed's whole pixels or more is hard */
+#define FALL_TOP 0x0400                 /* the fastest fall: 4 pixels a frame */
+#define HARD_LANDING_SPEED 0x0200       /* a landing at this Y speed (2 pixels a frame) or more is hard */
+#define FIRST_SCREEN_END 0x0100         /* a pixel position from here on is off the first screen */
 #define SHAKE_FRAMES 0x10
 #define LANDING_SOUND 0x2C
 #define LEAVE_X_SCREEN_LOW 0xF0         /* a free roller past the first screen goes at this X */
@@ -82,15 +83,15 @@ static CartFloor floor_three_points(const Object *o)
 static void rise_by(Object *o, uint8_t down)
 {
     object_set_px_y(o, (uint16_t)(object_px_y(o) - down));
-    o->y &= ~0xFFu;
+    object_set_y_fraction(o, 0);
 }
 
-/* @routine 0D60:27E FallFasterTo4_0D60: $10 more Y speed, held at 4 pixels a frame (compared as a byte without sign). */
+/* @routine 0D60:27E FallFasterTo4_0D60: $10 more Y speed, held at 4 pixels a frame (leaf_c.c:1771-1783 compares the high byte without sign, so a speed read as unsigned: 16-bit compare below). */
 static void fall_faster(Object *o)
 {
     uint16_t vy = (uint16_t)((uint16_t)o->vy + FALL_STEP);
 
-    if ((vy >> 8) >= 4)
+    if (vy >= FALL_TOP)
         vy = FALL_TOP;
     o->vy = (int16_t)vy;
 }
@@ -98,10 +99,9 @@ static void fall_faster(Object *o)
 /*
  * @routine 0D60:323 CarryPlayerByHeightTable0D60
  * WHAT IT DOES: Its top is a block $17 wide, its height above $16 by the player's distance less 6 (0 to 15). With the player on it,
- * he is pushed (bits 0, 4 and 5) by its Y speed, and by one and a half times its X speed as the original's bytes made it: the
- * speed plus its half (shifted right keeping the sign), but with the low add's carry dropped and the speed's sign taken as the
- * high add's carry instead. As one 16-bit expression (checked equal to the original's byte steps over all 65536 speeds):
- * (v + (v >> 1)) - (carry out of the low bytes' add) + (the sign of v), each a $100.
+ * he is pushed (bits 0, 4 and 5) by its Y speed, and by the X push the reference gives (stage08_calls_c.c:4376-4385): the speed
+ * plus its half (shifted right keeping the sign), added low byte then high byte, but the low add's carry is dropped and the
+ * high add's carry-in is the speed's sign. The push is built from those two byte sums.
  */
 static void carry_player(unsigned slot, Object *o)
 {
@@ -114,10 +114,13 @@ static void carry_player(unsigned slot, Object *o)
     if (!object_contact_with_player(slot, TOP_WIDTH, (uint8_t)(stage8_cart_height(step) + TOP_BASE)))
         return;
     g.player_push |= PUSHED_ON_TOP;
-    g.push_y = (uint16_t)o->vy;
-    g.push_x = (uint16_t)((uint16_t)(o->vx + half)
-                          - ((uint16_t)(((uint16_t)o->vx & 0x00FFu) + ((uint16_t)half & 0x00FFu)) & 0x0100u)
-                          + (((uint16_t)o->vx & 0x8000u) ? 0x0100u : 0u));
+    {
+        uint8_t fraction = (uint8_t)(step_fraction(o->vx) + step_fraction(half));          /* the low add's carry is dropped */
+        int8_t whole = (int8_t)(step_whole(o->vx) + step_whole(half) + (o->vx < 0 ? 1 : 0));  /* the speed's sign is the high add's carry-in */
+
+        g.push_y = o->vy;
+        g.push_x = step_with_fraction(step_with_whole(0, whole), fraction);
+    }
 }
 
 /*
@@ -187,13 +190,20 @@ static void start(unsigned slot, Object *o)
  */
 static void ride(unsigned slot, Object *o)
 {
-    const Object *owner = &g.objects[cart(o)->owner];
-    uint16_t x_before = (uint16_t)o->x, y_before = (uint16_t)o->y;   /* pixel low byte and fraction */
+    const Object *owner;
+    uint32_t x_before = o->x, y_before = o->y;
 
-    o->x = (owner->x & 0xFFFF00u) | (o->x & 0xFFu);
-    o->y = (uint32_t)(uint16_t)(object_px_y(owner) + RIDE_BELOW) << 8 | (owner->y & 0xFFu);
-    o->vx = (int16_t)(uint16_t)((uint16_t)o->x - x_before);
-    o->vy = (int16_t)(uint16_t)((uint16_t)o->y - y_before);
+    if (cart(o)->owner >= OBJECT_SLOTS)   /* the reference reads its work byte H as a slot: past the slots it reads other memory */
+        stage8_stop("kind $45 (RideSlotAndCarryPlayer0D60)", "owner slot", cart(o)->owner, OBJECT_SLOTS);
+    owner = &g.objects[cart(o)->owner];
+
+    /* The reference (stage08_more_c.c:2613-2644) copies the owner's X pixel and Y fraction, keeps its own X fraction, and takes the
+       owner's Y pixel plus 8; the speed is the move it made, the difference of the low 16 bits (pixel low byte with fraction). */
+    object_set_px_x(o, object_px_x(owner));
+    o->y = owner->y;
+    object_set_px_y(o, (uint16_t)(object_px_y(owner) + RIDE_BELOW));
+    o->vx = (int16_t)((int32_t)o->x - (int32_t)x_before);
+    o->vy = (int16_t)((int32_t)o->y - (int32_t)y_before);
     carry_player(slot, o);
 }
 
@@ -218,8 +228,8 @@ static void roll_and_land(unsigned slot, Object *o)
         roll_frames(o);
         return;
     }
-    hard = (uint8_t)((uint16_t)o->vy >> 8) >= HARD_LANDING;
-    if (hard && object_x_screen(o) == 0 && object_y_screen(o) == 0) {
+    hard = (uint16_t)o->vy >= HARD_LANDING_SPEED;   /* the high byte without sign: stage08_more_c.c:2680 */
+    if (hard && object_px_x(o) < FIRST_SCREEN_END && object_px_y(o) < FIRST_SCREEN_END) {
         o->state = STATE_OFF_END;
         cart(o)->shake = SHAKE_FRAMES;
         sound_play(LANDING_SOUND);
@@ -250,21 +260,18 @@ static void roll_to_end(unsigned slot, Object *o)
             roll_frames(o);
             return;
         }
-    } else if (object_x_screen(o) != 0) {
+    } else if (object_px_x(o) >= FIRST_SCREEN_END) {
         if (object_px_x_in_screen(o) != LEAVE_X_SCREEN_LOW) {
             roll_frames(o);
             return;
         }
         object_clear(slot);
         return;
-    } else if (object_px_x_in_screen(o) != FREE_ROLLER_STOP_X) {
+    } else if (object_px_x(o) != FREE_ROLLER_STOP_X) {
         roll_frames(o);
         return;
     }
-    cart(o)->ended[0] = 0;
-    cart(o)->ended[1] = 0;
-    cart(o)->end_speed = (uint8_t)((uint16_t)o->vx >> 8);
-    o->state++;
+    o->state++;                         /* the reference also clears its work bytes D and E and keeps the speed in F (stage08_more_c.c:2739-2742); nothing reads them */
     roll_frames(o);
 }
 
@@ -295,6 +302,6 @@ void stage8_kind_45(unsigned slot)
             o->state = STATE_ROLL_TO_END;
         break;
     default:
-        break;
+        stage8_stop("kind $45 (ActByState0D60)", "state", o->state, STATE_SHAKE + 1u);
     }
 }

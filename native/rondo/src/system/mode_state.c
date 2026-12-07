@@ -32,17 +32,6 @@ uint8_t mode_next(void)
 }
 
 /*
- * @routine 0045:4C1 NextSubMode
- * WHAT IT DOES: Goes on to the next sub-mode, its step cleared.
- */
-uint8_t sub_mode_next(void)
-{
-    g.game_sub_mode++;
-    g.sub_step = 0;
-    return g.game_sub_mode;
-}
-
-/*
  * @routine 0045:4C9 ResetScoreCounters
  * WHAT IT DOES: Starts a run's score and stock: the score and the score to add zero, the stock three.
  */

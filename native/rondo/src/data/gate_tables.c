@@ -54,18 +54,39 @@ uint8_t gate_list_offset(unsigned side)
     return route()->list_offsets[side];
 }
 
-/* The records' place plus the byte y plus the field, as the original added them: a sum past the table is a field the game does not
-   give (its fields are 0 to 7). */
-uint8_t tile_piece_record(uint8_t y, unsigned field)
+/* A piece the route has no record for is one the game does not give. */
+TilePieceRecord tile_piece_record(unsigned piece)
 {
-    if (field > 7u) {
-        fprintf(stderr, "rondo: the tile piece has no record field %u\n", field);
+    const GateRoute *r = with_pieces();
+
+    if (piece >= r->piece_count) {
+        fprintf(stderr, "rondo: tile_piece_record: piece %u, the route has %u records\n", piece, r->piece_count);
         exit(1);
     }
-    return with_pieces()->piece_records[y + field];
+    return r->piece_records[piece];
 }
 
-uint8_t tile_piece_entry(uint8_t index)
+TilePieceSpeed tile_piece_speed(unsigned piece, unsigned break_less_1)
 {
-    return with_pieces()->piece_entries[index];
+    TilePieceRecord record = tile_piece_record(piece);
+
+    if (break_less_1 >= TILE_PIECE_SPEEDS) {
+        fprintf(stderr, "rondo: tile_piece_speed: break %u, a record holds %u speeds\n", break_less_1, TILE_PIECE_SPEEDS);
+        exit(1);
+    }
+    return record.speeds[break_less_1];
+}
+
+/* The entries are a row of sixteen a row of the record's row field; a hit past the row's sixteen reads on into the next row, as the
+   disc's table does, and a place past the table's last row is one the game does not give. */
+uint8_t tile_piece_entry(unsigned row, unsigned hit)
+{
+    const GateRoute *r = with_pieces();
+    unsigned index = row * 16u + hit;
+
+    if (index >= r->piece_entry_bytes) {
+        fprintf(stderr, "rondo: tile_piece_entry: row %u hit %u, the route's entries have %u bytes\n", row, hit, r->piece_entry_bytes);
+        exit(1);
+    }
+    return r->piece_entries[index];
 }

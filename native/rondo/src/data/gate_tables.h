@@ -14,11 +14,22 @@ uint8_t gate_first_frame(unsigned side);
 /* StageGateFrame: what is added to a gate's frame to give its list by side, the table at $99ED. */
 uint8_t gate_list_offset(unsigned side);
 
-/* Stage 2's tile pieces (the tables of the objects' overlay at sector $519): record `field` of the piece whose byte E is `y`
-   (start_arg times 16). Fields: 0 the breaks it takes, 1 and 2 its hit box half width and height, 3 its tile script, 4 its row of
-   the entries table, 5 the kind it becomes, 6 on the speeds (X high, Y high) of each break. Records start at $B07E. */
-uint8_t tile_piece_record(uint8_t y, unsigned field);
-/* The entries table at $B0DE: non-zero where a hit (the row's sixteen places, by hit) breaks the piece. */
-uint8_t tile_piece_entry(uint8_t index);
+/* Stage 2's tile pieces (the tables of the objects' overlay at sector $519): a piece's record is sixteen bytes in the original, from
+   $B07E, by the piece (the start argument): the breaks it takes, its hit box half width and height, its tile script, its row of the
+   entries table, the kind it becomes, and the speeds (X high, Y high, whole pixels) each break after the first gives (the five
+   pairs of its bytes 6 to 15). */
+#define TILE_PIECE_SPEEDS 5u
+typedef struct TilePieceSpeed {
+    int8_t vx, vy;
+} TilePieceSpeed;
+typedef struct TilePieceRecord {
+    uint8_t breaks, half_w, half_h, script, row, kind;
+    TilePieceSpeed speeds[TILE_PIECE_SPEEDS];
+} TilePieceRecord;
+TilePieceRecord tile_piece_record(unsigned piece);
+/* The speed the piece's break gives, by the break less one (the pair of its record). */
+TilePieceSpeed tile_piece_speed(unsigned piece, unsigned break_less_1);
+/* The entries table at $B0DE: non-zero where a hit (a row of sixteen places, by the hit) breaks the piece. */
+uint8_t tile_piece_entry(unsigned row, unsigned hit);
 
 #endif

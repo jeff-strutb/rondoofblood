@@ -15,14 +15,14 @@
 
 #define SYSTEM_STAGES 24
 #define SYSTEM_SPAWN_ROWS 8
-#define SYSTEM_ENDING_STEPS 256             /* the ending's step is a byte */
+#define SYSTEM_ENDING_STEPS 7               /* the ending's steps 0 to 6 (stage_ending.c LAST_STEP 6; step 7 ends before a read) */
 #define SYSTEM_FADE_ROWS 4
 #define SYSTEM_MASK_OFFSETS 8
-#define SYSTEM_RASTER_EFFECTS 256           /* the raster effect is a byte */
+#define SYSTEM_RASTER_EFFECTS 30            /* the second set-up flags: effects $00 to $1D, the bytes $88CE up to InitStage 024E:0EC at $88EC */
 #define SYSTEM_CHARACTER_OFFSETS 4
 #define SYSTEM_SECTIONS 256                 /* the section is a byte */
 #define SYSTEM_SECTION_SCRIPTS 512          /* two a section: one for each character */
-#define SYSTEM_FLASH_COLOURS 256            /* a byte's offset in the flash's table of colours */
+#define SYSTEM_FLASH_COLOURS 64             /* the flash's colour words: EffectFlashColours $8612 to the palettes list $8692, 128 bytes; read at the even byte offset (script << 5) + 2 * round, held by offset / 2 */
 
 typedef struct SystemSpawnRow {
     uint8_t slot, frame, sprite_set, x_in_screen, y_in_screen;
@@ -45,7 +45,7 @@ typedef struct SystemStage {
     uint8_t section_lists[SYSTEM_SECTIONS];
     uint8_t section_scripts[SYSTEM_SECTION_SCRIPTS];    /* by twice the section plus the character */
     uint8_t section_orders[SYSTEM_SECTIONS];
-    uint16_t flash_colours[SYSTEM_FLASH_COLOURS];       /* the word at each byte offset of the flash's colours */
+    uint16_t flash_colours[SYSTEM_FLASH_COLOURS];       /* the word at each even byte offset of the flash's colours, by offset / 2 */
     const uint16_t *flash_palettes;         /* the colour addresses the flash writes over, to the list's end */
     unsigned flash_palette_count;
 } SystemStage;

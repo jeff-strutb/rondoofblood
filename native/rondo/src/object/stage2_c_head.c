@@ -6,11 +6,14 @@
  * The head's states: 0 sets it up, 1 aims it, 2 swells the swing, 3 shrinks it, 4 falls. The swing is two sizes
  * (head_size_x and head_size_y) the body is placed at, at the angle ANGLE.
  */
+#include <stdio.h>
+#include <stdlib.h>
 #include "audio/audio.h"
 #include "data/stage2_c_tables.h"
 #include "math/math.h"
 #include "object/object.h"
 #include "object/stage2_c.h"
+#include "system/progress.h"
 
 /* The head's own state. */
 typedef OBJECT_OWN_VIEW {
@@ -62,7 +65,7 @@ static void move_with_scroll(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    object_set_px_x(o, (uint16_t)(object_px_x(o) + (int16_t)(int8_t)g.speed_x[0]));
+    object_set_px_x(o, (uint16_t)(object_px_x(o) + g.speed_x[0]));
 }
 
 /*
@@ -75,7 +78,7 @@ static void drip_from_body(unsigned slot)
     const Object *body = &g.objects[slot + 1u];
     Object *drop;
     int found;
-    uint8_t row;
+    unsigned pick;
 
     if ((g.wave_counter & 0x03u) != 0)
         return;
@@ -83,11 +86,12 @@ static void drip_from_body(unsigned slot)
     if (found < 0)
         return;
     drop = &g.objects[found];
-    row = (uint8_t)((next_random(&g.random) & 0x07u) << 1);
+    pick = next_random(&g.random) & 0x07u;
     drop->kind = 0x4B;
-    object_set_px_x(drop, (uint16_t)(object_px_x(body) + stage2_drip_offset(row)));
-    /* The Y low byte 12 above the body's; the screen byte is the drop's own (still clear) less one, plus the carry. */
-    object_set_px_y(drop, (uint16_t)(0xFF00u + object_px_y_in_screen(body) + 0xF4u));
+    object_set_px_x(drop, (uint16_t)(object_px_x(body) + stage2_drip_offset(pick)));
+    /* 12 above the body's place within its screen, as a signed whole pixel: the drop (just emptied) had screen 0, and the original
+       gave it screen $FF when the 12 went below the body's screen row (lo + $F4 without carry), screen 0 when it did not. */
+    object_set_px_y(drop, (uint16_t)((int)object_px_y_in_screen(body) - 12));
 }
 
 /*
@@ -101,7 +105,7 @@ static void splash_beside_body(unsigned slot)
     const Object *body = &g.objects[slot + 1u];
     Object *splash;
     int found;
-    uint8_t across, down;
+    int across, down;                           /* signed offsets, -8 to +7 */
 
     if ((g.wave_counter & 0x07u) != 0x06)
         return;
@@ -109,10 +113,10 @@ static void splash_beside_body(unsigned slot)
     if (found < 0)
         return;
     splash = &g.objects[found];
-    across = (uint8_t)((next_random(&g.random) & 0x0Fu) - 0x08u);
-    down = (uint8_t)((next_random(&g.random) & 0x0Fu) - 0x08u);
-    object_set_px_x(splash, (uint16_t)(object_px_x(body) + (int16_t)(int8_t)across));
-    object_set_px_y(splash, (uint16_t)(object_px_y(body) + (int16_t)(int8_t)down));
+    across = (int)(next_random(&g.random) & 0x0Fu) - 8;
+    down = (int)(next_random(&g.random) & 0x0Fu) - 8;
+    object_set_px_x(splash, (uint16_t)(object_px_x(body) + across));
+    object_set_px_y(splash, (uint16_t)(object_px_y(body) + down));
     splash->kind = 0x9D;
 }
 
@@ -157,17 +161,19 @@ static void place_flying_body(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Object *body = &g.objects[slot + 1u];
-    uint8_t across, down, step;
+    int8_t across, down;
+    uint8_t step;
 
     move_with_scroll(slot + 1u);
-    across = (uint8_t)(scale_by_cosine(ANGLE(o), head_size_x(o)) >> 16);
-    object_set_px_x(body, (uint16_t)(object_px_x(o) + (int16_t)(int8_t)across));
-    down = (uint8_t)(scale_by_sine(ANGLE(o), head_size_y(o)) >> 16);
-    object_set_px_y(body, (uint16_t)(object_px_y(o) + (int16_t)(int8_t)down));
+    across = step_whole(scale_by_cosine(ANGLE(o), head_size_x(o)));
+    object_set_px_x(body, (uint16_t)(object_px_x(o) + across));
+    down = step_whole(scale_by_sine(ANGLE(o), head_size_y(o)));
+    object_set_px_y(body, (uint16_t)(object_px_y(o) + down));
     if (o->substate == 0x02)
         return;
     step = ANGLE_STEP(o);
-    head_set_angle_turn(o, (uint16_t)(head_angle_turn(o) + (step << 8 | step)));
+    /* the original added the step byte to the turn's fraction and, with its carry, to the angle: one add of step + step/256 */
+    head_set_angle_turn(o, (uint16_t)(head_angle_turn(o) + step * 0x0101u));
 }
 
 /*
@@ -318,7 +324,8 @@ static void kill_head_when_body_hit(unsigned slot)
 /*
  * @routine 051F:4EA ChainHeadByState051B
  * WHAT IT DOES: Checks the head for a hit and goes to the state's handler: 0 sets up, 1 aims, 2 swells, 3 shrinks, 4 falls (the
- * state table has no other).
+ * state table has no other). The state is always 0 to 4 here: it starts 0, the record's load makes it 1, and only aim (1 to 2),
+ * swell (2 to 3, 3 to 4, which shrink sets back to 1) and the body's hit (to 4) change it.
  * WAITS: no.
  */
 void stage2_kind_49(unsigned slot)
@@ -330,7 +337,9 @@ void stage2_kind_49(unsigned slot)
     case 2: flying_head_swell(slot); break;
     case 3: flying_head_shrink(slot); break;
     case 4: flying_head_fall(slot); break;
-    default: break;                             /* the original would jump into what follows the table: never reached */
+    default:
+        fprintf(stderr, "rondo: stage2_kind_49: state %u is past the last (4)\n", (unsigned)g.objects[slot].state);
+        exit(1);
     }
 }
 
@@ -358,7 +367,7 @@ static void rise_and_clear_at_list_end(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(o) - 1u));    /* the low byte alone: no borrow from the screen */
+    object_add_px_y_in_screen(o, -1);           /* within its screen: the original's DEC of the Y low byte borrows nothing from the screen */
     if (object_play_list(slot, stage2_bubble_picture_list()) == FRAME_LIST_ENDED)
         object_clear(slot);
 }

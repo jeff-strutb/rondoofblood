@@ -4,6 +4,8 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage10s_tables.h"
@@ -11,9 +13,25 @@
 #include "object/stage10s.h"
 #include "player/player.h"
 #include "system/channels.h"
+#include "system/progress.h"
 
+/* A state past the last entry of the routine's jump table (the original runs the bytes after the table): the run stops. */
+static void stop_unhandled(const char *routine, unsigned state, unsigned last)
+{
+    fprintf(stderr, "rondo: %s: state %u has no handler (the table has entries up to %u)\n", routine, state, last);
+    exit(1);
+}
+
+#define SHAFT_STREAM 20u
 #define BOSS_SLOT 0x10u                 /* the boss, whose frame and state these follow */
 #define KIND_RISER 0xA4
+#define RISER_RISE_VX (-0x0140)         /* the riser drifts back at this X speed, then sways */
+#define RISER_RISE_VY (-0x01C0)
+#define CHIP_STEP_VY (-0x0C)            /* the armed chip's first step up, a whole speed */
+#define HOPPER_VY (-0x0600)
+#define DROP_VY (-0x0A00)
+#define SEEKER_SPEED_TOP 0x03C0u
+#define SEEKER_SPEED_FLOOR 0x0050u
 
 static uint8_t angle_to_player(unsigned slot)
 {
@@ -38,30 +56,33 @@ void stage10s_kind_21(unsigned slot)
         (void)object_load_record(slot);
         break;
     case 1:                             /* @routine 10CD:334 */
-        if (g.y_hi_screen[0] != 2 || scroll_px_in_screen(g.scroll_y[0]) >= 0x30 || (p->state | p->substate) != 0)
+        /* the level's Y screen is 2 and the scroll Y's pixel under $30: the level position from $0200 up to $0230 */
+        if (scroll_level_y(0) < 0x0200u || scroll_level_y(0) >= 0x0230u || (p->state | p->substate) != 0)
             break;
         player_force_pad(0x40, 0x10);
         o->state++;
         break;
-    default:                            /* @routine 10CD:358 */
+    case 2:                             /* @routine 10CD:358 */
         if (scroll_px_in_screen(g.scroll_y[0]) != 0) {
-            g.push_y = 0xFF00;          /* the push is 0 each frame (player_camera_frame clears it; nothing else in this stage writes it): low byte 0 */
+            g.push_y = step_with_whole(g.push_y, -1);   /* the reference writes zPushYHi $FF only (OpenVerticalShaft10CD, calls_b31.c:355): the low byte is kept */
             g.player_push = 0x09;
             break;
         }
-        g.scroll_y[0] = (g.scroll_y[0] >> 8) << 8;      /* its fraction 0 */
+        g.scroll_y[0] = scroll_with_fraction(g.scroll_y[0], 0);
         player_own()->pad_force_frames = 1;
         g.camera_mode = 0x0C;
         g.raster_effect = 0x1C;
         g.scroll_x_min_screen = 1;
-        g.scroll_x_max = 0x0600;        /* the limit's low byte is 0: every entry load writes it whole (x_max_high << 8), nothing in this stage writes it */
+        g.scroll_x_max = scroll_limit_with_screen(g.scroll_x_max, 0x06);        /* the limit's high byte alone (calls_b31.c:364) */
         g.level_axis = 0;
-        g.level_stream = 0xB229;
+        g.level_stream = SHAFT_STREAM;     /* the original sets $B229: the record after section 0's end mark, 20 records on from $B161 (generated: tools/tablegen/gen_object.c streams_after_end) */
         g.stage_flags |= 0x10u;
         sound_fade_music();
         (void)record_object_event(slot);
         object_clear(slot);
         break;
+    default:
+        stop_unhandled("stage10s_kind_21 (JumpByStateTable10CD319, table $C32B)", o->state, 2);
     }
 }
 
@@ -80,14 +101,14 @@ void stage10s_kind_23(unsigned slot)
     Object *o = &g.objects[slot];
     Stage10sSpawner *s = OBJECT_OWN(Stage10sSpawner, o);
     const Object *p = &g.objects[PLAYER_SLOT];
-    int8_t screen = (int8_t)object_y_screen(p);
     int to;
 
     if (o->state == 0) {
         (void)object_load_record(slot);
         return;
     }
-    if (screen >= 0 && (screen != 0 || object_px_y_in_screen(p) >= 0xF0) && s->wait == 0) {
+    /* the player's Y screen byte without bit 7 and (not 0 or his pixel $F0 or more): his Y from $00F0 up to $7FFF */
+    if (object_px_y_signed(p) >= 0x00F0 && s->wait == 0) {
         to = object_find_free(0x30, 0x40);  /* @routine 10CD:3D9 */
         if (to >= 0) {
             object_clear((unsigned)to);
@@ -133,18 +154,18 @@ void stage10s_kind_24(unsigned slot)
         o->sprite_set = 6;
         return;
     }
-    if ((int8_t)object_y_screen(o) < 0 || object_px_y_in_screen(o) < 0x68
+    if (object_above_screen(o) || object_px_y_in_screen(o) < 0x68
         || (object_x_screen(o) != 0 && object_px_x_in_screen(o) < 0xD0 && object_px_x_in_screen(o) >= 0x30)) {
         object_clear(slot);
         return;
     }
     riser_step_list(slot);
-    o->vx = (int16_t)0xFEC0;
+    o->vx = RISER_RISE_VX;
     if (o->facing_left != 0)
         object_negate_velocity_x(slot);
     object_apply_velocity_x(slot);
-    o->vx = (int16_t)(uint16_t)(scale_by_sine((uint8_t)(r->sway >> 8), 0x0020) >> 8);
-    o->vy = (int16_t)0xFE40;
+    o->vx = scale_by_sine((uint8_t)step_whole((int16_t)r->sway), 0x0020);
+    o->vy = RISER_RISE_VY;
     object_apply_velocity(slot);
     r->sway = (uint16_t)(r->sway + r->turn);
 }
@@ -159,7 +180,7 @@ OBJECT_OWN_FITS(Stage10sBat);
 /* A random angle on the player's side. */
 static uint8_t bat_angle_by_side(unsigned slot)
 {
-    unsigned side = object_side_of_player(slot) & 0x01u;
+    unsigned side = object_left_of_player(slot);
 
     return (uint8_t)((next_random(&g.random) & 0x7Fu) + stage10s_bat_angle_base(side));
 }
@@ -219,10 +240,12 @@ void stage10s_kind_26(unsigned slot)
         o->anim_timer = 0;
         o->state++;
         break;
-    default:                            /* @routine 10CD:181 */
+    case 4:                             /* @routine 10CD:181 */
         if (object_play_list(slot, stage10s_list(S10_LIST_BAT_END)) == FRAME_LIST_ENDED)
             object_clear(slot);
         break;
+    default:
+        stop_unhandled("stage10s_kind_26 (JumpByStateTable10CD019, table $C02B)", o->state, 4);
     }
 }
 
@@ -271,8 +294,8 @@ void stage10s_kind_28(unsigned slot)
             /* The chip with a start argument is started (@routine 10CC:550) in the first slot of $13 to $1F whose kind is 0, with no clear,
                so its speeds' fractions are run-time state (B): only the whole parts are set, the fractions kept
                (the table's step is a whole speed, low byte 0). */
-            object_set_vx_whole(o, (int8_t)(stage10s_chip_step_x(o->facing_left) >> 8));
-            object_set_vy_whole(o, (int8_t)0xF4);
+            object_set_vx_whole(o, step_whole(stage10s_chip_step_x(o->facing_left)));
+            object_set_vy_whole(o, CHIP_STEP_VY);
             object_apply_velocity(slot);
             direction = (boss->facing_left ^ 1u) & 1u;
         } else {
@@ -337,7 +360,7 @@ void stage10s_kind_2c(unsigned slot)
         object_clear(slot);
         return;
     }
-    list_channel_start(4, 2, 0x9C);
+    list_channel_start(4, LIST_KIND_ONCE, 0x9C);
 }
 
 /* @routine 10CC:6AD ArmOfSlot10_10CC: kind $2D, the boss's arm. Its record, hit-tested as $82; armed (its start argument), a plain
@@ -369,7 +392,7 @@ void stage10s_kind_2d(unsigned slot)
     n = (uint8_t)(boss->frame - 0xA6u);
     if (n >= 8) {
         o->hitbox_dx = 0;
-        o->hitbox_dy = 0xCC;
+        o->hitbox_dy = -0x34;
         o->hitbox_half_w = 0x10;
         o->hitbox_half_h = 0x0A;
         return;
@@ -400,7 +423,6 @@ void stage10s_kind_2e(unsigned slot)
     Stage10sSeeker *s = OBJECT_OWN(Stage10sSeeker, o);
     unsigned n = (uint8_t)(slot - 0x13u);
     uint8_t target;
-    uint8_t high, low;
 
     if (o->state == 0) {
         (void)object_load_record(slot);
@@ -418,17 +440,18 @@ void stage10s_kind_2e(unsigned slot)
     object_apply_velocity(slot);
     target = angle_to_player(slot);
     s->angle = (uint8_t)(turn_angle_toward(s->angle, target, 4) & 0xFCu);
-    high = (uint8_t)(s->speed >> 8);
-    low = (uint8_t)s->speed;
+    /* The speed starts at $0300, gains $10 and is held at $03C0, or loses $10 down to $0040, so it lies between $0040 and $03C0: the
+       reference's two byte tests (HomeArc10CD: high byte at least 3 and low byte at least $C0; high byte 0 and low byte under $50)
+       agree with these two compares. */
     if ((uint8_t)(s->angle - target + 8u) < 0x10) {
-        if (high >= 3 && low >= 0xC0) {
+        if (s->speed >= SEEKER_SPEED_TOP) {
             s->speed = 0x03C0;
             return;
         }
         s->speed = (uint16_t)(s->speed + 0x10u);
         return;
     }
-    if (high == 0 && low < 0x50)
+    if (s->speed < SEEKER_SPEED_FLOOR)
         return;
     s->speed = (uint16_t)(s->speed - 0x10u);
 }
@@ -444,7 +467,7 @@ void stage10s_kind_2f(unsigned slot)
         (void)object_load_record(slot);
         o->frame = 1;
         o->vx = stage10s_hopper_vx(o->facing_left);
-        o->vy = (int16_t)0xFA00;        /* state 0 of a half started in an emptied slot: Y speed 0 */
+        o->vy = HOPPER_VY;             /* state 0 of a half started in an emptied slot: Y speed 0 */
         return;
     }
     if (g.objects[BOSS_SLOT].substate < 3)
@@ -461,7 +484,7 @@ void stage10s_kind_30(unsigned slot)
 
     if (o->state == 0) {
         (void)object_load_record(slot);
-        o->vy = (int16_t)0xF600;        /* state 0 of a half started in an emptied slot: Y speed 0 */
+        o->vy = DROP_VY;              /* state 0 of a half started in an emptied slot: Y speed 0 */
         return;
     }
     (void)object_play_list(slot, stage10s_list(S10_LIST_DROP));

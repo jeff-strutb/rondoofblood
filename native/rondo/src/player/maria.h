@@ -28,7 +28,7 @@ typedef OBJECT_OWN_VIEW {
     uint8_t fly_angle;
     uint16_t fly_speed;
     uint8_t unused;
-    uint16_t fall_pull;
+    int16_t fall_pull;
 } MariaFlight;
 OBJECT_OWN_FITS(MariaFlight);
 /* Kinds 15 and 16 (the swoop): the same angle, and the speed (8.8) they swoop at one place on from items 3's and 8's. */
@@ -45,9 +45,8 @@ typedef OBJECT_OWN_VIEW {
     union {
         uint8_t wall_turns;             /* kind 2: the turns left at walls; at 0 it goes to state 4 instead of 3 */
         uint8_t piece_next;             /* crash kind 0: its next piece's slot less 6 (0 to 8) */
-        uint8_t kept_y;                 /* crash kind 1: her Y when it started (kept, not read again) */
         uint8_t attack_slot;            /* item 7's part: the slot of the attack's object it follows */
-        uint8_t spawned;                /* kind 17: 0 until it has made kind 23 */
+        bool spawned;                   /* kind 17: false until it has made kind 23 */
         uint8_t burst_value;            /* a burst piece (kind $9A): the value it is given */
         uint8_t companion_rows;         /* her companions: rows */
         uint8_t item4_tiles_done;       /* item 4: the tiles done */
@@ -55,22 +54,22 @@ typedef OBJECT_OWN_VIEW {
     union {
         uint8_t held_x_offset;          /* kind 12 (item 4's extra): her X less its own while caught above her */
         uint8_t piece_place;            /* crash kind 0: its next piece's place in the places table (0 to 15) */
-        uint8_t kept_x;                 /* crash kind 1: her X when it started (kept, not read again) */
         uint8_t burst_number;           /* a burst piece: its number */
         uint8_t companion_index;        /* her companions: the index */
     };
-    uint8_t unused[OWN_3670 - OWN_3568];
+    uint8_t unused[3];
     uint8_t rain_count;                 /* kind 15: the kind 11 pieces it has dropped (its low three bits pick the next place) */
 } MariaObjectOwn;
 OBJECT_OWN_FITS(MariaObjectOwn);
+OBJECT_OWN_PLACE(MariaObjectOwn, rain_count, 5);
 #define MARIA_OBJECT_OWN(o) OBJECT_OWN(MariaObjectOwn, o)
 
 static inline uint16_t object_fly_speed(Object *o) { return OBJECT_OWN(MariaFlight, o)->fly_speed; }
 static inline void object_set_fly_speed(Object *o, uint16_t speed) { OBJECT_OWN(MariaFlight, o)->fly_speed = speed; }
 static inline uint16_t object_swoop_speed(Object *o) { return OBJECT_OWN(MariaSwoop, o)->swoop_speed; }
 static inline void object_set_swoop_speed(Object *o, uint16_t speed) { OBJECT_OWN(MariaSwoop, o)->swoop_speed = speed; }
-static inline uint16_t object_fall_pull(Object *o) { return OBJECT_OWN(MariaFlight, o)->fall_pull; }
-static inline void object_set_fall_pull(Object *o, uint16_t pull) { OBJECT_OWN(MariaFlight, o)->fall_pull = pull; }
+static inline int16_t object_fall_pull(Object *o) { return OBJECT_OWN(MariaFlight, o)->fall_pull; }
+static inline void object_set_fall_pull(Object *o, int16_t pull) { OBJECT_OWN(MariaFlight, o)->fall_pull = pull; }
 
 /* ---- the table of jumps at the overlay's start ($A000 to $A02A), in order ---- */
 /* @routine 01DD:000 MariaVecFrame ($A000, MariaFrame at $A050; StagePlayerFrame): one frame of Maria: the pad, the hit gate, the

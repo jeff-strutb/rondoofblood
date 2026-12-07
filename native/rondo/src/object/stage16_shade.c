@@ -1,20 +1,21 @@
 /*
- * stage16_shade.c: stage 16's kind $2B (the objects' overlay at sector 18D9, its code at 18DD:134 to 18DD:25F): the shade drawn over the
- * screen as the boss dies. It works the marked raster effects' table (g.raster_marks, $3F8F on): the bands it marks (bit 7) follow the
+ * stage16_shade.c: stage 16's kind $2B: the shade drawn over the
+ * screen as the boss dies. It works the marked raster effects' table (g.raster_marks): the bands it marks (bit 7) follow the
  * deep wave in raster effect $1A, and their low seven bits are moved toward or away from the middle while the boss's health and its gauge
  * differ. The boss (object/stage16_boss.c) starts it from state 1 and moves it on from state 5.
  */
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "math/math.h"
 #include "object/stage16.h"
 #include "system/channels.h"
 
 #define BOSS_SLOT 0x10
-#define MARKS_FIRST 1u                  /* $3F90: the table's byte 0 is $3F8F, which the effects' step 0 never reads */
+#define MARKS_FIRST 1u                  /* the first byte of the table is never read by the effects' step 0 */
 #define MARKS 0x70u                     /* the bytes the shade marks and takes */
-#define MARKED 0x80u
 #define MARK_TRIES 0x10                 /* random tries before the search from the first */
 #define SHADE_LAST 0x1Bu                /* the bands the shade moves: the first $1C */
 #define SHADE_MIDDLE 0x0Eu
@@ -22,11 +23,9 @@
 #define DONE_SCRIPT 0x85
 #define DONE_SCRIPT_SLOT 0x0B
 #define HOLD_FRAMES 0x40
-#define HEALTH_NONE 0x80u               /* the boss's health negative: none left */
 
-/* Kind $2B's own state: the wave counter's low bit for this frame, and the frames of a hold (the original's $34B8 and $3510). */
+/* Kind $2B's own state: the frames of a hold. */
 typedef OBJECT_OWN_VIEW {
-    uint8_t wave_bit;
     uint8_t hold;
 } Stage16ShadeOwn;
 OBJECT_OWN_FITS(Stage16ShadeOwn);
@@ -36,6 +35,11 @@ static uint8_t *mark(unsigned index)
     return &g.raster_marks[MARKS_FIRST + index];
 }
 
+static bool *marked(unsigned index)
+{
+    return &g.raster_marked[MARKS_FIRST + index];
+}
+
 /* An entry with bit 7 as `want`: sixteen random picks below $70 first, then the first from the start; -1 when there is none. */
 static int pick(bool want)
 {
@@ -43,13 +47,14 @@ static int pick(bool want)
         unsigned index;
 
         do {
+            /* a 7-bit draw redrawn while it is $70 or more (18DD:173 MarkInPool18DD: index = random & $7F, again while >= $70) */
             index = next_random(&g.random) & 0x7Fu;
         } while (index >= MARKS);
-        if (((*mark(index) & MARKED) != 0) == want)
+        if (*marked(index) == want)
             return (int)index;
     }
     for (unsigned index = 0; index < MARKS; index++)
-        if (((*mark(index) & MARKED) != 0) == want)
+        if (*marked(index) == want)
             return (int)index;
     return -1;
 }
@@ -65,7 +70,7 @@ static void mark_one(unsigned slot)
     int index = pick(false);
 
     if (index >= 0) {
-        *mark((unsigned)index) |= MARKED;
+        *marked((unsigned)index) = true;
         return;
     }
     script_slot_start(DONE_SCRIPT_SLOT, 1, DONE_SCRIPT);
@@ -85,6 +90,7 @@ static void take_one(unsigned slot)
 
     if (index >= 0) {
         *mark((unsigned)index) = 0;
+        *marked((unsigned)index) = false;
         return;
     }
     OBJECT_OWN(Stage16ShadeOwn, o)->hold = HOLD_FRAMES;
@@ -101,21 +107,21 @@ static void take_one(unsigned slot)
  * frame's wave bit (the wave counter's low bit) is added. The moves wrap within seven bits.
  * WAITS: no.
  */
-static void shade_to_gauge(unsigned slot)
+static void shade_to_gauge(void)
 {
-    Stage16ShadeOwn *own = OBJECT_OWN(Stage16ShadeOwn, &g.objects[slot]);
-    uint8_t health = g.objects[BOSS_SLOT].health;
+    const Object *boss = &g.objects[BOSS_SLOT];
+    uint8_t health = boss->health;
     bool rising = false;
+    const unsigned wave_bit = g.wave_counter & 1u;      /* the wave counter's low bit for this frame */
 
-    own->wave_bit = g.wave_counter & 1u;
-    if ((health & HEALTH_NONE) == 0)
+    if (!object_health_none(boss))
         rising = health < g.boss_gauge_shown;
     for (int index = (int)SHADE_LAST; index >= 0; index--) {
         uint8_t *m = mark((unsigned)index);
         unsigned amount = (unsigned)index;
         bool add_wave = index >= (int)SHADE_MIDDLE;
 
-        if ((*m & MARKED) == 0)
+        if (!*marked((unsigned)index))
             continue;
         if (add_wave)
             amount = SHADE_LAST - (unsigned)index;
@@ -123,10 +129,11 @@ static void shade_to_gauge(unsigned slot)
             add_wave = (amount & 1u) != 0;
             amount >>= 1;
         }
-        amount = (amount + 1u) & 0xFFu;
+        amount += 1u;                   /* the amount is at most 14 here: it does not wrap a byte */
         if (add_wave)
-            amount = (amount + own->wave_bit) & 0xFFu;
-        *m = (uint8_t)((((rising ? *m + amount : *m - amount)) & 0x7Fu) | MARKED);
+            amount += wave_bit;
+        /* the band's seven bits wrap as the original's (calls_b*.c ShadeToGauge18DD: (value +- amount) & $7F, bit 7 kept set) */
+        *m = (uint8_t)((rising ? *m + amount : *m - amount) & 0x7Fu);
     }
 }
 
@@ -167,7 +174,7 @@ void stage16_kind_2b(unsigned slot)
         g.raster_effect++;
         break;
     case 5:
-        shade_to_gauge(slot);
+        shade_to_gauge();
         break;
     case 6:
         g.raster_effect--;
@@ -176,7 +183,12 @@ void stage16_kind_2b(unsigned slot)
     case 7:
         take_one(slot);
         break;
-    default:                            /* 1 and 8: an RTS ($C164) */
+    case 1:                             /* the table's plain returns (18DD:164) */
+    case 8:
         break;
+    default:
+        /* the state table at $C146 holds 9 words, states 0 to 8 ($C158 $C164 $C165 $C173 $C1DF $C1EA $C16D $C1AD $C164); the next word is $D220, not a handler */
+        fprintf(stderr, "rondo: stage16_shade.c stage16_kind_2b: state %u is past the 9 states of the table\n", (unsigned)o->state);
+        exit(1);
     }
 }

@@ -9,69 +9,70 @@
 
 #include "data/secret_pickup_data.h"
 #include "data/secret_pickup_tables.h"
+#include "data/data_internal.h"
 
 typedef struct PickupPlaces {
     bool present;
     SecretPickup numbers;
 } PickupPlaces;
 
-static const PickupPlaces places[OBJECT_OVERLAYS] = {
+static const PickupPlaces places[OBJECT_TABLES_STAGES] = {
     /*                         set place                     x       y     list  start      first             second      raster piece sound kind  far */
-    [OVERLAY_SECTOR_05C9] = { true, { 0, PICKUP_PLACE_LESS_SCROLL, 0x0080, 0x30, 0x81, 0x82, 5, 0x83, 5, 0x01, 0x89, 5, false, 0x23, 0x0D, 0x22, false } },
-    [OVERLAY_SECTOR_0729] = { true, { 0, PICKUP_PLACE_FIXED,       0x0080, 0x30, 0x81, 0x82, 5, 0x83, 5, 0x01, 0x89, 5, false, 0x23, 0x0D, 0x22, true  } },
-    [OVERLAY_SECTOR_0889] = { true, { 7, PICKUP_PLACE_FIXED,       0x0080, 0x30, 0x84, 0x83, 5, 0x84, 5, 0x4C, 0x8A, 5, false, 0x2E, 0x58, 0x2D, false } },
-    [OVERLAY_SECTOR_09E9] = { true, { 0, PICKUP_PLACE_LESS_SCROLL, 0x00C0, 0x30, 0x81, 0x82, 5, 0x83, 5, 0x01, 0x89, 5, true,  0x32, 0x0D, 0x31, false } },
-    [OVERLAY_SECTOR_0B49] = { true, { 0, PICKUP_PLACE_LESS_SCROLL, 0x00C0, 0x30, 0x82, 0x82, 5, 0x83, 5, 0x01, 0x89, 5, false, 0x22, 0x0D, 0x21, false } },
-    [OVERLAY_SECTOR_0CA9] = { true, { 0, PICKUP_PLACE_LESS_SCROLL, 0x0080, 0x30, 0x81, 0x82, 5, 0x83, 5, 0x01, 0x89, 5, false, 0x2F, 0x0D, 0x2E, false } },
-    [OVERLAY_SECTOR_0E09] = { true, { 0, PICKUP_PLACE_LESS_SCROLL, 0x00C0, 0x30, 0x81, 0x82, 5, 0x83, 5, 0x01, 0x89, 5, false, 0x22, 0x0D, 0x21, false } },
-    [OVERLAY_SECTOR_0F69] = { true, { 0, PICKUP_PLACE_LESS_SCROLL, 0x00C0, 0x30, 0x81, 0x82, 5, 0x83, 5, 0x01, 0x89, 5, false, 0x23, 0x0D, 0x22, false } },
-    [OVERLAY_SECTOR_10C9] = { true, { 0, PICKUP_PLACE_LEVEL,       0x0470, 0x28, 0x81, 0xA0, 8, 0xA1, 8, 0x01, 0xA7, 5, false, 0x2A, 0x0D, 0x29, false } },
-    [OVERLAY_SECTOR_13F9] = { true, { 0, PICKUP_PLACE_LESS_SCROLL, 0x00C0, 0x30, 0x85, 0x91, 5, 0x92, 5, 0x02, 0x98, 5, true,  0x44, 0x0E, 0x43, false } },
-    [OVERLAY_SECTOR_16C9] = { true, { 0, PICKUP_PLACE_FIXED,       0x0080, 0x18, 0x81, 0x87, 5, 0x88, 5, 0x01, 0x8E, 5, false, 0x2A, 0x0D, 0x29, false } },
+    [OBJECT_TABLES_STAGE2S] = { true, { 0, PICKUP_PLACE_LESS_SCROLL, 0x0080, 0x30, 0x81, 0x82, 5, 0x83, 5, 0x01, 0x89, 5, false, 0x23, 0x0D, 0x22, false } },
+    [OBJECT_TABLES_STAGE3S] = { true, { 0, PICKUP_PLACE_FIXED,       0x0080, 0x30, 0x81, 0x82, 5, 0x83, 5, 0x01, 0x89, 5, false, 0x23, 0x0D, 0x22, true  } },
+    [OBJECT_TABLES_STAGE4S] = { true, { 7, PICKUP_PLACE_FIXED,       0x0080, 0x30, 0x84, 0x83, 5, 0x84, 5, 0x4C, 0x8A, 5, false, 0x2E, 0x58, 0x2D, false } },
+    [OBJECT_TABLES_STAGE5S] = { true, { 0, PICKUP_PLACE_LESS_SCROLL, 0x00C0, 0x30, 0x81, 0x82, 5, 0x83, 5, 0x01, 0x89, 5, true,  0x32, 0x0D, 0x31, false } },
+    [OBJECT_TABLES_STAGE6S] = { true, { 0, PICKUP_PLACE_LESS_SCROLL, 0x00C0, 0x30, 0x82, 0x82, 5, 0x83, 5, 0x01, 0x89, 5, false, 0x22, 0x0D, 0x21, false } },
+    [OBJECT_TABLES_STAGE7S] = { true, { 0, PICKUP_PLACE_LESS_SCROLL, 0x0080, 0x30, 0x81, 0x82, 5, 0x83, 5, 0x01, 0x89, 5, false, 0x2F, 0x0D, 0x2E, false } },
+    [OBJECT_TABLES_STAGE8S] = { true, { 0, PICKUP_PLACE_LESS_SCROLL, 0x00C0, 0x30, 0x81, 0x82, 5, 0x83, 5, 0x01, 0x89, 5, false, 0x22, 0x0D, 0x21, false } },
+    [OBJECT_TABLES_STAGE9S] = { true, { 0, PICKUP_PLACE_LESS_SCROLL, 0x00C0, 0x30, 0x81, 0x82, 5, 0x83, 5, 0x01, 0x89, 5, false, 0x23, 0x0D, 0x22, false } },
+    [OBJECT_TABLES_STAGE10S] = { true, { 0, PICKUP_PLACE_LEVEL,       0x0470, 0x28, 0x81, 0xA0, 8, 0xA1, 8, 0x01, 0xA7, 5, false, 0x2A, 0x0D, 0x29, false } },
+    [OBJECT_TABLES_STAGE12S] = { true, { 0, PICKUP_PLACE_LESS_SCROLL, 0x00C0, 0x30, 0x85, 0x91, 5, 0x92, 5, 0x02, 0x98, 5, true,  0x44, 0x0E, 0x43, false } },
+    [OBJECT_TABLES_STAGE14S] = { true, { 0, PICKUP_PLACE_FIXED,       0x0080, 0x18, 0x81, 0x87, 5, 0x88, 5, 0x01, 0x8E, 5, false, 0x2A, 0x0D, 0x29, false } },
     /* stage 16's main route carries the secret routes' pickup (kinds $30 and $31) */
-    [OVERLAY_SECTOR_18D9] = { true, { 0, PICKUP_PLACE_FIXED,       0x0080, 0x18, 0x90, 0x89, 8, 0x8A, 8, 0x01, 0x90, 5, false, 0x31, 0x0D, 0x30, false } },
+    [OBJECT_TABLES_STAGE16] = { true, { 0, PICKUP_PLACE_FIXED,       0x0080, 0x18, 0x90, 0x89, 8, 0x8A, 8, 0x01, 0x90, 5, false, 0x31, 0x0D, 0x30, false } },
 };
 
-const SecretPickup *secret_pickup_of(ObjectOverlay overlay)
+const SecretPickup *secret_pickup_of(ObjectTablesStage stage)
 {
-    if ((unsigned)overlay >= OBJECT_OVERLAYS || !places[overlay].present)
+    if ((unsigned)stage >= OBJECT_TABLES_STAGES || !places[stage].present)
         return NULL;
-    return &places[overlay].numbers;
+    return &places[stage].numbers;
 }
 
-static const SecretPickupTables *tables(ObjectOverlay overlay)
+static const SecretPickupTables *tables(ObjectTablesStage stage)
 {
-    if ((unsigned)overlay >= OBJECT_OVERLAYS || !secret_pickup_tables[overlay]) {
-        fprintf(stderr, "rondo: overlay %u has no secret pickup tables\n", (unsigned)overlay);
+    if ((unsigned)stage >= OBJECT_TABLES_STAGES || !secret_pickup_tables[stage]) {
+        fprintf(stderr, "rondo: %s has no secret pickup tables\n", object_tables_stage_name(stage));
         exit(1);
     }
-    return secret_pickup_tables[overlay];
+    return secret_pickup_tables[stage];
 }
 
-FrameList secret_pickup_wait_list(ObjectOverlay overlay)
+FrameList secret_pickup_wait_list(ObjectTablesStage stage)
 {
-    return tables(overlay)->wait_list;
+    return tables(stage)->wait_list;
 }
 
-FrameList secret_pickup_fall_list(ObjectOverlay overlay)
+FrameList secret_pickup_fall_list(ObjectTablesStage stage)
 {
-    return tables(overlay)->fall_list;
+    return tables(stage)->fall_list;
 }
 
-FrameList secret_piece_fly_list(ObjectOverlay overlay)
+FrameList secret_piece_fly_list(ObjectTablesStage stage)
 {
-    return tables(overlay)->fly_list;
+    return tables(stage)->fly_list;
 }
 
 /* Four speeds a word each, at twice the pick, which is two bits. */
-int16_t secret_piece_vx(ObjectOverlay overlay, unsigned pick)
+int16_t secret_piece_vx(ObjectTablesStage stage, unsigned pick)
 {
-    return tables(overlay)->piece_vx[pick & 3u];
+    return tables(stage)->piece_vx[data_index(pick, 4u, __func__)];
 }
 
-int16_t secret_piece_vy(ObjectOverlay overlay, unsigned pick)
+int16_t secret_piece_vy(ObjectTablesStage stage, unsigned pick)
 {
-    return tables(overlay)->piece_vy[pick & 3u];
+    return tables(stage)->piece_vy[data_index(pick, 4u, __func__)];
 }
 
 /* @routine 05CA:41B ErodePattern05CA41B (the table of eight addresses), 05CA:43C ErodeVramWords05CA43C (the low byte stepped)
@@ -98,11 +99,11 @@ int16_t secret_piece_vy(ObjectOverlay overlay, unsigned pick)
    @routine 16CA:2D7 ErodeVramWords16CA2D7
    @routine 18DA:27E ErodePattern18DA27E
    @routine 18DA:29F ErodeVramWords18DA29F */
-TileWord secret_pickup_pattern_word(ObjectOverlay overlay, unsigned pattern, unsigned word)
+TileWord secret_pickup_pattern_word(ObjectTablesStage stage, unsigned pattern, unsigned word)
 {
     if (word >= SECRET_PICKUP_PATTERN_WORDS) {
         fprintf(stderr, "rondo: the pickup's pattern has no word %u\n", word);
         exit(1);
     }
-    return tables(overlay)->pattern_words[pattern & 7u][word];
+    return tables(stage)->pattern_words[pattern & 7u][word];
 }

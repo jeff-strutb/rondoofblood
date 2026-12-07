@@ -9,6 +9,8 @@
 #include "data/data_internal.h"
 #include "data/disc_data.h"
 
+#define ADPCM_SECTOR_BYTES 2048u          /* a disc sector: the streams' lengths are counted in them */
+
 /* ---- the stage tables: StageLoad. Two of each: the stages and the secret stages. ---- */
 static void stage_check(unsigned stage, bool secret)
 {
@@ -18,22 +20,38 @@ static void stage_check(unsigned stage, bool secret)
     }
 }
 
-uint8_t stage_scene_base(unsigned stage, bool secret)
+#define STAGE_SECOND_SCENE 2u           /* the stage's second scene is the table's number plus this, whatever the character */
+
+uint8_t stage_scene(unsigned stage, bool secret, unsigned character)
 {
     stage_check(stage, secret);
-    return secret ? disc_data.secret_stage_scenes[stage] : disc_data.stage_scenes[stage];
+    return (uint8_t)((secret ? disc_data.secret_stage_scenes[stage] : disc_data.stage_scenes[stage]) + character);
 }
 
-uint8_t stage_adpcm_base(unsigned stage, bool secret)
+uint8_t stage_second_scene(unsigned stage, bool secret)
 {
     stage_check(stage, secret);
-    return secret ? disc_data.secret_stage_adpcm[stage] : disc_data.stage_adpcm[stage];
+    return (uint8_t)((secret ? disc_data.secret_stage_scenes[stage] : disc_data.stage_scenes[stage]) + STAGE_SECOND_SCENE);
 }
 
-uint8_t stage_cd_track(unsigned stage, bool secret)
+uint8_t stage_adpcm(unsigned stage, bool secret, unsigned character)
 {
     stage_check(stage, secret);
-    return secret ? disc_data.secret_stage_tracks[stage] : disc_data.stage_tracks[stage];
+    return (uint8_t)((secret ? disc_data.secret_stage_adpcm[stage] : disc_data.stage_adpcm[stage]) + character);
+}
+
+#define DISC_NO_CD_TRACK 0xFFu          /* the tables' byte for a stage with no track of its own */
+
+bool stage_cd_track(unsigned stage, bool secret, unsigned *entry)
+{
+    uint8_t track;
+
+    stage_check(stage, secret);
+    track = secret ? disc_data.secret_stage_tracks[stage] : disc_data.stage_tracks[stage];
+    if (track == DISC_NO_CD_TRACK)
+        return false;
+    *entry = track;
+    return true;
 }
 
 /* ---- ADPCM: AdpcmLoad, AdpcmPlayFromDisc, AdpcmLoadFixed ---- */
@@ -54,23 +72,26 @@ static uint32_t adpcm_read(const char *kind, unsigned sound, unsigned limit, voi
     return n == UINT32_MAX ? 0 : n;
 }
 
-unsigned adpcm_sound_sectors(unsigned sound)
-{
-    return sound < ADPCM_SOUNDS ? disc_data.adpcm_sound_sectors[sound] : 0;
-}
-
 uint32_t adpcm_sound_read(unsigned sound, void *out, uint32_t max)
 {
     return adpcm_read("adpcm", sound, ADPCM_SOUNDS, out, max);
 }
 
-unsigned adpcm_stream_sectors(unsigned sound)
+unsigned adpcm_stream_bytes(unsigned sound)
 {
-    return sound < ADPCM_STREAMS ? disc_data.adpcm_stream_sectors[sound] : 0;
+    if (sound >= ADPCM_STREAMS) {
+        fprintf(stderr, "data: adpcm_stream_bytes: stream %u, the table has %u\n", sound, (unsigned)ADPCM_STREAMS);
+        exit(1);
+    }
+    return disc_data.adpcm_stream_sectors[sound] * ADPCM_SECTOR_BYTES;
 }
 
 uint32_t adpcm_stream_read(unsigned sound, void *out, uint32_t max)
 {
+    if (sound >= ADPCM_STREAMS) {
+        fprintf(stderr, "data: adpcm_stream_read: stream %u, the table has %u\n", sound, (unsigned)ADPCM_STREAMS);
+        exit(1);
+    }
     return adpcm_read("adpcm_stream", sound, ADPCM_STREAMS, out, max);
 }
 
@@ -85,23 +106,13 @@ uint32_t adpcm_fixed_read(void *out, uint32_t max)
     return n;
 }
 
-/* ---- the save file's slots: SaveProgress ---- */
-uint8_t save_slot_offset(unsigned slot)
-{
-    if (slot >= DISC_SAVE_SLOTS) {
-        fprintf(stderr, "data: save slot %u is not a slot\n", slot);
-        exit(1);
-    }
-    return disc_data.save_slot_offsets[slot];
-}
-
 /* ---- the sine and the arctangent: ScaleBySine and AngleOfFirstQuadrant ---- */
 uint16_t sine_word(unsigned step)
 {
-    return disc_data.sine[step & 0x7Fu];
+    return disc_data.sine[data_index(step, 128u, __func__)];
 }
 
-uint8_t arctangent_nibbles(uint8_t y_and_x)
+uint8_t arctangent(unsigned y, unsigned x)
 {
-    return disc_data.arctangent[y_and_x];
+    return disc_data.arctangent[data_index(y, DISC_ATAN_SIDE, __func__)][data_index(x, DISC_ATAN_SIDE, __func__)];
 }

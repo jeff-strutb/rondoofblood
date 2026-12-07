@@ -12,8 +12,6 @@
 void frame_update(const npce_input *input);
 /* The vertical blank's work, which frame_update calls first: the frame's count, the pad and the video half. */
 void frame_start(const npce_input *input);
-/* True while a wait runs (the original's LateFrame frames): the frame's logic does not run. */
-bool frame_waiting(void);
 /* Forgets any running wait (game_start calls it). */
 void frame_reset(void);
 

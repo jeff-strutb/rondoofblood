@@ -87,7 +87,7 @@ void stage7_kind_2d(unsigned slot)
     case 0: (void)object_load_record(slot); break;
     case 1: face_player_until_beaten(o); break;
     case 2: fall_dropping_pieces(slot, o); break;
-    default: break;
+    default: stage7_past_the_table("stage7_kind_2d", o->state, 3); break;   /* the table at $B7D0 has 3 entries */
     }
 }
 
@@ -103,8 +103,8 @@ OBJECT_OWN_FITS(OrbitGuard);
 static OrbitGuard *orbit_of(Object *o) { return OBJECT_OWN(OrbitGuard, o); }
 #define ORBIT_CENTRE 0x4C               /* the slot it circles */
 #define ORBIT_SWELL 0x2000              /* the sine's scale, and the speed it swells from */
-#define ORBIT_BASE_HIGH 0x24
-#define ORBIT_REACH_HITS 0x30           /* its hit box is on only while its speed's high byte is this or more */
+#define ORBIT_BASE_SPEED 0x2400         /* the speed it swells from, 8.8 */
+#define ORBIT_REACH_SPEED 0x3000        /* its hit box is on only while its speed (8.8) is this or more */
 #define ORBIT_HITBOX 2
 #define ORBIT_STEP 2
 #define LOOP_FLAG_KEPT_OFF 0xFDu        /* loop flags without bit 1 */
@@ -120,10 +120,10 @@ static void orbit(unsigned slot, Object *o)
 
     (void)object_play_list(slot, stage7_list(STAGE7_LIST_ORBIT));
     object_copy_place(ORBIT_CENTRE, slot);
-    speed = (uint16_t)(scale_by_sine(orbit_of(o)->pulse, ORBIT_SWELL) >> 8);
+    speed = (uint16_t)scale_by_sine(orbit_of(o)->pulse, ORBIT_SWELL);
     orbit_of(o)->pulse++;
-    speed = (uint16_t)(speed + (ORBIT_BASE_HIGH << 8));
-    o->hitbox_on = (speed >> 8) >= ORBIT_REACH_HITS ? ORBIT_HITBOX : 0;
+    speed = (uint16_t)(speed + ORBIT_BASE_SPEED);
+    o->hitbox_on = speed >= ORBIT_REACH_SPEED ? ORBIT_HITBOX : 0;
     object_set_velocity_from_angle(o, orbit_of(o)->angle, speed);
     object_apply_velocity(slot);
     orbit_of(o)->angle = (uint8_t)(orbit_of(o)->angle + ORBIT_STEP);
@@ -163,7 +163,7 @@ void stage7_kind_2e(unsigned slot)
         break;
     case 1: orbit(slot, o); break;
     case 2: fall_from_rest(slot, o); break;
-    default: break;
+    default: stage7_past_the_table("stage7_kind_2e", o->state, 3); break;   /* the table at $B84B has 3 entries */
     }
 }
 
@@ -172,7 +172,7 @@ void stage7_kind_2e(unsigned slot)
 #define KIND_SPAWNED 0x34
 #define SPAWN_HELD_SLOT 0x54            /* while this slot shows frame 4 it does not count */
 #define SPAWN_HELD_FRAME 4
-#define SPAWN_HELD_SCREEN 3             /* nor while the scroll stands at exactly $300 */
+#define SPAWN_HELD_X 0x0300             /* nor while the scroll stands at exactly this X */
 
 /* The spawner's own state. */
 typedef OBJECT_OWN_VIEW {
@@ -197,7 +197,7 @@ void stage7_kind_33(unsigned slot)
     }
     if (g.objects[SPAWN_HELD_SLOT].frame == SPAWN_HELD_FRAME)
         return;
-    if (g.x_hi_screen[0] == SPAWN_HELD_SCREEN && scroll_px_in_screen(g.scroll_x[0]) == 0)
+    if (scroll_level_x(0) == SPAWN_HELD_X)
         return;
     if (s->wait != 0) {
         s->wait--;

@@ -14,6 +14,7 @@
 #include "object/stage2.h"
 #include "object/stage7.h"
 #include "player/player.h"
+#include "system/progress.h"
 #include "system/tile_script.h"
 
 #define HIT_DAMAGING 5                  /* a hit taken of this or more is a damaging one; 1 to 4 a light one */
@@ -40,11 +41,10 @@ static void shove_to_edge_when_hit(unsigned slot)
     (void)object_contact_with_player(slot, SHOVE_WIDTH, SHOVE_HEIGHT);
     if (o->hit_taken == 0 || o->hit_taken >= HIT_DAMAGING)
         return;
-    o->vx = stage7_shove_speed(object_side_of_player(slot) & 1u);
+    o->vx = stage7_shove_speed(object_left_of_player(slot));
     object_apply_velocity_x(slot);
-    /* the screen X as one word: the screens added (a byte) over the pixel bytes added, the low sum's carry into the screen,
-       all wrapping in sixteen bits as the two byte adds did */
-    map_x = (uint16_t)(((g.x_hi_screen[0] + object_x_screen(o)) << 8) + scroll_px_in_screen(g.scroll_x[0]) + object_px_x_in_screen(o));
+    /* the block's level X from the scroll's: the sum of the two level positions, wrapping in sixteen bits */
+    map_x = (uint16_t)(scroll_level_x(0) + object_px_x(o));
     if (map_x != SHOVE_EDGE)
         return;
     sound_play(SOUND_SHOVED_HOME);
@@ -62,7 +62,8 @@ void stage7_kind_26(unsigned slot)
     switch (g.objects[slot].state) {
     case 0: (void)object_load_record(slot); break;
     case 1: shove_to_edge_when_hit(slot); break;
-    default: break;
+    case 2: break;                      /* the table names a bare return for state 2 (the entry at $B24A is an RTS) */
+    default: stage7_past_the_table("stage7_kind_26", g.objects[slot].state, 3); break;   /* the table at $B1EB has 3 entries */
     }
 }
 
@@ -135,12 +136,13 @@ void stage7_kind_27(unsigned slot)
 static void break_with_next_slot(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    Object *next = &g.objects[(slot + 1u) % OBJECT_SLOTS];
+    unsigned next_slot = stage7_slot(slot + 1u);
+    Object *next = &g.objects[next_slot];
 
     if (o->hit_taken < HIT_DAMAGING)
         return;
     sound_play(SOUND_BREAK);
-    (void)record_object_event((slot + 1u) % OBJECT_SLOTS);
+    (void)record_object_event(next_slot);
     next->vy = 0;
     next->state++;
     o->state++;
@@ -164,7 +166,8 @@ void stage7_kind_28(unsigned slot)
         o->hitbox_dy = BREAK_BOX_DOWN;
         break;
     case 1: break_with_next_slot(slot); break;
-    default: break;
+    case 2: break;                      /* the table names a bare return for state 2 (the entry at $B2ED is an RTS) */
+    default: stage7_past_the_table("stage7_kind_28", o->state, 3); break;   /* the table at $B2B7 has 3 entries */
     }
 }
 
@@ -187,6 +190,8 @@ void stage7_kind_29(unsigned slot)
 #define GUARD_BOX_DOWN 0x4B
 #define GUARD_UNTOUCHABLE 5
 #define SOUND_FALLEN 0x4E
+#define FALL_CLEAR_FROM_Y 0x0180u       /* it goes once its Y is from here to the end of the screen (Y $180 to $1FF) */
+#define FALL_CLEAR_UNTIL_Y 0x0200u
 
 /*
  * @routine 0BFB:321 FallThenClearLow0BFB
@@ -199,9 +204,9 @@ static void fall_then_clear_low(unsigned slot)
 
     object_apply_gravity_unlimited(slot);
     object_apply_velocity(slot);
-    if (object_y_screen(o) != 1 || (object_px_y_in_screen(o) & 0x80u) == 0)
+    if (object_px_y(o) < FALL_CLEAR_FROM_Y || object_px_y(o) >= FALL_CLEAR_UNTIL_Y)
         return;
-    if (g.objects[(slot + OBJECT_SLOTS - 1u) % OBJECT_SLOTS].start_arg != 0)
+    if (g.objects[stage7_slot(slot - 1u)].start_arg != 0)
         sound_play(SOUND_FALLEN);
     object_clear(slot);
 }
@@ -229,7 +234,7 @@ void stage7_kind_2a(unsigned slot)
         }
         break;
     case 2: fall_then_clear_low(slot); break;
-    default: break;
+    default: stage7_past_the_table("stage7_kind_2a", o->state, 3); break;   /* the table at $B300 has 3 entries */
     }
 }
 
@@ -238,13 +243,13 @@ void stage7_kind_2a(unsigned slot)
 /* The swinging pair's own state. */
 typedef OBJECT_OWN_VIEW {
     uint8_t angle;                      /* the angle of the swing */
-    uint8_t phase;                      /* the phase, which picks the swing's steps and scale */
     uint8_t ticks;                      /* a counter whose bit 4 picks the frame */
 } SwingingPair;
 OBJECT_OWN_FITS(SwingingPair);
 
 static SwingingPair *swinging(Object *o) { return OBJECT_OWN(SwingingPair, o); }
 #define SWING_FIRST_FRAME 0x0A
+#define SWING_PHASE 0                   /* the entry of the step and scale tables the swing reads (nothing ever sets another) */
 #define SWING_CARRIED_STATES 2          /* the object just before swings while it is below this state */
 
 /* One object moved up by the swing's speed. */
@@ -259,28 +264,23 @@ static void swing_slot(unsigned slot, int16_t speed)
  * @routine 0BFB:341 SwingSlotsBySine0BFB
  * WHAT IT DOES: Kind $2B. In state 0 loads the record; then steps its frame counter (frame $0A or $0B by its bit 4) and moves the
  * object two slots before it, and the one just before it while that is below state 2, up or down by the sine of its angle scaled
- * by its phase; the angle advances by the phase's step, and wrapping past $FF puts the phase back to 0.
+ * by its scale; the angle advances by its step.
  */
 void stage7_kind_2b(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    unsigned phase = swinging(o)->phase;
-    unsigned before = (slot + OBJECT_SLOTS - 1u) % OBJECT_SLOTS;
-    unsigned angle;
+    unsigned before = stage7_slot(slot - 1u);
     int16_t speed;
 
     if (o->state == 0) {
         (void)object_load_record(slot);
         return;
     }
-    swinging(o)->ticks = (uint8_t)(swinging(o)->ticks + stage7_swing_frame_step(phase));
+    swinging(o)->ticks = (uint8_t)(swinging(o)->ticks + stage7_swing_frame_step(SWING_PHASE));
     o->frame = (uint8_t)(((swinging(o)->ticks >> 4) & 1u) + SWING_FIRST_FRAME);
-    speed = (int16_t)(uint16_t)(scale_by_sine(swinging(o)->angle, (uint16_t)(stage7_swing_scale(phase) << 8)) >> 8);
-    swing_slot((slot + OBJECT_SLOTS - 2u) % OBJECT_SLOTS, speed);
+    speed = scale_by_sine(swinging(o)->angle, (uint16_t)(stage7_swing_scale(SWING_PHASE) << 8));
+    swing_slot(stage7_slot(slot - 2u), speed);
     if (g.objects[before].state < SWING_CARRIED_STATES)
         swing_slot(before, speed);
-    angle = (unsigned)swinging(o)->angle + stage7_swing_angle_step(phase);
-    swinging(o)->angle = (uint8_t)angle;
-    if (angle > 0xFFu)
-        swinging(o)->phase = 0;
+    swinging(o)->angle = (uint8_t)(swinging(o)->angle + stage7_swing_angle_step(SWING_PHASE));
 }

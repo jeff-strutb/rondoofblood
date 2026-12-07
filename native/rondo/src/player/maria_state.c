@@ -97,8 +97,9 @@ void maria_state_dispatch(void)
         maria_state_sequence();
         break;
     default:
-        /* the original's table has eighteen words; the state is never past them */
-        break;
+        /* the table (MariaStateHandlers $A2E3, read from the disc) has eighteen words, 0 to 17; the words after it are $9864 and
+           $F7AD, which name no code of her overlay: a state from 18 on has no routine in the original */
+        maria_stop_past_table("maria_state_dispatch", o->state, MARIA_STATES);
     }
 }
 
@@ -206,7 +207,7 @@ static void state_frame(void)
         maria_dying_step();
         return;
     }
-    if (object_px_y(o) < 0x8000 && (object_y_screen(o) == 1 || object_px_y_in_screen(o) == 0xFF)) {
+    if (object_px_y_signed(o) >= 0 && (object_y_screen(o) == 1 || object_px_y_in_screen(o) == 0xFF)) {
         maria_die();
         return;
     }
@@ -229,7 +230,7 @@ static void state_frame(void)
         maria_state_dispatch();
         return;
     }
-    if (ANIMATION(o) == ANIMATION_CRASH || ANIMATION(o) == ANIMATION_CRASH_AIR) {
+    if (o->animation == ANIMATION_CRASH || o->animation == ANIMATION_CRASH_AIR) {
         if ((o->hit_taken & HIT_KINDS) >= HIT_KIND_THREE) {
             pay_hit_damage();
             return;
@@ -291,8 +292,8 @@ WaitRun maria_frame(void)
     if (o->frame != before)
         maria_animation_sound();
     hitbox = maria_hitbox(maria_hitbox_number(o->frame));
-    o->hitbox_dx = (uint8_t)hitbox.dx;
-    o->hitbox_dy = (uint8_t)hitbox.dy;
+    o->hitbox_dx = hitbox.dx;
+    o->hitbox_dy = hitbox.dy;
     o->hitbox_half_w = hitbox.half_w;
     o->hitbox_half_h = hitbox.half_h;
     return WAIT_DONE;

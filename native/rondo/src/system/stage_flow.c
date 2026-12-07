@@ -5,11 +5,14 @@
  * its overlay, which data/ reads (data/system_tables.h).
  */
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/system_tables.h"
 #include "object/object.h"
+#include "player/player_camera.h"
 #include "player/player_internal.h"
+#include "system/layers.h"
 #include "system/pad.h"
 #include "system/reset.h"
 #include "system/stage.h"
@@ -39,26 +42,12 @@
 #define SOUND_LEAVE 0x8C
 /* The announcer object's own state: the pull (8.8) on its Y speed; its low byte is 0 once it has settled. */
 typedef OBJECT_OWN_VIEW {
-    uint8_t unused[OWN_3618];
+    uint8_t unused[4];
     uint16_t fall_pull;
 } AnnouncerFall;
 OBJECT_OWN_FITS(AnnouncerFall);
+OBJECT_OWN_PLACE(AnnouncerFall, fall_pull, 4);
 #define FALL_PULL_LOW(o) ((uint8_t)OBJECT_OWN(AnnouncerFall, o)->fall_pull)
-
-/* @routine 0255:067 ClearScrollSpeeds: every layer's scroll stopped.
-   @routine 024D:0C5 StageScrollSpeedsOff
-   @routine 10BD:0C5 MapThenFade10BD
-   @routine 0A8D:66A StepField82Table0A8D
-   @routine 0BED:66A StepField82Table0BED
-   @routine 0D4D:66A StepField82Table0D4D
-   @routine 12CD:0C5 StageScrollSpeedsOff12CD */
-void stage_scroll_speeds_off(void)
-{
-    for (unsigned i = 0; i < SCROLL_ENTRIES; i++) {
-        g.speed_x[i] = 0;
-        g.speed_y[i] = 0;
-    }
-}
 
 /* @routine 024D:66A StageSectionNext: the stage on to its next section: g.section_index counted on and g.section_entry from the order.
    @routine 05BD:66A StageSectionNext05BD
@@ -208,9 +197,13 @@ WaitRun stage_sub_entrance(void)
     case 2:
         run = fall(true);
         break;
-    default:
+    case 3:
         run = fall(false);
         break;
+    default:
+        /* StageEntranceByKind's table at $8315 (sector 0x24D offset 0x315) has 4 words, $831D $8340 $8361 $83B0; then $EC20 $A988 are not routines */
+        fprintf(stderr, "rondo: stage_sub_entrance: entrance kind %u is past the table's 4 kinds\n", (unsigned)g.entrance_kind);
+        exit(1);
     }
     if (run == WAIT_ON)
         return run;
@@ -309,8 +302,9 @@ static WaitRun cleared_finish(void)
         if (run == WAIT_ON)
             return run;
         g.step_x[0] = 0x0100;
-        /* DEC OBJ_X_LO (024D:5FC): the player is walked back a pixel against the scroll's pixel, so he stays where he stands on
-           the map while the camera moves on; the low byte alone, as the original's DEC (no borrow into the screen byte) */
+        /* DEC8(OBJ->x_lo[0]) (StageClearedScrollToEnd, 024D:5EE): the player is walked back a pixel against the scroll's pixel, so he
+           stays where he stands on the map while the camera moves on; the byte alone, as the original's DEC: it wraps at 0 and no borrow
+           reaches the screen byte */
         object_set_px_x_in_screen(&g.objects[0], (uint8_t)(object_px_x_in_screen(&g.objects[0]) - 1u));
         run = stage_camera_step();
         if (run == WAIT_ON)
@@ -319,14 +313,10 @@ static WaitRun cleared_finish(void)
         if (run == WAIT_ON)
             return run;
         if (scroll_screen(g.scroll_x[0]) == SCROLL_END_SCREEN) {
-            stage_scroll_speeds_off();
-            /* step 0 is $0100 from this frame's write above: no camera mode writes step 0 and no object does (stage 1's
-               sequence writes step 1 only), so the whole part dropped leaves 0 */
-            g.step_x[0] = 0;
-            /* the original clears step 2's fraction byte. This overlay is the first stage's one section (camera mode $0F, see stage_flow.c's
-               header), whose stage_camera_step just ran above and wrote step 2 whole as $0040 (player_stage_camera.c, camera_mode_parallax_fixed:
-               whole part 0, fraction $40; nothing else writes entry 2's step), so with the fraction cleared the step is 0 */
-            g.step_x[2] = 0;
+            scroll_speeds_clear();
+            /* StageClearedScrollToEnd (024D:5EE) clears step 0's whole part (step_x_hi[0]) and step 2's fraction (step_x_lo[2]) only */
+            g.step_x[0] = step_with_whole(g.step_x[0], 0);
+            g.step_x[2] = step_with_fraction(g.step_x[2], 0);
             sound_play(SOUND_LEAVE);
             g.exit_step++;
         }
@@ -371,7 +361,9 @@ static WaitRun cleared_finish(void)
         }
         break;
     default:
-        break;
+        /* StageClearedFinishByStep's table at $85E8 (sector 0x24D offset 0x5E8) has 3 words, $85EE $861E $8638; then $4820 $2084 are code bytes */
+        fprintf(stderr, "rondo: cleared_finish: exit step %u is past the table's 3 steps\n", (unsigned)g.exit_step);
+        exit(1);
     }
     at = 0;
     return WAIT_DONE;
@@ -427,8 +419,12 @@ WaitRun stage_sub_cleared(void)
         return cleared_leave();
     case CLEAR_WALK:
         return stage_cleared_walk();
-    default:
+    case CLEAR_DOOR:
         return stage_cleared_door();
+    default:
+        /* StageClearedByKind's table at $8409 (sector 0x24D offset 0x409) has 5 words, $8413 $8458 $85DB $8675 $870A; then $0920 $2040 are not routines */
+        fprintf(stderr, "rondo: stage_sub_cleared: clear kind %u is past the table's 5 kinds\n", (unsigned)g.clear_kind);
+        exit(1);
     }
 }
 
@@ -513,11 +509,14 @@ WaitRun stage_sub_death(void)
         }
         at = 2;
         /* fall through */
-    default:
+    case 2:
         run = stage_player_move();
         if (run == WAIT_ON)
             return run;
         break;
+    default:
+        fprintf(stderr, "rondo: stage_sub_death: resume point %u is past the 3 points\n", (unsigned)at);
+        exit(1);
     }
     at = 0;
     counted = 0;
@@ -564,7 +563,9 @@ WaitRun stage_sub_death(void)
             g.mode_step = 2;
         break;
     default:
-        break;
+        /* StageDeathByStep's table at $87C7 (sector 0x24D offset 0x7C7) has 7 words, $87D5 $87DE $87F3 $8823 $882B $8802 $8819; then $0C20 $20A0 are code bytes */
+        fprintf(stderr, "rondo: stage_sub_death: step %u is past the table's 7 steps\n", (unsigned)g.mode_step);
+        exit(1);
     }
     return WAIT_DONE;
 }

@@ -30,9 +30,9 @@ int16_t stage10_g3_pull_step(unsigned side);
 /* @routine 101D:781 PlayC792AndFall101D: the frame list of a falling piece. */
 FrameList stage10_g3_fall_list(void);
 
-/* @routine 101D:6F3 StartBySlotThenFall101D: by four times the slot less $10 (a byte, as the original's index), the first move's X
+/* @routine 101D:6F3 StartBySlotThenFall101D: by the slot less $10 (the entry), the first move's X
    (axis 0) or Y (axis 1) and the speed's, each 8.8. */
-int16_t stage10_g3_start_move(unsigned index, unsigned axis);
-int16_t stage10_g3_start_speed(unsigned index, unsigned axis);
+int16_t stage10_g3_start_move(unsigned entry, unsigned axis);
+int16_t stage10_g3_start_speed(unsigned entry, unsigned axis);
 
 #endif

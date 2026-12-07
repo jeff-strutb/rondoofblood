@@ -39,7 +39,7 @@ static void restart_animation(Object *o)
  */
 static void follow_owner_y(unsigned slot, Object *o)
 {
-    const Object *owner = &g.objects[thrown(o)->owner % OBJECT_SLOTS];
+    const Object *owner = &g.objects[stage7_slot(thrown(o)->owner)];
 
     object_set_px_y_in_screen(o, object_px_y_in_screen(owner));
     if (owner->state == OWNER_BEATEN)
@@ -100,6 +100,7 @@ void stage7_kind_3d(unsigned slot)
             o->vy = (int16_t)(o->vy + FLIGHT_FALL);
         break;
     default:
+        stage7_past_the_table("stage7_kind_3d", o->state, 3);   /* the table at $C342 has 3 entries */
         break;
     }
 }
@@ -163,6 +164,7 @@ void stage7_kind_3e(unsigned slot)
         }
         break;
     default:
+        stage7_past_the_table("stage7_kind_3e", o->state, 3);   /* the table at $C428 has 3 entries */
         break;
     }
     if (g.objects[slot].kind != 0)

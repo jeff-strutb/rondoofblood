@@ -4,6 +4,9 @@
  *
  * The kind's own bytes are named by use below; start_arg (the number, 0 to 2) picks its table rows.
  */
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "audio/audio.h"
 #include "data/stage4_s2_tables.h"
 #include "object/object.h"
@@ -59,7 +62,7 @@ static void face_player_in_some_states(unsigned slot)
     Object *o = &g.objects[slot];
 
     if (stage4_thrower_faces(o->state) != 0)
-        o->facing_left = object_side_of_player(slot) & 0x01u;
+        o->facing_left = object_left_of_player(slot);
 }
 
 /*
@@ -93,7 +96,7 @@ static void load_thrower_with_object(unsigned slot)
     Object *o = &g.objects[slot];
 
     (void)object_load_record(slot);
-    o->facing_left = object_side_of_player(slot) & 0x01u;
+    o->facing_left = object_left_of_player(slot);
     THROWER_WAIT(o) = 0x40;
     object_clear(slot - 1u);
     object_start_at_place(HELD_KIND, slot, slot - 1u);
@@ -112,7 +115,7 @@ static void step_and_walk(unsigned slot)
     uint16_t speed;
 
     (void)object_play_list(slot, stage4_thrower_walk_list());
-    speed = stage4_thrower_walk_speed((uint8_t)(THROWER_WAY(o) << 1));
+    speed = stage4_thrower_walk_speed(THROWER_WAY(o));
     o->vx = (int16_t)speed;
     (void)stage4_bounce_off_walls_high(slot, FLIP_MASK_WALK);
 }
@@ -131,7 +134,7 @@ static bool attack_when_wait_over(unsigned slot)
         THROWER_WAIT(o)--;
         return false;
     }
-    THROWER_WAIT(o) = stage4_thrower_wait((uint8_t)((o->start_arg << 3) + (THROWER_MOVES(o) & 0x07u)));
+    THROWER_WAIT(o) = stage4_thrower_wait(o->start_arg, THROWER_MOVES(o) & 0x07u);
     restart_animation(o);
     o->state = STATE_ATTACK;
     o->substate = 0;
@@ -186,7 +189,7 @@ static void choose_next_move(unsigned slot)
 
     if (object_px_x(o) < 0x100) {
         if (object_distance_y(slot).distance < LEVEL_DISTANCE) {
-            o->substate = stage4_thrower_move((uint8_t)((o->start_arg << 4) + (THROWER_MOVES(o) & 0x0Fu)));
+            o->substate = stage4_thrower_move(o->start_arg, THROWER_MOVES(o) & 0x0Fu);
             THROWER_MOVES(o)++;
             return;
         }
@@ -263,7 +266,7 @@ static void dash_along_list(unsigned slot)
         restart_in_state_3(slot);
         return;
     }
-    speed = stage4_thrower_dash_speed((uint8_t)(o->facing_left << 1));
+    speed = stage4_thrower_dash_speed(o->facing_left);
     o->vx = (int16_t)speed;
     if (o->anim_step < 0x02)
         return;
@@ -283,7 +286,11 @@ static void attack_by_substate(unsigned slot)
     case 2: throw_along_list(slot, 1); break;
     case 3: throw_along_list(slot, 2); break;
     case 4: dash_along_list(slot); break;
-    default: break;
+    /* The original's table has 5 entries (0 to 4), each named by a case above; a substate past them indexes code bytes there, so the
+     * original has no handler for it. */
+    default:
+        fprintf(stderr, "rondo: attack_by_substate: substate %u is past its table of 5 entries\n", (unsigned)(g.objects[slot].substate));
+        exit(1);
     }
 }
 
@@ -337,7 +344,7 @@ static void burning_debris(unsigned slot)
         return;
     if (o->frame != 0x1B)
         return;
-    speed = stage4_thrower_bounce((uint8_t)(THROWER_BOUNCES(o) << 1));
+    speed = stage4_thrower_bounce(THROWER_BOUNCES(o));
     o->vy = (int16_t)speed;
     if (THROWER_BOUNCES(o) != 0x06)
         THROWER_BOUNCES(o)++;
@@ -363,7 +370,11 @@ static void by_state(unsigned slot)
     case STATE_WALK_AWAY: walk_away_until_far(slot); break;
     case STATE_ATTACK: attack_by_substate(slot); break;
     case STATE_BURN: burning_debris(slot); break;
-    default: break;
+    /* The original's table has 6 entries (0 to 5), each named by a case above; a state past them indexes code bytes there, so the
+     * original has no handler for it. */
+    default:
+        fprintf(stderr, "rondo: by_state: state %u is past its table of 6 entries\n", (unsigned)(o->state));
+        exit(1);
     }
 }
 

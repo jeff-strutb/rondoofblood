@@ -4,6 +4,8 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage10_tables.h"
@@ -90,19 +92,19 @@ void stage10_kind_2b(unsigned slot)
             return;
         o->kind |= KIND_AWAKE;
         o->state++;
-        list_channel_start(WAKE_LIST_CHANNEL, 2, WAKE_LIST);
+        list_channel_start(WAKE_LIST_CHANNEL, LIST_KIND_ONCE, WAKE_LIST);
         script_slot_start(WAKE_SCRIPT_SLOT, 1, WAKE_SCRIPT);
     }
     g.camera_wave_phase = 0;
 }
 
 #define KEEP_FLIP 0xC0
-#define KEEP_AT 0x100u                  /* the stage lists' buffer from $7E00 */
+#define KEEP_PAGE 1u                    /* the terrain attribute page the original's $7E00 is */
 #define KEEP_BYTES 0x40u
 
 /*
  * @routine 101F:14A KeepArgsThenClear101F
- * WHAT IT DOES: Kind $35. With a start argument the player's sprite flip is $C0; $40 bytes of the stage lists' buffer from $7E00 take
+ * WHAT IT DOES: Kind $35. With a start argument the player's sprite flip is $C0; $40 terrain attributes (page 1, from $7E00 in the original) take
  * its start argument; it records its event and goes.
  * WAITS: no.
  */
@@ -112,7 +114,8 @@ void stage10_kind_35(unsigned slot)
 
     if (o->start_arg != 0)
         g.objects[PLAYER_SLOT].sprite_flip = KEEP_FLIP;
-    stage_lists_fill(KEEP_AT, KEEP_BYTES, o->start_arg);
+    for (unsigned i = 0; i < KEEP_BYTES; i++)
+        stage_terrain_attribute_set(KEEP_PAGE, (uint8_t)i, o->start_arg);
     (void)record_object_event(slot);
     object_clear(slot);
 }
@@ -130,7 +133,7 @@ void stage10_kind_46(unsigned slot)
 {
     if (g.boss_beaten == 0 && g.game_sub_mode != 0)
         return;
-    list_channel_start(WAKE_LIST_CHANNEL, 2, FINAL_LIST);
+    list_channel_start(WAKE_LIST_CHANNEL, LIST_KIND_ONCE, FINAL_LIST);
     script_slot_start(WAKE_SCRIPT_SLOT, 1, FINAL_SCRIPT);
     object_clear(slot);
 }
@@ -159,7 +162,8 @@ OBJECT_OWN_FITS(Stage10BurstOwn);
 #define BURST_SOUND 0x4E
 #define BURST_DEBRIS_TIMER 1
 #define BURST_INVULN 0x18
-#define BURST_VRAM_BUFFER 98            /* the stage VRAM buffer's byte the burst sets */
+#define BURST_MAP_ROW 6u                /* the stage's screen map entry the burst sets (the original's buffer byte 98) */
+#define BURST_MAP_COLUMN 2u
 #define BURST_VRAM_VALUE 0x13
 #define BURST_PIECE_KIND 0x9E
 #define BURST_SCATTER_FRAMES 0x50
@@ -167,7 +171,7 @@ OBJECT_OWN_FITS(Stage10BurstOwn);
 #define PIECE_SLOTS_FIRST 0x50          /* FindFreeSlotFrom50: slots $50 to $53 */
 #define PIECE_SLOTS_END 0x54
 #define BECOME_VX 0x0100
-#define BECOME_VY ((int16_t)0xFB00)
+#define BECOME_VY (-0x0500)             /* BurstAfterHitsThenBecomeKind101F writes vy_hi $FB, vy_lo 0 */
 #define BECOME_INVULN 0x16
 
 /* A jolt of the random move: the byte's low five bits less $10, -16 to 15. */
@@ -215,8 +219,8 @@ void stage10_kind_2a(unsigned slot)
         sound_play(BURST_HIT_SOUND);
         /* Kind $2A never moves by speed except in these jolts, which set both whole parts (low bytes 0 since the stream emptied the
            slot): so each speed is the whole value, and negating the whole part is negating the whole value. */
-        o->vx = (int16_t)(uint16_t)((uint16_t)(uint8_t)jolt() << 8);
-        o->vy = (int16_t)(uint16_t)((uint16_t)(uint8_t)jolt() << 8);
+        o->vx = (int16_t)(jolt() * 256);
+        o->vy = (int16_t)(jolt() * 256);
         object_apply_velocity(slot);
         start_debris_burst(slot, BURST_DEBRIS_TIMER);
         object_negate_velocity_x(slot);
@@ -226,7 +230,7 @@ void stage10_kind_2a(unsigned slot)
         if (--own->bursts_left != 0)
             return;
         draw_tile_script(0, 0);
-        g.stage_vram_buffer[BURST_VRAM_BUFFER] = BURST_VRAM_VALUE;
+        g.screen_map[BURST_MAP_ROW][BURST_MAP_COLUMN] = BURST_VRAM_VALUE;
         (void)record_object_event(slot);
         sound_play(BURST_SOUND);
         if (burst_piece(slot) < 0)
@@ -269,21 +273,26 @@ typedef OBJECT_OWN_VIEW {
 } Stage10ShiftOwn;
 OBJECT_OWN_FITS(Stage10ShiftOwn);
 
-#define SHIFT_LEFT_EDGE 0xFFC0u         /* an X from -$40 on is near enough to draw */
+#define SHIFT_LEFT_EDGE (-0x40)         /* an X from -$40 on is near enough to draw */
 #define SHIFT_NEAR_Y 0x10
 #define SHIFT_NEAR_X_FROM 0x46
 #define SHIFT_NEAR_X_TO 0x52
 #define SHIFT_PLAYER_STATE 1
 #define SHIFT_HOLD 0x10
 #define SHIFT_ROW_SCRIPT 0x0F
-#define SHIFT_SPEED_RIGHT 0x08
-#define SHIFT_SPEED_LEFT 0xF8
+#define SHIFT_SPEED_RIGHT 0x0800        /* the whole 8.8 speed: 8 pixels a frame (the reference writes vx_hi $08) */
+#define SHIFT_SPEED_LEFT (-0x0800)      /* -8 pixels a frame (vx_hi $F8) */
 #define SHIFT_FLAG_LIMIT 0x04           /* $208F bit 2: the right-hand block may make the most shifts */
 #define SHIFT_ROW_MOST 2
 
 static Stage10ShiftOwn *shift_own(unsigned slot)
 {
-    return OBJECT_OWN(Stage10ShiftOwn, &g.objects[slot % OBJECT_SLOTS]);
+    if (slot >= OBJECT_SLOTS) {
+        /* the neighbours of a shifting block are the slots next to it (slot - 1 .. slot + 2): one past the table is no object */
+        fprintf(stderr, "rondo: stage10 shift block: slot %u is past the object table (%u slots)\n", slot, (unsigned)OBJECT_SLOTS);
+        exit(1);
+    }
+    return OBJECT_OWN(Stage10ShiftOwn, &g.objects[slot]);
 }
 
 /* @routine 101F:047's tile script: item first_script plus shifts. */
@@ -327,10 +336,10 @@ void stage10_kind_3b(unsigned slot)
         o->state--;
         return;
     }
-    if ((object_px_x(o) & 0x8000u) != 0 && object_px_x(o) < SHIFT_LEFT_EDGE)
+    if (object_px_x_signed(o) < SHIFT_LEFT_EDGE)
         return;
     shift_draw(slot);
-    if ((object_side_of_player(slot) & 1u) != o->start_arg) {
+    if (object_left_of_player(slot) != o->start_arg) {
         own->held_frames = 0;
         return;
     }
@@ -350,9 +359,9 @@ void stage10_kind_3b(unsigned slot)
         if (own->shifts != 0) {
             own->shifts--;
             shift_own(slot + 1)->shifts--;
-            o->vx = (int16_t)(SHIFT_SPEED_LEFT << 8);         /* kind $3B only ever sets this byte, in a slot the stream emptied: its low byte is 0 */
-            g.objects[slot - 1].vx = (int16_t)(SHIFT_SPEED_LEFT << 8);
-            g.objects[slot + 1].vx = (int16_t)(SHIFT_SPEED_LEFT << 8);
+            o->vx = SHIFT_SPEED_LEFT;         /* kind $3B only ever sets this byte, in a slot the stream emptied: its low byte is 0 */
+            g.objects[slot - 1].vx = SHIFT_SPEED_LEFT;
+            g.objects[slot + 1].vx = SHIFT_SPEED_LEFT;
             o->state++;
             g.objects[slot - 1].state++;
             if (g.objects[slot + 1].state >= 2) {
@@ -373,9 +382,9 @@ void stage10_kind_3b(unsigned slot)
             own->shifts++;
             shift_own(slot + 1)->shifts++;
             shift_own(slot + 2)->shifts++;
-            o->vx = (int16_t)(SHIFT_SPEED_RIGHT << 8);
-            g.objects[slot + 1].vx = (int16_t)(SHIFT_SPEED_RIGHT << 8);
-            g.objects[slot + 2].vx = (int16_t)(SHIFT_SPEED_RIGHT << 8);
+            o->vx = SHIFT_SPEED_RIGHT;
+            g.objects[slot + 1].vx = SHIFT_SPEED_RIGHT;
+            g.objects[slot + 2].vx = SHIFT_SPEED_RIGHT;
             o->state++;
             g.objects[slot + 1].state++;
             object_apply_velocity_x(slot);

@@ -13,7 +13,7 @@
  *
  * Domains (the callers' values; the readers' own byte arithmetic where the index is a byte):
  *   wave script: x is the wave counter's low three bits ANDed with the item ready (hud/stage_tick.c), 8 entries.
- *   frame by state: the state is g.item_in_hand, a byte added to the table's address: 256 entries.
+ *   frame by state: the state is g.item_in_hand, 0 to 8 (the table's nine bytes; the byte after is code): 9 entries.
  *   sequence: step is the count halved at an even count below $1A (hud/stage_sequence.c): 0 to 12, 13 entries.
  *   tile step word: the step rounded down to even indexes it. Steps used (hud/number_blend.c): 0 and 1 (stock), 1, 3, 5 with the
  *     one after (score: 1 to 6), 3 and 5 with the one after (score added), 8 and 9 with the one after (hearts: 8 to 10): the
@@ -29,6 +29,7 @@
 
 #define HUD_TILE_STEP_PAIRS 6u          /* src/data/hud_data.h */
 #define HUD_TILE_ROWS 16u
+#define HUD_ITEM_FRAMES 9u              /* src/data/hud_data.h: the item in hand, 0 to 8 */
 #define SCENE_COMMON 5u                 /* system/mode.c: the scene loaded before every StageEnter, its banks $10 and $11 the stage's two */
 
 typedef struct Route {
@@ -71,7 +72,7 @@ static void emit(void)
         tg_load_scene(SCENE_COMMON);
         tg_print("{ %u, %s, {\n", r->stage, r->secret ? "true" : "false");
         tg_u8_array("wave_scripts", WAVE_SCRIPTS, wave_script);
-        tg_u8_array("frames_for_state", 256, frame_for_state);
+        tg_u8_array("frames_for_state", HUD_ITEM_FRAMES, frame_for_state);
         tg_print("    .sequence = {");
         for (unsigned s = 0; s < SEQUENCE_STEPS; s++)
             tg_print("\n        { 0x%02X, 0x%02X, 0x%02X, 0x%02X },", hud_sequence_first_script(s), hud_sequence_second_script(s),

@@ -1,8 +1,9 @@
 /*
  * player_data.h: Richter's tables as the game holds them: the schema of gen/player_data.c, which tools/tablegen/gen_player.c
  * writes from the disc (the player overlay, which the extraction readers load themselves: scene 0's first read). data/player_tables.c
- * reads them for the rest of the game (player_tables.h says what each is). An array's length is every index the game can give
- * its reader, and the reason is written at each; a reader ends the run with a message for an index past it.
+ * reads them for the rest of the game (player_tables.h says what each is). An array's length is the table's own entries in the original
+ * (the reference's ram.h labels give each one's extent; where there is none, the entries the game reads), and the reason is written
+ * at each; a reader ends the run with a message for an index past it.
  *
  * Domains used below (each from the code that reads the table):
  *   state: Richter's state is 0 to 12 (PLAYER_STATES): the thirteen words of the original's own state table; every write to it
@@ -12,7 +13,6 @@
  *   item: item_in_hand, 0 to 8 (PLAYER_ITEMS): its writers are 0 and the item change's table, which gives 2 to 8.
  *   attack kind: 0 (the whip) or the item attack table's values, 0 to 3 (PLAYER_ATTACK_KINDS).
  *   climb way: the state less 5, 0 to 3 (PLAYER_CLIMB_WAYS); the handlers that read it run in states 5 to 8 only.
- *   byte: an index the original took in a byte, 256.
  */
 #ifndef RONDO_PLAYER_DATA_H
 #define RONDO_PLAYER_DATA_H
@@ -26,9 +26,16 @@
 #define PLAYER_ITEMS 9
 #define PLAYER_ATTACK_KINDS 4
 #define PLAYER_CLIMB_WAYS 4
-#define PLAYER_ANIMATIONS 256
+#define PLAYER_CLIMB_LAND_STEPS 8       /* RichterClimbLandStepsRight 0xAE4E to Left 0xAE56, and Left's 8 (ram.h:599-600): by the column across a tile */
+#define PLAYER_ANIMATION_SOUNDS 122     /* AnimationSounds 0xBE8E to AnimationHitboxIndex 0xBF08 (ram.h:459-460) */
+#define PLAYER_ANIMATION_HITBOX_INDEXES 124     /* AnimationHitboxIndex 0xBF08 to AnimationHitbox 0xBF84 (ram.h:460-461) */
+#define PLAYER_ANIMATION_HITBOXES 12    /* the hitbox numbers the index table gives, 0 to 11 (gen_player.c checks it): the first 48 bytes of 0xBF84 */
+#define PLAYER_CHARGE_COLOURS 12        /* RichterChargePads 0xC4EB, 2 pads, then the colours to RichterFlashFlags 0xC4F9 (ram.h:759-760) */
+#define PLAYER_FLASH_FLAGS 12           /* RichterFlashFlags 0xC4F9 to RichterWhipAnimations 0xC505 */
+#define PLAYER_FRAME_HITBOXES 146       /* RichterFrameHitboxes 0xDD56 to RichterObjectHitboxes 0xDDE8 (ram.h:762-763) */
+#define PLAYER_OBJECT_HITBOXES 31       /* the hitbox numbers 0 to 30 that the frame table gives (the kind $0D pieces use 17 to 20); the
+                                           original's table has no label after it, so the entries the game reads are the table's */
 #define PLAYER_PROBES 4                 /* the probe pairs: two of the low climb, two of the high */
-#define PLAYER_HITBOXES 64              /* a hitbox number is taken times four in a byte: 64 of four bytes */
 #define PLAYER_OWN_SLOTS 16             /* slots 1 to 15, indexed by the slot */
 
 typedef struct PlayerData {
@@ -46,8 +53,8 @@ typedef struct PlayerData {
     uint8_t climb_land_states[4];                                   /* by facing, or facing plus 2 */
     uint8_t climb_land_frames[4];
     uint8_t climb_land_animations[4];
-    int8_t climb_land_steps_right[256];                            /* byte: g.column_x[0], a pixel across a tile, or the point's own X low byte off the map */
-    int8_t climb_land_steps_left[256];
+    int8_t climb_land_steps_right[PLAYER_CLIMB_LAND_STEPS];        /* by g.column_x[0], the pixel across a tile */
+    int8_t climb_land_steps_left[PLAYER_CLIMB_LAND_STEPS];
     uint8_t crash_frames[4 + PLAYER_ATTACK_KINDS];                  /* by 0 (states 5, 6) or 4 (states 7, 8) plus attack kind */
     int16_t climb_step_speeds[8];                                   /* by twice the climb way, and that plus 1: the 8.8 speed (a whole number of pixels) */
     uint8_t climb_pad_on[PLAYER_CLIMB_WAYS];                        /* by climb way */
@@ -86,19 +93,19 @@ typedef struct PlayerData {
     int8_t column_offsets[10];                                     /* by twice the column (0 to 4) plus facing */
     int8_t wall_reach[2];                                          /* by side, 0 or 1 */
     uint8_t wall_push_bits[2];                                      /* by side */
-    uint8_t animation_sounds[256];                                  /* byte: by frame */
-    uint8_t animation_hitbox_index[256];                            /* byte: by frame */
-    PlayerHitbox animation_hitbox[PLAYER_HITBOXES];                        /* by the hitbox number's low six bits (four times it, in a byte, was the original's index) */
+    uint8_t animation_sounds[PLAYER_ANIMATION_SOUNDS];               /* by frame */
+    uint8_t animation_hitbox_index[PLAYER_ANIMATION_HITBOX_INDEXES];    /* by frame */
+    PlayerHitbox animation_hitbox[PLAYER_ANIMATION_HITBOXES];       /* by the hitbox number */
     int8_t death_piece_x_offset[PLAYER_OWN_SLOTS];
     int8_t death_piece_y_offset[PLAYER_OWN_SLOTS];
     int8_t companion_place_y[4];                                   /* by (the frame tick's bit 1) | (slot less 1) of slots 1, 2 */
     int8_t companion_place_x[4];
     uint8_t whip_animations[PLAYER_STATES];                         /* by state */
     uint8_t charge_pads[2];                                         /* by facing */
-    uint8_t charge_colours[242];                                    /* by a charged whip's count less $0E, a byte (2 plus it was the original's index in the pads' table) */
-    uint8_t flash_flags[256];                                       /* byte: the count less $0E, in a byte */
-    uint8_t frame_hitboxes[256];                                    /* byte: by frame */
-    PlayerHitbox object_hitboxes[PLAYER_HITBOXES];                         /* by the hitbox number's low six bits (four times it, in a byte, was the original's index) */
+    uint8_t charge_colours[PLAYER_CHARGE_COLOURS];                  /* by a charged whip's count less $0E (2 plus it was the original's index in the pads' table) */
+    uint8_t flash_flags[PLAYER_FLASH_FLAGS];                        /* by the count less $0E */
+    uint8_t frame_hitboxes[PLAYER_FRAME_HITBOXES];                   /* by frame */
+    PlayerHitbox object_hitboxes[PLAYER_OBJECT_HITBOXES];           /* by the hitbox number */
     int16_t walk_speeds[PLAYER_FACINGS];                           /* by facing */
     int16_t backstep_speeds[PLAYER_FACINGS];
     int16_t jump_speeds[PLAYER_FACINGS];
@@ -115,7 +122,8 @@ typedef struct PlayerData {
     int16_t death_piece_y_speed[PLAYER_OWN_SLOTS];                 /* by slot, 1 to 15: the whole (negative) speed, as 16 bits */
     int16_t wall_lifts[6];                                         /* by the wall probe's column, below 6 */
     /* ---- the animations' lists, by animation: only those the game starts ---- */
-    PlayerAnimList animations[PLAYER_ANIMATIONS];
+    const PlayerAnimEntry *animations;                              /* by animation number, found by search: the animations the game starts */
+    unsigned animation_count;
 } PlayerData;
 
 extern const PlayerData player_data;

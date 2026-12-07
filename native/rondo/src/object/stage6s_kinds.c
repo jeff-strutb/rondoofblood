@@ -12,6 +12,7 @@
 #include "object/stage6s.h"
 #include "player/player.h"
 #include "system/channels.h"
+#include "system/progress.h"
 #include "system/tile_script.h"
 #include "video/video.h"
 
@@ -19,6 +20,8 @@
 #define KIND_BOSS 0x24
 #define KIND_THROWN 0x9A                /* the thrown item (the dispatch's entry $1A) */
 #define FULL_HEALTH 0x5C
+#define STATE_FALL 5u                  /* kind $23: from this state on it is pushed away and falls back */
+#define STATE_WAKE 3u                   /* kind $31: from this state on it wakes the slot its start argument names */
 
 static void add_vy(Object *o, int16_t add)
 {
@@ -102,7 +105,7 @@ void stage6s_kind_28(unsigned slot)
 
 typedef OBJECT_OWN_VIEW {
     uint8_t rises;
-    uint8_t wait;
+    int8_t wait;                        /* frames to its next rise, counted down: below 0 once the count has run out */
 } Stage6sColumn;
 OBJECT_OWN_FITS(Stage6sColumn);
 
@@ -136,8 +139,8 @@ void stage6s_kind_29(unsigned slot)
     case 2:
         g.start_pose = 2;
         player_force_pad(3, 0);
-        stage6s_debris_spurt(slot, c->wait);
-        if ((int8_t)--c->wait >= 0) {
+        stage6s_debris_spurt(slot, (uint8_t)c->wait);
+        if (--c->wait >= 0) {
             g.level_y_word = stage6s_shake(g.wave_counter & 0x03u);
             break;
         }
@@ -153,8 +156,7 @@ void stage6s_kind_29(unsigned slot)
         (void)record_object_event(slot);
         object_clear(slot);
         break;
-    default:
-        break;
+    default: stage6s_past_the_table("stage6s_kind_29", (unsigned)o->state, 3); break;
     }
 }
 
@@ -172,7 +174,7 @@ static void wall_pieces(unsigned slot)
     Object *o = &g.objects[slot];
 
     /* its Y pixel's low byte moves by the hitbox offset alone (no carry into the screen); the screen is the stream's: live */
-    object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(o) + o->hitbox_dy));
+    object_add_px_y_in_screen(o, o->hitbox_dy);
     for (unsigned left = 8; left != 0; left--) {
         int to = object_find_free(0x30u, 0x40u);
         Object *p;
@@ -186,7 +188,7 @@ static void wall_pieces(unsigned slot)
         THROWN_NUMBER(p) = 1;
         THROWN_ROW(p) = (uint8_t)(left - 1u);
     }
-    object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(o) - o->hitbox_dy));
+    object_add_px_y_in_screen(o, -(int)o->hitbox_dy);
 }
 
 /*
@@ -209,7 +211,7 @@ void stage6s_kind_2a(unsigned slot)
             break;
         }
         (void)object_load_record(slot);
-        o->hitbox_dy = 0xE8;
+        o->hitbox_dy = -0x18;
         draw_tile_script(2, 0);
         break;
     case 1:
@@ -248,8 +250,7 @@ void stage6s_kind_2a(unsigned slot)
         w->cracks = 3;
         o->state = 0;
         break;
-    default:
-        break;
+    default: stage6s_past_the_table("stage6s_kind_2a", (unsigned)o->state, 3); break;
     }
 }
 
@@ -260,6 +261,13 @@ void stage6s_kind_31(unsigned slot)
     Object *o = &g.objects[slot];
     uint8_t *count = &OBJECT_OWN(Stage6sWall, o)->cracks;
 
+    if (o->state >= STATE_WAKE) {               /* the reference's last arm takes every state from 3 on */
+        if (o->start_arg == 0)
+            return;
+        g.objects[o->start_arg].state = 2;
+        object_clear(slot);
+        return;
+    }
     switch (o->state) {
     case 0:
         (void)object_load_record(slot);
@@ -272,12 +280,6 @@ void stage6s_kind_31(unsigned slot)
         o->frame = (*count & 0x01u) ? 0x00 : 0x05;
         if (--*count == 0)
             o->state++;
-        break;
-    default:
-        if (o->start_arg == 0)
-            break;
-        g.objects[o->start_arg].state = 2;
-        object_clear(slot);
         break;
     }
 }
@@ -315,6 +317,13 @@ void stage6s_kind_23(unsigned slot)
     Object *o = &g.objects[slot];
     Stage6sGate *gate = OBJECT_OWN(Stage6sGate, o);
 
+    if (o->state >= STATE_FALL) {               /* the reference's last arm takes every state from 5 on (enemies_l8_st17.c:1026) */
+        object_apply_velocity(slot);
+        o->vx = (int16_t)(uint16_t)((uint16_t)o->vx - 0x0034u);
+        if (--gate->wait == 0)
+            o->state = 2;
+        return;
+    }
     switch (o->state) {
     case 0:
         (void)object_load_record(slot);
@@ -327,7 +336,7 @@ void stage6s_kind_23(unsigned slot)
             o->state++;
             break;
         }
-        if (object_side_of_player(slot) & 0x01u) {
+        if (object_left_of_player(slot)) {
             o->state++;
             break;
         }
@@ -342,7 +351,7 @@ void stage6s_kind_23(unsigned slot)
             break;
         o->state++;
         gate->wait = 0x10;
-        list_channel_start(5, 3, 0);
+        list_channel_start(5, LIST_KIND_COPIES, 0);
         break;
     case 3:
         if (--gate->wait != 0)
@@ -361,14 +370,6 @@ void stage6s_kind_23(unsigned slot)
         object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(o) + 1u));      /* the low byte alone: live screen */
         gate->place = (uint8_t)((gate->wait >> 3) + 0xC8u);
         burn_floor(gate);
-        break;
-    case 5:
-        object_apply_velocity(slot);
-        o->vx = (int16_t)(uint16_t)((uint16_t)o->vx - 0x0034u);
-        if (--gate->wait == 0)
-            o->state = 2;
-        break;
-    default:
         break;
     }
 }
@@ -414,7 +415,7 @@ void stage6s_kind_2b(unsigned slot)
             o->state++;
         break;
     default:
-        break;
+        break;                                  /* state 4 and on: the reference returns at once (enemies_l8_st17.c:777) */
     }
 }
 
@@ -484,7 +485,7 @@ void stage6s_kind_27(unsigned slot)
         o->vx = stage6s_leap_vx(o->facing_left);        /* a fresh slot: the fractions are 0 (the speeds are replaced below) */
         o->vy = (int16_t)0xE000;
         object_apply_velocity(slot);
-        s = stage6s_leap_speed(OBJECT_OWN(Stage6sScatterOwn, o)->index);
+        s = stage6s_leap_speed(OBJECT_OWN(Stage6sLeaper, o)->number);
         o->vx = s.vx;
         o->vy = s.vy;
         if (o->facing_left != 0)
@@ -539,8 +540,7 @@ void stage6s_kind_2e(unsigned slot)
         g.level_y_word = 0;
         object_clear(slot);
         break;
-    default:
-        break;
+    default: stage6s_past_the_table("stage6s_kind_2e", (unsigned)o->state, 3); break;
     }
 }
 
@@ -577,8 +577,7 @@ void stage6s_kind_2c(unsigned slot)
         object_apply_gravity_unlimited(slot);
         object_apply_velocity(slot);
         break;
-    default:
-        break;
+    default: stage6s_past_the_table("stage6s_kind_2c", (unsigned)o->state, 4); break;
     }
 }
 
@@ -637,7 +636,6 @@ void stage6s_kind_30(unsigned slot)
         r->dissolve = (uint8_t)((r->dissolve + 0x13u) & 0x3Fu);
         dissolve(r->dissolve);
         break;
-    default:
-        break;
+    default: stage6s_past_the_table("stage6s_kind_30", (unsigned)o->state, 2); break;
     }
 }

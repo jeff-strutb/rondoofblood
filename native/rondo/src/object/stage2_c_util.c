@@ -4,6 +4,7 @@
  */
 #include "object/object.h"
 #include "object/stage2_c.h"
+#include "system/progress.h"
 
 #define CHAIN_FIRST 0x10u               /* the segmented creature's eight slots */
 #define CHAIN_END 0x18u
@@ -65,7 +66,7 @@ void stage2_face_player_by_place(unsigned slot)
     if (object_px_x(o) < 0x100)
         left = object_px_x_in_screen(o) >= object_px_x_in_screen(&g.objects[0]);
     else
-        left = (object_px_x(o) & 0x8000u) == 0;
+        left = object_px_x_signed(o) >= 0;       /* past the first screen: right of the player unless the pixel is negative */
     o->facing_left = left ? 1 : 0;
 }
 
@@ -86,7 +87,7 @@ void stage2_start_eight_state2_when_hit(unsigned slot)
         g.objects[other].state = 2;
         g.objects[other].substate = 0;
     }
-    g.scroll_x_max = (uint16_t)(SCREEN_THREE << 8);   /* whole: the limit's low byte is 0, every entry load writes it whole (x_max_high << 8) and nothing in stage 2 writes it */
+    g.scroll_x_max = scroll_limit_with_screen(g.scroll_x_max, SCREEN_THREE);   /* the limit's high byte alone (StartEightState2WhenHit051B, stage02_objects_e.c:459) */
 }
 
 /*

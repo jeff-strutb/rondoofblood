@@ -2,11 +2,15 @@
  * stage2_a_walker.c: stage 2's kind $22 (the walker the spawner $21 starts: the record's 051B:2E7 and the routines its seven
  * states and their phases name) and kind $32 (the block that follows it, 051B:730).
  */
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "audio/audio.h"
 #include "data/stage2_a_tables.h"
 #include "object/object.h"
 #include "object/stage2.h"
 #include "object/stage2_a.h"
+#include "system/progress.h"
 
 #define HEIGHT_PROBE 4u                 /* the probe the walker asks the ground with */
 #define HEIGHT_PROBE_BLOCK 6u           /* and the block */
@@ -47,7 +51,7 @@ static void reset_animation(Object *o)
  * WHAT IT DOES: Sets the hit box: X offset 0, half width $0C, half height $18.
  * WAITS: no.
  */
-static void set_hitbox_0c18(Object *o)
+static void set_hitbox_half_12_by_24(Object *o)
 {
     o->hitbox_dx = 0;
     o->hitbox_half_w = 0x0C;
@@ -65,7 +69,7 @@ static void set_hitbox_0c18(Object *o)
 static void set_hitbox_by_frame(Object *o)
 {
     if (o->frame == 0x0A || o->frame == 0x0B) {
-        o->hitbox_dx = 0xF8;
+        o->hitbox_dx = -0x08;
         o->hitbox_dy = 0x04;
         o->hitbox_half_w = 0x14;
         o->hitbox_half_h = 0x14;
@@ -75,7 +79,7 @@ static void set_hitbox_by_frame(Object *o)
         o->hitbox_half_w = 0x0C;
         o->hitbox_half_h = 0x17;
     } else {
-        set_hitbox_0c18(o);
+        set_hitbox_half_12_by_24(o);
     }
 }
 
@@ -157,7 +161,7 @@ static void walk_turn_or_jump(unsigned slot, Object *o)
     unsigned hits;
 
     if ((WALK_CLOCK(o) & 0x1F) == 0 && object_distance_x(slot).distance < 0x24 && object_distance_y(slot).distance < 0x1C) {
-        WALK_SIDE(o) = object_side_of_player(slot) & 0x01;
+        WALK_SIDE(o) = object_left_of_player(slot);
         reset_animation(o);
         o->state = 3;
         return;
@@ -192,7 +196,7 @@ static void turn_then_state_2(unsigned slot, Object *o)
     set_hitbox_by_frame(o);
     if (object_play_list(slot, stage2_a_turn_list(WALK_SIDE(o) ^ o->facing_left)) != FRAME_LIST_ENDED)
         return;
-    set_hitbox_0c18(o);
+    set_hitbox_half_12_by_24(o);
     o->state = 2;
 }
 
@@ -217,7 +221,8 @@ void stage2_start_four_pieces(unsigned slot)
  * WHAT IT DOES: State 4 (the walker waiting as a scenery piece): substate 0 draws the tile script bits 4 to 6 of its start argument
  * name; substate 1, once the camera has brought it to the column in the argument's low digit, draws the next script, clears the
  * next slot, starts four pieces, records its event, plays sound $81, and takes a hit box; substate 2 lands (probe height 4) and
- * then faces the player, takes an X speed by its side, and goes to state 2.
+ * then faces the player, takes an X speed by its side, and goes to state 2. The substate is 0 on entering the state and rises by one in
+ * cases 0 and 1; case 2 leaves the state.
  * WAITS: no.
  */
 static void state_4(unsigned slot, Object *o)
@@ -245,14 +250,16 @@ static void state_4(unsigned slot, Object *o)
     case 2:
         if ((object_stop_on_landing(slot, HEIGHT_PROBE, true, false) & PROBE_FLOOR) == 0)
             break;
-        bits = object_side_of_player(slot) & 0x01u;
+        bits = object_left_of_player(slot);
         o->facing_left = (uint8_t)bits;
         o->vx = stage2_a_side_speed(bits);
         WALK_SIDE(o) = 0;
         o->state = 2;
         o->substate = 0;
         break;
-    default: break;
+    default:
+        fprintf(stderr, "rondo: state_4 (kind $22): sub-state %u is outside 0 to 2\n", (unsigned)(o->substate));
+        exit(1);
     }
 }
 
@@ -263,7 +270,8 @@ static void state_4(unsigned slot, Object *o)
  * @routine 051B:648 StepListB66BToState2
  * WHAT IT DOES: State 5 (the walker on guard): substate 0 starts a kind $32 piece in the next slot; substate 1 walks, back and forth
  * by WALK_SIDE, until the player is within $60 along X and $20 along Y or the start argument counts down; substate 2 steps its
- * list and then runs off ($FEE0 sideways) into state 2.
+ * list and then runs off ($FEE0 sideways) into state 2. The substate is 0 on entering the state and rises by one in cases 0 and 1; case 2
+ * leaves the state.
  * WAITS: no.
  */
 static void state_5(unsigned slot, Object *o)
@@ -302,7 +310,9 @@ static void state_5(unsigned slot, Object *o)
         o->state = 2;
         o->substate = 0;
         break;
-    default: break;
+    default:
+        fprintf(stderr, "rondo: state_5 (kind $22): sub-state %u is outside 0 to 2\n", (unsigned)(o->substate));
+        exit(1);
     }
 }
 
@@ -313,7 +323,8 @@ static void state_5(unsigned slot, Object *o)
  * @routine 051B:52F ThrowOnAnimation051B
  * WHAT IT DOES: State 6 (hurt): stops on landing (probe height 4), then by substate: 0 no hit box, animation from the start, a count
  * of 4; 1 counts it out; 2 steps the throwing list and clears the object when it ends, and at frame $1D or later of a changed
- * step starts a thrown object (the kind and speeds THROW_NUMBER counts through) in a free slot from $30, with sound $15.
+ * step starts a thrown object (the kind and speeds THROW_NUMBER counts through) in a free slot from $30, with sound $15. The substate is
+ * 0 on entering the state (the hit sets it) and rises by one in cases 0 and 1; case 2 ends in clearing the object.
  * WAITS: no.
  */
 static void state_6(unsigned slot, Object *o)
@@ -354,7 +365,9 @@ static void state_6(unsigned slot, Object *o)
         object_apply_velocity((unsigned)to);
         THROW_NUMBER(o)++;
         break;
-    default: break;
+    default:
+        fprintf(stderr, "rondo: state_6 (kind $22): sub-state %u is outside 0 to 2\n", (unsigned)(o->substate));
+        exit(1);
     }
 }
 
@@ -362,7 +375,8 @@ static void state_6(unsigned slot, Object *o)
  * @routine 051B:2E7 CountCheckThenByState051B
  * @routine 051B:350 JumpByPhaseTable051B350
  * WHAT IT DOES: Counts WALK_CLOCK up, sends a hit object to state 6, and runs the handler of the object's state: 0 start, 1 walking
- * (by phase), 2 walk or jump, 3 turn, 4 waiting as scenery, 5 on guard, 6 hurt.
+ * (by phase), 2 walk or jump, 3 turn, 4 waiting as scenery, 5 on guard, 6 hurt. The state is 0 to 6: the record's load makes 0 into
+ * 1 and sets 4 or 5; the walk raises 1 to 2; the hit sets 6 and nothing raises it.
  * WAITS: no.
  */
 void stage2_kind_22(unsigned slot)
@@ -383,7 +397,9 @@ void stage2_kind_22(unsigned slot)
     case 4: state_4(slot, o); break;
     case 5: state_5(slot, o); break;
     case 6: state_6(slot, o); break;
-    default: break;
+    default:
+        fprintf(stderr, "rondo: stage2_kind_22: state %u is outside 0 to 6\n", (unsigned)(o->state));
+        exit(1);
     }
 }
 
@@ -443,7 +459,8 @@ static void land_with_speeds(unsigned slot, Object *o)
  * @routine 051B:7C4 StepListB819
  * @routine 051C:052 StepThenCountOutOrLand051B
  * WHAT IT DOES: Under state 4, a hit restarts its animation, sets BLOCK_COUNT $20 and state 4; then the handler of its state: 0 loads the
- * record, 1 follows the walker, 2 jumps up and left ($FE80, $FC80), 3 steps and lands, 4 steps, counts BLOCK_COUNT out and lands.
+ * record, 1 follows the walker, 2 jumps up and left ($FE80, $FC80), 3 steps and lands, 4 steps, counts BLOCK_COUNT out and lands. The state
+ * is 0 to 4: the load makes 0 into 1, follow_block and case 2 raise it by one, the hit sets 4, and case 4 ends in clearing the object.
  * WAITS: no.
  */
 void stage2_kind_32(unsigned slot)
@@ -476,6 +493,8 @@ void stage2_kind_32(unsigned slot)
         }
         land_with_speeds(slot, o);
         break;
-    default: break;
+    default:
+        fprintf(stderr, "rondo: stage2_kind_32: state %u is outside 0 to 4\n", (unsigned)(o->state));
+        exit(1);
     }
 }

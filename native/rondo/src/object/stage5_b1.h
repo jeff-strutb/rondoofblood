@@ -25,7 +25,7 @@ void stage5_enter_state_four_on_flag(unsigned slot);            /* @routine 093C
 bool stage5_touches_player_mark(unsigned slot);                 /* @routine 093C:082 TouchesPlayerMark: true when the mark applies */
 void stage5_set_hitbox_dx_from_frame(unsigned slot);            /* @routine 093C:10A SetHitboxDxFromFrame */
 /* Kind $28's states (the table at $BCF7) and what follows them. */
-void stage5_start_sideways_and_spawn_29b(unsigned slot);        /* @routine 093C:4FD StartSidewaysAndSpawn29B (state 0) */
+void stage5_start_sideways_and_spawn_shot(unsigned slot);        /* @routine 093C:4FD StartSidewaysAndSpawn29B (state 0) */
 void stage5_countdown_sound_then_next_state(unsigned slot);     /* @routine 093C:534 CountdownSoundThenNextState (state 1) */
 void stage5_animate_hitbox_then_expire(unsigned slot);          /* @routine 093C:54C AnimateHitboxThenExpire (state 2) */
 void stage5_follow_parent_y_and_leave(unsigned slot);           /* @routine 093C:48F FollowParentYAndLeave */

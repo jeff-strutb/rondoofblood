@@ -19,7 +19,7 @@
 #define LOOK_AGAIN_SOLID 0x01u
 #define LOOK_AGAIN_KEEPS 0x5Eu          /* what a second solid look leaves of the answer */
 #define LOOK_AGAIN_RISE 8u
-#define DEADLY_THROW 0x40               /* the Y speed deadly ground gives (8.8) */
+#define DEADLY_THROW 0x40               /* the Y speed deadly ground sets (8.8): a quarter pixel a frame, downward */
 #define REQUEST_FLOOR_LIFT (PROBE_FLOOR | PROBE_FLOOR_PUSH)
 #define REQUEST_WALL_PUSH (PROBE_WALL | PROBE_WALL_PUSH)
 
@@ -61,14 +61,25 @@ static void lookup(unsigned probe, unsigned slot)
             read = stage_tile_read((uint16_t)(col.dx + object_px_x(o)), (uint16_t)(col.dy + object_px_y(o)));
         g.tile_hit[c] = read.answer;
         g.tile_depth_x[c] = read.across;
-        g.tile_depth_y[c] = read.down;
+        g.tile_depth_y[c] = (int8_t)read.down;
     }
+}
+
+/* The Y of the second look: the point's Y low byte less 8, and when that byte was under 8 one more (the reference adds $F8 and then $FF
+   with the first add's carry to the low byte alone: terrain.c terrain_lookup_alt_columns lines 1032-1036), the screen row of the
+   point kept. A point whose low byte is 0 to 7 is read at low byte + 247 on the same row, not one row up. */
+static uint16_t raised_point_y(uint16_t y)
+{
+    uint8_t low = (uint8_t)y;
+    uint8_t raised = low >= LOOK_AGAIN_RISE ? (uint8_t)(low - LOOK_AGAIN_RISE) : (uint8_t)(low + 0x100u - LOOK_AGAIN_RISE - 1u);
+
+    return (uint16_t)(y - low + raised);
 }
 
 /*
  * @routine 024F:60B TerrainLookupAltB
- * WHAT IT DOES: The lookup, then a second look at each column that found something solid (and no bit 7): eight pixels above it, and
- * if that too is solid the floor bits come off the column's answer.
+ * WHAT IT DOES: The lookup, then a second look at each column that found something solid (and no bit 7): eight pixels above it
+ * (raised_point_y), and if that too is solid the floor bits come off the column's answer.
  * WAITS: no.
  */
 static void lookup_alt(unsigned probe, unsigned slot)
@@ -84,18 +95,10 @@ static void lookup_alt(unsigned probe, unsigned slot)
         if ((wanted & LOOK_AGAIN_SKIP) != 0 || wanted == 0)
             continue;
         col = object_probe_column(probe, c);
-        read = stage_tile_read((uint16_t)(col.dx + object_px_x(o)), (uint16_t)(col.dy + object_px_y(o) - LOOK_AGAIN_RISE));
+        read = stage_tile_read((uint16_t)(col.dx + object_px_x(o)), raised_point_y((uint16_t)(col.dy + object_px_y(o))));
         if (read.answer & LOOK_AGAIN_SOLID)
             g.tile_hit[c] &= LOOK_AGAIN_KEEPS;
     }
-}
-
-void object_terrain_lookup(unsigned probe, unsigned slot, bool alt)
-{
-    if (alt)
-        lookup_alt(probe, slot);
-    else
-        lookup(probe, slot);
 }
 
 /*
@@ -144,11 +147,12 @@ static uint8_t floor_hit(uint8_t request, unsigned slot, unsigned column, uint8_
 
     answer |= PROBE_FLOOR;
     if (request & PROBE_FLOOR_PUSH)
-        object_set_px_y(o, (uint16_t)(object_px_y(o) - (int16_t)(int8_t)g.tile_depth_y[column]));
+        object_set_px_y(o, (uint16_t)(object_px_y(o) - g.tile_depth_y[column]));
     return probe_walls(request, slot, height, answer);
 }
 
-/* Deadly ground throws the object up at a fixed speed (DEADLY_THROW/256 pixel a frame), with no X speed. */
+/* Deadly ground sets the object's Y speed to DEADLY_THROW (8.8; positive is downward: gravity adds to vy and a landing needs vy >= 0)
+   and its X speed to 0. */
 static uint8_t deadly_hit(unsigned slot, uint8_t answer)
 {
     Object *o = &g.objects[slot];
@@ -160,8 +164,8 @@ static uint8_t deadly_hit(unsigned slot, uint8_t answer)
 
 /*
  * @routine 0047:1C9 ProbeFloorRead
- * WHAT IT DOES: After a floor lookup: reads the three columns it filled; deadly ground in any of them throws the object up and sets
- * the answer's spikes bit; otherwise the first column with a solid top is the floor. Then the wall half.
+ * WHAT IT DOES: After a floor lookup: reads the three columns it filled; deadly ground in any of them sets the object's Y speed
+ * (deadly_hit) and the answer's spikes bit; otherwise the first column with a solid top is the floor. Then the wall half.
  * WAITS: no.
  */
 static uint8_t floor_read(uint8_t request, unsigned slot, uint8_t height, uint8_t answer)
@@ -180,8 +184,8 @@ static uint8_t floor_read(uint8_t request, unsigned slot, uint8_t height, uint8_
  * @routine 0047:295 ProbeTerrainFrontColumn
  * WHAT IT DOES: Asks what terrain an object touches, and on request acts on it. Bit 0 asks about the floor, bit 3 lifts the object
  * out of it; bit 1 asks about walls, bit 5 pushes the object out. The answer has bit 0 for floor, bit 1 for wall, bit 4 for deadly
- * ground, which also throws the object. `height` picks the probe of the overlay's table. The second routine looks the floor up with
- * the lookup that looks again; the third does that too and reads only the first column: deadly throws, any floor bit is floor.
+ * ground, which also sets the object's Y speed (deadly_hit). `height` picks the probe of the overlay's table. The second routine looks the floor up with
+ * the lookup that looks again; the third does that too and reads only the first column: deadly sets the speed, any floor bit is floor.
  * WAITS: no.
  */
 uint8_t object_probe_terrain(uint8_t request, unsigned slot, uint8_t height, ProbeLook look)

@@ -24,8 +24,9 @@ FrameList puff_list(void);
 FrameList picture_list(uint8_t start_arg);
 /* FlickerColoursThenDrawWater (051D:4C6): the script number for a row 0 to 15. */
 uint8_t flicker_script(unsigned row);
-/* StartScriptWhenOtherAdvances (051D:624): the script by (twice the stage part plus 1) plus the character (the stage overlay's table). */
-uint8_t door_script(uint8_t row);
+/* StartScriptWhenOtherAdvances (051D:624): the script by the stage part (the section plus 1) and the character (0 or 1): a pair of
+   scripts a part (the stage overlay's table). */
+uint8_t door_script(uint8_t part, unsigned character);
 /* DrawWaterTiles (051D:4F5): the water's tiles, eight words a row. The moving row `row` (0 to 7: the row's low three bits) of the
    wave place `wave` (0 to 15), and the merged row of the wave place (its low two bits count). */
 const Stage2WaterRow *water_wave_row(uint8_t wave, unsigned row);

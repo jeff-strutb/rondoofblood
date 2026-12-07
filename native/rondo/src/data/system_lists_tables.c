@@ -53,6 +53,7 @@ static const SystemLists *lists_now(void)
     exit(1);
 }
 
+/* The original masks here: menu/ending.c:3208 (the list number is doubled in a byte, bit 7 picks the other table). */
 const EffectPaletteList *system_effect_list(uint8_t list)
 {
     const EffectPaletteList *l = lists_now()->effect[list >> 7][list & 0x7Fu];

@@ -32,8 +32,8 @@ enum {
     SPARKLE_BASE = 0x27
 };
 
-/* Object $10's six X speeds as low and high bytes: left, right, left, right, left, then away to the left. */
-static const int16_t SWING_SPEED[6] = { -16, 16, -16, 16, -16, -96 };   /* the six X speeds (8.8) */
+/* Object $10's six X speeds (8.8): left, right, left, right, left, then away to the left. */
+static const int16_t SWING_SPEED[6] = { -16, 16, -16, 16, -16, -96 };
 
 /*
  * @routine 267B:014 Scene58Begin
@@ -85,7 +85,8 @@ static void branch_on_progress(void)
 /*
  * @routine 267B:1B4 Scene58CommandPlaceTitleObjectALow
  * WHAT IT DOES: Command 9 in this overlay: slot $2E emptied and started (kind 1) with the four operands as start argument and
- * the glyph object's string and waits, Y low $40 and the screen byte of X stepped down one. (No script of the overlay uses it.)
+ * the glyph object's string and waits, Y low $40 and the screen byte of X stepped down one. (The overlay's two scripts on the
+ * disc, a58_script and a58_branch, have no command 9.)
  */
 static void place_title_object_low(const CutsceneStep *step)
 {
@@ -97,9 +98,8 @@ static void place_title_object_low(const CutsceneStep *step)
     o->start_arg = step->title.start_arg;
     GLYPH_STRING(o) = step->title.string;
     GLYPH_WAIT(o) = step->title.wait;
-    /* object_clear above: the position is 0 with no fraction, so Y is the low byte alone and X the screen before 0 ($FF00) */
-    o->y = (uint32_t)TITLE_Y_LOW << 8;
-    object_set_px_x(o, 0xFF00);
+    object_set_px_y_in_screen(o, TITLE_Y_LOW);
+    object_set_x_screen(o, (uint8_t)(object_x_screen(o) - 1));     /* the original counts X's screen byte down one */
 }
 
 /*
@@ -119,7 +119,7 @@ static bool command(unsigned number, const CutsceneStep *step)
         branch_on_progress();
         return true;
     default:
-        return false;
+        return false;                   /* any other command is the shared engine's (the table of SceneScriptStep) */
     }
 }
 
@@ -145,7 +145,8 @@ static void slide_then_list(unsigned object)
 
 static void shake(unsigned object)
 {
-    after_shake(AFTER_58, object);
+    (void)object;
+    after_shake(AFTER_58);
 }
 
 static void cycle_lists(unsigned object)
@@ -185,7 +186,7 @@ static const CutsceneKind KINDS[] = {
     spawn_cycle_second, after_show_objects_and_clear, swing, after_load_patterns, spawn_cycle_first
 };
 
-static const CutsceneScene SCENE = { AFTER_58, KINDS, sizeof KINDS / sizeof KINDS[0], begin, true, command };
+static const CutsceneScene SCENE = { AFTER_58, KINDS, sizeof KINDS / sizeof KINDS[0], begin, true, command, 19 };
 
 /*
  * @routine 267B:000 Scene58Step

@@ -6,12 +6,16 @@
  * Each crash makes several objects: the first slot made does the setting up and makes the others. Each kind's frame runs its
  * state's handler; the states that several kinds share (the stopwatch's circling, the cross's flight) are written once.
  */
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "audio/audio.h"
 #include "math/math.h"
+#include "player/maria_objects.h"
 #include "player/player_objects_internal.h"
 #include "system/channels.h"
 #include "system/dev_state.h"
-#include "player/player_place.h"
+#include "video/picture_places.h"
 
 enum {
     FIRST_CRASH_SLOT = 4, LAST_CRASH_SLOT = 0x0F,
@@ -32,7 +36,8 @@ enum {
     /* kinds $0B and $0D */
     KIND11_STEP = 2, KIND11_ANIMATION = 8, KIND11_SOUND_OTHER = 0x3D, KIND11_SOUND = 0x3E, KIND_ELEVEN_B = 0x0D, KIND_ELEVEN_C = 0x0C,
     KIND11_WOBBLE_FRAMES = 0x40, KIND11_HIT_KIND = 8, KIND11_START_DOWN = -8, KIND11_GROW = 0x70, KIND11_SPEED_TURN = 0x0F,
-    KIND11_SCRIPT = 1, KIND11_SCRIPT_C = 3,
+    KIND11_SCRIPT = 1, KIND11_SCRIPT_C = 3, SPEED_ONE_WHOLE = 0x0100,
+    RAIN_DROPS = 10, SHOT_RISE = 16,
     KIND13_HIT_KIND = 0x0D, KIND13_ANIMATION_GROW = 0x17, KIND13_ANIMATION = 0x15, KIND13_FIRST_FRAME = 0x6E,
     KIND13_FIRST_PIECE = 6, KIND13_END_SLOT = 0x0F, KIND13_SPEED = 0x0160, KIND13_WOBBLE = 0x3C,
     PLAYER_STATE_REACH_A = 0x0B, PLAYER_STATE_REACH_B = 0x0C,
@@ -46,14 +51,14 @@ enum {
     KIND17_FRAME = 0x7A, KIND17_STEP_FIRST = 2, KIND17_STEP_LAST = 3,
     KIND18_STEP = 2, KIND18_AIM_X = 0x80, KIND18_AIM_Y = 0x50, KIND18_SPEED = 0x0400, KIND18_ANIMATION = 0x18,
     KIND18_BOX_LONG = 0x38, KIND18_BOX_SHORT = 0x18, KIND18_HIT_KIND = 0x0E, KIND18_HOLD = 0x10, KIND18_RISE = 0xFF,
-    KIND18_FALL_AT = 0x80, KIND18_END_FRAMES = 0x24, KIND18_ROWS = 0x40, KIND18_POINTS = 0x0B, KIND18_POINT_FIRST = 0x6C00,
-    KIND18_SPEED_Y_ENTRY = 6, KIND18_FALL_BY = 0xFFF0, KIND18_STEP_ACROSS = 0x40,
+    KIND18_FALL_AT = 0x80, KIND18_END_FRAMES = 0x24, KIND18_ROWS = 0x40, KIND18_POINTS = 0x0B,
+    KIND18_SPEED_Y_ENTRY = 6, KIND18_FALL_BY = -16, KIND18_STEP_ACROSS = 0x40,
 
     /* kinds $13 and $14 */
     KIND19_STEP = 2, KIND19_FRAME = 0x12, KIND19_FIRST_LINK = 6, KIND19_LINK_END = 0x0E, KIND_LINK = 0x14,
     KIND19_STOPS = 8, KIND19_START_ACROSS = -14, KIND19_START_DOWN = -5, KIND19_SPEED_X = 5,
     KIND20_FRAME = 0x2C, KIND20_HEAD_FRAME = 0x12, KIND20_SOUND = 0x09, KIND20_HIT_KIND = 0x0A,
-    KIND20_REACH_MAX = 0x60, KIND20_WIDTH_MAX = 0x18, KIND20_WIDTH_GROW = 0x40, KIND20_ANGLE_STEP = 4
+    KIND20_REACH_LIMIT = 0x6000, KIND20_WIDTH_LIMIT = 0x1800, KIND20_WIDTH_GROW = 0x40, KIND20_ANGLE_STEP = 4
 };
 
 /* ---- the crash objects' own state ---- */
@@ -68,35 +73,41 @@ typedef OBJECT_OWN_VIEW {
         uint8_t pair_progress;          /* kind $12: the progress the stage's rows keep */
     };
     uint16_t flight_speed;              /* the fliers: the speed (8.8) along the angle */
-    uint8_t unused_4[OWN_3778 - OWN_3618];
+    uint8_t unused_4[4];
     uint8_t link_stop;                  /* kind $13: 1 once a link was struck (the links set it on slot 5) */
     uint8_t link_stops_done;            /* kind $13: the stops taken */
 } CrashOwn;
 OBJECT_OWN_FITS(CrashOwn);
+OBJECT_OWN_PLACE(CrashOwn, flight_speed, 2);
+OBJECT_OWN_PLACE(CrashOwn, link_stop, 8);
+OBJECT_OWN_PLACE(CrashOwn, link_stops_done, 9);
 #define CRASH_OWN(o) OBJECT_OWN(CrashOwn, o)
 #define FLIGHT_ANGLE(o) (CRASH_OWN(o)->flight_angle)
 
-/* Kinds $0B and $0D (the wobbling fliers), their own view: the angle and the speed are at CrashOwn's places. Each kind has its own view
-   of the places from $3720 (byte 4): a slot of one is never read as another (the slots are emptied whole, object_clear, before a kind
-   is given them: kind $14's links are cleared by player_clear_object_in_y_and_copy_place, and the counts are written before they are read). */
+/* Kinds $0B and $0D (the wobbling fliers), their own view: the angle and the speed are at CrashOwn's places, the wobble's counts after
+   them. Each kind of this file reads the slot's own bytes through its own view. */
 typedef OBJECT_OWN_VIEW {
-    uint8_t unused[OWN_3618];
+    uint8_t unused[4];
     uint8_t unused_4;
     uint8_t wobble_count;               /* frames of wobble left; 0 once it has grown to speed */
     uint8_t wobble_step;                /* the table's byte for the angle's wobble, by the speed's whole part */
 } WobbleOwn;
 OBJECT_OWN_FITS(WobbleOwn);
+OBJECT_OWN_PLACE(WobbleOwn, wobble_count, 5);
+OBJECT_OWN_PLACE(WobbleOwn, wobble_step, 6);
 #define WOBBLE_COUNT(o) (OBJECT_OWN(WobbleOwn, o)->wobble_count)
 #define WOBBLE_STEP(o) (OBJECT_OWN(WobbleOwn, o)->wobble_step)
 
 /* Kind 8, the chain: its own view. */
 typedef OBJECT_OWN_VIEW {
-    uint8_t unused[OWN_3618];
+    uint8_t unused[4];
     uint8_t unused_4;
     uint8_t chain_delay;                /* frames it waits before it moves */
     uint8_t chain_count;                /* the lead's steps, which index the path; a link's delay, the steps back it follows */
 } ChainOwn;
 OBJECT_OWN_FITS(ChainOwn);
+OBJECT_OWN_PLACE(ChainOwn, chain_delay, 5);
+OBJECT_OWN_PLACE(ChainOwn, chain_count, 6);
 #define CHAIN_DELAY(o) (OBJECT_OWN(ChainOwn, o)->chain_delay)
 #define CHAIN_COUNT(o) (OBJECT_OWN(ChainOwn, o)->chain_count)
 
@@ -163,7 +174,8 @@ static void kind6_circle_step(unsigned slot)
 static void kind6_take_place(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    unsigned place = (unsigned)(uint8_t)(slot - FIRST_CRASH_SLOT);      /* the original's (slot less 4) << 2 in a byte, as a place number */
+    /* RichterKind6Start: the place is (slot less 4) << 2 in a byte, four bytes a place: the place number is the slot less 4 */
+    unsigned place = (unsigned)(uint8_t)(slot - FIRST_CRASH_SLOT);
 
     object_set_px_x(o, player_object_kind6_place_x(place));
     object_set_px_y(o, player_object_kind6_place_y(place));
@@ -180,7 +192,8 @@ static void crash_make_slots(uint8_t kind)
 
 /*
  * @routine 01BE:1A5 RichterKind6Start
- * WHAT IT DOES: Kind 6's state 0: the lead (the slot whose place index is 4: slot 5; the record's own header says slot 4) sounds
+ * WHAT IT DOES: Kind 6's state 0: the lead (the slot whose place, (slot less 4) << 2, is 4: slot 5, by RichterKind6Start's
+ * `place == 4` test) sounds
  * $5F, sets the time-slowing mode, the fade's count and the fade, and makes slots 4 to 15 kind 6; each takes its place from the
  * four bytes of the table by its slot less 4, animation $16, sprite set 1, its circling start, the next state.
  * WAITS: no.
@@ -214,7 +227,7 @@ static void kind6_circle(unsigned slot)
     kind6_circle_step(slot);
     player_object_animation_tick(slot);
     if (o->anim_timer == KIND6_SPIN_END) {
-        ANIMATION(o) = KIND6_ANIMATION_SPUN;
+        o->animation = KIND6_ANIMATION_SPUN;
         player_object_next_state(slot);
     }
 }
@@ -299,7 +312,7 @@ static void kind6_gather(unsigned slot)
  */
 static void kind6_fade(unsigned slot)
 {
-    player_place_y_add(&g.objects[slot], -1);
+    object_add_px_y_in_screen(&g.objects[slot], -1);
     if (!player_object_animation_wait(slot))
         return;
     g.fade_count = FADE_OUT;
@@ -322,7 +335,10 @@ void player_kind6_frame(unsigned slot)
     case 4: kind6_wait(slot); break;
     case 5: kind6_gather(slot); break;
     case 6: kind6_fade(slot); break;
-    default: break;                     /* the original's table has seven words */
+    default:
+        /* (RichterKind6States 0xC997, sector $1BE off $197) has seven words, states 0 to 6: C9A5 C9F6 CA0D CA27 CA3F CA47 CA75; the words after them (D9A6, 388A) are not handlers */
+        fprintf(stderr, "player_kind6_frame: state %u, the table has 7 states (0 to 6)\n", g.objects[slot].state);
+        exit(1);
     }
 }
 
@@ -360,7 +376,7 @@ static bool find_target(unsigned *target)
     for (other = SLOT_FIRST_ENEMY; other != SLOT_END_ENEMY; other++) {
         const Object *e = &g.objects[other];
 
-        if (e->hitbox_on == STRIKING && !(e->health & 0x80) && (object_px_x(e) | object_px_y(e)) < 0x100) {
+        if (e->hitbox_on == STRIKING && !object_health_none(e) && (object_px_x(e) | object_px_y(e)) < 0x100) {
             *target = other;
             return true;
         }
@@ -422,7 +438,7 @@ static void kind16_fly(unsigned slot)
     if (o->anim_timer == 0) {
         player_object_stop(slot);
         o->hitbox_on = 0;
-        ANIMATION(o) = KIND6_ANIMATION_END;
+        o->animation = KIND6_ANIMATION_END;
         return;
     }
     if (o->anim_timer == KIND16_TURN_AT) {
@@ -448,7 +464,10 @@ void player_kind16_frame(unsigned slot)
     case 4: kind16_fly(slot); break;
     case 5: kind6_gather(slot); break;
     case 6: kind6_fade(slot); break;
-    default: break;                     /* the original's table has seven words */
+    default:
+        /* (RichterKind16States 0xD5B3, sector $1BF off $5B3) has seven words, states 0 to 6: D5C1 C9F6 CA0D D60F D655 CA47 CA75; the words after them (D9A6, 388A) are not handlers */
+        fprintf(stderr, "player_kind16_frame: state %u, the table has 7 states (0 to 6)\n", g.objects[slot].state);
+        exit(1);
     }
 }
 
@@ -469,7 +488,7 @@ static void kind11_start(unsigned slot)
         return;
     player_object_mark_then_from_player(slot);
     player_object_at_player(slot, 0, KIND11_START_DOWN);
-    object_set_flight_speed(o, (uint16_t)(object_flight_speed(o) + 0x100));    /* the speed's whole part up one */
+    object_set_flight_speed(o, (uint16_t)(object_flight_speed(o) + SPEED_ONE_WHOLE));
     FLIGHT_ANGLE(o) = player_object_kind11_angle(slot);
     HIT_KIND(o) = KIND11_HIT_KIND;
     WOBBLE_COUNT(o) = KIND11_WOBBLE_FRAMES;
@@ -504,7 +523,6 @@ static void kind11_move(unsigned slot)
  * (WOBBLE_COUNT) is zero or when it counts down to zero it grows: it is unmarked and script 1 (3 for kind $0C) starts on slot 3 when
  * the count reaches zero, the speed grows by $70 (held at $0F00), WOBBLE_STEP the table's byte by its whole part; emptied below the
  * map's second screen or off the screen's sides; else as kind11_move.
- * (The record's header says the count unmarks it while it runs; the code, and the bytes it was made from, do it at the end.)
  * WAITS: no.
  */
 static void kind11_fly(unsigned slot)
@@ -525,7 +543,7 @@ static void kind11_fly(unsigned slot)
         uint16_t speed = (uint16_t)(object_flight_speed(o) + KIND11_GROW);
 
         if ((speed >> 8) == KIND11_SPEED_TURN)
-            speed &= 0xFF00u;           /* at the turning speed the fraction is dropped */
+            speed &= 0xFF00u;           /* RichterKind11Fly: the speed's high byte equal to $0F after the add clears its low byte */
         object_set_flight_speed(o, speed);
         WOBBLE_STEP(o) = player_object_kind11_wobble_step(speed >> 8);
     }
@@ -550,7 +568,10 @@ void player_kind11_frame(unsigned slot)
     switch (g.objects[slot].state) {
     case 0: kind11_start(slot); break;
     case 1: kind11_fly(slot); break;
-    default: break;                     /* the original's table has two words */
+    default:
+        /* (RichterKind11States 0xCF12, sector $1BE off $712) has two words, states 0 to 1: CF16 CF6F; the words after them (D9A6, 38AD) are not handlers */
+        fprintf(stderr, "player_kind11_frame: state %u, the table has 2 states (0 to 1)\n", g.objects[slot].state);
+        exit(1);
     }
 }
 
@@ -567,6 +588,11 @@ static void kind13_pieces(Kind13List list)
     unsigned at = 0;
     unsigned count = list.count;
 
+    if (count == 0) {
+        /* RichterKind13Pieces counts X down from the list's byte and loops until it reaches 0: a count of 0 would run 256 pieces */
+        fprintf(stderr, "kind13_pieces: a list with 0 pieces (the lists have 1 or more)\n");
+        exit(1);
+    }
     do {
         const Kind13Piece *p = &list.pieces[at];
 
@@ -590,6 +616,8 @@ static void kind13_pieces(Kind13List list)
  */
 static void kind13_place(unsigned slot)
 {
+    /* RichterKind13Place: the list word's index is (frame less $6E) << 1 in a byte, so its place number wraps at 128 as here; the
+       reader stops the run for a place past the table */
     kind13_pieces(player_object_kind13_list((uint8_t)(g.objects[slot].frame - KIND13_FIRST_FRAME) & 0x7F));
 }
 
@@ -695,12 +723,14 @@ void player_kind13_frame(unsigned slot)
     case 1: kind13_fly(slot); break;
     case 2: kind13_hold(slot); break;
     case 3: kind13_swing(slot); break;
-    default: break;                     /* the original's table has four words */
+    default:
+        /* (RichterKind13States 0xD2E4, sector $1BF off $2E4) has four words, states 0 to 3: D2EC D309 D31C D377; the words after them (1620, BDCF) are not handlers */
+        fprintf(stderr, "player_kind13_frame: state %u, the table has 4 states (0 to 3)\n", g.objects[slot].state);
+        exit(1);
     }
 }
 
-/* Kind 8's path: the velocities the lead went at (X, Y), by its count, which the links follow. In the original it lay in the
-   overlay's memory ($D1DE, 256 bytes: four bytes an entry, X low and high, Y low and high). */
+/* Kind 8's path: the velocities the lead went at (X, Y), by its count, which the links follow: a ring of 64 entries. */
 static struct { int16_t vx, vy; } kind8_path[KIND8_PATH_ENTRIES];
 STATE_KEEP(kind8_path);
 
@@ -726,6 +756,8 @@ static void kind8_fly(unsigned slot)
         FLIGHT_ANGLE(o) = (uint8_t)(FLIGHT_ANGLE(o) + player_object_kind11_wobble(o->facing_left));
         object_set_flight_speed(o, (uint16_t)(object_flight_speed(o) + KIND8_GROW));
         kind11_move(slot);
+        /* RichterKind8Fly: the entry is the count << 2 in a byte, four bytes an entry: the count wraps at 64 entries, and the count
+           (a byte that goes up every frame) does pass 64 */
         index = CHAIN_COUNT(o) % KIND8_PATH_ENTRIES;
         kind8_path[index].vx = o->vx;
         kind8_path[index].vy = o->vy;
@@ -744,6 +776,7 @@ static void kind8_fly(unsigned slot)
         object_clear(slot);
         return;
     }
+    /* the same ring: (the lead's count less its own) << 2 in a byte */
     index = (uint8_t)(CHAIN_COUNT(&g.objects[SLOT_KIND8_LEAD]) - CHAIN_COUNT(o)) % KIND8_PATH_ENTRIES;
     o->vx = kind8_path[index].vx;
     o->vy = kind8_path[index].vy;
@@ -836,7 +869,7 @@ void player_kind14_frame(unsigned slot)
     if (drop->kind != 0)
         return;
     drop->kind = KIND_DROP;
-    index = (unsigned)(uint8_t)(RAIN_PLACE(o) << 2) >> 2;       /* the place, 0 to 15 (RAIN_PLACE is kept to $0F) */
+    index = RAIN_PLACE(o);              /* 0 to 15: RAIN_PLACE is kept to $0F below; the readers stop the run for a place past the table */
     object_set_px_y(drop, player_object_kind14_drop_y(index));
     /* the original added the wobble to the X low byte alone, its carry not reaching the high byte; tools/tablegen/gen_player_object.c
        checks that no place's X low byte is within 7 of $100, so the carry never arises and the whole-X add is the same */
@@ -848,12 +881,15 @@ void player_kind14_frame(unsigned slot)
     player_set_velocity_y_from_table(piece, DROP_SPEED_Y);
     HIT_KIND(drop) = DROP_HIT_KIND;
     player_object_hitbox_on(piece);
-    RAIN_PLACE(o) = (uint8_t)((RAIN_PLACE(o) + 1) & 0x0F);
-    /* The other count goes up by one as a decimal digit (the original: +1, +6 from $0A, low nibble). Its every write in the original
-       (RichterKind14Frame, richter_objects.c:5489, the only writer of this column for kind $0E) leaves 0 to 9 from a start of 0: the slot
-       is emptied whole by ClearObject (the item crash empties slots 3 to 15 when it starts, and every slot is emptied only by it), so
-       the digit is 0 to 9 and +1 with the carry out of 9 dropped is mod 10. */
-    RAIN_DROP(o) = (uint8_t)((RAIN_DROP(o) + 1) % 10);
+    RAIN_PLACE(o) = (uint8_t)((RAIN_PLACE(o) + 1) & 0x0F);      /* RichterKind14Frame: work_e + 1 and $0F */
+    /* RichterKind14Frame ends with the drop count's low nibble + 1, +6 from $0A, and $0F: from 0 to 9 it counts up and from 9 goes to
+       0. A count of $0A or more would go to 1 to 6 in the original and name a slot past the drops (piece = count + 6 is 6 to 15 only
+       for 0 to 9): it stops the run. */
+    if (RAIN_DROP(o) >= RAIN_DROPS) {
+        fprintf(stderr, "player_kind14_frame: drop count %u, the counts are 0 to %d\n", RAIN_DROP(o), RAIN_DROPS - 1);
+        exit(1);
+    }
+    RAIN_DROP(o) = (uint8_t)(RAIN_DROP(o) + 1 == RAIN_DROPS ? 0 : RAIN_DROP(o) + 1);
 }
 
 /*
@@ -875,7 +911,7 @@ static void kind15_shot(unsigned other)
         return;
     g.objects[target].kind = KIND_SHOT;
     player_object_to_point((unsigned)target, (uint16_t)(player_object_x(other) + (uint16_t)across),
-                           (uint16_t)(player_object_y(other) + 0xFFF0));
+                           (uint16_t)(player_object_y(other) - SHOT_RISE));
 }
 
 /*
@@ -918,7 +954,7 @@ void player_kind17_frame(unsigned slot)
     uint8_t step = SUBSTATE(richter());
 
     if (step != KIND17_STEP_FIRST && step != KIND17_STEP_LAST) {
-        player_claim_kind3_slot();
+        maria_claim_kind3_slot();                       /* @routine 01C0:045 RichterClaimKind3Slot: the same bytes as Maria's, one routine */
         object_clear(slot);
         return;
     }
@@ -945,8 +981,7 @@ void player_kind17_frame(unsigned slot)
  */
 static void kind18_pair(unsigned slot)
 {
-    /* the pair's slot is never given a kind or emptied here (the reaction writes the first slot's kind alone, as the original), so it
-       may still hold an item in flight: its screen numbers and fractions stay, the low bytes are copied */
+    /* RichterKind18Pair copies OBJ_X_LO and OBJ_Y_LO alone: the pair's screen numbers and fractions stay as they are */
     object_set_px_x_in_screen(&g.objects[slot + 1], object_px_x_in_screen(&g.objects[slot]));
     object_set_px_y_in_screen(&g.objects[slot + 1], object_px_y_in_screen(&g.objects[slot]));
 }
@@ -1050,10 +1085,12 @@ static void kind18_rise(unsigned slot)
     player_object_move_by_velocity(slot);
     kind18_pair(slot);
     if (o->anim_timer >= KIND18_FALL_AT)
-        o->vy = (int16_t)(o->vy + KIND18_FALL_BY);
+        o->vy = (int16_t)(o->vy + KIND18_FALL_BY);      /* RichterKind18Rise adds $FFF0 */
     if (object_px_y(o) >= 0x100) {
-        object_set_px_y(o, object_px_y_in_screen(o));
-        player_place_x_add(o, (int)KIND18_STEP_ACROSS);
+        object_set_y_screen(o, 0);
+        object_add_px_x_in_screen(o, (int)KIND18_STEP_ACROSS);
+        /* the sound is by bit 7 of the X low byte after the add (RichterKind18Rise: the sum's value >> 7), the step $40 added to the
+           low byte alone, as there */
         sound_play(player_object_kind18_sound(object_px_x_in_screen(o) >> 7));
         kind18_pair(slot);
     }
@@ -1083,7 +1120,7 @@ static void kind18_points(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    PAIR_PROGRESS(o) = player_death_points(KIND18_POINT_FIRST, KIND18_POINTS, PAIR_PROGRESS(o));
+    PAIR_PROGRESS(o) = player_death_points((TileWord){ DEATH_POINT_END_TILE, 0 }, KIND18_POINTS, PAIR_PROGRESS(o));
     if (--PAIR_ROWS_LEFT(o) != 0)
         return;
     object_clear(slot + 1);
@@ -1105,7 +1142,10 @@ void player_kind18_frame(unsigned slot)
     case 4: kind18_rise(slot); break;
     case 5: kind18_fade(slot); break;
     case 6: kind18_points(slot); break;
-    default: break;                     /* the original's table has seven words */
+    default:
+        /* (RichterKind18States 0xD6F2, sector $1BF off $6F2) has seven words, states 0 to 6: D700 D741 D7A0 D7B8 D7B8 D804 D814; the words after them (D9A6, 38AD) are not handlers */
+        fprintf(stderr, "player_kind18_frame: state %u, the table has 7 states (0 to 6)\n", g.objects[slot].state);
+        exit(1);
     }
 }
 
@@ -1185,7 +1225,7 @@ static void kind19_fly(unsigned slot)
     o->vx = (int16_t)(o->vx + player_object_kind19_pull(o->facing_left));
     if (object_px_x(o) < 0x100)
         return;
-    if (object_px_x(o) & 0x8000) {
+    if (object_px_x_signed(o) < 0) {
         if (object_px_x_in_screen(o) < 0xE0)
             object_clear(slot);
     } else if (object_px_x_in_screen(o) >= 0x20) {
@@ -1204,7 +1244,10 @@ void player_kind19_frame(unsigned slot)
     case 0: kind19_start(slot); break;
     case 1: kind19_hold(slot); break;
     case 2: kind19_fly(slot); break;
-    default: break;                     /* the original's table has three words */
+    default:
+        /* (RichterKind19States 0xD875, sector $1C0 off $075) has three words, states 0 to 2: D87B D8A0 D8D8; the words after them (D9A6, 38AD) are not handlers */
+        fprintf(stderr, "player_kind19_frame: state %u, the table has 3 states (0 to 2)\n", g.objects[slot].state);
+        exit(1);
     }
 }
 
@@ -1239,16 +1282,16 @@ static void kind20_swing(unsigned slot)
     int8_t across, down;
 
     kind20_struck(slot);
-    if ((reach >> 8) < KIND20_REACH_MAX)
-        reach = (uint16_t)(reach + 0x100);
-    if ((width >> 8) < KIND20_WIDTH_MAX)
+    if (reach < KIND20_REACH_LIMIT)
+        reach = (uint16_t)(reach + SPEED_ONE_WHOLE);
+    if (width < KIND20_WIDTH_LIMIT)
         width = (uint16_t)(width + KIND20_WIDTH_GROW);
     object_set_link_reach(o, reach);
     object_set_link_width(o, width);
     LINK_ANGLE(o) = (uint8_t)(LINK_ANGLE(o) + KIND20_ANGLE_STEP);
-    across = (int8_t)(scale_by_cosine(LINK_ANGLE(o), width) >> 16);
+    across = step_whole(scale_by_cosine(LINK_ANGLE(o), width));
     player_object_set_x(slot, (uint16_t)(player_object_x(SLOT_KIND20_LEAD) + (uint16_t)(int16_t)across));
-    down = (int8_t)(scale_by_sine(LINK_ANGLE(o), reach) >> 16);
+    down = step_whole(scale_by_sine(LINK_ANGLE(o), reach));
     player_object_set_y(slot, (uint16_t)(player_object_y(SLOT_KIND20_LEAD) + (uint16_t)(int16_t)down));
 }
 

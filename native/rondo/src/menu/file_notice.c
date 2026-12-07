@@ -10,15 +10,12 @@
 #include "menu/file_menu.h"
 #include "menu/menu_internal.h"
 #include "system/channels.h"
+#include "system/pad.h"
 #include "system/reset.h"
 #include "system/save.h"
 #include "system/state.h"
 #include "video/video.h"
 
-#define BUTTON_I 0x01
-#define BUTTON_II 0x02
-#define MENU_PAD_LEFT 0x80
-#define MENU_PAD_RIGHT 0x20
 #define ITEM_MUSIC_PLAY 0x1C
 #define ITEM_MUSIC_PAUSE 0x1D
 #define ITEM_MUSIC_BACK 0x1E
@@ -29,13 +26,13 @@
 #define OBJECT_PORTRAIT_FIRST 0x0E
 #define PICTURE_SET_NOTICE 5
 #define PORTRAIT_Y 0xD8
+static const uint8_t PORTRAIT_FRAME[2] = { 2, 1 };    /* the frames of the two portraits */
 #define MARK_Y 0xC0
 #define MARK_FRAME_FIRST 5
 #define LIST_NOTICE 0x19
 #define SCRIPT_NOTICE_A 0x0E
 #define SCRIPT_NOTICE_B 0x0F
 #define EVENT_INTRO 0x08
-#define NO_SLOT 0xFF
 #define FADE_OBJECT 0x10                /* FADE_COUNT: the fade's steps left; FADE_FRAMES_LEFT: frames to the next */
 typedef OBJECT_OWN_VIEW {
     uint8_t count;
@@ -47,7 +44,6 @@ OBJECT_OWN_FITS(NoticeFade);
 #define FADE_STEPS 9
 #define FADE_FRAMES_FIRST 1
 #define FADE_FRAMES 8
-#define CD_FADE 0x0C
 #define SCRIPT_SLOT_FADE 0
 #define SCRIPT_KIND_SAVE 6              /* the palette effects that keep and put back the 512 colours */
 #define SCRIPT_KIND_RESTORE 7
@@ -72,9 +68,9 @@ OBJECT_OWN_FITS(NoticeFade);
 WaitRun file_music_select(void)
 {
     uint8_t trigger = menu_trigger();
-    unsigned slot = g.save_slot % MENU_SLOTS;
+    unsigned slot = menu_slot_index(g.save_slot);
 
-    if (trigger & BUTTON_I) {
+    if (trigger & PAD_I) {
         uint8_t item = CURSOR_VALUE(&g.objects[0]);
 
         if (item == ITEM_MUSIC_PAUSE) {
@@ -92,15 +88,14 @@ WaitRun file_music_select(void)
         }
         if (item != ITEM_MUSIC_BACK)
             return WAIT_DONE;
-    } else if ((trigger & BUTTON_II) == 0) {
+    } else if ((trigger & PAD_II) == 0) {
         unsigned choice;
 
-        if (trigger & MENU_PAD_LEFT) {
-            choice = (uint8_t)(g.menu_slot_music[slot] - 1);
-            if (choice & 0x80)
-                choice = MUSIC_CHOICES - 1;
-        } else if (trigger & MENU_PAD_RIGHT) {
-            choice = (uint8_t)(g.menu_slot_music[slot] + 1);
+        if (trigger & PAD_LEFT) {
+            /* the original counts the choice down in a byte and takes a set bit 7 for the wrap past 0 */
+            choice = g.menu_slot_music[slot] == 0 ? MUSIC_CHOICES - 1 : g.menu_slot_music[slot] - 1u;
+        } else if (trigger & PAD_RIGHT) {
+            choice = g.menu_slot_music[slot] + 1u;
             if (choice == MUSIC_CHOICES)
                 choice = 0;
         } else {
@@ -112,6 +107,8 @@ WaitRun file_music_select(void)
         menu_draw_slot_mark();
         return WAIT_DONE;
     }
+    /* wrong: the original tests the number for not 0 (the reference MusicSelectStep): track choice 0 playing reads as none
+       playing, so the menu's own track is not started again after it; kept as the original has it */
     if (g.menu_music_playing != 0)
         music_track(MENU_MUSIC, true);
     menu_set_page(PAGE_BACK);
@@ -131,9 +128,8 @@ void menu_place_marks(void)
 
         object_clear(object);
         g.objects[object].sprite_set = PICTURE_SET_NOTICE;
-        /* object_clear above: screens and fractions 0 */
-        g.objects[object].y = (uint32_t)MARK_Y << 8;
-        g.objects[object].x = (uint32_t)file_menu_mark_x(i) << 8;
+        object_set_px_y_in_screen(&g.objects[object], MARK_Y);
+        object_set_px_x_in_screen(&g.objects[object], file_menu_mark_x(i));
     }
 }
 
@@ -148,10 +144,9 @@ void menu_place_portraits(void)
 
         object_clear(object);
         g.objects[object].sprite_set = PICTURE_SET_NOTICE;
-        /* object_clear above: screens and fractions 0 */
-        g.objects[object].y = (uint32_t)PORTRAIT_Y << 8;
-        g.objects[object].x = (uint32_t)file_menu_portrait_x(i) << 8;
-        g.objects[object].frame = (uint8_t)((i + 1) ^ 0x03);
+        object_set_px_y_in_screen(&g.objects[object], PORTRAIT_Y);
+        object_set_px_x_in_screen(&g.objects[object], file_menu_portrait_x(i));
+        g.objects[object].frame = PORTRAIT_FRAME[i];
     }
 }
 
@@ -188,7 +183,7 @@ WaitRun file_notice_start(void)
 {
     if (game_reset() == WAIT_ON)
         return WAIT_ON;
-    list_channel_start(0, 2, LIST_NOTICE);
+    list_channel_start(0, LIST_KIND_ONCE, LIST_NOTICE);
     script_slot_start(0, 1, SCRIPT_NOTICE_A);
     menu_place_marks();
     menu_place_portraits();
@@ -216,11 +211,10 @@ WaitRun file_notice_draw(void)
 WaitRun file_notice_wait(void)
 {
     menu_animate_marks();
-    if ((menu_trigger() & BUTTON_I) == 0)
+    if ((menu_trigger() & PAD_I) == 0)
         return WAIT_DONE;
-    if (ASK_FOR_INTRO)
-        g.mode_events |= EVENT_INTRO;
-    g.save_slot = NO_SLOT;
+    g.mode_events |= EVENT_INTRO;
+    g.save_slot = SAVE_SLOT_NONE;
     g.mode_done++;
     return WAIT_DONE;
 }
@@ -228,7 +222,7 @@ WaitRun file_notice_wait(void)
 /* ---- page 16: the way out ---- */
 
 /*
- * @routine 00E0:3AB (the fade of one colour, inside FileMenuLeaveStep)
+ * (inline in the reference's FileMenuLeaveStep, which has the routine tag)
  * WHAT IT DOES: Takes each of a colour's three parts (blue, red, green; three bits each) down by one unless it is zero.
  */
 static uint16_t fade_colour(uint16_t colour)
@@ -270,7 +264,7 @@ WaitRun file_leave_step(void)
             script_slot_start(SCRIPT_SLOT_FADE, SCRIPT_KIND_SAVE, 0);
             FADE_COUNT(fade) = FADE_STEPS;
             FADE_FRAMES_LEFT(fade) = FADE_FRAMES_FIRST;
-            music_fade(CD_FADE);
+            music_fade(MUSIC_FADE_CD_SHORT);
             menu_step_advance();
             return WAIT_DONE;
         }
@@ -293,7 +287,7 @@ WaitRun file_leave_step(void)
         return WAIT_ON;
     leaving = false;
     slot_to_work_area();
-    if (!(g.save_slot & 0x80))
+    if (g.save_slot != SAVE_SLOT_NONE)
         save_write();
     g.mode_done++;
     return WAIT_DONE;

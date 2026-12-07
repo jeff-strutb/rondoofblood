@@ -5,17 +5,26 @@
 #include <stdint.h>
 
 #include "player/player_camera_internal.h"
-#include "player/player_place.h"
 
 enum {
     CENTRE_X = 0x80,
     CENTRE_STEP = 4,                    /* pixels a frame, the player one way and the layers' scroll the other */
     CENTRE_PAD_FRAMES = 0x80,           /* the frames his pad is held forced */
     CENTRE_HELD = 0x80,                 /* g.stage_flags: the walk is on */
-    NEAR_MASK_BEFORE = 0xFC,            /* how near the middle counts as there: before the step, and after it */
-    NEAR_MASK_AFTER = 0xF8,
+    NEAR_WIDTH_BEFORE = 4,              /* how near the middle counts as there: X + 2 in this many pixels from $80, before the step */
+    NEAR_WIDTH_AFTER = 8,               /* and after it (the reference masks X + 2 with $FC and $F8 and compares the byte with $80) */
     NEAR_ROUND = 2
 };
+
+/* Whether his X pixel is at the middle, X + 2 lying from $80 up to `width` pixels on. The reference (system/stage_play.c
+   StagePlayerToCentreAt) adds 2 to OBJ_X_LO in a byte, masks it and compares with $80; the byte sums 0 and 1 of X $FE and $FF
+   are not in the range $80 to $87, so the add done without the wrap gives the same on every X. */
+static bool near_middle(const Object *o, unsigned width)
+{
+    unsigned x = (unsigned)object_px_x_in_screen(o) + NEAR_ROUND;
+
+    return x >= CENTRE_X && x < CENTRE_X + width;
+}
 
 /*
  * @routine 024D:72C StagePlayerToCentre
@@ -36,16 +45,16 @@ WaitRun stage_player_to_centre(void)
         PAD_FORCED(o) = 0;
         g.start_pose = 1;
         player_objects();
-        if (((uint8_t)(object_px_x_in_screen(o) + NEAR_ROUND) & NEAR_MASK_BEFORE) != CENTRE_X) {
-            if (!(object_px_x_in_screen(o) & 0x80)) {                    /* left of the middle: he goes right, the scroll back */
+        if (!near_middle(o, NEAR_WIDTH_BEFORE)) {
+            if (object_px_x_in_screen(o) < CENTRE_X) {                    /* left of the middle: he goes right, the scroll back */
                 g.step_x[0] = (int16_t)(-CENTRE_STEP * 0x100);
-                player_place_x_add(o, (int)CENTRE_STEP);
+                object_add_px_x_in_screen(o, (int)CENTRE_STEP);
             } else {
                 g.step_x[0] = (int16_t)(CENTRE_STEP * 0x100);
-                player_place_x_add(o, -(int)CENTRE_STEP);
+                object_add_px_x_in_screen(o, -(int)CENTRE_STEP);
             }
             stage_camera_step();
-            if (((uint8_t)(object_px_x_in_screen(o) + NEAR_ROUND) & NEAR_MASK_AFTER) != CENTRE_X)
+            if (!near_middle(o, NEAR_WIDTH_AFTER))
                 return WAIT_DONE;
         }
         g.stage_flags &= (uint8_t)~CENTRE_HELD;

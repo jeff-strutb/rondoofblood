@@ -25,7 +25,8 @@
 #define DEBRIS_ATTR 0x10
 #define DEBRIS_Y 0x00B0
 #define LEVEL_STEP_SOUND 0x4E
-#define VRAM_BUFFER_SCENE 0x13u         /* the stage's VRAM copy buffer byte the scene sets */
+#define SCENE_MAP_ROW 1u                /* the stage's screen map entry the scene sets (the original's buffer byte $13) */
+#define SCENE_MAP_COLUMN 3u
 
 /* ---- kind $59, the scene ---- */
 
@@ -56,7 +57,8 @@ static Stage8Scene *scene(Object *o) { return OBJECT_OWN(Stage8Scene, o); }
 #define PLAYER_HELD_FRAMES 0x80
 #define PLAYER_HELD_PAD 0x10
 
-/* @routine 0D6C:3C6 DrawBlockListToVram0D6C, 0D6C:401 CopyBlockToVram0D6C: the block list's map entries written. */
+/* @routine 0D6C:3C6 DrawBlockListToVram0D6C
+   @routine 0D6C:401 CopyBlockToVram0D6C: the block list's map entries written. */
 static void draw_block_list(unsigned list)
 {
     static Stage8MapCell cells[STAGE8_BLOCK_LIST_CELLS_MAX];
@@ -94,13 +96,13 @@ static void throw_debris(unsigned slot, Object *o)
     d->start_arg = scene(o)->debris;
     d->sprite_attr = DEBRIS_ATTR;
     object_set_px_y(d, DEBRIS_Y);
-    /* object_find_free emptied the slot and object_start_at_place copied only the place, and only whole speeds are written here:
-       each write replaces a speed whose fraction is 0. */
-    d->vy = (int16_t)(((next_random(&g.random) & 0x1Fu) - 0x10u) * 0x100);
+    /* object_find_free emptied the slot and object_start_at_place copied only the place; the original writes the whole pixels of the
+       speeds (vy_hi, vx_hi) alone. */
+    object_set_vy_whole(d, (int8_t)((next_random(&g.random) & 0x1Fu) - 0x10u));
     object_apply_velocity_y((unsigned)to);
     d->vx = stage8_scene_debris_step(d->start_arg);
     object_apply_velocity_x((unsigned)to);
-    d->vx = (int16_t)(((next_random(&g.random) & 0x07u) - 0x03u) * 0x100);
+    object_set_vx_whole(d, (int8_t)((next_random(&g.random) & 0x07u) - 0x03u));
     object_apply_velocity_x((unsigned)to);
     scene(o)->debris++;
 }
@@ -126,7 +128,7 @@ static void kind_59(unsigned slot, Object *o)
     case 0:
         draw_block_list(SCENE_FIRST_LIST);
         object_set_px_y_in_screen(o, SCENE_Y);
-        g.stage_vram_buffer[VRAM_BUFFER_SCENE] = SCENE_VRAM_FIRST;
+        g.screen_map[SCENE_MAP_ROW][SCENE_MAP_COLUMN] = SCENE_VRAM_FIRST;
         g.scroll_x_max = SCENE_HOLD_X_MAX;
         o->state++;
         break;
@@ -138,7 +140,7 @@ static void kind_59(unsigned slot, Object *o)
         o->state++;
         break;
     case 2:
-        g.stage_vram_buffer[VRAM_BUFFER_SCENE] = SCENE_VRAM_PLAYING;
+        g.screen_map[SCENE_MAP_ROW][SCENE_MAP_COLUMN] = SCENE_VRAM_PLAYING;
         player_force_pad(PLAYER_HELD_FRAMES, PLAYER_HELD_PAD);
         g.objects[0].hitbox_on = 0;
         level_word_by_step(o);
@@ -170,21 +172,20 @@ static void kind_59(unsigned slot, Object *o)
             break;
         g.level_y_word = 0;
         (void)record_object_event(slot);
-        g.stage_vram_buffer[VRAM_BUFFER_SCENE] = SCENE_VRAM_PLAYING;
+        g.screen_map[SCENE_MAP_ROW][SCENE_MAP_COLUMN] = SCENE_VRAM_PLAYING;
         g.scroll_x_max = SCENE_FREE_X_MAX;
         g.objects[0].hitbox_on = 1;
         object_clear(slot);
         break;
     default:
-        break;
+        stage8_stop("kind $59 (ActByKind59To5C0D6C)", "state", o->state, 4);
     }
 }
 
 /* ---- kind $5B, the wall's weak point ---- */
 
-/* Its own state, at the places the original kept it. */
+/* Its own state. */
 typedef OBJECT_OWN_VIEW {
-    uint8_t unused[OWN_3778];
     uint8_t row;                        /* the row of the wall it eats away next */
     uint8_t count;                      /* frames to the next row; then frames it throws debris */
 } Stage8WeakPoint;
@@ -193,7 +194,7 @@ OBJECT_OWN_FITS(Stage8WeakPoint);
 #define WEAK_SPRITE_SET 6
 #define WEAK_FRAME 0x62
 #define WEAK_HALF 4
-#define WEAK_DX 0xF4
+#define WEAK_DX (-0x0C)
 #define WEAK_DY 0x08
 #define WEAK_FLOOR 0xB0
 #define WEAK_BREAKING_HIT 5
@@ -224,7 +225,8 @@ static bool throw_piece(unsigned slot, uint8_t row)
     return true;
 }
 
-/* @routine 0D6C:6E6 MaskTilesByRecord0D6C, 0D6C:718 MaskVramWords0D6C: the row's tile words ANDed with its masks. */
+/* @routine 0D6C:6E6 MaskTilesByRecord0D6C
+   @routine 0D6C:718 MaskVramWords0D6C: the row's tile words ANDed with its masks. */
 static void mask_row(uint8_t row)
 {
     for (unsigned which = 0; which < MASKS_A_ROW; which++) {
@@ -328,7 +330,7 @@ static void kind_5b(unsigned slot, Object *o)
         scene(&g.objects[SCENE_SLOT])->started = 1;
         break;
     default:
-        break;
+        stage8_stop("kind $5B (ActByStateKind5B0D6C)", "state", o->state, 5);
     }
 }
 
@@ -386,7 +388,8 @@ void stage8_kind_59_to_5c(unsigned slot)
     switch (o->kind) {
     case 0x59: kind_59(slot, o); break;
     case 0x5B: kind_5b(slot, o); break;
+    case 0x5A: break;
     case 0x5C: kind_5c(slot, o); break;
-    default: break;
+    default: break;                     /* other kinds nothing: ActByKind59To5C0D6C stage08_more_c.c:2833-2834 */
     }
 }

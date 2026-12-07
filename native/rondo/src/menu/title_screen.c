@@ -20,7 +20,6 @@
 
 enum {
     STAGE_SELECT_SOUND = 0x01,          /* the sound a move of the choice makes */
-    SOUND_FADE_ALL = 0xFD,              /* the driver's command for the second balance table */
     BEGIN_LIST = 1,
     BEGIN_SCRIPT = 3
 };
@@ -54,7 +53,7 @@ static WaitRun title_screen_begin(void)
     begin_at = 0;
     for (i = 0; i < sizeof CLEARED_FRAMES; i++)
         g.objects[CLEARED_FRAMES[i]].frame = 0;
-    list_channel_start(0, 2, BEGIN_LIST);
+    list_channel_start(0, LIST_KIND_ONCE, BEGIN_LIST);
     script_slot_start(0, 1, BEGIN_SCRIPT);
     g.wait_timer[3] = 0;
     g.game_sub_mode++;
@@ -72,7 +71,7 @@ static void title_sound_begin(void)
 {
     select_entry = 0;
     select_character = 0;
-    sound_play(SOUND_FADE_ALL);
+    sound_balance(true);                /* the driver's second balance table (command $FD) */
     g.game_sub_mode++;
     g.stage = 0;
     g.mode_done++;
@@ -81,7 +80,7 @@ static void title_sound_begin(void)
 /*
  * @routine 00C1:278 StageSelectToggleCharacter
  * WHAT IT DOES: Nothing reaches it (the instruction before it is a branch past it): it would change the choice's
- * character and play sound 1. Not converted; listed dead.
+ * character and play sound 1. Not converted.
  */
 
 /* @routine 00C1:287 StageSelectStage: the entry's string drawn after the choice moved. */
@@ -154,8 +153,8 @@ WaitRun title_screen_frame(void)
         stage_select_step();
         break;
     default:
-        menu_unconverted("a screen sub-mode past the table");
-        break;
+        /* the original's table (00C1:81FF) holds 3 words, sub-modes 0 to 2; the next two (0x0920, 0x9C40) are not code of the routine */
+        menu_stop("title_screen_frame", g.game_sub_mode, 3);
     }
     return WAIT_DONE;
 }

@@ -8,11 +8,13 @@
 
 #include <stdint.h>
 
+#include "data/stage5_record.h"
+
 #define STAGE5_SCATTER_PIECES 6u        /* the rows of the scatter table */
 
 uint8_t stage5_toss_kind(uint8_t count);                /* $BB35 (TossObjectByCount093C): the kind each count throws */
-/* $BE93 (ScatterSix093C): four bytes a piece: its wait, its pick, its X speed (high) and its Y speed (high); k is 0 to 3. */
-uint8_t stage5_scatter_byte(uint8_t piece, unsigned k);       /* its wait (0) and pick (1) */
+/* $BE93 (ScatterSix093C): four bytes a piece: its wait, its pick, its X speed (high) and its Y speed (high). */
+Stage5Scatter stage5_scatter(uint8_t piece);               /* its wait and pick */
 int16_t stage5_scatter_vx(uint8_t piece);                       /* its whole X and Y speeds */
 int16_t stage5_scatter_vy(uint8_t piece);
 

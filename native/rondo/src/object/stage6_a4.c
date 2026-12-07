@@ -53,11 +53,11 @@
 #define WALK_CARRY_BIT 0x40u
 #define PLAYER_SUBSTATE_RUNNING 1u
 #define DEATH_Y_SCREEN 0xFEu
-#define RISE_START_LIFT 0xA0u
-#define RISE_SPEED_HIGH 0xFEu
+#define RISE_START_LIFT (-0x6000)       /* 8.8: the Y speed that lifts kind $35 $60 pixels at its start */
+#define RISE_SHOT_SPEED (-0x0200)       /* 8.8 */
 #define RISE_SPEED_FIRST ((int16_t)0xFA00)
 #define RISE_SPEED_SECOND ((int16_t)0xFE00)
-#define SECOND_RISE_SPEED_HIGH 0xFDu
+#define SECOND_RISE_SPEED (-0x0300)     /* 8.8 */
 #define LEAP_SPEED_Y ((int16_t)0xFA00)
 #define LEAP_WAIT 0x60u
 #define ROUND_FRAME_BAND 0x03u
@@ -69,7 +69,6 @@
 #define BOUNCE_ONLY_ON_STEP_CHANGED 1u
 #define HIT_DEAD 0x80u
 #define HIT_LIGHT_MARK_MAX 4u
-#define SIDE_LEFT 0x01u
 
 /* True when the floor goes on ahead of a walker that has moved by its speed row's X speed for its facing, and it has not walled: the
    walk of kinds $34's walk states. A wall or no floor under the side it moves to ends it. */
@@ -202,7 +201,7 @@ void stage6_play_boxed_list_then_clear(unsigned slot)
     Object *o = &g.objects[slot];
 
     (void)object_play_list(slot, stage6_a_list(STAGE6_A_LIST_BOXED));
-    stage6_hit_box_by_frame_197(slot);
+    stage6_hit_box_from_frame_92(slot);
     if (--FLAME_WAIT(o) == 0)
         object_clear(slot);
 }
@@ -275,7 +274,7 @@ void stage6_random_work_d_on_zero_g(unsigned slot)
 
     if ((WALKER_BEAT(o) & WALKER_BEAT_MASK) != 0)
         return;
-    WALKER_ROW(o) = object_player_distance_sum(slot, false) & WALK_PICK_MASK;
+    WALKER_ROW(o) = object_player_distance_sum(slot) & WALK_PICK_MASK;
 }
 
 /*
@@ -323,7 +322,7 @@ void stage6_land_then_state_on(unsigned slot)
 void stage6_play_face_then_walk(unsigned slot)
 {
     (void)object_play_list(slot, stage6_a_list(STAGE6_A_LIST_FACE_WALK));
-    g.objects[slot].facing_left = object_side_of_player(slot) & SIDE_LEFT;
+    g.objects[slot].facing_left = object_left_of_player(slot);
     stage6_walk_until_edge(slot);
 }
 
@@ -338,8 +337,9 @@ void stage6_walk_until_edge(unsigned slot)
     Object *o = &g.objects[slot];
 
     if (walk_on_ground(slot)) {
-        /* the roll carries in bit 6 of the X speed's high byte, as the original's rotates left it */
-        unsigned roll = object_player_distance_sum(slot, ((o->vx >> 8) & WALK_CARRY_BIT) != 0);
+        /* the roll carries in bit 6 of the X speed's high byte, as the original's rotates left it (reference stage06_calls_c.c:3099) */
+        unsigned roll = object_player_distance_sum_far_from(
+            slot, ((o->vx >> 8) & WALK_CARRY_BIT) != 0 ? OBJECT_FAR_AWAY_CARRIED : OBJECT_FAR_AWAY);
 
         if ((roll & WALK_OFF_GROUND_MASK) != 0 && g.objects[0].substate != PLAYER_SUBSTATE_RUNNING)
             return;
@@ -363,7 +363,7 @@ void stage6_jump_at_random_then_land(unsigned slot)
         stage6_play_list_until_landed(slot);
         return;
     }
-    pick = object_player_distance_sum(slot, false) & WALK_PICK_MASK;
+    pick = object_player_distance_sum(slot) & WALK_PICK_MASK;
     o->vx = stage6_jump_speed_x(pick);
     o->vy = stage6_jump_speed_y(pick);
     restart_animation(o);
@@ -416,7 +416,7 @@ void stage6_walk_right_counted(unsigned slot)
  * on.
  * WAITS: no.
  */
-void stage6_play_list_then_rise_4b2(unsigned slot)
+void stage6_kind_34_play_list_then_rise(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
@@ -490,9 +490,9 @@ void stage6_kind_35(unsigned slot)
         return;
     }
     (void)object_load_record(slot);
-    o->vy = (int16_t)(RISE_START_LIFT << 8);        /* a fresh slot: the fraction is 0 */
+    o->vy = RISE_START_LIFT;                        /* a fresh slot: the fraction is 0 */
     object_apply_velocity_y(slot);
-    o->vy = (int16_t)(RISE_SPEED_HIGH << 8);        /* the whole part just written with fraction 0 */
+    o->vy = RISE_SHOT_SPEED;                        /* the whole part just written with fraction 0 */
 }
 
 /*
@@ -508,7 +508,7 @@ void stage6_face_player_every_16(unsigned slot)
         return;
     if ((BOSS_BEAT(o) & 0x0Fu) != 0)
         return;
-    o->facing_left = object_side_of_player(slot) & SIDE_LEFT;
+    o->facing_left = object_left_of_player(slot);
 }
 
 /*
@@ -567,14 +567,14 @@ void stage6_state_on_when_near_60(unsigned slot)
  * WHAT IT DOES: Plays its list; when it ends, clears the sprite flip, takes a Y speed high byte of $FD and steps the state on.
  * WAITS: no.
  */
-void stage6_play_list_then_rise_652(unsigned slot)
+void stage6_kind_36_play_list_then_rise(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
     if (object_play_list(slot, stage6_a_list(STAGE6_A_LIST_RISE_SECOND)) != FRAME_LIST_ENDED)
         return;
     o->sprite_flip = 0;
-    o->vy = (int16_t)(SECOND_RISE_SPEED_HIGH << 8);     /* state 2 runs once and no write of this kind's Y speed came before it: the fraction is 0 */
+    o->vy = SECOND_RISE_SPEED;                           /* state 2 runs once and no write of this kind's Y speed came before it: the fraction is 0 */
     o->state++;
 }
 
@@ -618,15 +618,6 @@ void stage6_bounce_by_list_step(unsigned slot)
 void stage6_bounce_at_walls_height_f(unsigned slot)
 {
     (void)object_bounce_at_walls(slot, BOUNCE_HEIGHT_F);
-}
-
-/*
- * @routine 0A9F:6C9 JustReturn0A9F
- * WHAT IT DOES: Returns at once.
- * WAITS: no.
- */
-void stage6_just_return_0a9f(void)
-{
 }
 
 /*

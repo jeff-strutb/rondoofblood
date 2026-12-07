@@ -6,12 +6,15 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage3s_tables.h"
 #include "math/math.h"
 #include "object/stage3s.h"
 #include "system/channels.h"
+#include "system/progress.h"
 
 /*
  * @routine 072D:09F StartScriptsAndLists
@@ -25,7 +28,7 @@ void stage3s_kind_21(unsigned slot)
         (void)object_load_record(slot);
         return;
     }
-    list_channel_start(4, 2, (uint8_t)((scroll_px_in_screen(g.scroll_y[0]) & 0x0Fu) + 0xAEu));
+    list_channel_start(4, LIST_KIND_ONCE, (uint8_t)((scroll_px_in_screen(g.scroll_y[0]) & 0x0Fu) + 0xAEu));
 }
 
 /* ---- kinds $27 and $28: the drifting blocks ---- */
@@ -34,13 +37,14 @@ void stage3s_kind_21(unsigned slot)
    above. */
 static void wrap_vertical(Object *o)
 {
-    if (object_y_screen(o) == 0xFF) {
-        if (object_px_y_in_screen(o) < 0x80)
-            object_set_px_y(o, (uint16_t)(0x0100u + object_px_y_in_screen(o)));     /* screen 1, the place within it and the fraction stay */
-    } else if (object_y_screen(o) == 0x01) {
-        if (object_px_y_in_screen(o) >= 0x81)
-            object_set_px_y(o, (uint16_t)(0xFF00u + object_px_y_in_screen(o)));     /* screen $FF, the place within it and the fraction stay */
-    }
+    int y = object_px_y_signed(o);    /* the whole pixel, signed */
+
+    /* the original (ref enemies_stage06_temp.c WrapVerticalDrift): Y screen $FF with a low byte under $80 (pixels -256 to -129) goes
+       to screen 1 and Y screen 1 with a low byte over $80 (pixels 385 to 511) goes to screen $FF: two screens of 256 pixels */
+    if (y >= -0x100 && y < -0x80)
+        object_set_px_y(o, (uint16_t)(y + 0x200));
+    else if (y > 0x180 && y < 0x200)
+        object_set_px_y(o, (uint16_t)(y - 0x200));
 }
 
 static void drift_block(unsigned slot, uint8_t frame, uint16_t start_y, int16_t vy)
@@ -84,7 +88,7 @@ static bool carry_player(unsigned slot)
     if (!object_contact_with_player(slot, CARRY_WIDTH, CARRY_HEIGHT))
         return false;
     g.player_push |= PUSHED_ON_TOP;
-    g.push_y = (uint16_t)g.objects[slot].vy;
+    g.push_y = g.objects[slot].vy;
     return true;
 }
 
@@ -131,8 +135,9 @@ void stage3s_kind_29(unsigned slot)
         if (!carry_player(slot))
             o->state--;
         break;
-    default:
-        break;
+    default:     /* the original's table at $B1C3 has the three states (ref enemies_l6_tables.c:417) */
+        fprintf(stderr, "rondo: stage3s_kind_29: state %u is past the last (2)\n", (unsigned)o->state);
+        exit(1);
     }
 }
 
@@ -161,8 +166,9 @@ void stage3s_kind_2a(unsigned slot)
         if (!carry_player(slot))
             o->state--;
         break;
-    default:
-        break;
+    default:     /* the original's table at $B25E has the three states (ref enemies_l6_tables.c:448) */
+        fprintf(stderr, "rondo: stage3s_kind_2a: state %u is past the last (2)\n", (unsigned)o->state);
+        exit(1);
     }
 }
 
@@ -246,8 +252,8 @@ void stage3s_kind_2e(unsigned slot)
         return;
     (void)object_load_record(slot);
     o->sprite_flip = g.objects[0x10].sprite_flip;
-    o->vx = (int16_t)(((int)(next_random(&g.random) & 0x0Fu) - 8) * 0x100);   /* whole: started in an emptied slot (stage3s_chain.c object_find_free), the fractions are 0 */
-    o->vy = (int16_t)0xE000;
+    o->vx = (int16_t)(((int)(next_random(&g.random) & 0x0Fu) - 8) * 0x100);   /* whole: started in an emptied slot (object_find_free, object.h), the fractions are 0 */
+    o->vy = -0x2000;
     object_apply_velocity(slot);
     o->vx = 0;
     o->vy = 0x0200;

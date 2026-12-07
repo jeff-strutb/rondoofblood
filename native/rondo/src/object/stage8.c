@@ -1,11 +1,8 @@
 /*
  * stage8.c: stage 8's object overlay (the record's sector 0D59 set): the dispatch by kind of its table at $AB77, which names the
  * same common objects as the other stages (the candle, the things an enemy drops, the debris, the thrown item, the score marker),
- * the gate, the stage objects that wait for a hit, and the stage's own kinds. A kind not converted yet prints its number once on
- * stderr and does nothing. The stage's own kinds are added in the files stage8_*.c, one case each.
+ * the gate, the stage objects that wait for a hit, and the stage's own kinds, in the files stage8_*.c, one case each.
  */
-#include <stdio.h>
-
 #include "object/object.h"
 #include "object/gate.h"
 #include "object/lob.h"
@@ -14,19 +11,6 @@
 #include "object/tile_piece.h"
 #include "system/dev_state.h"
 
-#define KINDS 256u
-
-static void unconverted(unsigned slot)
-{
-    static uint8_t said[KINDS];
-    uint8_t kind = g.objects[slot].kind;
-
-    if (!said[kind]) {
-        said[kind] = 1;
-        fprintf(stderr, "rondo: object kind $%02X is not converted yet (stage 8's dispatch): a stand-in does nothing\n", kind);
-    }
-}
-
 /*
  * @routine 0D59:313 DispatchByKind0D59 (the table is at $AB77; kind 0 does nothing)
  * WHAT IT DOES: Sends an object to the code its kind names (the overlay's table holds one address per kind, kind 1 first).
@@ -34,7 +18,7 @@ static void unconverted(unsigned slot)
  */
 static void dispatch(unsigned slot)
 {
-    /* the table is indexed by the kind less one, doubled in a byte: a kind from $81 on goes round to the table's start again */
+    /* the table is indexed by the kind less one, doubled in a byte (reference dispatch_by_kind, object_dispatch.c: `third = (uint8_t)(second << 1)`): a kind from $81 on goes round to the table's start again, as the original does */
     unsigned kind = g.objects[slot].kind;
     unsigned entry = kind == 0 ? 0 : ((kind - 1u) & 0x7Fu) + 1u;
 
@@ -105,8 +89,8 @@ static void dispatch(unsigned slot)
     case 0x56: stage8_kind_56(slot); break;
     case 0x57: stage8_kind_57(slot); break;
     case 0x58: stage8_kind_58(slot); break;
-    case 0x41: object_lob(slot, OVERLAY_SECTOR_0D59); break;
-    case 0x42: object_faller(slot, OVERLAY_SECTOR_0D59); break;
+    case 0x41: object_lob(slot, OBJECT_TABLES_STAGE8); break;
+    case 0x42: object_faller(slot, OBJECT_TABLES_STAGE8); break;
     case 0x21: stage8_kind_21(slot); break;
     case 0x22: stage8_kind_22(slot); break;
     case 0x23: stage8_kind_23(slot); break;
@@ -114,9 +98,9 @@ static void dispatch(unsigned slot)
     case 0x25: stage8_kind_25(slot); break;
     case 0x26: stage8_kind_26(slot); break;
     case 0x27: stage8_kind_27(slot); break;
-    default: unconverted(slot); break;
+    default: stage8_stop("stage 8 dispatch", "entry", entry, 0x60); break;   /* the table ends at kind $5F; the original reads code bytes past it */
     }
 }
 
-const ObjectStage stage8_objects = { OVERLAY_SECTOR_0D59, dispatch };
+const ObjectStage stage8_objects = { OBJECT_TABLES_STAGE8, dispatch };
 STATE_TARGET(stage8_objects);

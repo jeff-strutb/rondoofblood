@@ -3,6 +3,8 @@
  * with the console's 2 KB format). BackupFormat and BackupFailed have no native form: a missing file reads as zero bytes,
  * and a refused write is reported to the caller, which goes on.
  */
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "npce/npce.h"
@@ -38,8 +40,8 @@ static void slot_unpack(SaveSlot *slot, const uint8_t *in)
     memcpy(slot->reached, in + 0x01, SAVE_STAGE_BYTES);
     memcpy(slot->visited, in + 0x0B, SAVE_STAGE_BYTES);
     memcpy(slot->name, in + 0x15, sizeof slot->name);
-    slot->continues = (uint16_t)decimal_number((uint32_t)in[0x1D] | (uint32_t)in[0x1E] << 8);
-    slot->score_total = decimal_number((uint32_t)in[0x1F] | (uint32_t)in[0x20] << 8 | (uint32_t)in[0x21] << 16);
+    slot->continues = (uint16_t)decimal_number(in[0x1D]) + 100u * decimal_number(in[0x1E]);
+    slot->score_total = decimal_number(in[0x1F]) + 100u * decimal_number(in[0x20]) + 10000u * decimal_number(in[0x21]);
     slot->bought[0] = in[0x22];
     slot->bought[1] = in[0x23];
     slot->intro_seen = in[0x24];
@@ -62,7 +64,7 @@ bool save_read(void)
         return false;
     }
     for (unsigned slot = 0; slot < SAVE_SLOTS; slot++)
-        slot_unpack(&g.save_file.slots[slot], bytes + save_slot_offset(slot));
+        slot_unpack(&g.save_file.slots[slot], bytes + slot * SAVE_SLOT_BYTES);
     return true;
 }
 
@@ -76,7 +78,7 @@ bool save_write(void)
 
     memset(bytes, 0, sizeof bytes);
     for (unsigned slot = 0; slot < SAVE_SLOTS; slot++)
-        slot_pack(&g.save_file.slots[slot], bytes + save_slot_offset(slot));
+        slot_pack(&g.save_file.slots[slot], bytes + slot * SAVE_SLOT_BYTES);
     return npce_save_write(SAVE_NAME, bytes, sizeof bytes) == 0;
 }
 
@@ -107,7 +109,7 @@ void save_block_marks_clear(void)
 }
 
 /* The slot's progress copied in (the character, the continues, the $14 stage bytes of StagesReached and StagesVisited), then the file
-   written. A slot's place on the disk is its index times $30 (save_slot_offset). */
+   written. A slot's place on the disk is its index times $30 (SAVE_SLOT_BYTES). */
 static bool save_slot_progress(SaveSlot *slot)
 {
     slot->character_bits = g.progress_character;
@@ -115,6 +117,16 @@ static bool save_slot_progress(SaveSlot *slot)
     memcpy(slot->reached, g.stages_reached, SAVE_STAGE_BYTES);
     memcpy(slot->visited, g.stages_visited, SAVE_STAGE_BYTES);
     return save_write();
+}
+
+/* The slot in use. A slot number past SAVE_SLOTS (3, state.h) stops the run: the original's file has those three slots and no wrap. */
+static SaveSlot *slot_in_use(const char *routine)
+{
+    if (g.save_slot < 0 || g.save_slot >= SAVE_SLOTS) {
+        fprintf(stderr, "rondo: %s: save slot %d is not one of the %u slots\n", routine, (int)g.save_slot, (unsigned)SAVE_SLOTS);
+        exit(1);
+    }
+    return &g.save_file.slots[g.save_slot];
 }
 
 /*
@@ -125,7 +137,7 @@ static bool save_slot_progress(SaveSlot *slot)
 bool save_progress(void)
 {
     (void)save_read();
-    return save_slot_progress(&g.save_file.slots[g.save_slot % SAVE_SLOTS]);
+    return save_slot_progress(slot_in_use("save_progress"));
 }
 
 /*
@@ -134,7 +146,7 @@ bool save_progress(void)
  */
 bool save_score(void)
 {
-    SaveSlot *slot = &g.save_file.slots[g.save_slot % SAVE_SLOTS];
+    SaveSlot *slot = slot_in_use("save_score");
     uint32_t sum;
 
     (void)save_read();

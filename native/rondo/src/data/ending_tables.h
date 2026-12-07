@@ -16,6 +16,7 @@
 #include "data/cutscene_tables.h"
 #include "data/effect_lists.h"
 #include "data/frame_list.h"
+#include "data/menu_tables.h"
 #include "data/vram_list.h"
 
 /* The scene whose first read holds the ending's overlay. */
@@ -52,7 +53,10 @@ const EffectPaletteList *ending_effect_list(uint8_t list);
 const EffectFadeList *ending_effect_fade_list(uint8_t list);
 
 /* The video-memory list a number names (below $80): only the lists the ending's channels run. For vram_pieces_run. The bank has
-   no kind 1 channel's list (none is started) and no list of copies the generator can read (gen_ending.c says why). */
+   no kind 1 channel's list (none is started). */
 VramPieceList ending_vram_list(uint8_t number);
+
+/* The list of copies a kind 3 channel's list number names (the bank's table at $829F; the ending has one list, number 0). */
+const OverlayCopyList *ending_copy_list(uint8_t list);
 
 #endif

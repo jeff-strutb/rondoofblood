@@ -14,15 +14,13 @@
 #include "player/player.h"
 
 typedef OBJECT_OWN_VIEW {
-    uint8_t unused_0;
-    uint8_t walk;                       /* place 1 (work_e): frames of its walk */
-    uint16_t long_wait;                 /* places 2 and 3 (work_f high, work_g low) from its dive: frames before it hops (state 5) */
-    uint8_t glow;                       /* place 4 (work_h): frames its attribute fades after its dive */
-    uint8_t weave_y;                    /* place 5 (work_i): its weave's angle along Y */
-    uint8_t sway;                       /* place 6 (work_j): its sway's angle along X */
-    uint8_t bounces;                    /* place 7 (work_k): its bounces after a leap */
-    uint8_t weave;                      /* frames of its weave: the original kept it in place 3 (work_g) before its dive, the place the long wait takes
-                                           over at the dive; the two never live at once, so each is its own native field */
+    uint8_t walk;                       /* frames of its walk */
+    uint16_t long_wait;                 /* from its dive: frames before it hops (state 5) */
+    uint8_t glow;                       /* frames its attribute fades after its dive */
+    uint8_t weave_y;                    /* its weave's angle along Y */
+    uint8_t sway;                       /* its sway's angle along X */
+    uint8_t bounces;                    /* its bounces after a leap */
+    uint8_t weave;                      /* frames of its weave */
 } Stage9Riser;
 OBJECT_OWN_FITS(Stage9Riser);
 
@@ -92,15 +90,15 @@ static void frame_by_rise(unsigned slot)
  */
 static void place_at_random(Object *o)
 {
-    uint8_t speed;
+    int8_t speed;
 
     /* Kind $42's pieces start it at a place (the fractions come with it), so the fractions are kept (B): the whole pixel becomes the
        random byte (screen 0). */
-    object_set_px_x(o, (uint8_t)stage9_riser_x(next_random(&g.random)));
+    object_set_px_x(o, stage9_riser_x(next_random(&g.random)));
     speed = g.speed_x[0];
     if (speed != 0)
-        object_set_px_x(o, (uint16_t)(object_px_x(o) + (uint16_t)stage9_riser_drift(speed >> 7)));
-    object_set_px_y(o, (uint8_t)stage9_riser_y(next_random(&g.random)));
+        object_set_px_x(o, (uint16_t)(object_px_x(o) + stage9_riser_drift(speed < 0)));
+    object_set_px_y(o, stage9_riser_y(next_random(&g.random)));
 }
 
 /*
@@ -128,7 +126,7 @@ static void choose_after_walk(unsigned slot)
     Object *o = &g.objects[slot];
     uint8_t choice;
 
-    o->facing_left = (uint8_t)(object_side_of_player(slot) & 0x01u);
+    o->facing_left = object_left_of_player(slot);
     o->vx = 0;
     choice = stage9_riser_choice(next_random(&g.random) >> 4);
     if (choice == 0) {
@@ -160,7 +158,7 @@ static void slide_to_stop(unsigned slot)
     Object *o = &g.objects[slot];
     unsigned hits;
 
-    o->vx = (int16_t)((uint16_t)o->vx + (uint16_t)stage9_riser_drag(o->facing_left));
+    o->vx = (int16_t)(o->vx + stage9_riser_drag(o->facing_left));
     if (o->vx != 0) {
         hits = object_move_and_land(slot, BOUNCE_HEIGHT);
         if ((hits & PROBE_WALL) == 0) {
@@ -227,11 +225,11 @@ void stage9_kind_3f(unsigned slot)
         place_at_random(o);
         r->sway = next_random(&g.random);
         r->weave = stage9_riser_weave(next_random(&g.random));
-        o->facing_left = (uint8_t)(object_side_of_player(slot) & 0x01u);
+        o->facing_left = object_left_of_player(slot);
         o->vy = RISER_RISE_VY;
         break;
     case RISER_SWAY:
-        o->vx = (int16_t)(uint16_t)(scale_by_cosine(r->sway, SWAY_WIDTH) >> 8);
+        o->vx = scale_by_cosine(r->sway, SWAY_WIDTH);
         object_apply_velocity_x(slot);
         r->sway++;
         object_apply_velocity(slot);
@@ -243,9 +241,9 @@ void stage9_kind_3f(unsigned slot)
         break;
     case RISER_WEAVE:
         (void)object_play_list(slot, stage9_riser_weave_list());
-        o->vy = (int16_t)(uint16_t)(scale_by_sine(r->weave_y, WEAVE_DEPTH) >> 8);
+        o->vy = scale_by_sine(r->weave_y, WEAVE_DEPTH);
         object_apply_velocity_y(slot);
-        o->vx = (int16_t)(uint16_t)(scale_by_cosine(r->sway, SWAY_WIDTH) >> 8);
+        o->vx = scale_by_cosine(r->sway, SWAY_WIDTH);
         object_apply_velocity_x(slot);
         r->weave_y++;
         r->sway++;
@@ -255,7 +253,7 @@ void stage9_kind_3f(unsigned slot)
             break;
         o->vy = DIVE_VY;
         r->glow = DIVE_GLOW;
-        pick = next_random(&g.random);
+        pick = (next_random(&g.random) & 0x0Eu) >> 1;       /* calls_b27.c:309: the pair offset, here its entry */
         r->long_wait = stage9_riser_long_wait(pick);
         sound_play(DIVE_SOUND);
         o->state++;
@@ -275,19 +273,19 @@ void stage9_kind_3f(unsigned slot)
         break;
     case RISER_APPEAR:
         if (o->substate == 0) {
-            uint8_t across = object_x_screen(o);
+            int16_t px = object_px_x_signed(o);
 
             o->anim_step = 0;
             o->anim_timer = 0;
             o->vx = 0;
             r->walk = WALK_FIRST;
             o->substate++;
-            if (across == 0)
+            if (px >= 0 && px < 0x100)
                 break;
-            if ((across & 0x80u) == 0) {
+            if (px >= 0) {
                 if (object_px_x_in_screen(o) < EDGE_NEAR)
                     break;
-            } else if (object_px_x_in_screen(o) >= (uint8_t)(0x100u - EDGE_NEAR)) {
+            } else if (object_px_x_in_screen(o) >= 0x100u - EDGE_NEAR) {
                 break;
             }
             object_clear(slot);
@@ -295,7 +293,7 @@ void stage9_kind_3f(unsigned slot)
         }
         (void)object_play_list(slot, stage9_riser_walk_list());
         if (--r->walk == 0) {
-            o->facing_left = (uint8_t)(object_side_of_player(slot) & 0x01u);
+            o->facing_left = object_left_of_player(slot);
             r->walk = WALK_ON;
             o->state++;
             o->substate = 0;
@@ -354,7 +352,8 @@ void stage9_kind_3f(unsigned slot)
     case RISER_FALL:
         stage9_fall_list_then_clear(slot);
         break;
-    default:
+    default:                            /* the table at $D5AA has 10 entries */
+        stage9_past_the_table("stage9_kind_3f", o->state, 10);
         break;
     }
 }

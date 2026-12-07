@@ -1,8 +1,8 @@
 /*
  * stage7s.c: zStage 7's secret route's object overlay (the record's sector 0CA9 set): the dispatch by kind of its table at
  * $AB9D, which names the same common objects as the other stages' (the candle, the things an enemy drops, the debris, the
- * thrown item, the score marker, the gate and the tile piece) and the stage's own kinds. A kind not converted yet prints its
- * number once on stderr and does nothing.
+ * thrown item, the score marker, the gate and the tile piece) and the stage's own kinds. A kind past the table's last entry (kind $2F)
+ * has no meaning: it stops the game with a message.
  *
  * The stage's own kinds (kind, the handler's address in the overlay, the record's routine where the record names it):
  *   $21  $C165  WatchVramForMark
@@ -22,6 +22,7 @@
  *   $2F  $B076  FlungObject0CAB
  */
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "object/gate.h"
 #include "object/object.h"
@@ -29,19 +30,6 @@
 #include "object/stage2.h"
 #include "object/stage7s.h"
 #include "system/dev_state.h"
-
-#define KINDS 256u
-
-static void unconverted(unsigned slot)
-{
-    static uint8_t said[KINDS];
-    uint8_t kind = g.objects[slot].kind;
-
-    if (!said[kind]) {
-        said[kind] = 1;
-        fprintf(stderr, "rondo: object kind $%02X is not converted yet (zStage 7 secret's dispatch): a stand-in does nothing\n", kind);
-    }
-}
 
 /*
  * @routine 0CA9:313 DispatchByKind0CA9 (the table is at $AB9D; kind 0 does nothing)
@@ -51,7 +39,8 @@ static void unconverted(unsigned slot)
  */
 static void dispatch(unsigned slot)
 {
-    /* the table is indexed by the kind less one, doubled in a byte: a kind from $81 on goes round to the table's start again */
+    /* the table is indexed by the kind less one, doubled in a byte (reference dispatch_by_kind, object_dispatch.c:1194-1196): a
+       kind from $81 on goes round to the table's start again */
     unsigned kind = g.objects[slot].kind;
     unsigned entry = kind == 0 ? 0 : ((kind - 1u) & 0x7Fu) + 1u;
 
@@ -92,8 +81,8 @@ static void dispatch(unsigned slot)
     /* the overlay's empty handlers */
     case 0x14: case 0x15: case 0x16: case 0x18:
         break;
-    case 0x2E: secret_pickup(slot, OVERLAY_SECTOR_0CA9); break;
-    case 0x2F: secret_piece(slot, OVERLAY_SECTOR_0CA9); break;
+    case 0x2E: secret_pickup(slot, OBJECT_TABLES_STAGE7S); break;
+    case 0x2F: secret_piece(slot, OBJECT_TABLES_STAGE7S); break;
     case 0x21: stage7s_kind_21(slot); break;
     case 0x22: stage7s_kind_22(slot); break;
     case 0x23: stage7s_kind_23(slot); break;
@@ -107,9 +96,12 @@ static void dispatch(unsigned slot)
     case 0x2B: stage7s_kind_2b(slot); break;
     case 0x2C: stage7s_kind_2c(slot); break;
     case 0x2D: stage7s_kind_2d(slot); break;
-    default: unconverted(slot); break;
+    default:
+        fprintf(stderr, "rondo: object kind $%02X is past the end of the stage 7 secret route's kind table (its last kind is $2F)\n",
+                (unsigned)g.objects[slot].kind);
+        exit(1);
     }
 }
 
-const ObjectStage stage7s_objects = { OVERLAY_SECTOR_0CA9, dispatch };
+const ObjectStage stage7s_objects = { OBJECT_TABLES_STAGE7S, dispatch };
 STATE_TARGET(stage7s_objects);

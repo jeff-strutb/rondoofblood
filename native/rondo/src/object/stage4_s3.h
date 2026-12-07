@@ -31,6 +31,5 @@ void stage4_bat_swoop(unsigned slot);
 /* @routine 07DF:0B8 FallBurstAtLine07DF: state 2 of kind $2E. */
 void stage4_fall_burst_at_line(unsigned slot);
 /* @routine 025A:10B StartDebrisBurst (n-object, object/debris_burst): the burst of debris at the object in `slot`. */
-void start_debris_burst(unsigned slot, unsigned timer);
 
 #endif

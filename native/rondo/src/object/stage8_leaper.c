@@ -45,7 +45,7 @@ enum { CHOICE_A, CHOICE_B, CHOICE_FAR };
 static void start(unsigned slot, Object *o)
 {
     (void)object_load_record(slot);
-    o->facing_left = object_side_of_player(slot) & 1u;
+    o->facing_left = object_left_of_player(slot);
     leaper(o)->wait = WAIT_FRAMES;
     if (o->start_arg != RISER_ARG)
         return;
@@ -61,7 +61,7 @@ static void start(unsigned slot, Object *o)
  * WHAT IT DOES: Unless the object in slot $54 shows frame 4, plays its list; then, unless its start argument is $FF or it is off
  * its first screen across, counts its wait down and at 0 goes to choose a leap.
  */
-static void wait(unsigned slot, Object *o)
+static void wait_state(unsigned slot, Object *o)
 {
     if (g.objects[HELD_SLOT].frame == HELD_FRAME)
         return;
@@ -111,7 +111,7 @@ static void face_and_choose(unsigned slot, Object *o)
 {
     unsigned choice;
 
-    o->facing_left = object_side_of_player(slot) & 1u;
+    o->facing_left = object_left_of_player(slot);
     if (o->hit_taken != 0 && o->hit_taken < HITS_THAT_LEAP_HIGH) {
         leaper(o)->leap = 2;
     } else {
@@ -176,11 +176,11 @@ void stage8_kind_21(unsigned slot)
     }
     switch (o->state) {
     case STATE_START: start(slot, o); break;
-    case STATE_WAIT: wait(slot, o); break;
+    case STATE_WAIT: wait_state(slot, o); break;
     case STATE_FACE: case STATE_CHOOSE: face_and_choose(slot, o); break;
     case STATE_LEAP: leap(o); break;
     case STATE_AIR: in_air(slot, o); break;
     case STATE_RISE: rise(slot, o); break;
-    default: break;
+    default: stage8_stop("kind $21 (StepByState)", "state", o->state, STATE_RISE + 1u); break;
     }
 }

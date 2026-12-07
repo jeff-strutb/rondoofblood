@@ -19,12 +19,12 @@ OBJECT_OWN_FITS(Hopper);
 static Hopper *hopper(Object *o) { return OBJECT_OWN(Hopper, o); }
 #define AWAKE_HITBOX 2
 #define WOBBLE_STEPS 0x20
-#define LEAP_FIRST ((int16_t)0xFA00)    /* its leap's first Y speed */
+#define LEAP_FIRST_WHOLE (-6)           /* the whole pixels of its leap's first Y speed (the high byte $FA; the fraction kept) */
 #define LAND_HEIGHT 8
 #define SOUND_LANDED 0x4A
 #define LANDED_FRAME 0x27
-#define DEBRIS_UP 0xF0                  /* the Y speed high bytes that put the bursts 16 above and 16 below */
-#define DEBRIS_DOWN 0x20
+#define DEBRIS_UP (-16)                 /* the whole pixels of the Y speed (its fraction kept) that put the bursts 16 above ... */
+#define DEBRIS_DOWN 32                  /* ... and 16 below */
 #define STATE_BEATEN 4
 
 enum { STATE_LOAD, STATE_WAIT, STATE_WOBBLE, STATE_AIR };
@@ -50,15 +50,15 @@ static void wake_when_player_near(unsigned slot, Object *o)
  */
 static void wobble_then_leap(unsigned slot, Object *o)
 {
-    /* vx is 0 here: the slot started empty, and every leap ends in object_stop_on_landing, which zeroes both speeds. */
-    o->vx = stage7_hopper_wobble(hopper(o)->wobbles);
+    /* The original stores only the X speed's high byte from its table of eight; the fraction stays. */
+    object_set_vx_whole(o, (int8_t)(stage7_hopper_wobble(hopper(o)->wobbles) >> 8));
     object_apply_velocity_x(slot);
     if (--hopper(o)->wobbles != 0)
         return;
     o->vx = stage7_hopper_leap_speed(object_distance_x(slot).distance);
-    o->vy = LEAP_FIRST;                 /* vy is 0 here too (empty slot, or zeroed by the landing) */
+    object_set_vy_whole(o, LEAP_FIRST_WHOLE);   /* only the Y speed's high byte is stored; its fraction stays */
     o->state++;
-    o->facing_left = object_side_of_player(slot) & 1u;
+    o->facing_left = object_left_of_player(slot);
     if (o->facing_left)
         object_negate_velocity_x(slot);
 }
@@ -114,6 +114,6 @@ void stage7_kind_3b(unsigned slot)
     case STATE_WOBBLE: wobble_then_leap(slot, o); break;
     case STATE_AIR: animate_until_landed(slot, o); break;
     case STATE_BEATEN: debris_above_and_below(slot, o); break;
-    default: break;
+    default: stage7_past_the_table("stage7_kind_3b", o->state, 5); break;   /* the table at $B3D2 has 5 entries (states 0 to 4) */
     }
 }

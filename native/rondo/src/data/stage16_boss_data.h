@@ -11,10 +11,13 @@
 #include "data/frame_list.h"
 #include "data/stage16_boss_tables.h"
 
+#define STAGE16_BOSS_CHANNELS 14        /* $B175: the frame less $52, fourteen bytes, then code */
+#define STAGE16_BOSS_HIT_TIMES 16       /* $A27D: sixteen bytes, then code */
+
 typedef struct Stage16BossData {
     FrameList lists[S16B_LISTS];                /* by Stage16BossList */
-    uint8_t channels[256];                      /* by the frame less $52, in a byte */
-    uint8_t hit_times[256];                     /* by the hit, in a byte */
+    uint8_t channels[STAGE16_BOSS_CHANNELS];           /* by the frame less $52 */
+    uint8_t hit_times[STAGE16_BOSS_HIT_TIMES];          /* by the hit */
     uint8_t drop_xs[8];
     uint8_t after_cues[16];
     int16_t launch_vxs[2];

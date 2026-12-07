@@ -1,7 +1,7 @@
 /*
  * stage_hits.c: the hit handlers of the stage overlay's table (024F:543 to 024F:5A9), and the lookup the hit test uses.
  * The first two (store, report) are in hit.c; these are the attack reports of src/rondo/object/stage_attack.c and the
- * one the record has no routine for (read from the disc: LDA the attack's hit kind,Y; STA hit_taken,X; RTS).
+ * entry into the tail of HitReportHandler (hit_take).
  */
 #include "data/object_tables.h"
 #include "object/object.h"
@@ -62,7 +62,8 @@ static void hit_report_top(unsigned object, unsigned hit, const HitSpot *spot)
 
 /*
  * @routine 0E00:092 StoreHitFromTable
- * @routine 024F:580 (no routine in the record: the bytes at $9580, the tail of HitReportHandler)
+ * @routine 024F:580 (the entry into the last two statements of HitReportHandler, 024F:568: reference object/hit_test.c:99-100,
+ * `a = work_n[y]; hit_taken[x] = a`; the reference has no routine of its own for the address)
  * WHAT IT DOES: The hit slot's power becomes the object's hit.
  * WAITS: no.
  */

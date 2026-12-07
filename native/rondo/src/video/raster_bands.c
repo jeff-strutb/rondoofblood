@@ -3,6 +3,9 @@
  * scroll is copied to the bands this frame's raster effect uses. It touches only the game's state, so the unit harness
  * links this file alone.
  */
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "system/state.h"
 #include "video/video.h"
 
@@ -48,16 +51,18 @@ void bands_copy_start(uint8_t effect)
         COPY_ROWS, COPY_ROWS, COPY_ROWS, 7, COPY_ROWS, 5, 9
     };
 
-    if (effect >= 32)
-        return;                         /* a number past the table jumps into code bytes in the original: no effect is that */
+    /* RasterEffects (disc sector 0x43 offset 0x4E9) holds 32 words, effects 0 to 31; the word after is code (01A2 F920) */
+    if (effect >= 32) {
+        fprintf(stderr, "rondo: bands_copy_start: raster effect %u, the table has 32\n", effect);
+        exit(1);
+    }
     for (unsigned row = first_row[effect]; row < COPY_ROWS; row++) {
         unsigned band = copies[row].band;
 
         switch (copies[row].part) {
         case X_LOW:
-            /* band 7's X is written only here and by the reset's clear: its screen and fraction are always 0, so the pixel
-               within the screen is its whole value */
-            g.band_x[band] = (uint32_t)scroll_px_in_screen(g.scroll_x[band]) << 8;
+            /* the first row of the reference's BAND_COPY_ROWS: SCROLL->x_lo[7] to BANDS->bgx_lo[7], that byte alone */
+            g.band_x[band] = scroll_with_px_in_screen(g.band_x[band], scroll_px_in_screen(g.scroll_x[band]));
             break;
         case X_PIXEL:
             g.band_x[band] = scroll_with_px(g.band_x[band], scroll_px(g.scroll_x[band]));

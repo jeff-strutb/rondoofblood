@@ -410,6 +410,9 @@ static unsigned record_count;
 static void (*core_get_regs)(struct rondo_regs *);
 
 static void record_frame(void);
+static uint64_t (*record_clock_fn)(void);      /* rondo_clock, for the record's trailer */
+static uint64_t record_last_arm_clock;         /* the master clock at the last execution of $4277 (the write that arms the sprite DMA) */
+static int record_arm_seen;
 
 static int record_exec_hook(void)
 {
@@ -462,6 +465,12 @@ static int record_exec_hook(void)
             fprintf(clock_file, "%lu %llu %s %02X\n", frames, (unsigned long long)core_clock(), what, r.a);
         }
     }
+    if (pc == 0x4277u && core_mpr(2) == 0x69u && record_file) {
+        if (!record_clock_fn)
+            record_clock_fn = (uint64_t (*)(void))sym(core_lib, "rondo_clock");
+        record_last_arm_clock = record_clock_fn();
+        record_arm_seen = 1;
+    }
     if (pc == 0x41A1u && core_mpr(2) == 0x69u) {
         record_frame();                 /* FrameInterrupt's full frame begins (INC zFrameBusy): the last frame's logic is done */
         return 0;
@@ -471,8 +480,11 @@ static int record_exec_hook(void)
        again, so $4393 is counted only once until $4395 runs. */
     static int sound_entry_open;
 
-    if (pc == 0x4366u && core_mpr(2) == 0x69u)
-        psg_snapshot();                 /* SoundFrameTick begins */
+    /* SoundFrameTick begins: a driver tick, unless zSoundBusy ($2034) is set: the call returns at once (a tick that began inside the
+       tick or the command still running, from a nested frame interrupt; SoundFrameTick, audio/sound_calls.c), no driver frame is run
+       and none is a tick of the music. */
+    if (pc == 0x4366u && core_mpr(2) == 0x69u && core_bank(BASE_RAM_BANK)[0x34] == 0)
+        psg_snapshot();
     /* ad_play ($E03C, the card's JMP): an interrupt taken as the JMP is fetched calls this hook at $E03C again after the RTI.
        A real call runs the JMP's target before it can reach $E03C again (two calls in one frame, with the same arguments, are
        two plays), so $E03C is counted only once until the target runs. */
@@ -533,6 +545,23 @@ static void record_frame(void)
     fwrite(snap + 0x7C00 * 2, 1, 0x800, record_file);    /* and $7C00-$7FFF */
     fwrite(&count, 1, 1, record_file);
     fwrite(record_events, 2, record_count, record_file);
+    /* The trailer (absent from older records; tools/rondo/lockstep/lockstep.py reads it when the four bytes "SATB" follow the events):
+       "SATB", the clock gap from the last $4277 to this interrupt as a uint32 (0xFFFFFFFF if none seen yet; information only), and the 256
+       words of video memory at the sprite table's address $1000 (the source of the sprite DMA the game arms with its write to VDC register
+       $13, system/interrupt.c:227-229 of the reference; the table is written at $1000 by layer_draw.c:322-327) as they are now, as 512
+       bytes, each word low byte first, as the SAT above. */
+    {
+        uint32_t gap = 0xFFFFFFFFu;
+
+        if (record_arm_seen && record_clock_fn) {
+            uint64_t now = record_clock_fn() - record_last_arm_clock;
+
+            gap = now > 0xFFFFFFFEu ? 0xFFFFFFFEu : (uint32_t)now;
+        }
+        fwrite("SATB", 1, 4, record_file);
+        fwrite(&gap, 4, 1, record_file);
+        fwrite(snap + 0x1000 * 2, 1, 512, record_file);
+    }
     record_count = 0;
 }
 

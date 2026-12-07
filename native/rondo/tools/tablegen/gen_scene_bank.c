@@ -45,7 +45,8 @@ void gen_overlay_fade_list(const char *tag, unsigned list, const uint8_t *b);
 #define CUTSCENE_COMMANDS 17u           /* the commands the cutscene overlays' length tables have (0 to 16) */
 #define AFTER_COMMANDS 19u              /* the after-stage overlays' (0 to 18) */
 #define STEPS_MAX 400u
-#define LISTS_MAX 128u
+#define LISTS_MAX 128u                  /* the numbers the scan can name: below $80 */
+#define LISTS_KEPT 20u                  /* SCENE_BANK_LISTS (src/data/scene_bank_data.h): the highest started is $13 */
 #define PAIRS 7u
 
 typedef struct Pair {
@@ -163,6 +164,9 @@ static void pair_tables(unsigned which)
             snprintf(name, sizeof name, "%s_vram_%02X", p->tag, i);
             tg_vram_list(name, scene_bank_vram_list((uint8_t)i).entries);
         }
+    for (unsigned i = LISTS_KEPT; i < LISTS_MAX; i++)
+        if (effect_reached[i] || fade_reached[i] || shade_reached[i] || vram_reached[i])
+            tg_fail("pair %s starts list %u, past the %u lists", p->tag, i, LISTS_KEPT);
     tg_print("\n");
     memcpy(kept_effect[which], effect_reached, sizeof effect_reached);
     memcpy(kept_fade[which], fade_reached, sizeof fade_reached);

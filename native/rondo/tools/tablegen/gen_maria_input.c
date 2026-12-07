@@ -13,7 +13,7 @@
 #define STATES 18u                      /* her state, 0 to 17 */
 #define ITEMS 9u                        /* the item in hand, 0 to 8 */
 #define MARKS 6u                        /* INVINCIBLE_MARKS (player/maria_twins.c) */
-#define SEQUENCE_BYTES 8u
+#define SEQUENCE_BYTES 6u               /* three direction pairs: MariaPadSequenceDirections $B96B (ram.h); maria_input.c stops at step 3 and never reads the two bytes after */
 #define SPEEDS_Y 17u
 #define SPEEDS_X 16u
 
@@ -72,25 +72,17 @@ T16(air_speeds, MIT_AIR_SPEEDS)
 T16(object_speeds_y, MIT_OBJECT_SPEEDS_Y)
 T16(object_speeds_x, MIT_OBJECT_SPEEDS_X)
 
-/* The pad sequence (maria_input.c maria_pad_sequence): step s, facing f reads byte 2s+f; the step goes on from s only when the pad's
-   direction (held & $F0, nonzero) equals that byte, so a byte that is zero or has a low nibble can never be matched and the step
-   stays there. For each facing the step reaches the first s whose byte no direction equals, and reads it there. */
-static unsigned sequence_bytes(void)
+/* The pad sequence (maria_input.c maria_pad_sequence): step s, facing f reads byte 2s+f for the three steps 0 to 2; at step 3 the
+   routine returns before any read. Each of the six is a direction (held & $F0, nonzero): one that is zero or has a low nibble could
+   never be matched. */
+static void check_sequence(void)
 {
-    unsigned most = 0;
+    for (unsigned i = 0; i < SEQUENCE_BYTES; i++) {
+        unsigned direction = maria_input_table8(MIT_PAD_SEQUENCE, i);
 
-    for (unsigned facing = 0; facing < 2u; facing++) {
-        unsigned step = 0;
-
-        while (maria_input_table8(MIT_PAD_SEQUENCE, 2u * step + facing) != 0 &&
-               (maria_input_table8(MIT_PAD_SEQUENCE, 2u * step + facing) & 0x0Fu) == 0) {
-            if (++step > 127u)
-                tg_fail("the pad sequence has no end within 127 steps");
-        }
-        if (2u * step + facing + 1u > most)
-            most = 2u * step + facing + 1u;
+        if (direction == 0 || (direction & 0x0Fu) != 0)
+            tg_fail("pad sequence byte %u is $%02X, not a direction", i, direction);
     }
-    return most;
 }
 
 /* The entries of the objects' speed tables the callers pass (all constants of player/maria_*.c unless said):
@@ -129,8 +121,7 @@ static unsigned speeds_x_count(void)
 
 static void emit(void)
 {
-    if (sequence_bytes() != SEQUENCE_BYTES)
-        tg_fail("the pad sequence reads %u bytes, not the header's %u", sequence_bytes(), SEQUENCE_BYTES);
+    check_sequence();
     if (speeds_y_count() != SPEEDS_Y)
         tg_fail("the objects' Y speeds reach %u entries, not the header's %u", speeds_y_count(), SPEEDS_Y);
     if (speeds_x_count() != SPEEDS_X)

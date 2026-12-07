@@ -147,16 +147,15 @@ static void emit(void)
     for (unsigned i = 0; i < TALLY_CELLS; i++)
         cells[i] = tally_cell_start(i);
     check_other_stages(cells);
-    tg_print("const uint8_t tally_present_by_stage[2][TALLY_STAGES] = {");
     for (unsigned secret = 0; secret < 2; secret++) {
-        tg_print("\n    {");
+        tg_print("const uint8_t %s[%s] = {", secret ? "tally_present_secret_stages" : "tally_present_stages",
+                 secret ? "TALLY_SECRET_STAGES" : "TALLY_STAGES");
         for (unsigned stage = 0; stage < (secret ? SECRET_STAGES : STAGES); stage++) {
             tg_load_stage(stage, secret != 0, chosen_character, chosen_fill);
             tg_print(" %u,", tally_present() ? 1u : 0u);
         }
-        tg_print(" },");
+        tg_print(" };\n");
     }
-    tg_print("\n};\n");
     pictures();
     tg_print("_Static_assert(TALLY_CELLS == %uu, \"cells\");\n", (unsigned)TALLY_CELLS);
     tg_print("\nconst TallyData tally_data = {\n    .cell_starts = {");

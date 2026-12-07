@@ -11,10 +11,12 @@
 #include "player/maria_kinds.h"
 #include "player/maria_objects_internal.h"
 
+enum { MARIA_OBJECT_KINDS = 25 };       /* the words of MariaObjectHandlers */
+
 /*
  * @routine 01E1:731 MariaRunObjectSlot
  * WHAT IT DOES: Runs one object: g.richter_object its slot, then the handler its kind selects (kind 0 does nothing; the record's
- * table has no word for a kind past 24, and no object has one).
+ * table has no word for a kind past 24).
  * WAITS: no.
  */
 static void run_object_slot(unsigned slot)
@@ -45,8 +47,12 @@ static void run_object_slot(unsigned slot)
     case 22: maria_kind22(slot); break;
     case 23: maria_kind23(slot); break;
     case 24: maria_kind24(slot); break;
-    default:                                            /* 0 is empty (MariaObjectSlot: nothing) */
+    case 0:                                             /* the table's word is MariaObjectSlot ($C703): nothing */
         break;
+    default:
+        /* MariaObjectHandlers ($C73B, read from the disc) has 25 words, kind 0 ($C703, MariaObjectSlot) to kind 24 ($DD13); what
+           follows ($E420, $7CC4) is not entries: a kind from 25 on has no routine in the original */
+        maria_stop_past_table("maria_run_object_slot", g.objects[slot].kind, MARIA_OBJECT_KINDS);
     }
 }
 

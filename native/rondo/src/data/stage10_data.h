@@ -11,8 +11,8 @@
 
 typedef struct Stage10Data {
     uint8_t burst_next_kinds[8];
-    uint8_t shift_limits[256];                  /* by the row, in a byte (the block before's held count, or the most) */
-    uint8_t shift_first_scripts[256];           /* by the start argument, in a byte */
+    uint8_t shift_limits[3];                    /* by the row: the block below's count 0 to 2, or the most (2) (stage0a_objects_c.c:1037) */
+    uint8_t shift_first_scripts[2];             /* by the start argument 0 or 1 (stage0a_objects_c.c:1038) */
 } Stage10Data;
 
 extern const Stage10Data stage10_data;

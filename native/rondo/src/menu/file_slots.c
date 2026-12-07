@@ -10,6 +10,7 @@
 #include "data/data.h"
 #include "data/file_menu_tables.h"
 #include "menu/file_menu.h"
+#include "menu/menu_internal.h"
 #include "system/dev_state.h"
 #include "system/state.h"
 
@@ -22,8 +23,19 @@
 
 static uint8_t events[EVENT_BYTES];     /* the event flags (the record kept them at $26D3) */
 STATE_KEEP(events);
-static uint8_t cleared[DISPLAYED_ITEMS + 1];  /* a byte for each of the 13 things the slot has, then a zero (at $3D00) */
+/* A byte for each of the 13 things the slot has, then a zero (the record's $3D00 table): the map's neighbour tables name "no
+   neighbour" as item 13 (gen/file_menu_data.c map_neighbours holds $0D), which reads that zero. */
+static uint8_t cleared[DISPLAYED_ITEMS + 1];
 STATE_KEEP(cleared);
+
+/* The event's byte in the flags. The original's event number is a byte, so its byte index is under 32 (EVENT_BYTES); a number
+   past 255 is a caller's mistake and stops the run. */
+static unsigned event_byte(const char *routine, unsigned event)
+{
+    if (event >= EVENT_BYTES * BITS_PER_BYTE)
+        menu_stop(routine, event, EVENT_BYTES * BITS_PER_BYTE);
+    return event >> 3;
+}
 
 /*
  * @routine 00DE:201 EventBitMask
@@ -32,19 +44,19 @@ STATE_KEEP(cleared);
  */
 bool menu_event_test(unsigned event)
 {
-    return (events[(event >> 3) % EVENT_BYTES] & (1u << (event & 7))) != 0;
+    return (events[event_byte("EventBitTest", event)] & (1u << (event & 7))) != 0;
 }
 
 /* @routine 00DE:1EE EventBitSet: puts one event into the flags. */
 void menu_event_set(unsigned event)
 {
-    events[(event >> 3) % EVENT_BYTES] |= (uint8_t)(1u << (event & 7));
+    events[event_byte("EventBitSet", event)] |= (uint8_t)(1u << (event & 7));
 }
 
 /* @routine 00DE:1E1 EventBitClear: takes one event out of the flags. */
 void menu_event_clear(unsigned event)
 {
-    events[(event >> 3) % EVENT_BYTES] &= (uint8_t)~(1u << (event & 7));
+    events[event_byte("EventBitClear", event)] &= (uint8_t)~(1u << (event & 7));
 }
 
 /* @routine 00DE:1D8 EventFlagsClear: forgets every event. */
@@ -53,9 +65,18 @@ void menu_events_clear(void)
     memset(events, 0, sizeof events);
 }
 
+unsigned menu_slot_index(unsigned slot)
+{
+    /* The original indexes its slot tables by the slot number (a slot's file bytes by the number times $30) with no wrap; a
+       number past the file's three slots (or $FF, none) would read other bytes, so it stops the run. */
+    if (slot >= MENU_SLOTS)
+        menu_stop("menu slot", slot, MENU_SLOTS);
+    return slot;
+}
+
 SaveSlot *slot_data(unsigned slot)
 {
-    return &g.save_file.slots[slot % MENU_SLOTS];       /* a slot lies save_slot_offset (index times $30) bytes into the disk file */
+    return &g.save_file.slots[menu_slot_index(slot)];
 }
 
 static unsigned set_bits(uint8_t byte)
@@ -105,7 +126,7 @@ unsigned slot_last_cleared(void)
         if (has != 0)
             found = item;
     }
-    cleared[DISPLAYED_ITEMS] = 0;
+    cleared[DISPLAYED_ITEMS] = 0;       /* the table's zero: "no neighbour" */
     return found;
 }
 
@@ -132,8 +153,8 @@ void slot_to_work_area(void)
  */
 void slot_erase(unsigned slot)
 {
-    g.menu_slot_progress[slot % MENU_SLOTS] = 0;
-    g.menu_slot_character[slot % MENU_SLOTS] = 0;
+    g.menu_slot_progress[menu_slot_index(slot)] = 0;
+    g.menu_slot_character[menu_slot_index(slot)] = 0;
     memset(slot_data(slot), 0, sizeof(SaveSlot));
 }
 
@@ -145,17 +166,21 @@ void slot_erase(unsigned slot)
 void slot_copy(unsigned from, unsigned to)
 {
     *slot_data(to) = *slot_data(from);
-    g.menu_slot_progress[to % MENU_SLOTS] = g.menu_slot_progress[from % MENU_SLOTS];
-    g.menu_slot_character[to % MENU_SLOTS] = g.menu_slot_character[from % MENU_SLOTS];
-    g.menu_slot_music[to % MENU_SLOTS] = g.menu_slot_music[from % MENU_SLOTS];
+    g.menu_slot_progress[menu_slot_index(to)] = g.menu_slot_progress[menu_slot_index(from)];
+    g.menu_slot_character[menu_slot_index(to)] = g.menu_slot_character[menu_slot_index(from)];
+    g.menu_slot_music[menu_slot_index(to)] = g.menu_slot_music[menu_slot_index(from)];
 }
 
 /*
  * @routine 00DE:7B1 SlotClearedFlags
- * WHAT IT DOES: Whether item `item` (< CLEARED_ITEMS) of the flags the last slot_last_cleared found is set (the record's bytes
- * at $3D00).
+ * WHAT IT DOES: Whether item `item` (0 to DISPLAYED_ITEMS; item 13 is the table's zero) of the flags the last slot_last_cleared
+ * found is set (the record's bytes at $3D00).
  */
 bool menu_slot_cleared(unsigned item)
 {
-    return item < DISPLAYED_ITEMS && cleared[item] != 0;
+    /* The map's neighbour tables hold items 0 to 13 (gen/file_menu_data.c map_neighbours, largest $0D) and the cursor
+       and mark items are the 13 marks; an item past 13 would read the bytes after the table. */
+    if (item > DISPLAYED_ITEMS)
+        menu_stop("SlotClearedFlags", item, DISPLAYED_ITEMS + 1);
+    return cleared[item] != 0;
 }

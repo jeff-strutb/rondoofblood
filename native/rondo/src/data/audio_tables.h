@@ -19,7 +19,8 @@ typedef uint16_t SongPos;
 
 /* ---- songs (the sequences the driver reads, SoundReadSequence) ---- */
 typedef struct SongCommand {
-    uint8_t op;                 /* the command's byte as the data holds it (a note's bit 7: reuse the last length) */
+    uint8_t op;                 /* the command: a note's number (below $60) without its bit 7, else the command's byte */
+    bool reuse_length;          /* a note that takes the channel's last length for its argument (the original's bit 7 of the note) */
     uint8_t kept;               /* how many argument bytes it read into the driver's three (the rest keep what they held) */
     uint8_t args[3];
     SongPos next;               /* the command after it; 0 after a jump or a return */
@@ -41,7 +42,10 @@ uint8_t vibrato_offset_scale(unsigned entry);   /* the 64 offsets SoundScaledOff
 uint8_t pan_balance(bool second, unsigned pan);
 
 /* ---- the envelope's presets (SoundCommandEnvelope) ---- */
-uint8_t attack_preset_byte(unsigned index);     /* a pair each: the attack's rate, then its level; index a byte */
+typedef struct AttackPreset {
+    uint8_t rate, level;
+} AttackPreset;
+AttackPreset attack_preset(unsigned preset);    /* preset 0 to 15: the attack's rate and level (gen_audio.c refuses a command $FA past it) */
 uint8_t decay_rate_preset(unsigned index);      /* the rates the decay and the release are picked from, 0 to 25 */
 
 /* ---- waveforms: 32 steps each, the five-bit values the PSG's voice plays ---- */

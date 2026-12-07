@@ -6,6 +6,8 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage10_g3_tables.h"
@@ -15,6 +17,13 @@
 #include "system/channels.h"
 
 #define HIT_DEAD 0x80u                  /* hit_status bit 7 */
+
+/* A state or substate the routine has no handler for stops the run with a message. */
+static void stop_unhandled(const char *routine, const char *what, unsigned value, unsigned limit)
+{
+    fprintf(stderr, "rondo: %s: %s %u has no handler (the table has entries up to %u)\n", routine, what, value, limit);
+    exit(1);
+}
 
 /*
  * @routine 101F:6F7 RearmWhenAllStarted101F
@@ -180,8 +189,8 @@ static void shot_spill(unsigned slot)
         return;
     object_start_at_place(SPILL_KIND, slot, (unsigned)to);
     piece = &g.objects[to];
-    piece->vx = (int16_t)(uint16_t)((uint16_t)(uint8_t)((next_random(&g.random) & 0x0Fu) - 0x08u) << 8);     /* object_find_free emptied the slot: fractions 0 */
-    piece->vy = (int16_t)(uint16_t)((uint16_t)(uint8_t)((next_random(&g.random) & 0x0Fu) - 0x10u) << 8);
+    piece->vx = (int16_t)(((int)(next_random(&g.random) & 0x0Fu) - 0x08) * 256);     /* object_find_free emptied the slot: fractions 0 */
+    piece->vy = (int16_t)(((int)(next_random(&g.random) & 0x0Fu) - 0x10) * 256);
     object_apply_velocity((unsigned)to);
 }
 
@@ -199,11 +208,13 @@ void stage10_kind_39(unsigned slot)
     case 1: shot_wait_near(slot); break;
     case 2: shot_fire(slot); break;
     case 3: shot_spill(slot); break;
-    default: break;
+    default:
+        /* CheckThenJump101D285's table at $C29A on the disc: four words (states 0 to 3), then $A0BD, which is not a handler of this kind */
+        stop_unhandled("stage10_kind_39", "state", g.objects[slot].state, 3);
     }
 }
 
-#define FIRE_VY_HIGH 0xF6               /* its move's Y: -10 pixels */
+#define FIRE_VY (-0x0A00)               /* its move's Y: -10 pixels */
 #define FIRE_FRAMES 2
 
 /*
@@ -224,13 +235,13 @@ void stage10_kind_3a(unsigned slot)
         object_clear(slot);
         return;
     }
-    if ((object_side_of_player(slot) & 1u) != o->facing_left) {
+    if (object_left_of_player(slot) != o->facing_left) {
         object_clear(slot);
         return;
     }
     (void)object_load_record(slot);
     o->vx = stage10_g3_fire_speed(o->facing_left);        /* state 0, started in an emptied slot: both speeds 0 */
-    o->vy = (int16_t)(uint16_t)(FIRE_VY_HIGH << 8);
+    o->vy = FIRE_VY;
     object_apply_velocity(slot);
     own->frames = FIRE_FRAMES;
 }
@@ -404,9 +415,9 @@ static void maw_close_door(unsigned slot)
     if (g.x_hi_screen[0] != DOOR_SCREEN)
         return;
     g.scroll_x_min_screen = DOOR_SCREEN;
-    list_channel_start(DOOR_LIST_CHANNEL, 2, DOOR_LIST_ID);
+    list_channel_start(DOOR_LIST_CHANNEL, LIST_KIND_ONCE, DOOR_LIST_ID);
     if (g.character != 0)
-        list_channel_start(DOOR_SECOND_LIST_CHANNEL, 2, DOOR_SECOND_LIST_ID);
+        list_channel_start(DOOR_SECOND_LIST_CHANNEL, LIST_KIND_ONCE, DOOR_SECOND_LIST_ID);
     script_slot_start(DOOR_SCRIPT_SLOT, 1, DOOR_SCRIPT_ID);
     g.stage_door_held = 1;
     g.objects[slot].substate++;
@@ -495,7 +506,7 @@ static void maw_shove_away(unsigned slot)
         maw_shove(slot);
         return;
     }
-    own->side = object_side_of_player(slot) & 1u;
+    own->side = object_left_of_player(slot);
     o->vx = stage10_g3_away_speed(own->side);
     own->count = SHOVE_COUNT;
     o->substate++;
@@ -576,12 +587,16 @@ void stage10_kind_3d(unsigned slot)
             maw_close_door(slot);
         else if (o->substate == DOOR_LIST_PLAYING)
             maw_open(slot);
+        else
+            stop_unhandled("stage10_kind_3d", "state 1 substate", o->substate, DOOR_LIST_PLAYING);   /* JumpByPhaseTable101D46A: $C47C, two words */
         break;
     case MAW_ORBIT: maw_orbit(slot); break;
     case MAW_SHOVE: maw_shove_away(slot); break;
     case MAW_SWALLOW: maw_swallow(slot); break;
     case MAW_BURST: maw_burst(slot); break;
-    default: break;
+    default:
+        /* CheckedJump101D3EB's table at $C403: six words (states 0 to 5), then $A8BD, which is not a handler of this kind */
+        stop_unhandled("stage10_kind_3d", "state", o->state, MAW_BURST);
     }
 }
 
@@ -616,7 +631,7 @@ void stage10_kind_3e(unsigned slot)
         return;
     }
     (void)object_load_record(slot);
-    index = (uint8_t)((slot - FALL_FIRST_SLOT) << 2);
+    index = slot - FALL_FIRST_SLOT;
     o->vx = stage10_g3_start_move(index, 0);
     o->vy = stage10_g3_start_move(index, 1);
     object_apply_velocity(slot);

@@ -10,6 +10,7 @@
 #ifndef RONDO_CUTSCENE_TABLES_H
 #define RONDO_CUTSCENE_TABLES_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "data/frame_list.h"
@@ -32,6 +33,7 @@ typedef struct CutscenePlace {
     uint8_t object;
     uint16_t x, y;
     uint8_t after[4];
+    bool list_holds;                    /* commands 13 (and 17 of the scenes after a stage): the list number's bit 7, which makes the list's end leave the object where it is; after[0] is then the number alone */
 } CutscenePlace;
 typedef struct CutsceneTitle {
     uint8_t start_arg, string;

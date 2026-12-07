@@ -11,6 +11,7 @@
 #include "system/dev_state.h"
 #include "system/stage.h"
 #include "system/state.h"
+#include "data/data_internal.h"
 
 static uint8_t glyph_scene;             /* the last scene loaded that holds the glyph pictures */
 STATE_KEEP(glyph_scene);
@@ -26,12 +27,12 @@ bool tally_present(void)
         fprintf(stderr, "rondo: the tally is asked of stage %u%s, which is not a stage\n", stage, secret ? " (secret)" : "");
         exit(1);
     }
-    return tally_present_by_stage[secret][stage] != 0;
+    return (secret ? tally_present_secret_stages[stage] : tally_present_stages[stage]) != 0;
 }
 
 uint8_t tally_cell_start(unsigned cell)
 {
-    return tally_data.cell_starts[cell % TALLY_CELLS];
+    return tally_data.cell_starts[data_index(cell, TALLY_CELLS, __func__)];
 }
 
 void tally_scene_loaded(uint8_t scene)
@@ -57,7 +58,7 @@ uint8_t tally_cell_glyph_byte(unsigned glyph, unsigned row)
         fprintf(stderr, "rondo: a tally cell glyph has 8 rows, none at %u\n", row);
         exit(1);
     }
-    return glyphs()->cells[glyph % TALLY_GLYPHS][row];
+    return glyphs()->cells[data_index(glyph, TALLY_GLYPHS, __func__)][row];
 }
 
 uint16_t tally_digit_glyph_word(unsigned glyph, unsigned row)
@@ -66,5 +67,5 @@ uint16_t tally_digit_glyph_word(unsigned glyph, unsigned row)
         fprintf(stderr, "rondo: a tally digit glyph has 16 rows, none at %u\n", row);
         exit(1);
     }
-    return glyphs()->digits[glyph % TALLY_GLYPHS][row];
+    return glyphs()->digits[data_index(glyph, TALLY_GLYPHS, __func__)][row];
 }

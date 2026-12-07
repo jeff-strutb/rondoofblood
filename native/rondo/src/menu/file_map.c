@@ -1,7 +1,8 @@
 /*
  * file_map.c: the file menu's stage map (page 12; the record's menu/file_menu.c): the stages the selected slot has reached,
  * each marked on a map; the pad moves between neighbouring ones that are open; button I takes the stage chosen. The slot's
- * progress holds the position, bit 7 set when the map was left by button II. The open positions are what
+ * progress holds the position; whether the map was left by button II is kept apart (the original held it in the progress's
+ * bit 7, cleared again before anything else reads the progress). The open positions are what
  * slot_last_cleared leaves in the slot's flags (menu_slot_cleared).
  */
 #include <stdint.h>
@@ -13,6 +14,7 @@
 #include "menu/menu_internal.h"
 #include "system/channels.h"
 #include "system/dev_state.h"
+#include "system/pad.h"
 #include "system/reset.h"
 #include "system/state.h"
 
@@ -28,12 +30,11 @@
 #define POSITION_LINK_EXTRA 0x03
 #define NO_NEIGHBOUR_LEFT 4             /* the second choices when left or right leads to a closed position */
 #define NO_NEIGHBOUR_RIGHT 5
-#define PAD_DIRECTIONS 0xF0
-#define MENU_PAD_LEFT 0x80
-#define PAD_SIDES 0xA0
-#define BUTTON_I 0x01
-#define BUTTON_II 0x02
-#define LEFT_BIT_FROM_TOP 0x80
+#define PAD_SIDES (PAD_LEFT | PAD_RIGHT)
+#define DIRECTION_LEFT 0                /* the neighbour table's rows, in the order the original finds a direction in the pad */
+#define DIRECTION_DOWN 1
+#define DIRECTION_RIGHT 2
+#define DIRECTION_UP 3
 #define CURSOR_WAVE_VALUE 5
 #define LIST_NOTICE 0x19
 #define SCRIPT_MAP 0x0F
@@ -47,7 +48,6 @@
 #define BLINK_MASK 0x10
 #define BLINK_FIRST 0x10
 #define BLINK_END 0x1E
-#define PROGRESS_BIT7 0x80
 #define OBJECTS_SLOT_DATA 3
 #define OBJECTS_SLOT_NEW 5
 #define SHIFT_FIRST_OBJECT 0x10
@@ -58,7 +58,10 @@
 static uint8_t entry_position;          /* the position the map was entered with */
 STATE_KEEP(entry_position);
 
-#define PROGRESS (g.menu_slot_progress[g.save_slot % MENU_SLOTS])
+static bool left_by_button_ii;          /* the map was left by button II: the position is the entry position */
+STATE_KEEP(left_by_button_ii);
+
+#define PROGRESS (g.menu_slot_progress[menu_slot_index(g.save_slot)])
 
 /*
  * @routine 00DF:1F9 DrawMapStrings
@@ -67,7 +70,7 @@ STATE_KEEP(entry_position);
 static void draw_map_strings(void)
 {
     menu_draw_file_text(file_menu_map_name(PROGRESS));
-    menu_draw_file_text(file_menu_map_text(g.menu_slot_character[g.save_slot % MENU_SLOTS], PROGRESS));
+    menu_draw_file_text(file_menu_map_text(g.menu_slot_character[menu_slot_index(g.save_slot)], PROGRESS));
 }
 
 /*
@@ -84,18 +87,16 @@ static void place_map_marks(void)
         object_clear(mark);
         g.objects[mark].sprite_set = PICTURE_SET_MAP;
         g.objects[shadow].sprite_set = PICTURE_SET_MAP;
-        /* the mark was just cleared; the shadow is still as game_reset left it (the only caller is file_map_start, right after
-           game_reset, and nothing else writes objects $10 to $1D between): screens and fractions 0, so the whole position is the place */
-        g.objects[mark].x = (uint32_t)file_menu_map_x(k) << 8;
-        g.objects[shadow].x = (uint32_t)file_menu_map_x(k) << 8;
-        g.objects[mark].y = (uint32_t)file_menu_map_y(k) << 8;
-        g.objects[shadow].y = (uint32_t)file_menu_map_y(k) << 8;
+        object_set_px_x_in_screen(&g.objects[mark], file_menu_map_x(k));
+        object_set_px_x_in_screen(&g.objects[shadow], file_menu_map_x(k));
+        object_set_px_y_in_screen(&g.objects[mark], file_menu_map_y(k));
+        object_set_px_y_in_screen(&g.objects[shadow], file_menu_map_y(k));
         if (menu_slot_cleared(k))
             g.objects[mark].frame = MARK_FRAME_OPEN;
     }
 }
 
-/* A mark lit (or put out): its shadow's start argument counted up (or cleared), and, when its position is closed, its frame
+/* A mark lit (or put out): its shadow's start argument counted up (or cleared; the blink tests it for not zero), and, when its position is closed, its frame
    $0D and attribute $10 (or frame 0). */
 static void light_mark(unsigned mark, bool light)
 {
@@ -151,9 +152,8 @@ static void place_map_path(void)
     if (path == 0)
         return;
     g.objects[PATH_OBJECT].start_arg = (uint8_t)path;
-    /* object_clear above: screens and fractions 0 */
-    g.objects[PATH_OBJECT].x = (uint32_t)file_menu_map_path_x(position) << 8;
-    g.objects[PATH_OBJECT].y = (uint32_t)file_menu_map_path_y(position) << 8;
+    object_set_px_x_in_screen(&g.objects[PATH_OBJECT], file_menu_map_path_x(position));
+    object_set_px_y_in_screen(&g.objects[PATH_OBJECT], file_menu_map_path_y(position));
     g.objects[PATH_OBJECT].sprite_set = PICTURE_SET_MAP;
 }
 
@@ -164,13 +164,16 @@ static void place_map_path(void)
 static void move_map_cursor(void)
 {
     unsigned position = PROGRESS;
-    uint32_t wave;
+    int16_t wave;
+    int offset;
 
     (void)object_play_list(0, file_menu_map_cursor_list());
     wave = scale_by_sine((uint8_t)(g.frame_tick << 2), CURSOR_WAVE_VALUE);
-    /* object 0 was cleared by file_map_start and only these two lines place it afterwards: screens and fractions 0 */
-    g.objects[0].y = (uint32_t)(uint8_t)(file_menu_map_y(position) + ((wave >> 8) & 0xFF)) << 8;
-    g.objects[0].x = (uint32_t)file_menu_map_x(position) << 8;
+    /* the product's middle byte is the signed offset (the 24-bit product is negated for the second half of the angles); the
+       original adds it to the Y byte; the disc's map Y places run $30 to $70, so the sum stays in a byte */
+    offset = (int8_t)step_fraction(wave);
+    object_set_px_y_in_screen(&g.objects[0], (uint8_t)(file_menu_map_y(position) + offset));
+    object_set_px_x_in_screen(&g.objects[0], file_menu_map_x(position));
 }
 
 /*
@@ -199,7 +202,7 @@ static void animate_map_path(void)
         (void)object_play_list(PATH_OBJECT, file_menu_map_path_list(path));
 }
 
-/* To a neighbour, if it is open ($AF08): marks put out, the position moved, path, marks and strings drawn, a sound. */
+/* To a neighbour, if it is open: marks put out, the position moved, path, marks and strings drawn, a sound. */
 static bool move_to(unsigned neighbour)
 {
     if (!menu_slot_cleared(neighbour))
@@ -221,25 +224,39 @@ static bool move_to(unsigned neighbour)
 static void move_on_map(void)
 {
     uint8_t trigger = menu_trigger();
-    unsigned pad = trigger & PAD_DIRECTIONS;
-    unsigned direction = 0;
+    unsigned direction;
 
-    if (pad == 0)
+    /* the first direction found, from the pad's top bit down: left, down, right, up */
+    if (trigger & PAD_LEFT)
+        direction = DIRECTION_LEFT;
+    else if (trigger & PAD_DOWN)
+        direction = DIRECTION_DOWN;
+    else if (trigger & PAD_RIGHT)
+        direction = DIRECTION_RIGHT;
+    else if (trigger & PAD_UP)
+        direction = DIRECTION_UP;
+    else
         return;
-    while ((pad & LEFT_BIT_FROM_TOP) == 0) {
-        direction++;
-        pad <<= 1;
-    }
     if (move_to(file_menu_map_neighbour(direction, PROGRESS)))
         return;
     if ((trigger & PAD_SIDES) == 0)
         return;
-    (void)move_to(file_menu_map_neighbour((trigger & MENU_PAD_LEFT) ? NO_NEIGHBOUR_LEFT : NO_NEIGHBOUR_RIGHT, PROGRESS));
+    (void)move_to(file_menu_map_neighbour((trigger & PAD_LEFT) ? NO_NEIGHBOUR_LEFT : NO_NEIGHBOUR_RIGHT, PROGRESS));
+}
+
+/*
+ * @routine 00DF:01A PlaceMapBackground
+ * WHAT IT DOES: Puts object 0 on the map screen: picture set 5, frame 1.
+ */
+static void place_map_background(void)
+{
+    object_clear(0);
+    g.objects[0].sprite_set = PICTURE_SET_MAP;
+    g.objects[0].frame++;
 }
 
 /*
  * @routine 00DE:5AE FileMenuMapStart
- * @routine 00DF:01A PlaceMapBackground
  * WHAT IT DOES: The map page's first step: the game state wiped, list $19 and script $0F, the position kept, the open
  * positions found, and the map's objects placed.
  * WAITS: yes, in the reset (the vertical blank).
@@ -248,13 +265,11 @@ WaitRun file_map_start(void)
 {
     if (game_reset() == WAIT_ON)
         return WAIT_ON;
-    list_channel_start(0, 2, LIST_NOTICE);
+    list_channel_start(0, LIST_KIND_ONCE, LIST_NOTICE);
     script_slot_start(0, 1, SCRIPT_MAP);
     entry_position = PROGRESS;
     (void)slot_last_cleared();
-    object_clear(0);
-    g.objects[0].sprite_set = PICTURE_SET_MAP;
-    g.objects[0].frame++;
+    place_map_background();
     menu_place_marks();
     menu_place_portraits();
     place_map_marks();
@@ -290,13 +305,16 @@ WaitRun file_map_step(void)
     animate_map_path();
     move_on_map();
     trigger = menu_trigger();
-    if ((trigger & (BUTTON_I | BUTTON_II)) == 0)
+    if ((trigger & (PAD_I | PAD_II)) == 0)
         return WAIT_DONE;
     menu_step_advance();
-    if (trigger & BUTTON_I)
+    if (trigger & PAD_I) {
+        left_by_button_ii = false;
         sound_play(SELECT_SOUND);
-    else
-        PROGRESS = (uint8_t)(entry_position | PROGRESS_BIT7);
+    } else {
+        left_by_button_ii = true;
+        PROGRESS = entry_position;
+    }
     return WAIT_DONE;
 }
 
@@ -309,9 +327,9 @@ WaitRun file_map_leave_start(void)
 {
     if (game_reset() == WAIT_ON)
         return WAIT_ON;
-    list_channel_start(0, 2, LIST_START_SCREEN);
-    list_channel_start(7, 3, 0);
-    list_channel_start(6, 3, 1);
+    list_channel_start(0, LIST_KIND_ONCE, LIST_START_SCREEN);
+    list_channel_start(7, LIST_KIND_COPIES, 0);
+    list_channel_start(6, LIST_KIND_COPIES, 1);
     menu_step_advance();
     return WAIT_DONE;
 }
@@ -325,10 +343,10 @@ WaitRun file_map_leave_objects(void)
 {
     unsigned item = CURSOR_AFTER_I;
 
-    list_channel_start(0, 2, LIST_ITEMS);
+    list_channel_start(0, LIST_KIND_ONCE, LIST_ITEMS);
     menu_place_object_list(0);
-    if (PROGRESS & PROGRESS_BIT7) {
-        PROGRESS &= 0x7F;
+    if (left_by_button_ii) {
+        left_by_button_ii = false;
         item = CURSOR_AFTER_II;
     }
     menu_cursor_place_objects((uint8_t)item);
@@ -343,7 +361,7 @@ WaitRun file_map_leave_objects(void)
 WaitRun file_map_leave_list(void)
 {
     menu_draw_slot_menu();
-    list_channel_start(0, 2, (slot_data(g.save_slot)->character_bits & 0x01) ? LIST_SLOT_DATA : LIST_SLOT_NEW);
+    list_channel_start(0, LIST_KIND_ONCE, (slot_data(g.save_slot)->character_bits & 0x01) ? LIST_SLOT_DATA : LIST_SLOT_NEW);
     menu_step_advance();
     return WAIT_DONE;
 }
@@ -356,18 +374,18 @@ WaitRun file_map_leave_list(void)
  */
 WaitRun file_map_leave_draw(void)
 {
-    unsigned slot = g.save_slot % MENU_SLOTS;
+    unsigned slot = menu_slot_index(g.save_slot);
 
     script_slot_start(0, 1, SCRIPT_SLOT);
     menu_draw_slot_details();
     menu_draw_cursor_row_digit();
-    menu_draw_slot_name(g.save_slot + 6u);
-    menu_draw_slot_percent(g.save_slot + 6u);
+    menu_draw_slot_name(slot + 6u);
+    menu_draw_slot_percent(slot + 6u);
     menu_place_object_list((slot_data(slot)->character_bits & 0x01) ? OBJECTS_SLOT_DATA : OBJECTS_SLOT_NEW);
     menu_slot_pictures(slot);
     for (unsigned object = SHIFT_FIRST_OBJECT; object < SHIFT_END_OBJECT; object++)
-        object_set_px_x(&g.objects[object], (uint16_t)(object_px_x(&g.objects[object]) - 0x100));    /* the screen byte down one */
-    g.scroll_x[0] = (g.scroll_x[0] + 0x10000u) & OBJ_POS_MASK;
+        object_set_x_screen(&g.objects[object], (uint8_t)(object_x_screen(&g.objects[object]) - 1));
+    g.scroll_x[0] = scroll_add_screen(g.scroll_x[0], 1);
     menu_set_page(PAGE_SLOT_PANEL);
     return WAIT_DONE;
 }

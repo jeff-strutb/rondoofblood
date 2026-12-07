@@ -52,7 +52,7 @@ static uint8_t pad_of(const npce_input *in, unsigned c)
 
 /*
  * The lockstep pad (a development aid, off unless RONDO_DEV_PADMAP=FILE): the first pad as the original's logic read it, by the
- * state the logic began from: lines "R0 R1 R2 R3 TICK PAD" (hex), the random bytes and frame tick, then the pad. A frame whose
+ * state the logic began from: lines "RANDOM TICK PAD" (hex), the 32-bit random state and frame tick, then the pad. A frame whose
  * state is not in the file reads the engine's input as usual. tools/rondo/lockstep writes the file from the original's record.
  */
 #define PADMAP_SLOTS 65536u
@@ -69,7 +69,7 @@ static void padmap_load(void)
     static int loaded;
     const char *path = getenv("RONDO_DEV_PADMAP");
     FILE *f;
-    unsigned r[4], tick, pad;
+    unsigned key, tick, pad;
 
     if (loaded)
         return;
@@ -77,8 +77,7 @@ static void padmap_load(void)
     if (!path || !(f = fopen(path, "r")))
         return;
     padmap = calloc(PADMAP_SLOTS, sizeof *padmap);
-    while (padmap && fscanf(f, "%x %x %x %x %x %x", &r[0], &r[1], &r[2], &r[3], &tick, &pad) == 6) {
-        uint32_t key = (uint8_t)r[0] | (uint32_t)(uint8_t)r[1] << 8 | (uint32_t)(uint8_t)r[2] << 16 | (uint32_t)(uint8_t)r[3] << 24;
+    while (padmap && fscanf(f, "%x %x %x", &key, &tick, &pad) == 3) {
         unsigned i = padmap_slot(key, (uint8_t)tick);
 
         while (padmap[i].used && !(padmap[i].key == key && padmap[i].tick == tick))
@@ -118,21 +117,33 @@ void pad_read(const npce_input *input)
     }
 }
 
+/* A pad number past PADS stops the run: every caller passes 0 or a constant below PADS, and a wrong number must not read another pad. */
+static void pad_check(const char *routine, unsigned pad)
+{
+    if (pad >= PADS) {
+        fprintf(stderr, "rondo: %s: pad %u is past the %u pads\n", routine, pad, (unsigned)PADS);
+        exit(1);
+    }
+}
+
 uint8_t pad_held(unsigned pad)
 {
-    return now[pad % PADS];
+    pad_check("pad_held", pad);
+    return now[pad];
 }
 
 uint8_t pad_pressed(unsigned pad)
 {
-    return pressed[pad % PADS];
+    pad_check("pad_pressed", pad);
+    return pressed[pad];
 }
 
 /* A demo's record gives the pad for this frame in place of what the player's buttons read. */
 void pad_override(unsigned pad, uint8_t held, uint8_t newly)
 {
-    now[pad % PADS] = held;
-    pressed[pad % PADS] = newly;
+    pad_check("pad_override", pad);
+    now[pad] = held;
+    pressed[pad] = newly;
 }
 
 bool pad_soft_reset(void)

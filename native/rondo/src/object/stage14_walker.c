@@ -5,6 +5,8 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage14_tables.h"
@@ -17,22 +19,43 @@
 #define HIT_DEAD 0x80u
 #define DAMAGING_HIT 0x05
 
+/* Table entries counted from the disc (sector 1619): the tables end where the next one or code begins. */
+#define WALKER_STATES 8u                /* $BADF: $BB4B $BB90 $BB99 $BC00 $BC1A $BC91 $BCB0 $BDB9, then code */
+#define WALKER_SUBSTATES 3u             /* $BCC2: $BCC8 $BCDB $BD5B, then code */
+#define WALKER_FACINGS 2u               /* $BBFE, $BC5F, $BE2C: a byte a facing or side */
+#define WALKER_ROWS 2u                  /* $BDEE: 05 09 / 00 05, then code */
+#define WALKER_HEALTHS 5u               /* $BB8B: 01 01 03 05 07, then code */
+#define WALKER_LISTS 2u                 /* $BC61: two list pointers */
+#define SHARD_PICKS 9u                  /* $BEB0 and $BF20: nine entries each, then code */
+
+static void stop(const char *where, unsigned value, unsigned limit)
+{
+    fprintf(stderr, "rondo: stage14_walker.c %s: %u is past the %u entries of the table\n", where, value, limit);
+    exit(1);
+}
+
+static unsigned checked(const char *where, unsigned value, unsigned limit)
+{
+    if (value >= limit)
+        stop(where, value, limit);
+    return value;
+}
+
 /* Kind $47's own state. */
 typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* place 0 (work_d): frames of its stepping before it acts */
-    uint8_t side;                       /* place 1 (work_e): the X speed's pick: 1 when it steps right */
-    uint8_t unused_2;
-    uint8_t alternate;                  /* place 3 (work_g): counts its acts: the low bit picks the act */
-    uint8_t frames;                     /* place 4 (work_h): counts every frame */
-    uint8_t spat;                       /* place 5 (work_i): what it has spat, counted on */
-    uint8_t turn_wait;                  /* place 6 (work_j): frames before it may turn at the screen's edge */
-    uint8_t row;                        /* place 7 (work_k): the row of pieces it starts, and its hit's sound */
+    uint8_t wait;                       /* frames of its stepping before it acts */
+    uint8_t side;                       /* the X speed's pick: 1 when it steps right */
+    uint8_t alternate;                  /* counts its acts: the low bit picks the act (stage0e_objects_c.c:654) */
+    uint8_t frames;                     /* counts every frame */
+    uint8_t spat;                       /* what it has spat, counted on; its low three bits are the spit's number (calls_b31.c:139-141) */
+    uint8_t turn_wait;                  /* frames before it may turn at the screen's edge */
+    uint8_t row;                        /* the row of pieces it starts (0 or 1), and its hit's sound */
 } Stage14WalkerOwn;
 OBJECT_OWN_FITS(Stage14WalkerOwn);
 
-/* What kind $47 starts in kinds $49 (place 0: the number of the spit). */
+/* What kind $47 starts in kinds $49: the number of the spit. */
 typedef OBJECT_OWN_VIEW {
-    uint8_t number;                     /* place 0 (work_d) */
+    uint8_t number;
 } Stage14SpitOwn;
 OBJECT_OWN_FITS(Stage14SpitOwn);
 
@@ -45,6 +68,7 @@ OBJECT_OWN_FITS(Stage14SpitOwn);
 #define WALKER_PACE_HEIGHT 0x08
 #define WALKER_STEP_HEIGHT 0x0A
 #define WALKER_PARTNER_KIND 0x48
+#define WALKER_PARTNER(slot) ((slot) + 1u)      /* the kind $48 in the next slot */
 #define WALKER_HEALTH_SHIFT 4
 #define WALKER_START_WAIT 0x50
 #define WALKER_TURN_WAIT 0x10
@@ -74,7 +98,7 @@ static void walker_hit(unsigned slot)
 
     if ((o->hit_status & HIT_DEAD) == 0 || o->state >= WALKER_STATE_ROW)
         return;
-    object_sound_if_on_first_screen(stage14_walker_sound(OBJECT_OWN(Stage14WalkerOwn, o)->row), slot);
+    object_sound_if_on_first_screen(stage14_walker_sound(checked("sound by its row", OBJECT_OWN(Stage14WalkerOwn, o)->row, WALKER_FACINGS)), slot);
     o->hitbox_on = 0;
     o->anim_step = 0;
     o->anim_timer = 0;
@@ -93,7 +117,7 @@ static void walker_box(unsigned slot)
     Object *o = &g.objects[slot];
 
     if (o->frame >= BOX_LOW_FIRST_FRAME && o->frame < BOX_LOW_END_FRAME) {
-        o->hitbox_dx = 0xF1;
+        o->hitbox_dx = -0x0F;
         o->hitbox_dy = 0x0D;
         o->hitbox_half_w = 0x10;
         o->hitbox_half_h = 0x0B;
@@ -118,11 +142,11 @@ static void walker_load(unsigned slot)
     Stage14WalkerOwn *own = OBJECT_OWN(Stage14WalkerOwn, o);
 
     (void)object_load_record(slot);
-    object_clear(slot + 1u);
-    object_start_at_place(WALKER_PARTNER_KIND, slot, slot + 1u);
-    o->facing_left = object_side_of_player(slot) & 1u;
+    object_clear(WALKER_PARTNER(slot));
+    object_start_at_place(WALKER_PARTNER_KIND, slot, WALKER_PARTNER(slot));
+    o->facing_left = object_left_of_player(slot);
     own->wait = WALKER_START_WAIT;
-    o->health = stage14_walker_health(o->start_arg >> WALKER_HEALTH_SHIFT);
+    o->health = stage14_walker_health(checked("health by its start argument", o->start_arg >> WALKER_HEALTH_SHIFT, WALKER_HEALTHS));
     if ((o->start_arg & 0x01u) == 0)
         return;
     own->row = 1;
@@ -132,8 +156,8 @@ static void walker_load(unsigned slot)
 
 /*
  * @routine 161C:399 PaceUntilHit161C
- * WHAT IT DOES: Kind $47, state 2. A hit of 5 or more on a start argument with bit 1: its place 7 is 1, its animation restarts, the
- * state goes on. Otherwise its list at $BBEF; its X speed's high byte $FE or $02 by its facing; it moves along X and turns at a ledge or a
+ * WHAT IT DOES: Kind $47, state 2. A hit of 5 or more on a start argument with bit 1: its row is 1, its animation restarts, the
+ * state goes on. Otherwise its list at $BBEF; its X speed's whole part the table's at $BBFE by its facing; it moves along X and turns at a ledge or a
  * wall (probe height 8); when it did not, with its turn wait running it counts that down and goes no further, and off the first screen it
  * turns too; to turn, its facing flips and its turn wait is $10.
  * WAITS: no.
@@ -151,15 +175,14 @@ static void walker_pace(unsigned slot)
         return;
     }
     (void)object_play_list(slot, stage14_list(S14_LIST_PACE));
-    /* The walker's X speed is only ever written whole as a whole pixel speed (its low byte 0 from the slot's emptying, negation keeps
-       it 0): so the table's whole speed is the value. */
-    o->vx = stage14_pace_speed(o->facing_left);
+    /* The reference writes the X speed's high byte alone (calls_b24.c:278). */
+    object_set_vx_whole(o, (int8_t)(stage14_pace_speed(checked("pace speed by its facing", o->facing_left, WALKER_FACINGS)) >> 8));
     if (!object_bounce_at_walls(slot, WALKER_PACE_HEIGHT)) {
         if (own->turn_wait != 0) {
             own->turn_wait--;
             return;
         }
-        if (object_x_screen(o) == 0)
+        if (object_px_x(o) < 0x0100u)       /* x_hi == 0 (calls_b24.c:285) */
             return;
     }
     o->facing_left ^= 1u;
@@ -168,7 +191,7 @@ static void walker_pace(unsigned slot)
 
 /*
  * @routine 161C:437 ListByStateThenProbe161C
- * WHAT IT DOES: The list of its state less 4 (the table at $BC61); on a new frame its X speed's high byte by its place 1 ($FA or $06) and
+ * WHAT IT DOES: The list of its state less 4 (the table at $BC61); on a new frame its X speed's whole part the table's at $BC5F by its side and
  * a step along X that turns at a ledge or a wall (probe height $0A; what it did is not used).
  * WAITS: no.
  */
@@ -177,9 +200,9 @@ static void walker_step_list(unsigned slot)
     Object *o = &g.objects[slot];
     Stage14WalkerOwn *own = OBJECT_OWN(Stage14WalkerOwn, o);
 
-    if (object_play_list(slot, stage14_walk_list((uint8_t)(o->state - WALKER_STATE_TOWARD))) != FRAME_CHANGED)
+    if (object_play_list(slot, stage14_walk_list(checked("walk list by its state", o->state - WALKER_STATE_TOWARD, WALKER_LISTS))) != FRAME_CHANGED)
         return;
-    o->vx = stage14_walk_speed(own->side);               /* its X speed's low byte is 0, as in walker_pace */
+    object_set_vx_whole(o, (int8_t)(stage14_walk_speed(checked("walk speed by its side", own->side, WALKER_FACINGS)) >> 8));      /* the high byte alone (calls_b8.c:507) */
     (void)object_bounce_at_walls(slot, WALKER_STEP_HEIGHT);
 }
 
@@ -213,7 +236,7 @@ static void walker_toward(unsigned slot)
     uint8_t side;
 
     walker_step_list(slot);
-    side = object_side_of_player(slot) & 1u;
+    side = object_left_of_player(slot);
     o->facing_left = side;
     OBJECT_OWN(Stage14WalkerOwn, o)->side = side;
     if (object_distance_x(slot).distance < WALKER_NEAR)
@@ -233,7 +256,7 @@ static void walker_away(unsigned slot)
     uint8_t side;
 
     walker_step_list(slot);
-    side = object_side_of_player(slot) & 1u;
+    side = object_left_of_player(slot);
     o->facing_left = side;
     OBJECT_OWN(Stage14WalkerOwn, o)->side = (uint8_t)(side ^ 1u);
     if (object_distance_x(slot).distance >= WALKER_FAR)
@@ -286,7 +309,7 @@ static void walker_spit(unsigned slot)
         return;
     sound_play(SPIT_SOUND);
     object_start_at_place(SPIT_KIND, slot, (unsigned)to);
-    OBJECT_OWN(Stage14SpitOwn, &g.objects[to])->number = own->spat & 0x07u;
+    OBJECT_OWN(Stage14SpitOwn, &g.objects[to])->number = own->spat & 0x07u;     /* the reference counts on and masks (calls_b31.c:139-141) */
     own->spat++;
     g.objects[to].facing_left = o->facing_left;
 }
@@ -312,7 +335,7 @@ static void walker_act(unsigned slot)
         break;
     case 1: walker_strike(slot); break;
     case 2: walker_spit(slot); break;
-    default: break;
+    default: stop("kind $47 substate", o->substate, WALKER_SUBSTATES);
     }
 }
 
@@ -325,20 +348,19 @@ static void walker_act(unsigned slot)
 static void walker_start_row(unsigned slot)
 {
     const Object *o = &g.objects[slot];
-    Stage14Row row = stage14_row(OBJECT_OWN(Stage14WalkerOwn, o)->row);
-    uint8_t arg = row.first;
+    Stage14Row row = stage14_row(checked("row of pieces", OBJECT_OWN(Stage14WalkerOwn, o)->row, WALKER_ROWS));
+    unsigned count = (unsigned)(row.end - row.first);       /* 4 for $05 to $09, 5 for $00 to $05 (the reference's loop runs while the number is under the end, calls_b12.c:664-675) */
 
-    object_clear(slot + 1u);
-    do {
+    object_clear(WALKER_PARTNER(slot));
+    for (unsigned n = 0; n < count; n++) {
         int to = object_find_free(FIRST_SLOT_30, END_SLOT_30);
 
         if (to < 0)
             break;
         object_start_at_place(ROW_KIND, slot, (unsigned)to);
         g.objects[to].facing_left = o->facing_left;
-        g.objects[to].start_arg = arg;
-        arg++;
-    } while (arg < row.end);
+        g.objects[to].start_arg = (uint8_t)(row.first + n);
+    }
     object_clear(slot);
 }
 
@@ -360,7 +382,7 @@ void stage14_kind_47(unsigned slot)
     switch (o->state) {
     case WALKER_STATE_LOAD: walker_load(slot); break;
     case 1:
-        if (object_x_screen(o) == 0)
+        if (object_px_x(o) < 0x0100u)       /* x_hi == 0 */
             o->state++;
         break;
     case WALKER_STATE_PACE: walker_pace(slot); break;
@@ -372,7 +394,7 @@ void stage14_kind_47(unsigned slot)
     case WALKER_STATE_AWAY: walker_away(slot); break;
     case WALKER_STATE_ACT: walker_act(slot); break;
     case WALKER_STATE_ROW: walker_start_row(slot); break;
-    default: break;
+    default: stop("kind $47 state", o->state, WALKER_STATES);
     }
 }
 
@@ -389,14 +411,14 @@ void stage14_kind_47(unsigned slot)
 void stage14_kind_48(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    const Object *before = &g.objects[slot - 1u];
+    const Object *before = &g.objects[slot - 1u];       /* the kind $47 in the slot before */
 
     if (o->state == 0) {
         (void)object_load_record(slot);
         return;
     }
     if (before->frame >= PARTNER_FRAME_FIRST && before->frame < PARTNER_FRAME_END) {
-        Stage14Box box = stage14_partner_box((uint8_t)(before->frame - PARTNER_FRAME_FIRST));
+        Stage14Box box = stage14_partner_box((unsigned)(before->frame - PARTNER_FRAME_FIRST));
 
         o->hitbox_on = 0x02;
         object_copy_place(slot - 1u, slot);
@@ -408,16 +430,16 @@ void stage14_kind_48(unsigned slot)
     o->hitbox_on = 0;
 }
 
-#define HOP_STEP_UP_HIGH 0xF0
-#define HOP_RISE_HIGH 0xFB
+#define HOP_STEP_UP_WHOLE (-0x10)
+#define HOP_RISE_WHOLE (-5)
 #define HOP_FALL 0x1Au
 #define HOP_PICKS 0x07
 
 /*
  * @routine 161C:5F2 LoadHopScatter161C
  * @routine 161C:63E ListFallMove161C
- * WHAT IT DOES: Kind $49, what the walker spits. State 0: its record; its X speed's high byte by its facing and its Y speed's $F0 and a
- * move; an X speed from the table at $BE2E by a roll of 0 to 7 and a Y speed's high byte $FB, the X speed negated facing left. After
+ * WHAT IT DOES: Kind $49, what the walker spits. State 0: its record; its X speed's whole part by its facing and its Y speed's whole part -16 and a
+ * move; an X speed from the table at $BE2E by a roll of 0 to 7 and a Y speed's whole part -5, the X speed negated facing left. After
  * that: its list at $BE5D, $1A a frame on its Y speed and its move.
  * WAITS: no.
  */
@@ -432,13 +454,12 @@ void stage14_kind_49(unsigned slot)
         return;
     }
     (void)object_load_record(slot);
-    /* Kind $49 starts in a slot object_find_free emptied: both speeds' low bytes are 0 until here, and the Y speed's still is when it is
-       set again below. */
-    o->vx = stage14_hop_step(o->facing_left);
-    o->vy = (int16_t)(HOP_STEP_UP_HIGH << 8);
+    /* The reference writes the speeds' high bytes alone first and last, the X speed whole between (calls_b39.c:532-540). */
+    object_set_vx_whole(o, (int8_t)(stage14_hop_step(checked("hop step by its facing", o->facing_left, WALKER_FACINGS)) >> 8));
+    object_set_vy_whole(o, HOP_STEP_UP_WHOLE);
     object_apply_velocity(slot);
     o->vx = stage14_hop_vx(next_random(&g.random) & HOP_PICKS);
-    o->vy = (int16_t)(HOP_RISE_HIGH << 8);
+    object_set_vy_whole(o, HOP_RISE_WHOLE);
     if (o->facing_left != 0)
         object_negate_velocity_x(slot);
 }
@@ -456,7 +477,7 @@ void stage14_kind_49(unsigned slot)
  * WHAT IT DOES: Kind $51, a shard the walker's row throws. State 0: its record, sprite set 8, attribute $10, frame $28 plus its start
  * argument, its speeds from the table at $BEB0 by its start argument, its X speed negated facing left. After that: $20 a frame on its Y
  * speed and its move; on a roll of 0 (one in 8), with a free slot from $30, a kind $9B started at its place, facing as it does, its
- * speeds' high bytes from the table at $BF20 by the start argument (X negated facing left), and moved once.
+ * speeds' whole parts from the table at $BF20 by the start argument (X negated facing left), and moved once.
  * WAITS: no.
  */
 void stage14_kind_51(unsigned slot)
@@ -468,7 +489,7 @@ void stage14_kind_51(unsigned slot)
         o->sprite_set = SHARD_SPRITE_SET;
         o->sprite_attr = SHARD_ATTR;
         o->frame = (uint8_t)(o->start_arg + SHARD_FRAME_BASE);
-        o->vx = stage14_shard_vx(o->start_arg);
+        o->vx = stage14_shard_vx(checked("shard speeds by its start argument", o->start_arg, SHARD_PICKS));
         o->vy = stage14_shard_vy(o->start_arg);
         if (o->facing_left != 0)
             object_negate_velocity_x(slot);
@@ -487,9 +508,11 @@ void stage14_kind_51(unsigned slot)
         object_start_at_place(SHED_KIND, slot, (unsigned)to);
         piece = &g.objects[to];
         piece->facing_left = o->facing_left;
-        /* The piece's slot was emptied by object_find_free: its speeds' low bytes are 0. */
-        piece->vx = stage14_shed_vx(o->start_arg);
-        piece->vy = stage14_shed_vy(o->start_arg);
+        if (o->start_arg >= SHARD_PICKS)
+            stop("shed speeds by its start argument", o->start_arg, SHARD_PICKS);
+        /* The reference writes the speeds' high bytes alone (calls_b40.c:538-540). */
+        object_set_vx_whole(piece, (int8_t)(stage14_shed_vx(o->start_arg) >> 8));
+        object_set_vy_whole(piece, (int8_t)(stage14_shed_vy(o->start_arg) >> 8));
         if (piece->facing_left != 0)
             object_negate_velocity_x((unsigned)to);
         object_apply_velocity((unsigned)to);

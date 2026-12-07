@@ -1,10 +1,11 @@
 /*
  * stage7.c: stage 7's object overlay (the record's sector 0BF9 set): the dispatch by kind of its table at $AB3A, which names the
  * same common objects as the other stages (the candle, the things an enemy drops, the debris, the thrown item, the score marker),
- * the gate, the stage objects that wait for a hit, and the stage's own kinds. A kind not converted yet prints its number once on
- * stderr and does nothing. The stage's own kinds are added in the files stage7_*.c, one case each.
+ * the gate, the stage objects that wait for a hit, and the stage's own kinds. A kind past the table's last entry (kind $52) has
+ * no meaning: it stops the game with a message. The stage's own kinds are in the files stage7_*.c, one case each.
  */
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "object/object.h"
 #include "object/gate.h"
@@ -13,19 +14,6 @@
 #include "object/tile_piece.h"
 #include "system/dev_state.h"
 
-#define KINDS 256u
-
-static void unconverted(unsigned slot)
-{
-    static uint8_t said[KINDS];
-    uint8_t kind = g.objects[slot].kind;
-
-    if (!said[kind]) {
-        said[kind] = 1;
-        fprintf(stderr, "rondo: object kind $%02X is not converted yet (stage 7's dispatch): a stand-in does nothing\n", kind);
-    }
-}
-
 /*
  * @routine 0BF9:313 DispatchByKind0BF9 (the table is at $AB3A; kind 0 does nothing)
  * WHAT IT DOES: Sends an object to the code its kind names (the overlay's table holds one address per kind, kind 1 first).
@@ -33,7 +21,8 @@ static void unconverted(unsigned slot)
  */
 static void dispatch(unsigned slot)
 {
-    /* the table is indexed by the kind less one, doubled in a byte: a kind from $81 on goes round to the table's start again */
+    /* the table is indexed by the kind less one, doubled in a byte (reference dispatch_by_kind, object_dispatch.c:1194-1196): a
+       kind from $81 on goes round to the table's start again, which the stage uses (its chain's shot is kind $C2, entry $42) */
     unsigned kind = g.objects[slot].kind;
     unsigned entry = kind == 0 ? 0 : ((kind - 1u) & 0x7Fu) + 1u;
 
@@ -107,9 +96,12 @@ static void dispatch(unsigned slot)
     /* the overlay's empty handlers (the table names $ABE7, and $D083 for kind $4A: each a bare return) */
     case 0x14: case 0x15: case 0x16: case 0x18: case 0x4A: case 0x4B:
         break;
-    default: unconverted(slot); break;
+    default:
+        fprintf(stderr, "rondo: object kind $%02X is past the end of stage 7's kind table (its last kind is $52)\n",
+                (unsigned)g.objects[slot].kind);
+        exit(1);
     }
 }
 
-const ObjectStage stage7_objects = { OVERLAY_SECTOR_0BF9, dispatch };
+const ObjectStage stage7_objects = { OBJECT_TABLES_STAGE7, dispatch };
 STATE_TARGET(stage7_objects);

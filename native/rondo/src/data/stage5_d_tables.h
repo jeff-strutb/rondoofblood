@@ -9,6 +9,7 @@
 #include <stdint.h>
 
 #include "data/frame_list.h"
+#include "data/stage5_record.h"
 #include "data/video_tables.h"
 
 #define STAGE5_D_STRIPS 10u             /* the tile strips the dissolve works on */
@@ -26,13 +27,13 @@ FrameList stage5_d_throw_list(void);               /* ThrowRepeatedly093F */
 uint8_t stage5_d_attack_pause(uint8_t row);             /* EndAttack093F: the next pause, by the attack count's low two bits */
 FrameList stage5_d_rain_list(void);                /* RainDown093F */
 uint8_t stage5_d_rain_count(uint8_t row);               /* RainAtCounts093F: the eight counts a drop starts at */
-int16_t stage5_d_rain_speed(uint8_t row, unsigned k);   /* RainAtCounts093F: the drop's X (k 0) and Y (k 1) speeds by row */
+Stage5Velocity stage5_d_rain_speed(uint8_t row);   /* RainAtCounts093F: the drop's X and Y speeds by row */
 TileWord stage5_d_strip_place(unsigned strip);          /* DissolveStripX093F: where the strip lies */
 int16_t stage5_d_dagger_speed(uint8_t facing);          /* ThrownDagger093F: the one step it takes at its start, by facing */
 FrameList stage5_d_dagger_list(void);              /* FlyDagger093F */
-uint8_t stage5_d_dagger_box(uint8_t row, unsigned k);   /* FlyDagger093F: the hit box (X offset, Y offset, half width, half height) by frame less the first */
+Stage5Box stage5_d_dagger_box(uint8_t row);   /* FlyDagger093F: the hit box (X offset, Y offset, half width, half height) by frame less the first */
 uint16_t stage5_d_hop_speed(uint8_t facing);            /* HopFromFacing093F: the X speed word by facing */
-uint8_t stage5_d_shield_box(uint8_t row, unsigned k);   /* ShieldOnHolder093F: the hit box by the holder's frame less one */
+Stage5Box stage5_d_shield_box(uint8_t row);   /* ShieldOnHolder093F: the hit box by the holder's frame less one */
 uint8_t stage5_d_wait(uint8_t argument);                /* WaitByArgument093F: the wait by start argument */
 FrameList stage5_d_walk_pause_list(uint8_t argument);   /* WalkAndPause093F: the list by start argument */
 

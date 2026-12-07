@@ -16,7 +16,6 @@ typedef OBJECT_OWN_VIEW {
     uint8_t wait;                       /* the frames of its guard, or of its flight once beaten */
     uint8_t way;                        /* the way it steps: 0 right, 1 left */
     uint8_t phase;                      /* its attacks counted: the low two bits pick the next */
-    uint8_t ticks;                      /* a frame counter */
     uint8_t count;                      /* the steps before it attacks */
     int16_t slide;                      /* its slide's speed, 8.8 */
     uint8_t flight;                     /* the angle it flies at once beaten */
@@ -74,7 +73,7 @@ static bool land_front_column(unsigned slot)
 static void step_while_landed(unsigned slot, Object *o)
 {
     if (object_play_list(slot, stage7_knight_list(STAGE7_KNIGHT_WALK)) == FRAME_CHANGED)
-        o->vx = stage7_knight_step_speed(knight(o)->way);   /* vx is 0 here: every state that precedes the walk ends with vx 0 (a landing or an explicit 0) */
+        object_set_vx_whole(o, (int8_t)(stage7_knight_step_speed(knight(o)->way) >> 8));   /* the reference stores the speed's high byte only (StepWhileLanded0BFE, WR8 vx_hi): the fraction stays, as the back slide's last speed leaves it */
     (void)land(slot);
     o->vx = 0;
 }
@@ -88,7 +87,7 @@ static void dodge_or_count(Object *o)
 {
     const Object *player = &g.objects[PLAYER_SLOT];
 
-    if (player->state == PLAYER_JUMPING_STATE && (uint8_t)((uint16_t)player->vx >> 15) == o->facing_left) {
+    if (player->state == PLAYER_JUMPING_STATE && (player->vx < 0) == (o->facing_left != 0)) {
         restart_animation(o);
         o->state = STATE_ATTACK;
         o->substate = ATTACK_HOP;
@@ -228,6 +227,7 @@ static void attack(unsigned slot, Object *o)
             o->substate++;
         break;
     default:
+        stage7_past_the_table("knight attack", o->substate, 11);   /* the table at $CD74 has 11 entries (substates 0 to 10) */
         break;
     }
 }
@@ -255,7 +255,7 @@ static bool fly_on(unsigned slot, Object *o)
  */
 static void beaten(unsigned slot, Object *o)
 {
-    Object *weapon = &g.objects[(slot + 1u) % OBJECT_SLOTS];
+    Object *weapon = &g.objects[stage7_slot(slot + 1u)];
 
     switch (o->substate) {
     case 0:
@@ -292,6 +292,7 @@ static void beaten(unsigned slot, Object *o)
         }
         break;
     default:
+        stage7_past_the_table("knight beaten", o->substate, 4);   /* the table at $CF7D has 4 entries (substates 0 to 3) */
         break;
     }
 }
@@ -303,18 +304,17 @@ static void beaten(unsigned slot, Object *o)
  * @routine 0BFE:486 StartKind47Next0BFE
  * @routine 0BFE:49A LandThenNearPlayer0BFE
  * @routine 0BFE:4AA ListThenBoxOn0BFE
- * WHAT IT DOES: Kind $46. Counts its frames; faces the player in the states its table marks; once beaten (hit status bit 7) sounds
+ * WHAT IT DOES: Kind $46. Faces the player in the states its table marks; once beaten (hit status bit 7) sounds
  * and is beaten; then by state: 0 its record and its weapon in the next slot, 1 lands and waits for the player within $60, 2 rises
  * and can be hit, 3 advances, 4 backs off, 5 attacks, 6 beaten.
  */
 void stage7_kind_46(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    unsigned next = (slot + 1u) % OBJECT_SLOTS;
+    unsigned next = stage7_slot(slot + 1u);
 
-    knight(o)->ticks++;
     if (stage7_knight_faces_player(o->state))
-        o->facing_left = object_side_of_player(slot) & 1u;
+        o->facing_left = object_left_of_player(slot);
     if ((o->hit_status & 0x80u) && o->state < STATE_BEATEN) {
         sound_play(SOUND_BEATEN);
         restart_animation(o);
@@ -343,7 +343,7 @@ void stage7_kind_46(unsigned slot)
     case STATE_BACK_OFF: walk(slot, o, false); break;
     case STATE_ATTACK: attack(slot, o); break;
     case STATE_BEATEN: beaten(slot, o); break;
-    default: break;
+    default: stage7_past_the_table("stage7_kind_46", o->state, 7); break;   /* the table at $CC3D has 7 entries (states 0 to 6) */
     }
 }
 
@@ -361,7 +361,7 @@ void stage7_kind_46(unsigned slot)
 void stage7_kind_47(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    unsigned knight = (slot + OBJECT_SLOTS - 1u) % OBJECT_SLOTS;
+    unsigned knight = stage7_slot(slot - 1u);
     Stage7Box box;
     unsigned row;
 
@@ -375,7 +375,7 @@ void stage7_kind_47(unsigned slot)
     case WEAPON_FRAME_A: row = 0; break;
     case WEAPON_FRAME_B: row = 1; break;
     case WEAPON_FRAME_C: row = 2; break;
-    default:
+    default:                            /* the reference's compare chain ends here: any other frame sets no hit box (stage07_calls_c.c:3431-3439) */
         o->hitbox_half_w = 0;
         o->hitbox_half_h = 0;
         return;

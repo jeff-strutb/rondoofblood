@@ -9,6 +9,7 @@
 #include <stdint.h>
 
 #include "data/frame_list.h"
+#include "data/stage5_record.h"
 
 /* The frame lists, by the routine that steps each. */
 typedef enum Stage5CList {
@@ -39,12 +40,12 @@ uint16_t stage5_c_beside_offset(unsigned facing);       /* $CC02 (AimBesidePlaye
 uint8_t stage5_c_edge_aim_x(unsigned facing);           /* $CCBD (AimAtPoint50_093E): the X it aims at by facing */
 uint8_t stage5_c_lunge_turn(unsigned pick);             /* $CDD5 (LungeFromHolder093E): the angle added, by pick */
 uint8_t stage5_c_spark_time(uint8_t row);               /* $CE68 (DieWithSparks093E): the eight counts that spark */
-uint8_t stage5_c_flame_burst_box(uint8_t index, unsigned k);    /* $CF81 (FlameBurst093E): X, Y offset, half width, half height */
+Stage5Box stage5_c_flame_burst_box(uint8_t index);          /* $CF81 (FlameBurst093E): X, Y offset, half width, half height */
 int16_t stage5_c_flame_launch_speed(unsigned facing);   /* $CF1D (LaunchFlame093E): the X speed whole by facing */
 uint8_t stage5_c_flame_launch_angle(unsigned facing);   /* $CF1F: the base angle by facing */
 uint8_t stage5_c_flame_spread(uint8_t number);          /* $CF21: the angle added, by the flame's number */
 uint8_t stage5_c_head_faces_player(uint8_t state);      /* $CFDA (FacePlayerInSomeStates093E) */
-uint8_t stage5_c_head_box(uint8_t index, unsigned k);   /* $D605 (SetHitBoxByFrame093F): X, Y offset, half width, half height */
-int16_t stage5_c_body_speed(uint8_t offset);            /* $D56F (DriveBodyBelow093F): the speeds by frame, offset a pair doubled (X, Y) */
+Stage5Box stage5_c_head_box(uint8_t index);         /* $D605 (SetHitBoxByFrame093F): X, Y offset, half width, half height */
+Stage5Velocity stage5_c_body_speed(uint8_t frame_less_1);   /* $D56F (DriveBodyBelow093F): the speeds (X, Y) by the frame less one */
 
 #endif

@@ -25,7 +25,7 @@
 typedef OBJECT_OWN_VIEW {
     uint8_t wait;
     uint8_t angle;
-    uint16_t speed;                     /* 8.8 (the original kept it high byte first) */
+    uint16_t speed;                     /* 8.8 */
     uint8_t frames;                     /* counts every frame */
     uint8_t drifts;                     /* drifts made: picks the next's speed and slowing */
     uint8_t drift_wait;                 /* frames before its next attack */
@@ -113,6 +113,7 @@ static void drift(unsigned slot)
         break;
     case 1: {
         uint8_t slow;
+        bool stopped;
 
         object_set_velocity_from_angle(o, b->angle, b->speed);
         object_apply_velocity(slot);
@@ -122,11 +123,10 @@ static void drift(unsigned slot)
             break;
         }
         slow = stage7s_boss_drift_slow(b->drifts & 0x07u);
-        if (b->speed >= slow) {
-            b->speed = (uint16_t)(b->speed - slow);
-            break;
-        }
+        stopped = b->speed < slow;
         b->speed = (uint16_t)(b->speed - slow);
+        if (!stopped)
+            break;
         b->wait = stage7s_boss_drift_pause(next_random(&g.random) & 0x03u);
         o->substate++;
         break;
@@ -135,7 +135,8 @@ static void drift(unsigned slot)
         if (--b->wait == 0)
             o->substate = 0;
         break;
-    default:
+    default:                            /* the table at $B41C has 3 entries */
+        stage7s_past_the_table("stage7s_boss_drift", o->substate, 3);
         break;
     }
 }
@@ -148,12 +149,12 @@ static void send_eyes(unsigned slot)
     for (unsigned to = 0x13u, n = 0; to < 0x16u; to++, n++) {
         object_clear(to);
         start_with_facing(0x26, slot, to);
-        OBJECT_OWN(Stage7sBoss, &g.objects[to])->wait = (uint8_t)n;
+        OBJECT_OWN(Stage7sNumbered, &g.objects[to])->number = (uint8_t)n;
     }
 }
 
-/* @routine 0CAB:6AB's 0CAB:6C4: every fourth frame, while above Y $A0, sound $26 and a bouncer (kind $27) from slot $20 with the next
-   of eight angles. */
+/* @routine 0CAB:6C4 ShootEveryFourth (run by 0CAB:6AB SinkAndShootThenRestart, state 3's substate 8 below): every fourth frame, while
+   above Y $A0, sound $26 and a bouncer (kind $27) from slot $20 with the next of eight angles. */
 static void send_bouncer(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -208,7 +209,7 @@ static void summon_guard(unsigned slot, uint8_t n)
 {
     object_clear(GUARD_SLOT);
     object_start_at_place(KIND_GUARD, slot, GUARD_SLOT);
-    OBJECT_OWN(Stage7sBoss, &g.objects[GUARD_SLOT])->wait = n;
+    OBJECT_OWN(Stage7sNumbered, &g.objects[GUARD_SLOT])->number = n;
     g.objects[GUARD_SLOT].facing_left = g.objects[slot].facing_left;
 }
 
@@ -237,7 +238,7 @@ static void attack(unsigned slot)
     case 0x00: {                        /* @routine 0CAB:709: faces the player; the next attack by its health and its count */
         uint8_t row = (uint8_t)((o->health >> 1) & 0xF0u);
 
-        o->facing_left = object_side_of_player(slot) & 0x01u;
+        o->facing_left = object_left_of_player(slot);
         o->substate = stage7s_boss_attack((uint8_t)(row + (b->attacks & 0x0Fu)));
         b->attacks++;
         break;
@@ -332,7 +333,8 @@ static void attack(unsigned slot)
     case 0x0F:                          /* (the table names $B5A0, inside the eyes' step: back to its drift) */
         back_to_drift(o);
         break;
-    default:
+    default:                            /* the table at $B4E9 has 16 entries */
+        stage7s_past_the_table("stage7s_boss_attack", o->substate, 16);
         break;
     }
 }
@@ -354,7 +356,7 @@ static void send_orbiter(unsigned slot)
         to = 0x18u + n;
         object_clear(to);
         object_start_at_place(0x2C, slot, to);
-        OBJECT_OWN(Stage7sBoss, &g.objects[to])->wait = (uint8_t)n;
+        OBJECT_OWN(Stage7sOrbiter, &g.objects[to])->number = (uint8_t)n;
         return;
     }
 }
@@ -453,7 +455,8 @@ static void dead(unsigned slot)
         object_clear(0x11);
         break;
     }
-    default:
+    default:                            /* the table at $B849 has 8 entries */
+        stage7s_past_the_table("stage7s_boss_dead", o->substate, 8);
         break;
     }
 }
@@ -468,14 +471,13 @@ static void run_state(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Stage7sBoss *b = own(slot);
-    uint32_t product;
+    bool stopped;
 
     switch (o->state) {
     case 0:                             /* @routine 0CAB:304: its record; the eye (kind $25) in slot $11 */
         (void)object_load_record(slot);
         object_clear(0x11);
         object_start_at_place(0x25, slot, 0x11);
-        b->wait = 0xE0;
         b->wait = 0x80;
         break;
     case 1:                             /* @routine 0CAB:31C: the stage's music again, sound $BF */
@@ -490,33 +492,32 @@ static void run_state(unsigned slot)
     case 2:                             /* @routine 0CAB:339: rises at Y $70, bobbing as its speed falls, grows and falls again */
         (void)step_list(slot, S7B_LIST_RISE);
         object_set_px_y(o, 0x70);       /* screen 0 and the low byte $70 */
-        product = scale_by_cosine(b->angle, b->speed);
-        o->vy = (int16_t)(uint16_t)(product >> 8);
+        o->vy = scale_by_cosine(b->angle, b->speed);
         object_apply_velocity_y(slot);
         b->angle ^= 0x80u;
         switch (o->substate) {
         case 0:
             b->speed = (uint16_t)(b->speed - 0x0100u);
-            if ((b->speed >> 8) == 0)
+            if (b->speed < 0x0100u)
                 o->substate++;
             break;
         case 1:
             b->speed = (uint16_t)(b->speed + 0x00C0u);
-            if ((b->speed >> 8) >= 0x10)
+            if (b->speed >= 0x1000u)
                 o->substate++;
             break;
         case 2:
-            if (b->speed >= 0x0080u) {
-                b->speed = (uint16_t)(b->speed - 0x0080u);
-                break;
-            }
+            stopped = b->speed < 0x0080u;
             b->speed = (uint16_t)(b->speed - 0x0080u);
+            if (!stopped)
+                break;
             g.stage_flags |= 0x04u;
             o->frame = 1;
             o->hitbox_on = 2;
             o->state++;
             break;
-        default:
+        default:                            /* the table at $B383 has 3 entries */
+            stage7s_past_the_table("stage7s_boss_slide", o->substate, 3);
             break;
         }
         break;
@@ -560,7 +561,8 @@ static void run_state(unsigned slot)
     case STATE_DEAD:
         dead(slot);
         break;
-    default:
+    default:                            /* the table at $B2F4 has 8 entries */
+        stage7s_past_the_table("stage7s_kind_24", o->state, 8);
         break;
     }
 }
@@ -607,5 +609,5 @@ void stage7s_kind_24(unsigned slot)
     run_state(slot);
     list = stage7s_boss_frame_list(o->frame);
     if (list != 0)
-        list_channel_start(5, 2, (uint8_t)(list + 0x81u));
+        list_channel_start(5, LIST_KIND_ONCE, (uint8_t)(list + 0x81u));
 }

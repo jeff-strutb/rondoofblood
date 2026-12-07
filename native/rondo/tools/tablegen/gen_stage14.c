@@ -10,6 +10,37 @@
 #include "tablegen.h"
 
 #define STAGE 14u
+#define LIFT_LISTS 2u                   /* STAGE14_LIFT_LISTS (data/stage14_data.h): the walkway's start argument 0 or 1 */
+#define TOSS_LISTS 4u                   /* STAGE14_TOSS_LISTS: the fragments' picks are 0 to 3 */
+#define POINTS 8u                       /* $B49E: the pest's points 0 to 7 */
+#define PAIR 2u                         /* a facing, side, way, row or start argument of two */
+#define PIECE_PICKS 8u
+#define FRAGMENTS 6u
+#define LEAP_PICKS 8u
+#define WALKER_HEALTHS 5u
+#define PARTNER_FRAMES 7u
+#define HOP_PICKS 8u
+#define SHARDS 9u
+#define DRAGON_STATES 8u
+#define BAT_SLOTS 3u
+#define HOLD_TARGETS 8u
+#define BRUTE_STATES 16u
+#define BRUTE_COUNTS 4u
+#define BRUTE_SUBSTATES 8u
+#define BLOCK_HEIGHTS 5u
+#define COLUMN_FIRSTS 4u
+#define COLUMN_ROWS 8u
+#define COLUMN_TILES 20u
+#define LIFT_REACHS 20u
+#define CONVEYOR_PAST 2u
+#define DELAY_WAITS 6u
+#define CHAIN_HEIGHTS 16u
+#define LIFT_HEIGHTS 64u
+#define CRYSTAL_CELLS 7u
+#define LIFT_PUSHES 4u
+#define BLOCK_PARTNERS 8u
+#define FALL_OFFSETS 6u
+#define COPY_STEPS 6u                   /* the six steps; the pair after them (hold 0) is the end mark, not printed */
 #define LIFT_LISTS_AT 0xD0F7u           /* the table of kind $24's list pointers (the extraction reader's place for it) */
 
 static void load(unsigned character, uint8_t fill)
@@ -64,6 +95,41 @@ static unsigned lift_list_count(void)
     return (first - LIFT_LISTS_AT) / 2u;
 }
 
+/* The pairs of a list from its start to its end mark, the mark included. */
+static unsigned pairs_to_end(const uint8_t *bytes)
+{
+    unsigned pairs = 0;
+
+    while (pairs < 128u && bytes[2u * pairs] != 0)
+        pairs++;
+    if (pairs == 128u)
+        tg_fail("a stage 14 frame list has no end mark");
+    return pairs + 1u;
+}
+
+/* Kind $4A's fall list ($C42D) is entered on death with the animation step the dragon was at (stage14_boss.c dragon_hit sets state 5 and
+   leaves anim_step, anim_timer): the lists it plays before (wait, dive, fly, swoop, launch) leave a step up to one less than their pair
+   count (the step standing on the end mark). The launch list has the most pairs, so the fall list is entered at a step up to
+   launch pairs - 1, past its own end mark (the original reads the bytes that follow: code, as pairs, $C43B and $C43D). Those pairs are
+   kept after the end mark as the list's reads past it (NOTES: Reads past the table). */
+static void dragon_fall_list(const char *name, const uint8_t *bytes)
+{
+    unsigned own = pairs_to_end(bytes);
+    unsigned last = 0;
+    unsigned total;
+    static const Stage14List before[] = { S14_LIST_DRAGON_WAIT, S14_LIST_DRAGON_DIVE, S14_LIST_DRAGON_FLY, S14_LIST_DRAGON_SWOOP,
+                                          S14_LIST_DRAGON_LAUNCH };
+
+    for (unsigned i = 0; i < sizeof before / sizeof before[0]; i++) {
+        unsigned step = pairs_to_end(stage14_list(before[i])) - 1u;
+
+        if (step > last)
+            last = step;
+    }
+    total = last + 1u > own ? last + 1u : own;
+    tg_frame_list_past(name, bytes, own - 1u, total - own);
+}
+
 static void lists(void)
 {
     char name[48];
@@ -72,7 +138,10 @@ static void lists(void)
     memset(toss_reached, 0, sizeof toss_reached);
     for (unsigned i = 0; i < S14_LISTS; i++) {
         snprintf(name, sizeof name, "list_%u", i);
-        tg_frame_list(name, stage14_list((Stage14List)i));
+        if (i == S14_LIST_DRAGON_FALL)
+            dragon_fall_list(name, stage14_list((Stage14List)i));
+        else
+            tg_frame_list(name, stage14_list((Stage14List)i));
     }
     for (unsigned i = 0; i < lifts; i++) {
         snprintf(name, sizeof name, "lift_list_%u", i);
@@ -95,6 +164,9 @@ static void lists(void)
         snprintf(name, sizeof name, "walk_list_%u", i);
         tg_frame_list(name, stage14_walk_list(i));
     }
+    for (unsigned pick = 0; pick < 128u; pick++)
+        if (toss_reached[pick] != (pick < TOSS_LISTS))
+            tg_fail("stage 14's fragments do not reach the toss lists 0 to %u exactly (pick %u)", TOSS_LISTS - 1u, pick);
 }
 
 /* ---- printing ---- */
@@ -136,6 +208,8 @@ static uint8_t b_COLUMN_TILE(unsigned i) { return stage14_byte(S14_T_COLUMN_TILE
 static int8_t b_LIFT_PUSH_X(unsigned i) { return (int8_t)stage14_byte(S14_T_LIFT_PUSH_X, i); }
 static uint8_t b_LIFT_REACH(unsigned i) { return stage14_byte(S14_T_LIFT_REACH, i); }
 static uint8_t b_CONVEYOR_REACH(unsigned i) { return stage14_byte(S14_T_CONVEYOR_REACH, i); }
+/* Picks 2 and 3 of the reach table read the two bytes after it (calls_b33.c:289). */
+static uint8_t b_CONVEYOR_REACH_PAST(unsigned i) { return stage14_byte(S14_T_CONVEYOR_REACH, i + PAIR); }
 static uint8_t b_DELAY_WAIT(unsigned i) { return stage14_byte(S14_T_DELAY_WAITS, i); }
 static uint8_t b_CHAIN_HEIGHT(unsigned i) { return stage14_byte(S14_T_CHAIN_HEIGHTS, i); }
 static uint8_t b_LIFT_HEIGHT(unsigned i) { return stage14_byte(S14_T_LIFT_HEIGHTS, i); }
@@ -148,7 +222,8 @@ WORD_I16(w_BRUTE_LUNGE_VX, S14_T_BRUTE_LUNGE_VX)
 WORD_I16(w_BRUTE_SLIDE_VX, S14_T_BRUTE_SLIDE_VX)
 WORD_I16(w_BRUTE_SLIDE_EASE, S14_T_BRUTE_SLIDE_EASE)
 WORD_I16(w_LIFT_VY, S14_T_LIFT_VY)
-WORD_I16(w_CONVEYOR_PUSH, S14_T_CONVEYOR_PUSH)
+/* The side is 1 or 2: the entry is the push table's word at the side (word 0 of $CF6D is the reach table's past bytes). */
+static int16_t conveyor_push(unsigned i) { return (int16_t)stage14_word(S14_T_CONVEYOR_PUSH, i + 1u); }
 WORD_I16(w_LIFT_PUSHES, S14_T_LIFT_PUSHES)
 static uint16_t w_CRYSTAL_ADDRESS(unsigned i) { return stage14_word(S14_T_CRYSTAL_ADDRESSES, i); }
 
@@ -157,8 +232,10 @@ static void emit(void)
     lists();
     tg_print("\nconst Stage14Data stage14_data = {\n");
     list_refs("lists", "list", S14_LISTS);
+    if (lift_list_count() != LIFT_LISTS)
+        tg_fail("stage 14's walkway list table is not the two pointers stage14_data.h declares");
     sparse_open("lift_lists");
-    for (unsigned i = 0; i < lift_list_count(); i++)
+    for (unsigned i = 0; i < LIFT_LISTS; i++)
         tg_print("\n        [%u] = lift_list_%u,", i, i);
     sparse_close();
     sparse_open("face_lists");
@@ -166,109 +243,109 @@ static void emit(void)
         tg_print("\n        [%u] = face_list_%u,", face_picks[i] >> 1, face_picks[i] >> 1);
     sparse_close();
     sparse_open("toss_lists");
-    for (unsigned pick = 0; pick < 128u; pick++)
-        if (toss_reached[pick])
-            tg_print("\n        [%u] = toss_list_%u,", pick, pick);
+    for (unsigned pick = 0; pick < TOSS_LISTS; pick++)
+        tg_print("\n        [%u] = toss_list_%u,", pick, pick);
     sparse_close();
     sparse_open("walk_lists");
     for (unsigned i = 0; i < WALK_STATES; i++)
         tg_print("\n        [%u] = walk_list_%u,", i, i);
     sparse_close();
     tg_print("    .points = {");
-    for (unsigned i = 0; i < 64u; i++)
+    for (unsigned i = 0; i < POINTS; i++)
         tg_print("%s{ 0x%04X, 0x%04X },", i % 4 == 0 ? "\n        " : " ", stage14_point_x(i), stage14_point_y(i));
     tg_print("\n    },\n");
-    tg_i16_array("scatter_steps", 256, scatter_step);
-    tg_u8_array("scatter_angles", 256, scatter_angle);
-    tg_u8_array("scatter_headings", 256, scatter_heading);
+    tg_i16_array("scatter_steps", PAIR, scatter_step);
+    tg_u8_array("scatter_angles", PAIR, scatter_angle);
+    tg_u8_array("scatter_headings", PAIR, scatter_heading);
     tg_print("    .piece_speeds = {");
-    for (unsigned i = 0; i < 64u; i++)
+    for (unsigned i = 0; i < PIECE_PICKS; i++)
         tg_print("%s{ %d, %d },", i % 4 == 0 ? "\n        " : " ", stage14_piece_vx(i), stage14_piece_vy(i));
     tg_print("\n    },\n");
-    tg_i16_array("drift_speeds", 256, drift_speed);
+    tg_i16_array("drift_speeds", PAIR, drift_speed);
     tg_u8_array("throw_waits", 4, throw_wait);
-    tg_i16_array("leap_across_speeds", 256, leap_across_speed);
+    tg_i16_array("leap_across_speeds", PAIR, leap_across_speed);
     tg_print("    .fragments = {");
-    for (unsigned i = 0; i < 32u; i++) {
+    for (unsigned i = 0; i < FRAGMENTS; i++) {
         Stage14Fragment f = stage14_fragment(i);
 
         tg_print("\n        { 0x%02X, 0x%02X, %d, %d },", f.wait, f.frames, f.vx, f.vy);
     }
     tg_print("\n    },\n");
-    tg_i16_array("leap_speeds", 128, leap_speed);
-    tg_i16_array("pace_speeds", 256, pace_speed);
-    tg_i16_array("walk_speeds", 256, walk_speed);
-    tg_u8_array("walker_sounds", 256, walker_sound);
-    tg_u8_array("walker_healths", 256, walker_health);
+    tg_i16_array("leap_speeds", LEAP_PICKS, leap_speed);
+    tg_i16_array("pace_speeds", PAIR, pace_speed);
+    tg_i16_array("walk_speeds", PAIR, walk_speed);
+    tg_u8_array("walker_sounds", PAIR, walker_sound);
+    tg_u8_array("walker_healths", WALKER_HEALTHS, walker_health);
     tg_print("    .rows = {");
-    for (unsigned i = 0; i < 128u; i++) {
+    for (unsigned i = 0; i < PAIR; i++) {
         Stage14Row r = stage14_row(i);
 
         tg_print("%s{ 0x%02X, 0x%02X },", i % 8 == 0 ? "\n        " : " ", r.first, r.end);
     }
     tg_print("\n    },\n    .partner_boxes = {");
-    for (unsigned i = 0; i < 128u; i++) {
+    for (unsigned i = 0; i < PARTNER_FRAMES; i++) {
         Stage14Box b = stage14_partner_box(i);
 
         tg_print("%s{ %d, %d },", i % 8 == 0 ? "\n        " : " ", (int)(int8_t)b.dx, (int)(int8_t)b.dy);
     }
     tg_print("\n    },\n");
-    tg_i16_array("hop_steps", 256, hop_step);
-    tg_i16_array("hop_speeds", 128, hop_speed);
+    tg_i16_array("hop_steps", PAIR, hop_step);
+    tg_i16_array("hop_speeds", HOP_PICKS, hop_speed);
     tg_print("    .shard_speeds = {");
-    for (unsigned i = 0; i < 64u; i++)
+    for (unsigned i = 0; i < SHARDS; i++)
         tg_print("%s{ %d, %d },", i % 4 == 0 ? "\n        " : " ", stage14_shard_vx(i), stage14_shard_vy(i));
     tg_print("\n    },\n    .shed_speeds = {");
-    for (unsigned i = 0; i < 128u; i++)
+    for (unsigned i = 0; i < SHARDS; i++)
         tg_print("%s{ %d, %d },", i % 8 == 0 ? "\n        " : " ", (int)(int16_t)(stage14_shed_vx_high(i) << 8),
                  (int)(int16_t)(stage14_shed_vy_high(i) << 8));
     tg_print("\n    },\n");
-    tg_u8_array("dragon_facings", 256, b_DRAGON_FACING);
-    tg_u8_array("dragon_aim_spreads", 256, b_DRAGON_AIM_SPREAD);
-    tg_u8_array("dragon_hit_alloweds", 256, b_DRAGON_HIT_ALLOWED);
-    tg_u8_array("dragon_side_alloweds", 256, b_DRAGON_SIDE_ALLOWED);
-    tg_u8_array("bat_headings", 256, b_BAT_HEADING);
-    tg_u8_array("bat_turns", 256, b_BAT_TURN);
-    tg_i8_array("hold_targets", 256, b_HOLD_TARGET);
-    tg_i8_array("hold_steps", 256, b_HOLD_STEP);
-    tg_u8_array("brute_face_states", 256, b_BRUTE_FACE_STATE);
-    tg_u8_array("brute_counts", 256, b_BRUTE_COUNT);
-    tg_u8_array("brute_substates", 256, b_BRUTE_SUBSTATE);
-    tg_u8_array("block_heights", 256, b_BLOCK_HEIGHT);
-    tg_u8_array("column_firsts", 256, b_COLUMN_FIRST);
-    tg_u8_array("column_rows", 256, b_COLUMN_ROW);
-    tg_u8_array("column_tiles", 256, b_COLUMN_TILE);
-    tg_i8_array("lift_push_xs", 256, b_LIFT_PUSH_X);
-    tg_u8_array("lift_reachs", 256, b_LIFT_REACH);
-    tg_u8_array("conveyor_reachs", 256, b_CONVEYOR_REACH);
-    tg_u8_array("delay_waits", 256, b_DELAY_WAIT);
-    tg_u8_array("chain_heights", 256, b_CHAIN_HEIGHT);
-    tg_u8_array("lift_heights", 256, b_LIFT_HEIGHT);
+    tg_u8_array("dragon_facings", PAIR, b_DRAGON_FACING);
+    tg_u8_array("dragon_aim_spreads", PAIR, b_DRAGON_AIM_SPREAD);
+    tg_u8_array("dragon_hit_alloweds", DRAGON_STATES, b_DRAGON_HIT_ALLOWED);
+    tg_u8_array("dragon_side_alloweds", DRAGON_STATES, b_DRAGON_SIDE_ALLOWED);
+    tg_u8_array("bat_headings", BAT_SLOTS, b_BAT_HEADING);
+    tg_u8_array("bat_turns", PAIR, b_BAT_TURN);
+    tg_i8_array("hold_targets", HOLD_TARGETS, b_HOLD_TARGET);
+    tg_i8_array("hold_steps", PAIR, b_HOLD_STEP);
+    tg_u8_array("brute_face_states", BRUTE_STATES, b_BRUTE_FACE_STATE);
+    tg_u8_array("brute_counts", BRUTE_COUNTS, b_BRUTE_COUNT);
+    tg_u8_array("brute_substates", BRUTE_SUBSTATES, b_BRUTE_SUBSTATE);
+    tg_u8_array("block_heights", BLOCK_HEIGHTS, b_BLOCK_HEIGHT);
+    tg_u8_array("column_firsts", COLUMN_FIRSTS, b_COLUMN_FIRST);
+    tg_u8_array("column_rows", COLUMN_ROWS, b_COLUMN_ROW);
+    tg_u8_array("column_tiles", COLUMN_TILES, b_COLUMN_TILE);
+    tg_i8_array("lift_push_xs", PAIR, b_LIFT_PUSH_X);
+    tg_u8_array("lift_reachs", LIFT_REACHS, b_LIFT_REACH);
+    tg_u8_array("conveyor_reachs", PAIR, b_CONVEYOR_REACH);
+    tg_u8_array("conveyor_reach_past", CONVEYOR_PAST, b_CONVEYOR_REACH_PAST);
+    tg_u8_array("delay_waits", DELAY_WAITS, b_DELAY_WAIT);
+    tg_u8_array("chain_heights", CHAIN_HEIGHTS, b_CHAIN_HEIGHT);
+    tg_u8_array("lift_heights", LIFT_HEIGHTS, b_LIFT_HEIGHT);
     tg_print("    .dragon_points = {");
-    for (unsigned i = 0; i < 64u; i++)
+    for (unsigned i = 0; i < PAIR; i++)
         tg_print("%s{ 0x%04X, 0x%04X },", i % 4 == 0 ? "\n        " : " ", stage14_word(S14_T_DRAGON_POINTS, 2u * i),
                  stage14_word(S14_T_DRAGON_POINTS, 2u * i + 1u));
     tg_print("\n    },\n");
-    tg_i16_array("dragon_toss_vxs", 128, w_DRAGON_TOSS_VX);
-    tg_i16_array("brute_walk_vxs", 128, w_BRUTE_WALK_VX);
-    tg_i16_array("brute_lunge_vxs", 128, w_BRUTE_LUNGE_VX);
-    tg_i16_array("brute_slide_vxs", 128, w_BRUTE_SLIDE_VX);
-    tg_i16_array("brute_slide_eases", 128, w_BRUTE_SLIDE_EASE);
-    tg_u16_array("crystal_addresses", 128, w_CRYSTAL_ADDRESS);
-    tg_i16_array("lift_vys", 128, w_LIFT_VY);
-    tg_i16_array("conveyor_pushes", 128, w_CONVEYOR_PUSH);
-    tg_i16_array("lift_pushes", 128, w_LIFT_PUSHES);
+    tg_i16_array("dragon_toss_vxs", PAIR, w_DRAGON_TOSS_VX);
+    tg_i16_array("brute_walk_vxs", PAIR, w_BRUTE_WALK_VX);
+    tg_i16_array("brute_lunge_vxs", PAIR, w_BRUTE_LUNGE_VX);
+    tg_i16_array("brute_slide_vxs", PAIR, w_BRUTE_SLIDE_VX);
+    tg_i16_array("brute_slide_eases", PAIR, w_BRUTE_SLIDE_EASE);
+    tg_u16_array("crystal_addresses", CRYSTAL_CELLS, w_CRYSTAL_ADDRESS);
+    tg_i16_array("lift_vys", PAIR, w_LIFT_VY);
+    tg_i16_array("conveyor_pushes", PAIR, conveyor_push);
+    tg_i16_array("lift_pushes", LIFT_PUSHES, w_LIFT_PUSHES);
     tg_print("    .block_partner_boxes = {");
-    for (unsigned i = 0; i < 64u; i++)
+    for (unsigned i = 0; i < BLOCK_PARTNERS; i++)
         tg_print("%s{ %d, %d, 0x%02X, 0x%02X },", i % 4 == 0 ? "\n        " : " ", (int)(int8_t)stage14_byte(S14_T_PARTNER_BOXES, 4u * i),
                  (int)(int8_t)stage14_byte(S14_T_PARTNER_BOXES, 4u * i + 1u), stage14_byte(S14_T_PARTNER_BOXES, 4u * i + 2u),
                  stage14_byte(S14_T_PARTNER_BOXES, 4u * i + 3u));
     tg_print("\n    },\n    .fall_offsets = {");
-    for (unsigned i = 0; i < 128u; i++)
+    for (unsigned i = 0; i < FALL_OFFSETS; i++)
         tg_print("%s{ %d, %d },", i % 8 == 0 ? "\n        " : " ", (int)(int16_t)(stage14_byte(S14_T_FALL_OFFSETS, 2u * i) << 8),
                  (int)(int16_t)(stage14_byte(S14_T_FALL_OFFSETS, 2u * i + 1u) << 8));
     tg_print("\n    },\n    .copy_steps = {");
-    for (unsigned i = 0; i < 128u; i++)
+    for (unsigned i = 0; i < COPY_STEPS; i++)
         tg_print("%s{ %u, 0x%02X },", i % 8 == 0 ? "\n        " : " ", stage14_byte(S14_T_COPY_STEPS, 2u * i),
                  stage14_byte(S14_T_COPY_STEPS, 2u * i + 1u));
     tg_print("\n    },\n};\n");

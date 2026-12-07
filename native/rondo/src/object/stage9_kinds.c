@@ -4,6 +4,8 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage9_tables.h"
@@ -15,11 +17,20 @@
 #include "player/player_terrain.h"
 #include "system/channels.h"
 #include "system/pad.h"
+#include "system/progress.h"
+
+/* A state or substate the routine has no case for stops the run with a message (it is not handled silently). */
+static void stop_unhandled(const char *routine, const char *what, unsigned value, unsigned limit)
+{
+    fprintf(stderr, "rondo: %s: %s %u is past the last handled one (%u)\n", routine, what, value, limit);
+    exit(1);
+}
 
 #define BELL_SOUND 0x3A
 #define BELL_FALL_SOUND 0xCC
 #define BELL_LOAD_KIND 0xA1
 #define DAMAGING_HIT 5
+#define SPAWN_LEFT 0x40                 /* kind $A3 starts 64 to its left */
 
 static Stage9Count *count_of(unsigned slot)
 {
@@ -41,7 +52,8 @@ void stage9_kind_21(unsigned slot)
     switch (o->state) {
     case 0:
         (void)object_load_record(slot);
-        o->vy = 0x20;           /* the stream made it (nothing else starts kind $21): its Y speed was 0, so $0020 whole */
+        o->vy = 0x20;           /* only the level stream starts kind $21 (no object_start_at_place or kind change in stage 9 names it) and
+                                   object/stream.c:81 empties the slot first: the Y speed was 0, so the reference's store to its low byte is $0020 */
         break;
     case 1:
         if (o->hit_taken < DAMAGING_HIT)
@@ -51,7 +63,7 @@ void stage9_kind_21(unsigned slot)
         count_of(slot)->count = 0xC0;
         load = &g.objects[o->start_arg];
         if (load->kind == BELL_LOAD_KIND && load->state >= 2) {
-            g.stage_vram_buffer[2] = 0x14;
+            g.screen_map[0][2] = 0x14;
             sound_play(BELL_FALL_SOUND);
         }
         o->state++;
@@ -63,7 +75,7 @@ void stage9_kind_21(unsigned slot)
         }
         object_apply_velocity_y(slot);
         break;
-    default:
+    default:                            /* @routine 0EBB:014 (calls_b30.c): any state but 0, 1 and 2 returns at once (3 is the stopped bell) */
         break;
     }
 }
@@ -79,14 +91,13 @@ void stage9_kind_24(unsigned slot)
     Object *o = &g.objects[slot];
     Stage9Count *c = count_of(slot);
     Object *n;
-    uint16_t x;
     int to;
 
     if (o->state == 0) {
         (void)object_load_record(slot);
         return;
     }
-    g.raster_effect = (object_x_screen(o) & 0x80u) != 0 ? 0 : 0x17;
+    g.raster_effect = object_px_x_signed(o) < 0 ? 0 : 0x17;
     if (c->count != 0) {
         c->count--;
         return;
@@ -98,8 +109,7 @@ void stage9_kind_24(unsigned slot)
     object_start_at_place(0xA3, slot, (unsigned)to);
     n = &g.objects[to];
     object_set_px_y_in_screen(n, 0xB8);     /* B: its Y screen and fraction were copied with the place from the bell */
-    x = (uint16_t)((object_px_x(n)) + 0xFFC0u);
-    object_set_px_x(n, x);                  /* the whole pixel, the copied fraction kept */
+    object_set_px_x(n, (uint16_t)(object_px_x(n) - SPAWN_LEFT));    /* the whole pixel, the copied fraction kept */
     c->count = 0x80;
 }
 
@@ -135,9 +145,8 @@ void stage9_kind_27(unsigned slot)
 }
 
 typedef OBJECT_OWN_VIEW {
-    uint8_t thrown[2];                  /* places 0 and 1: the thrown item's own (ItemOwn) */
-    uint8_t unused_2_to_7[6];
-    uint8_t life;                       /* place 8 (work_l): its frames left */
+    uint8_t thrown[2];                  /* the thrown item's own (ItemOwn) */
+    uint8_t life;                       /* its frames left */
 } Stage9Tumble;
 OBJECT_OWN_FITS(Stage9Tumble);
 
@@ -155,8 +164,8 @@ void stage9_kind_29(unsigned slot)
     if (o->state == 0) {
         item_start_thrown(slot);
         o->hitbox_on = 0;
-        o->vy = (int16_t)(o->vy + 0x0300);
-        o->vx = (int16_t)(o->vx >> 1);
+        o->vy += 0x0300;
+        o->vx >>= 1;
         t->life = 0x18;
         return;
     }
@@ -177,7 +186,8 @@ void stage9_kind_36(unsigned slot)
 {
     Object *o = &g.objects[slot];
     const Object *holder = &g.objects[slot - 1u];
-    uint16_t dx = 0x16, dy = 0x04, x, y;
+    int dx = 0x16, dy = 0x04;
+    uint16_t x, y;
 
     if (holder->kind == 0) {
         object_clear(slot);
@@ -191,8 +201,8 @@ void stage9_kind_36(unsigned slot)
         dx = 0x24;
         dy = 0x14;
     }
-    x = (uint16_t)((object_px_x(holder)) + dx);
-    y = (uint16_t)((object_px_y(holder)) + dy);
+    x = (uint16_t)(object_px_x(holder) + dx);
+    y = (uint16_t)(object_px_y(holder) + dy);
     object_set_px_x(o, x);              /* the whole pixel of both, the fractions kept */
     object_set_px_y(o, y);
 }
@@ -274,7 +284,7 @@ void stage9_kind_3a(unsigned slot)
 
     if (o->state == 0) {
         (void)object_load_record(slot);
-        if ((object_side_of_player(slot) & 0x01u) != 0)
+        if (object_left_of_player(slot) != 0)
             object_negate_velocity_x(slot);
         return;
     }
@@ -309,8 +319,7 @@ void stage9_kind_45(unsigned slot)
 
 #define DOOR_FRAME 0x03
 #define DOOR_NEAR 0x60u
-#define DOOR_CD_FADE 0x0C
-#define DOOR_EVENTS_BYTE 0x1Cu          /* $26EF: the save's event byte whose bits 0 and 1 it clears */
+#define DOOR_EVENTS_BYTE 0x1Cu          /* the save's event byte whose bits 0 and 1 it clears */
 #define EVENT_STAGE_DONE 0x02           /* g.mode_events: the stage's mode is done */
 #define DOOR_ENTRY_AFTER 0x09
 
@@ -335,7 +344,7 @@ void stage9_kind_4e(unsigned slot)
     case 1:
         if (object_distance_x(slot).distance >= DOOR_NEAR)
             break;
-        music_fade(DOOR_CD_FADE);
+        music_fade(MUSIC_FADE_CD_SHORT);
         o->state++;
         break;
     default:
@@ -390,7 +399,7 @@ static void hanger_falls(unsigned slot)
         return;
     }
     /* B: the hanger fell under gravity, so its Y fraction and screen are run-time state; it is lifted out of the ground within the screen. */
-    object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(o) - point.down));
+    object_add_px_y_in_screen(o, -point.down);
     if (g.objects[HANGER_REST_SLOT].kind != 0)
         return;
     object_clear(HANGER_REST_SLOT);
@@ -455,11 +464,11 @@ void stage9_kind_30(unsigned slot)
 }
 
 #define WALKER_SOUND 0x25
-#define WALKER_HOP_HIGH 0xF5            /* its Y speed's high byte as it appears */
+#define WALKER_HOP_VY (-0x0B00)         /* its Y speed as it appears: one step of it */
 
 /*
  * @routine 0EC0:226 LoadHopThenWalk0EC0
- * WHAT IT DOES: Kind $41. Sound $25 and its record; it appears hopping (its Y speed's high byte $F5, one step of it) with its
+ * WHAT IT DOES: Kind $41. Sound $25 and its record; it appears hopping (its Y speed -11, one step of it) with its
  * facing's X speed; then it walks along X playing its list.
  * WAITS: no.
  */
@@ -470,7 +479,7 @@ void stage9_kind_41(unsigned slot)
     if (o->state == 0) {
         sound_play(WALKER_SOUND);
         (void)object_load_record(slot);
-        o->vy = (int16_t)(uint16_t)(WALKER_HOP_HIGH << 8);      /* state 0: the slot was emptied when started, Y speed 0 */
+        o->vy = WALKER_HOP_VY;      /* state 0: the slot was emptied when started, Y speed 0 */
         object_apply_velocity_y(slot);
         o->vx = stage9_walker_vx(o->facing_left);
         return;
@@ -480,8 +489,8 @@ void stage9_kind_41(unsigned slot)
 }
 
 typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* place 0 (work_d): frames before the next piece */
-    uint8_t count;                      /* place 1 (work_e): the pieces started, which pick the next kind */
+    uint8_t wait;                       /* frames before the next piece */
+    uint8_t count;                      /* the pieces started, which pick the next kind */
 } Stage9Pieces;
 OBJECT_OWN_FITS(Stage9Pieces);
 #define PIECES_FIRST 4u
@@ -514,7 +523,7 @@ static int clear_first_empty_of(unsigned first, unsigned end)
  */
 static void piece_at_level_end(unsigned slot)
 {
-    uint8_t screen = g.x_hi_screen[0], last = (uint8_t)(g.scroll_x_max >> 8);
+    uint8_t screen = scroll_level_x(0) >> 8, last = scroll_limit_screen(g.scroll_x_max);
     int to;
 
     if (screen == last)
@@ -604,16 +613,18 @@ void stage9_kind_46(unsigned slot)
 }
 
 #define SIDE_FIRST_SCREEN 0x02          /* it comes only from scroll screen 2 on, short of the scroll's last */
-#define SIDE_LEFT_X 0xFFC0u             /* 64 left of the screen, moving right */
+#define SIDE_LEFT_X (-0x40)             /* 64 left of the screen, moving right */
 #define SIDE_RIGHT_X 0x0140u            /* 64 right of it, moving left */
 #define SIDE_VX_RIGHT 0x0140
-#define SIDE_VX_LEFT ((int16_t)0xFEC0)
+#define SIDE_VX_LEFT (-0x0140)
 #define SIDE_BOB 0x0100u                /* its Y speed: one pixel a frame times the cosine of its phase */
 #define SIDE_PHASE_STEP 2u
 
 static bool side_scroll_out(void)
 {
-    return g.x_hi_screen[0] == (uint8_t)(g.scroll_x_max >> 8) || g.x_hi_screen[0] < SIDE_FIRST_SCREEN;
+    unsigned screen = scroll_level_x(0) >> 8;
+
+    return screen == scroll_limit_screen(g.scroll_x_max) || screen < SIDE_FIRST_SCREEN;
 }
 
 /*
@@ -659,14 +670,14 @@ void stage9_kind_49(unsigned slot)
         return;
     }
     (void)object_play_list(slot, stage9_side_list());
-    o->vy = (int16_t)(uint16_t)(scale_by_cosine(s->phase, SIDE_BOB) >> 8);
+    o->vy = scale_by_cosine(s->phase, SIDE_BOB);
     object_apply_velocity(slot);
     s->phase = (uint8_t)(s->phase + SIDE_PHASE_STEP);
 }
 
 #define RING_SOUND 0x3B
 #define RING_REACH 0x0Cu                /* the player within 12 either side of it, across */
-#define RING_ABOVE 0xD8u                /* it is put 40 above him (his Y low plus $D8) */
+#define RING_ABOVE 0x28                 /* it is put 40 above him (within the screen) */
 #define RING_HOLD_FRAMES 0xC0
 #define RING_HOLD_PAD PAD_UP            /* his pad held at up */
 
@@ -698,7 +709,8 @@ void stage9_kind_47(unsigned slot)
         o->substate++;
         /* B: the ring's screens and fractions are the stream's; it takes the player's place within the screen (his screen is the same: the reach test above). */
         object_set_px_x_in_screen(o, object_px_x_in_screen(player));
-        object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(player) + RING_ABOVE));
+        object_set_px_y_in_screen(o, object_px_y_in_screen(player));
+        object_add_px_y_in_screen(o, -RING_ABOVE);
         return;
     }
     player_force_pad(RING_HOLD_FRAMES, RING_HOLD_PAD);
@@ -715,15 +727,14 @@ void stage9_kind_47(unsigned slot)
 }
 
 typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* place 0 (work_d): its frames before it sets off */
-    uint8_t frames;                     /* place 1 (work_e): counted on each frame */
-    uint8_t unused_2_to_10[9];
-    uint16_t arc;                       /* places 11 and 12 (work_o low, work_p high): its flight's angle, high byte, and fraction */
+    uint8_t wait;                       /* its frames before it sets off */
+    uint8_t frames;                     /* counted on each frame */
+    uint16_t arc;                       /* its flight's angle, 8.8 */
 } Stage9Flyer;
 OBJECT_OWN_FITS(Stage9Flyer);
 #define FLYER_START_X 0x0118u           /* above and right of the screen */
-#define FLYER_START_Y 0xFFE8u
-#define FLYER_START_ANGLE 0x50u
+#define FLYER_START_Y (-0x18)
+#define FLYER_START_ARC 0x5000u         /* its angle $50 */
 #define FLYER_PARTNER 0xB0              /* the hanger under it (kind $30's handler) */
 #define FLYER_NEAR 0x30u
 #define FLYER_ARGUED_STOP_X 0xC8u       /* with a start argument it stops inside the right edge */
@@ -731,7 +742,7 @@ OBJECT_OWN_FITS(Stage9Flyer);
 #define FLYER_WAIT_ARGUED 0x80
 #define FLYER_SPEED 0x0180
 #define FLYER_TURN 0x60u                /* its angle turns $60/256 a frame */
-#define FLYER_GONE_ANGLE 0xF0u
+#define FLYER_GONE_ARC 0xF000u          /* at angle $F0 it goes */
 #define FLYER_HIT_FRAME 0x05
 #define FLYER_EMBER 0x9D
 #define HIT_DEAD 0x80u
@@ -771,9 +782,9 @@ static void flyer_arc(unsigned slot)
     Stage9Flyer *f = OBJECT_OWN(Stage9Flyer, o);
 
     (void)object_play_list(slot, stage9_flyer_spin_list());
-    object_set_velocity_from_angle(o, (uint8_t)(f->arc >> 8), FLYER_SPEED);
+    object_set_velocity_from_angle(o, f->arc >> 8, FLYER_SPEED);
     f->arc = (uint16_t)(f->arc + FLYER_TURN);
-    if ((uint8_t)(f->arc >> 8) >= FLYER_GONE_ANGLE) {
+    if (f->arc >= FLYER_GONE_ARC) {
         object_clear(slot);
         return;
     }
@@ -813,7 +824,7 @@ void stage9_kind_2f(unsigned slot)
         (void)object_load_record(slot);
         object_set_px_x(o, FLYER_START_X);
         object_set_px_y(o, FLYER_START_Y);
-        f->arc = (uint16_t)(FLYER_START_ANGLE << 8);     /* the stream made it (nothing else starts this kind): its angle's fraction is 0 */
+        f->arc = FLYER_START_ARC;       /* started on an emptied slot (the stream, object/stream.c:81; the bell, stage9_bell.c:125): the angle's fraction is 0 */
         object_clear(slot + 1u);
         g.objects[slot + 1u].kind = FLYER_PARTNER;
         g.objects[slot + 1u].start_arg = o->start_arg;
@@ -845,15 +856,15 @@ void stage9_kind_2f(unsigned slot)
     case FLYER_FALL:
         stage9_fall_and_drop_embers(slot, f->frames);
         break;
-    default:
+    default:                            /* the table at $C5B1 (checked_jump_b.c:143) has entries for states 0 to 4 only */
+        stop_unhandled("stage9_kind_2f", "state", o->state, FLYER_FALL);
         break;
     }
 }
 
 typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* place 0 (work_d): its drift's frames */
-    uint8_t unused_1;
-    uint8_t caught;                     /* place 2 (work_f): in section 3, set once it has caught the player's kind 7 */
+    uint8_t wait;                       /* its drift's frames */
+    uint8_t caught;                     /* in section 3, set once it has caught the player's kind 7 */
 } Stage9RouteDoor;
 OBJECT_OWN_FITS(Stage9RouteDoor);
 #define ROUTE_DOOR_CATCH_SECTION 0x03   /* in this section it first waits for the player's kind 7 in slot 5 */
@@ -861,7 +872,6 @@ OBJECT_OWN_FITS(Stage9RouteDoor);
 #define ROUTE_DOOR_CATCH_KIND 0x07
 #define ROUTE_DOOR_WAIT 0x40
 #define ROUTE_DOOR_LIST_CHANNEL 0x06
-#define ROUTE_DOOR_FADE 0x0C
 #define ROUTE_DOOR_STEP 0x02            /* the stage's way out at step 2 moves it */
 #define ROUTE_SOUND 0xC8
 #define ROUTE_ARRIVED 0x80u             /* exit_route bit 7 */
@@ -915,12 +925,12 @@ void stage9_kind_32(unsigned slot)
         if (arg != 0) {
             if (arg == 0xF0)
                 break;
-            list_channel_start(ROUTE_DOOR_LIST_CHANNEL, 2, (uint8_t)((arg >> 4) | 0x80u));
+            list_channel_start(ROUTE_DOOR_LIST_CHANNEL, LIST_KIND_ONCE, (uint8_t)((arg >> 4) | 0x80u));
             break;
         }
         if (o->start_arg < 0x02 || o->start_arg >= 0x06)
             break;
-        music_fade(ROUTE_DOOR_FADE);
+        music_fade(MUSIC_FADE_CD_SHORT);
         break;
     case RDOOR_WAIT_STEP:
         if (g.exit_step != ROUTE_DOOR_STEP)
@@ -948,18 +958,21 @@ void stage9_kind_32(unsigned slot)
     case RDOOR_ON:
         o->state++;
         break;
-    default:
+    case RDOOR_DONE:                    /* the table at $B075 (jump_tables_b.c:324) has an entry for state 6, which does nothing */
+        break;
+    default:                            /* the table has entries for states 0 to 6 only */
+        stop_unhandled("stage9_kind_32", "state", o->state, RDOOR_DONE);
         break;
     }
 }
 
 typedef OBJECT_OWN_VIEW {
-    uint8_t stood_on;                   /* place 0 (work_d): 1 while the player stands on it */
-    uint8_t rest_y;                     /* place 1 (work_e): its Y low as it loaded */
+    uint8_t stood_on;                   /* 1 while the player stands on it */
+    uint8_t rest_y;                     /* its Y low as it loaded */
 } Stage9Weight;
 OBJECT_OWN_FITS(Stage9Weight);
 #define WEIGHT_FRAME 0x06
-#define WEIGHT_EASE 0x0040u             /* its Y speed eases by $40 a frame past its line */
+#define WEIGHT_EASE 0x0040              /* its Y speed eases by $40 a frame past its line */
 #define WEIGHT_DIP 0x01C0               /* stepped on at its line it dips at 1.75 */
 #define WEIGHT_WIDTH 0x18u
 #define WEIGHT_HEIGHT 0x1Du
@@ -986,7 +999,7 @@ void stage9_kind_34(unsigned slot)
     }
     object_apply_velocity_y(slot);
     if (object_px_y_in_screen(o) > o->start_arg) {
-        o->vy = (int16_t)((uint16_t)o->vy - WEIGHT_EASE);
+        o->vy = (int16_t)(o->vy - WEIGHT_EASE);
     } else {
         /* B: the weight's Y screen is the stream's and its Y fraction comes from its eased speed; it is put on its line within the screen. */
         object_set_px_y_in_screen(o, o->start_arg);
@@ -1001,9 +1014,9 @@ void stage9_kind_34(unsigned slot)
     w->stood_on = 0x01;
 }
 
-#define LEAP_STEP_UP_HIGH 0xF0          /* one step of $F0 on its Y speed's high byte: 16 up */
-#define LEAP_VY ((int16_t)0xFC80)
-#define LEAP_FALL 0x24u
+#define LEAP_STEP_UP (-0x1000)          /* one step of -16 on its Y speed: 16 up */
+#define LEAP_VY (-0x0380)
+#define LEAP_FALL 0x24
 
 /*
  * @routine 0EBE:5A4 LoadLeapByDistance0EBE
@@ -1018,38 +1031,50 @@ void stage9_kind_39(unsigned slot)
 
     if (o->state != 0) {
         (void)object_play_list(slot, stage9_leap_list());
-        o->vy = (int16_t)((uint16_t)o->vy + LEAP_FALL);
+        o->vy = (int16_t)(o->vy + LEAP_FALL);
         object_apply_velocity(slot);
         return;
     }
     (void)object_load_record(slot);
-    o->vy = (int16_t)(uint16_t)(LEAP_STEP_UP_HIGH << 8);      /* state 0: the leaper was started at a place in an emptied slot, Y speed 0 */
+    o->vy = LEAP_STEP_UP;      /* state 0: the leaper was started at a place in an emptied slot, Y speed 0 */
     object_apply_velocity_y(slot);
     o->vx = stage9_leap_vx(object_distance_x(slot).distance >> 5);
     o->vy = LEAP_VY;
-    if ((object_side_of_player(slot) & 0x01u) != 0)
+    if (object_left_of_player(slot) != 0)
         object_negate_velocity_x(slot);
 }
 
 typedef OBJECT_OWN_VIEW {
-    uint8_t picks;                      /* place 0 (work_d): counted on at each pick; its low four bits pick the next phase */
-    uint8_t wait;                       /* place 1 (work_e): its rest after landing */
-    uint8_t hop;                        /* place 2 (work_f): its hop, 0 far, 1 near */
+    uint8_t picks;                      /* counted on at each pick; its low four bits pick the next phase */
+    uint8_t wait;                       /* its rest after landing */
+    uint8_t hop;                        /* its hop, 0 far, 1 near */
 } Stage9Hopper;
 OBJECT_OWN_FITS(Stage9Hopper);
 #define HOPPER_FIRST_FRAME 0x45
 #define HOPPER_NEAR 0x60u
 #define HOPPER_HOP_NEAR_FROM 0x40u      /* within $40 it hops high and near */
-#define HOPPER_FAR_VX ((int16_t)0xFE40)
-#define HOPPER_FAR_VY ((int16_t)0xFF40)
-#define HOPPER_NEAR_VX ((int16_t)0xFF20)
-#define HOPPER_NEAR_VY ((int16_t)0xFC00)
+#define HOPPER_FAR_VX (-0x01C0)
+#define HOPPER_FAR_VY (-0x00C0)
+#define HOPPER_NEAR_VX (-0x00E0)
+#define HOPPER_NEAR_VY (-0x0400)
 #define HOPPER_NEAR_SOUND 0xC6
 #define HOPPER_HEIGHT 0x08
-#define HOPPER_AIR_EASE 0x0014u
+#define HOPPER_AIR_EASE 0x0014
 #define HOPPER_REST 0x08
 
 enum HopperPhase { HOP_PICK, HOP_LEAP, HOP_AIR, HOP_REST, HOP_LIST_A, HOP_LIST_B };
+
+/* @routine 0EBE:66D HitBoxByFrameTableCE8F: its hitbox from the row its frame names. (In state 0 the record, which sets all four, follows,
+   so state 0 does not take it.) */
+static void hopper_set_box(Object *o)
+{
+    Stage9Box box = stage9_hopper_box(o->frame - HOPPER_FIRST_FRAME);
+
+    o->hitbox_dx = box.dx;
+    o->hitbox_dy = box.dy;
+    o->hitbox_half_w = box.half_w;
+    o->hitbox_half_h = box.half_h;
+}
 
 /*
  * @routine 0EBE:652 CheckThenJump0EBE652 (the table at $CE67: states 0 to 2)
@@ -1072,19 +1097,16 @@ void stage9_kind_3b(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Stage9Hopper *h = OBJECT_OWN(Stage9Hopper, o);
-    Stage9Box box = stage9_hopper_box((uint8_t)(o->frame - HOPPER_FIRST_FRAME));
 
-    o->hitbox_dx = box.dx;
-    o->hitbox_dy = box.dy;
-    o->hitbox_half_w = box.half_w;
-    o->hitbox_half_h = box.half_h;
+    if (o->state != 0)
+        hopper_set_box(o);
     switch (o->state) {
     case 0:
         (void)object_load_record(slot);
         return;
     case 1:
         (void)object_play_list(slot, stage9_hopper_watch_list());
-        o->facing_left = (uint8_t)(object_side_of_player(slot) & 0x01u);
+        o->facing_left = object_left_of_player(slot);
         if (object_distance_x(slot).distance >= HOPPER_NEAR)
             return;
         o->anim_step = 0;
@@ -1093,12 +1115,13 @@ void stage9_kind_3b(unsigned slot)
         return;
     case 2:
         break;
-    default:
-        return;
+    default:                            /* the table at $CE67 (check_jump_b.c:339) has entries for states 0 to 2 only */
+        stop_unhandled("stage9_kind_3b", "state", o->state, 2);
+        break;
     }
     switch (o->substate) {
     case HOP_PICK:
-        o->facing_left = (uint8_t)(object_side_of_player(slot) & 0x01u);
+        o->facing_left = object_left_of_player(slot);
         o->substate = stage9_hopper_phase(h->picks);
         h->picks++;
         break;
@@ -1120,7 +1143,7 @@ void stage9_kind_3b(unsigned slot)
     case HOP_AIR:
         (void)object_play_list(slot, stage9_hopper_air_list(h->hop));
         if ((object_stop_on_landing(slot, HOPPER_HEIGHT, true, false) & 0x01u) == 0) {
-            o->vy = (int16_t)((uint16_t)o->vy - HOPPER_AIR_EASE);
+            o->vy = (int16_t)(o->vy - HOPPER_AIR_EASE);
             break;
         }
         o->anim_step = 0;
@@ -1138,14 +1161,15 @@ void stage9_kind_3b(unsigned slot)
         if (object_play_list(slot, stage9_hopper_rest_list(o->substate == HOP_LIST_B)) == FRAME_LIST_ENDED)
             o->substate = 0;
         break;
-    default:
+    default:                            /* the table at $CEEA (jump_tables_b.c:456) has entries for substates 0 to 5 only */
+        stop_unhandled("stage9_kind_3b", "substate", o->substate, HOP_LIST_B);
         break;
     }
 }
 
 typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* place 0 (work_d): frames of a step */
-    uint8_t steps;                      /* place 1 (work_e): its steps after it is struck */
+    uint8_t wait;                       /* frames of a step */
+    uint8_t steps;                      /* its steps after it is struck */
 } Stage9StruckDoor;
 OBJECT_OWN_FITS(Stage9StruckDoor);
 #define STRUCK_STEP 0x04
@@ -1207,7 +1231,10 @@ void stage9_kind_50(unsigned slot)
             o->start_arg = (uint8_t)((o->start_arg & 0x0Fu) | OTHER_ROUTE);
         g.exit_route = (uint8_t)(o->start_arg + 1u);
         break;
-    default:
+    case 5:                             /* the table at $B166 (jump_tables_b.c:346) has an entry for state 5, which does nothing */
+        break;
+    default:                            /* the table has entries for states 0 to 5 only */
+        stop_unhandled("stage9_kind_50", "state", o->state, 5);
         break;
     }
 }
@@ -1241,21 +1268,19 @@ void stage9_kind_4b(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Stage9Count *c = count_of(slot);
-    Stage9Box box = stage9_hopper_box((uint8_t)(o->frame - HOPPER_FIRST_FRAME));
     unsigned side;
     int16_t before;
 
-    o->hitbox_dx = box.dx;
-    o->hitbox_dy = box.dy;
-    o->hitbox_half_w = box.half_w;
-    o->hitbox_half_h = box.half_h;
+    if (o->state != 0)
+        hopper_set_box(o);
     if (o->state == 0) {
         (void)object_load_record(slot);
         side = next_random(&g.random) & 0x01u;
         o->facing_left = (uint8_t)side;
         object_set_px_x(o, stage9_side_hopper_x(side));
-        /* B: the stream gave its Y screen (kept); only the place within it is set; its fraction is the stream's 0. */
-        object_set_px_y_in_screen(o, (uint8_t)((uint8_t)((next_random(&g.random) & 0x1Fu) - 0x10u) + SIDE_HOP_Y_BASE));
+        /* B: the stream gave its Y screen (kept); only the place within it is set. */
+        object_set_px_y_in_screen(o, SIDE_HOP_Y_BASE);
+        object_add_px_y_in_screen(o, (next_random(&g.random) & 0x1F) - 0x10);
         side_hop_launch(slot);
         return;
     }
@@ -1264,8 +1289,8 @@ void stage9_kind_4b(unsigned slot)
         object_apply_velocity_y(slot);
         object_apply_velocity_x(slot);
         before = o->vx;
-        o->vx = (int16_t)((uint16_t)o->vx + (uint16_t)stage9_side_hopper_drag(o->facing_left));
-        if (((uint16_t)(o->vx ^ before) & 0x8000u) == 0)
+        o->vx = (int16_t)(o->vx + stage9_side_hopper_drag(o->facing_left));
+        if ((o->vx < 0) == (before < 0))
             return;
         o->vx = 0;
         o->vy = SIDE_HOP_SINK;
@@ -1294,15 +1319,20 @@ void stage9_kind_4b(unsigned slot)
  * asked for, sound $C8; then 2 pixels down a frame, $21 frames, and it goes.
  * WAITS: no.
  */
+typedef OBJECT_OWN_VIEW {
+    int8_t count;                       /* its frames left, counted down to below 0 */
+} Stage9Lift;
+OBJECT_OWN_FITS(Stage9Lift);
+
 void stage9_kind_4f(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    Stage9Count *c = count_of(slot);
+    Stage9Lift *c = OBJECT_OWN(Stage9Lift, o);
 
     switch (o->state) {
     case 0:
         (void)object_load_record(slot);
-        g.stage_vram_buffer[2] = 0x14;
+        g.screen_map[0][2] = 0x14;
         c->count = LIFT_FRAMES;
         o->sprite_set = 6;
         o->frame = LIFT_FRAME;
@@ -1317,7 +1347,7 @@ void stage9_kind_4f(unsigned slot)
     default:
         /* B: the lift's screens and fraction are the stream's (it moves by whole pixels); it sinks 2 within the screen. */
         object_add_px_y_in_screen(o, 2);
-        if ((--c->count & 0x80u) == 0)
+        if (--c->count >= 0)
             break;
         object_clear(slot);
         break;

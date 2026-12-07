@@ -39,22 +39,21 @@ void player_stop_x(void);
    player_read_columns() (RichterReadColumns). The objects area's (player_objects.h): player_objects(), Richter's own objects
    (slots 1 to 15), which the walk to the middle runs while it holds him. */
 
-/* ---- wanted from core ---- */
+/* ---- from the system ---- */
 
-/* From core's layers (system/layers.h): the stage camera's calls on the scroll. */
-/* wanted (core): scroll_x_advance(entry) (the layers' file has it; it is not in this tree yet). */
+/* From the layers (system/layers.h): the stage camera's calls on the scroll. */
+/* scroll_x_advance(entry): system/layers.c. */
 void scroll_x_advance(unsigned entry);
-/* wanted (core):
-   @routine 0255:067 ClearScrollSpeeds: the eight X speeds and the eight Y speeds, g.speed_x and g.speed_y, to zero. */
+/* @routine 0255:067 ClearScrollSpeeds: the eight X speeds and the eight Y speeds, g.speed_x and g.speed_y, to zero. */
 void scroll_speeds_clear(void);
-/* wanted (core): @routine 0255:073 ScrollSpeedsFromBands: each entry's speed this frame (g.speed_x, g.speed_y) is its scroll's pixel low byte (scroll_low of g.scroll_x,
+/* @routine 0255:073 ScrollSpeedsFromBands: each entry's speed this frame (g.speed_x, g.speed_y) is its scroll's pixel low byte (scroll_low of g.scroll_x,
    g.scroll_y) less its band's (g.band_x, g.band_y), as bytes, all eight entries. */
 void scroll_speeds_from_bands(void);
-/* wanted (core): @routine 0255:122 ScrollYFromLevelWord: entry 0's scroll Y (g.scroll_y[0]'s pixel, scroll_px) takes the level's Y word
+/* @routine 0255:122 ScrollYFromLevelWord: entry 0's scroll Y (g.scroll_y[0]'s pixel, scroll_px) takes the level's Y word
    (g.level_y_word, low byte first). */
 void scroll_y_from_level_word(void);
 
-/* wanted (core, the stage camera area; nobody has it yet): the stage overlay's camera modes other than the three converted in
+/* The stage overlay's (system/stage_camera_modes.c): camera modes other than the three converted in
    player_stage_camera.c ($0D, $0F, $11), by mode number, as StageCameraModeDispatch ran them. */
 void stage_camera_mode_other(unsigned mode);
 

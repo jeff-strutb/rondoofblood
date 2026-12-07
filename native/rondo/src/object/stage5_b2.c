@@ -10,6 +10,7 @@
 #include "object/object.h"
 #include "object/stage5_b2.h"
 #include "object/stage5_views.h"
+#include "object/stage5_stop.h"
 
 #define PROBE_HEIGHT 6u                 /* the height of the probes every handler here asks with */
 #define STATE_HIT 6u                    /* kind $2C: the state a hit sends it to (it hops) */
@@ -89,7 +90,7 @@ void stage5_chase_and_rise(unsigned slot)
     unsigned side;
 
     object_apply_velocity(slot);
-    side = object_side_of_player(slot) & 0x01u;
+    side = object_left_of_player(slot);
     o->vx = (int16_t)(o->vx + stage5_b2_pull(side));
     clamp_speed_x_to_two(o);
     o->vy = (int16_t)(o->vy - 0x0010);
@@ -102,7 +103,7 @@ void stage5_chase_and_rise(unsigned slot)
     throw_upward(o);
     (void)stage5_step_frames_facing_player(slot, LIST_FACING_CHASE);
     stage5_sound_every_fourth_frame(slot);
-    if (object_px_y(o) >= PAGE || object_px_y_in_screen(o) >= COUNTER_RISE_HEIGHT(o))
+    if (object_px_y(o) >= PAGE || object_px_y(o) >= COUNTER_RISE_HEIGHT(o))
         return;
     o->substate++;
 }
@@ -236,8 +237,7 @@ static void change_to_type_9b(Object *o)
 /*
  * @routine 093D:1BF CountThenByState093D1BF
  * WHAT IT DOES: Counts its count out to state 4 and goes to the state's handler: 0 loads the record and starts the angle at $40, 1
- * counts its wait out and goes on, 2 orbits back, 3 orbits forward, 4 becomes kind $9B. (The table has five handlers; state 4 is
- * the last, a later state is never reached.)
+ * counts its wait out and goes on, 2 orbits back, 3 orbits forward, 4 becomes kind $9B.
  * WAITS: no.
  */
 void stage5_kind_2b(unsigned slot)
@@ -251,7 +251,9 @@ void stage5_kind_2b(unsigned slot)
     case 2: orbit_step_back(slot); break;
     case 3: orbit_step_forward(slot); break;
     case 4: change_to_type_9b(o); break;
-    default: break;
+    default:
+        stage5_stop("CountThenByState093D1BF", "state", (unsigned)(o->state), 5u);
+        break;
     }
 }
 
@@ -266,7 +268,7 @@ static void damage_to_state_6(Object *o)
 {
     if (WALKER_SLASH_ENDED(o) == 0 || o->state >= STATE_HIT)
         return;
-    if (hit_damage(OVERLAY_SECTOR_0939, o->damage_row, o->hit_taken) == 0)
+    if (hit_damage(OBJECT_TABLES_STAGE5, o->damage_row, o->hit_taken) == 0)
         return;
     o->state = STATE_HIT;
     o->substate = 0;
@@ -393,7 +395,9 @@ static void state_4_by_substate(unsigned slot)
     case 1: stage5_countdown_next_step_b(slot); break;
     case 2: land_then_frame_39(slot); break;
     case 3: count_then_state_2(o); break;
-    default: break;                             /* the table has four handlers: a later substate is never reached */
+    default:
+        stage5_stop("BySubstate093DC420", "substate", (unsigned)(o->substate), 4u);
+        break;
     }
 }
 
@@ -484,7 +488,9 @@ static void state_5_by_substate(unsigned slot)
     case 3: stage5_animate_then_next_step_b(slot); break;
     case 4: land_then_wait(slot); break;
     case 5: stage5_countdown_stop_then_state3(slot); break;
-    default: break;                             /* the table has six handlers: a later substate is never reached */
+    default:
+        stage5_stop("BySubstate093DC48D", "substate", (unsigned)(g.objects[slot].substate), 6u);
+        break;
     }
 }
 
@@ -517,7 +523,7 @@ static void hop_at_player(unsigned slot)
         land_then_state_3(slot);
         return;
     }
-    o->vx = (int16_t)stage5_b2_hop_speed(object_side_of_player(slot) & 0x01u);
+    o->vx = (int16_t)stage5_b2_hop_speed(object_left_of_player(slot));
     o->vy = -THROW_SPEED;
     o->frame = 0x36;
     o->substate++;
@@ -548,7 +554,9 @@ void stage5_kind_2c(unsigned slot)
     case 5: state_5_by_substate(slot); break;
     case 6: hop_at_player(slot); break;
     case 7: stage5_burst_into_eight_pieces(slot); break;
-    default: break;                             /* the table has eight handlers: a later state is never reached */
+    default:
+        stage5_stop("ChecksThenByState093D251", "state", (unsigned)(o->state), 8u);
+        break;
     }
 }
 
@@ -563,7 +571,7 @@ static void face_player_in_some_states(Object *o, unsigned slot)
 {
     if (stage5_b2_faces_player(o->state) == 0)
         return;
-    o->facing_left = object_side_of_player(slot) & 0x01u;
+    o->facing_left = object_left_of_player(slot);
 }
 
 static uint8_t distance_between(uint8_t a, uint8_t b)
@@ -638,18 +646,18 @@ static void state_9_when_hit(Object *o)
  */
 static void set_hit_box_by_frame(Object *o)
 {
-    uint8_t row;
+    Stage5Box box;
 
     if (o->frame < FIRST_BOX_FRAME) {
         o->hitbox_half_w = 0;
         o->hitbox_half_h = 0;
         return;
     }
-    row = (uint8_t)(stage5_b2_hitbox_row((uint8_t)(o->frame - FIRST_BOX_FRAME)) << 2);
-    o->hitbox_dx = stage5_b2_hitbox_byte(row, 0);
-    o->hitbox_dy = stage5_b2_hitbox_byte(row, 1);
-    o->hitbox_half_w = stage5_b2_hitbox_byte(row, 2);
-    o->hitbox_half_h = stage5_b2_hitbox_byte(row, 3);
+    box = stage5_b2_hitbox(stage5_b2_hitbox_row((uint8_t)(o->frame - FIRST_BOX_FRAME)));
+    o->hitbox_dx = box.dx;
+    o->hitbox_dy = box.dy;
+    o->hitbox_half_w = box.half_w;
+    o->hitbox_half_h = box.half_h;
 }
 
 /*
@@ -678,6 +686,8 @@ void stage5_kind_2e(unsigned slot)
     case 7: stage5_state7_by_substate(slot); break;
     case 8: stage5_state8_by_substate(slot); break;
     case 9: stage5_die_with_sparks(slot); break;
-    default: break;                             /* the table has ten handlers: a later state is never reached */
+    default:
+        stage5_stop("ChecksThenByState093D7C7", "state", (unsigned)(o->state), 10u);
+        break;
     }
 }

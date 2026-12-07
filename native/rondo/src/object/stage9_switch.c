@@ -22,7 +22,7 @@ OBJECT_OWN_FITS(Stage9Switch);
 #define SWITCH_WIDTH 0x30u              /* its block for the player */
 #define SWITCH_HEIGHT 0x16u
 #define SWITCH_LINE 0xBCu               /* the line it floats to */
-#define SWITCH_EASE 0x0040u
+#define SWITCH_EASE 0x0040
 #define SWITCH_SINK 0x0140
 #define SWITCH_WAIT 0x80
 #define SWITCH_HOLD 0xC0                /* the player's pad held empty this long */
@@ -35,13 +35,13 @@ OBJECT_OWN_FITS(Stage9Switch);
 #define ITEM_7 0x07
 #define RELEASE_DY 0xE8u                /* the pickup starts 24 up and 16 left, leaping */
 #define RELEASE_DX 0xF0u
-#define RELEASE_VY_HIGH 0xFA
+#define RELEASE_VY (-0x0600)             /* the pickup leaps up at 6 pixels a frame */
 #define RELEASE_VX 0x0180
 #define RELEASE_INVULN 0x50
 #define STEP_FRAME 0x03
 #define STEPS_OFF 0x04u
 #define STEP_VX 0x0170
-#define STEP_SLOW 0x0004u
+#define STEP_SLOW 0x0004
 #define CARRY_WAIT 0x08
 #define PUSH_RIDING 0x10u
 #define PUSH_RIDING_KEEP 0xF9u
@@ -69,7 +69,7 @@ static void float_to_line(unsigned slot, uint8_t line)
 
     object_apply_velocity_y(slot);
     if (object_px_y_in_screen(o) > line) {
-        o->vy = (int16_t)((uint16_t)o->vy - SWITCH_EASE);
+        o->vy = (int16_t)(o->vy - SWITCH_EASE);
         return;
     }
     /* B: the switch's Y screen and fraction are run-time state (it eased under its Y speed); it stands on the line within the screen. */
@@ -94,7 +94,7 @@ static void platform_carry(unsigned slot)
         return;
     }
     g.player_push = (uint8_t)((g.player_push | PUSH_RIDING) & PUSH_RIDING_KEEP);
-    g.push_x = (uint16_t)o->vx;
+    g.push_x = o->vx;
     if (s->ridden == 0 && object_px_y_in_screen(o) == SWITCH_LINE)
         o->vy = SWITCH_SINK;
     s->ridden = 0x01;
@@ -119,7 +119,7 @@ static void step_off_then_wake(unsigned slot)
         s->steps++;
         o->vx = STEP_VX;
     } else {
-        o->vx = (int16_t)((uint16_t)o->vx - STEP_SLOW);
+        o->vx = (int16_t)(o->vx - STEP_SLOW);
         if (o->vx < 0) {
             o->vx = 0;
             if (s->steps == STEPS_OFF && player_footing()) {
@@ -175,7 +175,7 @@ static void float_then_count(unsigned slot)
 /*
  * @routine 0EC0:59F ReleaseOnStateChange0EC0
  * WHAT IT DOES: As state 2; when that moves it on, the kind its switches pick (by the item in hand where the table says $FF) starts in
- * slot $11, 24 up and 16 left, leaping (Y speed's high byte -6, X speed 1.5), not hit-tested for $50 frames.
+ * slot $11, 24 up and 16 left, leaping (Y speed -6, X speed 1.5), not hit-tested for $50 frames.
  */
 static void release_on_state_change(unsigned slot)
 {
@@ -194,7 +194,7 @@ static void release_on_state_change(unsigned slot)
     /* B: the released kind's place was copied from the switch (object_start_at_place), so its screens and fractions are the switch's. */
     object_set_px_y_in_screen(r, (uint8_t)(object_px_y_in_screen(r) + RELEASE_DY));
     object_set_px_x_in_screen(r, (uint8_t)(object_px_x_in_screen(r) + RELEASE_DX));
-    r->vy = (int16_t)(uint16_t)(RELEASE_VY_HIGH << 8);      /* the slot was just emptied: Y speed 0 */
+    r->vy = RELEASE_VY;
     r->vx = RELEASE_VX;
     r->invuln_timer = RELEASE_INVULN;
 }
@@ -249,7 +249,8 @@ void stage9_kind_48(unsigned slot)
         if (player_footing())
             o->state = SW_WAIT_AGAIN;
         break;
-    default:
+    default:                            /* the table at $DBB5 has 7 entries */
+        stage9_past_the_table("stage9_kind_48", o->state, 7);
         break;
     }
 }

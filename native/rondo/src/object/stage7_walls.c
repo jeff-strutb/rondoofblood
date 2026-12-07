@@ -13,9 +13,11 @@
 #include "audio/audio.h"
 #include "data/stage7_tables.h"
 #include "object/contact.h"
+#include "object/stage2.h"
 #include "object/stage7.h"
 #include "player/player.h"
 #include "system/channels.h"
+#include "system/progress.h"
 #include "system/save.h"
 #include "system/tile_script.h"
 #include "video/video.h"
@@ -52,6 +54,7 @@ void stage7_kind_20(unsigned slot)
 #define TILE_ANIM_WORDS 8
 #define TILE_ANIM_PHASE_OFFSET 8
 #define TILE_ANIM_PHASES 0x1F
+#define TILE_ANIM_HALF_PIXEL 0x80u      /* half a pixel of the 8.8 place: adding it rounds the pixel */
 
 /*
  * @routine 0BFF:4F8 CopyEightVramRows0BFF
@@ -77,12 +80,13 @@ static void copy_eight_rows(uint8_t phase)
  */
 void stage7_kind_23(unsigned slot)
 {
-    uint16_t place;
+    unsigned place, rounded_pixel;
 
     if (g.objects[slot].state == 0)
         (void)object_load_record(slot);
-    place = (uint16_t)((uint16_t)g.scroll_x[1] - (uint16_t)g.step_x[1]);
-    copy_eight_rows((uint8_t)(((place >> 8) + TILE_ANIM_PHASE_OFFSET + ((place >> 7) & 1u)) & TILE_ANIM_PHASES));
+    place = (uint16_t)(g.scroll_x[1] - g.step_x[1]);
+    rounded_pixel = (place + TILE_ANIM_HALF_PIXEL) >> 8;
+    copy_eight_rows((uint8_t)((rounded_pixel + TILE_ANIM_PHASE_OFFSET) & TILE_ANIM_PHASES));
 }
 
 /* ---- kind $2F: the secret wall ---- */
@@ -124,7 +128,7 @@ void stage7_kind_2f(unsigned slot)
             break;
         g.exit_route++;
         g.sub_step = SECRET_SUB_STEP;
-        list_channel_start(SECRET_LIST_CHANNEL, 2, SECRET_LIST);
+        list_channel_start(SECRET_LIST_CHANNEL, LIST_KIND_ONCE, SECRET_LIST);
         o->state++;
         break;
     case 2:
@@ -142,7 +146,10 @@ void stage7_kind_2f(unsigned slot)
     case 5:
         o->state++;
         break;
+    case 6:                             /* the table names a bare return for state 6 (the entry at $D481 is an RTS) */
+        break;
     default:
+        stage7_past_the_table("stage7_kind_2f", o->state, 7);   /* the table at $D463 has 7 entries (states 0 to 6) */
         break;
     }
 }
@@ -163,7 +170,7 @@ static bool gate_may_open(const Object *o)
 {
     if (map_tile_low(GATE_WALL_COLUMN, GATE_WALL_ROW) == GATE_WALL_TILE)
         return false;
-    return g.objects[PARTNER(o) % OBJECT_SLOTS].kind == 0;
+    return g.objects[stage7_slot(PARTNER(o))].kind == 0;
 }
 
 /* The gate opened: the save file's byte cleared and its tiles drawn. */
@@ -203,7 +210,7 @@ void stage7_kind_30(unsigned slot)
         if (object_play_list(slot, stage7_wall_list(STAGE7_WALL_GATE)) == FRAME_LIST_ENDED)
             o->state++;
         break;
-    default:
+    default:                            /* the reference's last branch, for every state from 3 on (stage0607_ram_c.c:141) */
         if (gate_may_open(o))
             open_gate();
         break;
@@ -221,6 +228,7 @@ void stage7_kind_30(unsigned slot)
 #define DOOR_CHECK_ROW 14
 #define DOOR_CHECK_TILE 0xD0
 #define PARTNER_READY_STATE 2
+#define DOOR_SCROLL_BEYOND_X 0x0100u    /* the door redraws its tiles only while the scroll is on screen 0 (below this X) */
 
 /*
  * @routine 0BFF:369 SetRow7EAndDraw0BFF
@@ -257,7 +265,7 @@ void stage7_kind_31(unsigned slot)
         door_rest(o);
         break;
     case 1:
-        if (g.objects[PARTNER(o) % OBJECT_SLOTS].state != PARTNER_READY_STATE)
+        if (g.objects[stage7_slot(PARTNER(o))].state != PARTNER_READY_STATE)
             break;
         g.pieces_broken |= DOOR_READY_FLAG;
         o->state++;
@@ -269,8 +277,8 @@ void stage7_kind_31(unsigned slot)
         if (object_px_y_in_screen(o) >= DOOR_REST_Y)
             door_rest(o);
         break;
-    default:
-        if (g.x_hi_screen[0] == 0 && map_tile_low(DOOR_CHECK_COLUMN, DOOR_CHECK_ROW) != DOOR_CHECK_TILE)
+    default:                            /* the reference's last branch, for every state from 3 on (OpenWhenPartnerReady0BFF, stage07_calls_c.c:3846-3849) */
+        if (scroll_level_x(0) < DOOR_SCROLL_BEYOND_X && map_tile_low(DOOR_CHECK_COLUMN, DOOR_CHECK_ROW) != DOOR_CHECK_TILE)
             draw_tile_script(DOOR_TILE_ITEM, 0);
         break;
     }
@@ -292,7 +300,6 @@ OBJECT_OWN_FITS(SinkingBlock);
 #define SINK_LOW 0xC2
 #define STAND_WIDTH 0x11
 #define STAND_HEIGHT 0x1E
-#define SIDE_BELOW 0x02u                /* object_side_of_player: the object is above the player */
 
 /*
  * @routine 0BFF:309 StandOnUnlessSide2_0BFF
@@ -301,7 +308,7 @@ OBJECT_OWN_FITS(SinkingBlock);
  */
 static bool stood_on(unsigned slot)
 {
-    if (object_side_of_player(slot) & SIDE_BELOW)
+    if (object_above_player(slot))
         return false;
     return object_contact_with_player(slot, STAND_WIDTH, STAND_HEIGHT);
 }
@@ -343,7 +350,7 @@ void stage7_kind_32(unsigned slot)
             o->vy = SINK_SLOW_SPEED;
         }
         break;
-    default:
+    default:                            /* the reference's last branch, for every state from 4 on (StoodOnThenSink0BFF, stage07_more_c.c:1694) */
         (void)stood_on(slot);
         object_apply_velocity(slot);
         if (object_px_y_in_screen(o) < SINK_LOW)
@@ -411,7 +418,7 @@ void stage7_kind_4f(unsigned slot)
  */
 static void sink_with_player(unsigned slot, Object *o)
 {
-    unsigned pit = PIT(o) % OBJECT_SLOTS;
+    unsigned pit = stage7_slot(PIT(o));
     Object *player = &g.objects[PLAYER_SLOT];
 
     object_apply_velocity_y(slot);
@@ -437,7 +444,7 @@ static void sink_with_player(unsigned slot, Object *o)
 void stage7_kind_44(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    unsigned pit = PIT(o) % OBJECT_SLOTS;
+    unsigned pit = stage7_slot(PIT(o));
     uint8_t state = o->state;
 
     if (state == 0) {
@@ -492,7 +499,7 @@ void stage7_kind_45(unsigned slot)
         if (object_play_list(slot, stage7_wall_list(STAGE7_WALL_AWAIT)) == FRAME_LIST_ENDED)
             o->state++;
         break;
-    default:
+    default:                            /* the reference is a chain of tests for states 0, 1 and 2 with no else: any later state does nothing (stage07_calls_c.c:4007-4029) */
         break;
     }
 }
@@ -513,7 +520,7 @@ void stage7_kind_48(unsigned slot)
 /* ---- kind $4C: the player turned by the scroll ---- */
 
 #define FLIP_TURNED 0x80
-#define FLIP_FROM_SCREEN 3
+#define FLIP_FROM_X 0x0300u             /* the scroll has come to screen 3 */
 #define FLIP_FROM_LOW 0xC8
 
 /*
@@ -530,7 +537,7 @@ void stage7_kind_4c(unsigned slot)
         (void)object_load_record(slot);
         return;
     }
-    if (o->start_arg != 0 && (g.x_hi_screen[0] >= FLIP_FROM_SCREEN || scroll_px_in_screen(g.scroll_x[0]) >= FLIP_FROM_LOW))
+    if (o->start_arg != 0 && (scroll_level_x(0) >= FLIP_FROM_X || scroll_px_in_screen(g.scroll_x[0]) >= FLIP_FROM_LOW))
         flip = 0;
     g.objects[PLAYER_SLOT].sprite_flip = flip;
 }
@@ -589,7 +596,6 @@ typedef OBJECT_OWN_VIEW {
 OBJECT_OWN_FITS(StageFade);
 #define FADE_FRAME 0x29
 #define FADE_PLAYER_Y 0xAA
-#define CD_FADE 0x0C
 #define EVENT_STAGE_DONE 0x02           /* g.mode_events: the stage's mode is done */
 #define ENTRY_AFTER_FADE 0x0E
 
@@ -611,10 +617,10 @@ void stage7_kind_50(unsigned slot)
     case 1:
         if (object_px_y_in_screen(&g.objects[PLAYER_SLOT]) != FADE_PLAYER_Y)
             break;
-        music_fade(CD_FADE);
+        music_fade(MUSIC_FADE_CD_SHORT);
         o->state++;
         break;
-    default:
+    default:                            /* the reference runs this for every state but 0 and 1 (WaitPlayerYThenFade0BFF, stage07_more_c.c:1862) */
         OBJECT_OWN(StageFade, o)->wait = (uint8_t)(OBJECT_OWN(StageFade, o)->wait - 2u);
         if (OBJECT_OWN(StageFade, o)->wait != 0)
             break;
@@ -627,14 +633,7 @@ void stage7_kind_50(unsigned slot)
 /* ---- kind $51: the partner flagged by the character's progress ---- */
 
 #define PROGRESS_FLAGS_PARTNER 0x02
-#define PARTNER_FLAG 0x0F
-
-/* Kind $51's view of its partner's state: place 1, which it sets to $0F (the record writes that place whatever the partner's kind). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t unused_0;
-    uint8_t flag;
-} Stage7FlaggedPartner;
-OBJECT_OWN_FITS(Stage7FlaggedPartner);
+#define PARTNER_FLAG 0x0F               /* the number its partner (the stage object that waits for a hit, kind $22) hands the stage */
 
 /*
  * @routine 0BFF:609 LoadRecordFlagPartner0BFF
@@ -648,7 +647,7 @@ void stage7_kind_51(unsigned slot)
         return;
     (void)object_load_record(slot);
     if (g.progress_character & PROGRESS_FLAGS_PARTNER)
-        OBJECT_OWN(Stage7FlaggedPartner, &g.objects[PARTNER(o) % OBJECT_SLOTS])->flag = PARTNER_FLAG;
+        OBJECT_OWN(Stage2Trigger, &g.objects[stage7_slot(PARTNER(o))])->number = PARTNER_FLAG;
 }
 
 /* ---- kind $4D: fifty hearts ---- */

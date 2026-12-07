@@ -7,7 +7,6 @@
  * ending.c        the script engine, the overlay and its entry
  * ending_objects.c the objects that scroll the screen, split it in bands and play lists, and the kind dispatch
  * ending_credits.c the objects that rise, fall, fly and scatter, and the credits' scroll
- * ending_effects.c the palette effects of the ending's bank
  */
 #ifndef RONDO_ENDING_H
 #define RONDO_ENDING_H
@@ -35,8 +34,8 @@ void ending_object_step(unsigned kind, unsigned object);
 bool ending_hold_running(unsigned object);
 /* @routine 010E:1F6 EndingFrameList: the object's animation stepped along the ending's list `list`. */
 FrameStep ending_play_list(unsigned object, unsigned list);
-/* The raster effect $13 and the whole pixel Y of the scroll's bands: slot 1 `a`, slot 5 `c`, slot 2 `b`, slot 6 `d`. */
-void ending_set_bands(uint16_t a, uint16_t c, uint16_t b, uint16_t d);
+/* The raster effect $13 and the Y place within its screen of the scroll bands: slot 1 `a`, slot 5 `c`, slot 2 `b`, slot 6 `d`. */
+void ending_set_bands(uint8_t a, uint8_t c, uint8_t b, uint8_t d);
 
 /* ending_credits.c */
 void ending_wait_for_list(unsigned object);

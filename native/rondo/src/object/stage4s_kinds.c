@@ -6,6 +6,8 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage4s_tables.h"
@@ -18,13 +20,18 @@
 #define KIND_BOSS 0x20
 #define FREE_FIRST_SLOT 0x30u
 #define FREE_END_SLOT 0x40u
+#define LIST_CHANNEL_BOSS 4             /* the list channel and kind kind $27 starts the boss's list on, and the list it starts */
+#define LIST_KIND_BOSS LIST_KIND_ONCE
+#define LIST_BOSS_START 0x83
+#define SCRIPT_SLOT_STAGE_FIVE 5        /* the script slot, kind and script kind $2F starts */
+#define SCRIPT_KIND_ONE 1
+#define SCRIPT_STAGE_FIVE 0x92
 
-/* The scroll's Y put on screen `screen` at its pixel 0. Stage 4 secret's sections load entry 0's Y at pixel 0 (screen 0) and their camera
-   mode 6 never moves it, nor does any of its objects but this: the pixel within the screen is 0, so the pixel is written whole. The
-   fraction stays (the player camera gives the scroll the player's Y fraction while a push adds to his Y). */
+/* The scroll's Y put on screen `screen`: the original writes the scroll's Y high byte of entry 0 alone (088C:43C writes it with a
+   store of 1), so the pixel within the screen and the fraction stay. */
 static void scroll_y_screen_set(uint8_t screen)
 {
-    g.scroll_y[0] = scroll_with_px(g.scroll_y[0], (uint16_t)(screen << 8));
+    g.scroll_y[0] = scroll_with_screen(g.scroll_y[0], screen);
 }
 
 /*
@@ -136,8 +143,11 @@ void stage4s_kind_24(unsigned slot)
         if (++o->start_arg >= 4)
             object_clear(slot);
         break;
+    /* The original's table has 3 entries (0 to 2), each named by a case above; a state past them indexes code bytes there, so the
+     * original has no handler for it. */
     default:
-        break;
+        fprintf(stderr, "rondo: stage4s_kind_24: state %u is past its table of 3 entries\n", (unsigned)(o->state));
+        exit(1);
     }
 }
 
@@ -239,12 +249,15 @@ void stage4s_kind_27(unsigned slot)
             o->state++;
         break;
     case 4:
-        list_channel_start(4, 2, 0x83);
+        list_channel_start(LIST_CHANNEL_BOSS, LIST_KIND_BOSS, LIST_BOSS_START);
         object_start_at_place(KIND_BOSS, slot, BOSS);
         object_clear(slot);
         break;
+    /* The original's table has 5 entries (0 to 4), each named by a case above; a state past them indexes code bytes there, so the
+     * original has no handler for it. */
     default:
-        break;
+        fprintf(stderr, "rondo: stage4s_kind_27: state %u is past its table of 5 entries\n", (unsigned)(o->state));
+        exit(1);
     }
 }
 
@@ -283,8 +296,11 @@ void stage4s_kind_28(unsigned slot)
         if (--s->wait == 0)
             object_clear(slot);
         break;
+    /* The original's table has 3 entries (0 to 2), each named by a case above; a state past them indexes code bytes there, so the
+     * original has no handler for it. */
     default:
-        break;
+        fprintf(stderr, "rondo: stage4s_kind_28: state %u is past its table of 3 entries\n", (unsigned)(o->state));
+        exit(1);
     }
 }
 
@@ -311,8 +327,8 @@ void stage4s_kind_26(unsigned slot)
         e->n = (uint8_t)(slot - STAGE4S_ECHO_FIRST);
         return;
     }
-    object_set_px_x(o, object_px_x_in_screen(o));       /* both screens 0: the place within each screen and the fractions stay */
-    object_set_px_y(o, object_px_y_in_screen(o));
+    object_set_x_screen(o, 0);                          /* the original sets x_hi and y_hi to 0: the place within each screen and the fractions stay */
+    object_set_y_screen(o, 0);                          /* the Y screen to 0 */
     if ((object_x_screen(boss) | object_y_screen(boss)) != 0) {
         o->frame = 0;
         return;
@@ -338,8 +354,11 @@ void stage4s_kind_26(unsigned slot)
         o->facing_left = boss->facing_left;
         (void)object_play_list(slot, stage4s_echo_list(e->n));
         break;
+    /* The original's table by this value (088B:6BF) has 3 entries (0 to 2), each named by a case above; a mode past them indexes code
+     * bytes there, so the original has no handler for it. */
     default:
-        break;
+        fprintf(stderr, "rondo: stage4s_kind_26: echo mode %u is past its table of 3 entries\n", (unsigned)e->mode);
+        exit(1);
     }
 }
 
@@ -397,7 +416,7 @@ void stage4s_kind_2b(unsigned slot)
     switch (o->state) {
     case 0:
         (void)object_load_record(slot);
-        o->vx = stage4s_bobber_vx(b->n);    /* whole: send_numbered started it in a slot object_find_free emptied (a full table starts it in slot $40, as the original did) */
+        o->vx = stage4s_bobber_vx(b->n);    /* whole: send_numbered started it in a slot object_find_free emptied (with none free the original's finder leaves slot $40 and the sender starts it there, as stage4s_boss.c's send_numbered does: 0047:3C8 FindFreeSlotFrom30) */
         b->wait = stage4s_bobber_wait(b->n);
         object_apply_velocity_x(slot);
         break;
@@ -408,14 +427,17 @@ void stage4s_kind_2b(unsigned slot)
         o->state++;
         break;
     case 2:
-        o->vy = (int16_t)(uint16_t)(scale_by_cosine(b->angle, 0x2000) >> 8);
+        o->vy = scale_by_cosine(b->angle, 0x2000);
         object_apply_velocity_y(slot);
         b->angle = (uint8_t)(b->angle + 0x20u);
         if (--b->wait == 0)
             object_clear(slot);
         break;
+    /* The original's table has 3 entries (0 to 2), each named by a case above; a state past them indexes code bytes there, so the
+     * original has no handler for it. */
     default:
-        break;
+        fprintf(stderr, "rondo: stage4s_kind_2b: state %u is past its table of 3 entries\n", (unsigned)(o->state));
+        exit(1);
     }
 }
 
@@ -450,6 +472,6 @@ void stage4s_kind_2f(unsigned slot)
 {
     (void)object_load_record(slot);
     if (g.stage_requested == 5)
-        script_slot_start(5, 1, 0x92);
+        script_slot_start(SCRIPT_SLOT_STAGE_FIVE, SCRIPT_KIND_ONE, SCRIPT_STAGE_FIVE);
     object_clear(slot);
 }

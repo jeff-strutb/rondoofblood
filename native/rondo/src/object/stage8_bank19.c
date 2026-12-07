@@ -67,7 +67,7 @@ static void move_and_swing(unsigned slot, Object *o)
     Stage8Chain *c = chain(o);
 
     object_apply_velocity(slot);
-    c->angle = (uint16_t)(c->angle + (uint16_t)(scale_by_cosine(c->phase, stage8_chain_swing(o->start_arg)) >> 8));
+    c->angle = (uint16_t)(c->angle + scale_by_cosine(c->phase, stage8_chain_swing(o->start_arg)));
     c->phase = (uint8_t)(c->phase + PHASE_STEP);
     if (c->phase == 0)
         c->angle = FIRST_ANGLE;
@@ -116,7 +116,7 @@ void stage8_kind_43(unsigned slot)
         break;
     case CHAIN_FOLLOW: follow(slot, o); break;
     case CHAIN_SWING: swing_on_link_below(slot, o, HEAD_SWING_SPEED); break;
-    default: break;
+    default: stage8_stop("kind $43 (ActByState0D2D_3CF)", "state", o->state, 3); break;
     }
 }
 
@@ -149,7 +149,7 @@ void stage8_kind_44(unsigned slot)
         }
         if (object_x_screen(o) == 0)
             break;
-        if ((object_x_screen(o) & 0x80u) == 0) {
+        if (object_px_x_signed(o) >= 0) {
             if (object_px_x_in_screen(o) >= LEAVE_RIGHT_LOW)
                 object_clear(slot);
         } else if (object_px_x_in_screen(o) < LEAVE_LEFT_LOW) {
@@ -157,7 +157,7 @@ void stage8_kind_44(unsigned slot)
         }
         break;
     default:
-        break;
+        stage8_stop("kind $44 (ActByState0D2D_4D6)", "state", o->state, 3);
     }
 }
 
@@ -283,6 +283,6 @@ void stage8_kind_5f(unsigned slot)
         o->vy = 0;
         break;
     default:
-        break;
+        stage8_stop("kind $5F (ActByState0D2D_284)", "state", o->state, 3);
     }
 }

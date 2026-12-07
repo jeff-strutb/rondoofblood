@@ -44,8 +44,7 @@ enum {
 
 /*
  * @routine 01DD:16B MariaClearWork
- * WHAT IT DOES: Clears her work: her own variables (the original's block at $3BC0 to $3BFF, her pad sequence's three bytes
- * included) and the pad bytes and pushes at the start of the zero page ($20C0 to $20D8).
+ * WHAT IT DOES: Clears her work: her own variables (her pad sequence's included) and the pad bytes and pushes.
  * WAITS: no.
  */
 void maria_clear_work(void)
@@ -66,7 +65,7 @@ void maria_clear_work(void)
     g.crash_phase = 0;
     g.crash_meeting = 0;
     g.pad_override_spare = 0;
-    g.raft_rider = 0;                   /* $20D5, in the same block */
+    g.raft_rider = 0;
     for (i = 0; i < sizeof g.column_hit; i++) {
         g.column_hit[i] = 0;
         g.column_row[i] = 0;
@@ -88,7 +87,7 @@ void maria_clear_work(void)
     g.whip_struck = 0;
     g.held = 0;
     g.held_count = 0;
-    g.feet_on_mark = 0;
+    g.feet_on_mark = false;
     maria_pad_sequence_clear();
     g.slow_timer = 0;
     g.kept_raster_stage = 0;
@@ -97,7 +96,6 @@ void maria_clear_work(void)
     g.kind7_caught = 0;
     g.start_pose = 0;
     g.jump_kind = 0;
-    g.jump_start_y = 0;
     g.dying = 0;
     g.dying_timer = 0;
     g.anchor_object = 0;
@@ -121,8 +119,8 @@ void maria_clear_keep_place(void)
     object_clear(PLAYER_SLOT);
     /* object_clear emptied the slot (ClearObject zeroes the screen byte, the low byte and the fraction of X and of Y), so the place is
        the two low bytes alone */
-    o->x = (uint32_t)x << 8;
-    o->y = (uint32_t)y << 8;
+    object_set_px_x(o, x);
+    object_set_px_y(o, y);
     o->facing_left = facing;
 }
 
@@ -286,7 +284,7 @@ void maria_air_turn(void)
 {
     Object *o = richter();
 
-    if (ANIMATION(o) == ANIMATION_TURN_A || ANIMATION(o) == ANIMATION_TURN_B) {
+    if (o->animation == ANIMATION_TURN_A || o->animation == ANIMATION_TURN_B) {
         maria_turn_on_press();
         return;
     }
@@ -301,16 +299,6 @@ void maria_air_turn(void)
     }
     g.air_turn_count++;
     speed_by_facing(maria_air_speed(o->facing_left));
-}
-
-/*
- * @routine 01E1:4E4 MariaStateDoubled
- * WHAT IT DOES: Twice the state of the object whose code is running (g.richter_object), for a table of words.
- * WAITS: no.
- */
-uint8_t maria_state_doubled(void)
-{
-    return (uint8_t)(g.objects[g.richter_object].state << 1);
 }
 
 /*

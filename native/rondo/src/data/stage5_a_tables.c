@@ -10,13 +10,22 @@
 #include "data/stage5_a_tables.h"
 #include "data/stage5_data.h"
 
-#define TILE_RECORD_FIELDS 6u           /* the fields of a tile record the kind reads: 0 to 5 (its speeds are the tables below) */
-
 /* An index the tables have no entry for: one no caller of the game passes (tools/tablegen gen_stage5.c). */
 static void outside(const char *what, unsigned index)
 {
     fprintf(stderr, "rondo: stage 5 has no %s %u\n", what, index);
     exit(1);
+}
+
+/* An index past the end of the table the reader reads: the original read the bytes after the table, which are another table's or
+   code; no object of the game does (the limit is the table's own extent in the original's overlay, STAGE5_* in stage5_data.h). */
+static unsigned inside(unsigned index, unsigned count, const char *reader)
+{
+    if (index >= count) {
+        fprintf(stderr, "rondo: %s: index %u, the table has %u entries\n", reader, index, count);
+        exit(1);
+    }
+    return index;
 }
 
 static FrameList present(FrameList list, const char *what, unsigned index)
@@ -26,31 +35,24 @@ static FrameList present(FrameList list, const char *what, unsigned index)
     return list;
 }
 
-uint8_t stage5_tile_record(uint8_t y, unsigned field)
+Stage5TileRecord stage5_tile_record(unsigned piece)
 {
-    if (field >= TILE_RECORD_FIELDS)
-        outside("tile record field", field);
-    return stage5_data.a_tile_records[y + field];
+    return stage5_data.a_tile_records[inside(piece, STAGE5_TILE_RECORDS, __func__)];
 }
 
-int16_t stage5_tile_speed_x(uint8_t step)
+Stage5Velocity stage5_tile_speed(unsigned piece, unsigned break_less_1)
 {
-    return stage5_data.a_tile_vxs[step];
+    return stage5_data.a_tile_records[inside(piece, STAGE5_TILE_RECORDS, __func__)].speeds[inside(break_less_1, STAGE5_TILE_SPEEDS, "stage5_tile_speed (break)")];
 }
 
-int16_t stage5_tile_speed_y(uint8_t step)
+uint8_t stage5_tile_entry(unsigned row, unsigned hit)
 {
-    return stage5_data.a_tile_vys[step];
-}
-
-uint8_t stage5_tile_entry(uint8_t index)
-{
-    return stage5_data.a_tile_entries[index];
+    return stage5_data.a_tile_entries[inside(row * 16u + hit, STAGE5_TILE_ENTRIES, __func__)];
 }
 
 uint8_t stage5_wall_broken_frame(uint8_t arg)
 {
-    return stage5_data.a_wall_broken_frames[arg];
+    return stage5_data.a_wall_broken_frames[inside(arg, STAGE5_WALL_BROKEN_FRAMES, __func__)];
 }
 
 /* The text the word at $AFC3 + row names, by its number: the row is twice the number in a byte. */
@@ -98,19 +100,19 @@ MapPlace stage5_column_place(uint8_t row)
     return stage5_data.a_column_places[entry];
 }
 
-uint8_t stage5_stone_x_offset(uint8_t stone)
+int8_t stage5_stone_x_offset(uint8_t stone)
 {
-    return stage5_data.a_stone_x_offsets[stone];
+    return stage5_data.a_stone_x_offsets[inside(stone, STAGE5_STONES, __func__)];
 }
 
 uint8_t stage5_stone_y_offset(uint8_t stone)
 {
-    return stage5_data.a_stone_y_offsets[stone];
+    return stage5_data.a_stone_y_offsets[inside(stone, STAGE5_STONES, __func__)];
 }
 
 int16_t stage5_stone_speed(uint8_t stone)
 {
-    return stage5_data.a_stone_speeds[stone];
+    return stage5_data.a_stone_speeds[inside(stone, STAGE5_STONES, __func__)];
 }
 
 /* A word a run, at twice the run. */
@@ -124,6 +126,7 @@ TileWord stage5_wave_destination(uint8_t index)
 }
 
 /* The list the word at $B2D5 + twice the phase's three low bits names; its word number `run`. */
+/* The original masks here: object/stage05_objects_a.c:705 (the phase is masked to its low three bits). */
 TileWord stage5_wave_source(uint8_t phase, uint8_t run)
 {
     if (run >= STAGE5_WAVE_RUNS)
@@ -138,22 +141,18 @@ uint8_t stage5_carry_time(uint8_t row)
     return stage5_data.a_carry_times[row];
 }
 
-/* A byte a row, at twice the row. */
-int16_t stage5_spark_speed(uint8_t row)
+/* A word a spark row. */
+int16_t stage5_spark_speed(unsigned spark)
 {
-    unsigned spark = row >> 1;
-
     if (spark >= STAGE5_SPARK_ROWS)
         outside("spark row", spark);
     return stage5_data.a_spark_speeds[spark];
 }
 
-/* A word a pick, at twice the pick, in a byte. */
-FrameList stage5_expire_list(uint8_t row)
+/* A word a pick. */
+FrameList stage5_expire_list(unsigned pick)
 {
-    unsigned pick = row >> 1;
-
-    return present(stage5_data.a_expire_lists[pick], "expire list", pick);
+    return present(stage5_data.a_expire_lists[inside(pick, STAGE5_EXPIRE_PICKS, __func__)], "expire list", pick);
 }
 
 uint8_t stage5_face_frame(uint8_t index)

@@ -4,6 +4,9 @@
  * lanterns ($42), the palette swap ($44), the swinging ball and its chain ($47, $48), the rising and sinking pictures ($49), the
  * scene that waits for the player and ends the stage ($4A) and the one that expands the lists of part 3 ($4D).
  */
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "audio/audio.h"
 #include "data/stage4_a_tables.h"
 #include "math/math.h"
@@ -12,12 +15,12 @@
 #include "object/stage4.h"
 #include "object/stage4_a.h"
 #include "system/channels.h"
+#include "system/progress.h"
 
 #define SLOT_FIRST_FREE_20 0x20u
 #define SLOT_END_FREE 0x40u
 #define SHARDS 0x18u
 #define HISTORY 0x20u
-#define STAGE_FADE 0x0Cu
 
 /* ---- the kinds' own state: one typed view a kind, each name below the view's field for the kinds' code ---- */
 
@@ -46,8 +49,8 @@ OBJECT_OWN_FITS(Stage4Counts);
 typedef OBJECT_OWN_VIEW {
     uint8_t number;                     /* its number in the speed table: the start argument's low five bits (the original kept the
                                            argument times 8 in a byte) */
-    uint8_t home_x;                     /* the X low it returns to */
-    uint8_t home_y;                     /* the Y low it returns to */
+    uint16_t home_x;                    /* the whole pixel X it returns to */
+    uint16_t home_y;                    /* the whole pixel Y it returns to (above the first screen) */
 } Lantern;
 OBJECT_OWN_FITS(Lantern);
 #define LANTERN_NUMBER(o) (OBJECT_OWN(Lantern, o)->number)
@@ -76,7 +79,7 @@ static inline uint8_t swing_angle(const Object *o) { return (uint8_t)(object_swi
    swing speed's whole 16 bits added every frame). */
 static inline void set_swing_angle_whole(Object *o, uint8_t angle)
 {
-    object_set_swing_phase(o, (uint16_t)(angle * 256u + object_swing_phase(o) % 256u));
+    object_set_swing_phase(o, (uint16_t)step_with_whole((int16_t)object_swing_phase(o), (int8_t)angle));
 }
 
 /* The history of the swinging ball's angles, newest first: the original kept it in the overlay's own memory, past its tables. */
@@ -181,7 +184,11 @@ void stage4_kind_3e(unsigned slot)
         object_start_at_place(0xAA, slot, 0x4B);
         object_clear(slot);
         break;
-    default: break;
+    /* The original's table has 4 entries (0 to 3), each named by a case above; a state past them indexes code bytes there, so the
+     * original has no handler for it. */
+    default:
+        fprintf(stderr, "rondo: stage4_kind_3e: state %u is past its table of 4 entries\n", (unsigned)(o->state));
+        exit(1);
     }
 }
 
@@ -226,10 +233,10 @@ void stage4_kind_42(unsigned slot)
         lantern = stage4_a_lantern(LANTERN_NUMBER(o));
         o->vx = lantern.vx;
         o->vy = lantern.vy;
-        object_set_px_x(o, place.x);                    /* screen 0 */
-        object_set_px_y(o, (uint16_t)(0xFF00u | place.y));      /* screen $FF: above */
         LANTERN_HOME_X(o) = place.x;
-        LANTERN_HOME_Y(o) = place.y;
+        LANTERN_HOME_Y(o) = (uint16_t)(place.y - 0x100u);       /* the row place.y a screen above the first */
+        object_set_px_x(o, LANTERN_HOME_X(o));
+        object_set_px_y(o, LANTERN_HOME_Y(o));
         if (g.section_entry != 0)
             o->sprite_flip = 0x80;
         return;
@@ -246,7 +253,7 @@ void stage4_kind_42(unsigned slot)
     if (object_px_y(o) < 0x120u || object_px_y(o) >= 0x200u)    /* Y's screen is 1 and its low byte $20 or more */
         return;
     object_set_px_x(o, LANTERN_HOME_X(o));
-    object_set_px_y(o, (uint16_t)(0xFF00u | LANTERN_HOME_Y(o)));
+    object_set_px_y(o, LANTERN_HOME_Y(o));
 }
 
 /*
@@ -307,7 +314,11 @@ void stage4_kind_45(unsigned slot)
     case 2:
         fall_on_list(slot, stage4_a_arg_list(o->start_arg));
         break;
-    default: break;
+    /* The original's table has 3 entries (0 to 2), each named by a case above; a state past them indexes code bytes there, so the
+     * original has no handler for it. */
+    default:
+        fprintf(stderr, "rondo: stage4_kind_45: state %u is past its table of 3 entries\n", (unsigned)(o->state));
+        exit(1);
     }
 }
 
@@ -399,7 +410,7 @@ void stage4_kind_47(unsigned slot)
     if (o->hit_taken != 0) {
         sound_play(0x12);
         o->invuln_timer = 0x20;
-        object_set_swing_speed(o, (int16_t)(object_swing_speed(o) + stage4_a_orbit_kick(object_side_of_player(slot) & 0x01u)));    /* the kick is added to the speed's whole part */
+        object_set_swing_speed(o, (int16_t)(object_swing_speed(o) + stage4_a_orbit_kick(object_left_of_player(slot))));    /* the kick is added to the speed's whole part */
         SWING_EASING(o) = 0x0A;
     }
     shift_angle_history(o);
@@ -444,13 +455,12 @@ void stage4_kind_48(unsigned slot)
  * @routine 07DB:20A BobOnList07DAB234
  * @routine 07DB:239 SinkToLineBC07DB
  * WHAT IT DOES: A picture that bobs and sinks, by state: 0 loads the record; 1 steps its list, bobbing on the cosine of a stepping
- * angle at half speed; 2 steps its list and sinks at $0140 to Y $BC, then goes on.
+ * angle at half speed; 2 steps its list and sinks at $0140 to Y $BC, then goes on; 3 does nothing.
  * WAITS: no.
  */
 void stage4_kind_49(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint32_t product;
 
     switch (o->state) {
     case 0:
@@ -458,8 +468,7 @@ void stage4_kind_49(unsigned slot)
         break;
     case 1:
         object_play_list(slot, stage4_a_bob_list());
-        product = scale_by_cosine(BOB_ANGLE(o), 0x80u);
-        o->vy = (int16_t)(uint16_t)(product >> 8);
+        o->vy = scale_by_cosine(BOB_ANGLE(o), 0x80u);
         object_apply_velocity_y(slot);
         BOB_ANGLE(o)++;
         break;
@@ -472,7 +481,13 @@ void stage4_kind_49(unsigned slot)
         object_set_px_y_in_screen(o, 0xBC);
         o->state++;
         break;
-    default: break;
+    case 3:                             /* the table's fourth entry is the routine at 07DB:233, a bare RTS (stage04_objects_a.c: ByState07DAB1F0, table $B202) */
+        break;
+    /* The original's table has 4 entries (0 to 3), each named by a case above; a state past them indexes code bytes there, so the
+     * original has no handler for it. */
+    default:
+        fprintf(stderr, "rondo: stage4_kind_49: state %u is past its table of 4 entries\n", (unsigned)(o->state));
+        exit(1);
     }
 }
 
@@ -504,7 +519,7 @@ void stage4_kind_4a(unsigned slot)
     case 2:
         if (object_play_list(slot, stage4_a_fade_list()) != FRAME_LIST_ENDED)
             break;
-        music_fade(STAGE_FADE);
+        music_fade(MUSIC_FADE_CD_SHORT);
         o->state++;
         break;
     case 3:
@@ -515,7 +530,11 @@ void stage4_kind_4a(unsigned slot)
         g.entry_after_screen = 0x09;
         object_clear(slot);
         break;
-    default: break;
+    /* The original's table has 4 entries (0 to 3), each named by a case above; a state past them indexes code bytes there, so the
+     * original has no handler for it. */
+    default:
+        fprintf(stderr, "rondo: stage4_kind_4a: state %u is past its table of 4 entries\n", (unsigned)(o->state));
+        exit(1);
     }
 }
 

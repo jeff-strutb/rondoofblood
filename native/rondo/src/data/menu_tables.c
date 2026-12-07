@@ -80,7 +80,7 @@ uint8_t menu_stage_select_voice(unsigned character)
 
 const EffectPaletteList *menu_effect_list(uint8_t list)
 {
-    const EffectPaletteList *l = menu_data.effect_lists[list];
+    const EffectPaletteList *l = menu_data.effect_lists[list < MENU_LISTS ? list : (unreached("palette effect list", list), 0u)];
 
     if (!l)
         unreached("palette effect list", list);
@@ -89,7 +89,7 @@ const EffectPaletteList *menu_effect_list(uint8_t list)
 
 const EffectFadeList *menu_effect_fade_list(uint8_t list)
 {
-    const EffectFadeList *l = menu_data.fade_lists[list];
+    const EffectFadeList *l = menu_data.fade_lists[list < MENU_LISTS ? list : (unreached("palette fade list", list), 0u)];
 
     if (!l)
         unreached("palette fade list", list);
@@ -98,7 +98,7 @@ const EffectFadeList *menu_effect_fade_list(uint8_t list)
 
 const EffectShadeList *menu_effect_shade_list(uint8_t list)
 {
-    const EffectShadeList *l = menu_data.shade_lists[list];
+    const EffectShadeList *l = menu_data.shade_lists[list < MENU_LISTS ? list : (unreached("palette shade list", list), 0u)];
 
     if (!l)
         unreached("palette shade list", list);
@@ -107,7 +107,7 @@ const EffectShadeList *menu_effect_shade_list(uint8_t list)
 
 const EffectColour *menu_effect_colour(uint8_t list)
 {
-    const EffectColour *c = menu_data.colours[list];
+    const EffectColour *c = menu_data.colours[list < MENU_LISTS ? list : (unreached("palette colour", list), 0u)];
 
     if (!c)
         unreached("palette colour", list);
@@ -117,7 +117,7 @@ const EffectColour *menu_effect_colour(uint8_t list)
 /* The list of copies at the word of the table at $829F, indexed by the list number doubled in a byte: 128 words. */
 const OverlayCopyList *menu_copy_list(uint8_t list)
 {
-    const OverlayCopyList *l = menu_data.copy_lists[list & 0x7Fu];
+    const OverlayCopyList *l = menu_data.copy_lists[data_index(list, 128u, __func__)];
 
     if (!l)
         unreached("list of copies", list);
@@ -131,7 +131,7 @@ const OverlayCopyList *menu_copy_list(uint8_t list)
  */
 VramPieceList menu_vram_list(uint8_t number)
 {
-    VramPieceList l = menu_data.vram_lists[number];
+    VramPieceList l = menu_data.vram_lists[number < MENU_LISTS ? number : (unreached("video-memory list", number), 0u)];
 
     if (!l.busy)
         unreached("video-memory list", number);
@@ -149,7 +149,7 @@ uint8_t menu_start_stage(unsigned progress, bool held_code)
 
 const MenuGlyphString *menu_glyph_string(uint8_t index)
 {
-    const MenuGlyphString *s = menu_data.glyph_strings[index];
+    const MenuGlyphString *s = menu_data.glyph_strings[index < MENU_GLYPH_STRINGS ? index : (unreached("glyph string", index), 0u)];
 
     if (!s)
         unreached("glyph string", index);

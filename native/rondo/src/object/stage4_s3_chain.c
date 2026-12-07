@@ -3,6 +3,9 @@
  * src/rondo/object/stage04_objects_f.c, 07DE:134 to 07DE:28C). A segment follows its body, waits for it, then swings on a pendulum
  * out along the chain; the head takes the frame that looks at the player; the emitter starts one of eight kinds in turn.
  */
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "data/stage4_s3_tables.h"
 #include "math/math.h"
 #include "object/stage4_s3.h"
@@ -12,10 +15,10 @@
 #define EMIT_AT_START 4u                /* the emissions it makes when it starts */
 #define EMIT_KIND_MASK 0x07u
 #define SEGMENT_BODY_STATE 3u           /* the body's state from which its segments go on */
-#define SEGMENT_START_ANGLE 0x40u       /* the angle a segment starts at, and the swing starts over at */
+#define SEGMENT_START_ANGLE 0x4000u     /* the angle $40 (8.8) a segment starts at, and the swing starts over at */
 #define SEGMENT_SOUND 0x10u
 #define KIND_DEBRIS 0x9Bu
-#define CHAIN_RADIUS_STEPS 6u           /* the radius grows to six steps */
+#define CHAIN_RADIUS_LIMIT 0x0600u      /* the radius (8.8) grows to six whole steps */
 #define CHAIN_FIRST_DROP 4u             /* the first segment is four down from the body */
 #define RASTER_EFFECT_CHAIN 0x19u
 #define RASTER_ARG_CHAIN 0xC8u
@@ -23,6 +26,8 @@
 
 /* Kind $35, a segment of the chain: its own state is stage4.h's Stage4Segment (its attack power, counted down to its end, is the hit
    tests' hit kind). */
+/* The whole part of an 8.8 value (an angle, as the original's high byte). */
+static inline uint8_t fixed_whole(uint16_t value) { return (uint8_t)(value / 256u); }
 static inline uint16_t object_segment_angle(const Object *o) { return OBJECT_OWN(const Stage4Segment, o)->angle; }
 static inline void object_set_segment_angle(Object *o, uint16_t angle) { OBJECT_OWN(Stage4Segment, o)->angle = angle; }
 static inline uint16_t object_segment_phase(const Object *o) { return OBJECT_OWN(const Stage4Segment, o)->phase; }
@@ -56,7 +61,7 @@ static void segment_wait_for_body(unsigned slot)
     if (--SEGMENT_DELAY(o) != 0)
         return;
     o->frame = stage4_s3_segment_frame(SEGMENT_NUMBER(o));
-    object_set_segment_angle(o, (uint16_t)(SEGMENT_START_ANGLE << 8));     /* whole: the angle's fraction is first written below (line of the swing), after this state: 0 here (the segment was emptied) */
+    object_set_segment_angle(o, SEGMENT_START_ANGLE);     /* whole: the angle's fraction is first written below (line of the swing), after this state: 0 here (the segment was emptied) */
     o->state++;
 }
 
@@ -76,7 +81,7 @@ static void place_along_chain(unsigned slot)
         object_copy_place(slot - 2u, slot);
         object_set_px_y(o, (uint16_t)(object_px_y(o) + CHAIN_FIRST_DROP));
     }
-    object_set_velocity_from_angle(o, (uint8_t)(object_segment_angle(o) >> 8), object_segment_radius(o));
+    object_set_velocity_from_angle(o, fixed_whole(object_segment_angle(o)), object_segment_radius(o));
     object_apply_velocity(slot);
 }
 
@@ -89,7 +94,6 @@ static void place_along_chain(unsigned slot)
 static void segment_swing(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint32_t product;
     uint32_t total;
     uint16_t pull;
 
@@ -101,16 +105,15 @@ static void segment_swing(unsigned slot)
         o->state = 0;
         return;
     }
-    if ((object_segment_radius(o) >> 8) < CHAIN_RADIUS_STEPS)
+    if (object_segment_radius(o) < CHAIN_RADIUS_LIMIT)
         object_set_segment_radius(o, (uint16_t)(object_segment_radius(o) + 0x08u));
-    product = scale_by_cosine((uint8_t)(object_segment_phase(o) >> 8), PEND_SCALE);
-    object_set_segment_angle(o, (uint16_t)(object_segment_angle(o) + (uint16_t)(product >> 8)));
+    object_set_segment_angle(o, (uint16_t)(object_segment_angle(o) + scale_by_cosine(fixed_whole(object_segment_phase(o)), PEND_SCALE)));
     pull = stage4_s3_segment_pull(SEGMENT_SWINGS(o) & 0x03u);
     total = (uint32_t)object_segment_phase(o) + pull;
     object_set_segment_phase(o, (uint16_t)total);
     if (total <= 0xFFFFu)
         return;
-    object_set_segment_angle(o, (uint16_t)(SEGMENT_START_ANGLE << 8));
+    object_set_segment_angle(o, SEGMENT_START_ANGLE);
     SEGMENT_SWINGS(o)++;
 }
 
@@ -125,8 +128,18 @@ void stage4_kind_35(unsigned slot)
     case 0: (void)object_load_record(slot); break;
     case 1: segment_wait_for_body(slot); break;
     case 2: segment_swing(slot); break;
-    default: break;
+    /* The original's table has 3 entries (0 to 2), each named by a case above; a state past them indexes code bytes there, so the
+     * original has no handler for it. */
+    default:
+        fprintf(stderr, "rondo: stage4_kind_35: state %u is past its table of 3 entries\n", (unsigned)(g.objects[slot].state));
+        exit(1);
     }
+}
+
+/* The eighth of the turn an angle falls in, counted from the angle less $10 (the head's frame looks that way). */
+static uint8_t angle_octant(uint8_t angle)
+{
+    return (uint8_t)((uint8_t)(angle + 0x10u) >> 5);
 }
 
 /*
@@ -144,7 +157,7 @@ static void face_frame_toward_player(unsigned slot)
     o->sprite_attr = before->sprite_attr;
     object_copy_place(slot - 1u, slot);
     angle = angle_between(object_px_x(o), object_px_y(o), object_px_x(player), object_px_y(player));
-    o->frame = (uint8_t)(((uint8_t)(angle + 0x10u) >> 5) + 0x85u);
+    o->frame = (uint8_t)(angle_octant(angle) + 0x85u);
 }
 
 /*
@@ -157,7 +170,11 @@ void stage4_kind_34(unsigned slot)
     switch (g.objects[slot].state) {
     case 0: (void)object_load_record(slot); break;
     case 1: face_frame_toward_player(slot); break;
-    default: break;
+    /* The original's table has 2 entries (0 to 1), each named by a case above; a state past them indexes code bytes there, so the
+     * original has no handler for it. */
+    default:
+        fprintf(stderr, "rondo: stage4_kind_34: state %u is past its table of 2 entries\n", (unsigned)(g.objects[slot].state));
+        exit(1);
     }
 }
 

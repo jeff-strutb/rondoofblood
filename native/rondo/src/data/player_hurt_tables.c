@@ -12,18 +12,19 @@
 #include "data/player_hurt_data.h"
 #include "data/player_hurt_tables.h"
 #include "system/dev_state.h"
+#include "data/data_internal.h"
 
 /* The saved state keeps the demo's pointer as a place in this table. */
 STATE_TARGET(player_hurt_data);
 
 HurtReaction player_hurt_reaction(unsigned state)
 {
-    return player_hurt_data.reactions[state % PLAYER_HURT_STATES];
+    return player_hurt_data.reactions[data_index(state, PLAYER_HURT_STATES, __func__)];
 }
 
 HurtStepKind player_hurt_step_kind(unsigned step)
 {
-    return player_hurt_data.step_kinds[step % PLAYER_HURT_STEPS];
+    return player_hurt_data.step_kinds[data_index(step, PLAYER_HURT_STEPS, __func__)];
 }
 
 DemoPadRecord player_stage_demo_pad(unsigned program)

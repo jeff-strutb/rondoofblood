@@ -23,7 +23,7 @@ typedef struct Stage4S3Data {
     uint8_t ghost_place_x[8];
     uint8_t ghost_place_y[4];
     uint16_t scroll_shifts[2];
-    uint16_t ghost_leaps[8];                    /* by a random row doubled and masked to 14 */
+    uint16_t ghost_leaps[8];                    /* by a random pick, 0 to 7 */
     uint16_t walk_speeds[2];
     uint8_t attack_choices[16];
     uint16_t leap_walk_speeds[2];

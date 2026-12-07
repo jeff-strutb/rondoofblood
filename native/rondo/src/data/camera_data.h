@@ -14,10 +14,9 @@
 #include "npce/npce.h"
 
 #define CAMERA_STAGES 24
-#define CAMERA_SETS 256                 /* a screen map byte picks one */
 #define CAMERA_BLOCKS 256               /* a block is a byte */
 #define CAMERA_BANKS 2                  /* the block graphics' two banks */
-#define CAMERA_EFFECTS 256              /* the raster effect is a byte */
+#define CAMERA_EFFECTS 29               /* the raster effects 0 to 28: EffectBlocks' own entries; the byte at entry 29 is code ($A4 $45 $B9 ...) */
 
 typedef struct CameraBlockBank {
     npce_map_entry block[CAMERA_BLOCKS][CAMERA_BLOCK_WORDS];    /* each block's 16 map entries, row by row */
@@ -26,9 +25,10 @@ typedef struct CameraBlockBank {
 typedef struct CameraStage {
     uint8_t stage;                      /* g.stage & STAGE_INDEX_MASK */
     bool secret;
-    CameraOffset offsets[2];
+    uint16_t offsets[2];                /* the scroll offset words */
     uint8_t effect_blocks[CAMERA_EFFECTS];
-    const CameraBlockSet *block_sets;   /* CAMERA_SETS, by the screen map byte */
+    const CameraBlockSet *block_sets;   /* by the screen map byte: the route's own sets (tools/tablegen/gen_camera.c route_set_count) */
+    unsigned block_set_count;
     const CameraBlockBank *banks[CAMERA_BANKS];
 } CameraStage;
 

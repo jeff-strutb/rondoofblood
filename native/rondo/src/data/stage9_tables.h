@@ -193,8 +193,8 @@ uint8_t stage9_switch_release_by_item(unsigned holds_item_7);
    raised (word tables naming lists of map words down the column, each list ending at a low byte $FF: $D5F6 up and $D5C8 down; the
    second set's $D825 and $D7FD). */
 #define STAGE9_RIPPLE_CELLS_MAX 16u
-uint16_t stage9_ripple_dx(bool second_set, unsigned column);
-uint16_t stage9_ripple_dy(bool second_set, unsigned column);
+int16_t stage9_ripple_dx(bool second_set, unsigned column);
+int16_t stage9_ripple_dy(bool second_set, unsigned column);
 /* The map words of column `column`'s cell (up: drawn as raised), in `out` (at most `max`), and their count. */
 unsigned stage9_ripple_cells(bool second_set, bool up, unsigned column, uint16_t *out, unsigned max);
 

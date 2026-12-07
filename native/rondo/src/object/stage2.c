@@ -1,9 +1,11 @@
 /*
  * stage2.c: stage 2's object overlay (the record's sector 0519 set): the dispatch by kind of its table at $AB3A, which names
  * the same common objects as stage 1's (the candle, the things an enemy drops, the debris, the thrown item, the score marker) and
- * the stage's own kinds. A kind not converted yet prints its number once on stderr and does nothing.
+ * the stage's own kinds. The table's addresses are entries $01 to $50 (80 entries, read from the disc: the remaining words of the
+ * 128 are not addresses); every one of the 80 has its case below.
  */
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "object/object.h"
 #include "object/gate.h"
@@ -12,19 +14,6 @@
 #include "object/stage2_b.h"
 #include "object/stage2_c.h"
 #include "system/dev_state.h"
-
-#define KINDS 256u
-
-static void unconverted(unsigned slot)
-{
-    static uint8_t said[KINDS];
-    uint8_t kind = g.objects[slot].kind;
-
-    if (!said[kind]) {
-        said[kind] = 1;
-        fprintf(stderr, "rondo: object kind $%02X is not converted yet (stage 2's dispatch): a stand-in does nothing\n", kind);
-    }
-}
 
 /*
  * @routine 0519:313 DispatchByKind0519 (the table is at $AB3A in every copy; kind 0 does nothing)
@@ -98,13 +87,17 @@ static void dispatch(unsigned slot)
     /* the tile piece and the gate */
     case 0x17: stage2_kind_17(slot); break;
     case 0x19: object_kind_19(slot); break;
-    /* the overlay's empty handler (the table names $ABDA) */
+    /* the entries $14, $15, $16, $18, $23, $26, $36 to $39 and $47 of the table all name $ABDA, the overlay's empty handler (its byte is
+       $60, RTS, in data/s00515_0C.bin at offset $2BDA) */
     case 0x14: case 0x15: case 0x16: case 0x18: case 0x23: case 0x26:
     case 0x36: case 0x37: case 0x38: case 0x39: case 0x47:
         break;
-    default: unconverted(slot); break;
+    default:     /* the table's addresses end at entry $50 (proof in the header): any other entry would have run bytes that are not code */
+        fprintf(stderr, "rondo: stage2 dispatch: %u is past its table of 80 entries ($01 to $50)\n", (unsigned)(entry));
+        exit(1);
+        break;
     }
 }
 
-const ObjectStage stage2_objects = { OVERLAY_SECTOR_0519, dispatch };
+const ObjectStage stage2_objects = { OBJECT_TABLES_STAGE2, dispatch };
 STATE_TARGET(stage2_objects);

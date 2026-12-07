@@ -12,6 +12,7 @@
 #include "object/stage5_b2.h"
 #include "object/stage5_c.h"
 #include "object/stage5_views.h"
+#include "object/stage5_stop.h"
 
 /* the pale enemy */
 #define PALE_ATTRIBUTE 0x8Du            /* the colour it is drawn in while it sleeps */
@@ -30,9 +31,6 @@
 #define CURVE_SLOWING 0x0008u           /* and loses each frame */
 #define DRIFT_WAIT 0x20u
 #define DRIFT_RANGE 0x60u               /* it drifts along an axis the player is this far or more along */
-#define SIDE_LEFT 0x01u                 /* object_side_of_player: the object is left of the player */
-#define SIDE_ABOVE 0x02u                /* and above him */
-#define SIDE_ABOVE_TO_WORD 1u           /* the bit's place, for the word of the speed table */
 
 #define STATE_FAR 6u
 #define STATE_WAIT 3u                   /* the state it comes back to */
@@ -77,18 +75,12 @@ OBJECT_OWN_FITS(VolleyFlame);
 #define PAGE 0x100u                     /* a pixel position of this or more is off the first screen */
 #define BURST_BOX_ROWS 5u               /* the burst's last box row (the frames from $70; a later frame keeps the last) */
 #define BURST_FIRST_FRAME 0x70u
-#define FLAME_RISE 0xE8u                /* the Y speed (high byte) of its first step, upward */
+#define FLAME_RISE_VY (-0x1800)         /* the Y speed of its first step, upward (8.8) */
 #define FLAME_SPEED 0x0140u
 
 /* the head */
-typedef OBJECT_OWN_VIEW {
-    uint8_t unused[OWN_3670];
-    uint8_t frames;                     /* frames it has run */
-    uint8_t body_released;              /* 1 once its body has been let go */
-} BossHead;
-OBJECT_OWN_FITS(BossHead);
-#define HEAD_FRAMES(o) (OBJECT_OWN(BossHead, o)->frames)
-#define HEAD_BODY_RELEASED(o) (OBJECT_OWN(BossHead, o)->body_released)
+#define HEAD_FRAMES(o) (OBJECT_OWN(Stage5Carrier, o)->frames)
+#define HEAD_BODY_RELEASED(o) (OBJECT_OWN(Stage5Carrier, o)->body_released)
 #define HEAD_LAST_BOX_ROW 0x22u         /* its box rows are for the frames 1 to $23 */
 #define HEAD_BOX_WIDEN 0x08u
 #define HEAD_STATE_DEAD_END 5u          /* from this state a hit does not send it to state 5 again */
@@ -320,10 +312,10 @@ void stage5_drift_to_player(unsigned slot)
     o->vx = 0;
     o->vy = 0;
     if (object_distance_x(slot).distance >= DRIFT_RANGE)
-        o->vx = (int16_t)stage5_c_drift_speed(object_side_of_player(slot) & SIDE_LEFT);
+        o->vx = (int16_t)stage5_c_drift_speed(object_left_of_player(slot));
     if (object_distance_y(slot).distance >= DRIFT_RANGE) {
-        side = (uint8_t)(object_side_of_player(slot) & SIDE_ABOVE);
-        o->vy = (int16_t)stage5_c_drift_speed((unsigned)side >> SIDE_ABOVE_TO_WORD);
+        side = object_above_player(slot);
+        o->vy = (int16_t)stage5_c_drift_speed(side);
     }
     PALE_WAIT(o) = DRIFT_WAIT;
     o->substate++;
@@ -361,7 +353,7 @@ static void choose_attack(unsigned slot)
         o->substate = SUBSTATE_DASH;
         return;
     }
-    if ((object_side_of_player(slot) & SIDE_ABOVE) == 0) {
+    if (!object_above_player(slot)) {
         o->substate = SUBSTATE_AIM_AT_POINT;
         return;
     }
@@ -393,7 +385,7 @@ static void dash_then_aim(unsigned slot)
     if (object_play_list(slot, stage5_c_list(STAGE5_C_LIST_DASH)) != FRAME_LIST_ENDED)
         return;
     object_set_velocity_from_angle(o, angle_to_player(o), DASH_AIM_SPEED);
-    o->facing_left = (uint8_t)(object_side_of_player(slot) & SIDE_LEFT);
+    o->facing_left = object_left_of_player(slot);
     restart_animation(o);
     PALE_WAIT(o) = DASH_WAIT;
     o->substate++;
@@ -448,12 +440,12 @@ static void fly_at_point(unsigned slot)
 
     (void)object_play_list(slot, stage5_c_list(STAGE5_C_LIST_FLY_AT_POINT));
     object_apply_velocity(slot);
-    o->facing_left = (uint8_t)(object_side_of_player(slot) & SIDE_LEFT);
+    o->facing_left = object_left_of_player(slot);
     if (--PALE_WAIT(o) == 0) {
         restart_state_3(o);
         return;
     }
-    if ((object_side_of_player(slot) & SIDE_ABOVE) == 0)
+    if (!object_above_player(slot))
         return;
     if ((object_distance_y(slot).distance & ROW_MASK) != BELOW_ROW)
         return;
@@ -583,7 +575,9 @@ void stage5_state7_by_substate(unsigned slot)
     case 7: aim_at_point(slot); break;
     case 8: fly_until_edge(slot); break;
     case 9: spit_at_frame_6c(slot); break;
-    default: break;
+    default:
+        stage5_stop("BySubstate093ECADF", "substate", (unsigned)(o->substate), 10u);
+        break;
     }
 }
 
@@ -656,7 +650,9 @@ void stage5_state8_by_substate(unsigned slot)
     case 0: lunge_from_holder(slot); break;
     case 1: lunge_away(slot); break;
     case 2: count_then_state_3(o); break;
-    default: break;
+    default:
+        stage5_stop("BySubstate093ECD6B", "substate", (unsigned)(o->substate), 3u);
+        break;
     }
 }
 
@@ -703,6 +699,7 @@ void stage5_kind_2f(unsigned slot)
 {
     Object *o = &g.objects[slot];
     uint8_t index;
+    Stage5Box box;
 
     if (o->state == 0) {
         (void)object_load_record(slot);
@@ -716,10 +713,11 @@ void stage5_kind_2f(unsigned slot)
     index = (uint8_t)(o->frame - BURST_FIRST_FRAME);
     if (index >= BURST_BOX_ROWS)
         index = BURST_BOX_ROWS;
-    o->hitbox_dx = stage5_c_flame_burst_box(index, 0);
-    o->hitbox_dy = stage5_c_flame_burst_box(index, 1);
-    o->hitbox_half_w = stage5_c_flame_burst_box(index, 2);
-    o->hitbox_half_h = stage5_c_flame_burst_box(index, 3);
+    box = stage5_c_flame_burst_box(index);
+    o->hitbox_dx = box.dx;
+    o->hitbox_dy = box.dy;
+    o->hitbox_half_w = box.half_w;
+    o->hitbox_half_h = box.half_h;
 }
 
 /*
@@ -756,7 +754,7 @@ void stage5_kind_36(unsigned slot)
     }
     (void)object_load_record(slot);
     o->vx = stage5_c_flame_launch_speed(o->facing_left);       /* a started slot: the fractions are 0 (the speeds are replaced below) */
-    o->vy = (int16_t)(FLAME_RISE << 8);
+    o->vy = FLAME_RISE_VY;
     object_apply_velocity(slot);
     angle = (uint8_t)(stage5_c_flame_launch_angle(o->facing_left) + stage5_c_flame_spread(FLAME_NUMBER(o)));
     object_set_velocity_from_angle(o, angle, FLAME_SPEED);
@@ -775,7 +773,7 @@ static void face_player_in_some_states(unsigned slot)
 
     if (stage5_c_head_faces_player(o->state) == 0)
         return;
-    o->facing_left = (uint8_t)(object_side_of_player(slot) & SIDE_LEFT);
+    o->facing_left = object_left_of_player(slot);
 }
 
 /*
@@ -802,13 +800,15 @@ static void state_5_when_hit(Object *o)
 static void set_hit_box_by_frame(Object *o)
 {
     uint8_t index = (uint8_t)(o->frame - 1u);
+    Stage5Box box;
 
     if (index >= HEAD_LAST_BOX_ROW)
         index = HEAD_LAST_BOX_ROW;
-    o->hitbox_dx = stage5_c_head_box(index, 0);
-    o->hitbox_dy = stage5_c_head_box(index, 1);
-    o->hitbox_half_w = (uint8_t)(stage5_c_head_box(index, 2) + HEAD_BOX_WIDEN);
-    o->hitbox_half_h = stage5_c_head_box(index, 3);
+    box = stage5_c_head_box(index);
+    o->hitbox_dx = box.dx;
+    o->hitbox_dy = box.dy;
+    o->hitbox_half_w = (uint8_t)(box.half_w + HEAD_BOX_WIDEN);
+    o->hitbox_half_h = box.half_h;
 }
 
 /*
@@ -825,7 +825,9 @@ static void head_by_state(unsigned slot)
     case 3: stage5_walk_right_until_map_x(slot); break;
     case 4: stage5_by_substate_attack(slot); break;
     case 5: stage5_by_substate_rain(slot); break;
-    default: break;
+    default:
+        stage5_stop("ByState093ECFAB", "state", (unsigned)(g.objects[slot].state), 6u);
+        break;
     }
 }
 
@@ -840,7 +842,7 @@ static void drive_body_below(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Object *body = &g.objects[slot - BODY_BELOW];
-    uint8_t offset;
+    Stage5Velocity speed;
 
     if (HEAD_BODY_RELEASED(o) != 0)
         return;
@@ -853,11 +855,11 @@ static void drive_body_below(unsigned slot)
     object_copy_place(slot, slot - BODY_BELOW);
     body->facing_left = o->facing_left;
     body->sprite_attr = o->sprite_attr;
-    offset = (uint8_t)((uint8_t)(o->frame - 1u) << 1);
+    speed = stage5_c_body_speed((uint8_t)(o->frame - 1u));
     /* only these writes (and the negate of a whole speed) touch the body's speeds until it is released, and then this is no longer run:
        the fractions are 0 */
-    body->vx = stage5_c_body_speed(offset);
-    body->vy = stage5_c_body_speed((uint8_t)(offset + 1u));
+    body->vx = speed.vx;
+    body->vy = speed.vy;
     if (body->facing_left != 0)
         object_negate_velocity_x(slot - BODY_BELOW);
     object_apply_velocity(slot - BODY_BELOW);

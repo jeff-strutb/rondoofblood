@@ -59,9 +59,8 @@ uint8_t stage_section_order(uint8_t stage, unsigned section);                   
 void stage_lists_expand(uint8_t stage, unsigned section);
 uint8_t stage_terrain_block_page(unsigned block);                                   /* the page of attributes of a map entry's block (8 of them) */
 uint8_t stage_terrain_attribute(uint8_t page, uint8_t index);                       /* an attribute of the buffer's page 0 to 2; 0 past them */
-/* `count` bytes of the buffer from `at` (counted from its start, the original's $7D00) set to `value` (stage 10's kind $35 writes
-   $7E00 to $7E3F). */
-void stage_lists_fill(unsigned at, unsigned count, uint8_t value);
+/* An attribute of the buffer's page 0 to 2 set (stage 10's kind $35 sets page 1's first $40; stage 11's kind $39 copies into page 0 from $10). */
+void stage_terrain_attribute_set(uint8_t page, uint8_t index, uint8_t value);
 bool stage_raster_has_second_setup(uint8_t effect);                                 /* the raster effect's camera has a second set-up */
 uint8_t stage_character_offset(unsigned kind);                                      /* the second character's start moved by the first object's kind less 5 */
 uint8_t stage_forced_walk_pad(unsigned side);                                       /* the forced pad of a forced walk by the side the player faces */

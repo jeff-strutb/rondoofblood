@@ -19,8 +19,8 @@
 
 /* The own state of a block that moves to a Y (kinds $2F and $30). */
 typedef OBJECT_OWN_VIEW {
-    uint8_t rest;                       /* the Y (pixel low byte) it sinks to */
-    uint8_t travel;                     /* the switch's frames of sinking left */
+    uint16_t rest;                      /* the Y pixel it sinks to */
+    int8_t travel;                      /* the switch's frames of sinking left, below 0 when they are done */
 } SinkingBlock;
 OBJECT_OWN_FITS(SinkingBlock);
 
@@ -43,7 +43,7 @@ static MovingBlock *moving(Object *o) { return OBJECT_OWN(MovingBlock, o); }
 
 /* Kinds $2F and $30 are placed only by stage 8's stream, at Y $98, $A8, $B8 or $D0 on screen 0 with no fraction (sections 13, 14,
    15 and 18, camera mode 0: no Y scroll), and move only by these steps, at most 8 pixels below where they were placed: the pixel
-   never wraps, so the original's low-byte writes are whole-position writes. */
+   never wraps its low byte, so the original's low-byte steps (INC8/DEC8 of y_lo) are whole-pixel steps. */
 static void step_y(Object *o, int pixels)
 {
     o->y = (uint32_t)(o->y + (uint32_t)(int32_t)(pixels * 0x100)) & OBJ_POS_MASK;
@@ -111,11 +111,13 @@ void stage8_kind_2e(unsigned slot)
         return;
     }
     (void)object_play_list(slot, stage8_rider_list());
-    owner = OBJECT_OWN(Stage8Rider, o)->owner % OBJECT_SLOTS;
+    owner = OBJECT_OWN(Stage8Rider, o)->owner;
+    if (owner >= OBJECT_SLOTS)
+        stage8_stop("kind $2E (RideAboveOwner0D60)", "owner slot", owner, OBJECT_SLOTS);
     w = &g.objects[owner];
     if (w->kind == KIND_CART) {
-        o->x = (o->x & 0xFFu) | (w->x & 0xFFFF00u);
-        o->y = (o->y & 0xFFu) | (((w->y & 0xFFFF00u) - ((uint32_t)RIDER_HEIGHT << 8)) & 0xFFFF00u);
+        object_set_px_x(o, object_px_x(w));
+        object_set_px_y(o, (uint16_t)(object_px_y(w) - RIDER_HEIGHT));
         if (w->state == CART_STOPPED)
             return;
         face_as_moving(o, owner);
@@ -125,9 +127,8 @@ void stage8_kind_2e(unsigned slot)
         object_clear(slot);
         return;
     }
-    o->x = (o->x & 0xFFu) | (((w->x & 0xFFFF00u) + ((uint32_t)(int32_t)(int8_t)w->hitbox_dx << 8)) & 0xFFFF00u);
-    o->y = (o->y & 0xFFu) |
-           (((w->y & 0xFFFF00u) + ((uint32_t)(int32_t)(int8_t)w->hitbox_dy << 8) - ((uint32_t)RIDER_HEIGHT << 8)) & 0xFFFF00u);
+    object_set_px_x(o, (uint16_t)(object_px_x(w) + w->hitbox_dx));
+    object_set_px_y(o, (uint16_t)(object_px_y(w) + w->hitbox_dy - RIDER_HEIGHT));
 }
 
 /* ---- the sinking switch blocks, kind $2F ---- */
@@ -204,7 +205,7 @@ void stage8_kind_2f(unsigned slot)
 
     switch (o->state) {
     case 0:
-        sinking(o)->rest = (uint8_t)((uint8_t)object_px_y(o) + SINK_DEPTH);
+        sinking(o)->rest = (uint16_t)(object_px_y(o) + SINK_DEPTH);
         (void)object_load_record(slot);
         o->sprite_set = SPRITE_SET_STAGE;
         o->frame = SINK_FRAME;
@@ -217,7 +218,7 @@ void stage8_kind_2f(unsigned slot)
         }
         (void)sink_block(slot);
         step_y(o, 1);
-        if ((uint8_t)object_px_y(o) != sinking(o)->rest)
+        if (object_px_y(o) != sinking(o)->rest)
             break;
         sound_play(SOUND_PRESSED);
         if (o->start_arg == 0) {
@@ -232,10 +233,10 @@ void stage8_kind_2f(unsigned slot)
             o->state++;
         pass_record(slot);
         break;
-    default:
+    default:                            /* every state after 2 rises: SinkWhenStoodOn0D5D stage08_calls_c.c:2362-2373 */
         (void)sink_block(slot);
         step_y(o, -1);
-        if ((uint8_t)((uint8_t)object_px_y(o) + SINK_DEPTH) == sinking(o)->rest) {
+        if ((uint16_t)(object_px_y(o) + SINK_DEPTH) == sinking(o)->rest) {
             o->state = 1;
             o->substate = 0;
         }
@@ -265,12 +266,12 @@ void stage8_kind_30(unsigned slot)
     switch (o->state) {
     case 0:
         (void)object_load_record(slot);
-        sinking(o)->rest = (uint8_t)((uint8_t)object_px_y(o) + SWITCH_DEPTH);
+        sinking(o)->rest = (uint16_t)(object_px_y(o) + SWITCH_DEPTH);
         o->sprite_set = SPRITE_SET_STAGE;
         o->frame = SWITCH_FRAME;
         sinking(o)->travel = SWITCH_DEPTH;
         if (event_recorded((uint8_t)(o->event_id + 1u))) {
-            o->y = (uint32_t)sinking(o)->rest << 8;   /* still where the stream put it: screen 0, no fraction */
+            object_set_px_y(o, sinking(o)->rest);
             o->state += 2;
         }
         break;
@@ -279,19 +280,21 @@ void stage8_kind_30(unsigned slot)
             o->state++;
         break;
     case 2:
-        if ((--sinking(o)->travel & 0x80u) == 0) {
+        if (--sinking(o)->travel >= 0) {
             step_y(o, 1);
             (void)object_contact_with_player(slot, SWITCH_WIDTH, SWITCH_HEIGHT);
             break;
         }
         other = o->start_arg;
+        if (other >= OBJECT_SLOTS)
+            stage8_stop("kind $30 (SwitchPressedByStanding0D5D)", "slot", other, OBJECT_SLOTS);
         if (other != 0)
-            g.objects[other % OBJECT_SLOTS].state++;
+            g.objects[other].state++;
         o->state++;
         sound_play(SOUND_PRESSED);
         record_event((uint8_t)(o->event_id + 1u));
         break;
-    default:
+    default:                            /* state 3 and later: nothing, `if (state != 2) return` stage08_calls_c.c:2480 */
         break;
     }
 }
@@ -322,7 +325,7 @@ static void stand_on_mover(unsigned slot, Object *o)
  * @routine 0D5D:18D StepState0D5D
  * WHAT IT DOES: Kind $31. In state 0 loads its record with its hit box's X offset $14, X speed $2xx and $28 frames to move. In state
  * 1 goes on once the event its start argument names is marked; in state 2 moves its $28 frames and goes on. Unless it goes on that
- * frame, it is a block the player can stand on.
+ * frame, it is a block the player can stand on (so in state 3 and later too, as the original's MoveOnEventThenStand0D5D does).
  */
 void stage8_kind_31(unsigned slot)
 {
@@ -348,7 +351,7 @@ void stage8_kind_31(unsigned slot)
             return;
         }
         break;
-    default:
+    default:                            /* state 3 and later: only stood on, MoveForCountThenStep0D5D stage08_more_c.c:2136-2140 */
         break;
     }
     stand_on_mover(slot, o);
@@ -356,7 +359,7 @@ void stage8_kind_31(unsigned slot)
 
 /* ---- the sliding block, kind $32 ---- */
 
-#define SLIDER_HITBOX_DX 0xF8
+#define SLIDER_HITBOX_DX (-0x08)
 #define SLIDER_SPEED ((int16_t)0xFC00)
 #define SLIDER_FRAMES_FIRST 0x35
 #define SLIDER_WAKES_AT 0x25            /* the frames left when it wakes the object its start argument names */
@@ -376,7 +379,10 @@ enum { SLIDER_START, SLIDER_ASLEEP, SLIDER_WOKEN, SLIDER_SLIDE, SLIDER_FALL, SLI
  */
 static void wake_named(const Object *o)
 {
-    unsigned other = (o->start_arg & 0x7Fu) % OBJECT_SLOTS;
+    unsigned other = o->start_arg & 0x7Fu;
+
+    if (other >= OBJECT_SLOTS)
+        stage8_stop("kind $32 (WakeSlotInStartArg0D5D)", "slot", other, OBJECT_SLOTS);
 
     if (other != 0 && g.objects[other].state == SLIDER_ASLEEP)
         g.objects[other].state = SLIDER_WOKEN;
@@ -429,7 +435,9 @@ void stage8_kind_32(unsigned slot)
             }
             if (moving(o)->frames != SLIDER_WAKES_AT)
                 break;
-            other = (o->start_arg & 0x7Fu) % OBJECT_SLOTS;
+            other = o->start_arg & 0x7Fu;
+            if (other >= OBJECT_SLOTS)
+                stage8_stop("kind $32 (SlideInThenRideOrFall0D5D)", "slot", other, OBJECT_SLOTS);
             if (other != 0)
                 g.objects[other].state++;
             break;
@@ -448,15 +456,14 @@ void stage8_kind_32(unsigned slot)
         o->vy = (int16_t)(o->vy + SLIDER_FALL_PULL);
         object_apply_velocity(slot);
         break;
-    default:
+    default:                            /* state 5 and later ride: SlideInThenRideOrFall0D5D stage08_calls_c.c:2073-2083 */
         if (--moving(o)->frames == 0) {
             object_clear(slot);
             break;
         }
         object_set_px_x_in_screen(o, (uint8_t)((uint8_t)object_px_x(player) + moving(o)->ride_dx));
         object_set_px_y_in_screen(o, (uint8_t)((uint8_t)object_px_y(player) + moving(o)->ride_dy));
-        break;
-    }
+        break;    }
 }
 
 /* ---- the block that stands on an event, kind $35 ---- */

@@ -17,6 +17,14 @@
 #define POSES 5u                        /* STAGE6_B_POSES */
 #define FACING_SPEEDS 10u               /* STAGE6_B_FACING_SPEEDS */
 #define LEAPER_STEPS 5u                 /* a leaper's byte D when it sets its speeds: 0 (cleared), 1 to 3 (its action) or 4 (its fourth choice): object/stage6_a3.c, stage6_b_walker.c */
+#define FACES_PLAYER_STATES 16u         /* STAGE6_B_FACES_PLAYER_STATES: $C00F to $C01E */
+#define FLIP_STATES 6u                  /* STAGE6_B_FLIP_STATES: $C767 to $C76C */
+#define X_RANGES 2u                     /* STAGE6_B_X_RANGES: $C626 to $C62D */
+#define ATTACK_WAITS 8u                 /* STAGE6_B_ATTACK_WAITS: $CA8F to $CA96 */
+#define HITBOX_DX 6u                    /* STAGE6_B_HITBOX_DX: $CD39 to $CD3E */
+#define HIT_BOXES_92 7u                 /* STAGE6_B_HIT_BOXES_92: $D1B9 to $D1D4 */
+#define HIT_BOXES_AD 32u                /* STAGE6_B_HIT_BOXES_AD: $DC3D to $DCBC */
+#define STAGGER_STATES 16u              /* STAGE6_B_STAGGER_STATES: $D5C2 to $D5D1 */
 #define FIRST_BOX_92 0x92u
 #define FIRST_BOX_AD 0xADu
 #define PARTNER_FIRST_FRAME 1u
@@ -142,8 +150,8 @@ static void emit(void)
 
     tg_print("\nconst Stage6BData stage6_b_data = {\n");
     tg_u16_array("scroll_drift_steps", 2, scroll_drift_step);   /* the scroll speed's sign: bit 7 */
-    tg_u8_array("faces_player", 256, faces_player);
-    tg_u8_array("flip_by_state", 256, flip_by_state);
+    tg_u8_array("faces_player", FACES_PLAYER_STATES, faces_player);
+    tg_u8_array("flip_by_state", FLIP_STATES, flip_by_state);
     list_refs("walk_lists", "walk_list", 4);                    /* stage6_walk_by_phase's phases 0 to 3, constants of object/stage6_b_cave.c */
     tg_i16_array("phase_walk_speeds", 4, phase_walk_speed);
     tg_u8_array("move_picks", 8, move_pick);                    /* the move counter's low three bits */
@@ -165,14 +173,14 @@ static void emit(void)
     tg_print(" },\n");
     box_array("partner_boxes", 64, partner_box);
     tg_print("    .x_ranges = {");
-    for (unsigned i = 0; i < 64u; i++) {
+    for (unsigned i = 0; i < X_RANGES; i++) {
         Stage6XRange r = stage6_x_range((uint8_t)i);
 
         tg_print("%s{ 0x%04X, 0x%04X },", i % 4 == 0 ? "\n        " : " ", r.from, r.to);
     }
     tg_print("\n    },\n");
     tg_i16_array("walk_way_speeds", 2, walk_way_speed);          /* the player's side or its complement: 0 or 1 */
-    tg_u8_array("attack_waits", 256, attack_wait);
+    tg_u8_array("attack_waits", ATTACK_WAITS, attack_wait);
     tg_i16_array("jump_speeds", 2, jump_speed);                  /* stage6_jump_after_list's way: a bit */
     tg_print("    .facing_speeds = {");
     for (unsigned e = 0; e < FACING_SPEEDS; e++) {
@@ -181,14 +189,14 @@ static void emit(void)
         tg_print("%s{ %d, %d },", e % 5 == 0 ? "\n        " : " ", v.vx, v.vy);
     }
     tg_print("\n    },\n");
-    tg_u8_array("hitbox_dx", 256, hitbox_dx);
+    tg_u8_array("hitbox_dx", HITBOX_DX, hitbox_dx);
     tg_i16_array("throw_speeds", 2, throw_speed);                /* bit 0 of the start argument */
     word_array("timers", 4, stage6_timer_pair);            /* two random bits */
     word_array("angles", 4, stage6_angle_pair);
     tg_u8_array("drop_waits", 4, drop_wait);
-    box_array("hit_boxes_92", 64, hit_box_92);
-    box_array("hit_boxes_ad", 64, hit_box_ad);
-    tg_u8_array("staggers_in_state", 256, staggers_in_state);
+    box_array("hit_boxes_92", HIT_BOXES_92, hit_box_92);
+    box_array("hit_boxes_ad", HIT_BOXES_AD, hit_box_ad);
+    tg_u8_array("staggers_in_state", STAGGER_STATES, staggers_in_state);
     tg_u8_array("pattern_substates", 8, pattern_substate);
     tg_u8_array("pattern_poses", POSES, pattern_pose);
     tg_print("    .lunge_frames_list = lunge_frames_list,\n");

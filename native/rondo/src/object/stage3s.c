@@ -1,27 +1,27 @@
 /*
- * stage3s.c: zStage 3's secret route's object overlay (the record's sector 0729 set): the dispatch by kind of its table at
- * $AB3A, which names the same common objects as the other stages' (the candle, the things an enemy drops, the debris, the
- * thrown item, the score marker, the gate and the tile piece) and the stage's own kinds. A kind not converted yet prints its
- * number once on stderr and does nothing.
+ * stage3s.c: zStage 3's secret route's object overlay: the dispatch by kind, which names the same common objects as the other
+ * stages' (the candle, the things an enemy drops, the debris, the thrown item, the score marker, the gate and the tile piece)
+ * and the stage's own kinds.
  *
- * The stage's own kinds (kind, the handler's address in the overlay, the record's routine where the record names it):
- *   $20  $C0C0  StartFrameByArgSet6_072D
- *   $21  $C09F  StartScriptsAndLists
- *   $22  $AEC4  SubStepPickup072A6C4
- *   $23  $B05A  FlungObject072B
- *   $24  $B348  RunDriftObject
- *   $25  $BD8B  CheckedJump072C58B
- *   $26  $BF63  JumpByStateTable072C763
- *   $27  $B11B  RisingDriftBlock
- *   $28  $B179  LevelDriftBlock
- *   $29  $B1B1  JumpByStateTable072B1B1
- *   $2A  $B24C  JumpByStateTable072B24C
- *   $2B  $B2B5  BreakIntoPieces
- *   $2C  $B31B  StartOnFirstState
- *   $2D  $B324  FallingDebris
- *   $2E  $C039  SparkFromSlot10_072D
+ * The stage's own kinds (kind, the record's routine where the record names it):
+ *   $20  StartFrameByArgSet6_072D
+ *   $21  StartScriptsAndLists
+ *   $22  SubStepPickup072A6C4
+ *   $23  FlungObject072B
+ *   $24  RunDriftObject
+ *   $25  CheckedJump072C58B
+ *   $26  JumpByStateTable072C763
+ *   $27  RisingDriftBlock
+ *   $28  LevelDriftBlock
+ *   $29  JumpByStateTable072B1B1
+ *   $2A  JumpByStateTable072B24C
+ *   $2B  BreakIntoPieces
+ *   $2C  StartOnFirstState
+ *   $2D  FallingDebris
+ *   $2E  SparkFromSlot10_072D
  */
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "object/gate.h"
 #include "object/object.h"
@@ -31,27 +31,16 @@
 #include "object/stage3s.h"
 #include "system/dev_state.h"
 
-#define KINDS 256u
-
-static void unconverted(unsigned slot)
-{
-    static uint8_t said[KINDS];
-    uint8_t kind = g.objects[slot].kind;
-
-    if (!said[kind]) {
-        said[kind] = 1;
-        fprintf(stderr, "rondo: object kind $%02X is not converted yet (zStage 3 secret's dispatch): a stand-in does nothing\n", kind);
-    }
-}
-
 /*
- * @routine 0729:313 DispatchByKind0729 (the table is at $AB3A; kind 0 does nothing)
+ * @routine 0729:313 DispatchByKind0729 (kind 0 does nothing)
  * WHAT IT DOES: Sends an object to the code its kind names (the overlay's table holds one address per kind, kind 1 first).
  * WAITS: no.
  */
 static void dispatch(unsigned slot)
 {
-    /* the table is indexed by the kind less one, doubled in a byte: a kind from $81 on goes round to the table's start again */
+    /* the table is indexed by the kind less one, doubled in a byte (the reference's dispatch_by_kind in object_dispatch.c: `third =
+       (uint8_t)(second << 1)`): a kind from $81 on goes round to the table's start again. The cases cover the entries $01 to $2E, the overlay's 46 kinds
+       (record_count of gen/object_0729_data.c); any other entry stops the run. */
     unsigned kind = g.objects[slot].kind;
     unsigned entry = kind == 0 ? 0 : ((kind - 1u) & 0x7Fu) + 1u;
 
@@ -89,9 +78,9 @@ static void dispatch(unsigned slot)
     /* the overlay's empty handlers */
     case 0x14: case 0x15: case 0x16: case 0x18:
         break;
-    case 0x22: secret_pickup(slot, OVERLAY_SECTOR_0729); break;
-    case 0x23: secret_piece(slot, OVERLAY_SECTOR_0729); break;
-    case 0x20: stage2s_kind_20(slot); break;   /* @routine 072D:0C0 StartFrameByArgSet6_072D: stage 2 secret's $20, byte for byte */
+    case 0x22: secret_pickup(slot, OBJECT_TABLES_STAGE3S); break;
+    case 0x23: secret_piece(slot, OBJECT_TABLES_STAGE3S); break;
+    case 0x20: stage2s_kind_20(slot); break;   /* @routine 072D:0C0 StartFrameByArgSet6_072D = 05CC:4D8 LoadFrameByArg05CC: in state 0 the record, the start argument as frame, sprite set 6 (ref stage_loose_t_c.c frame_by_arg_at, calls_b14.c) */
     case 0x21: stage3s_kind_21(slot); break;
     case 0x24: stage3s_kind_24(slot); break;
     case 0x25: stage3s_kind_25(slot); break;
@@ -104,9 +93,11 @@ static void dispatch(unsigned slot)
     case 0x2C: stage3s_kind_2c(slot); break;
     case 0x2D: stage3s_kind_2d(slot); break;
     case 0x2E: stage3s_kind_2e(slot); break;
-    default: unconverted(slot); break;
+    default:
+        fprintf(stderr, "rondo: stage3s dispatch: kind $%02X (entry $%02X) is past the last of the overlay's 46 ($2E)\n", kind, entry);
+        exit(1);
     }
 }
 
-const ObjectStage stage3s_objects = { OVERLAY_SECTOR_0729, dispatch };
+const ObjectStage stage3s_objects = { OBJECT_TABLES_STAGE3S, dispatch };
 STATE_TARGET(stage3s_objects);

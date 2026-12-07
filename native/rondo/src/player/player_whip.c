@@ -5,6 +5,7 @@
  * The whip is made while he attacks: it takes his place and facing, shows the animation his state gives it, and is emptied when
  * the animation ends or his attack does. Held down long enough it charges and flashes.
  */
+#include "player/maria_objects.h"
 #include "player/player_objects_internal.h"
 
 enum {
@@ -12,6 +13,7 @@ enum {
     WHIP_NO_ANIMATION = 0xFF,           /* the whip's animation for a state he does not whip in */
     WHIP_CHARGED = 0x0E,                /* the count from which the charged colours show */
     WHIP_TOP = 0x28,                    /* above this row the whip is marked */
+    CHARGE_COLOUR_BIT = 0x80,           /* the sprite attribute's bit 7, set with the charged colour (RichterWhipFrame: ORA #$80) */
     KIND_SPARK = 0x16, SPARK_FRAME = 0x7D, SPARK_ANIMATION = 0x1A,
     KIND7_FRAME_STEP = 5,               /* his animation's step at which kind 7 appears */
     KIND7_HIT_KIND = 0x0D,
@@ -38,9 +40,9 @@ static void whip_spark(unsigned slot)
     spark = slot + 1;
     object_clear(spark);
     g.objects[spark].kind = KIND_SPARK;
-    /* the slot was just emptied by object_clear (screen byte and fraction 0), so the place is the low bytes alone */
-    g.objects[spark].x = (uint32_t)(uint8_t)x << 8;
-    g.objects[spark].y = (uint32_t)(uint8_t)y << 8;
+    /* RichterWhipSpark writes the spark's OBJ_X_LO and OBJ_Y_LO and no other byte of its place */
+    object_set_px_x_in_screen(&g.objects[spark], (uint8_t)x);
+    object_set_px_y_in_screen(&g.objects[spark], (uint8_t)y);
     g.objects[spark].frame = SPARK_FRAME;
     g.objects[spark].sprite_set = SPRITE_SET_PLAYER_OBJECTS;
     player_object_animation_set(spark, SPARK_ANIMATION);
@@ -86,11 +88,11 @@ void player_whip_frame(unsigned slot)
     }
     player_object_mark_off(slot);
     player_object_from_player(slot);
-    OUT_COUNT(o)++;                             /* how long it has been out: the charge's count */
+    OUT_COUNT(o)++;                             /* how long it has been out: the charge's count (RichterWhipFrame: INC of the byte) */
     player_object_charge(slot);
     player_object_at_player_place(slot);
     animation = player_whip_animation(richter()->state);
-    ANIMATION(o) = animation;
+    o->animation = animation;
     if (animation == WHIP_NO_ANIMATION || SUBSTATE(richter()) != PLAYER_STEP_ATTACK) {
         object_clear(slot);
         return;
@@ -101,7 +103,7 @@ void player_whip_frame(unsigned slot)
         return;
     }
     if (OUT_COUNT(o) >= WHIP_CHARGED)
-        o->sprite_attr = (uint8_t)(player_charge_colour((uint8_t)(OUT_COUNT(o) - WHIP_CHARGED)) | 0x80);
+        o->sprite_attr = (uint8_t)(player_charge_colour((uint8_t)(OUT_COUNT(o) - WHIP_CHARGED)) | CHARGE_COLOUR_BIT);
     player_object_flash(slot);
     whip_strike(slot);
     player_object_hitbox_on(slot);
@@ -122,27 +124,6 @@ void player_kind22_frame(unsigned slot)
 }
 
 /*
- * @routine 01C0:045 RichterClaimKind3Slot
- * WHAT IT DOES: Makes sure a companion of kind 3 is out: slot 1 when it is empty; nothing when slot 1 holds kind 3; else slot 2
- * when it is empty. (The same bytes as Maria's MariaClaimKind3Slot, at his address.)
- * WAITS: no.
- */
-void player_claim_kind3_slot(void)
-{
-    unsigned slot = COMPANION_1;
-
-    if (g.objects[COMPANION_1].kind != 0) {
-        if (g.objects[COMPANION_1].kind == KIND_COMPANION3)
-            return;
-        slot = COMPANION_2;
-        if (g.objects[COMPANION_2].kind != 0)
-            return;
-    }
-    object_clear(slot);
-    g.objects[slot].kind = KIND_COMPANION3;
-}
-
-/*
  * @routine 01BE:2CF RichterKind7End
  * WHAT IT DOES: Kind 7 ends: if a stage object caught it (kind7_caught), that is cleared with the item in hand; else, unless it
  * struck (KIND7_STRUCK), a kind 3 companion is made sure of; if it struck, the flag is cleared and a kind 3 companion in slot 1 or 2
@@ -160,7 +141,7 @@ static void kind7_end(unsigned slot)
         return;
     }
     if (KIND7_STRUCK(&g.objects[slot]) == 0) {
-        player_claim_kind3_slot();
+        maria_claim_kind3_slot();                       /* @routine 01C0:045 RichterClaimKind3Slot: the same bytes as Maria's, one routine */
         object_clear(slot);
         return;
     }
@@ -168,6 +149,7 @@ static void kind7_end(unsigned slot)
     companion = COMPANION_1;
     if (g.objects[COMPANION_1].kind != KIND_COMPANION3)
         companion = COMPANION_2;
+    /* RichterKind7End: slot 1 is cleared when it is the companion looked at; slot 2 only when it holds kind 3 (ClearObjectInY) */
     if (companion == COMPANION_1 || g.objects[companion].kind == KIND_COMPANION3)
         object_clear(companion);
     object_clear(slot);

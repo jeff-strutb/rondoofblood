@@ -14,7 +14,7 @@
 
 enum {
     SPRITE_SET = 3,
-    CHANNEL_KIND_2 = 2,
+    CHANNEL_KIND_2 = LIST_KIND_ONCE,
     CREDIT_CHANNEL = 7,                 /* the list channel the credits' lists start on */
     CREDIT_LIST = 0x18,                 /* the first of four lists, by the frame count's two low bits */
     CREDIT_SCRIPT = 0x1A,
@@ -39,11 +39,15 @@ enum {
     FALL_STEP = 0x60
 };
 
-/* The byte the rising objects' first state adds to: in the original it is addressed at the animation timers' column less one,
-   so for object n it is the animation timer of object n less one (for object 0, the last slot's animation step). */
-static uint8_t *delayed_timer(unsigned object)
+/* The original's rising objects of kinds $0A and $20 add a delay to the byte at $345F plus their own number, which is the
+   animation timer of the object before them (the column of animation timers starts at $3460). For object 0 that address is the
+   byte before the column, the last slot's animation step, which is no timer: the only objects of these kinds are 3 (kind $0A)
+   and 5 (kind $20) (the ending's place commands, gen/ending_data.c), so object 0 stops the run. */
+static uint8_t *timer_before(unsigned object)
 {
-    return object == 0 ? &g.objects[OBJECT_SLOTS - 1].anim_step : &g.objects[object - 1].anim_timer;
+    if (object == 0)
+        menu_stop("EndingRiseFrame32: the animation timer before object 0", object, 0);
+    return &g.objects[object - 1].anim_timer;
 }
 
 /* The end of three handlers that rise: after a move the state goes on when the Y low byte is at the mark. */
@@ -71,14 +75,14 @@ void ending_rise_to_y40(unsigned object)
         break;
     case 2:
         o->frame = 0x0D;
-        o->y -= 0x100;      /* kind $13 is placed at Y $50 (script place) and the state ends at low byte $40: 16 steps, no borrow */
+        object_add_px_y_in_screen(o, -1);       /* DEC y_lo */
         if (object_px_y_in_screen(o) == 0x40) {
             o->sprite_attr = 0x8D;
             o->state++;
         }
         break;
     default:
-        break;
+        break;        /* the original's chain of compares returns for every state past 2 (EndingRiseToY40) */
     }
 }
 
@@ -95,7 +99,7 @@ void ending_rise_frame_31(unsigned object)
     case 0:
         o->sprite_set = SPRITE_SET;
         o->frame = 0x31;
-        o->vy = (int16_t)(o->vy - 0x200);
+        object_set_vy_whole(o, (int8_t)(step_whole(o->vy) - 2));        /* DEC vy_hi twice */
         SCENE_TIMER(o) = 0xB0;
         o->state++;
         break;
@@ -109,7 +113,7 @@ void ending_rise_frame_31(unsigned object)
         rise_to(o, 0x48);
         break;
     default:
-        break;
+        break;        /* the chain of compares returns for every state past 2 (EndingRiseFrame31) */
     }
 }
 
@@ -122,11 +126,10 @@ static void rise_frame_32(unsigned object, uint8_t hold, uint8_t delay)
     switch (o->state) {
     case 0:
         o->sprite_set = SPRITE_SET;
-        /* state 0 is the first frame after the place command emptied the object: its speeds are 0, so the low byte $60 and the
-           subtraction of $200 make one whole speed */
-        o->vy = (int16_t)(0x60 - 0x200);
+        o->vy = step_with_fraction(o->vy, 0x60);                        /* WR8 of vy_lo */
+        object_set_vy_whole(o, (int8_t)(step_whole(o->vy) - 2));        /* DEC vy_hi twice */
         SCENE_TIMER(o) = hold;
-        *delayed_timer(object) = (uint8_t)(*delayed_timer(object) + delay);
+        *timer_before(object) = (uint8_t)(*timer_before(object) + delay);       /* a byte add: the sum is stored in the byte */
         o->state++;
         break;
     case 1:
@@ -140,7 +143,7 @@ static void rise_frame_32(unsigned object, uint8_t hold, uint8_t delay)
         rise_to(o, 0x60);
         break;
     default:
-        break;
+        break;        /* the chain of compares returns for every state past 2 (rise_frame32) */
     }
 }
 
@@ -176,7 +179,7 @@ void ending_rise_with_list(unsigned object)
     switch (o->state) {
     case 0:
         o->sprite_set = SPRITE_SET;
-        o->vy = (int16_t)(o->vy - 0x100);
+        object_set_vy_whole(o, (int8_t)(step_whole(o->vy) - 1));        /* DEC vy_hi */
         SCENE_TIMER(o) = 0x80;
         o->state++;
         break;
@@ -191,14 +194,14 @@ void ending_rise_with_list(unsigned object)
         rise_to(o, 0x68);
         break;
     default:
-        break;
+        break;        /* the chain of compares returns for every state past 2 (EndingRiseWithList) */
     }
 }
 
 /*
  * @routine 010E:19C EndingWaitForList
  * WHAT IT DOES: In its first state plays the ending's list its start argument names; when the list has ended and the argument
- * is not negative it goes on a state.
+ * is not held (LIST_HOLDS) it goes on a state.
  */
 void ending_wait_for_list(unsigned object)
 {
@@ -208,7 +211,7 @@ void ending_wait_for_list(unsigned object)
         return;
     if (ending_play_list(object, o->start_arg) != FRAME_LIST_ENDED)
         return;
-    if ((o->start_arg & 0x80) == 0)
+    if (!LIST_HOLDS(o))
         o->state++;
 }
 
@@ -233,7 +236,7 @@ void ending_fly_off(unsigned object)
             o->state++;
         break;
     default:
-        break;
+        break;        /* the chain of compares returns for every state past 1 (EndingFlyOff) */
     }
 }
 
@@ -251,43 +254,46 @@ void ending_drop_and_bounce(unsigned object)
 
     switch (o->state) {
     case 0:
-        ending_set_bands(0x002F, 0x002F, 0x00AF, 0x00AF);       /* the ending's first moment: every band has screen 0 */
+        ending_set_bands(0x002F, 0x002F, 0x00AF, 0x00AF);       /* WR8 of the bands' y_lo, and the raster effect */
         g.raster_arg = 0;
         o->sprite_set = SPRITE_SET;
         o->frame = 1;
-        o->vx = 0x00C0;         /* state 0, the first frame after the place command emptied the object: the speed was 0 */
+        o->vx = step_with_fraction(o->vx, 0xC0);        /* WR8 of vx_lo */
         o->state++;
         break;
     case 1: {
         o->vy = (int16_t)(o->vy + FALL_STEP);
         object_apply_velocity(object);
         if (object_px_y_in_screen(o) >= 0x60) {
-            /* the object started at X $50, Y 0 (script place) and has fallen about 23 frames: both screens are 0, so setting the whole
-               pixel keeps the fractions as the byte write did */
-            object_set_px_y(o, 0x60);
-            object_set_px_x(o, 0x60);
+            object_set_px_y_in_screen(o, 0x60);         /* WR8 of y_lo and x_lo */
+            object_set_px_x_in_screen(o, 0x60);
             o->state++;
         }
         break;
     }
-    case 2:
-        SCENE_TIMER(o) = (uint8_t)(SCENE_TIMER(o) + 0x10);
-        if ((SCENE_TIMER(o) & 0x80) != 0) {
-            /* the bands' screens are 0 in this first scene of the ending (nothing writes them before the script's time $B0) */
-            object_set_px_y(o, 0x60);
-            o->state++;
-            g.scroll_y[BAND_A] = scroll_with_px(g.scroll_y[BAND_A], 0x2F);
-            g.scroll_y[BAND_B] = scroll_with_px(g.scroll_y[BAND_B], 0xAF);
-        } else {
-            uint8_t bounce = (uint8_t)(scale_by_sine(SCENE_TIMER(o), SINE_VALUE) >> 16);
+    case 2: {
+        /* The object's hold byte is the bounce's angle here: $10 added a frame in the byte; bit 7 set ends it. */
+        uint8_t angle = (uint8_t)(SCENE_TIMER(o) + 0x10);
 
-            object_set_px_y(o, (uint8_t)(0x60 + bounce));
-            g.scroll_y[BAND_A] = scroll_with_px(g.scroll_y[BAND_A], (uint8_t)(0x2F - bounce));
-            g.scroll_y[BAND_B] = scroll_with_px(g.scroll_y[BAND_B], (uint8_t)(0xAF - bounce));
+        SCENE_TIMER(o) = angle;
+        if (angle >= 0x80) {
+            object_set_px_y_in_screen(o, 0x60);
+            o->state++;
+            g.scroll_y[BAND_A] = scroll_with_px_in_screen(g.scroll_y[BAND_A], 0x2F);
+            g.scroll_y[BAND_B] = scroll_with_px_in_screen(g.scroll_y[BAND_B], 0xAF);
+        } else {
+            uint8_t bounce = (uint8_t)step_whole(scale_by_sine(angle, SINE_VALUE));
+
+            /* the original adds to and subtracts from the product's top byte and stores each result in its byte (y_lo of the
+               object, y_lo of scroll 1 and 2): the casts are those stores */
+            object_set_px_y_in_screen(o, (uint8_t)(0x60 + bounce));
+            g.scroll_y[BAND_A] = scroll_with_px_in_screen(g.scroll_y[BAND_A], (uint8_t)(0x2F - bounce));
+            g.scroll_y[BAND_B] = scroll_with_px_in_screen(g.scroll_y[BAND_B], (uint8_t)(0xAF - bounce));
         }
         break;
+    }
     default:
-        break;
+        break;        /* the chain of compares returns for every state past 2 (EndingDropAndBounce) */
     }
 }
 
@@ -332,11 +338,9 @@ void ending_credit_scroll_start(unsigned object)
     if (o->state == 0) {
         script_slot_start(0, SCRIPT_KIND_1, CREDIT_SCRIPT);
         SCENE_TIMER(o) = CREDIT_HOLD;
-        /* Script time $CB1 is in the scene that began at $CB0, whose command 0 cleared the scroll: slot 0's X and Y are 0, so the
-           screens count on to $0100 and $0100, and Y's low byte 0 down one (no borrow into the screen) is $FF: Y is $01FF. Nothing writes
-           these two low bytes after this, so the states below only change the screens. */
-        g.scroll_x[0] = (g.scroll_x[0] + 0x10000u) & OBJ_POS_MASK;
-        g.scroll_y[0] = scroll_with_px(g.scroll_y[0], 0x01FF);
+        g.scroll_x[0] = scroll_add_screen(g.scroll_x[0], 1);                    /* INC x_hi[0] */
+        g.scroll_y[0] = scroll_add_screen(g.scroll_y[0], 1);                    /* INC y_hi[0] */
+        g.scroll_y[0] = scroll_add_px_in_screen(g.scroll_y[0], -1);             /* DEC y_lo[0]: a byte step, no borrow */
         o->state++;
         return;
     }
@@ -344,9 +348,9 @@ void ending_credit_scroll_start(unsigned object)
         return;
     if (ending_hold_running(object))
         return;
-    /* the table gives screen numbers; X's low byte is 0 and Y's is $FF (state 0) */
-    g.scroll_x[0] = scroll_with_px(g.scroll_x[0], (uint16_t)(ending_credit_scroll_x(o->state) * 0x100u));
-    g.scroll_y[0] = scroll_with_px(g.scroll_y[0], (uint16_t)(ending_credit_scroll_y(o->state) * 0x100u + 0xFF));
+    /* the tables give the X and Y screens (x_hi[0] and y_hi[0] are all this writes) */
+    g.scroll_x[0] = scroll_with_screen(g.scroll_x[0], ending_credit_scroll_x(o->state));
+    g.scroll_y[0] = scroll_with_screen(g.scroll_y[0], ending_credit_scroll_y(o->state));
     SCENE_TIMER(o) = CREDIT_HOLD;
     o->state++;
 }
@@ -362,16 +366,17 @@ void ending_falling_piece(unsigned object)
     Object *o = &g.objects[object];
 
     if (o->state == 0) {
-        o->vy = ending_piece_speed(object);     /* a placed falling piece: its speeds are 0 at its first frame */
+        o->vy = step_with_whole(o->vy, step_whole(ending_piece_speed(object)));     /* WR8 of vy_hi: the table holds the speed's whole part */
         o->sprite_set = SPRITE_SET;
         o->frame = (uint8_t)(object + FALL_FRAME_BASE);
         o->state++;
         return;
     }
-    o->sprite_attr = ending_piece_attribute(((uint8_t)(object + g.frame_tick) >> 2) & 1);
+    /* bit 2 of the byte sum object + tick is bit 2 of the sum itself: the sum's wrap does not reach it */
+    o->sprite_attr = ending_piece_attribute(((unsigned)object + g.frame_tick) >> 2 & 1u);
     object_apply_velocity(object);
-    if ((object_y_screen(o) & 0x80) != 0 && (object_px_y_in_screen(o) & 0x80) == 0)
-        object_set_px_y(o, (uint16_t)(0x100 | object_px_y_in_screen(o)));      /* the screen byte 1, the low byte as it is */
+    if (object_above_screen(o) && object_px_y_in_screen(o) < 0x80)
+        object_set_px_y(o, (uint16_t)(0x100 + object_px_y_in_screen(o)));      /* WR8 of y_hi: 1, the low byte as it is */
 }
 
 /*
@@ -394,9 +399,8 @@ void ending_piece_spawn(unsigned object)
         g.objects[piece].sprite_set = SPRITE_SET;
         g.objects[piece].kind = PIECE_KIND;
         g.objects[piece].frame = (uint8_t)(piece + PIECE_FRAME_BASE);
-        /* object_clear above: screens and fractions 0 */
-        g.objects[piece].x = (uint32_t)ending_scatter_x(piece) << 8;
-        g.objects[piece].y = (uint32_t)ending_scatter_y(piece) << 8;
+        object_set_px_x_in_screen(&g.objects[piece], ending_scatter_x(piece));      /* WR8 of x_lo and y_lo */
+        object_set_px_y_in_screen(&g.objects[piece], ending_scatter_y(piece));
     }
     g.objects[1].frame = 0;
     object_clear(object);

@@ -1,7 +1,6 @@
 /*
  * stage12_flyers.c: stage 12's flying kinds (the objects' overlay at sector 12D9): the homing bit ($29) and the two that fly out of
- * slot $10 ($2E and $30), written from the reference C (calls_b34.c, calls_b40.c, stage0c_objects_c.c) and checked against the
- * overlay's bytes on the disc.
+ * slot $10 ($2E and $30), written from the reference C (calls_b34.c, calls_b40.c, stage0c_objects_c.c).
  */
 #include <stdbool.h>
 #include <stdint.h>
@@ -38,16 +37,17 @@ OBJECT_OWN_FITS(Stage12Bit);
 
 #define LEADER_KIND_BITS 0x28u          /* the kind slot $10 holds while its bits fly */
 #define LEADER_STATE_END 0x04u          /* and the state it ends them in */
-#define BIT_START_SPEED_HIGH 0x04u
-#define BIT_SLOW_HIGH 0x02u             /* its speed's high byte below this and low byte below $80: it turns */
-#define BIT_SLOW_LOW 0x80u
+#define BIT_START_SPEED 0x0400u
+#define BIT_SLOW_BELOW 0x0200u          /* it turns while its speed is below this with bit 7 (the low byte's $80) clear */
+#define BIT_SLOW_BIT 0x0080u
 #define BIT_SLOWING 0x0020u
 
 /*
  * @routine 12DC:03E HomingBit12DC
  * WHAT IT DOES: Kind $29. Counts its frames. Its record, the angle to the player and a speed of $04xx; afterwards, once slot $10 is
  * no longer kind $28 or is in state 4, it becomes kind $9C. Otherwise it plays its list, flies on its angle at its speed, and while
- * that speed is under $0280 (high byte under 2 and low byte under $80) turns one step toward the player; else its speed falls by $20.
+ * that speed is $0000 to $007F or $0100 to $017F (high byte under 2 and low byte under $80; calls_b34.c:1013-1014) turns one step
+ * toward the player; else its speed falls by $20.
  * WAITS: no.
  */
 void stage12_kind_29(unsigned slot)
@@ -60,7 +60,8 @@ void stage12_kind_29(unsigned slot)
     if (o->state == 0) {
         (void)object_load_record(slot);
         b->angle = angle_to_player(slot);
-        b->speed = (uint16_t)((b->speed & 0x00FFu) | BIT_START_SPEED_HIGH << 8);
+        /* written whole: the only creator is stage12_boss.c moves_spawn, in a slot object_find_free emptied (object.c: it empties it fully) */
+        b->speed = BIT_START_SPEED;
         return;
     }
     if (leader->kind != LEADER_KIND_BITS || leader->state == LEADER_STATE_END) {
@@ -71,7 +72,7 @@ void stage12_kind_29(unsigned slot)
     (void)object_play_list(slot, stage12_bit_list());
     object_set_velocity_from_angle(o, b->angle, b->speed);
     object_apply_velocity(slot);
-    if ((b->speed >> 8) < BIT_SLOW_HIGH && (b->speed & 0xFFu) < BIT_SLOW_LOW) {
+    if (b->speed < BIT_SLOW_BELOW && (step_fraction((int16_t)b->speed) & BIT_SLOW_BIT) == 0) {
         b->angle = turn_angle_toward(b->angle, angle_to_player(slot), 1);
         return;
     }
@@ -82,11 +83,12 @@ void stage12_kind_29(unsigned slot)
 
 typedef OBJECT_OWN_VIEW {
     uint8_t angle;                      /* place 0: its heading */
-    uint8_t speed;                      /* place 1: the high byte of its speed, which falls by 1 a frame to 0 */
+    uint16_t speed;                     /* place 1: its speed, 8.8, which falls by 1 whole pixel a frame to 0 */
 } Stage12Scatter;
 OBJECT_OWN_FITS(Stage12Scatter);
 
-#define SCATTER_VY_HIGH 0xE8u
+#define SCATTER_VY_WHOLE (-0x18)        /* whole pixels a frame, up */
+#define SCATTER_SPEED_STEP 0x0100u
 #define SCATTER_HEADING_MASK 0x7Fu
 #define SCATTER_SPEED_MASK 0x1Fu
 #define SCATTER_SPEED_BASE 0x08u
@@ -102,9 +104,10 @@ static void slowing_flight(unsigned slot)
     Stage12Scatter *s = OBJECT_OWN(Stage12Scatter, o);
 
     (void)object_play_list(slot, stage12_slowing_list());
-    object_set_velocity_from_angle(o, s->angle, (uint16_t)(s->speed << 8));
+    object_set_velocity_from_angle(o, s->angle, s->speed);
     object_apply_velocity(slot);
-    if (--s->speed == 0)
+    s->speed = (uint16_t)(s->speed - SCATTER_SPEED_STEP);
+    if (s->speed == 0)
         object_clear(slot);
 }
 
@@ -123,7 +126,7 @@ void stage12_kind_2e(unsigned slot)
 
     object_copy_place(LEADER_SLOT, slot);
     object_set_vx_whole(o, stage12_scatter_step(leader->facing_left));
-    object_set_vy_whole(o, SCATTER_VY_HIGH);
+    object_set_vy_whole(o, SCATTER_VY_WHOLE);
     object_apply_velocity(slot);
     if (o->state != 0) {
         slowing_flight(slot);
@@ -131,8 +134,8 @@ void stage12_kind_2e(unsigned slot)
     }
     (void)object_load_record(slot);
     s->angle = (uint8_t)((random_byte() & SCATTER_HEADING_MASK) + stage12_scatter_heading(leader->facing_left));
-    s->speed = (uint8_t)((random_byte() & SCATTER_SPEED_MASK) + SCATTER_SPEED_BASE);
-    object_set_velocity_from_angle(o, s->angle, (uint16_t)(s->speed << 8));
+    s->speed = (uint16_t)(((random_byte() & SCATTER_SPEED_MASK) + SCATTER_SPEED_BASE) * 256u);
+    object_set_velocity_from_angle(o, s->angle, s->speed);
     object_apply_velocity(slot);
 }
 
@@ -146,9 +149,9 @@ typedef OBJECT_OWN_VIEW {
 } Stage12Hover;
 OBJECT_OWN_FITS(Stage12Hover);
 
-#define HOVER_START_VY_HIGH 0xF6u
-#define HOVER_START_SPEED_HIGH 0x03u
-#define HOVER_STOP_HIGH 0x02u           /* its speed's high byte below this with a zero low byte: the slowing stops */
+#define HOVER_START_VY (-0x0A00)
+#define HOVER_START_SPEED 0x0300u
+#define HOVER_STOP_SPEED 0x0100u        /* the slowing stops at this speed or (the high byte under 2 with a zero low byte) at 0 */
 #define HOVER_SLOWING 0x0020u
 #define HOVER_BOX_ON 0x02u
 #define HOVER_BOB_STEP 0x04u
@@ -168,18 +171,16 @@ static void hover(unsigned slot)
     Object *o = &g.objects[slot];
     Stage12Hover *h = OBJECT_OWN(Stage12Hover, o);
     const Object *leader = &g.objects[LEADER_SLOT];
-    uint32_t product;
 
     (void)object_play_list(slot, stage12_hover_list());
     object_set_velocity_from_angle(o, h->angle, h->speed);
     object_apply_velocity(slot);
-    if ((h->speed >> 8) < HOVER_STOP_HIGH && (h->speed & 0xFFu) == 0)
+    if (h->speed == 0 || h->speed == HOVER_STOP_SPEED)
         o->hitbox_on = HOVER_BOX_ON;
     else
         h->speed = (uint16_t)(h->speed - HOVER_SLOWING);
     h->angle = turn_angle_toward(h->angle, angle_to_player(slot), 1);
-    product = scale_by_cosine(h->bob, HOVER_BOB_SCALE);
-    o->vy = (int16_t)((uint16_t)(((uint8_t)(product >> 16)) << 8) | (uint8_t)(product >> 8));
+    o->vy = scale_by_cosine(h->bob, HOVER_BOB_SCALE);
     object_apply_velocity_y(slot);
     h->bob = (uint8_t)(h->bob + HOVER_BOB_STEP);
     if (leader->kind == LEADER_KIND_HOVER && leader->state != LEADER_STATE_HOVER_END)
@@ -205,11 +206,9 @@ void stage12_kind_30(unsigned slot)
         return;
     }
     (void)object_load_record(slot);
-    /* Kind $30 is started only by stage12_lead.c in a slot object_find_free emptied (its speeds and its own state all 0): the speeds' low
-       bytes are 0, and so is the own speed's low byte. */
     o->vx = stage12_start_step(o->facing_left);
-    o->vy = (int16_t)(HOVER_START_VY_HIGH << 8);
+    o->vy = HOVER_START_VY;
     object_apply_velocity(slot);
     h->angle = stage12_start_angle((unsigned)((uint8_t)(o->facing_left << 2) + o->start_arg));
-    h->speed = (uint16_t)(HOVER_START_SPEED_HIGH << 8);
+    h->speed = HOVER_START_SPEED;
 }

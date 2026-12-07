@@ -7,6 +7,7 @@
 
 #include "data/ending_data.h"
 #include "data/ending_tables.h"
+#include "data/data_internal.h"
 
 /* ---- the generated tables ---- */
 
@@ -18,10 +19,15 @@ const CutsceneStep *ending_script(void)
 /* The word at twice the list number in a byte: the lists the ending plays are the only ones there. */
 FrameList ending_frame_list(unsigned list)
 {
-    FrameList l = ending_data.lists[list & 0x7Fu];
+    FrameList l;
 
+    if ((list) >= ENDING_LISTS) {
+        fprintf(stderr, "rondo: the ending has no frame list %u (past its %u)\n", list, ENDING_LISTS);
+        exit(1);
+    }
+    l = ending_data.lists[list];
     if (!l) {
-        fprintf(stderr, "rondo: the ending has no frame list %u\n", list & 0x7Fu);
+        fprintf(stderr, "rondo: the ending has no frame list %u\n", list);
         exit(1);
     }
     return l;
@@ -30,20 +36,20 @@ FrameList ending_frame_list(unsigned list)
 /* A byte pair for each state of the credit object, 1 to 9. */
 uint8_t ending_credit_scroll_x(unsigned state)
 {
-    if (state >= ENDING_CREDIT_STATES) {
+    if (state < 1 || state > ENDING_CREDIT_STATES) {
         fprintf(stderr, "rondo: the ending has no credit scroll for state %u\n", state);
         exit(1);
     }
-    return ending_data.credit_scroll_x[state];
+    return ending_data.credit_scroll_x[state - 1];
 }
 
 uint8_t ending_credit_scroll_y(unsigned state)
 {
-    if (state >= ENDING_CREDIT_STATES) {
+    if (state < 1 || state > ENDING_CREDIT_STATES) {
         fprintf(stderr, "rondo: the ending has no credit scroll for state %u\n", state);
         exit(1);
     }
-    return ending_data.credit_scroll_y[state];
+    return ending_data.credit_scroll_y[state - 1];
 }
 
 /* The falling pieces are the objects the script places with kind $1E: objects 0 to 4. */
@@ -90,7 +96,7 @@ int16_t ending_fly_speed(unsigned axis, unsigned argument)
         fprintf(stderr, "rondo: the ending has no fly-off for start argument %u\n", argument);
         exit(1);
     }
-    return ending_data.fly_speeds[axis & 1u][argument];
+    return ending_data.fly_speeds[data_index(axis, 2u, __func__)][argument];
 }
 
 /* ---- the palette effects' lists and the video-memory lists ---- */
@@ -132,5 +138,18 @@ VramPieceList ending_vram_list(uint8_t number)
         l = ending_data.vram_lists[number];
     if (!l.busy)
         missing("video-memory", number);
+    return l;
+}
+
+/*
+ * @routine 0111:018 RunListChannel0111 (its table of kind 3's lists)
+ * WHAT IT DOES: The list of copies a kind 3 channel's list number names: the word table at $829F, which holds one list.
+ */
+const OverlayCopyList *ending_copy_list(uint8_t list)
+{
+    const OverlayCopyList *l = list < ENDING_COPY_LISTS ? ending_data.copy_lists[list] : 0;
+
+    if (!l)
+        missing("copy", list);
     return l;
 }

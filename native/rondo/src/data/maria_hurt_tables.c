@@ -8,15 +8,16 @@
 
 #include "data/maria_hurt_data.h"
 #include "data/maria_hurt_tables.h"
+#include "data/data_internal.h"
 
 MariaHurtReaction maria_hurt_reaction(unsigned state)
 {
-    return maria_hurt_data.reactions[state % MARIA_HURT_STATES];
+    return maria_hurt_data.reactions[data_index(state, MARIA_HURT_STATES, __func__)];
 }
 
 MariaHurtStepKind maria_hurt_step_kind(unsigned step)
 {
-    return maria_hurt_data.step_kinds[step % MARIA_HURT_STEPS];
+    return maria_hurt_data.step_kinds[data_index(step, MARIA_HURT_STEPS, __func__)];
 }
 
 /* By the state she was hit in, 0 to 17: a state past that ends the run. */
@@ -31,15 +32,15 @@ uint8_t maria_hurt_throw_kind(unsigned state)
 
 uint16_t maria_knock_speed(unsigned side)
 {
-    return maria_hurt_data.knock_speeds[side & 1u];
+    return maria_hurt_data.knock_speeds[data_index(side, 2u, __func__)];
 }
 
 uint16_t maria_throw_speed_x(unsigned side)
 {
-    return maria_hurt_data.throw_speeds_x[side & 1u];
+    return maria_hurt_data.throw_speeds_x[data_index(side, 2u, __func__)];
 }
 
 uint16_t maria_thrown_land_speed_x(unsigned side)
 {
-    return maria_hurt_data.thrown_land_speeds_x[side & 1u];
+    return maria_hurt_data.thrown_land_speeds_x[data_index(side, 2u, __func__)];
 }

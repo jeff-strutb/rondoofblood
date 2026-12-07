@@ -2,13 +2,13 @@
  * stage11_more.c: stage 11's carrier platform (kind $29), the contact block that turns (kind $3A), the leaper thrown by the kind $31
  * object (kind $32), the object it holds (kind $33), the arm it throws (kind $35), the wave object that crosses the screen (kind $38),
  * the bobbing head that bursts into six segments (kind $3C) and those segments (kind $3E). The objects' overlay at sector 1179. Written
- * from the assembly (asm/rondo/object: calls_b40.s, leaf_b2.s, leaf_b3.s, calls_b12.s, calls_b9.s, calls_b26.s, leaf_b.s, calls_b16.s,
- * calls_b15.s, calls_b5.s, calls_b23.s, calls_b11.s, calls_b18.s, calls_b2.s, stage0b_objects_c.s, calls_b4.s, calls_b.s, calls_b21.s,
- * calls_b34.s, calls_b7.s, calls_b13.s, check_jump_b.s, jump_tables_b.s) and the overlay's bytes where the assembly has no routine
- * ($C937, $D805).
+ * from the reference's typed C (src/rondo/object: the calls_b*.c files the routine tags name, leaf_b*.c, stage0b_objects_c.c,
+ * check_jump_b.c, jump_tables_b.c) and the overlay's bytes where the reference has no routine ($C937, $D805).
  */
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage11_more_tables.h"
@@ -19,6 +19,19 @@
 #include "player/player.h"
 
 #define HIT_DEAD 0x80u
+
+/* A state the routine has no handler for stops the run with a message. */
+static void stop_unhandled(const char *routine, unsigned state, unsigned limit)
+{
+    fprintf(stderr, "rondo: %s: state %u has no handler (the table has entries up to %u)\n", routine, state, limit);
+    exit(1);
+}
+
+/* The whole part of an 8.8 value held in a uint16_t: an angle whose fraction is kept (a wave, a phase, a swing). */
+static uint8_t whole_angle(uint16_t value)
+{
+    return (uint8_t)step_whole((int16_t)value);
+}
 
 /* ---- kind $29: the carrier platform ---- */
 
@@ -32,7 +45,7 @@ typedef OBJECT_OWN_VIEW {
 } Stage11Carrier;
 OBJECT_OWN_FITS(Stage11Carrier);
 
-#define CARRIER_START_VX ((int16_t)0xFF60)
+#define CARRIER_START_VX (-0x00A0)
 #define CARRIER_SINK_VY 0x01C0
 #define CARRIER_WIDTH 0x18u
 #define CARRIER_HEIGHT 0x1Du
@@ -41,8 +54,8 @@ OBJECT_OWN_FITS(Stage11Carrier);
 #define CARRIER_PUSH_BITS 0x30u
 #define CARRIER_SOLID 0x01u             /* a column attribute's bit: solid ground under the player */
 #define LOOP_STAYS 0x01u                /* loop_flags bit 0: the object stays put */
-#define FAR_LOW_NEAR 0x20u              /* the screen's edge by 32 dots: X screen 1 and low byte from here on, or $FF below $E0, is far */
-#define FAR_LOW_BACK 0xE0u
+#define FAR_RIGHT_X 0x0120              /* more than 32 dots off the screen along X: from here on to the right... */
+#define FAR_LEFT_X (-0x0020)            /* ...or before here to the left */
 
 static uint16_t scroll_pixel(void)
 {
@@ -98,8 +111,11 @@ static void move_x_with_scroll_band(Object *o)
     unsigned band = o->scroll_band & 0x7Fu;
     uint16_t across;
 
-    if (band >= SCROLL_ENTRIES)
-        return;
+    if (band >= SCROLL_ENTRIES) {
+        /* objects_run_with (loop.c) stops on a band of 8 or more before any kind runs, so this is the same value stopping here */
+        fprintf(stderr, "rondo: move_x_with_scroll_band: scroll band %u is past the scroll's %u entries\n", band, (unsigned)SCROLL_ENTRIES);
+        exit(1);
+    }
     across = (uint16_t)((uint16_t)g.scroll_x[band] - (uint16_t)g.band_x[band]);
     g.band_y_frac_step[band] = (uint8_t)((uint8_t)g.scroll_y[band] - (uint8_t)g.band_y[band]);
     o->x = (o->x - (uint32_t)(int32_t)(int16_t)across) & OBJ_POS_MASK;
@@ -136,7 +152,7 @@ static void carrier_platform(unsigned slot, Object *o)
             }
             move_x_with_scroll_band(o);
             g.player_push = (uint8_t)(g.player_push | CARRIER_PUSH_BITS);
-            g.push_x = (uint16_t)o->vx;
+            g.push_x = o->vx;
             return;
         }
     }
@@ -183,13 +199,9 @@ static void pace_back_and_forth(unsigned slot, Object *o)
  */
 static bool far_off_screen_x(const Object *o)
 {
-    uint8_t screen = object_x_screen(o);
+    int16_t x = object_px_x_signed(o);
 
-    if (screen == 0)
-        return false;
-    if ((screen & 0x80u) != 0)
-        return screen != 0xFFu || object_px_x_in_screen(o) < FAR_LOW_BACK;
-    return screen != 0x01u || object_px_x_in_screen(o) >= FAR_LOW_NEAR;
+    return x >= FAR_RIGHT_X || x < FAR_LEFT_X;
 }
 
 /*
@@ -259,13 +271,15 @@ static void touch_then_turn(unsigned slot, Object *o)
 {
     Stage11Touch *t = OBJECT_OWN(Stage11Touch, o);
     bool touched;
+    int16_t player_vy;
 
     o->sprite_attr = TOUCH_ATTR;
     touched = object_contact_with_player(slot, TOUCH_WIDTH, TOUCH_HEIGHT);
     g.player_push = (uint8_t)(g.player_push & PUSH_WALLS);
-    if (!touched || ((uint16_t)g.objects[PLAYER_SLOT].vy >> 8) == 0)
+    player_vy = g.objects[PLAYER_SLOT].vy;
+    if (!touched || (player_vy >= 0 && player_vy < 0x0100))     /* his Y speed's high byte is 0 */
         return;
-    t->side = object_side_of_player(slot) & 0x01u;
+    t->side = object_left_of_player(slot);
     t->wait = TOUCH_WAIT;
     o->state++;
 }
@@ -310,7 +324,9 @@ void stage11_kind_3a(unsigned slot)
     case TOUCH_WAITING: touch_then_turn(slot, o); break;
     case TOUCH_COUNT: point_call_then_count(slot, o); break;
     case TOUCH_LIST: list_by_side_then_state_1(slot, o); break;
-    default: break;
+    default:
+        /* JumpByStateTable117B2E6's table at $B2F8 on the disc (sector $1179): four words ($40D2 $B300 $B330 $B34A), then code */
+        stop_unhandled("stage11_kind_3a", o->state, TOUCH_LIST);
     }
 }
 
@@ -325,7 +341,7 @@ OBJECT_OWN_FITS(Stage11Leap);
 
 #define LEAP_KIND_REACH 0x02u           /* the leap whose speed is by the player's distance */
 #define LEAP_FRAMES 0x38u
-#define LEAP_REACH_VY_HIGH 0xFBu
+#define LEAP_REACH_VY_WHOLE (-5)        /* $FB: the reference stores the Y speed's high byte only */
 #define LEAP_FALL_PULL 0x0020
 
 /*
@@ -338,8 +354,8 @@ static void speed_by_leap_and_move(unsigned slot, Object *o)
 {
     Stage11Speed step = stage11_leap_step(OBJECT_OWN(Stage11Leap, o)->leap);
 
-    o->vx = step.vx;        /* state 0 of a leap started in an emptied slot: both speeds 0 */
-    o->vy = step.vy;
+    object_set_vx_whole(o, (int8_t)(step.vx >> 8));     /* the reference stores the high bytes only: the fractions stay */
+    object_set_vy_whole(o, (int8_t)(step.vy >> 8));
     if (o->facing_left != 0)
         object_negate_velocity_x(slot);
     object_apply_velocity(slot);
@@ -366,7 +382,7 @@ static void load_leap_by_kind(unsigned slot, Object *o)
         unsigned reach = object_distance_x(slot).distance >> 5;
 
         o->vx = stage11_leap_reach(reach);
-        o->vy = (int16_t)(uint16_t)(LEAP_REACH_VY_HIGH << 8);      /* the first step left its Y speed with the fraction 0 */
+        object_set_vy_whole(o, LEAP_REACH_VY_WHOLE);
     }
     if (o->facing_left != 0) {
         object_negate_velocity_x(slot);
@@ -436,7 +452,9 @@ void stage11_kind_32(unsigned slot)
     case 1: list_fly_then_fall(slot, o); break;
     case 2: accelerate_to_speed(slot, o); break;
     case 3: list_then_move(slot); break;
-    default: break;
+    default:
+        /* JumpByStateTable117E11D's table at $C7FD on the disc (sector $1179): four words ($C805 $C88E $C8CF $C90F), then code */
+        stop_unhandled("stage11_kind_32", o->state, 3);
     }
 }
 
@@ -445,10 +463,12 @@ void stage11_kind_32(unsigned slot)
 #define HELD_RELEASE_HEALTH 0x08u       /* the holder (the next slot) lets go below this health */
 #define HELD_PACE_KEEP 0xFCu            /* it takes bits 0 and 1 of the holder's pace off */
 #define HELD_STAYS_OFF 0xFDu            /* and bit 1 of its own loop flags */
-#define HELD_LEAP_VY_HIGH 0xFEu
+#define HELD_LEAP_VY_WHOLE (-2)         /* $FE: kinds $33 and $35 store the Y speed's high byte only */
 
 /*
- * @routine 117E:11D JumpByStateTable117E11D (the table at $C92F, which has no routine of its own in the reference for state 1)
+ * @routine 117E:11D JumpByStateTable117E11D (the table at $C92F; its state 1 is the overlay's code at $C937, which has no routine of its
+ * own in the reference: its disc bytes, sector 117E offset $137, are LDA $2B19,X; STA $2B18,X; LDA $32A9,X; CMP #8; BCS to the RTS;
+ * LDA $3149,X; AND #$FC; STA $3149,X; LDA $30F0,X; AND #$FD; STA $30F0,X; STZ $2B18,X; INC $27A8,X; RTS)
  * @routine 117E:189 LeapByNextFacing117E
  * @routine 117E:19D FallUnlimited117E
  * WHAT IT DOES: Kind $33. State 0: its record. State 1 (the overlay's code at $C937): it takes the colour of the object after it (its
@@ -476,15 +496,17 @@ void stage11_kind_33(unsigned slot)
         o->state++;
         break;
     case 2:
-        o->vy = (int16_t)(uint16_t)(HELD_LEAP_VY_HIGH << 8);       /* in states 0 and 1 only whole speeds were written to it (the holder's hold): both fractions are 0 */
-        o->vx = stage11_held_speed(holder->facing_left);
+        object_set_vy_whole(o, HELD_LEAP_VY_WHOLE);
+        object_set_vx_whole(o, (int8_t)(stage11_held_speed(holder->facing_left) >> 8));
         o->state++;
         break;
     case 3:
         object_apply_gravity_unlimited(slot);
         object_apply_velocity(slot);
         break;
-    default: break;
+    default:
+        /* JumpByStateTable117E11D's table at $C92F on the disc (sector $1179): four words ($40D2 $C937 $C989 $C99D), then code */
+        stop_unhandled("stage11_kind_33", o->state, 3);
     }
 }
 
@@ -509,18 +531,22 @@ void stage11_kind_35(unsigned slot)
     case 0:
         (void)object_load_record(slot);
         break;
+    case 1:                             /* the table's entry $D805: nothing */
+        break;
     case 2:
         if (o->substate != 0) {
             object_apply_gravity(slot);
             object_apply_velocity(slot);
             break;
         }
-        o->vx = stage11_arm_speed(o->facing_left);
-        o->vy = (int16_t)(uint16_t)(HELD_LEAP_VY_HIGH << 8);       /* states 0 and 1 give it no speed: the Y fraction is 0 */
+        o->vx = stage11_arm_speed(o->facing_left);          /* the reference stores the X speed's word */
+        object_set_vy_whole(o, HELD_LEAP_VY_WHOLE);
         o->loop_flags = (uint8_t)(o->loop_flags & ARM_STAYS_OFF);
         o->substate++;
         break;
-    default: break;
+    default:
+        /* JumpByStateTable117F7C7's table at $D7D9 on the disc (sector $1179): three words ($40D2 $D805 $D7DF), then code */
+        stop_unhandled("stage11_kind_35", o->state, 2);
     }
 }
 
@@ -539,7 +565,7 @@ OBJECT_OWN_FITS(Stage11Wave);
 #define WAVE_LEFT_X 0xFFF0u
 #define WAVE_LEFT_VX 0x0110
 #define WAVE_RIGHT_X 0x0110u
-#define WAVE_RIGHT_VX ((int16_t)0xFEF0)
+#define WAVE_RIGHT_VX (-0x0110)
 #define WAVE_TOUCH_HIT 0x21u            /* one in four are given this hit (their touch's), the mark and the colour $8C */
 #define WAVE_MARKED_ATTR 0x8Cu
 #define WAVE_SPEED 0x0240u
@@ -565,7 +591,7 @@ void stage11_kind_38(unsigned slot)
         if (object_play_list(slot, stage11_wave_list()) == FRAME_CHANGED && o->vy < 0)
             o->frame = (uint8_t)(o->frame + 2u);
         object_apply_velocity_x(slot);
-        o->vy = (int16_t)(uint16_t)(scale_by_cosine((uint8_t)(w->wave >> 8), WAVE_SPEED) >> 8);
+        o->vy = scale_by_cosine(whole_angle(w->wave), WAVE_SPEED);
         object_apply_velocity_y(slot);
         w->wave = (uint16_t)(w->wave + WAVE_TURN);
         return;
@@ -584,7 +610,7 @@ void stage11_kind_38(unsigned slot)
         object_set_px_x(o, WAVE_RIGHT_X);
         o->vx = WAVE_RIGHT_VX;
     }
-    if ((object_player_distance_sum(slot, player_x >= WAVE_LEFT_FROM) & 0x03u) == 0) {
+    if ((object_player_distance_sum_far_from(slot, player_x >= WAVE_LEFT_FROM ? OBJECT_FAR_AWAY_CARRIED : OBJECT_FAR_AWAY) & 0x03u) == 0) {
         o->touch_hit = WAVE_TOUCH_HIT;
         w->marked = 1;
         o->sprite_attr = WAVE_MARKED_ATTR;
@@ -629,7 +655,7 @@ enum HeadState { HEAD_LOAD, HEAD_NEAR, HEAD_SPLIT, HEAD_HOME, HEAD_GONE };
 #define SEGMENT_FIRST_LAG 0x03u
 #define SEGMENT_LAG_STEP 0x08u
 #define PIECE_PACE_KEEP 0x87u
-#define HOME_ABOVE ((uint16_t)0xFFE0u)  /* it heads for the point 32 above the player */
+#define HOME_ABOVE (-0x20)              /* it heads for the point 32 above the player */
 #define HOME_TURN 1u
 #define HOME_SWELL 0x00C0u
 #define HOME_SWELL_STEP 2u
@@ -639,7 +665,7 @@ enum HeadState { HEAD_LOAD, HEAD_NEAR, HEAD_SPLIT, HEAD_HOME, HEAD_GONE };
 #define SEGMENT_WAIT_STATE 3u           /* a segment starts once its head has reached this state */
 #define SEGMENT_ANGLE_START 0x4000u
 #define SEGMENT_SWELL 0x0400u
-#define SEGMENT_RADIUS_FULL 0x06u       /* its radius grows by 8 while its high byte is below this */
+#define SEGMENT_RADIUS_FULL 0x06        /* its radius grows by 8 while its high byte is below this */
 #define SEGMENT_RADIUS_STEP 0x0008u
 #define SEGMENT_PLACE_DOWN 0x0004u      /* the first segment is put 4 pixels down from the second's place */
 
@@ -738,7 +764,7 @@ static void home_bobbing(unsigned slot, Object *o)
     h->angle = turn_angle_toward(h->angle,
                                  angle_between_offset(object_px_x(o), object_px_y(o), object_px_x(player), object_px_y(player), 0, HOME_ABOVE),
                                  HOME_TURN);
-    speed = (uint16_t)((uint16_t)(scale_by_cosine(h->bob, HOME_SWELL) >> 8) + HOME_BASE);
+    speed = (uint16_t)(scale_by_cosine(h->bob, HOME_SWELL) + HOME_BASE);
     h->bob = (uint8_t)(h->bob + HOME_SWELL_STEP);
     object_set_velocity_from_angle(o, h->angle, speed);
     object_apply_velocity(slot);
@@ -746,7 +772,8 @@ static void home_bobbing(unsigned slot, Object *o)
 
 /*
  * @routine 117E:7F7 CheckThenJump117E7F7 (the table at $D00C: states 0 to 4)
- * @routine 117F:131 (the overlay's code at $D131, which has no routine of its own in the reference)
+ * @routine 117F:131 (the overlay's code at $D131, which has no routine of its own in the reference: its disc bytes, sector 117F offset
+ * $131, are DEC $3510,X; BNE to the RTS; JMP $4054 (ClearObject); RTS)
  * WHAT IT DOES: Kind $3C. Starts its pieces when it is hit (StartPiecesWhenHit117F), then the handler of its state: 0 loads and spawns, 1 waits for
  * the player to come near, 2 starts its six segments, 3 homes bobbing, 4 counts its wait down and goes at zero.
  * WAITS: no.
@@ -765,7 +792,9 @@ void stage11_kind_3c(unsigned slot)
         if (--OBJECT_OWN(Stage11Head, o)->count == 0)
             object_clear(slot);
         break;
-    default: break;
+    default:
+        /* CheckThenJump117E7F7's table at $D00C on the disc (sector $1179): five words ($D05A $D073 $D07E $D0CF $D131), then code */
+        stop_unhandled("stage11_kind_3c", o->state, HEAD_GONE);
     }
 }
 
@@ -785,7 +814,7 @@ static void orbit_previous(unsigned slot, Object *o)
         object_copy_place(slot - 2u, slot);
         object_set_px_y(o, (uint16_t)(object_px_y(o) + SEGMENT_PLACE_DOWN));
     }
-    object_set_velocity_from_angle(o, (uint8_t)(s->angle >> 8), s->radius);
+    object_set_velocity_from_angle(o, whole_angle(s->angle), s->radius);
     object_apply_velocity(slot);
 }
 
@@ -830,9 +859,9 @@ static void orbiting_skull(unsigned slot, Object *o)
         o->state = 0;
         return;
     }
-    if ((s->radius >> 8) < SEGMENT_RADIUS_FULL)
+    if (step_whole((int16_t)s->radius) < SEGMENT_RADIUS_FULL)
         s->radius = (uint16_t)(s->radius + SEGMENT_RADIUS_STEP);
-    s->angle = (uint16_t)(s->angle + (uint16_t)(scale_by_cosine((uint8_t)(s->phase >> 8), SEGMENT_SWELL) >> 8));
+    s->angle = (uint16_t)(s->angle + scale_by_cosine(whole_angle(s->phase), SEGMENT_SWELL));
     phase = (uint32_t)s->phase + stage11_segment_rate(s->rate);
     s->phase = (uint16_t)phase;
     if (phase > 0xFFFFu) {
@@ -855,6 +884,8 @@ void stage11_kind_3e(unsigned slot)
     case 0: (void)object_load_record(slot); break;
     case 1: wait_on_leader(slot, o); break;
     case 2: orbiting_skull(slot, o); break;
-    default: break;
+    default:
+        /* JumpByStateTable117F13A's table at $D14C on the disc (sector $1179): three words ($D152 $D156 $D180), then code */
+        stop_unhandled("stage11_kind_3e", o->state, 2);
     }
 }

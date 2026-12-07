@@ -20,7 +20,7 @@
 #define ADPCM_MENU 0x24
 #define MUSIC_NONE 0xFF
 #define SCREEN_ROWS_AT_START 240u       /* ex_scrmod's 32 columns by 30 rows */
-#define DISPLAY_LINES_AT_START 0xE1u    /* the display height register written $E0 (a height of that plus one) */
+#define DISPLAY_LINES_AT_START 225u     /* the display's lines once the kernel has set its height (the original's register value $E0, plus one) */
 #define LOAD_PASSES_MAX 8
 
 /* A scene loaded before the first frame: the original made these calls before it installed its interrupt, so none of

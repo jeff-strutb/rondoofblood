@@ -69,7 +69,7 @@ int16_t stage14_piece_vy(unsigned pick);
 
 
 /* ---- the kinds from $35 to $37 (the crawler, its leaping brother and what it breaks into) ---- */
-FrameList stage14_face_list(unsigned index);       /* $B831: the lists of FaceAndAnimate by its Y (0, 2, 4 or 6), a pointer each */
+FrameList stage14_face_list(unsigned index);       /* $B831: the lists of FaceAndAnimate by its number (0 to 3), a pointer each */
 int16_t stage14_drift_speed(unsigned side);             /* $B81A: its X speed by the side of the player (0 or 1): a whole pixel speed */
 uint8_t stage14_throw_wait(unsigned count);             /* $B930: the wait after a throw by its count's low two bits */
 int16_t stage14_leap_across_speed(unsigned index);      /* $B97B: its leap's X speed: a whole pixel speed */
@@ -137,6 +137,7 @@ int16_t stage14_lift_push(unsigned start_arg, bool far_half);   /* $D0EF: the pu
 /* ---- tables read as records ---- */
 Stage14BlockBox stage14_block_partner_box(unsigned frame_less_57);   /* $C8B5: four bytes a frame from $57: the box of kind $4E (a byte) */
 Stage14Speed stage14_fall_offset(unsigned start_arg);   /* $C9A0: what kind $4F sheds: its X and Y speed (whole pixel speeds), by its start argument (two bytes, in a byte) */
-FrameHold stage14_copy_step(unsigned step);             /* $D33E: the mirror's: frames to hold, then the frame of the copy of the player, by its animation step */
+uint8_t stage14_copy_frame(unsigned step);              /* $D33E: the frame of the copy of the player at animation step `step` (< STAGE14_COPY_STEPS) */
+uint8_t stage14_copy_hold(unsigned step);               /* its frames to hold; 0 at the step after the last, where the list ends */
 
 #endif

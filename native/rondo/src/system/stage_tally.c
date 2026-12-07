@@ -7,6 +7,8 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/tally_tables.h"
@@ -20,12 +22,12 @@
 #include "system/reset.h"
 #include "system/stage.h"
 #include "system/state.h"
+#include "video/picture_places.h"
 #include "video/video.h"
 
 #define STAGE_LAST 0x10u                /* zStage $10: its tally only waits and goes back to the title */
 #define SOUND_START 0x5D
 #define SOUND_START_LAST 0x5E
-#define SOUND_STOCK_UP 0x52
 #define SOUND_COUNT 0x01
 #define BOARD_SCRIPT 0x16
 #define BOARD_PIECE_FIRST 5u            /* the stage's spawn rows the board shows: 5, 6 and 7 */
@@ -43,9 +45,9 @@
 #define CELL_HEALTH_UNITS 0x12u
 #define CELL_HEARTS_TENS 0x21u
 #define CELL_HEARTS_UNITS 0x22u
-#define BLOCK_WORDS 0x40u               /* ClearVramBlocks12CF: a block is $40 words */
-#define DIGIT_ROWS 0x5D80u              /* the first ten columns' glyphs: rows from video memory $5D80 */
-#define CELL_ROWS 0x5008u               /* the other cells: rows of eight words from $5008 */
+#define BLOCK_WORDS (BLOCK_TILES * 16u) /* ClearVramBlocks12CF: a block is 4 tiles, $40 words */
+#define ROW_STEP_TILES 4u               /* the next row of a board's four rows: 4 tiles on ($40 words) */
+#define GROUP_STEP_TILES 16u            /* the next group of four rows: 16 tiles on ($100 words) */
 #define WAIT_REVEAL_END 0x40
 #define WAIT_PAUSE 0x40
 #define WAIT_COUNT_END 0xC0
@@ -62,6 +64,20 @@ OBJECT_OWN_FITS(TallyKept);
 static uint8_t *cells(void)
 {
     return g.stage_mask_buffer;
+}
+
+/* A cell's shade (its top two bits, 0 to 3) and the step of it up: the original adds $40 and a carry out of the byte (shade 3 + 1) ends it. */
+static unsigned cell_shade(uint8_t value)
+{
+    return value / SHADE_STEP;
+}
+
+static bool cell_shade_up(uint8_t *value)
+{
+    if (cell_shade(*value) == 3u)
+        return true;
+    *value = (uint8_t)(*value + SHADE_STEP);
+    return false;
 }
 
 /* @routine 12CF:5B5 TallyWait12CF: while the wait is not 0 it takes one off, and the step ends there for this frame. */
@@ -81,22 +97,22 @@ static void tally_next(void)
     g.mode_step++;
 }
 
-/* A video memory word, and its write back (the controller's read and write addresses, words one after another). */
-static uint16_t vram_word(uint16_t address)
+/* A pattern word of the store, and its write back (the words of a tile one after another, on into the next tiles). */
+static uint16_t store_word(TileWord at)
 {
-    return tile_word(address / 16u, address % 16u);
+    return tile_word(at.tile, at.word);
 }
 
-static void vram_put(uint16_t address, uint16_t word)
+static void store_put(TileWord at, uint16_t word)
 {
-    tile_words_put(address / 16u, address % 16u, &word, 1);
+    tile_words_put(at.tile, at.word, &word, 1);
 }
 
-/* @routine 12CF:671 ClearVramBlocks12CF: `blocks` blocks of $40 words of video memory from `address` cleared.
+/* @routine 12CF:671 ClearVramBlocks12CF: `blocks` blocks of 4 tiles ($40 words) from tile `tile` cleared.
    @routine 12CF:698 SetVramWriteAddress12CF */
-static void clear_blocks(uint16_t address, unsigned blocks)
+static void clear_blocks(unsigned tile, unsigned blocks)
 {
-    tile_words_fill(address / 16u, address % 16u, 0, blocks * BLOCK_WORDS);
+    tile_words_fill(tile, 0, 0, blocks * BLOCK_WORDS);
 }
 
 /* @routine 152F:40A StageSplitTens152D: tens and units by subtracts of ten.
@@ -124,26 +140,30 @@ static void tally_digits(void)
 
 /*
  * @routine 12CF:48E TallyCell12CF
- * WHAT IT DOES: Draws cell `index` ($0A up) with value `value`: eight words from rows of eight at $5008 (the shade picks a row of
- * $10 words), its glyph's eight bytes (the picture at $BF54) going into one byte of each word, the other kept as read.
+ * WHAT IT DOES: Draws cell `index` ($0A up) with value `value`: eight words from rows of eight at word 8 of tile 0x500 (the shade
+ * picks the tile, one on per shade), its glyph's eight bytes (the picture at $BF54) going into one byte of each word, the other kept as read.
  */
 static void tally_cell(uint8_t index, uint8_t value)
 {
     uint8_t cell = (uint8_t)(index - DIGIT_CELLS);
-    uint8_t place = (uint8_t)(((cell >> 1) & 0x1Cu) | ((cell & 0x04u) ? 0x20u : 0u) | (cell & 0x03u));
-    uint8_t row = (uint8_t)(place >> 1);
-    uint16_t address = (uint16_t)(CELL_ROWS + ((value >> 2) & 0x30u) + ((row & 0x03u) << 6) + ((unsigned)(row >> 2) << 8));
+    /* the cell's place: its group of eight (cell / 8) a step of 4, its second four (cell / 4 odd) 32 more, the cell in the four added */
+    unsigned place = (cell / 4u % 2u) * 32u + (cell / 8u) * 4u + cell % 4u;
+    unsigned row = place / 2u;                                     /* two cells to a row of words: the place's parity picks the byte */
+    TileWord at = { TALLY_CELL_TILE + cell_shade(value) + (row % 4u) * ROW_STEP_TILES + (row / 4u) * GROUP_STEP_TILES, TALLY_CELL_WORD };
     unsigned picture = (value - 1u) & GLYPH_MASK;                  /* the glyph of the picture at $BF54, eight bytes each */
 
     for (unsigned k = 0; k < 8; k++) {
-        uint16_t word = vram_word((uint16_t)(address + k));
+        TileWord here = { at.tile, at.word + k };
+        uint16_t word = store_word(here);
         uint8_t glyph = tally_cell_glyph_byte(picture, k);
 
-        if ((place & 0x01u) == 0)
+        /* picture data packed for the engine: the two cells of a place pair each own one byte of the word (eight pattern bytes, high
+           byte first for the even place), so the word is built from this cell's byte and the other cell's byte as it stands */
+        if (place % 2u == 0)
             word = (uint16_t)((word & 0x00FFu) | glyph << 8);
         else
             word = (uint16_t)((word & 0xFF00u) | glyph);
-        vram_put((uint16_t)(address + k), word);
+        store_put(here, word);
     }
 }
 
@@ -151,13 +171,9 @@ static void tally_cell(uint8_t index, uint8_t value)
 static void tally_digit_cell(uint8_t index)
 {
     for (;;) {
-        unsigned next;
-
         tally_cell(index, cells()[index]);
-        next = cells()[index] + SHADE_STEP;
-        if (next > 0xFFu)
+        if (cell_shade_up(&cells()[index]))
             return;
-        cells()[index] = (uint8_t)next;
     }
 }
 
@@ -169,7 +185,7 @@ static void tally_health(void)
     if (g.player_health >= 0x0A)
         tally_digit_cell(CELL_HEALTH_TENS);
     else
-        clear_blocks(0x5440u, 1);
+        clear_blocks(TALLY_HEALTH_TENS_TILE, 1);
 }
 
 /* @routine 12CF:5DD TallyHearts12CF: the hearts as the health, the tens from 10 up. */
@@ -180,21 +196,7 @@ static void tally_hearts(void)
     if (g.hearts >= 10)
         tally_digit_cell(CELL_HEARTS_TENS);
     else
-        clear_blocks(0x5540u, 1);
-}
-
-#define STOCK_TOP 99                   /* the stock's most */
-/* @routine 12CF:597: a life (the stock one up, 99 at its top) and sound $52. */
-static void stock_up_with_sound(void)
-{
-    uint8_t stock = g.stock;
-
-    if (stock >= STOCK_TOP)
-        stock = STOCK_TOP;
-    else
-        stock = (uint8_t)(stock + 1u);
-    g.stock = stock;
-    sound_play(SOUND_STOCK_UP);
+        clear_blocks(TALLY_HEARTS_TENS_TILE, 1);
 }
 
 /* @routine 12CF:35E TallyStart12CF, 12CF:372 TallyStartStage10_12CF */
@@ -240,9 +242,9 @@ static WaitRun tally_board(void)
     OBJECT_OWN(TallyKept, &g.objects[KEPT_SLOT])->hearts_kept = g.hearts;
     if (g.player_health == HEALTH_FULL)
         g.objects[FULL_MARK_SLOT].frame = FULL_MARK_FRAME;
-    clear_blocks(0x5000u, 0x0E);
-    clear_blocks(0x5400u, 0x0C);
-    clear_blocks(0x5D80u, 0x0A);
+    clear_blocks(TALLY_CLEAR_FIRST_TILE, TALLY_CLEAR_FIRST_BLOCKS);
+    clear_blocks(TALLY_CLEAR_SECOND_TILE, TALLY_CLEAR_SECOND_BLOCKS);
+    clear_blocks(TALLY_DIGIT_TILE, TALLY_CLEAR_DIGITS_BLOCKS);
     for (unsigned i = 0; i < TALLY_CELLS; i++)
         cells()[i] = tally_cell_start(i);
     tally_next();
@@ -253,14 +255,13 @@ static WaitRun tally_board(void)
 /*
  * @routine 12CF:403 TallyReveal12CF
  * WHAT IT DOES: Once every cell is 0, a wait of $40 and the next step. Else a random cell not yet 0 goes up a shade ($40, 0 when it
- * carries) and is drawn: one of the first ten as its 16-word glyph (the picture at $C034) at the rows from $5D80, the others by
+ * carries) and is drawn: one of the first ten as its 16-word glyph (the picture at $C034) at the rows from tile 0x5D8, the others by
  * TallyCell12CF.
  */
 static void tally_reveal(void)
 {
     unsigned index;
     uint8_t old;
-    unsigned sum;
 
     for (index = TALLY_CELLS; index-- > 0;)
         if (cells()[index] != 0)
@@ -278,20 +279,20 @@ static void tally_reveal(void)
             break;
     }
     old = cells()[index];
-    sum = old + SHADE_STEP;
-    cells()[index] = sum > 0xFFu ? 0 : (uint8_t)sum;
+    if (cell_shade_up(&cells()[index]))
+        cells()[index] = 0;
     if (index >= DIGIT_CELLS) {
         tally_cell((uint8_t)index, old);
         return;
     }
     {
-        uint16_t address = (uint16_t)(DIGIT_ROWS + ((old >> 2) & 0x30u) + ((index & 0x03u) << 6) + ((unsigned)(index >> 2) << 8));
+        TileWord at = { TALLY_DIGIT_TILE + cell_shade(old) + (index % 4u) * ROW_STEP_TILES + (index / 4u) * GROUP_STEP_TILES, 0 };
         unsigned picture = (old - 1u) & GLYPH_MASK;                /* the glyph of the picture at $C034, 32 bytes each */
 
         for (unsigned k = 0; k < 16; k++) {
             uint16_t word = tally_digit_glyph_word(picture, k);
 
-            vram_put((uint16_t)(address + k), word);
+            store_put((TileWord){ at.tile, at.word + k }, word);
         }
     }
 }
@@ -318,7 +319,7 @@ static void tally_count(void)
     if (g.player_health != 0) {
         g.player_health--;
         tally_health();
-        points = 1;                                        /* the original's packed decimal $01 */
+        points = 1;
     } else {
         if (tally_waits())
             return;
@@ -334,10 +335,10 @@ static void tally_count(void)
         }
         g.hearts--;                                         /* SED SBC #1: one less (it is not 0 here) */
         tally_hearts();
-        points = 10;                                        /* the original's packed decimal $10 */
+        points = 10;
     }
-    if (score_add_byte(points)) {
-        stock_up_with_sound();
+    if (score_add_points(points)) {
+        give_extra_life();       /* @routine 12CF:597 StockUpWithSound12CF: the stock one up, held at 99, sound $52 (GiveExtraLife) */
         hud_shown_stock_set(g.stock);
     }
     score_blend();                      /* $91AC BlendStageScoreRowsLong */
@@ -368,7 +369,7 @@ static void tally_stock_bonus(void)
 {
     if (tally_waits())
         return;
-    stock_up_with_sound();
+    give_extra_life();       /* @routine 12CF:597 StockUpWithSound12CF: the stock one up, held at 99, sound $52 (GiveExtraLife) */
     stock_blend();
     player_own()->tally_wait = WAIT_STOCK_BONUS;
     tally_next();
@@ -415,8 +416,11 @@ WaitRun stage_sub_tally(void)
             return run;
         at = 3;
         /* fall through */
-    default:
+    case 3:
         break;
+    default:
+        fprintf(stderr, "rondo: stage_sub_tally: piece %u, there are 4\n", (unsigned)at);
+        exit(1);
     }
     switch (g.mode_step) {
     case 0:
@@ -448,7 +452,9 @@ WaitRun stage_sub_tally(void)
         tally_end();
         break;
     default:
-        break;
+        /* StageSubModeTally12CFSteps $934E (disc sector 1471 offset 0x34E, and the same in every long build): 8 words, then code (20B5 95A5) */
+        fprintf(stderr, "rondo: stage_sub_tally: step %u, the table has 8 entries\n", (unsigned)g.mode_step);
+        exit(1);
     }
     at = 0;
     return WAIT_DONE;

@@ -7,7 +7,6 @@
  */
 #include "player/maria_e2.h"
 #include "player/maria_objects_internal.h"
-#include "player/player_place.h"
 
 /* The flash of kinds 1 and 2 (her companions): the rows it has risen, and its index into the companion offsets tables. */
 #define COMPANION_ROWS(o) (MARIA_OBJECT_OWN(o)->companion_rows)
@@ -17,7 +16,8 @@ enum {
     COMPANION_ANIMATION = 3, COMPANION_FOOT_ROWS = 0x10, COMPANION_ON_FLOOR = 0x08, COMPANION_HOLD = 0x10,
     COMPANION_END_SCRIPT = 8, COMPANION_HIT_TIMER = 8, SUB_MODE_ENDING = 3,
     KIND3_SPRITE_SET = 1, KIND3_FRAME = 0x2B, KIND3_TIMER = 0x80, KIND4_SPRITE_SET = 3, KIND4_ANIMATION = 0x13,
-    ANIMATION_STOPPED = 0xFF
+    ANIMATION_STOPPED = 0xFF,
+    COMPANION_KINDS = 6                 /* the words of MariaCompanionHandlers */
 };
 
 /*
@@ -59,16 +59,16 @@ void maria_object_at_player_place(unsigned slot)
  * below 8, her invincibility runs or the game is in sub-mode 3 (then it is emptied).
  * WAITS: no.
  * UNCLEAR: the terrain read's point. The record (and the bytes at $C5DA..$C5E8) gives it the Y high byte `ADC #0` of the low byte's
- * sum, that is the sum itself (plus the carry of its add), where Richter's twin gives 0. Written as the bytes have it: the read
- * is made at a Y far down the map, which a stage answers with nothing, so the hold is probably never given. The branch that skips
- * the read on a carry out of that second add can never be taken (the carry of the first add leaves the low byte at $0F or less).
+ * sum, that is the sum itself (plus the carry of its add), where Richter's twin gives 0. Written as the bytes have it. The branch
+ * that skips the read on a carry out of that second add is the reference's own `if (s.carry) return`: the carry of the first add
+ * leaves the low byte at $0F or less, so low plus the carry never passes $FF.
  */
 static void companion_kind1(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Object *she = maria();
     uint8_t index;
-    unsigned sum, high;
+    unsigned sum, low, high;
 
     if (o->state != 0) {
         if (o->anim_timer != 0 && --o->anim_timer == 0) {
@@ -79,7 +79,7 @@ static void companion_kind1(unsigned slot)
         index = COMPANION_INDEX(o);
         /* Y: the low byte only, as the original wrote it; state 0 set the whole Y (her whole Y plus the offset, so the screen number is 1
            when she is low on the screen) and the fraction, and both stay: run-time state, kept by the named operation */
-        object_set_px_y_in_screen(o, (uint8_t)((uint8_t)-COMPANION_ROWS(o) + maria_companion_y_offset(index) + object_px_y_in_screen(she)));
+        object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(she) + maria_companion_y_offset(index) - COMPANION_ROWS(o)));
         COMPANION_ROWS(o)++;
         if (!maria_object_animation_wait(slot))
             return;
@@ -101,14 +101,15 @@ static void companion_kind1(unsigned slot)
     object_set_px_y(o, (uint16_t)(object_px_y(she) + maria_companion_y_offset(index)));
     /* slots 1 and 2 are emptied by every routine that gives them a kind, are not scrolled (under $10), and their X is written only
        here: its screen byte and fraction stay 0, so the low-byte write is the whole X */
-    o->x = (uint32_t)(uint8_t)(object_px_x_in_screen(she) + maria_companion_x_offset(index)) << 8;
+    object_set_px_x(o, (uint8_t)(object_px_x_in_screen(she) + maria_companion_x_offset(index)));
+    /* the reference (maria_objects_slots.c MariaObjectKind1): the point's low byte is her Y low byte plus $10 (temp02), its high byte
+       that low byte plus the add's carry (temp03, an `ADC #0` of the low byte's sum); a carry out of that second add returns */
     sum = (unsigned)object_px_y_in_screen(she) + COMPANION_FOOT_ROWS;
-    high = (sum & 0xFF) + (sum >> 8);
+    low = sum & 0xFF;
+    high = low + (sum >> 8);
     if (high > 0xFF)
-        return;                                         /* never taken: see UNCLEAR above */
-    /* the read point is the sum's low byte in both halves, plus the carry in the upper one: (low + carry) * 256 + low, as one value
-       (no overflow: low + carry <= $FF was just checked) */
-    if ((stage_tile_read(object_px_x_in_screen(she), (uint16_t)((sum & 0xFF) * 0x0101u + (sum >> 8) * 0x0100u)).answer & COMPANION_ON_FLOOR) != 0)
+        return;
+    if ((stage_tile_read(object_px_x_in_screen(she), (uint16_t)(high * 0x100u + low)).answer & COMPANION_ON_FLOOR) != 0)
         o->anim_timer = COMPANION_HOLD;
 }
 
@@ -167,7 +168,7 @@ static void companion_kind4(unsigned slot)
         return;
     }
     maria_object_move(slot);
-    if (maria_object_animation_ended_after_tick(slot)) {
+    if (maria_object_animation_running(slot)) {
         object_clear(slot);
         return;
     }
@@ -178,8 +179,7 @@ static void companion_kind4(unsigned slot)
  * @routine 01E1:6EF MariaRunCompanionKind
  * @routine 01E1:6E3 MariaRunCompanions
  * WHAT IT DOES: Runs her companions in slots 1 and 2, each by its kind: none for 0, the flash for 1 and 2, kind 3, kind 4 for 4 and 5.
- * (The record's table of handlers has six words, kinds 0 to 5; a kind past 5 in these slots would run the bytes after it, and nothing
- * puts one there.)
+ * (The record's table of handlers has six words, kinds 0 to 5, MariaCompanionHandlers at $C6F7.)
  * WAITS: no.
  */
 void maria_run_companions(void)
@@ -200,8 +200,12 @@ void maria_run_companions(void)
         case 5:
             companion_kind4(slot);
             break;
-        default:                                        /* 0 is empty (MariaObjectSlot: nothing) */
+        case 0:                                         /* the table's word is MariaObjectSlot ($C703): nothing */
             break;
+        default:
+            /* MariaCompanionHandlers ($C6F7, read from the disc) has six words, $C703, $C58D, $C58D, $C645, $C67A and $C67A; what
+               follows ($D9A6, $DA60) is not entries: a kind from 6 on has no routine in the original */
+            maria_stop_past_table("maria_run_companions", g.objects[slot].kind, COMPANION_KINDS);
         }
     }
 }

@@ -3,6 +3,8 @@
  * and the read of his columns after the camera has moved him.
  */
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "player/player_internal.h"
@@ -13,6 +15,7 @@ enum {
     START_NEW_RUN = 0,                  /* g.stage_start: a new run: the item and the hearts too */
     START_HEALTH = 1,                   /* the health too */
     START_STAND = 2,                    /* only the stand */
+    START_CLEAR = 3,                    /* the clear, and the stand after it */
     START_HEARTS = 10,                  /* the hearts a new run starts with */
     START_HEALTH_FULL = 0x5C,
     OWN_OBJECTS_FIRST = 1,
@@ -26,6 +29,7 @@ enum {
     LEAP_NO_SCRIPT_BIT = 0x20,          /* a hit with this bit set does not start the second script */
     LEAP_ANIMATION = 0x22,
     LEAP_KIND = 1,                      /* the kind object 0 takes in the leap */
+    LEAP_UP = -0x0180,                  /* the leap's Y speed (8.8) */
     FLOOR_COLUMNS = 3,
     TILE_FLOOR_BITS = 0x81,
     PUSH_ON_FLOOR = 0x01
@@ -33,8 +37,8 @@ enum {
 
 /*
  * @routine 01B9:11E RichterClearWork
- * WHAT IT DOES: Clears the player's work: his own variables (the original's block at $3BC0 to $3BFF) and the pad bytes and
- * pushes at the start of the zero page ($20C0 to $20D8).
+ * WHAT IT DOES: Clears the player's work: his own variables (the columns, the climb, the crash, the hold, the jump and the like) and
+ * the pad bytes, pushes and the rider of the raft.
  * WAITS: no.
  */
 static void clear_work(void)
@@ -55,7 +59,7 @@ static void clear_work(void)
     g.crash_phase = 0;
     g.crash_meeting = 0;
     g.pad_override_spare = 0;
-    g.raft_rider = 0;                   /* $20D5, in the same block */
+    g.raft_rider = 0;
     for (i = 0; i < sizeof g.column_hit; i++) {
         g.column_hit[i] = 0;
         g.column_row[i] = 0;
@@ -77,7 +81,7 @@ static void clear_work(void)
     g.whip_struck = 0;
     g.held = 0;
     g.held_count = 0;
-    g.feet_on_mark = 0;
+    g.feet_on_mark = false;
     g.slow_timer = 0;
     g.kept_raster_stage = 0;
     for (i = 0; i < sizeof g.stage_hit_report; i++)
@@ -107,9 +111,10 @@ static void clear_keep_place(void)
     uint8_t facing = o->facing_left;
 
     object_clear(PLAYER_SLOT);
-    /* object_clear emptied the slot (screen byte and fraction 0), so the place is the two low bytes alone */
-    o->x = (uint32_t)x << 8;
-    o->y = (uint32_t)y << 8;
+    /* The reference (richter_state.c clear_keep_place) puts back OBJ_X_LO, OBJ_Y_LO and the facing after ClearObject, so the screen
+       numbers and the fractions stay 0: the pixel's low byte set on the emptied place. */
+    object_set_px_x_in_screen(o, x);
+    object_set_px_y_in_screen(o, y);
     o->facing_left = facing;
 }
 
@@ -120,8 +125,10 @@ static void clear_keep_place(void)
  * @routine 01B9:154 RichterStartClear
  * @routine 01B9:167 RichterStartStand
  * WHAT IT DOES: Starts Richter as g.stage_start says. Each of the four starts goes on into the next: 0 a new run (no item,
- * $10 hearts), 1 the health ($5C), 3 (and any other value) the clear (his work and object cleared, kept where he is, live,
- * hit timer 1), 2 the stand (the item not yet used, standing), and each ends in the sound of the first frame.
+ * $10 hearts), 1 the health ($5C), 3 the clear (his work and object cleared, kept where he is, live, hit timer 1), 2 the stand (the
+ * item not yet used, standing), and each ends in the sound of the first frame. A value past 3 has no start: the table has four
+ * words (PlayerStartHandlers, the disc at sector $1B9 offset $116: A14A A150 A167 A154, then 03F3 and C040, which are not
+ * handlers), where the reference's C (richter_state.c RichterStart) takes anything past 2 as the clear.
  * WAITS: no.
  */
 void player_start(void)
@@ -129,6 +136,10 @@ void player_start(void)
     Object *o = richter();
     uint8_t how = g.stage_start;
 
+    if (how > START_CLEAR) {
+        fprintf(stderr, "player_start: stage start %u, the table has 4 starts (0 to 3)\n", (unsigned)how);
+        exit(1);
+    }
     if (how == START_NEW_RUN) {
         ITEM_IN_HAND = 0;
         HEARTS = START_HEARTS;
@@ -161,11 +172,11 @@ void player_leap_clearing_others(void)
 
     for (object = OWN_OBJECTS_FIRST; object < OWN_OBJECTS_END; object++)
         object_clear(object);
-    list_channel_start(LEAP_CHANNEL, 2, LEAP_LIST);
+    list_channel_start(LEAP_CHANNEL, LIST_KIND_ONCE, LEAP_LIST);
     player_start_hit_script(LEAP_SCRIPT);
     if (g.held == 0 && !(o->hit_taken & LEAP_NO_SCRIPT_BIT))
         player_start_hit_script(LEAP_SCRIPT_UNLESS_HELD);
-    o->vy = -0x0180;
+    o->vy = LEAP_UP;
     player_animation_set(LEAP_ANIMATION);
     o->vx = player_leap_speed(o->facing_left);
     o->state = STATE_STAND;
@@ -194,7 +205,6 @@ void player_clear_others_keep_whip(void)
 
 /*
  * @routine 01B9:02A RichterApplyMoveAndPush
- * @routine 01B9:027 RichterApplyMoveAndPushGoTo
  * WHAT IT DOES: After his move: reads the five columns under him and, if none of the first three is solid or a floor, lets a
  * push on the floor lift him by the push's depth (g.push_floor_depth), which is then cleared.
  * WAITS: no.
@@ -216,7 +226,7 @@ void player_apply_move_and_push(void)
 }
 
 /*
- * @routine 01B9:027 RichterApplyMoveAndPushGoTo ($A027, the play step's last call)
+ * @routine 01B9:027 RichterApplyMoveAndPushGoTo (the overlay's entry at $A027, the play step's last call)
  * WHAT IT DOES: The stage flow's entry for the move after the frame: player_apply_move_and_push.
  * WAITS: no.
  */

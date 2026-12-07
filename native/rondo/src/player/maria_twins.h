@@ -33,8 +33,6 @@ void maria_pad_forces_off(void);
 void maria_turn_on_press(void);
 /* @routine 01DE:17F MariaAirTurn: her turn in the air. */
 void maria_air_turn(void);
-/* @routine 01E1:4E4 MariaStateDoubled: twice the state of the object whose code is running (g.richter_object). */
-uint8_t maria_state_doubled(void);
 /* @routine 01E1:28B MariaSetVelocityYFromTable, 01E1:2BC MariaSetVelocityXFromTable: the object's speed from her table, entry `entry`. */
 void maria_set_velocity_y_from_table(unsigned slot, unsigned entry);
 void maria_set_velocity_x_from_table(unsigned slot, unsigned entry);

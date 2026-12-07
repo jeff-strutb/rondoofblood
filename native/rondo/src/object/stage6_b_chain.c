@@ -29,14 +29,6 @@ static inline void set_part_direction(Object *o, uint16_t direction) { OBJECT_OW
 static inline uint16_t part_swing(Object *o) { return OBJECT_OWN(ChainPart, o)->swing; }
 static inline void set_part_swing(Object *o, uint16_t swing) { OBJECT_OWN(ChainPart, o)->swing = swing; }
 
-/* BecomeKindInA's view of the kind it turns an object into: place 0, a count it sets to 3 (the record writes that place whatever
-   the kind given; no caller of the routine is known, in the port or on the overlay's disc sectors). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t count;
-} Stage6NewKind;
-OBJECT_OWN_FITS(Stage6NewKind);
-#define NEW_KIND_COUNT(o) (OBJECT_OWN(Stage6NewKind, o)->count)
-
 #define KIND_PART 0x2Bu                 /* a part of the chain */
 #define KIND_WALKER 0x2Cu               /* what the last part splits into */
 #define KIND_DEBRIS 0x9Bu               /* what a part ends as */
@@ -47,26 +39,12 @@ OBJECT_OWN_FITS(Stage6NewKind);
 #define SPLIT_WALKERS_MAX 2u            /* and fewer walkers than this are out */
 #define SLOT_FIRST_FREE 0x30u           /* the free slots a walker takes: $30 to $3F */
 #define SLOT_END_FREE 0x40u
-#define SWING_CENTRE 0x40u              /* the direction's angle the swing is pulled back toward */
+#define SWING_CENTRE 0x4000u            /* the direction (8.8: angle $40) the swing is pulled back toward */
 #define SWING_PULL 0x000Au
 #define HIT_MARKS 0xE0u                 /* hit status bits 5 to 7: the player's attack marks */
 #define TILE_FLOOR_ANY 0x01u            /* the attribute bit of a column that has floor */
 #define TILE_COLUMN_LEFT_AHEAD 1u       /* the floor lookup's column ahead of an object moving left, and moving right */
 #define TILE_COLUMN_RIGHT_AHEAD 2u
-
-/*
- * @routine 0A99:6BD BecomeKindInA0A99
- * WHAT IT DOES: Turns the object into the kind given, with byte D 3 and its state back to 0.
- * WAITS: no.
- */
-void stage6_become_kind_in_a(unsigned slot, uint8_t kind)
-{
-    Object *o = &g.objects[slot];
-
-    o->kind = kind;
-    NEW_KIND_COUNT(o) = 3;
-    o->state = 0;
-}
 
 /*
  * @routine 0A9A:7B7 RunByState0A9A
@@ -86,7 +64,7 @@ void stage6_kind_2b(unsigned slot)
         o->kind = KIND_DEBRIS;
         o->state = 0;
         break;
-    default: break;                             /* the table has four handlers: a later state is never reached */
+    default: stage6_past_the_table("stage6_kind_2b", (unsigned)o->state, 4); break;
     }
 }
 
@@ -98,11 +76,11 @@ void stage6_kind_2b(unsigned slot)
 void stage6_drift_with_scroll_speed(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint8_t speed = g.speed_x[0];
+    int8_t speed = g.speed_x[0];
 
     if (speed == 0)
         return;
-    object_set_px_x(o, (uint16_t)(object_px_x(o) + stage6_scroll_drift_step(speed >> 7)));
+    object_set_px_x(o, (uint16_t)(object_px_x(o) + stage6_scroll_drift_step(speed < 0)));
 }
 
 /*
@@ -137,7 +115,7 @@ void stage6_swing_direction_about_40(unsigned slot)
     stage6_last_part_become_kind_2c(slot);
     direction = (uint16_t)(part_direction(o) + part_swing(o));
     set_part_direction(o, direction);
-    if ((direction >> 8) < SWING_CENTRE)
+    if (direction < SWING_CENTRE)
         set_part_swing(o, (uint16_t)(part_swing(o) + SWING_PULL));
     else
         set_part_swing(o, (uint16_t)(part_swing(o) - SWING_PULL));

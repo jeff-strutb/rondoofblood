@@ -5,6 +5,9 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "audio/audio.h"
 #include "data/stage1_end_tables.h"
 #include "object/object.h"
@@ -68,7 +71,7 @@ void stage1_kind_2b(unsigned slot)
             if (--f->rounds != 0)
                 break;
         }
-        music_fade(0x0C);
+        music_fade(MUSIC_FADE_CD_SHORT);
         script_slot_start(5, 2, 0x81);
         f->wait = 0x50;
         o->state++;
@@ -87,7 +90,7 @@ void stage1_kind_2b(unsigned slot)
         o->state++;
         f->wait = 0x80;
         break;
-    default:                            /* @routine 025B:435 */
+    default:                            /* @routine 025B:435: the original's last branch, taken by every state past 4 (stage00_objects_a.c:98 FlyInAndAnnounce025B; nothing raises the state past 5) */
         if (--f->wait != 0)
             break;
         g.sub_step = 3;
@@ -171,12 +174,15 @@ void stage1_kind_2d(unsigned slot)
         o->anim_timer = 0;
         o->state++;
         break;
-    default:                            /* @routine 025C:7A8 */
+    case 3:                             /* @routine 025C:7A8 (the last state: nothing raises it) */
         (void)object_play_list(slot, stage1_flyer_list(S1F_LIST_FALL));
         o->vx = (int16_t)(o->vx - 8);
         o->vy = (int16_t)(o->vy + 0x20);
         object_apply_velocity(slot);
         shed(slot);
         break;
+    default:
+        fprintf(stderr, "rondo: stage1_kind_2d: state %u is outside 0 to 3\n", (unsigned)(o->state));
+        exit(1);
     }
 }

@@ -15,9 +15,8 @@ typedef struct Stage2sSpeed {
     int16_t vx, vy;
 } Stage2sSpeed;
 
-/* @routine 05CC:294 FollowThenHomeIn: the X speed (whole pixels, 8.8) by the follower's place (0 to 3: its slot less $11, doubled, with
-   the facing of slot $10). */
-int16_t stage2s_follow_vx(unsigned place);
+/* @routine 05CC:294 FollowThenHomeIn: the X speed (whole pixels, 8.8) by the follower (its slot less $11) and the facing of slot $10 (0 or 1). */
+int16_t stage2s_follow_vx(unsigned follower, unsigned facing);
 /* FollowThenHomeIn: what an aim byte gains a frame towards 0 (negative or not). */
 uint8_t stage2s_aim_step(bool negative);
 /* @routine 05CC:103 LoadRecordLaunchByFacing: the X speed at the launch (whole pixels, 8.8), and the X speed after it, by the facing. */

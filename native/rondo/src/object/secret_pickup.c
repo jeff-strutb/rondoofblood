@@ -5,6 +5,8 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/secret_pickup_tables.h"
@@ -21,14 +23,13 @@
 #define REST_SOUND 0x51
 #define START_SOUND 0x5C                /* played at the start, and kept as the fade's sound */
 #define LIST_CHANNEL 5
-#define LIST_KIND 2
+#define LIST_KIND LIST_KIND_ONCE
 #define SCRIPT_KIND 1
 #define FIRST_ROUND 6                   /* scripts in the first round */
 #define SECOND_ROUND 8
 #define PIECES 8u
 #define PIECE_FIRST_SLOT 0x20u
 #define PIECE_END_SLOT 0x40u
-#define FADE_KIND 0x0C
 #define FADE_SENDS_SOUND 0x08u          /* stage_flags bit 3 */
 #define SUB_STEP_DONE 6
 
@@ -98,18 +99,16 @@ static void start(unsigned slot, const SecretPickup *p)
         object_set_px_x(o, (uint8_t)(p->x - scroll));   /* screen 0, the boss's fraction kept */
         break;
     case PICKUP_PLACE_LEVEL: {
-        /* the low byte less the scroll's low byte, the high byte less the scroll's level screen and the borrow */
-        unsigned borrow = (uint8_t)p->x < scroll ? 1u : 0u;
-
-        object_set_px_x_in_screen(o, (uint8_t)((uint8_t)p->x - scroll));
-        object_set_x_screen(o, (uint8_t)((p->x >> 8) - g.x_hi_screen[0] - borrow));
+        /* the level position less the scroll's level position (16 bits: the reference subtracts the low bytes, then the high bytes
+           with the borrow), the boss's fraction kept */
+        object_set_px_x(o, (uint16_t)(p->x - scroll_level_x(0)));
         break;
     }
     }
     object_set_px_y(o, p->y_in_screen);
     list_channel_start(LIST_CHANNEL, LIST_KIND, p->list);
     script_slot_start(p->start_slot, SCRIPT_KIND, p->start_script);
-    music_fade(FADE_KIND);
+    music_fade(MUSIC_FADE_CD_SHORT);
     g.stage_flags |= FADE_SENDS_SOUND;
     g.fade_sound = START_SOUND;
     if (g.time_slow_mode == 0) {
@@ -130,12 +129,12 @@ static void start(unsigned slot, const SecretPickup *p)
    @routine 13FA:76E SubStepPickupWait13FA76E
    @routine 16CA:780 SubStepPickupWait16CA780
    @routine 18DA:788 SubStepPickupWait18DA788 */
-static void wait(unsigned slot, ObjectOverlay overlay)
+static void pickup_wait(unsigned slot, ObjectTablesStage stage)
 {
     Object *o = &g.objects[slot];
     SecretPickupOwn *own = OBJECT_OWN(SecretPickupOwn, o);
 
-    (void)object_play_list(slot, secret_pickup_wait_list(overlay));
+    (void)object_play_list(slot, secret_pickup_wait_list(stage));
     if (--own->timer == 0)
         o->state++;
 }
@@ -153,12 +152,12 @@ static void wait(unsigned slot, ObjectOverlay overlay)
    @routine 13FA:78B SubStepPickupFirstScripts13FA78B
    @routine 16CA:79D SubStepPickupFirstScripts16CA79D
    @routine 18DA:7A5 SubStepPickupFirstScripts18DA7A5 */
-static void first_round(unsigned slot, ObjectOverlay overlay, const SecretPickup *p)
+static void first_round(unsigned slot, ObjectTablesStage stage, const SecretPickup *p)
 {
     Object *o = &g.objects[slot];
     SecretPickupOwn *own = OBJECT_OWN(SecretPickupOwn, o);
 
-    if (object_play_list(slot, secret_pickup_wait_list(overlay)) != FRAME_LIST_ENDED)
+    if (object_play_list(slot, secret_pickup_wait_list(stage)) != FRAME_LIST_ENDED)
         return;
     script_slot_start(p->first_slot, SCRIPT_KIND, (uint8_t)(p->first_scripts + own->count));
     if (++own->count < FIRST_ROUND)
@@ -241,9 +240,9 @@ static void second_round(unsigned slot, const SecretPickup *p)
    @routine 13FB:002 SubStepPickupFall13FB002
    @routine 16CB:010 SubStepPickupFall16CB010
    @routine 18DB:018 SubStepPickupFall18DB018 */
-static void fall(unsigned slot, ObjectOverlay overlay)
+static void fall(unsigned slot, ObjectTablesStage stage)
 {
-    (void)object_play_list(slot, secret_pickup_fall_list(overlay));
+    (void)object_play_list(slot, secret_pickup_fall_list(stage));
     if ((object_stop_on_landing(slot, 0, true, false) & PROBE_FLOOR) == 0)
         return;
     sound_play(LAND_SOUND);
@@ -262,9 +261,9 @@ static void fall(unsigned slot, ObjectOverlay overlay)
    @routine 13FB:01D SubStepPickupRest13FB01D
    @routine 16CB:02B SubStepPickupRest16CB02B
    @routine 18DB:033 SubStepPickupRest18DB033 */
-static void rest(unsigned slot, ObjectOverlay overlay, const SecretPickup *p)
+static void rest(unsigned slot, ObjectTablesStage stage, const SecretPickup *p)
 {
-    (void)object_play_list(slot, secret_pickup_fall_list(overlay));
+    (void)object_play_list(slot, secret_pickup_fall_list(stage));
     if (g.objects[slot].frame == p->sound_frame)
         sound_play(REST_SOUND);
 }
@@ -282,11 +281,11 @@ static void rest(unsigned slot, ObjectOverlay overlay, const SecretPickup *p)
    @routine 13FD:5E8 ErodePatterns13FD5E8
    @routine 16CA:2AA ErodePatterns16CA2AA
    @routine 18DA:272 ErodePatterns18DA272 */
-static void erode(ObjectOverlay overlay)
+static void erode(ObjectTablesStage stage)
 {
     for (unsigned pattern = 0; pattern < SECRET_PICKUP_PATTERNS; pattern++) {
         for (unsigned n = 0; n < SECRET_PICKUP_PATTERN_WORDS; n++) {
-            TileWord at = secret_pickup_pattern_word(overlay, pattern, n);
+            TileWord at = secret_pickup_pattern_word(stage, pattern, n);
             uint16_t word = tile_word(at.tile, at.word);
 
             word = (uint16_t)((uint8_t)((word >> 8) >> 1) << 8 | (uint8_t)(word << 1));
@@ -307,9 +306,9 @@ static void erode(ObjectOverlay overlay)
    @routine 13FB:074 SubStepPickupErase13FB074
    @routine 16CB:082 SubStepPickupErase16CB082
    @routine 18DB:08A SubStepPickupErase18DB08A */
-static void erase(unsigned slot, ObjectOverlay overlay)
+static void erase(unsigned slot, ObjectTablesStage stage)
 {
-    erode(overlay);
+    erode(stage);
     if (--OBJECT_OWN(SecretPickupOwn, &g.objects[slot])->timer != 0)
         return;
     g.sub_step = SUB_STEP_DONE;
@@ -331,22 +330,27 @@ static void erase(unsigned slot, ObjectOverlay overlay)
  * @routine 18DA:704 SubStepPickup18DA704
  * WHAT IT DOES: The hit check, then its state: start, wait, the two rounds of scripts, the fall, the rest, the erosion.
  */
-void secret_pickup(unsigned slot, ObjectOverlay overlay)
+void secret_pickup(unsigned slot, ObjectTablesStage stage)
 {
-    const SecretPickup *p = secret_pickup_of(overlay);
+    const SecretPickup *p = secret_pickup_of(stage);
 
-    if (p == NULL)
-        return;
+    if (p == NULL) {
+        fprintf(stderr, "rondo: secret_pickup: %s has no pickup numbers\n", object_tables_stage_name(stage));
+        exit(1);
+    }
     hit_check(slot);
     switch (g.objects[slot].state) {
     case 0: start(slot, p); break;
-    case 1: wait(slot, overlay); break;
-    case 2: first_round(slot, overlay, p); break;
+    case 1: pickup_wait(slot, stage); break;
+    case 2: first_round(slot, stage, p); break;
     case 3: second_round(slot, p); break;
-    case 4: fall(slot, overlay); break;
-    case 5: rest(slot, overlay, p); break;
-    case STATE_ERODING: erase(slot, overlay); break;
-    default: break;
+    case 4: fall(slot, stage); break;
+    case 5: rest(slot, stage, p); break;
+    case STATE_ERODING: erase(slot, stage); break;
+    default:
+        fprintf(stderr, "rondo: secret_pickup: state %u is past the last the state table has (%u)\n", (unsigned)g.objects[slot].state,
+                STATE_ERODING);
+        exit(1);
     }
 }
 
@@ -394,7 +398,7 @@ void secret_pickup(unsigned slot, ObjectOverlay overlay)
  * WHAT IT DOES: Put on its pickup and moved a random step from it, given a wait of 1 to 4 frames and one of four speeds on each
  * axis at random, its frame list restarted, and on to its wait. (Stage 3's secret copy also keeps it from being cleared far off.)
  */
-static void piece_launch(unsigned slot, const SecretPickup *p, ObjectOverlay overlay)
+static void piece_launch(unsigned slot, const SecretPickup *p, ObjectTablesStage stage)
 {
     Object *o = &g.objects[slot];
     SecretPickupPiece *piece = OBJECT_OWN(SecretPickupPiece, o);
@@ -404,8 +408,8 @@ static void piece_launch(unsigned slot, const SecretPickup *p, ObjectOverlay ove
     object_set_vy_whole(o, (uint8_t)((next_random(&g.random) & 0x1Fu) - PIECE_JUMP_Y_LESS));
     object_apply_velocity(slot);
     piece->wait = (uint8_t)((next_random(&g.random) & 0x03u) + 1u);
-    o->vx = secret_piece_vx(overlay, next_random(&g.random) & 0x03u);
-    o->vy = secret_piece_vy(overlay, next_random(&g.random) & 0x03u);
+    o->vx = secret_piece_vx(stage, next_random(&g.random) & 0x03u);
+    o->vy = secret_piece_vy(stage, next_random(&g.random) & 0x03u);
     o->anim_step = 0;
     o->anim_timer = 0;
     if (p->piece_held_far)
@@ -419,14 +423,16 @@ static void piece_launch(unsigned slot, const SecretPickup *p, ObjectOverlay ove
  * WHAT IT DOES: Cleared once the slot that sent it no longer holds the pickup. Else by its state: its record, the launch, the wait,
  * the flight (it moves and plays its list; at the list's end it is launched again).
  */
-void secret_piece(unsigned slot, ObjectOverlay overlay)
+void secret_piece(unsigned slot, ObjectTablesStage stage)
 {
-    const SecretPickup *p = secret_pickup_of(overlay);
+    const SecretPickup *p = secret_pickup_of(stage);
     Object *o = &g.objects[slot];
     SecretPickupPiece *piece = OBJECT_OWN(SecretPickupPiece, o);
 
-    if (p == NULL)
-        return;
+    if (p == NULL) {
+        fprintf(stderr, "rondo: secret_piece: %s has no pickup numbers\n", object_tables_stage_name(stage));
+        exit(1);
+    }
     if (g.objects[piece->pickup].kind != p->kind) {
         object_clear(slot);
         return;
@@ -436,7 +442,7 @@ void secret_piece(unsigned slot, ObjectOverlay overlay)
         (void)object_load_record(slot);
         break;
     case 1:
-        piece_launch(slot, p, overlay);
+        piece_launch(slot, p, stage);
         break;
     case 2:
         if (--piece->wait == 0)
@@ -444,10 +450,11 @@ void secret_piece(unsigned slot, ObjectOverlay overlay)
         break;
     case 3:
         object_apply_velocity(slot);
-        if (object_play_list(slot, secret_piece_fly_list(overlay)) == FRAME_LIST_ENDED)
+        if (object_play_list(slot, secret_piece_fly_list(stage)) == FRAME_LIST_ENDED)
             o->state = 1;
         break;
     default:
-        break;
+        fprintf(stderr, "rondo: secret_piece: state %u is past the last the state table has (3)\n", (unsigned)o->state);
+        exit(1);
     }
 }

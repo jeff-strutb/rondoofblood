@@ -8,12 +8,24 @@
 
 #include "data/stage5_d_tables.h"
 #include "data/stage5_data.h"
+#include "data/data_internal.h"
 
 /* An index the tables have no entry for: one no caller of the game passes (tools/tablegen gen_stage5.c). */
 static void outside(const char *what, unsigned index)
 {
     fprintf(stderr, "rondo: stage 5 has no %s %u\n", what, index);
     exit(1);
+}
+
+/* An index past the end of the table the reader reads: the original read the bytes after the table, which are another table's or
+   code; no object of the game does (the limit is the table's own extent in the original's overlay, STAGE5_* in stage5_data.h). */
+static unsigned inside(unsigned index, unsigned count, const char *reader)
+{
+    if (index >= count) {
+        fprintf(stderr, "rondo: %s: index %u, the table has %u entries\n", reader, index, count);
+        exit(1);
+    }
+    return index;
 }
 
 static FrameList present(FrameList list, const char *what, unsigned index)
@@ -26,7 +38,7 @@ static FrameList present(FrameList list, const char *what, unsigned index)
 /* The walk's direction is 0 (left) or 1 (right) (stage5_d.c). */
 int16_t stage5_d_walk_speed(uint8_t direction)
 {
-    return stage5_data.d_walk_speeds[direction & 1u];
+    return stage5_data.d_walk_speeds[data_index(direction, 2u, __func__)];
 }
 
 FrameList stage5_d_walk_list(void) { return stage5_data.d_walk_list; }
@@ -40,19 +52,19 @@ FrameList stage5_d_slash_list(void) { return stage5_data.d_slash_list; }
 
 int16_t stage5_d_slash_speed(uint8_t facing)
 {
-    return stage5_data.d_slash_speeds[facing & 1u];
+    return stage5_data.d_slash_speeds[data_index(facing, 2u, __func__)];
 }
 
 FrameList stage5_d_backstep_list(void) { return stage5_data.d_backstep_list; }
 
 int16_t stage5_d_backstep_speed(uint8_t facing)
 {
-    return stage5_data.d_backstep_speeds[facing & 1u];
+    return stage5_data.d_backstep_speeds[data_index(facing, 2u, __func__)];
 }
 
 int16_t stage5_d_thrust_speed(uint8_t facing)
 {
-    return stage5_data.d_thrust_speeds[facing & 1u];
+    return stage5_data.d_thrust_speeds[data_index(facing, 2u, __func__)];
 }
 
 FrameList stage5_d_thrust_list(void) { return stage5_data.d_thrust_list; }
@@ -73,11 +85,11 @@ uint8_t stage5_d_rain_count(uint8_t row)
     return stage5_data.d_rain_counts[row];
 }
 
-int16_t stage5_d_rain_speed(uint8_t row, unsigned k)
+Stage5Velocity stage5_d_rain_speed(uint8_t row)
 {
     if (row >= 8u)
         outside("rain row", row);
-    return stage5_data.d_rain_speeds[row][k & 1u];
+    return stage5_data.d_rain_speeds[row];
 }
 
 /* The ten strips the dissolve's loop reads. */
@@ -90,28 +102,28 @@ TileWord stage5_d_strip_place(unsigned strip)
 
 int16_t stage5_d_dagger_speed(uint8_t facing)
 {
-    return stage5_data.d_dagger_speeds[facing & 1u];
+    return stage5_data.d_dagger_speeds[data_index(facing, 2u, __func__)];
 }
 
 FrameList stage5_d_dagger_list(void) { return stage5_data.d_dagger_list; }
 
-/* Four bytes a row at four times the row, in a byte. */
-uint8_t stage5_d_dagger_box(uint8_t row, unsigned k)
+/* Four bytes a row: the row is the dagger's frame less its first frame. */
+Stage5Box stage5_d_dagger_box(uint8_t row)
 {
-    return stage5_data.d_dagger_boxes[row & (STAGE5_D_DAGGER_BOXES - 1u)][k & 3u];
+    return stage5_data.d_dagger_boxes[inside(row, STAGE5_D_DAGGER_BOXES, __func__)];
 }
 
 uint16_t stage5_d_hop_speed(uint8_t facing)
 {
-    return stage5_data.d_hop_speeds[facing & 1u];
+    return stage5_data.d_hop_speeds[data_index(facing, 2u, __func__)];
 }
 
 /* The shield's rows are 0 to $22 (the holder's frame less 1, the last row kept). */
-uint8_t stage5_d_shield_box(uint8_t row, unsigned k)
+Stage5Box stage5_d_shield_box(uint8_t row)
 {
     if (row >= STAGE5_D_SHIELD_BOXES)
         outside("shield box", row);
-    return stage5_data.d_shield_boxes[row][k & 3u];
+    return stage5_data.d_shield_boxes[row];
 }
 
 /* Kind $3C's start argument is three random bits (object/stage5_e.c DripEmitter0940 starts it with the random byte masked to 7). */

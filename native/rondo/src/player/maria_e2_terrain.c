@@ -26,7 +26,6 @@ enum {
     THIRD_COLUMN = 2,                   /* the one that counts for a ledge only with the pad */
     MARKED_COLUMNS = 3,                 /* the columns of her marked-floor probes */
     BELOW_FEET = 0x16,                  /* the columns read this far below her position */
-    BELOW_WAIST = 0x0B,
     BELOW_LOW = 0x12,                   /* the low ledge's read */
     BELOW_CHECK = 0x0E,                 /* the solid-under check's and the floor's second read */
     BELOW_SOLES = 0x1E,                 /* straight under her feet */
@@ -119,7 +118,7 @@ TerrainPoint maria_read_on_screen(uint8_t x, uint8_t dy)
  */
 static TerrainPoint read_if_on_page(uint8_t x, uint16_t y)
 {
-    if ((y >> 8) != 0)
+    if (y > 0xFF)
         return nothing_read(x, (uint8_t)y);
     return stage_tile_read(x, y);
 }
@@ -177,16 +176,6 @@ static void read_five_columns(uint8_t below)
 void maria_read_columns(void)
 {
     read_five_columns(BELOW_FEET);
-}
-
-/*
- * @routine 01E0:639 MariaReadColumnsHigh
- * WHAT IT DOES: Reads the five columns of terrain at her waist, $0B below her position, as maria_read_columns.
- * WAITS: no.
- */
-void maria_read_columns_high(void)
-{
-    read_five_columns(BELOW_WAIST);
 }
 
 /* ---- the wall ----------------------------------------------------------------------------------------------------------- */
@@ -257,7 +246,7 @@ PlayerWallProbe maria_wall(uint8_t side)
 static void floor_clears_push(void)
 {
     g.player_push &= (uint8_t)~PUSH_ON_FLOOR;
-    if (!(g.push_floor_depth & 0x80) && ((g.push_y >> 8) & 0x80))
+    if (g.push_floor_depth >= 0 && g.push_y < 0)
         return;
     g.player_push &= (uint8_t)~PUSH_LIFTING;
 }
@@ -343,9 +332,9 @@ bool maria_has_no_footing(void)
 static bool lift_out_of_floor(uint8_t depth)
 {
     Object *o = richter();
-    uint16_t y = (uint16_t)(object_px_y(o) - (int16_t)(int8_t)depth);
+    int16_t y = (int16_t)(object_px_y(o) - (int16_t)(int8_t)depth);
 
-    if (y & 0x8000u) {
+    if (y < 0) {
         object_set_px_y(o, TOP_OF_MAP_Y);
         return true;
     }
@@ -456,7 +445,7 @@ bool maria_ladder_check(void)
     for (;;) {
         unsigned y = object_px_y_in_screen(o) + reach;
 
-        if ((y >> 8) != 0)
+        if (y > 0xFF)
             return false;
         point = stage_tile_read(object_px_x_in_screen(o), (uint16_t)y);
         if (point.answer & TILE_SOLID) {
@@ -495,7 +484,7 @@ static int columns_blocked(void)
  * answer), or -1. The last column read is returned in `*point` (the blocking one when there is one).
  * WAITS: no.
  */
-static int low_columns_blocked(TerrainPoint *point)
+int maria_low_columns_blocked(TerrainPoint *point)
 {
     int column;
 
@@ -526,7 +515,7 @@ static bool column_counts(uint8_t answer, int column, uint8_t pad_bit)
 static bool ledge_low(Ledge *ledge)
 {
     TerrainPoint point;
-    int column = low_columns_blocked(&point);
+    int column = maria_low_columns_blocked(&point);
 
     if (column < 0)
         return false;
@@ -616,10 +605,10 @@ bool maria_marked_above(void)
  */
 bool maria_feet_marked(void)
 {
-    g.feet_on_mark = 0;
+    g.feet_on_mark = false;
     if (marked_column(false, BELOW_MARKED) < 0)
         return false;
-    g.feet_on_mark++;
+    g.feet_on_mark = true;
     return true;
 }
 

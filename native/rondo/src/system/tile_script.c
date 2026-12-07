@@ -7,9 +7,11 @@
 #include "system/tile_script.h"
 #include "video/video.h"
 
-/* The attribute byte tiles are written with: the palette in its high nibble, the tile number's high bits in its low. */
-static uint8_t attribute;
-STATE_KEEP(attribute);
+/* What tiles are written with: the palette, and the tile page (the tile number's high bits, 0 to 15, above the script's byte). */
+static uint8_t palette;
+STATE_KEEP(palette);
+static uint8_t tile_page;
+STATE_KEEP(tile_page);
 
 typedef struct Script {
     MapPlace place;                     /* the map entry the next tile goes to */
@@ -26,7 +28,7 @@ static void put_entry(Script *s, npce_map_entry entry)
 /* @routine 0047:513 WriteTile: one tile, with the attribute, written and the place moved on. */
 static void write_tile(Script *s, uint8_t tile)
 {
-    put_entry(s, map_entry_of(attribute, tile));
+    put_entry(s, map_entry((unsigned)tile_page * 256u + tile, palette));
 }
 
 /* @routine 0047:51E SetVramFromScript: a map entry to draw from, and the line's start. */
@@ -74,10 +76,10 @@ static void run_script(Script *s, const TileScript *script)
             put_entry(s, map_entry_of(op->high, op->value));
             break;
         case TILE_OP_ATTRIBUTE_LOW:
-            attribute = (uint8_t)((attribute & 0xF0u) | (op->value & 0x0Fu));
+            tile_page = (uint8_t)(op->value & 0x0Fu);
             break;
         case TILE_OP_PALETTE:
-            attribute = (uint8_t)((op->value << 4) | (attribute & 0x0Fu));
+            palette = (uint8_t)(op->value & 0x0Fu);
             break;
         case TILE_OP_REPEAT:
             for (unsigned count = op->count; count != 0; count--)

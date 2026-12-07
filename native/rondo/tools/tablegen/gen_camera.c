@@ -11,13 +11,16 @@
  *
  * Domains:
  *   scroll offset: index is sign_of() of a step, or a constant 0 or 1 (system/layers.c callers, system/stage_camera_modes.c): 2.
- *   effect blocks: the effect is g.raster_effect, a byte, added to the table's address: 256 entries.
- *   block set: the map byte is a byte: 256 sets.
+ *   effect blocks: the effect is g.raster_effect added to the table's address: the table's 29 entries (effects 0 to 28; the byte after
+ *     them is code, the same in every route).
+ *   block set: the map byte picks one of the route's sets: its numbers (64 bytes a set) lie in front of its bank bits (8 bytes a set),
+ *     so a route holds (bitmaps place - numbers place) / 64 sets (route_set_count; 3 for the first stage, 24 for the second ...).
  *   block entries: the block is a byte and the bank bit is a bit of a block set (0 or 1): 2 banks of 256 blocks of 16 words.
  */
 #include <string.h>
 
 #include "data/camera_tables.h"
+#include "data/data_internal.h"
 #include "data/video_tables.h"
 #include "tablegen.h"
 
@@ -34,9 +37,10 @@ static const Route routes[] = {
     { 12, true }, { 14, true },
 };
 #define ROUTE_COUNT (sizeof routes / sizeof routes[0])
-#define SETS 256u
+#define SETS 256u                      /* the most a route is read for: the map byte */
 #define BLOCKS 256u
 #define BANKS 2u
+#define EFFECTS 29u                     /* src/data/camera_data.h CAMERA_EFFECTS */
 
 static unsigned the_character;
 static uint8_t the_fill;
@@ -61,15 +65,52 @@ static Read reads[ROUTE_COUNT];
    has each distinct one names it. */
 static unsigned set_owner[ROUTE_COUNT], bank_owner[ROUTE_COUNT * BANKS];
 
+/* How many block sets the loaded route holds: the camera overlay (bank 7, run at $A000) has each set's 64 block numbers one after the
+   other and then each set's 8 bank-bit bytes (SelectBlockTables), so the sets are the span from the numbers to the bank bits in
+   64s. The two places are those the stage's SelectBlockTables names (its ADC immediates at its code, found as the extraction reader
+   finds them: camera_tables.c camera_tables_select). */
+#define CAMERA_BANK 7
+#define BANK_BASE 0xA000u
+#define CAMERA_BYTES 0x2000u
+#define FIRST_OFFSET_TABLE 0xA780u
+#define SELECT_CODE 0x080Fu
+#define IMM_BITMAPS_LOW 14u
+#define IMM_BITMAPS_HIGH 20u
+#define IMM_NUMBERS_LOW 36u
+#define IMM_NUMBERS_HIGH 42u
+static const uint8_t offset_signature[] = { 0x40, 0xC0, 0x01, 0xFF };
+
+static unsigned route_set_count(const Route *r)
+{
+    const uint8_t *bank = loaded_bank(CAMERA_BANK);
+    unsigned offsets = 0, code, bitmaps, numbers;
+
+    for (unsigned i = 0; i + sizeof offset_signature <= CAMERA_BYTES && offsets == 0; i++)
+        if (memcmp(bank + i, offset_signature, sizeof offset_signature) == 0)
+            offsets = BANK_BASE + i;
+    if (offsets == 0)
+        tg_fail("camera: stage %u%s has no scroll offset table", r->stage, r->secret ? " (secret)" : "");
+    code = SELECT_CODE + (offsets - FIRST_OFFSET_TABLE);
+    bitmaps = (unsigned)(bank[code + IMM_BITMAPS_LOW] | bank[code + IMM_BITMAPS_HIGH] << 8);
+    numbers = (unsigned)(bank[code + IMM_NUMBERS_LOW] | bank[code + IMM_NUMBERS_HIGH] << 8);
+    if (bitmaps <= numbers || (bitmaps - numbers) % 64u != 0 || (bitmaps - numbers) / 64u > SETS)
+        tg_fail("camera: stage %u%s: numbers at %04X, bank bits at %04X are not whole sets apart", r->stage, r->secret ? " (secret)" : "",
+                numbers, bitmaps);
+    return (bitmaps - numbers) / 64u;
+}
+
+static unsigned set_counts[ROUTE_COUNT];
+
 static void read_route(const Route *r, Read *out)
 {
     tg_load_stage(r->stage, r->secret, the_character, the_fill);
     camera_tables_select();
+    set_counts[r - routes] = route_set_count(r);
     for (unsigned i = 0; i < 2; i++)
         out->offsets[i] = camera_scroll_offset(i);
-    for (unsigned e = 0; e < 256; e++)
+    for (unsigned e = 0; e < EFFECTS; e++)
         out->effect_blocks[e] = camera_effect_blocks(e);
-    for (unsigned m = 0; m < SETS; m++)
+    for (unsigned m = 0; m < set_counts[r - routes]; m++)
         out->sets[m] = camera_block_set((uint8_t)m);
     for (unsigned bit = 0; bit < BANKS; bit++)
         for (unsigned b = 0; b < BLOCKS; b++) {
@@ -88,7 +129,7 @@ static void emit(void)
     for (unsigned n = 0; n < ROUTE_COUNT; n++) {
         set_owner[n] = n;
         for (unsigned k = 0; k < n; k++)
-            if (memcmp(reads[k].sets, reads[n].sets, sizeof reads[n].sets) == 0) {
+            if (set_counts[k] == set_counts[n] && memcmp(reads[k].sets, reads[n].sets, set_counts[n] * sizeof reads[n].sets[0]) == 0) {
                 set_owner[n] = set_owner[k];
                 break;
             }
@@ -103,8 +144,8 @@ static void emit(void)
     }
     for (unsigned n = 0; n < ROUTE_COUNT; n++) {
         if (set_owner[n] == n) {
-            tg_print("static const CameraBlockSet sets_%u[CAMERA_SETS] = {", n);
-            for (unsigned m = 0; m < SETS; m++) {
+            tg_print("static const CameraBlockSet sets_%u[%u] = {", n, set_counts[n]);
+            for (unsigned m = 0; m < set_counts[n]; m++) {
                 tg_print("\n    { { ");
                 for (unsigned i = 0; i < 8; i++)
                     tg_print("0x%02X, ", reads[n].sets[m].bank_bits[i]);
@@ -135,12 +176,12 @@ static void emit(void)
     for (unsigned n = 0; n < ROUTE_COUNT; n++) {
         const Route *r = &routes[n];
 
-        tg_print("    { %u, %s,\n        { { 0x%02X, 0x%02X }, { 0x%02X, 0x%02X } },\n", r->stage, r->secret ? "true" : "false",
-                 reads[n].offsets[0].low, reads[n].offsets[0].high, reads[n].offsets[1].low, reads[n].offsets[1].high);
+        tg_print("    { %u, %s,\n        { 0x%04X, 0x%04X },\n", r->stage, r->secret ? "true" : "false",
+                 reads[n].offsets[0].high << 8 | reads[n].offsets[0].low, reads[n].offsets[1].high << 8 | reads[n].offsets[1].low);
         tg_print("        {");
-        for (unsigned e = 0; e < 256; e++)
+        for (unsigned e = 0; e < EFFECTS; e++)
             tg_print("%s0x%02X,", e % 16 == 0 ? "\n            " : " ", reads[n].effect_blocks[e]);
-        tg_print("\n        },\n        sets_%u,\n", set_owner[n]);
+        tg_print("\n        },\n        sets_%u, %u,\n", set_owner[n], set_counts[n]);
         tg_print("        { &blocks_%u, &blocks_%u } },\n", bank_owner[n * BANKS], bank_owner[n * BANKS + 1]);
     }
     tg_print("};\n");

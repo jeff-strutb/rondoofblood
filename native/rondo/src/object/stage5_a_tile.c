@@ -5,7 +5,7 @@
  * and bursting debris, and at its last break it becomes the kind its record names. The same code as stage 2's (stage2_tile.c), with
  * this overlay's tables.
  *
- * The kind's own bytes are named below: BREAKS_TAKEN and RECORD_OFFSET.
+ * The kind's own bytes are named below: BREAKS_TAKEN and PIECE_NUMBER.
  */
 #include "audio/audio.h"
 #include "data/stage5_a_tables.h"
@@ -17,11 +17,11 @@
 /* Its own state. */
 typedef OBJECT_OWN_VIEW {
     uint8_t breaks;                     /* the breaks it has taken */
-    uint8_t record_offset;              /* its record's offset in the table (the start argument times 16) */
+    uint8_t piece;                      /* its record's number in the table (the start argument) */
 } BreakableTile;
 OBJECT_OWN_FITS(BreakableTile);
 #define BREAKS_TAKEN(o) (OBJECT_OWN(BreakableTile, o)->breaks)
-#define RECORD_OFFSET(o) (OBJECT_OWN(BreakableTile, o)->record_offset)
+#define PIECE_NUMBER(o) (OBJECT_OWN(BreakableTile, o)->piece)
 
 #define BREAK_SOUND 0x19u
 #define BREAK_INVULNERABLE 0x18u        /* frames after a break it cannot be hit again */
@@ -30,12 +30,6 @@ OBJECT_OWN_FITS(BreakableTile);
 #define Y_SCREEN_BELOW 0x01u
 #define Y_ABOVE_FROM 0xC0u              /* drawn from this Y on the screen above */
 #define Y_BELOW_UNTIL 0x40u             /* and up to this Y on the screen below */
-#define FIELD_RECORD_BREAKS 0u          /* the fields of stage5_tile_record */
-#define FIELD_RECORD_HALF_W 1u
-#define FIELD_RECORD_HALF_H 2u
-#define FIELD_RECORD_ITEM 3u
-#define FIELD_RECORD_ROW 4u
-#define FIELD_RECORD_KIND 5u
 
 /* @routine 072A:055 BitMaskFromIndex072A: the byte with only bit `index` set; 0 for an index of 8 or more. */
 static uint8_t bit_mask(uint8_t index)
@@ -46,7 +40,7 @@ static uint8_t bit_mask(uint8_t index)
 /* The tile script the piece draws now: its record's script plus the breaks it has had. */
 static void draw_piece(const Object *o)
 {
-    draw_tile_script((uint8_t)(stage5_tile_record(RECORD_OFFSET(o), FIELD_RECORD_ITEM) + BREAKS_TAKEN(o)), 0);
+    draw_tile_script((uint8_t)(stage5_tile_record(PIECE_NUMBER(o)).script + BREAKS_TAKEN(o)), 0);
 }
 
 /*
@@ -58,7 +52,7 @@ static void draw_piece(const Object *o)
 static void finish_breaking(Object *o)
 {
     g.pieces_broken |= bit_mask(o->start_arg);
-    o->kind = stage5_tile_record(RECORD_OFFSET(o), FIELD_RECORD_KIND);
+    o->kind = stage5_tile_record(PIECE_NUMBER(o)).kind;
     o->state = 0;
     o->vx = 0;                      /* the stream emptied the slot and this kind only ever wrote speeds' whole parts: the fractions are 0 */
     o->vy = 0;
@@ -73,20 +67,20 @@ static void finish_breaking(Object *o)
 static void break_piece(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint8_t step;
+    Stage5Velocity speed;
 
     o->invuln_timer = BREAK_INVULNERABLE;
-    draw_tile_script((uint8_t)(stage5_tile_record(RECORD_OFFSET(o), FIELD_RECORD_ITEM) + BREAKS_TAKEN(o) + 1u), 0);
+    draw_tile_script((uint8_t)(stage5_tile_record(PIECE_NUMBER(o)).script + BREAKS_TAKEN(o) + 1u), 0);
     sound_play(BREAK_SOUND);
     start_debris_burst(slot, 1);
     BREAKS_TAKEN(o)++;
-    if (BREAKS_TAKEN(o) >= stage5_tile_record(RECORD_OFFSET(o), FIELD_RECORD_BREAKS)) {
+    if (BREAKS_TAKEN(o) >= stage5_tile_record(PIECE_NUMBER(o)).breaks) {
         finish_breaking(o);
         return;
     }
-    step = (uint8_t)((uint8_t)(BREAKS_TAKEN(o) - 1u) * 2u + RECORD_OFFSET(o));
-    o->vx = stage5_tile_speed_x(step);      /* whole speeds: the fractions are 0 (as above) */
-    o->vy = stage5_tile_speed_y(step);
+    speed = stage5_tile_speed(PIECE_NUMBER(o), (uint8_t)(BREAKS_TAKEN(o) - 1u));
+    o->vx = speed.vx;                       /* whole speeds: the fractions are 0 (as above) */
+    o->vy = speed.vy;
     object_apply_velocity(slot);
 }
 
@@ -99,9 +93,9 @@ static void break_piece(unsigned slot)
 static void check_hit(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint8_t row = stage5_tile_record(RECORD_OFFSET(o), FIELD_RECORD_ROW);
+    uint8_t row = stage5_tile_record(PIECE_NUMBER(o)).row;
 
-    if (stage5_tile_entry((uint8_t)((uint8_t)(row << 4) + o->hit_taken)) != 0)
+    if (stage5_tile_entry(row, o->hit_taken) != 0)
         break_piece(slot);
 }
 
@@ -152,8 +146,8 @@ void stage5_kind_17(unsigned slot)
         return;
     }
     (void)object_load_record(slot);
-    RECORD_OFFSET(o) = (uint8_t)(o->start_arg << 4);
-    o->hitbox_half_w = stage5_tile_record(RECORD_OFFSET(o), FIELD_RECORD_HALF_W);
-    o->hitbox_half_h = stage5_tile_record(RECORD_OFFSET(o), FIELD_RECORD_HALF_H);
+    PIECE_NUMBER(o) = o->start_arg;
+    o->hitbox_half_w = stage5_tile_record(PIECE_NUMBER(o)).half_w;
+    o->hitbox_half_h = stage5_tile_record(PIECE_NUMBER(o)).half_h;
     draw_piece(o);
 }

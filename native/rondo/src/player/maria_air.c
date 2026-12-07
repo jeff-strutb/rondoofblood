@@ -17,7 +17,6 @@
 #include "player/maria_internal.h"
 #include "player/maria_twins.h"
 #include "player/player_camera_internal.h"
-#include "player/player_place.h"
 
 enum {
     ANIM_LANDED = 0x10, ANIM_SECOND_JUMP = 0x0C, ANIM_SECOND_JUMP_UP = 0x14, ANIM_HOVER = 0x11,
@@ -26,7 +25,8 @@ enum {
     STEP_SECOND_JUMP = 4,
     SOUND_LANDED = 2,
     HARD_LANDING_SPEED = 6,             /* Y speed (high byte) from which a landing is hard */
-    LANDING_SPEED_TOP = 7,              /* the fastest the fall goes: the landing on a mark makes a noise at it */
+    LANDING_SPEED_FIRST = 0x700,        /* the fastest the fall goes (8.8): the landing on a mark makes a noise at it */
+    LANDING_SPEED_END = 0x800,          /* the original tests the speed's high byte for 7: from $0700 to $07FF */
     SECOND_JUMP_VY = -0x300,          /* 8.8 */
     LIGHT_PULL = 0x30, FALL_PULL = 0x48, FALL_TOP_SPEED = 7,
     MARK_FROM_ROW = 0x10,               /* ground under the feet counts once she is this far down the screen */
@@ -114,7 +114,7 @@ void maria_jump_gravity(void)
 {
     Object *o = maria();
 
-    if (ANIMATION(o) == ANIM_HOVER && o->vy >= 0 && ANIMATION_AT(o) < HOVER_STEPS)
+    if (o->animation == ANIM_HOVER && o->vy >= 0 && ANIMATION_AT(o) < HOVER_STEPS)
         return;
     maria_fall_gravity();
 }
@@ -214,7 +214,7 @@ void maria_ledge_pose(uint8_t pose)
 
     o->frame = maria_ledge_frame(pose);
     o->state = maria_ledge_state(pose);
-    ANIMATION(o) = maria_ledge_animation(pose);
+    o->animation = maria_ledge_animation(pose);
 }
 
 /*
@@ -237,13 +237,13 @@ static void ledge_hold(int8_t (*nudge_x)(unsigned), int8_t (*nudge_y)(unsigned),
     uint8_t column = g.column_x[0];
     uint8_t pose;
 
-    player_place_x_add(o, nudge_x(column));
-    player_place_y_add(o, nudge_y(column));     /* the original set the Y low byte to its sum with the table's byte */
+    object_add_px_x_in_screen(o, nudge_x(column));
+    object_add_px_y_in_screen(o, nudge_y(column));     /* the original set the Y low byte to its sum with the table's byte */
     pose = maria_ledge_hold_at();
     maria_ledge_pose((uint8_t)(pose + pose_base));
     if (maria_ledge_floor_below() != 0)
         return;
-    player_place_y_add(o, -nudge_y(column));
+    object_add_px_y_in_screen(o, -nudge_y(column));
 }
 
 /* The ledge ahead: nudged by the pixel column 0 read across its tile, held, posed, and set back when nothing is below. */
@@ -280,14 +280,14 @@ static void land_on_mark(void)
 {
     Object *o = maria();
 
-    if ((o->vy >> 8) == LANDING_SPEED_TOP) {
+    if (o->vy >= LANDING_SPEED_FIRST && o->vy < LANDING_SPEED_END) {      /* the Y speed's high byte is 7 */
         maria_replace_slots_one_two_kind5();
         sound_play(SOUND_LANDED);
     }
     g.may_leave_top = 1;
     maria_stop_moving();
-    o->x &= ~0xFFu;
-    o->y &= ~0xFFu;
+    maria_whole_pixel_x(o);
+    maria_whole_pixel_y(o);
     if (maria_read_below((uint8_t)(object_px_x_in_screen(o) + LEDGE_ACROSS), LEDGE_NEAR_BELOW).answer & LEDGE_BIT) {
         ledge_ahead();
         return;
@@ -305,7 +305,7 @@ void maria_land_on_marked_feet(uint8_t row)
 {
     Object *o = maria();
 
-    player_place_y_add(o, (int)(8 - row));
+    object_add_px_y_in_screen(o, (int)(8 - row));
     land_on_mark();
 }
 
@@ -318,7 +318,7 @@ void maria_land_on_marked(void)
 {
     Object *o = maria();
 
-    player_place_y_add(o, -(int)g.column_row[0]);
+    object_add_px_y_in_screen(o, -(int)g.column_row[0]);
     land_on_mark();
 }
 

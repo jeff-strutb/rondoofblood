@@ -23,7 +23,7 @@
 #define MARIA_INPUT_STATES 18
 #define MARIA_INPUT_ITEMS 9
 #define MARIA_INPUT_MARKS 6
-#define MARIA_INPUT_SEQUENCE_BYTES 8
+#define MARIA_INPUT_SEQUENCE_BYTES 6    /* MariaPadSequenceDirections: three pairs; the step 3 returns before a read (maria_input.c) */
 #define MARIA_INPUT_SPEEDS_Y 17
 #define MARIA_INPUT_SPEEDS_X 16
 

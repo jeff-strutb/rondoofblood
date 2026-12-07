@@ -24,7 +24,7 @@ typedef struct SecretPickupTables {
     TileWord pattern_words[SECRET_PICKUP_PATTERNS][SECRET_PICKUP_PATTERN_WORDS];
 } SecretPickupTables;
 
-/* By ObjectOverlay: NULL for an overlay that has no pickup. */
-extern const SecretPickupTables *const secret_pickup_tables[OBJECT_OVERLAYS];
+/* By ObjectTablesStage: NULL for an overlay that has no pickup. */
+extern const SecretPickupTables *const secret_pickup_tables[OBJECT_TABLES_STAGES];
 
 #endif

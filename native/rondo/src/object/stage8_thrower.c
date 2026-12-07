@@ -18,6 +18,7 @@
 #define SHOT_FIRST_SLOT 0x30
 #define SHOT_END_SLOT 0x40
 #define LAND_HEIGHT 6
+#define FIRST_SCREEN_END 0x100u         /* an X pixel from here on (or negative) is off the first screen across */
 
 /* ---- the thrower, kind $36 ---- */
 
@@ -83,10 +84,13 @@ static void back_to_walking_away(Object *o)
  */
 static void start(unsigned slot, Object *o)
 {
-    unsigned part = (slot + OBJECT_SLOTS - 1u) % OBJECT_SLOTS;
+    unsigned part = slot - 1u;
+
+    if (slot == 0)
+        stage8_stop("kind $36 (StartWithKind38Below0D5D)", "slot (no slot below)", slot, 1);
 
     (void)object_load_record(slot);
-    o->facing_left = object_side_of_player(slot) & 1u;
+    o->facing_left = object_left_of_player(slot);
     thrower(o)->wait = FIRST_WAIT;
     object_clear(part);
     object_start_at_place(KIND_PART, slot, part);
@@ -131,7 +135,7 @@ static bool wait_then_move(Object *o)
  */
 static void pick_move(unsigned slot, Object *o)
 {
-    if (object_x_screen(o) != 0) {
+    if (object_px_x(o) >= FIRST_SCREEN_END) {
         o->state = THROWER_BACK;
         return;
     }
@@ -249,7 +253,7 @@ static void start_dying(unsigned slot, Object *o)
     if (o->state == THROWER_DYING || (o->hit_status & 0x80u) == 0)
         return;
     o->hitbox_on = 0;
-    object_clear((slot + OBJECT_SLOTS - 1u) % OBJECT_SLOTS);
+    object_clear(slot - 1u);
     o->anim_step = 0;
     o->anim_timer = 0;
     o->vx = 0;
@@ -275,13 +279,17 @@ static void start_dying(unsigned slot, Object *o)
 void stage8_kind_36(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    unsigned at = (slot + OBJECT_SLOTS - 1u) % OBJECT_SLOTS;
-    Object *part = &g.objects[at];
+    unsigned at = slot - 1u;
+    Object *part;
     Stage8Kick kick;
+
+    if (slot == 0)
+        stage8_stop("kind $36 (ActAndThrowPartBelow0D5D)", "slot (no slot below)", slot, 1);
+    part = &g.objects[at];
 
     thrower(o)->ticks++;
     if (stage8_thrower_faces_in_state(o->state))
-        o->facing_left = object_side_of_player(slot) & 1u;
+        o->facing_left = object_left_of_player(slot);
     start_dying(slot, o);
     o->hitbox_half_w = o->frame == WIDE_FRAME ? WIDE_HALF_WIDTH : NARROW_HALF_WIDTH;
     switch (o->state) {
@@ -309,11 +317,11 @@ void stage8_kind_36(unsigned slot)
         case MOVE_THROW_B: throw_axe(slot, o, STAGE8_THROWER_THROW_B); break;
         case MOVE_THROW_C: throw_axe(slot, o, STAGE8_THROWER_THROW_C); break;
         case MOVE_STRIDE: stride(slot, o); break;
-        default: break;
+        default: stage8_stop("kind $36 (ActBySubstate0D5D)", "substate", o->substate, MOVE_STRIDE + 1u); break;
         }
         break;
     case THROWER_DYING: dying(slot, o); break;
-    default: break;
+    default: stage8_stop("kind $36 (ActByState0D5D_45C)", "state", o->state, THROWER_DYING + 1u); break;
     }
     if (part->kind != KIND_PART || part->state >= PART_KICKED_BELOW_STATE)
         return;
@@ -397,8 +405,10 @@ void stage8_kind_37(unsigned slot)
         if (o->vx == ease.target)
             o->state++;
         break;
-    default:
+    case 3:                             /* FlyWithList0D5E ($C898): only the list and move done above (table word [3]) */
         break;
+    default:
+        stage8_stop("kind $37 (ActByState0D5D_776)", "state", o->state, 4);
     }
 }
 
@@ -421,7 +431,11 @@ void stage8_kind_37(unsigned slot)
 void stage8_kind_38(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    Object *thrower = &g.objects[(slot + 1u) % OBJECT_SLOTS];
+    Object *thrower;
+
+    if (slot + 1u >= OBJECT_SLOTS)
+        stage8_stop("kind $38 (ActByState0D5E_0A6)", "slot above", slot + 1u, OBJECT_SLOTS);
+    thrower = &g.objects[slot + 1u];
 
     switch (o->state) {
     case 0:
@@ -446,6 +460,6 @@ void stage8_kind_38(unsigned slot)
         object_apply_velocity(slot);
         break;
     default:
-        break;
+        stage8_stop("kind $38 (ActByState0D5E_0A6)", "state", o->state, 4);
     }
 }

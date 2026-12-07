@@ -7,9 +7,6 @@
 #include <string.h>
 
 #include "npce/npce.h"
-#ifdef __APPLE__
-#include <mach-o/dyld.h>
-#endif
 
 #include "data/video_tables.h"
 #include "system/dev_state.h"
@@ -23,6 +20,13 @@
 #define DISPLAY_DELAY_FRAMES 4
 #define DEFAULT_ROWS 240u               /* ex_scrmod's 30 rows of tiles */
 #define MAP_SIZE_START 32u              /* the card's start-up sets the 32 x 32 map (ex_scrsiz 0) */
+
+/* A place outside the store, the map or the palette: the run stops, naming the routine, the value and the limit. */
+static void video_stop(const char *routine, const char *what, unsigned value, unsigned limit)
+{
+    fprintf(stderr, "rondo: %s: %s %u, the limit is %u\n", routine, what, value, limit);
+    exit(1);
+}
 
 static uint16_t tile_store[STORE_WORDS];            /* the pattern store: the tiles' words, in tile order */
 static uint8_t tile_dirty[TILE_COUNT];              /* a tile's 16 words changed since the last picture (the words are the game's) */
@@ -118,11 +122,6 @@ unsigned map_columns(void)
     return columns_now;
 }
 
-unsigned map_rows(void)
-{
-    return rows_now;
-}
-
 /*
  * ex_scrsiz: the map's size (32, 64 or 128 columns, 32 or 64 rows). The entries stay where they are along the rows, so they
  * are read at the new width: a map written for one size shows cut up at another.
@@ -154,79 +153,71 @@ npce_map_entry map_entry_of(uint8_t attribute, uint8_t tile)
     return e;
 }
 
-/* A development aid (RONDO_DEV_MAPWATCH=index): who writes one map entry, by caller address. */
-static void map_watch(unsigned index, npce_map_entry e, void *caller)
+/* The map's entries lie along the rows at the width now. An entry or a run past MAP_ENTRIES (the array's size, 4096 entries: the most a
+   map of 128 x 32 holds) stops the run, naming the routine. */
+static unsigned map_index(const char *routine, unsigned column, unsigned row, unsigned count)
 {
-    static long watched = -2;
+    unsigned first = row * columns_now + column;
 
-    if (watched == -2) {
-        const char *text = getenv("RONDO_DEV_MAPWATCH");
-
-        watched = text ? strtol(text, NULL, 0) : -1;
-    }
-    if ((long)index == watched)
-#ifdef __APPLE__
-        fprintf(stderr, "mapwatch: entry %u tile %03X palette %X from %p load %p\n", index, e.tile, e.palette, caller,
-                (const void *)_dyld_get_image_header(0));
-#else
-        fprintf(stderr, "mapwatch: entry %u tile %03X palette %X from %p\n", index, e.tile, e.palette, caller);
-#endif
-}
-
-static unsigned map_index(unsigned column, unsigned row)
-{
-    return (row * columns_now + column) % MAP_ENTRIES;
+    if (first + count > MAP_ENTRIES)
+        video_stop(routine, "map entries run to", first + count, MAP_ENTRIES);
+    return first;
 }
 
 void map_put(unsigned column, unsigned row, npce_map_entry entry)
 {
-    map_watch(map_index(column, row), entry, __builtin_return_address(0));
-    map_store[map_index(column, row)] = entry;
+    map_store[map_index("map_put", column, row, 1)] = entry;
     map_dirty = 1;
 }
 
 void map_put_row(unsigned column, unsigned row, const npce_map_entry *entries, unsigned count)
 {
-    unsigned first = row * columns_now + column;
+    unsigned first = map_index("map_put_row", column, row, count);
 
     for (unsigned i = 0; i < count; i++) {
-        map_watch((first + i) % MAP_ENTRIES, entries[i], __builtin_return_address(0));
-        map_store[(first + i) % MAP_ENTRIES] = entries[i];
+        map_store[first + i] = entries[i];
     }
     map_dirty = 1;
 }
 
 void map_fill(unsigned column, unsigned row, npce_map_entry entry, unsigned count)
 {
-    unsigned first = row * columns_now + column;
+    unsigned first = map_index("map_fill", column, row, count);
 
     for (unsigned i = 0; i < count; i++) {
-        map_watch((first + i) % MAP_ENTRIES, entry, __builtin_return_address(0));
-        map_store[(first + i) % MAP_ENTRIES] = entry;
+        map_store[first + i] = entry;
     }
     map_dirty = 1;
 }
 
 npce_map_entry map_get(unsigned column, unsigned row)
 {
-    return map_store[map_index(column, row)];
+    return map_store[map_index("map_get", column, row, 1)];
 }
 
 /* ---- the tiles ---- */
 
-/* The tiles `count` words from word `first_word` of the store touch are to be sent. */
+/* The words of the run `count` words from word `first_word` of the store: the run must end inside the store (TILE_COUNT tiles of 16
+   words), or the run stops, naming the routine. */
+static unsigned store_first(const char *routine, unsigned tile, unsigned word, unsigned count)
+{
+    unsigned first = tile * TILE_WORDS + word;
+
+    if (first + count > STORE_WORDS)
+        video_stop(routine, "tile words run to", first + count, STORE_WORDS);
+    return first;
+}
+
+/* The tiles `count` words from word `first_word` of the store touch are to be sent (the run was checked by store_first). */
 static void tile_words_changed(unsigned first_word, unsigned count)
 {
     unsigned first = first_word / TILE_WORDS;
     unsigned last = (first_word + count - 1u) / TILE_WORDS;
 
-    if (last - first >= TILE_COUNT)
-        last = first + TILE_COUNT - 1u;
     for (unsigned t = first; t <= last; t++)
-        tile_dirty[t % TILE_COUNT] = 1;
+        tile_dirty[t] = 1;
 }
 
-/* A write that runs past the end of the store wraps, as the controller's address does. */
 /*
  * @routine 0046:361 SelectVramWriteAddress, with the writes to the video controller's data port that follow it: the words
  * @routine 024F:37D SetVramAddresses
@@ -235,25 +226,20 @@ static void tile_words_changed(unsigned first_word, unsigned count)
  */
 void tile_words_put(unsigned tile, unsigned word, const uint16_t *words, unsigned count)
 {
-    unsigned first = (tile * TILE_WORDS + word) % STORE_WORDS;
+    unsigned first = store_first("tile_words_put", tile, word, count);
 
     for (unsigned i = 0; i < count; i++)
-        tile_store[(first + i) % STORE_WORDS] = words[i];
+        tile_store[first + i] = words[i];
     if (count != 0)
         tile_words_changed(first, count);
 }
 
-void tiles_put(unsigned first_tile, const uint16_t *words, unsigned tile_count)
-{
-    tile_words_put(first_tile, 0, words, tile_count * TILE_WORDS);
-}
-
 void tile_words_fill(unsigned tile, unsigned word, uint16_t value, unsigned count)
 {
-    unsigned first = (tile * TILE_WORDS + word) % STORE_WORDS;
+    unsigned first = store_first("tile_words_fill", tile, word, count);
 
     for (unsigned i = 0; i < count; i++)
-        tile_store[(first + i) % STORE_WORDS] = value;
+        tile_store[first + i] = value;
     if (count != 0)
         tile_words_changed(first, count);
 }
@@ -264,7 +250,7 @@ void tile_words_fill(unsigned tile, unsigned word, uint16_t value, unsigned coun
  */
 uint16_t tile_word(unsigned tile, unsigned word)
 {
-    return tile_store[(tile * TILE_WORDS + word) % STORE_WORDS];
+    return tile_store[store_first("tile_word", tile, word, 1)];
 }
 
 void tile_words_copy(TileWord from, TileWord to, unsigned count)
@@ -320,15 +306,22 @@ void copy_step_words(const CopyStep *step, unsigned count)
 
 void palette_write(uint16_t first, uint16_t count, const uint16_t *grb9)
 {
-    for (uint16_t i = 0; i < count && first + i < PALETTE_COLOURS; i++)
+    /* every caller's run ends inside the 512 colours, from its own data: system/reset.c (colours 0 and $100), stage_effects.c (colour_index
+       checks, gen data proof in its comment; 0..255, $180..$1FF and 0..511 constants), menu/effects.c (palette_place stops first), menu/title.c
+       (palettes 0 to 3 of 16), raster_more.c ($101 + 15). A run past the end stops the run. */
+    if ((unsigned)first + count > PALETTE_COLOURS)
+        video_stop("palette_write", "palette colour run end", (unsigned)first + count, PALETTE_COLOURS);
+    for (uint16_t i = 0; i < count; i++)
         palette[first + i] = grb9[i] & 0x1FFu;
     palette_dirty = 1;
 }
 
 void palette_read(uint16_t first, uint16_t count, uint16_t *out)
 {
+    if ((unsigned)first + count > PALETTE_COLOURS)
+        video_stop("palette_read", "palette colour run end", (unsigned)first + count, PALETTE_COLOURS);
     for (uint16_t i = 0; i < count; i++)
-        out[i] = palette[(first + i) % PALETTE_COLOURS];
+        out[i] = palette[first + i];
 }
 
 /* ---- the sprite list ---- */
@@ -383,12 +376,10 @@ void display_off(void)
 
 void screen_mode_set(uint8_t m)
 {
-    mode = m % SCREEN_MODES;
-}
-
-uint8_t screen_mode(void)
-{
-    return mode;
+    /* every caller passes 0 (system/reset.c:35, system/start.c:57: the only two calls in src/), the tables hold SCREEN_MODES = 2 */
+    if (m >= SCREEN_MODES)
+        video_stop("screen_mode_set", "screen mode", m, SCREEN_MODES);
+    mode = m;
 }
 
 void screen_rows_set(unsigned lines)
@@ -601,25 +592,4 @@ void video_draw(void)
 
     npce_sprites_set(0, sprite_shown_list, sprite_shown_count);
     npce_sprites_show(0, sprites_shown);
-}
-
-/*
- * @routine 0251:4BF LoadPackedPalette
- * @routine 00C5:580 LoadPackedPaletteB
- * @routine 0111:4CE LoadPackedPaletteC
- * WHAT IT DOES: Loads a packed palette: colours from `first` on, eight a block, each a low byte and one ninth bit taken
- * from the block's first byte, top bit first; the blocks are the count byte's value plus one.
- */
-void palette_load_packed(uint16_t first, const uint8_t *blocks)
-{
-    unsigned count = (unsigned)blocks[0] + 1u;
-    const uint8_t *block = blocks + 1;
-
-    for (unsigned b = 0; b < count; b++, block += 9)
-        for (unsigned i = 0; i < 8; i++) {
-            uint16_t colour = (uint16_t)(block[1 + i] | ((block[0] >> (7 - i)) & 1u) << 8);
-            uint16_t at = (uint16_t)((first + b * 8 + i) % PALETTE_COLOURS);
-
-            palette_write(at, 1, &colour);
-        }
 }

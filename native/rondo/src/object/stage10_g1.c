@@ -8,6 +8,8 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage10_g1_tables.h"
@@ -16,11 +18,19 @@
 #include "object/stage10_g1.h"
 #include "player/player.h"
 #include "system/pad.h"
+#include "system/progress.h"
 
 #define HIT_DEAD 0x80u                  /* hit_status bit 7: it was hit */
 #define FIRST_FREE 0x30u                /* the free slots the pieces go in: $30 to $3F */
 #define END_FREE 0x40u
 #define LAND_HEIGHT 0x04u               /* the probe height of every landing here */
+
+/* A state or substate the routine has no handler for stops the run with a message. */
+static void stop_unhandled(const char *routine, const char *what, unsigned value, unsigned limit)
+{
+    fprintf(stderr, "rondo: %s: %s %u has no handler (the table has entries up to %u)\n", routine, what, value, limit);
+    exit(1);
+}
 
 static void restart_animation(Object *o)
 {
@@ -41,21 +51,24 @@ static uint16_t player_level_x(void)
 
 /* Kind $25's own state, which kind $23 sets as it starts the piece. */
 typedef OBJECT_OWN_VIEW {
-    uint8_t unused_0[OWN_3510];
+    uint8_t unused_0[1];
     uint8_t frame_base;                 /* place 1 (work_e): added to its start argument for its frame */
 } G1Piece;
 OBJECT_OWN_FITS(G1Piece);
+OBJECT_OWN_PLACE(G1Piece, frame_base, 1);
 
 typedef OBJECT_OWN_VIEW {
-    uint8_t unused_0[OWN_3510];
+    uint8_t unused_0[1];
     uint8_t side;                       /* place 1 (work_e): 0 or 1, the walk's direction (the speed table's index) */
     uint8_t unused_2;
-    uint8_t frames;                     /* place 3 (work_g): counted on each frame */
-    uint8_t wait;                       /* place 4 (work_h): frames to wait before the next state */
-    uint8_t unused_5[OWN_3778 - OWN_3670];
+    uint8_t wait;                       /* frames to wait before the next state */
+    uint8_t unused_5[3];
     uint8_t steps;                      /* place 8 (work_l): steps left before it turns */
 } G1Scatterer;
 OBJECT_OWN_FITS(G1Scatterer);
+OBJECT_OWN_PLACE(G1Scatterer, side, 1);
+OBJECT_OWN_PLACE(G1Scatterer, wait, 3);
+OBJECT_OWN_PLACE(G1Scatterer, steps, 7);
 
 #define BOX_KIND 0x24
 #define PIECE_KIND 0x25
@@ -178,7 +191,6 @@ void stage10_kind_23(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    OBJECT_OWN(G1Scatterer, o)->frames++;
     if ((o->hit_status & HIT_DEAD) != 0 && o->state < STATE_SCATTER)
         o->state = STATE_SCATTER;
     switch (o->state) {
@@ -187,7 +199,10 @@ void stage10_kind_23(unsigned slot)
     case STATE_WALK: scatterer_walk(slot, o); break;
     case STATE_WAITING: scatterer_wait(slot, o); break;
     case STATE_SCATTER: scatterer_scatter(slot, o); break;
-    default: break;
+    default:
+        /* the dispatcher's table (CheckedJump101B066, at $B07E on the disc) has five entries, states 0 to 4; the word after is $A0BD, code
+           outside this kind's handlers */
+        stop_unhandled("stage10_kind_23", "state", o->state, STATE_SCATTER);
     }
 }
 
@@ -252,7 +267,7 @@ void stage10_kind_25(unsigned slot)
         (void)object_load_record(slot);
         o->sprite_attr |= 0x10;
         o->frame = (uint8_t)(o->start_arg + OBJECT_OWN(G1Piece, o)->frame_base);
-        speeds = stage10_g1_beat_speeds((uint8_t)(o->start_arg << 2));
+        speeds = stage10_g1_beat_speeds(o->start_arg);
         o->vx = speeds.vx;
         o->vy = speeds.vy;
         if (o->facing_left != 0)
@@ -280,7 +295,7 @@ OBJECT_OWN_FITS(G1Timer);
 #define CHASER_FIRST_SLOT 0x18u         /* a chaser goes in the first empty of slots $18 to $1B */
 #define CHASER_END_SLOT 0x1Cu
 #define CHASER_WAIT 0x0120u
-#define CHASE_FROM_SCREEN 4u            /* it counts once the player is past the level's fourth screen */
+#define CHASE_FROM_X 0x0400u            /* it counts once the player's level X is $0400 or more (CountDownThenStartPieceInSlots18To1B: page >= 4) */
 
 /*
  * @routine 101B:296 CountDownThenStartPieceInSlots18To1B
@@ -299,7 +314,7 @@ void stage10_kind_27(unsigned slot)
         (void)object_load_record(slot);
         return;
     }
-    if ((player_level_x() >> 8) < CHASE_FROM_SCREEN)
+    if (player_level_x() < CHASE_FROM_X)
         return;
     if (t->timer != 0) {
         t->timer--;
@@ -334,9 +349,8 @@ OBJECT_OWN_FITS(G1Chaser);
 #define ON_TARGET_BIAS 4u               /* the angle less the target plus 4 under 8: it is pointing at it (within 4 either way) */
 #define ON_TARGET_RANGE 8u
 #define SPEED_STEP 0x08u                /* gained a frame while it points at the target, up to $0110 */
-#define SPEED_TOP_HIGH 0x01u
-#define SPEED_TOP_LOW 0x10u
-#define SLOW_FLOOR_LOW 0x50u            /* off the target it slows by $10 a frame, down to under $0050 */
+#define SPEED_TOP 0x0110u               /* the 8.8 speed it is held to */
+#define SLOW_FLOOR 0x0050u              /* off the target it slows by $10 a frame, down to under $0050 */
 #define SLOW_STEP 0x10u
 
 /*
@@ -382,7 +396,7 @@ void stage10_kind_28(unsigned slot)
     }
     (void)object_play_list(slot, stage10_g1_chase_list());
     chaser_settle(o);
-    o->facing_left = (uint8_t)(object_side_of_player(slot) & 0x01u);
+    o->facing_left = object_left_of_player(slot);
     if (c->wait == 0) {
         c->wait = (uint8_t)((next_random(&g.random) & PICK_WAIT_MASK) + PICK_WAIT_BASE);
         c->pick = (uint8_t)(next_random(&g.random) & (PICKS - 1u));
@@ -396,14 +410,20 @@ void stage10_kind_28(unsigned slot)
     c->angle = (uint8_t)(turn_angle_toward(c->angle, target, TURN_STEP) & ANGLE_MASK);
     off = (uint8_t)(c->angle - target + ON_TARGET_BIAS);
     if (off >= ON_TARGET_RANGE) {
-        if (c->speed < SLOW_FLOOR_LOW)  /* whole part 0 and fraction under the floor: one compare */
+        if (c->speed < SLOW_FLOOR)      /* the reference's whole part 0 and fraction under $50 is this one compare of the 8.8 value */
             return;
         c->speed = (uint16_t)(c->speed - SLOW_STEP);
         return;
     }
-    /* the original tests the 8.8 speed's whole part and its fraction each */
-    if (c->speed / 256u >= SPEED_TOP_HIGH && c->speed % 256u >= SPEED_TOP_LOW) {
-        c->speed = (uint16_t)(SPEED_TOP_HIGH << 8 | SPEED_TOP_LOW);
+    /*
+     * The reference (enemies_l8_st26.c, 101B:2EB) clamps when the whole part is at least 1 and the fraction at least $10, writing 1 and $10.
+     * The speed starts 0 (the slot was emptied when kind $27 started it, and only this routine writes it), gains 8 a frame and loses $10 only
+     * while it is $0050 or more, so it is always a multiple of 8 and, once it reaches $0108, the next gain makes it $0110 and the clamp holds
+     * it there: it never exceeds $0110, and of the speeds from $0100 to $0110 only $0110 has a fraction of $10 or more. So the clamp is
+     * exactly this one compare.
+     */
+    if (c->speed >= SPEED_TOP) {
+        c->speed = SPEED_TOP;
         return;
     }
     c->speed = (uint16_t)(c->speed + SPEED_STEP);
@@ -412,7 +432,6 @@ void stage10_kind_28(unsigned slot)
 /* ---- kind $2C: the big walker ---- */
 
 typedef OBJECT_OWN_VIEW {
-    uint8_t clock;                      /* place 0 (work_d): counted on each frame */
     uint8_t piece_place;                /* place 1 (work_e): the row of its speeds, before the player's side is mixed in */
     uint8_t charge;                     /* place 2 (work_f): frames it waits out */
 } G1Walker;
@@ -436,24 +455,24 @@ OBJECT_OWN_FITS(G1Fish);
 #define STATE_TURN 10
 #define STATE_SPLIT 11
 #define PLAYER_SLIDING 0x03u            /* the player's state it watches for */
-#define ROW_FIRST_LAND 0x00             /* the rows of the frame lists, by the table at $B88F */
-#define ROW_CHOOSE 0x02
-#define ROW_FACE_TURN 0x04
-#define ROW_STAND 0x06
-#define ROW_SLOW_LAND 0x08
-#define ROW_LEAP_LOW 0x0A
-#define ROW_WATCH_LAND 0x0C
-#define ROW_LAST 0x0E
-#define ROW_LEAP_HIGH 0x10
-#define ROW_CHARGE 0x12
-#define ROW_TURN 0x14
+#define ROW_FIRST_LAND 0             /* the rows of the frame lists: the entries of the table at $B88F */
+#define ROW_CHOOSE 1
+#define ROW_FACE_TURN 2
+#define ROW_STAND 3
+#define ROW_SLOW_LAND 4
+#define ROW_LEAP_LOW 5
+#define ROW_WATCH_LAND 6
+#define ROW_LAST 7
+#define ROW_LEAP_HIGH 8
+#define ROW_CHARGE 9
+#define ROW_TURN 10
 #define CHOOSE_NEAR 0x28u
 #define CHARGE_NEAR 0x40u
 #define POUNCE_NEAR 0x40u
 #define POUNCE_PAD_NEAR 0x58u
 #define SLOT_THREE 3u                   /* the slot whose use makes it watch the pad */
-#define WAKE_SCREEN 0x02u               /* it wakes with the player's level X from $0200 to $02ED */
-#define WAKE_BEFORE 0xEEu
+#define WAKE_FROM 0x0200u               /* it wakes with the player's level X from $0200 to $02ED */
+#define WAKE_BEFORE 0x02EEu
 #define FRAME_STOPPED 0x2E
 #define CHARGE_WAIT 0x40
 #define CHARGE_RELOAD 0x50
@@ -462,8 +481,8 @@ OBJECT_OWN_FITS(G1Fish);
 #define PLACE_LOW 0x02
 #define PLACE_HIGH 0x04
 #define PLACE_FACE 0x06
-#define RISE_LOW 0xFAu                  /* the high byte of the Y speed it leaps at */
-#define RISE_HIGH 0xFCu
+#define RISE_LOW (-6)                   /* the whole part of the Y speed it leaps at */
+#define RISE_HIGH (-4)
 #define WALKER_BAND 0xBFu               /* loop_flags bit 6 cleared while it waits */
 #define WAKE_FLAG 0x40u
 
@@ -486,7 +505,7 @@ static void set_frame_box(Object *o)
  * WHAT IT DOES: Steps the frame list of a row, then sets the hit box by the frame it shows.
  * WAITS: no.
  */
-static FrameStep list_by_row(unsigned slot, uint8_t row)
+static FrameStep list_by_row(unsigned slot, unsigned row)
 {
     FrameStep step = object_play_list(slot, stage10_g1_row_list(row));
 
@@ -502,10 +521,10 @@ static FrameStep list_by_row(unsigned slot, uint8_t row)
 static void speed_by_player_side(unsigned slot, Object *o)
 {
     G1Walker *w = OBJECT_OWN(G1Walker, o);
-    uint8_t side = (uint8_t)(object_side_of_player(slot) & 0x01u);
+    uint8_t side = object_left_of_player(slot);
 
     o->facing_left = side;
-    o->vx = stage10_g1_side_speed((uint8_t)((uint8_t)(side ^ w->piece_place) << 1));
+    o->vx = stage10_g1_side_speed((unsigned)(side ^ w->piece_place));
 }
 
 /*
@@ -712,13 +731,13 @@ static void wake_before_level_x(unsigned slot, Object *o)
 {
     uint16_t level_x = player_level_x();
 
-    if ((level_x >> 8) != WAKE_SCREEN || (uint8_t)level_x >= WAKE_BEFORE)
+    if (level_x < WAKE_FROM || level_x >= WAKE_BEFORE)
         return;
     (void)record_object_event(slot);
     o->hitbox_on = 0x02;
     o->loop_flags |= WAKE_FLAG;
-    o->vx = stage10_g1_leap_speed(object_side_of_player(slot) & 0x01u);
-    o->vy = (int16_t)(RISE_HIGH << 8);   /* the walker has only waited (state 4 from its load, never moved): its Y fraction is 0 */
+    o->vx = stage10_g1_leap_speed(object_left_of_player(slot));
+    o->vy = RISE_HIGH * 256;   /* the walker has only waited (state 4 from its load, never moved): its Y fraction is 0 */
     o->substate++;
 }
 
@@ -765,7 +784,7 @@ static void stop_on_landing_then_step(unsigned slot, Object *o)
  * landed, substate 1 plays row $0E's list and restarts into state 2.
  * WAITS: no.
  */
-static void leap(unsigned slot, Object *o, uint8_t row)
+static void leap(unsigned slot, Object *o, unsigned row)
 {
     if (o->substate != 0) {
         play_last_then_restart(slot, o);
@@ -827,7 +846,7 @@ static void face_or_charge(unsigned slot, Object *o)
         return;
     }
     slow_by_facing(o);
-    if ((object_side_of_player(slot) & 0x01u) != o->facing_left && g.objects[PLAYER_SLOT].state == PLAYER_SLIDING) {
+    if (object_left_of_player(slot) != o->facing_left && g.objects[PLAYER_SLOT].state == PLAYER_SLIDING) {
         OBJECT_OWN(G1Walker, o)->piece_place = PLACE_TURN;
         speed_by_player_side(slot, o);
         o->state = STATE_TURN;
@@ -934,7 +953,6 @@ void stage10_kind_2c(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    OBJECT_OWN(G1Walker, o)->clock++;
     if (o->state < STATE_SPLIT && (o->hit_status & HIT_DEAD) != 0) {
         o->state = STATE_SPLIT;
         o->substate = 0;
@@ -946,6 +964,8 @@ void stage10_kind_2c(unsigned slot)
             land_twice_then_choose(slot, o);
         else if (o->substate == 2)
             land_then_choose(slot, o);
+        else
+            stop_unhandled("stage10_kind_2c", "state 2 substate", o->substate, 2); /* JumpByPhaseTable101B662: $B674, three words */
         break;
     case STATE_STAND: stand(slot, o); break;
     case STATE_WATCH:
@@ -953,6 +973,8 @@ void stage10_kind_2c(unsigned slot)
             wake_before_level_x(slot, o);
         else if (o->substate == 1)
             land_then_restart(slot, o);
+        else
+            stop_unhandled("stage10_kind_2c", "state 4 substate", o->substate, 1); /* JumpByPhaseTable101B76D: $B77F, two words */
         break;
     case STATE_DECIDE: pounce_choice(slot, o); break;
     case STATE_LEAP_LOW: leap(slot, o, ROW_LEAP_LOW); break;
@@ -961,7 +983,10 @@ void stage10_kind_2c(unsigned slot)
     case STATE_FACE: face_or_charge(slot, o); break;
     case STATE_TURN: turn_back(slot, o); break;
     case STATE_SPLIT: split_in_two(slot, o); break;
-    default: break;
+    default:
+        /* CheckedJump101B43C's table at $B454 has twelve words, states 0 to 11; state 1's word is $0000 (no handler, the state is never
+           entered); the word after the table is $A8BD, outside this kind's handlers */
+        stop_unhandled("stage10_kind_2c", "state", o->state, STATE_SPLIT);
     }
 }
 
@@ -969,7 +994,7 @@ void stage10_kind_2c(unsigned slot)
 
 #define SPIT_KIND 0x2E
 #define FISH_RISING_FRAME 0x5Eu         /* from this frame it rises at -1 */
-#define FISH_RISE 0xFF00                /* its Y speed then */
+#define FISH_RISE (-0x0100)               /* its Y speed then */
 #define FISH_SINK 0x10                  /* it drops this far (the low byte of its Y) on landing */
 #define FISH_SPIT_EVERY 0x07u           /* once landed, every eighth count of its timer it spits */
 #define FISH_LANDED_ATTR 0x10
@@ -991,7 +1016,7 @@ void stage10_kind_2d(unsigned slot)
 
     if (o->state == 0) {
         (void)object_load_record(slot);
-        if ((object_side_of_player(slot) & 0x01u) != 0)
+        if (object_left_of_player(slot) != 0)
             object_negate_velocity_x(slot);
         return;
     }
@@ -1023,7 +1048,7 @@ void stage10_kind_2d(unsigned slot)
         return;
     }
     if (o->frame >= FISH_RISING_FRAME) {
-        o->vy = (int16_t)FISH_RISE;
+        o->vy = FISH_RISE;
         object_apply_velocity_y(slot);
         return;
     }
@@ -1039,7 +1064,7 @@ void stage10_kind_2d(unsigned slot)
 /* ---- kind $2E: the fish's spit ---- */
 
 #define SPIT_SOUND 0x13
-#define SPIT_RISE 0xFD00                /* its Y speed at the start: -3 */
+#define SPIT_RISE (-0x0300)               /* its Y speed at the start: -3 */
 
 /*
  * @routine 101C:23E LoadSoundThenListClear101C
@@ -1055,7 +1080,7 @@ void stage10_kind_2e(unsigned slot)
         (void)object_load_record(slot);
         sound_play(SPIT_SOUND);
         restart_animation(o);
-        o->vy = (int16_t)SPIT_RISE;
+        o->vy = SPIT_RISE;
         return;
     }
     object_apply_velocity_y(slot);

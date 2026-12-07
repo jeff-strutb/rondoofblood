@@ -34,7 +34,11 @@ static void put_entry(MapPlace *at, npce_map_entry entry)
     *at = map_place_after(*at, 1);
 }
 
-/* A digit tile (the digit, or any value to be ORed with the digit tile's number) at the place. */
+/*
+ * @routine 00DE:179 WriteLowDigitTile
+ * @routine 00DE:17B WriteDigitTile
+ * WHAT IT DOES: A digit tile (the digit, or any value to be ORed with the digit tile's number) at the place.
+ */
 static void put_digit(MapPlace *at, uint8_t digit)
 {
     put_entry(at, map_entry_of(DIGIT_PALETTE, (uint8_t)(digit | DIGIT_TILE)));
@@ -42,14 +46,18 @@ static void put_digit(MapPlace *at, uint8_t digit)
 
 /*
  * @routine 00DE:171 WriteHexByteTiles
- * @routine 00DE:179 WriteLowDigitTile
- * @routine 00DE:17B WriteDigitTile
- * WHAT IT DOES: Writes a byte to the screen as two hex digit tiles, high digit first.
+ * WHAT IT DOES: A number's `count` decimal digits from `at`, high digit first, each as a digit tile (the original wrote the
+ * number's packed bytes, two digits a byte; the digits are those of the number, found by division here where they are
+ * shown). Returns the place after them.
  */
-MapPlace menu_write_hex_byte(MapPlace at, uint8_t byte)
+MapPlace menu_write_digits(MapPlace at, uint32_t value, unsigned count)
 {
-    put_digit(&at, (uint8_t)(byte >> 4));
-    put_digit(&at, (uint8_t)(byte & 0x0F));
+    uint32_t place = 1;
+
+    for (unsigned i = 1; i < count; i++)
+        place *= 10u;
+    for (; place != 0; place /= 10u)
+        put_digit(&at, (uint8_t)(value / place % 10u));
     return at;
 }
 
@@ -86,10 +94,13 @@ void menu_draw_chosen_item_digit(void)
     put_digit(&at, g.menu_chosen_item);
 }
 
-/* The slot a text row is of: the row less 3 as often as it takes to be under 3. */
+/* The slot a text row is of: the original takes 3 from the row's byte while it is 3 or more (DrawSlotName, DrawSlotPercent), the
+   remainder by 3. The row is a byte there, so a row past 255 stops the run. */
 static unsigned row_slot(unsigned row)
 {
-    return (row & 0xFF) % ROW_SLOTS;
+    if (row > 0xFF)
+        menu_stop("DrawSlotName", row, 0x100);
+    return row % ROW_SLOTS;
 }
 
 /*
@@ -117,10 +128,10 @@ void menu_draw_slot_percent(unsigned row)
 
     if (percent >= 100u) {              /* the original drew "1" and "00" for any hundreds digit: 100 to 176 show as 100 */
         put_digit(&at, 1);
-        at = menu_write_hex_byte(at, 0);
+        at = menu_write_digits(at, 0, 2);
     } else {
         put_entry(&at, map_entry_of(DIGIT_PALETTE, BLANK_DIGIT_TILE));
-        at = menu_write_hex_byte(at, decimal_pair(percent, 0));     /* the two digits, made here where they are shown */
+        at = menu_write_digits(at, percent, 2);
     }
 }
 
@@ -133,11 +144,12 @@ void menu_draw_slot_continues_and_face(void)
 {
     const SaveSlot *s = slot_data(g.save_slot);
     MapPlace at = CONTINUES;
-    unsigned face = g.menu_slot_progress[g.save_slot % MENU_SLOTS];
+    unsigned face = g.menu_slot_progress[menu_slot_index(g.save_slot)];
 
-    /* the digits are made where they are shown: the hundreds, then the tens and units */
-    put_digit(&at, decimal_pair(s->continues, 1));
-    menu_write_hex_byte(at, decimal_pair(s->continues, 0));
+    /* the continues are a number 0 to 999 (state.h): the hundreds digit, then the tens and units */
+    if (s->continues > 999)
+        menu_stop("DrawSlotContinuesAndFace", s->continues, 1000);
+    menu_write_digits(at, s->continues, 3);
     at = FACE;
     put_entry(&at, map_entry_of(DIGIT_PALETTE, file_menu_face_tile(face, 0)));
     put_entry(&at, map_entry_of(DIGIT_PALETTE, file_menu_face_tile(face, 1)));
@@ -148,9 +160,9 @@ static void draw_score(MapPlace at)
 {
     const SaveSlot *s = slot_data(g.save_slot);
 
-    at = menu_write_hex_byte(at, decimal_pair(s->score_total, 2));
-    at = menu_write_hex_byte(at, decimal_pair(s->score_total, 1));
-    menu_write_hex_byte(at, decimal_pair(s->score_total, 0));
+    if (s->score_total > 999999)
+        menu_stop("DrawSlotScore", s->score_total, 1000000);
+    menu_write_digits(at, s->score_total, 6);
 }
 
 /*
@@ -225,9 +237,8 @@ void menu_place_object_list(unsigned list)
         const FileMenuObject *o = &objects->objects[i];
 
         object_clear(slot);
-        /* object_clear above: screens and fractions 0, so the whole pixels are the whole positions */
-        g.objects[slot].x = (uint32_t)o->x << 8;
-        g.objects[slot].y = (uint32_t)o->y << 8;
+        object_set_px_x(&g.objects[slot], o->x);        /* the original writes x_lo, x_hi and y_lo */
+        object_set_px_y(&g.objects[slot], o->y);        /* (every list's Y is under $100: gen/file_menu_data.c) */
         g.objects[slot].frame = o->frame;
         g.objects[slot].sprite_set = 4;
     }

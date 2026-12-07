@@ -9,16 +9,25 @@
 #include "data/stage7s_tables.h"
 #include "math/math.h"
 #include "object/stage7s.h"
+#include "system/progress.h"
 #include "system/tile_script.h"
 #include "video/video.h"
 
 #define BOSS 0x10u
+#define MARK_TILE_LOW 0x43u             /* kind $21 waits while its map place holds a tile whose low byte is this */
+#define SHAKE_FROM_SCROLL_X 0x80u       /* kind $22 shakes again once the scroll's pixel X within its screen is this or more */
 #define MARKER_SLOT 0x16u               /* the slot kind $2A moves to mark where it heads */
 
 typedef OBJECT_OWN_VIEW {
-    uint8_t n;                          /* its number or wait */
-} Stage7sOne;
-OBJECT_OWN_FITS(Stage7sOne);
+    uint8_t wait;                       /* its frames to wait */
+} Stage7sWait;
+OBJECT_OWN_FITS(Stage7sWait);
+
+/* A speed of whole pixels a frame, 8.8. */
+static uint16_t whole_pixels(uint8_t pixels)
+{
+    return (uint16_t)(pixels * 256u);
+}
 
 static void restart_list(Object *o)
 {
@@ -45,7 +54,7 @@ void stage7s_kind_21(unsigned slot)
         o->frame = 7;
     }
     at = stage7s_watch_place();
-    if ((map_entry_word(map_get(at.column, at.row)) & 0xFFu) == 0x43)
+    if ((map_get(at.column, at.row).tile & 0xFFu) == MARK_TILE_LOW)   /* the low byte of the tile, as the reference compares the word's */
         return;
     (void)record_object_event(slot);
     object_clear(slot);
@@ -92,7 +101,7 @@ void stage7s_kind_22(unsigned slot)
     switch (o->state) {
     case 1:
         (void)object_play_list(slot, stage7s_list(S7_LIST_CAGE_SHAKE));
-        if ((scroll_px_in_screen(g.scroll_x[0]) & 0x80u) == 0)
+        if (scroll_px_in_screen(g.scroll_x[0]) < SHAKE_FROM_SCROLL_X)
             break;
         restart_list(o);
         o->state++;
@@ -101,7 +110,7 @@ void stage7s_kind_22(unsigned slot)
         if (object_play_list(slot, stage7s_list(S7_LIST_CAGE_SHAKE)) == FRAME_LIST_ENDED)
             o->state++;
         break;
-    default:
+    default:                            /* the reference's last branch, for every state from 3 on (ShatterLaterStates0CAD, stage_loose_s_c.c:587) */
         (void)object_play_list(slot, stage7s_list(S7_LIST_CAGE_ROLL));
         object_apply_velocity(slot);
         if (object_px_x_in_screen(&g.objects[o->start_arg]) == object_px_x_in_screen(o) || object_x_screen(o) != 0) {
@@ -120,17 +129,17 @@ void stage7s_kind_22(unsigned slot)
 void stage7s_kind_23(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    Stage7sOne *w = OBJECT_OWN(Stage7sOne, o);
+    Stage7sWait *w = OBJECT_OWN(Stage7sWait, o);
 
     switch (o->state) {
     case 0:
         (void)object_load_record(slot);
-        w->n = stage7s_block_wait(o->start_arg);
+        w->wait = stage7s_block_wait(o->start_arg);
         if (o->start_arg == 0)
             draw_tile_script(6, 0);
         break;
     case 1:
-        if (--w->n != 0)
+        if (--w->wait != 0)
             break;
         draw_tile_script((uint8_t)(o->start_arg + 7u), 0);
         o->state++;
@@ -140,7 +149,8 @@ void stage7s_kind_23(unsigned slot)
         object_apply_gravity_unlimited(slot);
         object_apply_velocity(slot);
         break;
-    default:
+    default:                            /* the table at $B141 has 3 entries */
+        stage7s_past_the_table("stage7s_kind_23", o->state, 3);
         break;
     }
 }
@@ -174,7 +184,7 @@ void stage7s_kind_25(unsigned slot)
 void stage7s_kind_26(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    unsigned n = OBJECT_OWN(Stage7sOne, o)->n;
+    unsigned n = OBJECT_OWN(Stage7sNumbered, o)->number;
 
     if (o->state == 0) {
         Stage7sSpeed s;
@@ -205,7 +215,7 @@ void stage7s_kind_26(unsigned slot)
 void stage7s_kind_27(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    Stage7sOne *w = OBJECT_OWN(Stage7sOne, o);
+    Stage7sWait *w = OBJECT_OWN(Stage7sWait, o);
 
     switch (o->state) {
     case 0:
@@ -235,18 +245,19 @@ void stage7s_kind_27(unsigned slot)
         if ((object_probe_terrain(0x09, slot, 4, PROBE_LOOK_PLAIN) & 0x01u) == 0)
             break;
         o->vx = 0;
-        w->n = 0x40;
+        w->wait = 0x40;
         o->state++;
         break;
     case 2:
         (void)object_play_list(slot, stage7s_list(S7_LIST_BOUNCER));
-        if (--w->n == 0) {
+        if (--w->wait == 0) {
             object_clear(slot);
             break;
         }
         o->hitbox_half_h = stage7s_bouncer_half_h((uint8_t)(o->frame - 0x17u));
         break;
-    default:
+    default:                            /* the table at $BC8C has 3 entries */
+        stage7s_past_the_table("stage7s_kind_27", o->state, 3);
         break;
     }
 }
@@ -258,7 +269,7 @@ void stage7s_kind_27(unsigned slot)
 void stage7s_kind_28(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    unsigned n = OBJECT_OWN(Stage7sOne, o)->n;
+    unsigned n = OBJECT_OWN(Stage7sNumbered, o)->number;
 
     if (o->state == 0) {
         (void)object_load_record(slot);
@@ -300,8 +311,8 @@ void stage7s_kind_29(unsigned slot)
 typedef OBJECT_OWN_VIEW {
     uint8_t wait;
     uint8_t angle;                      /* the angle it orbits the boss at */
-    uint8_t unused;
-    uint8_t turn;                       /* its angle's step, and its speed's whole pixels */
+    uint8_t turn;                       /* its angle's step */
+    uint16_t speed;                     /* its speed, 8.8 */
     uint8_t latched;                    /* 1 once it has met its mark */
 } Stage7sHunter;
 OBJECT_OWN_FITS(Stage7sHunter);
@@ -335,7 +346,7 @@ static void hunter_step(unsigned slot)
         return;
     }
     object_set_velocity_from_angle(o, angle_between(object_px_x(o), object_px_y(o), object_px_x(mark), object_px_y(mark)),
-                                   (uint16_t)(h->turn << 8));
+                                   h->speed);
     object_apply_velocity(slot);
 }
 
@@ -354,6 +365,7 @@ void stage7s_kind_2a(unsigned slot)
         (void)object_load_record(slot);
         h->angle = next_random(&g.random);
         h->turn = stage7s_hunter_turn(next_random(&g.random) & 0x03u);
+        h->speed = whole_pixels(h->turn);     /* the table's byte is both its angle step and its whole pixels a frame */
         object_set_px_x(o, next_random(&g.random));    /* screen 0, then the low byte: the whole pixel */
         object_set_px_y(o, 0x0100);
         h->wait = 0xC0;
@@ -364,21 +376,24 @@ void stage7s_kind_2a(unsigned slot)
         if (--h->wait != 0)
             break;
         object_set_velocity_from_angle(o, angle_between(object_px_x(o), object_px_y(o), object_px_x(player), object_px_y(player)),
-                                       (uint16_t)(h->turn << 8));
+                                       h->speed);
         o->state++;
         break;
     case 2:
         object_apply_velocity(slot);
         break;
-    default:
+    default:                            /* the table at $BDAF has 3 entries */
+        stage7s_past_the_table("stage7s_kind_2a", o->state, 3);
         break;
     }
 }
 
 /* ---- kinds $2B and $2C: the rings about the screen's middle ---- */
 
+#define RING_LEAVES_AT_SPEED 0x5000u    /* kind $2B flies off once its speed (8.8) is this or more */
+
 typedef OBJECT_OWN_VIEW {
-    uint16_t speed;                     /* 8.8 (the original kept it high byte first) */
+    uint16_t speed;                     /* 8.8 */
     uint8_t angle;
     uint8_t wait;
 } Stage7sRing;
@@ -412,7 +427,7 @@ void stage7s_kind_2b(unsigned slot)
         object_apply_velocity(slot);
         r->speed = (uint16_t)(r->speed + 0x0080u);
         r->angle++;
-        if ((r->speed >> 8) < 0x50)
+        if (r->speed < RING_LEAVES_AT_SPEED)
             break;
         object_set_velocity_from_angle(o, (uint8_t)(r->angle + 0x80u), 0x0400);
         o->state++;
@@ -420,7 +435,8 @@ void stage7s_kind_2b(unsigned slot)
     case 3:
         object_apply_velocity(slot);
         break;
-    default:
+    default:                            /* the table at $BED5 has 4 entries */
+        stage7s_past_the_table("stage7s_kind_2b", o->state, 4);
         break;
     }
 }
@@ -433,8 +449,8 @@ void stage7s_kind_2b(unsigned slot)
 void stage7s_kind_2c(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    Stage7sRing *r = OBJECT_OWN(Stage7sRing, o);
-    unsigned n = (uint8_t)r->speed;     /* its number, which the boss set at its place 0 */
+    Stage7sOrbiter *r = OBJECT_OWN(Stage7sOrbiter, o);
+    unsigned n = r->number;
 
     switch (o->state) {
     case 0:
@@ -452,13 +468,14 @@ void stage7s_kind_2c(unsigned slot)
         break;
     case 2:
         set_place(o, 0x0080, 0x0070);
-        object_set_velocity_from_angle(o, r->angle, (uint16_t)(r->wait << 8));
+        object_set_velocity_from_angle(o, r->angle, whole_pixels(r->wait));
         object_apply_velocity(slot);
         r->angle++;
         if (--r->wait == 0)
             object_clear(slot);
         break;
-    default:
+    default:                            /* the table at $BFD0 has 3 entries */
+        stage7s_past_the_table("stage7s_kind_2c", o->state, 3);
         break;
     }
 }

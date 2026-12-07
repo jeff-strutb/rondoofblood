@@ -18,7 +18,6 @@
 #include "player/maria_input.h"
 #include "player/maria_internal.h"
 #include "player/maria_twins.h"
-#include "player/player_place.h"
 
 enum {
     SLOT_ATTACK = 3, SLOT_ATTACK_SECOND = 4, SLOT_ITEM = 5, SLOT_ITEM_SECOND = 8, SLOT_ITEM4_EXTRA = 9, SLOT_SEQUENCE = 15,
@@ -33,7 +32,7 @@ enum {
     ANIM_ATTACK = 0x20, ANIM_CRASH = 0x2A, ANIM_CRASH_AIR = 0x2B, ANIM_SEQUENCE = 0x29,
     ANIM_ITEM4 = 0x26, ANIM_ITEM4_WALK = 0x27, ANIM_CRASH_RISE = 0x2C, ANIM_CRASH_LAND = 0x2D, ANIM_CRASH_TURN = 0x2F,
     ANIM_JUMP_UP = 0x0A, ANIM_JUMP_ACROSS = 0x0B,
-    CRASH_KIND_BASE = 0x0D, CRASH_SLOW = 2, CRASH_FRAME_HELD = 0x52, CRASH_SCRIPT = 0x1B, CRASH_SIGNALLED = 2,
+    CRASH_KIND_BASE = 0x0D, CRASH_KINDS = 7, CRASH_SLOW = 2, CRASH_FRAME_HELD = 0x52, CRASH_SCRIPT = 0x1B, CRASH_SIGNALLED = 2,
     TIMER_STOPPED = 0xFF,
     JUMP_VY = -0x380 /* $FC80 */, LIFT_ROWS = 3,
     RISE_ROW_LIMIT = 0x10               /* the rise's jump is made from row 0 when she is higher than this */
@@ -51,6 +50,11 @@ static void crash_start(uint8_t animation)
     kind = maria_crash_kind(ITEM_IN_HAND);
     g.objects[SLOT_ITEM].kind = kind;
     index = (uint8_t)(kind - CRASH_KIND_BASE);
+    /* MariaCrashKinds ($A3AD, read from the disc) gives 0D 00 0E 10 0F 0D 11 12 13 by item: item 1's 0 is no crash kind of the table's
+       seven ($0D to $13, MariaCrashSounds $A3B6 and MariaCrashHandlers $A4F9 hold seven entries); the original takes it as kind less
+       $0D in a byte (243) and reads past both tables */
+    if (index >= CRASH_KINDS)
+        maria_stop_past_table("maria_crash_start (the crash kind less $0D)", index, CRASH_KINDS);
     CRASH_KIND = index;
     sound = maria_crash_sound(index);
     if (sound != 0)
@@ -94,7 +98,7 @@ void maria_crash_on_ground(void)
  * $29, the forced presses off, all speed gone.
  * WAITS: no.
  * Returns the record's Z, which maria_attack passes on: the flag MariaSetAnimation leaves. That is "the animation did not start
- * on a frame to show", which is not so for animation $29 (not checked against the disc's animation list): false.
+ * on a frame to show": animation $29's list starts with the step 07 45 (read from the disc at $C165), a frame to show, so false.
  */
 bool maria_sequence_move_start(void)
 {
@@ -384,9 +388,13 @@ void maria_crash_phase(void)
     case 1:
         maria_crash_signal();
         break;
-    default:
+    case 2:
         maria_crash_rise();
         break;
+    default:
+        /* MariaCrashPhases ($A553, read from the disc) has three words, $A559, $A56B and $A58B; what follows ($9020, $ADB9) is not
+           entries: a phase from 3 on has no routine in the original */
+        maria_stop_past_table("maria_crash_phase", CRASH_PHASE, 3);
     }
 }
 
@@ -417,9 +425,13 @@ void maria_crash_phase_b(void)
     case 1:
         maria_crash_land();
         break;
-    default:
+    case 2:
         maria_crash_rise();
         break;
+    default:
+        /* MariaCrashPhasesB ($A5C7, read from the disc) has three words, $A559, $A5CD and $A58B; what follows ($6B20, $A5A5) is not
+           entries: a phase from 3 on has no routine in the original */
+        maria_stop_past_table("maria_crash_phase_b", CRASH_PHASE, 3);
     }
 }
 
@@ -472,7 +484,9 @@ void maria_crash_frame(void)
         maria_crash_turn();
         break;
     default:
-        break;                          /* the kinds go to 6 only ($0D to $13) */
+        /* MariaCrashHandlers ($A4F9, read from the disc) has seven words, $A5C0, $A54C, $A5AD, $A5AD, $A507, $A507 and $A530; what
+           follows ($D89C, $203B) is not entries: a kind from 7 on has no routine in the original */
+        maria_stop_past_table("maria_crash_frame", CRASH_KIND, CRASH_KINDS);
     }
 }
 
@@ -505,28 +519,23 @@ void maria_speed_walk(void)
 void maria_lift_three(void)
 {
     Object *o = maria();
-    uint16_t y = (uint16_t)(object_px_y(o) - LIFT_ROWS);
+    int16_t y = (int16_t)(object_px_y(o) - LIFT_ROWS);
 
-    if ((y >> 8) == 0xFF)
+    if (y >= -0x100 && y < 0)           /* the original puts a Y whose high byte is $FF back to 0 */
         y = 0;
-    object_set_px_y(o, y);
+    object_set_px_y(o, (uint16_t)y);
 }
 
 /*
  * @routine 01DD:70A MariaJumpSpeed
- * WHAT IT DOES: Starts her jump's rise: her Y on the map is kept (g.jump_start_y: her Y plus the scroll's), she is stopped,
- * given the Y speed $FC80 (up), and lifted three rows.
+ * WHAT IT DOES: Starts her jump's rise: she is stopped, given the Y speed $FC80 (up), and lifted three rows. (The original also
+ * keeps her Y on the map, her Y plus the scroll's, in PlayerJumpStartY; nothing reads it.)
  * WAITS: no.
  */
 void maria_jump_speed(void)
 {
     Object *o = maria();
 
-    /* her Y on the map: the screen (y_hi_screen) and her Y low byte plus the scroll's, one 16-bit sum. The original added the low
-       bytes, then the screen with the carry; (screen << 8) + low sum, kept to 16 bits, is the same for every input: the low bytes' sum
-       is at most 510 = 0x1FE, its carry is bit 8 of it, and adding it into the screen byte of a 16-bit word with the screen's own value
-       is the screen plus carry, wrapping in the byte as the original's did. */
-    JUMP_START_Y = (uint16_t)((g.y_hi_screen[0] << 8) + object_px_y_in_screen(o) + scroll_px_in_screen(g.scroll_y[0]));
     maria_stop_moving();
     o->vy = JUMP_VY;
     maria_lift_three();
@@ -581,7 +590,7 @@ void maria_climb_hold(void)
 
     g.attack_kind = 0;
     o->frame = maria_climb_hold_frame(high);
-    ANIMATION(o) = maria_climb_hold_animation(high);
+    o->animation = maria_climb_hold_animation(high);
     ANIMATION_TIMER(o) = TIMER_STOPPED;
     SUBSTATE(o) = 0;
 }

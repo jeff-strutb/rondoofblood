@@ -11,6 +11,8 @@
 #include "object/stage5s.h"
 #include "player/player.h"
 #include "system/channels.h"
+#include "object/stage5_stop.h"
+#include "system/progress.h"
 
 #define BOSS 0x10u
 #define KIND_BOSS 0x21
@@ -31,6 +33,24 @@ static void clear_off_screen(unsigned slot)
 {
     if (object_y_screen(&g.objects[slot]) != 0)
         object_clear(slot);
+}
+
+/* Above Y -$80, as the original tests it (RiseUntilAboveGround, enemies_stage09_temp.c:1219-1229): the Y screen byte negative (bit 7 set,
+   $80 and over) and the pixel byte under $80 (bit 7 clear). */
+static bool above_minus_80(const Object *o)
+{
+    return object_y_screen(o) >= 0x80u && object_px_y_in_screen(o) < 0x80u;
+}
+
+/* An 8.8 angle's whole part (the angle itself) and setting it with the fraction kept. */
+static uint8_t angle_whole(uint16_t angle)
+{
+    return (uint8_t)(angle >> 8);
+}
+
+static uint16_t angle_with_whole(uint16_t angle, uint8_t whole)
+{
+    return (uint16_t)step_with_whole((int16_t)angle, (int8_t)whole);
 }
 
 /* ---- kind $22: what stands with the boss ---- */
@@ -103,7 +123,7 @@ static void waker_state(unsigned slot)
     case 3:                             /* @routine 09EA:5BB: rising, its Y speed falling $40 a frame, until above Y -$80 */
         object_apply_velocity(slot);
         add_vy(o, -0x0040);
-        if ((object_y_screen(o) & 0x80u) && !(object_px_y_in_screen(o) & 0x80u))
+        if (above_minus_80(o))
             o->state++;
         break;
     case 4:                             /* @routine 09EA:5DD: waits for the boss's state 4 */
@@ -123,7 +143,7 @@ static void waker_state(unsigned slot)
         o->state++;
         break;
     case 6:                             /* @routine 09EA:654: swings in from X $B0, Y $98; slowed to nothing, slot $10's becomes the boss */
-        o->x = (o->x & 0xFFu) | 0xB000u;     /* screen 0, pixel $B0: its fraction stays (the swing's velocity left one) */
+        object_set_px_x(o, 0xB0);            /* screen 0, pixel $B0: its fraction stays (the swing's velocity left one) */
         object_set_px_y(o, 0x98);
         object_set_velocity_from_angle(o, w->angle, (uint16_t)(w->speed << 8));
         object_apply_velocity(slot);
@@ -148,6 +168,7 @@ static void waker_state(unsigned slot)
             object_clear(t);
         break;
     default:
+        stage5_stop("JumpByStateTableE", "state", (unsigned)(o->state), 7u);
         break;
     }
 }
@@ -180,8 +201,8 @@ void stage5s_kind_24(unsigned slot)
 
     if (o->state == 0) {
         (void)object_load_record(slot);
-        o->hitbox_dx = 0xE0;
-        o->hitbox_dy = 0xF8;
+        o->hitbox_dx = -0x20;
+        o->hitbox_dy = -0x08;
         o->vx = stage5s_spark_vx(o->facing_left);
         o->vy = 0x0300;                 /* a fresh slot (find_free) and nothing wrote its Y speed before: the fraction is 0 */
         return;
@@ -247,7 +268,7 @@ static void swimmer_bob(unsigned slot)
     uint8_t y;
 
     s->angle++;
-    y = (uint8_t)((uint8_t)(scale_by_sine(s->angle, 0x03FF) >> 16) + s->base_y);
+    y = (uint8_t)((uint8_t)step_whole(scale_by_sine(s->angle, 0x03FF)) + s->base_y);
     /* only the pixel's low byte is set (the screen of its Y is the stream's place: live) */
     object_set_px_y_in_screen(o, y);
     if (y < 0xB0) {
@@ -343,6 +364,7 @@ void stage5s_kind_26(unsigned slot)
         swimmer_swim(slot);
         break;
     default:
+        stage5_stop("JumpByStateTable", "state", (unsigned)(o->state), 5u);
         break;
     }
 }
@@ -389,10 +411,11 @@ void stage5s_kind_28(unsigned slot)
     case 2:
         object_apply_velocity(slot);
         add_vy(o, -0x0040);
-        if ((object_y_screen(o) & 0x80u) && !(object_px_y_in_screen(o) & 0x80u))
+        if (above_minus_80(o))
             object_clear(slot);
         break;
     default:
+        stage5_stop("JumpByStateTable09EB7D3", "state", (unsigned)(o->state), 3u);
         break;
     }
 }
@@ -421,7 +444,7 @@ static void tail_follow(unsigned slot)
         return;
     }
     object_copy_place(slot - 1u, slot);
-    object_set_velocity_from_angle(o, (uint8_t)(OBJECT_OWN(Stage5sTail, o)->angle >> 8), 0x0A00);
+    object_set_velocity_from_angle(o, angle_whole(OBJECT_OWN(Stage5sTail, o)->angle), 0x0A00);
     object_apply_velocity(slot);
 }
 
@@ -441,14 +464,13 @@ void stage5s_kind_29(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Stage5sTail *t = OBJECT_OWN(Stage5sTail, o);
-    uint32_t product;
 
     if (g.objects[BOSS].state >= 0x0A && o->state < 3)                /* @routine 09EC:059 */
         o->state = 3;
     switch (o->state) {
     case 0:
         (void)object_load_record(slot);
-        t->angle = (uint16_t)((t->angle & 0x00FFu) | 0x4100u);
+        t->angle = angle_with_whole(t->angle, 0x41);
         t->wait = stage5s_tail_wait(slot - 0x12u);
         if (slot == 0x19u)
             o->frame++;
@@ -461,13 +483,12 @@ void stage5s_kind_29(unsigned slot)
     case 2:
         tail_follow(slot);
         o->facing_left = g.objects[BOSS].facing_left;
-        product = scale_by_cosine((uint8_t)(t->sway >> 8), 0x0200);
-        t->angle = (uint16_t)(t->angle + (uint16_t)(product >> 8));
+        t->angle = (uint16_t)(t->angle + scale_by_cosine(angle_whole(t->sway), 0x0200));
         {
-            uint32_t sum = (uint32_t)t->sway + stage5s_tail_turn(t->step & 0x07u);
+            uint16_t before = t->sway;
 
-            t->sway = (uint16_t)sum;
-            if (sum > 0xFFFFu)
+            t->sway = (uint16_t)(before + stage5s_tail_turn(t->step & 0x07u));
+            if (t->sway < before)           /* the sway's angle went all the way round */
                 t->step++;
         }
         break;
@@ -486,6 +507,7 @@ void stage5s_kind_29(unsigned slot)
         clear_off_screen(slot);
         break;
     default:
+        stage5_stop("CheckThenJump09EC03C", "state", (unsigned)(o->state), 4u);
         break;
     }
 }
@@ -522,6 +544,7 @@ void stage5s_kind_2a(unsigned slot)
             object_clear(slot);
         break;
     default:
+        stage5_stop("JumpByStateTable09EC18D", "state", (unsigned)(o->state), 3u);
         break;
     }
 }
@@ -550,6 +573,7 @@ void stage5s_kind_2b(unsigned slot)
         clear_off_screen(slot);
         break;
     default:
+        stage5_stop("JumpByStateTable09EC223", "state", (unsigned)(o->state), 3u);
         break;
     }
 }
@@ -591,12 +615,11 @@ void stage5s_kind_2d(unsigned slot)
     (*frames)++;
     if (o->state == 0) {
         (void)object_load_record(slot);
-        object_set_px_x(o, (uint16_t)(object_px_x(o) & 0x00FFu));       /* screen 0 (its pixel's low byte stays the stream's: live) */
+        object_set_x_screen(o, 0);                                      /* screen 0 (its pixel's low byte stays the stream's: live) */
         object_set_px_y(o, 0xC0);
         return;
     }
-    /* screen 0 since state 0 and the kind never moves, its fraction 0 from the stream: the whole place is the random pixel */
-    o->x = (uint32_t)next_random(&g.random) << 8;
+    object_set_px_x_in_screen(o, next_random(&g.random));        /* a random pixel across its screen: its screen and fraction stay */
     if ((*frames & 0x01u) != 0)
         return;
     if ((next_random(&g.random) & 0x03u) != 0)
@@ -628,7 +651,7 @@ void stage5s_kind_2f(unsigned slot)
         Stage5sSpeed s;
 
         (void)object_load_record(slot);
-        o->vx = (int16_t)((int8_t)((next_random(&g.random) & 0x1Fu) - 0x10u) * 0x100);       /* a fresh slot: the fraction is 0 */
+        o->vx = (int16_t)(((int)(next_random(&g.random) & 0x1Fu) - 0x10) * 0x100);       /* a fresh slot: the fraction is 0 */
         object_apply_velocity_x(slot);
         object_set_px_y(o, 0xC0);
         s = stage5s_scatter_speed(next_random(&g.random) & 0x0Fu);

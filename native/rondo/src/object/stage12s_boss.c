@@ -1,21 +1,31 @@
 /*
  * stage12s_boss.c: stage 12's secret route's boss, kind $3C in slot $10 (the record's ChannelByFrameBoss13FB, sectors 13FB and 13FC),
- * written from the overlay's bytes on the disc ($B2CA to $B92A). It drops in at the scroll's fourth screen with its follower (kind
+ * written from the reference C. It drops in at the scroll's fourth screen with its follower (kind
  * $3D in slot $11), spits scatterers (kind $3E) and calls its twins (kinds $3F and $40 in slots $11 and $12); then it paces before
  * the player, roaring (sounds $7F to $81, the core kind $42 in slot $13 on the third), and when struck or approached leaps over him
  * leaving after-images (kind $41) or hops. Dead it drifts to the room's middle, sends the core above the player, burns while its
  * twins live, rises glowing, dissolves and becomes the stage's pickup (kind $43).
  */
 #include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <stdint.h>
 
 #include "audio/audio.h"
 #include "data/stage12s_tables.h"
 #include "math/math.h"
 #include "object/stage12s.h"
+#include "object/stage5_level.h"
 #include "player/player.h"
 #include "system/channels.h"
 #include "video/video.h"
+
+/* A state or substate past the last entry of the routine's jump table (the original runs the bytes after the table): the run stops. */
+static void stop_unhandled(const char *routine, const char *what, unsigned value, unsigned last)
+{
+    fprintf(stderr, "rondo: %s: %s %u has no handler (the table has entries up to %u)\n", routine, what, value, last);
+    exit(1);
+}
 
 #define KIND_SELF_CUEING 0xBC           /* the kind byte whose frames cue channel 5 */
 #define KIND_FOLLOWER 0x3D
@@ -30,6 +40,7 @@
 #define CORE_SLOT 0x13u
 #define DEAD_FLAG 0x80u
 #define HIT_ON 2
+#define START_Y (-0x40)                 /* above the screen */
 #define FLOOR_Y 0xA8
 #define LAND_HEIGHT 4
 #define SCRIPT_KIND 1
@@ -71,7 +82,6 @@ static void set_vx(unsigned slot, int16_t vx)
     g.objects[slot].vx = vx;
 }
 
-/* Its X on the level, low byte and screen. */
 static uint16_t level_x(const Object *o)
 {
     return (uint16_t)(object_px_x(o) + scroll_level_x(0));
@@ -107,12 +117,10 @@ static bool fall_to_floor(unsigned slot)
     object_apply_velocity(slot);
     object_apply_gravity(slot);
     (void)object_probe_terrain(0x22, slot, LAND_HEIGHT, PROBE_LOOK_PLAIN);
+    /* the original tests and writes the Y's low byte alone (calls_b7.c:748 FallProbeToA8_13FB: y_lo < $A8, then y_lo = $A8) */
     if (object_px_y_in_screen(o) < FLOOR_Y)
         return false;
-    /* kind $3C is placed by the stream at Y $58 on screen 0 (camera mode 0: no Y scroll), falls to the floor at $A8 on screen 0 (its
-       entry, tested), and leaves it only by a leap ($F700, $80 a frame back: at most $51 up) or a hop ($FC00 with gravity: at most
-       $25 up); its death falls from there: its Y screen is 0 here, so the low-byte write is the whole pixel; the fraction stays */
-    object_set_px_y(o, FLOOR_Y);
+    object_set_px_y_in_screen(o, FLOOR_Y);
     o->vy = 0;
     return true;
 }
@@ -150,7 +158,7 @@ static void react(unsigned slot)
     b->hop = 0;
     if ((next_random(&g.random) & 0x01u) != 0) {
         x = level_x(o);
-        if ((x >> 8) == 3 && (x & 0x80u) != 0)
+        if (x >= 0x0380u && x < 0x0400u)       /* the level's screen 3 with bit 7 of the low byte set */
             b->hop = 1;
     }
     restart_list(o);
@@ -206,15 +214,16 @@ static void enter(unsigned slot)
         break;
     case 3:                             /* @routine 13FB:3FF: it falls to the floor (sound $72), the band off */
         object_apply_velocity_y(slot);
-        if (object_y_screen(o) != 0 || object_px_y_in_screen(o) < FLOOR_Y)
+        /* Y screen 0 and the Y low byte at the floor or below (calls_b*.c LandAtA8_13FB: y_hi != 0 or y_lo < $A8 stays): the whole pixel FLOOR_Y to $00FF */
+        if (object_px_y(o) < FLOOR_Y || object_px_y(o) >= 0x0100u)
             break;
         sound_play(0x72);
-        object_set_px_y(o, FLOOR_Y);    /* the Y screen is 0 (tested above) */
+        object_set_px_y_in_screen(o, FLOOR_Y);     /* the original writes the Y's low byte alone */
         g.raster_effect = 0;
         g.raster_arg = 0;
         o->substate++;
         break;
-    default:                            /* @routine 13FB:420: its entry spitting and calling its twins; then the fight */
+    case 4:                             /* @routine 13FB:420: its entry spitting and calling its twins; then the fight */
         (void)spit_at_step(slot);
         call_twins(slot);
         if (step(slot, S12B_LIST_ENTER) != FRAME_LIST_ENDED)
@@ -227,6 +236,8 @@ static void enter(unsigned slot)
         o->hitbox_on = HIT_ON;
         to_state(o, STATE_PACE);
         break;
+    default:
+        stop_unhandled("stage12s_boss enter (JumpByPhaseTable13FB3A0, table $B3B2)", "substate", o->substate, 4);
     }
 }
 
@@ -267,7 +278,7 @@ static void pace(unsigned slot)
     } else if (distance < 0x60) {
         pace_step(slot);
     }
-    o->facing_left = object_side_of_player(slot) & 0x01u;
+    o->facing_left = object_left_of_player(slot);
     if (g.objects[TWIN_A_SLOT].state == 3)
         return;
     if (b->pace_wait != 0) {
@@ -311,7 +322,7 @@ static void leap(unsigned slot)
             break;
         o->hitbox_on = 0;
         set_vx(slot, stage12s_boss_leap_vx(o->facing_left));
-        o->vy = (int16_t)0xF700;
+        o->vy = -0x0900;
         o->substate++;
         break;
     case 2:                             /* @routine 13FB:5EF: through the air leaving after-images ($80 a frame down); landed at the
@@ -321,6 +332,7 @@ static void leap(unsigned slot)
         object_apply_velocity(slot);
         (void)object_probe_terrain(0x22, slot, LAND_HEIGHT, PROBE_LOOK_PLAIN);
         o->vy = (int16_t)(o->vy + 0x80);
+        /* the original tests the Y's low byte alone (calls_b22.c:748 LeapUntilLand13FB: y_lo < $A8) */
         if (o->vy < 0 || object_px_y_in_screen(o) < FLOOR_Y)
             break;
         o->hitbox_on = HIT_ON;
@@ -336,7 +348,7 @@ static void leap(unsigned slot)
         if (step(slot, S12B_LIST_HOP_CROUCH) != FRAME_LIST_ENDED)
             break;
         set_vx(slot, stage12s_boss_hop_vx(o->facing_left));
-        o->vy = (int16_t)0xFC00;
+        o->vy = -0x0400;
         o->substate++;
         break;
     case 5:                             /* @routine 13FB:6AB: the hop to the floor */
@@ -346,10 +358,12 @@ static void leap(unsigned slot)
         restart_list(o);
         o->substate++;
         break;
-    default:                            /* @routine 13FB:6F0: its landing, then it paces */
+    case 6:                             /* @routine 13FB:6F0: its landing, then it paces */
         if (step(slot, S12B_LIST_HOP_LAND) == FRAME_LIST_ENDED)
             to_state(o, STATE_PACE);
         break;
+    default:
+        stop_unhandled("stage12s_boss leap (BySubstate13FB, table $B592)", "substate", o->substate, 6);
     }
 }
 
@@ -395,12 +409,14 @@ static void drift_to_middle(unsigned slot)
     Object *o = &g.objects[slot];
     uint16_t x = level_x(o);
 
-    if ((x >> 8) != 3) {
-        if ((uint8_t)x >= 0x44) {
-            o->vx = (int16_t)0xFF80;
+    /* the original tests the level X's screen byte against 3 and then its low byte alone (13FB:7CE): a low byte at or past $44 off screen 3,
+       under $3D on it; no whole-value form gives that, so the two parts are read by name */
+    if (level_screen(x) != 3) {
+        if (level_in_screen(x) >= 0x44) {
+            o->vx = -0x0080;
             object_apply_velocity_x(slot);
         }
-    } else if ((uint8_t)x < 0x3D) {
+    } else if (level_in_screen(x) < 0x3D) {
         o->vx = 0x0080;
         object_apply_velocity_x(slot);
     }
@@ -409,12 +425,12 @@ static void drift_to_middle(unsigned slot)
 
 /* @routine 13FA:33A and 13FA:365 (the overlay's mask and pattern routines at $AB3A and $AB65, stage 8 secret's byte for byte): of
    each pattern's 64 words, every fourth from the row the step's high bits name loses the bit its low bits name; the patterns walked
-   are g.stream_count's high byte up to its low byte. */
+   are g.dissolve_first up to g.dissolve_end. */
 static void dissolve(uint8_t step_now)
 {
     unsigned row = step_now >> 4;
     uint16_t mask = (uint16_t)~(1u << (step_now & 0x0Fu));
-    uint8_t pattern = (uint8_t)(g.stream_count >> 8);
+    uint8_t pattern = g.dissolve_first;
 
     do {
         for (unsigned n = 0; n < STAGE12S_BOSS_PATTERN_WORDS; n++) {
@@ -428,7 +444,7 @@ static void dissolve(uint8_t step_now)
             tile_words_put(at.tile, at.word, &word, 1);
         }
         pattern++;
-    } while (pattern < (uint8_t)g.stream_count);
+    } while (pattern < g.dissolve_end);
 }
 
 static void dead(unsigned slot)
@@ -475,13 +491,14 @@ static void dead(unsigned slot)
             break;
         raster_on();
         b->wait = 0xC0;
-        o->vy = (int16_t)((o->vy & ~0xFF) | 0x10);
+        object_set_vy_fraction(o, 0x10);
         o->substate++;
         break;
-    default:                            /* @routine 13FC:0C7: quiet, it dissolves patterns 0 to 5 every fourth frame, rising; then
+    case 4:                             /* @routine 13FC:0C7: quiet, it dissolves patterns 0 to 5 every fourth frame, rising; then
                                            the pickup */
         b->quiet = 1;
-        g.stream_count = 0x0006;
+        g.dissolve_first = 0;
+        g.dissolve_end = 6;
         if ((b->frames & 0x03u) == 0) { /* @routine 13FC:0EA */
             dissolve(b->dissolve);
             b->dissolve = (uint8_t)((b->dissolve + 0x13u) & 0x3Fu);
@@ -492,6 +509,8 @@ static void dead(unsigned slot)
         o->kind = KIND_PICKUP;
         o->state = 0;
         break;
+    default:
+        stop_unhandled("stage12s_boss dead (table $B7C4)", "substate", o->substate, 4);
     }
 }
 
@@ -512,7 +531,7 @@ void stage12s_kind_3c(unsigned slot)
     switch (o->state) {
     case STATE_START:                   /* @routine 13FB:384: its record above the screen (Y $FFC0), pace wait $80, script $90 */
         (void)object_load_record(slot);
-        object_set_px_y(o, 0xFFC0);                 /* Y screen $FF, low byte $C0 */
+        object_set_px_y(o, START_Y);
         b->pace_wait = 0x80;
         script_slot_start(4, SCRIPT_KIND, 0x90);
         break;
@@ -521,9 +540,9 @@ void stage12s_kind_3c(unsigned slot)
     case STATE_LEAP: leap(slot); break;
     case STATE_ROAR: roar(slot); break;
     case STATE_DEAD: dead(slot); break;
-    default: break;
+    default: stop_unhandled("stage12s_boss (JumpByStateTable13FB366, table $B378)", "state", o->state, 5);
     }
     if (o->kind != KIND_SELF_CUEING || b->quiet != 0 || o->frame == 0)
         return;
-    list_channel_start(5, 2, (uint8_t)(o->frame - 1u + 0x86u));
+    list_channel_start(5, LIST_KIND_ONCE, (uint8_t)(o->frame - 1u + 0x86u));
 }

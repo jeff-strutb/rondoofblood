@@ -5,11 +5,15 @@
  *
  * The kinds' own bytes are named by use below (the record's piece_next, piece_place and swoop_speed_lo are the same bytes).
  */
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "audio/audio.h"
 #include "data/stage4_s2_tables.h"
 #include "math/math.h"
 #include "object/object.h"
 #include "object/stage4_s2.h"
+#include "system/progress.h"
 
 /* Kind $26, the shot (SHOT_NUMBER, set by the thrower, is in stage4_s2.h): */
 typedef OBJECT_OWN_VIEW {
@@ -59,7 +63,7 @@ static void launch_by_kind_of_shot(unsigned slot)
     start_shot_by_number(slot);
     SHOT_LIFE(o) = 0x48;
     if (SHOT_NUMBER(o) == 0x02) {
-        speed = stage4_shot_hop_speed((uint8_t)((object_distance_x(slot).distance >> 5) << 1));
+        speed = stage4_shot_hop_speed(object_distance_x(slot).distance >> 5);
         o->vy = (int16_t)0xFB00;        /* whole: start_shot_by_number just set the Y speed with a 0 fraction */
     } else {
         speed = stage4_shot_level_speed(SHOT_NUMBER(o));
@@ -126,7 +130,11 @@ void stage4_kind_26(unsigned slot)
         (void)object_play_list(slot, stage4_shot_list());
         object_apply_velocity(slot);
         break;
-    default: break;                             /* the original would jump into what follows the table: never reached */
+    /* The original's table has 4 entries (0 to 3), each named by a case above; a state past them indexes code bytes there, so the
+     * original has no handler for it. */
+    default:
+        fprintf(stderr, "rondo: stage4_kind_26: state %u is past its table of 4 entries\n", (unsigned)(g.objects[slot].state));
+        exit(1);
     }
 }
 
@@ -174,7 +182,11 @@ void stage4_kind_27(unsigned slot)
         object_apply_gravity_unlimited(slot);
         object_apply_velocity(slot);
         break;
-    default: break;                             /* the original would jump into what follows the table: never reached */
+    /* The original's table has 4 entries (0 to 3), each named by a case above; a state past them indexes code bytes there, so the
+     * original has no handler for it. */
+    default:
+        fprintf(stderr, "rondo: stage4_kind_27: state %u is past its table of 4 entries\n", (unsigned)(o->state));
+        exit(1);
     }
 }
 
@@ -196,7 +208,7 @@ static void boss_set_up(unsigned slot)
         return;
     }
     (void)object_load_record(slot);
-    place = stage4_boss_place((uint8_t)((uint8_t)(g.section_entry - 1u) << 1));
+    place = stage4_boss_place((uint8_t)(g.section_entry - 1u));
     object_set_px_x(o, place);
     object_clear(slot + 1u);
     object_start_at_place(0xAB, slot, slot + 1u);
@@ -214,16 +226,13 @@ static void circle_body_two_below(unsigned slot)
 {
     Object *o = &g.objects[slot];
     AngleVelocity velocity;
-    uint16_t vx;
 
     (void)object_play_list(slot, stage4_circle_list());
     object_copy_place(slot + 2u, slot);
     object_set_vx_whole(o, 0x34);   /* the fraction stays: live (the last frame's halved X speed, below, which has one) */
     object_apply_velocity_x(slot);
     velocity = velocity_from_angle(PART_ANGLE(o), 0x0600);
-    vx = velocity.x;
-    vx = (uint16_t)((vx & 0x8000u) | (vx >> 1));          /* the sign kept, the speed halved */
-    o->vx = (int16_t)vx;
+    o->vx = (int16_t)((int16_t)velocity.x >> 1);          /* the speed halved, its sign kept */
     o->vy = (int16_t)velocity.y;
     object_apply_velocity(slot);
     PART_ANGLE(o) = (uint8_t)(PART_ANGLE(o) + 2u);
@@ -328,7 +337,12 @@ void stage4_kind_2a(unsigned slot)
     case 0: boss_set_up(slot); break;
     case 1: circle_body_two_below(slot); break;
     case 2: count_sparks_then_fall(slot); break;
-    default: break;                             /* @routine 07DD:0A6 NothingState07DD; later states are never reached */
+    case 3: break;                              /* @routine 07DD:0A6 NothingState07DD */
+    /* The original's table has 4 entries (0 to 3), each named by a case above; a state past them indexes code bytes there, so the
+     * original has no handler for it. */
+    default:
+        fprintf(stderr, "rondo: stage4_kind_2a: state %u is past its table of 4 entries\n", (unsigned)(g.objects[slot].state));
+        exit(1);
     }
 }
 
@@ -362,12 +376,11 @@ static void fall_without_head(unsigned slot)
 static void flicker_water_then_next(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint8_t row;
+    unsigned entry;
 
     (void)object_play_list(slot, stage4_water_list());
-    row = (uint8_t)((object_distance_x(slot).distance >> 2) & 0xF0u);
-    row = (uint8_t)(row + ((PART_WAIT(o) & 0x07u) << 1));
-    g.level_y_word = stage4_water_level(row);
+    entry = ((object_distance_x(slot).distance >> 3) & 0x78u) + (PART_WAIT(o) & 0x07u);
+    g.level_y_word = stage4_water_level(entry);
     if (--PART_WAIT(o) != 0)
         return;
     o->state++;
@@ -394,6 +407,11 @@ void stage4_kind_2b(unsigned slot)
     case 1: flicker_water_then_next(slot); break;
     case 2: stage4_swing_around_next_and_sound(slot); break;
     case 3: count_sparks_then_fall(slot); break;
-    default: break;                             /* NothingState07DD; later states are never reached */
+    case 4: break;                              /* NothingState07DD: the table's last entry */
+    /* The original's table has 5 entries (0 to 4), each named by a case above; a state past them indexes code bytes there, so the
+     * original has no handler for it. */
+    default:
+        fprintf(stderr, "rondo: stage4_kind_2b: state %u is past its table of 5 entries\n", (unsigned)(o->state));
+        exit(1);
     }
 }

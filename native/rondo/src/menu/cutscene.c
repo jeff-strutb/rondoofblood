@@ -15,6 +15,7 @@
 #include "menu/cutscene.h"
 #include "menu/menu_internal.h"
 #include "system/channels.h"
+#include "system/dev_record.h"
 #include "system/dev_state.h"
 #include "system/pad.h"
 #include "system/reset.h"
@@ -25,6 +26,7 @@ enum {
     SUB_MODE_BEGIN = 0,
     SUB_MODE_FRAME = 1,
     SUB_MODE_WAIT_FOR_RUN = 2,
+    SUB_MODES = 3,                      /* of the overlays that wait for RUN (the table's three entries); the others have two */
     SCENE_OBJECTS = 0x58,
     COMMAND_START_LIST_AND_CLEAR = 0,
     COMMAND_START_SCRIPT_1 = 1,
@@ -82,16 +84,23 @@ WaitRun cutscene_step(const CutsceneScene *scene)
         return frame(scene);
     case SUB_MODE_WAIT_FOR_RUN:
         /* @routine 267B:032 Scene58WaitForRun: after the script ends, the mode is done when RUN is newly pressed. */
-        if (scene->wait_for_run && (pad_pressed(0) & PAD_RUN) != 0)
+        if (!scene->wait_for_run)
+            menu_stop("SceneStep", g.game_sub_mode, SUB_MODES);
+        if ((pad_pressed(0) & PAD_RUN) != 0)
             g.mode_done++;
         return WAIT_DONE;
     default:
-        return WAIT_DONE;
+        break;
     }
+    /* Loud stop: the original's step jumps through a table of the sub-mode's handlers at $8007 (the overlays of scenes $02, $0A,
+       $0C, $0E, $5C) or $800E (the overlays of the scenes after a stage, $58 and $5A). Disc words: $5C 800B 801F, $02 800B 8027,
+       $0E 800B 8031, $0C 800B 8035, $0A 800B 8031, then 0620 (code bytes): two entries; $58 8014 8028 8032 and $5A 8014 8028 8032,
+       then 0620: three. */
+    menu_stop("SceneStep", g.game_sub_mode, SUB_MODES);
 }
 
 /*
- * @routine 25D3:00B Scene5CBegin (the end of each overlay's begin)
+ * @routine 25D3:00B Scene5CBegin
  * WHAT IT DOES: The scene's script set, its frame counter $FFFF, and on to the next sub-mode.
  */
 void cutscene_start(unsigned scene, unsigned number)
@@ -158,7 +167,7 @@ static unsigned place_object(const CutsceneStep *c)
     unsigned object = c->place.object;
 
     object_clear(object);
-    object_set_px_x(&g.objects[object], c->place.x);   /* a cleared object: the fractions are zero */
+    object_set_px_x(&g.objects[object], c->place.x);   /* x_lo and x_hi, as the original's place writes them */
     object_set_px_y(&g.objects[object], c->place.y);
     return object;
 }
@@ -171,12 +180,14 @@ static void place_title_object(const CutsceneStep *c, unsigned object, uint8_t y
     g.objects[object].start_arg = c->title.start_arg;
     GLYPH_STRING(&g.objects[object]) = c->title.string;
     GLYPH_WAIT(&g.objects[object]) = c->title.wait;
-    g.objects[object].y = (uint32_t)y << 8;     /* object_clear above: screen and fraction 0 */
+    object_set_px_y_in_screen(&g.objects[object], y);       /* WR8 of y_lo */
 }
 
 /*
- * @routine 25D3:0A5 Scene5CCommandStartListAndClear and the others
- * @routine 25D3:0B9 Scene5CCommandStartList (and the copies: 1E61:0CB Scene0ECommandStartList, 20BC:0CF Scene0CCommandStartList,
+ * @routine 25D3:0A5 Scene5CCommandStartListAndClear
+ * @routine 25D3:0B9 Scene5CCommandStartList
+ * @routine 1E61:0CB Scene0ECommandStartList
+ * @routine 20BC:0CF Scene0CCommandStartList
  * @routine 224B:0AD Scene02CommandStartListAndClear
  * @routine 224B:0C8 Scene02CommandStartScript1
  * @routine 224B:0D0 Scene02CommandStartScript2
@@ -257,7 +268,6 @@ static void place_title_object(const CutsceneStep *c, unsigned object, uint8_t y
  * @routine 25D3:172 Scene5CCommandPlaceTitleObjectA
  * @routine 25D3:199 Scene5CCommandPlaceTitleObjectB
  * @routine 224B:0C1 Scene02CommandStartList
- *   224B:0C1 Scene02CommandStartList)
  * WHAT IT DOES: Runs the command the script is at. Returns WAIT_ON while the command waits (the clear of the screen), and
  * false in `advance` for the end command, which does not step the script past itself.
  */
@@ -272,7 +282,7 @@ static WaitRun run_command(const CutsceneScene *s, const CutsceneStep *c, bool *
     switch (command) {
     case COMMAND_START_LIST_AND_CLEAR:
         if (!clearing) {
-            list_channel_start(0, 2, c->operand);
+            list_channel_start(0, LIST_KIND_ONCE, c->operand);
             clearing = true;
         }
         if (screen_clear() == WAIT_ON)
@@ -321,13 +331,15 @@ static WaitRun run_command(const CutsceneScene *s, const CutsceneStep *c, bool *
         g.game_sub_mode = 2;
         break;
     case COMMAND_START_LIST:
-        list_channel_start(0, 2, c->operand);
+        list_channel_start(0, LIST_KIND_ONCE, c->operand);
         break;
     case COMMAND_PLACE_NEXT:
         object = place_object(c);
         g.objects[object].start_arg = c->place.after[0];
+        LIST_HOLDS(&g.objects[object]) = c->place.list_holds;
         g.objects[object].sprite_set = c->place.after[1];
         g.objects[object].kind = KIND_PLAY_LIST;
+        dev_record_list_object((unsigned)object, c->place.list_holds, KIND_PLAY_LIST);
         break;
     case COMMAND_PLACE_TIMED:
         object = place_object(c);
@@ -341,16 +353,17 @@ static WaitRun run_command(const CutsceneScene *s, const CutsceneStep *c, bool *
                                            those lists are generated with those bytes (tools/tablegen), so nothing is left to do */
         break;
     case COMMAND_SET_SCROLL:
-        /* Proof: command 16 appears in the scripts of scenes $0A, $0C, $0E (script 1) and $5C only, and in each the scroll's X and
-           Y low bytes are 0 at every command 16 (each scene's scroll is zeroed by command 0's screen_clear; $0A: only
-           Scene0AScrollRight writes the X low byte (after the clear at $0380 or $03B0) and it ends with the low byte 0 well before the next command 16 ($0A script 0: ends by
-           $03D8, next $0420; script 1: by $0407, next $0410); $0C: no kind writes a scroll; $0E script 1: the last scene holds no
-           kind; $5C: the drift ends with X low 0 and the scroll-up too). So the operand's screens are the whole pixels. */
-        g.scroll_x[0] = scroll_with_px(g.scroll_x[0], (uint16_t)((c->operand >> 4) << 8));
-        g.scroll_y[0] = scroll_with_px(g.scroll_y[0], (uint16_t)((c->operand & 0x0F) << 8));
+        /* SceneCommandSetScroll writes the scroll's X screen byte (x_hi) from the operand's high nibble and the Y screen byte
+           (y_hi) from its low nibble. */
+        g.scroll_x[0] = scroll_with_screen(g.scroll_x[0], (uint8_t)(c->operand >> 4));
+        g.scroll_y[0] = scroll_with_screen(g.scroll_y[0], (uint8_t)(c->operand & 0x0F));
         break;
     default:
-        break;
+        /* Loud stop: the original's command table (25D3:806B, and the same in each cutscene overlay) holds one routine for each
+           command. Disc words, $5C: 80A5 80C0 8068 80E8 8111 80D8 80C8 80D0 80E0 8172 8199 808D 80B9 80F7 8126 81C0 8093, then
+           02A9 3185 (code bytes): 17 entries, as the overlays of $02, $0A, $0C, $0E and $5A; $58's has 19 (commands 17 and 18
+           are handled by its hook above) and then 02A9 3185. */
+        menu_stop("SceneScriptStep", command, s->command_count);
     }
     return WAIT_DONE;
 }
@@ -406,8 +419,21 @@ static void objects_step(const CutsceneScene *s)
     for (unsigned slot = 0; slot < SCENE_OBJECTS; slot++) {
         unsigned kind = g.objects[slot].kind;
 
-        if (kind != 0 && kind < s->kind_count && s->kinds[kind] != 0)
-            s->kinds[kind](slot);
+        if (kind == 0)
+            continue;
+        /* Loud stop: the original dispatches through the overlay's table of kind routines (kind 1 first), at $8214 plus the
+           overlay's shift. Disc words: $5C 0000 8293 82A9 8249 8226 8220 then 10A9 (6 entries); $02 0000 82DE 82F4 8274 8226 then
+           A8BD (5); $0E 0000 83F4 840A 837E 8312 82BA 8236 825F then A8BD (8); $0C 0000 828F 82A5 8232 then A8BD (4); $0A
+           0000 83A6 83BC 0000 835E 8234 82AE then A8BD (7); $5A (from $822E) 86BD 85BC 85D2 85B3 8586 8558 84CE 853A 848F 8391
+           8383 82D4 82A4 8287 8248 then A8BD (15); $58 (from $826F) 87AB 86A1 86B7 8698 866B 863D 85B3 861F 8574 8476 8468 83B9 8389
+           828B then A8BD (14). The words past each table are code bytes. A word 0000 (kind 1 of $5C $02 $0E $0C $0A, kind 4 of $0A)
+           names no routine; no script of those overlays places those kinds (gen/cutscene_data.c: kinds placed by command 3
+           are 2 to 8 only, commands 13 and 14 place kinds 2 and 3, commands 9 and 10 are not in them). */
+        if (kind >= s->kind_count)
+            menu_stop("SceneDispatchKind", kind, s->kind_count - 1);
+        if (s->kinds[kind] == 0)
+            menu_stop("SceneDispatchKind (the table's word is 0000)", kind, s->kind_count - 1);
+        s->kinds[kind](slot);
     }
 }
 
@@ -445,18 +471,23 @@ static WaitRun frame(const CutsceneScene *s)
  * @routine 23F6:3A6 Scene0APlayListOnce
  * @routine 23F6:400 Scene0AFrameList
  * WHAT IT DOES: Plays the start argument's frame list once; when the list ends the object goes on a state, unless the
- * argument is negative.
+ * script's list number had bit 7 (the original's negative argument; LIST_HOLDS).
  */
-void cutscene_play_list_once(unsigned scene, unsigned object)
+void cutscene_list_once_by(unsigned scene, unsigned object, FrameList (*frame_list)(unsigned scene, unsigned list))
 {
     Object *o = &g.objects[object];
 
     if (o->state != 0)
         return;
-    if (object_play_list(object, cutscene_frame_list(scene, o->start_arg)) != FRAME_LIST_ENDED)
+    if (object_play_list(object, frame_list(scene, o->start_arg)) != FRAME_LIST_ENDED)
         return;
-    if ((o->start_arg & 0x80) == 0)
+    if (!LIST_HOLDS(o))
         o->state++;
+}
+
+void cutscene_play_list_once(unsigned scene, unsigned object)
+{
+    cutscene_list_once_by(scene, object, cutscene_frame_list);
 }
 
 /*
@@ -466,13 +497,13 @@ void cutscene_play_list_once(unsigned scene, unsigned object)
  * @routine 23F6:3BC Scene0ASlideForCount
  * WHAT IT DOES: Gives the object the speeds its start argument names, then moves it for SCENE_TIMER frames.
  */
-void cutscene_slide_for_count(unsigned scene, unsigned object)
+void cutscene_slide_by(unsigned scene, unsigned object, int16_t (*speed)(unsigned scene, unsigned axis, unsigned argument))
 {
     Object *o = &g.objects[object];
 
     if (o->state == 0) {
-        o->vx = cutscene_slide_speed(scene, 0, o->start_arg);
-        o->vy = cutscene_slide_speed(scene, 1, o->start_arg);
+        o->vx = speed(scene, 0, o->start_arg);
+        o->vy = speed(scene, 1, o->start_arg);
         o->state++;
         return;
     }
@@ -481,4 +512,9 @@ void cutscene_slide_for_count(unsigned scene, unsigned object)
     object_apply_velocity(object);
     if (--SCENE_TIMER(o) == 0)
         o->state++;
+}
+
+void cutscene_slide_for_count(unsigned scene, unsigned object)
+{
+    cutscene_slide_by(scene, object, cutscene_slide_speed);
 }

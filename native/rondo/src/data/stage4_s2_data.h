@@ -3,8 +3,8 @@
  * gen/stage4_s2_data.c, which tools/tablegen writes from the disc (tools/tablegen/gen_stage4.c). Read in stage 4's context:
  * StageLoad of stage 4, not secret (the route object/loop.c objects_stage_bind binds stage4_objects for); no scene is loaded after
  * it while the stage's objects run (a section is a stream entry, object_stream_section, and the scenes loaded after the stage's last
- * section replace the stage). data/stage4_s2_tables.c reads them for the rest of the game. An array's length is every index its
- * reader can give: the reader's own index in a byte, or the values the callers can pass (gen_stage4.c gives the reason for each).
+ * section replace the stage). data/stage4_s2_tables.c reads them for the rest of the game. An array's length is the table's own entry
+ * count on the disc (gen_stage4.c gives the extent of each); a reader checks its index against it and stops loudly past it.
  */
 #ifndef RONDO_STAGE4_S2_DATA_H
 #define RONDO_STAGE4_S2_DATA_H
@@ -22,12 +22,12 @@ typedef struct Stage4S2Data {
     FrameList shot_list;
     Stage4Steer steers[2];
     int16_t leap_vxs[2];
-    uint16_t boss_places[128];                  /* by the section's entry less 1, doubled in a byte */
+    uint16_t boss_places[2];                    /* by the section's entry less 1 */
     FrameList circle_list;
     uint8_t spark_times[16];
     int16_t spark_vxs[16];
     FrameList water_list;
-    uint16_t water_levels[128];                 /* by the distance's bits 4 to 7 and the wait's low three bits, doubled in a byte */
+    uint16_t water_levels[32];                  /* by the distance's bits 4 to 7 (a byte distance: four of them) and the wait's low three bits */
     /* the boss's tail, the burning water and the walkers */
     uint8_t tail_bobs[2];
     uint16_t tail_speeds[2];
@@ -36,25 +36,25 @@ typedef struct Stage4S2Data {
     uint16_t burning_levels[8];
     uint8_t burning_times[8];
     Stage4Speed ember_speeds[8];
-    uint8_t spawn_waits[256];
-    uint16_t enter_places[128];                 /* by the start argument times 4 and the facing doubled, in a byte */
+    uint8_t spawn_waits[8];                     /* four waits for each of the two arguments */
+    uint16_t enter_places[4];                   /* by the start argument (0 or 1) and the facing */
     uint16_t walk_speeds[2];
-    FrameList walk_lists[128];                  /* by the start argument doubled in a byte; only those a stream record gives kinds $28 and $29 */
+    FrameList walk_lists[2];                    /* by the start argument (0 or 1) the stream gives kinds $28 and $29 */
     FrameList spark_list;
     /* the emitter, the entering part, the chain and the rider */
-    uint16_t emit_waits[4];
+    uint16_t emit_waits[2];                    /* by the start argument */
     FrameList step_list;
     uint8_t chain_powers[6];
-    uint8_t rider_places[128];
-    uint16_t bounce_speeds[3];
+    uint8_t rider_places[4];
+    uint16_t bounce_speeds[4];                  /* by the bounce: the table's fourth word is its own (0), the caller stops at the third bounce */
     FrameList raise_list;
     FrameList homing_list;
     /* the thrower */
     uint8_t thrower_faces[6];
     uint16_t thrower_walk_speeds[2];
     FrameList thrower_walk_list;
-    uint8_t thrower_waits[256];
-    uint8_t thrower_moves[256];
+    uint8_t thrower_waits[24];                 /* eight for each of the three numbers */
+    uint8_t thrower_moves[48];                 /* sixteen for each of the three numbers */
     FrameList thrower_lists[3];
     FrameList thrower_dash_list;
     uint16_t thrower_dash_speeds[2];
@@ -62,7 +62,7 @@ typedef struct Stage4S2Data {
     FrameList thrower_burning_list;
     uint8_t thrower_spark_times[8];
     Stage4Speed thrower_spark_speeds[8];
-    Stage4Speed thrower_throws[128];            /* by the thrower's frame less 1, doubled in a byte */
+    Stage4Speed thrower_throws[23];             /* by the thrower's frame less 1 */
 } Stage4S2Data;
 
 extern const Stage4S2Data stage4_s2_data;

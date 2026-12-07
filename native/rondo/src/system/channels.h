@@ -9,6 +9,14 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+/* What a list channel does with its list (RunListChannel by its kind): 1 plays a list of VRAM lists with a hold between them, 3 steps
+   a list of VRAM copies, any other (the game starts 2) runs one VRAM list and frees the channel. */
+typedef enum ListChannelKind {
+    LIST_KIND_PLAY = 1,
+    LIST_KIND_ONCE = 2,
+    LIST_KIND_COPIES = 3
+} ListChannelKind;
+
 /* @routine 0045:506 ClearListChannels: every list channel stopped. */
 void list_channels_clear(void);
 /*
@@ -19,7 +27,7 @@ void list_channels_clear(void);
  * @routine 0045:526 StartListChannelKind3
  * Starts list channel `channel` (0 for the "0" entries) as `kind` (1, 2 or 3) playing list `list`, at its start.
  */
-void list_channel_start(uint8_t channel, uint8_t kind, uint8_t list);
+void list_channel_start(uint8_t channel, ListChannelKind kind, uint8_t list);
 /* @routine 0045:56E ClearScriptSlot: a script slot emptied. */
 void script_slot_clear(uint8_t slot);
 /*

@@ -12,6 +12,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "data/video_places.h"
 #include "system/wait.h"
 
 /* @routine 01BD:3A7 RichterObjects ($A009, StagePlayerObjects 024D:0B1): one frame of the objects he owns: slots 1 and 2 as
@@ -21,15 +22,15 @@ WaitRun player_objects(void);
    flying apart, then each of slots 1 to 15 as a piece of him. Never waits (declared in player.h too). */
 void player_death_objects(void);
 
-/* ---- wanted ---- */
+/* ---- from the system ---- */
 
-/* wanted (core, the stage overlay's vector at $8009, @routine 024F:2D9 ClearStageBitRowsFour and its copies): clears the
-   stage's bit in four rows of the video memory words from `address`; `progress` goes in and what the stage leaves in it comes
-   back. */
-uint8_t stage_clear_bit_rows(uint16_t address, uint8_t progress);
+/* (the stage overlay's vector at $8009, @routine 024F:2D9 ClearStageBitRowsFour and its copies): clears the
+   stage's bit in four rows of the pattern words from word `place.word` of tile `place.tile`; `progress` goes in and what the stage
+   leaves in it comes back. */
+uint8_t stage_clear_bit_rows_at(TileWord place, uint8_t progress);
 
 /* The routines of the other areas that these files call are declared in their owners' headers: player_state.h (the hit script,
    the death sound), player_hurt.h (the object helpers of the overlay), player_terrain.h (stage_tile_read) and player_internal.h
-   (the object system's routines, wanted). */
+   (the object system's routines). */
 
 #endif

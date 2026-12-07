@@ -4,6 +4,8 @@
  * glowing core.
  */
 #include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <stdint.h>
 
 #include "audio/audio.h"
@@ -13,7 +15,15 @@
 #include "object/stage12s.h"
 #include "player/player.h"
 #include "system/channels.h"
+#include "system/progress.h"
 #include "system/tile_script.h"
+
+/* A state past the last entry of the routine's jump table (the original runs the bytes after the table): the run stops. */
+static void stop_unhandled(const char *routine, unsigned state, unsigned last)
+{
+    fprintf(stderr, "rondo: %s: state %u has no handler (the table has entries up to %u)\n", routine, state, last);
+    exit(1);
+}
 
 #define LEAD_SLOT 0x10u                 /* the boss whose place, facing and frame these follow */
 #define TWIN_A_SLOT 0x11u
@@ -68,7 +78,7 @@ void stage12s_kind_21(unsigned slot)
         sound_play(0x4F);
         cry_wait(c);
     }
-    list_channel_start(4, 3, (uint8_t)((scroll_px_in_screen(g.scroll_x[0]) >> 1) & 0x07u));
+    list_channel_start(4, LIST_KIND_COPIES, (uint8_t)((scroll_px_in_screen(g.scroll_x[0]) >> 1) & 0x07u));
 }
 
 typedef OBJECT_OWN_VIEW {
@@ -93,7 +103,6 @@ void stage12s_kind_22(unsigned slot)
     for (;;) {
         unsigned direction = s->direction & 7u;
 
-        /* Kind $22 is placed by the stream into an emptied slot and writes its speeds only here: their low bytes are 0 throughout. */
         o->vx = stage12s_spew_step_x(direction);
         o->vy = stage12s_spew_step_y(direction);
         object_apply_velocity(slot);
@@ -107,13 +116,12 @@ void stage12s_kind_22(unsigned slot)
     }
     o->kind = 0x88;
     o->state = 0;
-    o->vx = 0;                          /* the speeds' low bytes are 0 (see above) */
+    o->vx = 0;
     o->vy = 0;
     x = (uint16_t)(0x020Cu - scroll_level_x(0));
     object_set_px_x(o, x);
-    /* as stage 12's (stage12_kind_22): the secret route's piece record $10 and stream are the same, so the low-byte write is the
-       whole Y */
-    o->y = (uint32_t)0xA8 << 8;
+    /* the original writes the Y's low byte alone (calls_b33.c:125 SpewAndSettle13FA) */
+    object_set_px_y_in_screen(o, 0xA8);
 }
 
 /* @routine 13FB:13D JumpByStateTable13FB13D: kind $24, the room's door. Its record and tile script 5; past the scroll's fourth
@@ -143,11 +151,13 @@ void stage12s_kind_24(unsigned slot)
         (void)record_object_event(slot);
         o->state++;
         break;
-    default:                            /* @routine 13FB:192 */
+    case 2:                             /* @routine 13FB:192 */
         (void)object_contact_with_player(slot, 0x10, 0x26);
         o->vy = (int16_t)(o->vy + 0x10);
         object_apply_velocity_y(slot);
         break;
+    default:
+        stop_unhandled("stage12s_kind_24 (JumpByStateTable13FB13D, table $B14F)", o->state, 2);
     }
 }
 
@@ -163,7 +173,8 @@ void stage12s_kind_3d(unsigned slot)
         return;
     }
     object_copy_place(LEAD_SLOT, slot);
-    if (object_y_screen(o) == 0 && object_px_y_in_screen(o) >= 0xA8)
+    /* Y screen 0 and the Y low byte $A8 or more (the reference tests y_hi == 0 and y_lo >= $A8): the whole pixel $00A8 to $00FF */
+    if (object_px_y(o) >= 0x00A8u && object_px_y(o) < 0x0100u)
         object_clear(slot);
 }
 
@@ -177,13 +188,12 @@ void stage12s_kind_3e(unsigned slot)
     if (o->state == 0) {
         (void)object_load_record(slot);
         if (o->start_arg != 0) {
-            /* Kind $3E starts in a slot object_find_free emptied (stage12s_boss.c): its speeds' low bytes are 0, and so stay below. */
             o->vx = stage12s_scatter_step_x(g.objects[LEAD_SLOT].facing_left);
             o->vy = 0x2000;
             object_apply_velocity(slot);
         }
-        o->vx = (int16_t)((uint16_t)(uint8_t)((next_random(&g.random) & 0x1Fu) - 0x10u) << 8);
-        o->vy = (int16_t)((uint16_t)(uint8_t)((next_random(&g.random) & 0x0Fu) - 0x20u) << 8);
+        o->vx = (int16_t)(((int)(next_random(&g.random) & 0x1Fu) - 0x10) * 256);
+        o->vy = (int16_t)(((int)(next_random(&g.random) & 0x0Fu) - 0x20) * 256);
         object_apply_velocity(slot);
         o->vy = stage12s_scatter_vy(next_random(&g.random) & 0x03u);
         o->anim_step = 0;
@@ -230,7 +240,7 @@ static void core_glow(Stage12sCore *c)
 {
     c->phase = (uint8_t)(c->phase + 4u);
     g.raster_stage = stage12s_glow_raster((c->phase >> 7) & 1u);
-    if ((c->size >> 8) < 0x18)
+    if (c->size < 0x1800u)
         c->size = (uint16_t)(c->size + 0x0080u);
 }
 
@@ -256,8 +266,6 @@ void stage12s_kind_42(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Stage12sCore *c = OBJECT_OWN(Stage12sCore, o);
-    uint32_t product;
-    uint8_t before;
 
     switch (o->state) {
     case 0:                             /* @routine 13FD:2D4 */
@@ -266,7 +274,7 @@ void stage12s_kind_42(unsigned slot)
             o->state = 3;
             break;
         }
-        object_set_px_y(o, 0x0070);     /* Y screen 0, low byte $70 */
+        object_set_px_y(o, 0x0070);     /* the reference writes both y_hi (0) and y_lo ($70): calls_b4.c:408-409 */
         break;
     case 1:                             /* @routine 13FD:2EB */
         if (g.objects[TWIN_A_SLOT].substate != 9 || g.objects[TWIN_B_SLOT].substate != 9)
@@ -284,12 +292,10 @@ void stage12s_kind_42(unsigned slot)
             break;
         }
         c->phase = (uint8_t)(c->phase + 4u);
-        product = scale_by_sine(c->swell, 0x0A00);
-        c->size = (uint16_t)((((uint8_t)(product >> 16) + 0x0Bu) & 0xFFu) << 8 | (uint8_t)(product >> 8));
-        before = c->swell;
-        c->swell = (uint8_t)(c->swell + 2u);
-        if (c->swell < before)
+        c->size = (uint16_t)(scale_by_sine(c->swell, 0x0A00) + 0x0B00u);
+        if (c->swell >= 0xFEu)          /* the swell wraps past $FF with this step */
             sound_play(0x46);
+        c->swell = (uint8_t)(c->swell + 2u);
         break;
     case 3:                             /* @routine 13FD:37E */
         core_seek_above(slot);
@@ -303,14 +309,17 @@ void stage12s_kind_42(unsigned slot)
         if (--c->count == 0)
             o->state++;
         break;
-    default:                            /* @routine 13FD:420 */
+    case 5:                             /* @routine 13FD:420 */
         core_glow(c);
         o->vy = (int16_t)(o->vy + 0x0C);
         object_apply_velocity_y(slot);
+        /* the original compares the Y's low byte alone (calls_b7.c:460 SwingFallToBC_13FD: y_lo < $BC) */
         if (object_px_y_in_screen(o) < 0xBC)
             break;
         g.raster_stage = 0;
         object_clear(slot);
         break;
+    default:
+        stop_unhandled("stage12s_kind_42 (JumpByStateTable13FD2B6, table $C2C8)", o->state, 5);
     }
 }

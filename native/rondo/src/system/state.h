@@ -27,6 +27,7 @@
 #ifndef RONDO_STATE_H
 #define RONDO_STATE_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #define OBJECT_SLOTS 88                 /* the object table's columns are 88 slots (hex 58) long */
@@ -35,10 +36,12 @@
 #define LIST_CHANNELS 8
 #define HITBOX_SLOTS 16
 #define SAVE_SLOTS 3
+#define SAVE_SLOT_NONE (-1)             /* g.save_slot with no slot in use (the original's byte $FF) */
 #define SAVE_FILE_BYTES 0x90
 #define SAVE_STAGE_BYTES 10             /* one table of stage bits by character (StagesReached, or StagesVisited) */
 #define SCROLL_ENTRIES 8                /* the scroll's per-entry columns (the layers) */
 #define SCROLL_BANDS 9                  /* the raster bands' scroll columns */
+#define SCREEN_MAP_SIDE 16             /* the stage's screen map is 16 rows of 16 screens */
 #define RASTER_MARKS 0x71
 
 #define OBJ_POS_MASK 0xFFFFFFu          /* positions are 24 bits: the original wraps there */
@@ -90,9 +93,9 @@ typedef struct Object {
        own typed view (object/object_own.h OBJECT_OWN), whose fields keep the original's places: byte 0 the column at $34B8,
        byte 1 $3510 and so on to byte 12 at $38D8; a value the original split over two columns is one native field there. */
     uint8_t own[OBJECT_OWN_BYTES];
-    uint8_t hitbox_dx;                  /* $3930 the hitbox centre's X offset */
+    int8_t hitbox_dx;                   /* $3930 the hitbox centre's X offset, signed */
     uint8_t hitbox_half_w;              /* $3988 its half width; 0 with the half height: none */
-    uint8_t hitbox_dy;                  /* $39E0 the centre's Y offset */
+    int8_t hitbox_dy;                   /* $39E0 the centre's Y offset, signed */
     uint8_t hitbox_half_h;              /* $3A38 its half height */
     uint8_t invuln_timer;               /* $3A90 frames it is not hit-tested after a damaging hit */
     uint8_t saved_attr;                 /* $3AE8 sprite_attr saved over a hit's flash */
@@ -204,8 +207,8 @@ typedef struct SoundState {
 typedef struct ScriptSlot {
     uint8_t kind;                       /* $3C00 */
     uint8_t script;                     /* $3C0C */
-    uint8_t field_18;                   /* $3C18 not yet identified */
-    uint8_t field_24;                   /* $3C24 not yet identified */
+    uint8_t cursor;                     /* $3C18 a palette fade's place in its list of palettes */
+    uint8_t rounds;                     /* $3C24 the rounds a palette fade has run */
     uint8_t timer;                      /* $3C30 hold timer */
     uint8_t field_3c;                   /* $3C3C not yet identified */
     uint8_t field_48;                   /* $3C48 not yet identified */
@@ -248,6 +251,8 @@ typedef struct SaveFile {
    arithmetic. A step is 8.8, signed (int16_t): its whole pixels a frame and its fraction. */
 static inline uint16_t scroll_px(uint32_t pos) { return (uint16_t)(pos >> 8); }
 static inline uint8_t scroll_px_in_screen(uint32_t pos) { return (uint8_t)(scroll_px(pos) % 256u); }
+/* The pixel within the screen as a signed number of pixels (-128 to 127), for a sum that takes the byte with its sign. */
+static inline int8_t scroll_px_in_screen_signed(uint32_t pos) { return (int8_t)scroll_px_in_screen(pos); }
 static inline uint8_t scroll_screen(uint32_t pos) { return (uint8_t)(scroll_px(pos) / 256u); }
 static inline uint8_t scroll_fraction(uint32_t pos) { return (uint8_t)(pos % 256u); }
 static inline uint32_t scroll_with_px(uint32_t pos, uint16_t pixel) { return (uint32_t)pixel * 256u + scroll_fraction(pos); }
@@ -259,12 +264,32 @@ static inline uint32_t scroll_with_screen(uint32_t pos, uint8_t screen)
 {
     return scroll_with_px(pos, (uint16_t)(screen * 256u + scroll_px_in_screen(pos)));
 }
+/* The pixel within the screen, or the screen, moved on by `delta` the way the original moved its byte (a byte add: the other part is left). */
+static inline uint32_t scroll_add_px_in_screen(uint32_t pos, int delta)
+{
+    return scroll_with_px_in_screen(pos, (uint8_t)(scroll_px_in_screen(pos) + delta));
+}
+static inline uint32_t scroll_add_screen(uint32_t pos, int delta)
+{
+    return scroll_with_screen(pos, (uint8_t)(scroll_screen(pos) + delta));
+}
 static inline uint32_t scroll_with_fraction(uint32_t pos, uint8_t fraction) { return pos - scroll_fraction(pos) + fraction; }
 /* A step's whole pixels and its fraction, read and set apart. */
 static inline int8_t step_whole(int16_t step) { return (int8_t)(step >> 8); }
 static inline uint8_t step_fraction(int16_t step) { return (uint8_t)(step & 0xFF); }
 static inline int16_t step_with_whole(int16_t step, int8_t whole) { return (int16_t)(whole * 256 + step_fraction(step)); }
 static inline int16_t step_with_fraction(int16_t step, uint8_t fraction) { return (int16_t)(step_whole(step) * 256 + fraction); }
+/* The screen (the high byte) of a level position and its pixel within the screen (the low byte). */
+static inline uint8_t level_screen(uint16_t level) { return (uint8_t)(level / 256u); }
+static inline uint8_t level_in_screen(uint16_t level) { return (uint8_t)(level % 256u); }
+/* An object's health is a byte the original compares unsigned nearly everywhere (CMP against a threshold); its sign alone says "none left"
+   (BMI). The sign is read here, by name. */
+static inline bool object_health_none(const Object *o) { return (int8_t)o->health < 0; }
+/* A scroll limit (scroll_x_max, scroll_y_max: screen and a low byte, one 16-bit value): its screen, and the limit with its screen or its low
+   byte set alone, the other part kept (the original wrote ScrollXMaxHi and ScrollXMaxLo apart). */
+static inline uint8_t scroll_limit_screen(uint16_t limit) { return (uint8_t)(limit / 256u); }
+static inline uint16_t scroll_limit_with_screen(uint16_t limit, uint8_t screen) { return (uint16_t)(screen * 256u + (limit & 0xFFu)); }
+static inline uint16_t scroll_limit_with_low(uint16_t limit, uint8_t low) { return (uint16_t)((limit & 0xFF00u) + low); }
 
 /* A score or a count is a number; its decimal digits matter only where it is shown or written to the save. The pair of digits n (0 the
    units and tens, 1 the hundreds and thousands, 2 the tens of thousands and up) of a number as the original's packed byte held them. */
@@ -302,9 +327,9 @@ typedef struct State {
     uint8_t fade_active;                /* $203C 1 while the stage's fade runs */
     uint8_t attract_step;               /* $203E which demo stage comes next */
     uint8_t frame_count;                /* $2047 counts vertical blanks */
-    uint16_t menu_scroll_kept;          /* $3E9E and $3EA6 (the original's g.speed_x[0] and g.speed_y[0], low and high byte): the file menu's kept scroll word (its X word, then the shift); the menu never runs the stage camera's ScrollSpeedsFromBands, so nothing reads them as speeds meanwhile */
+    int16_t menu_scroll_kept;           /* $3E9E and $3EA6 (the original's g.speed_x[0] and g.speed_y[0], low and high byte): the file menu's kept scroll word (its X word, then the shift); the menu never runs the stage camera's ScrollSpeedsFromBands, so nothing reads them as speeds meanwhile */
     uint16_t scene_counter;             /* $207A and $207B (the original's wait timers 2 and 3, low and high byte): the cutscene, ending and attract scenes' frame counter, one 16-bit number; the title's own uses of those timers (title.c) run in a different mode and set them before reading */
-    uint8_t wait_timer[4];              /* $2078 (4) frames or steps left in each of four waits */
+    int8_t wait_timer[4];               /* $2078 (4) frames or steps left in each of four waits (the title's counts run down past 0 to -1 as their end) */
     uint8_t demo_pad_last;              /* $207C the pad a demo's record gave the frame before */
     uint8_t demo_pad_frames;            /* $207D frames left of the demo record's current pad */
     uint8_t wave_counter;               /* $208B a counter the water effects move with */
@@ -317,7 +342,7 @@ typedef struct State {
 
     /* -- stage: which stage, who plays, what the player holds (system/stage_*.c) -- */
     uint32_t score;                     /* $2024 (3) the score, a number 0 to 999999 (the original kept it as three BCD bytes, low first) */
-    uint8_t save_slot;                  /* $2027 the save slot in use; negative none */
+    int8_t save_slot;                   /* $2027 the save slot in use, 0 to SAVE_SLOTS - 1; negative none (SAVE_SLOT_NONE) */
     uint8_t mode_step;                  /* $2080 the step of the mode's part that runs: the stage death's step, the file menu page's step, the continue screen's fade mark; cleared on entering a stage */
     uint8_t stage;                      /* $2081 the stage; bit 7 secret; bit 6 asks for a restart */
     uint8_t section_index;              /* $2082 which section of the stage is played (counted on by StageSectionNext); cleared on entering a stage */
@@ -334,7 +359,6 @@ typedef struct State {
     uint8_t stage_flags;                /* $208E set by the stage load; bit 0 the stage's ending effect is done (also: no rows 3 and 4, no plain start), bit 1 a room change (the entry record's start place is skipped), bit 2 the boss gauge runs, bit 3 the fade's end sends fade_sound, bit 4 keeps the CD playing, bit 5 the health bar has caught up once, bit 6 the bar's rising sound has played, bit 7 the walk to the screen's middle */
     uint8_t pieces_broken;              /* $208F a bit for each start argument of the stage's breaking pieces (and bits the stage 2 scroll limits test) that have broken; cleared on entering a stage */
     uint8_t extra_life_taken;           /* $2090 1 once a 1-up has been taken (a kind hex 93 object then starts as kind hex 84); cleared on entering a stage and by the continue screen */
-    uint8_t spare_2091;                 /* $2091 only ever cleared (entering a stage, the continue screen); the original reads it only in code nothing loads */
     uint8_t boss_beaten;                /* $2092 stage 4: 1 once its boss is beaten (the shards wait while it is not 0); 0 at the section's start; cleared on entering a stage; the second room keeps the ADPCM when it is 4 */
     uint8_t item_in_hand;               /* $2093 0 and 1 the whip, 2 to 5 a thrown item, 6 to 8 a special; cleared with the score */
     uint8_t hearts;                     /* $2094 hearts, a number 0 to 99 (the original kept BCD); set when the player starts */
@@ -357,7 +381,8 @@ typedef struct State {
     uint8_t raster_effect_now;          /* $3F31 the raster effect this frame */
     uint8_t raster_line;                /* $3F32 the raster line this frame starts from */
     uint8_t raster_step;                /* $3F33 the raster band the handler is on */
-    uint8_t raster_marks[RASTER_MARKS]; /* $3F8F ($71) one byte per band for the marked raster effects 26 and 27 (steps 1 to $70, $3F90 to $3FFF); stage 16's shade (kind $2B) marks them */
+    uint8_t raster_marks[RASTER_MARKS]; /* $3F8F ($71) one byte per band: its low seven bits, the amount (bit 7 is raster_marked) for the marked raster effects 26 and 27 (steps 1 to $70, $3F90 to $3FFF); stage 16's shade (kind $2B) marks them */
+    bool raster_marked[RASTER_MARKS];   /* bit 7 of each $3F8F byte: the band follows the deep wave (marked) or stands still */
     uint16_t saved_colours[16];         /* $3C60 low, $3C70 high (16) sprite colours a raster effect keeps */
 
     /* -- scroll and camera (system/scroll, camera) -- */
@@ -370,8 +395,8 @@ typedef struct State {
     int16_t step_x[SCROLL_ENTRIES];        /* $3E7E (8 x 2) along X: low byte $3E7E, high $3E86 */
     uint8_t y_hi_screen[SCROLL_ENTRIES];   /* $3E8E (8) scroll Y high of the level position */
     uint8_t x_hi_screen[SCROLL_ENTRIES];   /* $3E96 (8) */
-    uint8_t speed_x[SCROLL_ENTRIES];       /* $3E9E (8) scroll speed along X this frame */
-    uint8_t speed_y[SCROLL_ENTRIES];       /* $3EA6 (8) */
+    int8_t speed_x[SCROLL_ENTRIES];        /* $3E9E (8) scroll speed along X this frame, whole pixels, signed */
+    int8_t speed_y[SCROLL_ENTRIES];        /* $3EA6 (8) as speed_x */
     uint8_t camera_screen_byte;         /* $3EAE the level map's byte for the screen layer entry 0 has reached */
     uint8_t camera_mode;                /* $3EB6 index of the section's camera mode */
     uint16_t level_y_word;              /* $3EB8 (2) the level's Y word, low byte first; also the water line wanted */
@@ -390,8 +415,9 @@ typedef struct State {
     uint8_t event_flags[32];            /* $26D3 (32) bit set of events the save remembers */
     uint8_t tile_hit[4];                /* $26F3 (4) attributes of the columns a terrain lookup read */
     uint8_t tile_depth_x[4];            /* $26F7 (4) pixels into a wall per column */
-    uint8_t tile_depth_y[4];            /* $26FB (4) pixels into a floor per column */
-    uint16_t stream_count;              /* $26FF (2) the stream walk's count, high byte first */
+    int8_t tile_depth_y[4];             /* $26FB (4) pixels into a floor per column, signed (a lift by the depth reads it so) */
+    uint8_t dissolve_first;             /* $26FF the first pattern a secret-stage boss's dissolve walks */
+    uint8_t dissolve_end;               /* $2700 the pattern it stops before */
     uint16_t stream_step;               /* $2701 (2) the stream walk's step, low byte first */
     uint8_t object_cue_index;           /* $270F counts 0 to 9: the cue the object loop starts every fourth wave tick */
     HitboxPos hitbox_pos;               /* $2710 (48) */
@@ -404,7 +430,7 @@ typedef struct State {
     uint8_t hit_store_gate_b;           /* $2748 as hit_store_gate in the 152D programs */
     uint8_t stage_hit_report[4];        /* $3BEB (4) the stage overlay's hit report */
     uint8_t stage_mask_buffer[128];     /* $3B40 (128) the stage overlay's mask routines work in place */
-    uint8_t stage_vram_buffer[256];     /* $3D00 (256) the stage overlay's VRAM copy buffer */
+    uint8_t screen_map[SCREEN_MAP_SIDE][SCREEN_MAP_SIDE]; /* $3D00 (256) the stage's map of screens: [row][column], the byte a screen shows */
     /* Stage 8's roamers (kind $4F): each one's last 64 speeds (8.8), newest first, by its start argument, which its seven trailing
        parts (kind $50) move by. The original kept them as four byte buffers in its objects' overlay at $B2F4 to $B4F3. */
     int16_t roamer_vx_history[2][64];
@@ -425,10 +451,10 @@ typedef struct State {
     uint8_t climb_turn_count;           /* $20C4 frames counted toward a turn on the climb; cleared on starting to climb */
     uint8_t air_turn_count;             /* $20C6 turns counted in the air; cleared on a knock-back or a jump */
     uint8_t player_push;                /* $20C9 what pushes the player this frame */
-    uint8_t push_floor_depth;          /* $20CA the depth a contact gave a push; read by the floor check; its sign says a push does not lift the player */
+    int8_t push_floor_depth;            /* $20CA the depth a contact gave a push, signed; read by the floor check; a negative one says a push does not lift the player */
     uint8_t player_push_depth;          /* $20CB how deep a push counts as a wall */
-    uint16_t push_x;                    /* $20CC (2) push along X, low byte first */
-    uint16_t push_y;                    /* $20CE (2) push along Y, low byte first */
+    int16_t push_x;                     /* $20CC (2) push along X, 8.8 signed, low byte first */
+    int16_t push_y;                     /* $20CE (2) push along Y, 8.8 signed, low byte first */
     uint8_t crash_kind;                 /* $20D0 her item crash's kind less hex 0D */
     uint8_t crash_phase;                /* $20D1 her item crash's phase */
     uint8_t crash_meeting;              /* $20D2 cleared when her item crash starts; the crash's phases wait on it */
@@ -436,7 +462,7 @@ typedef struct State {
     uint8_t column_hit[5];              /* $3BC3 (5) the attribute each of the five columns read */
     uint8_t column_row[5];              /* $3BC8 (5) how far into its tile each column read */
     uint8_t column_x[5];                /* $3BCD (5) the pixel across its tile each column read */
-    uint8_t climb_reach;                /* $3BD2 how far across he has to go to the edge of the ledge he climbs */
+    int8_t climb_reach;                 /* $3BD2 how far across he has to go to the edge of the ledge he climbs, signed: negative is to the left */
     uint8_t may_leave_top;              /* $3BD3 not zero: the player may go above the map */
     uint8_t climb_land_facing;          /* $3BD4 the facing kept while a landing on a marked floor looks for the side */
     uint8_t attack_kind;                /* $3BD5 the attack under way: 0 the whip; else the thrown item's */
@@ -451,7 +477,7 @@ typedef struct State {
     uint8_t whip_struck;                /* $3BE1 1 once the whip has struck an enemy in this attack */
     uint8_t held;                       /* $3BE2 not zero while a hit's hold is on him */
     uint8_t held_count;                 /* $3BE3 the hold's count; at 8 it ends */
-    uint8_t feet_on_mark;               /* $3BE4 1 when one of her three columns 4 rows below her reads bit 2 */
+    bool feet_on_mark;                  /* $3BE4 1 when one of her three columns 4 rows below her reads bit 2 */
     uint16_t slow_timer;                /* $3BE8 low byte, $3BE9 high byte: the timer a hit sets while it slows the scroll; each frame the low byte counts down, and when it reaches 0 the high byte does; the timer ends when that reaches 0 (so $01FF lasts 255 frames) */
     uint8_t kept_raster_stage;          /* $3BEA raster_stage kept while Richter's kind hex 0E runs */
     uint8_t kind7_caught;               /* $3BEF 1 when a stage object has caught Richter's kind 7 in slot 5 */
@@ -502,5 +528,8 @@ extern State g;
  * the scroll advance counts) with the scroll's pixel byte; derived on each read. */
 static inline uint16_t scroll_level_x(unsigned entry) { return (uint16_t)(g.x_hi_screen[entry] << 8 | scroll_px_in_screen(g.scroll_x[entry])); }
 static inline uint16_t scroll_level_y(unsigned entry) { return (uint16_t)(g.y_hi_screen[entry] << 8 | scroll_px_in_screen(g.scroll_y[entry])); }
+/* The fixed Y offset of a horizontal level with the screen of scroll Y entry 0 as one 16-bit value (the original's ScrollYOffset and
+   ScrollYHiScreen, which its place-an-object routine subtracts as a pair). */
+static inline uint16_t scroll_y_offset_level(void) { return (uint16_t)(g.y_hi_screen[0] << 8 | g.scroll_y_offset); }
 
 #endif

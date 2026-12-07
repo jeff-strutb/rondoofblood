@@ -4,8 +4,10 @@
  * water's ripple columns and the message banner's texts lie in the stage's bank 12 (the old readers' object_bank_window), which
  * the same load maps and fills; they are read here in the same context.
  *
- * Domains. A reader that masks its index, or indexed in a byte, has that whole range. Where an index has no bound of its own, the
- * callers give it (object/stage9*.c):
+ * Domains. Each table holds its own entries only (its count is the table's real extent: where the next table or code starts in the
+ * overlay, or the game's own range of the index: a facing is 0 or 1, a pick 0 to 3, and so on, as stage9_data.h says). The one read
+ * past a table is the bell's path 0, whose entry (path - 1) in a byte reads the word at the path table's offset $FE (word 127):
+ * bell_path_end_before_first. Where an index has no bound of its own, the callers give it (object/stage9*.c):
  *   shards: stage9_chain.c chain_shatter's loop, piece 0 to SHARDS less one (stride 6, so no byte count of its own);
  *   rider speeds: the row is the facing's byte (facing in a byte, the table's first row) plus 4 a hop; the hop (stage9_walkers.c
  *     Stage9Rider.act) is 0 to 4: the constants of choose_act (2, 4) and the values choose_by_distance and
@@ -28,7 +30,8 @@
 #define MESSAGES 4u
 #define SET_A_COLUMNS 23u
 #define SET_B_COLUMNS 20u
-#define GLYPHS_MAX 128u                 /* a glyph's place is by two bytes in a byte */
+#define GLYPHS_MAX 128u                 /* the longest text the extraction reads for its end pair */
+#define GLYPHS 16u                      /* a message's glyphs: every text holds 16 pairs before its end pair */
 #define NAME_MAX_LEN 48
 
 static void load(unsigned character, uint8_t fill)
@@ -115,7 +118,7 @@ static void lists(void)
 {
     char name[NAME_MAX_LEN];
 
-    for (unsigned at = 0; at < 128u; at++)
+    for (unsigned at = 0; at < 4u; at++)
         if (toss_reached(at)) {
             snprintf(name, sizeof name, "toss_list_%u", at);
             tg_frame_list(name, stage9_toss_list(at));
@@ -146,7 +149,7 @@ static void lists(void)
         snprintf(name, sizeof name, "hopper_rest_list_%u", i);
         tg_frame_list(name, stage9_hopper_rest_list(i));
     }
-    for (unsigned pick = 0; pick < 128u; pick++)
+    for (unsigned pick = 0; pick < 5u; pick++)
         if (swooper_reached(pick)) {
             snprintf(name, sizeof name, "swooper_list_%u", pick);
             tg_frame_list(name, stage9_swooper_list(pick));
@@ -205,7 +208,7 @@ static void ripple_set(const char *field, bool second, unsigned columns)
         uint16_t words[STAGE9_RIPPLE_CELLS_MAX];
         unsigned up = stage9_ripple_cells(second, true, c, words, STAGE9_RIPPLE_CELLS_MAX);
 
-        tg_print("\n        { 0x%04X, 0x%04X, { %u, { ", stage9_ripple_dx(second, c), stage9_ripple_dy(second, c), up);
+        tg_print("\n        { %d, %d, { %u, { ", (int16_t)stage9_ripple_dx(second, c), (int16_t)stage9_ripple_dy(second, c), up);
         for (unsigned i = 0; i < up; i++)
             tg_print("0x%04X, ", words[i]);
         tg_print("} }, ");
@@ -224,7 +227,7 @@ static void emit(void)
     texts();
     tg_print("\nconst Stage9Data stage9_data = {\n");
     tg_print("    .toss_lists = {");
-    for (unsigned at = 0; at < 128u; at++)
+    for (unsigned at = 0; at < 4u; at++)
         if (toss_reached(at))
             tg_print("\n        [%u] = toss_list_%u,", at, at);
     tg_print("\n    },\n");
@@ -238,21 +241,23 @@ static void emit(void)
         tg_print("\n        { 0x%02X, 0x%02X, %d, %d },", s.choice, s.life, s.vx, s.vy);
     }
     tg_print("\n    },\n");
-    tg_u8_array("shard_frames", 256, shard_frame);
+    tg_u8_array("shard_frames", SHARDS, shard_frame);
     list_field("hanger_list", "hanger_list");
     tg_u8_array("hanger_shed_kinds", 16, hanger_shed_kind);
-    tg_i16_array("walker_vxs", 128, walker_vx);
+    tg_i16_array("walker_vxs", 2, walker_vx);
     list_field("walker_list", "walker_list");
-    tg_u8_array("side_waits", 256, side_wait);
-    tg_i16_array("side_rise_speeds", 256, side_rise_speed);
+    tg_u8_array("side_waits", 4, side_wait);
+    tg_i16_array("side_rise_speeds", 4, side_rise_speed);
     list_field("side_list", "side_list");
     tg_i16_array("raft_wave_steps", 16, raft_wave_step);
-    tg_u8_array("raft_bob_steps", 256, raft_bob_step);
-    tg_u16_array("raft_swing_amplitudes", 128, raft_swing_amplitude);
-    tg_u16_array("raft_swing_rates", 128, raft_swing_rate);
+    tg_u8_array("raft_bob_steps", 16, raft_bob_step);
+    tg_u16_array("raft_swing_amplitudes", 2, raft_swing_amplitude);
+    tg_u16_array("raft_swing_rates", 2, raft_swing_rate);
     list_field("bell_list", "bell_list");
-    tg_u16_array("bell_slopes", 128, bell_slope);
-    tg_u16_array("bell_path_ends", 128, bell_path_end);
+    tg_u16_array("bell_slopes", 20, bell_slope);
+    tg_u16_array("bell_path_ends", 20, bell_path_end);
+    /* The word the original reads for path 0 (entry (path - 1) in a byte = 255, word 127 of the table): past the 20 words, read by the game. */
+    tg_print("    .bell_path_end_before_first = 0x%04X,\n", stage9_bell_path_end(127));
     list_field("flyer_spin_list", "flyer_spin_list");
     list_field("flyer_wait_list", "flyer_wait_list");
     list_field("walker_end_list", "walker_end_list");
@@ -262,7 +267,7 @@ static void emit(void)
     list_field("rider_watch_list", "rider_watch_list");
     tg_u8_array("rider_acts", 16, rider_act);
     tg_print("    .rider_speeds = {");
-    for (unsigned f = 0; f < 256u; f++) {
+    for (unsigned f = 0; f < 2u; f++) {
         tg_print("\n        {");
         for (unsigned a = 0; a < RIDER_ACTS; a++)
             tg_print(" { %d, %d },", stage9_rider_vx(f, a), stage9_rider_vy(f, a));
@@ -270,25 +275,25 @@ static void emit(void)
     }
     tg_print("\n    },\n");
     tg_u8_array("rider_frames", 2, rider_frame);
-    tg_u8_array("door_frames", 256, door_frame);
-    tg_i16_array("leap_vxs", 128, leap_vx);
+    tg_u8_array("door_frames", 4, door_frame);
+    tg_i16_array("leap_vxs", 8, leap_vx);
     list_field("leap_list", "leap_list");
     tg_u16_array("diver_spots", 4, diver_spot_x);
     tg_print("    .diver_pace_lists = { diver_pace_list_plain, diver_pace_list_argued },\n");
     tg_print("    .diver_boxes = {");
-    for (unsigned i = 0; i < 128u; i++)
+    for (unsigned i = 0; i < 4u; i++)
         tg_print("%s{ 0x%02X, 0x%02X },", i % 8 == 0 ? "\n        " : " ", stage9_diver_box_dx(i), stage9_diver_box_dy(i));
     tg_print("\n    },\n");
-    tg_i16_array("diver_pace_speeds", 256, diver_pace_speed);
-    tg_i16_array("diver_turn_speeds", 256, diver_turn_speed);
-    tg_i16_array("diver_hop_speeds", 256, diver_hop_speed);
-    tg_i16_array("diver_dive_speeds", 256, diver_dive_speed);
-    tg_i16_array("diver_drift_speeds", 256, diver_drift_speed);
+    tg_i16_array("diver_pace_speeds", 2, diver_pace_speed);
+    tg_i16_array("diver_turn_speeds", 2, diver_turn_speed);
+    tg_i16_array("diver_hop_speeds", 29, diver_hop_speed);
+    tg_i16_array("diver_dive_speeds", 4, diver_dive_speed);
+    tg_i16_array("diver_drift_speeds", 2, diver_drift_speed);
     tg_print("    .diver_lists = { diver_list_0, diver_list_1, diver_list_2, diver_list_3 },\n");
     tg_u8_array("diver_waits", 4, diver_wait);
     tg_i16_array("diver_leap_speeds", 2, diver_leap_speed);
     tg_print("    .diver_pieces = {");
-    for (unsigned i = 0; i < 32u; i++) {
+    for (unsigned i = 0; i < BURST_PIECES; i++) {
         Stage9Piece p = stage9_diver_piece(i);
 
         tg_print("%s{ 0x%02X, 0x%02X, %d, %d },", i % 4 == 0 ? "\n        " : " ", p.list, p.frames, p.vx, p.vy);
@@ -296,7 +301,7 @@ static void emit(void)
     tg_print("\n    },\n");
     list_field("ambusher_list", "ambusher_list");
     tg_print("    .hopper_boxes = {");
-    for (unsigned i = 0; i < 64u; i++) {
+    for (unsigned i = 0; i < 7u; i++) {
         Stage9Box b = stage9_hopper_box(i);
 
         tg_print("%s{ 0x%02X, 0x%02X, 0x%02X, 0x%02X },", i % 4 == 0 ? "\n        " : " ", b.dx, b.dy, b.half_w, b.half_h);
@@ -307,20 +312,20 @@ static void emit(void)
     tg_print("    .hopper_air_lists = { [0] = hopper_air_list_0, [1] = hopper_air_list_1 },\n");
     tg_print("    .hopper_rest_lists = { hopper_rest_list_0, hopper_rest_list_1 },\n");
     tg_print("    .swooper_sparks = {");
-    for (unsigned i = 0; i < 64u; i++) {
+    for (unsigned i = 0; i < 6u; i++) {
         Stage9Spark s = stage9_swooper_spark(i);
 
         tg_print("%s{ 0x%02X, 0x%02X, %d, %d },", i % 4 == 0 ? "\n        " : " ", s.wait, s.life,
                  (int)(int16_t)(uint16_t)(s.vx_high << 8), (int)(int16_t)(uint16_t)(s.vy_high << 8));
     }
     tg_print("\n    },\n    .swooper_lists = {");
-    for (unsigned pick = 0; pick < 128u; pick++)
+    for (unsigned pick = 0; pick < 5u; pick++)
         if (swooper_reached(pick))
             tg_print("\n        [%u] = swooper_list_%u,", pick, pick);
     tg_print("\n    },\n");
     tg_u8_array("swooper_states", 16, swooper_state);
     tg_print("    .swooper_rows = {");
-    for (unsigned i = 0; i < 64u; i++)
+    for (unsigned i = 0; i < 16u; i++)
         speed_pair(i, swooper_row_vx, swooper_row_vy);
     tg_print("\n    },\n");
     tg_i16_array("swooper_pulls", 2, swooper_pull);
@@ -343,17 +348,17 @@ static void emit(void)
     list_field("riser_weave_list", "riser_weave_list");
     list_field("riser_rise_list", "riser_rise_list");
     list_field("riser_walk_list", "riser_walk_list");
-    tg_i16_array("riser_walk_vxs", 128, riser_walk_vx);
+    tg_i16_array("riser_walk_vxs", 2, riser_walk_vx);
     tg_u8_array("riser_choices", 16, riser_choice);
-    tg_i16_array("riser_slide_vxs", 128, riser_slide_vx);
+    tg_i16_array("riser_slide_vxs", 2, riser_slide_vx);
     list_field("riser_spawn_list", "riser_spawn_list");
-    tg_i16_array("riser_bounce_vys", 128, riser_bounce_vy);
-    tg_i16_array("riser_drags", 128, riser_drag);
+    tg_i16_array("riser_bounce_vys", 2, riser_bounce_vy);
+    tg_i16_array("riser_drags", 2, riser_drag);
     list_field("side_hopper_list", "side_hopper_list");
     tg_u16_array("side_hopper_xs", 2, side_hopper_x);
-    tg_i16_array("side_hopper_drags", 128, side_hopper_drag);
+    tg_i16_array("side_hopper_drags", 2, side_hopper_drag);
     list_field("switch_step_list", "switch_step_list");
-    tg_u8_array("switch_release_kinds", 256, switch_release_kind);
+    tg_u8_array("switch_release_kinds", MESSAGES, switch_release_kind);
     tg_u8_array("switch_release_by_item", 2, switch_release_by_item);
     ripple_set("ripple_a", false, SET_A_COLUMNS);
     ripple_set("ripple_b", true, SET_B_COLUMNS);
@@ -361,7 +366,7 @@ static void emit(void)
     for (unsigned t = 0; t < MESSAGES; t++)
         tg_print("\n        [%u] = { text_%u },", t, t);
     tg_print("\n    },\n    .message_glyph_places = {");
-    for (unsigned g = 0; g < GLYPHS_MAX; g++) {
+    for (unsigned g = 0; g < GLYPHS; g++) {
         TileWord w = stage9_message_glyph_place((uint8_t)g);
 
         tg_print("%s{ %u, %u },", g % 8 == 0 ? "\n        " : " ", w.tile, w.word);

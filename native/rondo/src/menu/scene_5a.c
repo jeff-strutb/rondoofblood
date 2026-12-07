@@ -30,8 +30,8 @@ enum {
     SHAKE_STEP_MASK = 0x0F
 };
 
-/* Object $10's six X speeds as low and high bytes: -6, -$10, -8, +8, -8, then away to the left at -$60. */
-static const int16_t SWING_SPEED[6] = { -6, -16, -8, 8, -8, -96 };      /* the six X speeds (8.8) */
+/* Object $10's six X speeds (8.8): -6, -$10, -8, +8, -8, then away to the left at -$60. */
+static const int16_t SWING_SPEED[6] = { -6, -16, -8, 8, -8, -96 };
 
 /*
  * @routine 2703:014 Scene5ABegin
@@ -53,6 +53,7 @@ static WaitRun begin(void)
 static void jitter_scroll(unsigned object)
 {
     (void)object;
+    /* the original stores the step in the scroll Y's low byte alone */
     g.scroll_y[0] = scroll_with_px_in_screen(g.scroll_y[0], scene_after_quake_step(next_random(&g.random) & SHAKE_STEP_MASK));
 }
 
@@ -78,8 +79,11 @@ static void quake_scroll(unsigned object)
             return;
         }
         step = scene_after_quake_step(next_random(&g.random) & SHAKE_STEP_MASK);
-        g.scroll_y[0] = scroll_with_px_in_screen(g.scroll_y[0], (uint8_t)(step + (uint8_t)((uint8_t)(QUAKE_FRAMES_FULL - SCENE_TIMER(o)) >> 1)));
+        /* the original stores the sum in the scroll Y's low byte: the shake step (0 to 4 on the disc) plus half of $A0 less the
+           count (the count runs $A0 to 1, so that is 0 to $4F): at most $53, no wrap */
+        g.scroll_y[0] = scroll_with_px_in_screen(g.scroll_y[0], (uint8_t)(step + (QUAKE_FRAMES_FULL - SCENE_TIMER(o)) / 2));
     } else {
+        /* any state past 1: the reference's chain has no further test, the shake rides on $50 (at most $54) */
         step = scene_after_quake_step(next_random(&g.random) & SHAKE_STEP_MASK);
         g.scroll_y[0] = scroll_with_px_in_screen(g.scroll_y[0], (uint8_t)(step + QUAKE_REST_Y));
     }
@@ -107,7 +111,8 @@ static void slide_then_list(unsigned object)
 
 static void shake(unsigned object)
 {
-    after_shake(AFTER_5A, object);
+    (void)object;
+    after_shake(AFTER_5A);
 }
 
 static void cycle_lists(unsigned object)
@@ -143,10 +148,11 @@ static const CutsceneKind KINDS[] = {
     spawn_cycle, after_show_objects_and_clear, swing, after_load_patterns, jitter_scroll, quake_scroll
 };
 
-static const CutsceneScene SCENE = { AFTER_5A, KINDS, sizeof KINDS / sizeof KINDS[0], begin, true, 0 };
+static const CutsceneScene SCENE = { AFTER_5A, KINDS, sizeof KINDS / sizeof KINDS[0], begin, true, 0, 17 };
 
 /*
- * (the overlay's bytes at $8000 are Scene58Step's, so the record names no routine for them; scene_58.c has the tag)
+ * (the overlay's entry 0 is the same bytes as Scene58Step at $8000: the reference has no routine for it in this overlay, and
+ * scene_58.c has the tag)
  * WHAT IT DOES: One call of the scene (the overlay's entry 0): the handler of the sub-mode (0 begins, 1 runs a frame, 2 waits
  * for RUN).
  * WAITS: yes, through the begin.

@@ -50,7 +50,7 @@ static void restart_animation(Object *o)
  */
 static FrameStep face_player_play_list(unsigned slot, Stage8LobberList list)
 {
-    g.objects[slot].facing_left = object_side_of_player(slot) & 1u;
+    g.objects[slot].facing_left = object_left_of_player(slot);
     return object_play_list(slot, stage8_lobber_list(list));
 }
 
@@ -103,7 +103,7 @@ static void walk(unsigned slot, Object *o, bool toward)
     uint8_t side;
 
     step_walk(slot, o);
-    side = object_side_of_player(slot) & 1u;
+    side = object_left_of_player(slot);
     lobber(o)->way = toward ? side : (uint8_t)(side ^ 1u);
     distance = object_distance_x(slot).distance;
     if (toward && distance < NEAR)
@@ -175,15 +175,15 @@ static void leap(unsigned slot, Object *o)
         o->substate = 0;
         break;
     default:
-        break;
+        stage8_stop("kind $40 (leap)", "substate", o->substate, 3);
     }
 }
 
 /*
  * @routine 0D5E:337 BurstIntoSixKind42_0D5E
  * WHAT IT DOES: Bursts into six fallers (kind $42) in free slots from $30, each facing its way with its own list, wait and speeds,
- * stopping at the first search that finds no slot; then goes. The piece's number is kept in zHitSlot and the lobber's slot in
- * zRichterObject, as the original kept them.
+ * stopping at the first search that finds no slot; then goes. (The original keeps the piece's number in zHitSlot and the lobber's
+ * slot in zRichterObject for its loop; here they are the loop's `piece` and the argument `slot`.)
  */
 static void burst(unsigned slot, const Object *o)
 {
@@ -192,14 +192,12 @@ static void burst(unsigned slot, const Object *o)
         Object *p;
         int to;
 
-        g.hit_slot = (uint8_t)piece;
         to = object_find_free(FREE_FIRST_SLOT, FREE_END_SLOT);
         if (to < 0)
             break;
         object_start_at_place(KIND_FALLER, slot, (unsigned)to);
         p = &g.objects[to];
         p->facing_left = o->facing_left;
-        g.richter_object = (uint8_t)slot;
         start = stage8_lobber_piece(piece);
         OBJECT_OWN(Faller, p)->list = start.list;
         OBJECT_OWN(Faller, p)->wait = start.wait;
@@ -236,6 +234,6 @@ void stage8_kind_40(unsigned slot)
     case STATE_THROW: throw_lob(slot, o); break;
     case STATE_LEAP: leap(slot, o); break;
     case STATE_BURST: burst(slot, o); break;
-    default: break;
+    default: stage8_stop("kind $40", "state", o->state, STATE_BURST + 1u); break;
     }
 }

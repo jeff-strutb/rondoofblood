@@ -7,7 +7,7 @@
  * A glyph is the card's 12-dot font (npce_font): 12 rows of two bytes, placed in a buffer of 16 rows with two blank
  * rows above and below, merged over the tiles with an OR (the low bytes of the words, then the high bytes), shifted
  * right a dot at a time for every odd glyph. The object keeps in its fields: start_arg which block of tiles, GLYPH_STRING
- * which string, GLYPH_WAIT_LOW and GLYPH_WAIT_HIGH a wait, GLYPH_COUNT the glyph count and then the glide's step count.
+ * which string, GLYPH_WAIT the frames to wait before the glide, GLYPH_COUNT the glyph count and then the glide's step count.
  */
 #include <stdint.h>
 
@@ -16,6 +16,7 @@
 #include "menu/menu_internal.h"
 #include "npce/font.h"
 #include "system/channels.h"
+#include "system/dev_record.h"
 #include "system/dev_state.h"
 #include "system/state.h"
 #include "video/video.h"
@@ -35,6 +36,12 @@ enum {
 
 static uint8_t buffer[BUFFER_BYTES];    /* the glyph buffer: the rows of the glyph being drawn */
 STATE_KEEP(buffer);
+
+const uint8_t *menu_title_glyph_buffer(unsigned *bytes)
+{
+    *bytes = BUFFER_BYTES;
+    return buffer;
+}
 
 /*
  * @routine 00DD:01C ClearVramBlock
@@ -62,6 +69,7 @@ static void shift_buffer_right(void)
 
     for (row = 0; row < FONT_DOTS; row++) {
         unsigned at = FONT_ROWS_AT + 2 * row;
+        /* the font's picture bytes (a row is two bytes, the engine's glyph layout), joined to shift the row a dot */
         unsigned word = (unsigned)buffer[at] << 8 | buffer[at + 1];
 
         word >>= 1;
@@ -74,8 +82,10 @@ static void shift_buffer_right(void)
  * @routine 00DD:1A3 SetGlyphVramPlace
  * WHAT IT DOES: The tile word a glyph's tile is drawn at: the object's block of tiles, four tiles (one 64 word cell) on for each
  * glyph number, plus the column offset and the half-column offset as words.
- * HOW: The original added these to the address by bytes with the first carry dropped; the block's low byte and the offsets never
- * carry there, so it is the sum.
+ * HOW: The original added the block's low byte and the column offset with the carry dropped (reference SetGlyphVramPlace, the first
+ * ADC after CLC). The low bytes of the five blocks' words (menu_data glyph_places: tiles 320, 1116, 1216, 1180, 1792, 16 words each) are
+ * $00, $C0, $00, $C0, $00 and the column offset is 0 or 1 (glyph_pass_by_step), so no sum passes $FF and the dropped carry is never
+ * lost: the place is the plain sum.
  * WAITS: no.
  */
 static TileWord glyph_place(const Object *o, unsigned glyph, unsigned column, unsigned half)
@@ -166,6 +176,7 @@ static void glyph_reveal_next(unsigned object)
     uint8_t glyph[32];
     unsigned i;
 
+    dev_record_glyph_writer(DEV_GLYPH_TITLE);
     /* A code the font does not hold leaves the buffer as the last glyph left it, as the card's font call did. */
     if (npce_font_glyph(menu_font(FONT_DOTS), code, glyph))
         for (i = 0; i < FONT_BYTES; i++)
@@ -181,10 +192,13 @@ static void glyph_reveal_next(unsigned object)
     GLYPH_COUNT(o)++;
     if (GLYPH_COUNT(o) < string->count)
         return;
-    o->x = (uint32_t)string->x << 8;    /* the object was cleared at its placement and nothing else writes its X: screen and fraction 0 */
+    object_set_px_x_in_screen(o, string->x);   /* the original writes only X's low byte (GlyphRevealNext: WR8 OBJ->x_lo) */
     o->frame = menu_glyph_frame(o->start_arg);
     o->sprite_set = menu_glyph_sprite_set(o->start_arg);
     GLYPH_COUNT(o) = GLIDE_STEPS;
+    /* All 25 waits of the scripts (gen/menu_data.c title operands) have a nonzero low byte; a zero one is not modelled (see wait_then_start_glide). */
+    if ((uint8_t)GLYPH_WAIT(o) == 0)
+        menu_stop("WaitThenStartGlide", GLYPH_WAIT(o), 0);
     if (object == OBJECT_FIRST_TITLE)
         script_slot_start(SCRIPT_SLOT_GLIDE, 3, 1);
     o->state++;
@@ -199,7 +213,7 @@ static void glyph_reveal_next(unsigned object)
 static void glide_up(Object *o)
 {
     if (!(GLYPH_COUNT(o) & 1))
-        o->y -= 0x100;      /* the pixel's low byte starts at $C8 or $D8 and goes down at most 8 times: no borrow, so the whole value is the same */
+        object_add_px_y_in_screen(o, -1);       /* DEC of OBJ->y_lo: the byte wraps alone */
     if (--GLYPH_COUNT(o) == 0)
         o->state++;
 }
@@ -207,17 +221,18 @@ static void glide_up(Object *o)
 /*
  * @routine 00DD:1F5 WaitThenStartGlide
  * WHAT IT DOES: Waits out the object's two-byte count (GLYPH_WAIT), then, for the first title object, starts
- * script slot 7 as kind 2 with script 6; sets the glide's step count to 16 and goes on a state. Nothing found reaches
- * it (the state before it is not left that way).
+ * script slot 7 as kind 2 with script 6; sets the glide's step count to 16 and goes on a state. The glide up goes on to it
+ * (glide_up: state 2 to 3).
  * WAITS: no.
  */
 static void wait_then_start_glide(unsigned object)
 {
     Object *o = &g.objects[object];
 
-    /* The original counted a low byte down and, each time it reached 0, a high byte, and left when the high byte went negative:
-       for a nonzero low byte L and high byte H (every title command's wait has L != 0) that is L + 256 * H frames, which is the
-       16-bit count's decrement to 0. */
+    /* The original counted a low byte down and, each time it reached 0, a high byte, and left when the high byte went negative
+       (reference WaitThenStartGlide). For a nonzero low byte L and high byte H that is L + 256 * H frames, which is this 16-bit
+       count's decrement to 0. For a low byte of 0 the original's first decrement wraps to $FF without a borrow from the high
+       byte (256 * (H + 1) frames), which the 16-bit count does not do: glyph_reveal_next stops on such a wait. */
     if (--GLYPH_WAIT(o) != 0)
         return;
     if (object == OBJECT_FIRST_TITLE)
@@ -237,7 +252,7 @@ static void glide_down(unsigned object)
     Object *o = &g.objects[object];
 
     if (!(GLYPH_COUNT(o) & 1))
-        o->y += 0x100;      /* from $C8 or $D8 it goes up at most 8 times: no carry (and the object is cleared at the end) */
+        object_add_px_y_in_screen(o, 1);        /* INC of OBJ->y_lo: the byte wraps alone */
     if (--GLYPH_COUNT(o) == 0)
         object_clear(object);
 }
@@ -268,7 +283,7 @@ void glyph_object_step(unsigned object)
         glide_down(object);
         break;
     default:
-        menu_unconverted("a glyph object state past the table");
-        break;
+        /* The state table at 00DD:A012: 5 words (0xA01C 0xA049 0xA1E3 0xA1F5 0xA215), then 0x40BD 0x0A30, the code of the first handler */
+        menu_stop("GlyphObjectByState", o->state, 5);
     }
 }

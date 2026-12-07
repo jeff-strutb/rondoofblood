@@ -56,6 +56,8 @@ enum {
     LIST_FACING_SET_UP = 2              /* the set-up's */
 };
 
+#define NEGATIVE_BYTE 0x80u               /* a byte with bit 7 set is negative: $80 and over */
+
 static void restart_animation(Object *o)
 {
     o->anim_step = 0;
@@ -65,7 +67,7 @@ static void restart_animation(Object *o)
 /* The player's side, bit 0: 1 when the object is on his left. */
 static unsigned player_side(unsigned slot)
 {
-    return object_side_of_player(slot) & 0x01u;
+    return object_left_of_player(slot);
 }
 
 /* ---- kind $26 and its group ---- */
@@ -119,9 +121,11 @@ static void throw_by_next_kind(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
+    uint8_t rise = (uint8_t)(o->start_arg << 4);        /* the low nibble times 16 in a byte: the Y speed's whole part is its negative */
+
     /* the slot was emptied when it was started (the stream or object_clear) and these are its first speed writes: the fractions are 0 */
     o->vx = stage5_shared_throw_speed(o->start_arg & 0x01u);
-    o->vy = (int16_t)((uint16_t)(uint8_t)(0u - (uint8_t)(o->start_arg << 4)) << 8);
+    o->vy = (int16_t)(uint16_t)(0u - rise * 0x100u);        /* -rise in 8.8; the whole part wraps in a byte, as the original's */
     object_apply_velocity(slot);
     o->vx = 0;
     o->vy = 0;
@@ -238,7 +242,7 @@ void stage5_choose_next_move_when_facing_away(unsigned slot)
 void stage5_animate_then_next_step(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    unsigned entry = ((unsigned)(GROUP_PHASE(o) << 1) + GROUP_SIDE(o)) >> 1;
+    unsigned entry = (unsigned)GROUP_PHASE(o) + GROUP_SIDE(o);   /* the original's offset is twice the phase plus the side's 0 or 6: the side is held as 0 or 3 */
 
     if (object_play_list(slot, stage5_shared_step_list(entry)) == FRAME_LIST_ENDED)
         o->substate++;
@@ -281,7 +285,7 @@ void stage5_animate_then_number_group_and_leave(unsigned slot)
  * (whole part) the table gives by its facing and moves along X again.
  * WAITS: no.
  */
-void stage5_start_sideways_and_spawn_29b(unsigned slot)
+void stage5_start_sideways_and_spawn_shot(unsigned slot)
 {
     Object *o = &g.objects[slot];
     int found;
@@ -328,13 +332,15 @@ void stage5_countdown_sound_then_next_state(unsigned slot)
 static void set_hitbox_from_frame_rows(Object *o)
 {
     unsigned row = (uint8_t)(o->frame - FRAME_FIRST_EXPIRE_BOX);
+    Stage5Box box;
 
     if (row >= STAGE5_EXPIRE_BOX_FRAMES)
         return;
-    o->hitbox_dx = stage5_shared_expire_box(row, 0);
-    o->hitbox_dy = stage5_shared_expire_box(row, 1);
-    o->hitbox_half_w = stage5_shared_expire_box(row, 2);
-    o->hitbox_half_h = stage5_shared_expire_box(row, 3);
+    box = stage5_shared_expire_box(row);
+    o->hitbox_dx = box.dx;
+    o->hitbox_dy = box.dy;
+    o->hitbox_half_w = box.half_w;
+    o->hitbox_half_h = box.half_h;
 }
 
 /*
@@ -426,7 +432,7 @@ void stage5_pick_state_by_player_distance_b(unsigned slot)
         o->state = STATE_FAR_DOWN;
         return;
     }
-    o->state = stage5_shared_distance_state(object_player_distance_sum(slot, false) & (STAGE5_DISTANCE_STATES - 1u));
+    o->state = stage5_shared_distance_state(object_player_distance_sum(slot) & (STAGE5_DISTANCE_STATES - 1u));
 }
 
 /*
@@ -442,7 +448,6 @@ void stage5_pick_speed_and_turn_c(unsigned slot)
 
     o->vx = stage5_shared_speed_x(row);
     o->vy = stage5_shared_speed_y(row);
-    COUNTER_WALKS(o)++;
     if (player_side(slot) != 0)
         object_negate_velocity_x(slot);
 }
@@ -466,7 +471,6 @@ void stage5_turn_on_random_beat_walk_b(unsigned slot)
         o->vx = stage5_shared_beat_speed(side);
         COUNTER_WAIT(o) = stage5_shared_beat_wait(next_random(&g.random) & 0x07u);
         restart_animation(o);
-        COUNTER_WALKS(o)++;
         o->substate++;
         return;
     }
@@ -559,7 +563,10 @@ void stage5_enter_state7_on_flag_or_y_sign_change(unsigned slot)
 {
     Object *o = &g.objects[slot];
     bool flagged = (o->hit_status & 0x80u) != 0;
-    bool sign_changed = object_y_screen(o) != 0 && ((object_y_screen(o) ^ object_px_y_in_screen(o)) & 0x80u) != 0;
+    uint8_t screen = object_y_screen(o);
+    uint8_t in_screen = object_px_y_in_screen(o);
+    /* EnterState7OnFlagOrYSignChange (enemies_stage05_temp.c:230-244): the Y screen byte is not 0 and its sign (bit 7) differs from the sign of the pixel byte */
+    bool sign_changed = screen != 0 && (screen >= NEGATIVE_BYTE) != (in_screen >= NEGATIVE_BYTE);
 
     if (flagged || sign_changed)
         o->state = STATE_WALKER_BURSTS;
@@ -578,14 +585,16 @@ void stage5_set_hitbox_from_frame_rows_indirect(unsigned slot)
     Object *o = &g.objects[slot];
     unsigned index = (uint8_t)(o->frame - FRAME_FIRST_INDIRECT_BOX);
     unsigned row;
+    Stage5Box box;
 
     if (index >= STAGE5_INDIRECT_BOX_FRAMES)
         return;
     row = stage5_shared_box_row(index);
-    o->hitbox_dx = stage5_shared_box_byte(row, 0);
-    o->hitbox_dy = stage5_shared_box_byte(row, 1);
-    o->hitbox_half_w = stage5_shared_box_byte(row, 2);
-    o->hitbox_half_h = stage5_shared_box_byte(row, 3);
+    box = stage5_shared_box(row);
+    o->hitbox_dx = box.dx;
+    o->hitbox_dy = box.dy;
+    o->hitbox_half_w = box.half_w;
+    o->hitbox_half_h = box.half_h;
 }
 
 /*
@@ -749,8 +758,8 @@ void stage5_burst_into_eight_pieces(unsigned slot)
         p = &g.objects[found];
         object_start_at_place(KIND_PIECE, slot, (unsigned)found);
         p->facing_left = o->facing_left;
-        BURST_PIECE_FACE(p) = stage5_shared_burst_byte(piece, 0);
-        BURST_PIECE_LIFE(p) = stage5_shared_burst_byte(piece, 1);
+        BURST_PIECE_FACE(p) = stage5_shared_burst_piece(piece).face;
+        BURST_PIECE_LIFE(p) = stage5_shared_burst_piece(piece).life;
         p->vx = stage5_shared_burst_vx(piece);
         p->vy = stage5_shared_burst_vy(piece);
     }

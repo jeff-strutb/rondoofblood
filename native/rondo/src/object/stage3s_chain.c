@@ -6,12 +6,15 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "audio/audio.h"
 #include "data/stage3s_tables.h"
 #include "math/math.h"
 #include "object/stage3s.h"
+#include "system/progress.h"
 #include "video/video.h"
 
 #define HEAD 0x10u                      /* the slot the head is in, which its segments and pieces read */
@@ -30,6 +33,8 @@
 #define BEHIND 0x80u                    /* sprite_flip bit 7: behind the background */
 #define HIT_ON 2
 #define EDGE_SOUND 0x23
+#define DISSOLVE_STEP 0x13u             /* the dissolve advances by this each time, of DISSOLVE_PHASES */
+#define DISSOLVE_PHASES 0x40u
 
 /* The head's own state (its places 10 and 11 are the ones the hit code otherwise keeps the hit's kind and slot in). */
 typedef OBJECT_OWN_VIEW {
@@ -93,12 +98,13 @@ static void face_and_layer(unsigned slot)
 {
     Object *o = &g.objects[slot];
     uint8_t moving = o->vy < 0 ? 2u : 1u;
+    uint16_t y = object_px_y(o);
 
     o->facing_left = o->vx < 0 ? 0u : 1u;
     o->sprite_flip = 0;
-    if ((moving & head_own(HEAD)->layer_mask) == 0 || object_y_screen(o) != 0)
+    if ((moving & head_own(HEAD)->layer_mask) == 0 || y >= 0x100)    /* only on the first screen */
         return;
-    if (object_px_y_in_screen(o) >= 0x74 && object_px_y_in_screen(o) < 0xB0)
+    if (y >= 0x74 && y < 0xB0)
         o->sprite_flip = BEHIND;
 }
 
@@ -132,9 +138,9 @@ static void hitbox_by_sign(Object *o)
    @routine 072C:656 BurstAtHeightE0 */
 static void edge_debris(unsigned slot)
 {
-    const Object *o = &g.objects[slot];
+    uint16_t y = object_px_y(&g.objects[slot]);
 
-    if (object_y_screen(o) != 0 || (object_px_y_in_screen(o) & 0xF0u) != 0xE0u)
+    if (y < 0xE0 || y >= 0xF0)
         return;
     sound_play(EDGE_SOUND);
     start_debris_burst(slot, 0);
@@ -166,7 +172,9 @@ static void rise(unsigned slot)
     }
 }
 
-/* @routine 072C:0E9 ShiftObjectsX: every other frame the head and its segments move a pixel towards the side it came on from. */
+/* @routine 072C:0E9 ShiftObjectsX: every other frame the head and its segments move a pixel towards the side it came on from.
+   The original adds the table's signed 16-bit step to each slot's pixel word (X low and screen byte) and leaves the fraction alone
+   (ref enemies_stage06_temp.c:1010-1017), as the part-setter does. */
 static void shift_chain(unsigned slot)
 {
     Stage3sChainHead *h = head_own(slot);
@@ -178,23 +186,28 @@ static void shift_chain(unsigned slot)
         object_set_px_x(&g.objects[t], (uint16_t)(object_px_x(&g.objects[t]) + (uint16_t)shift));
 }
 
-/* @routine 072C:1CF LiftObjectsBySlowFraction: the head's Y fraction gains $E0 once for each of the slots $10 to $26, and each takes
-   the carry of its own add as a pixel down. */
+/* @routine 072C:1CF LiftObjectsBySlowFraction (ref enemies_stage06_temp.c:964-972, per slot `other` from $10 to $26:
+       frac = y_frac[slot]; sum = frac + $E0; y_frac[slot] = sum;
+       y_lo[other] += carry of that add; y_hi[other] += carry of the y_lo add)
+   In whole values: the head's Y fraction (its low byte) takes $E0 once for each of the 23 slots, and slot `other` (the head's own
+   pixel the first time) takes as a pixel down the number of 256s that the running total passed in its own step. With f the fraction on
+   entry and n the step (1 for slot $10, 23 for slot $26): slot n gets (f + n * $E0) / 256 - (f + (n - 1) * $E0) / 256, and the head's
+   fraction ends at (f + 23 * $E0) mod 256. The pixel is the whole 16-bit word of the slot (y_lo and y_hi). */
+#define LIFT_STEP 0xE0u
+
 static void lift_chain(unsigned slot)
 {
     Object *o = &g.objects[slot];
+    uint32_t fraction = object_y_fraction(o);      /* the head's Y fraction on entry */
 
     for (unsigned t = HEAD; t < CHAIN_END; t++) {
-        /* $E0 added to the head's Y (24 bits); the pixel the add carries is not the head's but slot t's (slot t is the head itself the
-           first time, which then takes it back): the carry is the add's change of the pixel. */
-        uint32_t sum = o->y + 0xE0u;
-        unsigned carry = (sum >> 8) - (o->y >> 8);
-        Object *p;
+        uint32_t n = t - HEAD + 1u;
+        uint32_t lifted = ((fraction + n * LIFT_STEP) >> 8) - ((fraction + (n - 1u) * LIFT_STEP) >> 8);
+        Object *p = &g.objects[t];
 
-        o->y = sum - (carry << 8);
-        p = &g.objects[t];
-        object_set_px_y(p, (uint16_t)(object_px_y(p) + carry));
+        object_set_px_y(p, (uint16_t)(object_px_y(p) + lifted));
     }
+    object_set_y_fraction(o, (uint8_t)(fraction + (CHAIN_END - HEAD) * LIFT_STEP));
 }
 
 static void attack(unsigned slot)
@@ -229,8 +242,8 @@ static void attack(unsigned slot)
         add_vx(o, stage3s_chain_orbit_vx_add(h->side));
         object_apply_velocity(slot);
         h->angle = (uint8_t)(h->angle + stage3s_chain_orbit_turn(h->side));
-        if (object_x_screen(o) == 0xFE || object_x_screen(o) == 0x02)
-            o->substate = 0;
+        if ((object_px_x(o) >= 0xFE00 && object_px_x(o) < 0xFF00) || (object_px_x(o) >= 0x0200 && object_px_x(o) < 0x0300))
+            o->substate = 0;      /* X screen byte $FE or $02 (ref enemies_stage06_temp.c:1089) */
         break;
     case 3: {                           /* @routine 072C:116 StartPieceStreamB: sound $89; from below at a random X, diving up */
         h->layer_mask = 2;
@@ -242,7 +255,7 @@ static void attack(unsigned slot)
         o->vx = stage3s_chain_dive_vx(next_random(&g.random) & 0x03u);
         o->vy = stage3s_chain_dive_vy(next_random(&g.random) & 0x03u);
         o->substate++;
-        if (object_side_of_player(slot) & 0x01u)
+        if (object_left_of_player(slot))
             object_negate_velocity_x(slot);
         break;
     }
@@ -266,7 +279,7 @@ static void attack(unsigned slot)
         start_chain(slot);
         /* Whole: start_chain (072B:42E) has just cleared both speeds in full, fractions too, so the table's X speed and $F700 are all of them. */
         o->vx = (int16_t)stage3s_chain_leap_vx(h->side);
-        o->vy = (int16_t)0xF700;
+        o->vy = -0x0900;
         o->frame = 0x80;
         restart_list(o);
         h->mode = 2;
@@ -319,8 +332,9 @@ static void attack(unsigned slot)
         if (object_y_screen(o) == 2)
             o->substate = 0;
         break;
-    default:
-        break;
+    default:    /* the original's table at $B816 has the entries 0 to 10 */
+        fprintf(stderr, "rondo: stage3s attack: substate %u is past the last (10)\n", (unsigned)o->substate);
+        exit(1);
     }
 }
 
@@ -392,7 +406,7 @@ static void dead(unsigned slot)
             object_set_px_y(&g.objects[t], (uint16_t)(object_px_y(&g.objects[t]) + offset));
         o->hitbox_on = HIT_ON;
         o->vx = 0;
-        o->vy = (int16_t)0xF680;
+        o->vy = -0x0980;
         restart_list(o);
         o->substate++;
         break;
@@ -417,7 +431,7 @@ static void dead(unsigned slot)
         (void)object_play_list(slot, stage3s_chain_list(CHAIN_LIST_DISSOLVE));
         if ((h->frames & 0x03u) != 0)
             break;
-        h->dissolve = (uint8_t)((h->dissolve + 0x13u) & 0x3Fu);
+        h->dissolve = (uint8_t)((h->dissolve + DISSOLVE_STEP) % DISSOLVE_PHASES);
         dissolve(h->dissolve);
         add_vy(o, 0x0018);
         object_apply_velocity(slot);
@@ -426,8 +440,9 @@ static void dead(unsigned slot)
         object_clear(slot);
         o->kind = KIND_PICKUP;
         break;
-    default:
-        break;
+    default:    /* the original's table at $BB74 has the entries 0 to 4 */
+        fprintf(stderr, "rondo: stage3s dead: substate %u is past the last (4)\n", (unsigned)o->substate);
+        exit(1);
     }
 }
 
@@ -459,7 +474,9 @@ void stage3s_kind_24(unsigned slot)
     case 1: rise(slot); break;
     case 2: attack(slot); break;
     case STATE_DEAD: dead(slot); break;
-    default: break;
+    default:    /* the original's table at $B41F has the entries 0 to 3 */
+        fprintf(stderr, "rondo: stage3s_kind_24: state %u is past the last (3)\n", (unsigned)o->state);
+        exit(1);
     }
     memmove(&g.chain_vx_history[1], &g.chain_vx_history[0], (HISTORY - 1u) * sizeof g.chain_vx_history[0]);
     memmove(&g.chain_vy_history[1], &g.chain_vy_history[0], (HISTORY - 1u) * sizeof g.chain_vy_history[0]);
@@ -476,8 +493,12 @@ void stage3s_kind_24(unsigned slot)
 static void follow_history(unsigned slot, uint8_t lag)
 {
     Object *o = &g.objects[slot];
-    unsigned at = (uint8_t)(lag + 4u);
+    unsigned at = (unsigned)lag + 4u;
 
+    if (at >= HISTORY) {        /* the original wraps the index in a byte; the lags are at most 21 * 4 (stage3s_tables) */
+        fprintf(stderr, "rondo: stage3s follow_history: lag %u + 4 is past the history's last entry (%u)\n", (unsigned)lag, HISTORY - 1u);
+        exit(1);
+    }
     o->vx = g.chain_vx_history[at];
     o->vy = g.chain_vy_history[at];
     object_apply_velocity(slot);
@@ -496,7 +517,7 @@ static void segment_frame(unsigned slot)
     size = stage3s_segment_half_size((uint8_t)(o->frame - 1u));
     o->hitbox_half_w = size;
     o->hitbox_half_h = size;
-    if ((uint16_t)o->vx >= 0x0200 && (uint16_t)o->vx < 0xFE00)       /* the whole part from 2 up to $FD */
+    if (o->vx >= 0x0200 || o->vx < -0x0200)       /* the whole part from 2 up to $FD */
         return;
     o->frame = (uint8_t)(o->frame + 7u);
 }
@@ -525,8 +546,10 @@ void stage3s_kind_25(unsigned slot)
         (void)object_load_record(slot);
         return;
     }
-    if (o->state != 1)
-        return;
+    if (o->state != 1) {        /* the original's table at $BDA3 has the states 0 and 1 */
+        fprintf(stderr, "rondo: stage3s_kind_25: state %u is past the last (1)\n", (unsigned)o->state);
+        exit(1);
+    }
     switch (head_own(HEAD)->mode) {
     case 0:
         hitbox_by_sign(o);
@@ -568,8 +591,9 @@ void stage3s_kind_25(unsigned slot)
         if (object_y_screen(o) != 0)
             object_clear(slot);
         break;
-    default:
-        break;
+    default:    /* the original's table at $BDBD has the modes 0 to 7 */
+        fprintf(stderr, "rondo: stage3s_kind_25: head mode %u is past the last (7)\n", (unsigned)head_own(HEAD)->mode);
+        exit(1);
     }
 }
 
@@ -592,7 +616,7 @@ void stage3s_kind_26(unsigned slot)
     case 0:
         (void)object_load_record(slot);
         o->vx = stage3s_thrown_vx(OBJECT_OWN(Stage3sChainPart, o)->index);
-        o->vy = 0x0400;                 /* whole: started in an emptied slot (stage3s_chain.c object_find_free), the fraction is 0 */
+        o->vy = 0x0400;                 /* whole: started in an emptied slot (object_find_free, object.h), the fraction is 0 */
         if (g.objects[HEAD].facing_left != 0) {
             object_negate_velocity_x(slot);
             sound_play(0x25);
@@ -609,7 +633,7 @@ void stage3s_kind_26(unsigned slot)
         o->hitbox_half_w = 0x10;
         o->hitbox_half_h = 0x0C;
         o->vx = 0;
-        o->vy = (int16_t)0xFF00;
+        o->vy = -0x0100;
         restart_list(o);
         o->state++;
         break;
@@ -621,7 +645,8 @@ void stage3s_kind_26(unsigned slot)
         object_apply_gravity(slot);
         object_apply_velocity(slot);
         break;
-    default:
-        break;
+    default:    /* the original's table at $BF75 has the states 0 to 2 */
+        fprintf(stderr, "rondo: stage3s_kind_26: state %u is past the last (2)\n", (unsigned)o->state);
+        exit(1);
     }
 }

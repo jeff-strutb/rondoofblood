@@ -6,9 +6,13 @@
 #include "tablegen.h"
 
 #define STAGE 7u
-#define FALLING_PICK 1u                 /* object/stage7_thrown.c: the trail's pick */
-#define SPAWNED_PICK 0u                 /* a thrown kind started with its own state cleared: pick 0 */
 #define STAGE7_LIST_COUNT 8u              /* Stage7List's lists (src/data/stage7_data.h STAGE7_LISTS) */
+
+/* Each table's entries are those the disc has between its start and the next table or the code (see the notes of the stage 7 tables
+   in src/data/stage7_data.h): the picks of the flight and trail lists are the two words each table has, and the throw lists are
+   the six words ($C285 to $C290) the throw's pick (0 to 2) and way (0 or 6) reach, all six. */
+#define THROW_LISTS 6u
+#define PICK_LISTS 2u
 
 static void load(unsigned character, uint8_t fill)
 {
@@ -35,7 +39,8 @@ static uint16_t column_wait(unsigned i) { return stage7_column_wait(i); }
 static uint16_t column_steps(unsigned i) { return stage7_column_steps(i); }
 static uint8_t column_throw_pick(unsigned i) { return stage7_column_throw_pick(i); }
 static uint8_t column_throw_repeats(unsigned i) { return stage7_column_throw_repeats(i); }
-static uint8_t column_throw_way(unsigned i) { return stage7_column_throw_way(i); }
+/* The reference holds the way as the byte offset its throw adds to the list table (0 or 6: three words on); the table holds the entry number it adds (0 or 3). */
+static uint8_t column_throw_way(unsigned i) { return (uint8_t)(stage7_column_throw_way(i) / 2u); }
 static uint8_t column_thrown_kind(unsigned i) { return stage7_column_thrown_kind(i); }
 static int16_t boxed_step(unsigned i) { return (int16_t)((unsigned)stage7_boxed_step(i) << 8); }
 static uint8_t knight_faces(unsigned i) { return stage7_knight_faces_player(i) ? 1u : 0u; }
@@ -51,35 +56,6 @@ static uint8_t guard_piece_count(unsigned i) { return stage7_guard_piece_count(i
 static uint8_t orbit_start_angle(unsigned i) { return stage7_orbit_start_angle(i); }
 static uint16_t spawn_wait(unsigned i) { return stage7_spawn_wait(i); }
 static uint8_t piece_count(unsigned i) { return stage7_piece_count(i); }
-
-/* The picks kind $3D flies with (object/stage7_thrown.c): those of the column's throw picks whose thrown kind is $3D, and 0 (one
-   started from the stage's list, its own state cleared). */
-#define KIND_FLIER 0x3Du
-static bool flight_pick(unsigned pick)
-{
-    if (pick == SPAWNED_PICK)
-        return true;
-    for (unsigned i = 0; i < 16u; i++)
-        if (stage7_column_throw_pick(i) == pick && stage7_column_thrown_kind(pick) == KIND_FLIER)
-            return true;
-    return false;
-}
-
-/* The picks a trail (kind $3F) has: 0, as start_trail finds its slot cleared, or the falling pick kind $3E gives its trail. */
-static bool trail_pick(unsigned pick)
-{
-    return pick == SPAWNED_PICK || pick == FALLING_PICK;
-}
-
-/* The byte offsets of the throw lists a column's pick and way reach: twice a throw pick plus a throw way, in a byte. */
-static bool throw_reached(unsigned at)
-{
-    for (unsigned i = 0; i < 16u; i++)
-        for (unsigned w = 0; w < 2u; w++)
-            if ((uint8_t)((stage7_column_throw_pick(i) << 1) + stage7_column_throw_way(w)) == at)
-                return true;
-    return false;
-}
 
 static void pair_array(const char *field, unsigned count, void (*at)(unsigned i, unsigned *a, unsigned *b), const char *fmt)
 {
@@ -167,20 +143,15 @@ static void lists(void)
         snprintf(name, sizeof name, "column_leave_list_%u", i);
         tg_frame_list(name, stage7_column_leave_list(i));
     }
-    for (unsigned at = 0; at < 256u; at++)
-        if (throw_reached(at)) {
-            snprintf(name, sizeof name, "column_throw_list_%02X", at);
-            tg_frame_list(name, stage7_column_throw_list(at >> 1, at & 1u));
-        }
-    for (unsigned pick = 0; pick < 128u; pick++) {
-        if (flight_pick(pick)) {
-            snprintf(name, sizeof name, "flight_list_%u", pick);
-            tg_frame_list(name, stage7_flight_list(pick));
-        }
-        if (trail_pick(pick)) {
-            snprintf(name, sizeof name, "trail_list_%u", pick);
-            tg_frame_list(name, stage7_trail_list(pick));
-        }
+    for (unsigned word = 0; word < THROW_LISTS; word++) {
+        snprintf(name, sizeof name, "column_throw_list_%02X", word * 2u);
+        tg_frame_list(name, stage7_column_throw_list(word, 0));
+    }
+    for (unsigned pick = 0; pick < PICK_LISTS; pick++) {
+        snprintf(name, sizeof name, "flight_list_%u", pick);
+        tg_frame_list(name, stage7_flight_list(pick));
+        snprintf(name, sizeof name, "trail_list_%u", pick);
+        tg_frame_list(name, stage7_trail_list(pick));
     }
     tg_frame_list("boxed_list", stage7_boxed_list());
     for (unsigned i = 0; i < 6u; i++) {
@@ -221,76 +192,74 @@ static void emit(void)
     lists();
     starts = guard_starts();
     tg_print("\nconst Stage7Data stage7_data = {\n");
-    tg_u8_array("sink_full_heights", 256, sink_full_height);
-    tg_u8_array("sink_widths", 256, sink_width);
+    tg_u8_array("sink_full_heights", 4, sink_full_height);
+    tg_u8_array("sink_widths", 4, sink_width);
     tg_u8_array("sink_first_drops", 8, sink_first_drop);
     tg_i16_array("shove_speeds", 2, shove_speed);
-    tg_u8_array("swing_frame_steps", 256, swing_frame_step);
-    pair_array("swing_phases", 128, swing_phase, "{ 0x%02X, 0x%02X },");
+    tg_u8_array("swing_frame_steps", 4, swing_frame_step);
+    pair_array("swing_phases", 1, swing_phase, "{ 0x%02X, 0x%02X },");
     list_refs("lists", "list", STAGE7_LIST_COUNT);
     tg_u16_array("thrower_waits", 4, thrower_wait);
     tg_i16_array("crawler_lunges", 8, crawler_lunge);
     tg_i16_array("crawler_walk_speeds", 4, crawler_walk_speed);
-    pair_array("crawler_boxes", 128, crawler_box, "{ 0x%02X, 0x%02X },");
+    pair_array("crawler_boxes", 13, crawler_box, "{ 0x%02X, 0x%02X },");
     tg_print("    .crawler_pieces = {");
-    for (unsigned i = 0; i < 32u; i++) {
+    for (unsigned i = 0; i < 8u; i++) {
         Stage7PieceStart p = stage7_crawler_piece(i);
 
         tg_print("\n        { %d, 0x%02X, %d, %d },", p.first_rise * 256, p.frame, p.vx, p.vy);
     }
     tg_print("\n    },\n");
     list_refs("thrower_lists", "thrower_list", 4);
-    tg_i16_array("thrower_step_speeds", 256, thrower_step_speed);
+    tg_i16_array("thrower_step_speeds", 2, thrower_step_speed);
     tg_u8_array("thrower_rests", 4, thrower_rest);
-    tg_i16_array("thrower_leap_speeds", 256, thrower_leap_speed);
+    tg_i16_array("thrower_leap_speeds", 2, thrower_leap_speed);
     tg_print("    .thrower_pieces = {");
-    for (unsigned i = 0; i < 32u; i++) {
+    for (unsigned i = 0; i < STAGE7_THROWER_PIECES; i++) {
         Stage7Burst b = stage7_thrower_piece(i);
 
         tg_print("\n        { 0x%02X, 0x%02X, %d, %d },", b.first, b.second, b.vx, b.vy);
     }
     tg_print("\n    },\n");
     tg_i16_array("hopper_wobbles", 8, hopper_wobble);
-    tg_i16_array("hopper_leap_speeds", 128, hopper_leap_speed);
+    tg_i16_array("hopper_leap_speeds", 8, hopper_leap_speed);
     tg_print("    .hopper_list = hopper_list,\n");
-    tg_u8_array("column_hitbox_dx", 256, column_hitbox_dx);
+    tg_u8_array("column_hitbox_dx", 6, column_hitbox_dx);
+    tg_print("    .column_hitbox_dx_before_first = 0x%02X,\n", stage7_column_hitbox_dx(0));   /* the byte frame 0 reads past the table */
     tg_i16_array("column_side_steps", 2, column_side_step);
     tg_u16_array("column_waits", 4, column_wait);
     tg_u16_array("column_steps", 4, column_steps);
     list_refs("column_stand_lists", "column_stand_list", 2);
     tg_u8_array("column_throw_picks", 16, column_throw_pick);
-    tg_u8_array("column_throw_repeats", 256, column_throw_repeats);
+    tg_u8_array("column_throw_repeats", 12, column_throw_repeats);
     tg_u8_array("column_throw_ways", 2, column_throw_way);
-    tg_u8_array("column_thrown_kinds", 256, column_thrown_kind);
+    tg_u8_array("column_thrown_kinds", 3, column_thrown_kind);
     tg_print("    .column_throw_lists = {");
-    for (unsigned at = 0; at < 256u; at++)
-        if (throw_reached(at))
-            tg_print("\n        [0x%02X] = column_throw_list_%02X,", at, at);
+    for (unsigned word = 0; word < THROW_LISTS; word++)
+        tg_print("\n        column_throw_list_%02X,", word * 2u);
     tg_print("\n    },\n");
     list_refs("column_leave_lists", "column_leave_list", 2);
-    launch_array("launch_speeds", 64, launch_speed);
+    launch_array("launch_speeds", 4, launch_speed);
     tg_print("    .flight_lists = {");
-    for (unsigned pick = 0; pick < 128u; pick++)
-        if (flight_pick(pick))
-            tg_print("\n        [%u] = flight_list_%u,", pick, pick);
+    for (unsigned pick = 0; pick < PICK_LISTS; pick++)
+        tg_print("\n        flight_list_%u,", pick);
     tg_print("\n    },\n");
-    tg_i16_array("boxed_steps", 256, boxed_step);
+    tg_i16_array("boxed_steps", 2, boxed_step);
     tg_print("    .boxed_list = boxed_list,\n");
-    box_array("boxed_boxes", 64, boxed_box);
+    box_array("boxed_boxes", 7, boxed_box);
     tg_print("    .trail_lists = {");
-    for (unsigned pick = 0; pick < 128u; pick++)
-        if (trail_pick(pick))
-            tg_print("\n        [%u] = trail_list_%u,", pick, pick);
+    for (unsigned pick = 0; pick < PICK_LISTS; pick++)
+        tg_print("\n        trail_list_%u,", pick);
     tg_print("\n    },\n");
-    tg_u8_array("knight_faces_player", 256, knight_faces);
+    tg_u8_array("knight_faces_player", 8, knight_faces);
     list_refs("knight_lists", "knight_list", 6);
-    tg_i16_array("knight_step_speeds", 256, knight_step_speed);
+    tg_i16_array("knight_step_speeds", 2, knight_step_speed);
     tg_u8_array("knight_phase_substates", 4, knight_phase_substate);
     tg_u8_array("knight_phase_counts", 4, knight_phase_count);
-    tg_i16_array("knight_slide_speeds", 128, knight_slide_speed);
-    tg_i16_array("knight_slide_slowing", 128, knight_slide_slowing);
-    launch_array("knight_jumps", 64, knight_jump);
-    tg_i16_array("knight_hops", 128, knight_hop);
+    tg_i16_array("knight_slide_speeds", 2, knight_slide_speed);
+    tg_i16_array("knight_slide_slowing", 2, knight_slide_slowing);
+    launch_array("knight_jumps", 8, knight_jump);
+    tg_i16_array("knight_hops", 8, knight_hop);
     tg_u8_array("knight_air_frames", 2, knight_air_frame);
     box_array("knight_weapon_boxes", 3, weapon_box);
     tg_print("    .tile_anim_destinations = {");
@@ -310,11 +279,11 @@ static void emit(void)
         tg_print(" },");
     }
     tg_print("\n    },\n");
-    tg_u8_array("tile_swap_frames", 256, tile_swap_frame);
+    tg_u8_array("tile_swap_frames", 12, tile_swap_frame);
     list_refs("wall_lists", "wall_list", 6);
     tg_u8_array("guard_piece_counts", STAGE7_PIECE_COUNTS, guard_piece_count);
-    tg_u8_array("orbit_start_angles", 256, orbit_start_angle);
-    tg_u16_array("spawn_waits", 128, spawn_wait);
+    tg_u8_array("orbit_start_angles", 3, orbit_start_angle);
+    tg_u16_array("spawn_waits", 2, spawn_wait);
     tg_print("    .guard_starts = guard_starts,\n    .guard_start_count = %u,\n", starts);
     pair_array("guard_offsets", 3, guard_offset, "{ %d, %d },");
     tg_u8_array("piece_counts", STAGE7_PIECE_COUNTS, piece_count);

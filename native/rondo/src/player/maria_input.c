@@ -26,7 +26,7 @@ enum {
     FIRST_LIVE_SLOT = 5,                /* an item of hers alive: slots 5 to 14 */
     ITEM_CHANNEL = 6,                   /* the sound list channel and the script slot of an item's start */
     ITEM_SCRIPT_SLOT = 6,
-    LIST_KIND = 2, SCRIPT_KIND = 1,
+    LIST_KIND = LIST_KIND_ONCE, SCRIPT_KIND = 1,
     ITEM_THROWN_FIRST = 2,              /* the items from this one are thrown */
     SLOT_A = 5, SLOT_B = 8,
     KIND_IGNORED = 0x18,                /* an object of this kind is not an item of hers in flight */
@@ -39,12 +39,13 @@ enum {
     SEQUENCE_STATES = 5                 /* her pad sequence counts in the states below this one */
 };
 
-/* Her pad sequence's three bytes, which her overlay keeps after the hold's count ($3BE5 to $3BE7; no row in the shared state yet). */
+/* Her pad sequence's state, kept across frames: the step reached (0 to 3), the frames left for the next direction, and whether the
+   sequence is done. */
 static uint8_t sequence_step;
 STATE_KEEP(sequence_step);
 static uint8_t sequence_timer;
 STATE_KEEP(sequence_timer);
-static uint8_t sequence_done;
+static bool sequence_done;
 STATE_KEEP(sequence_done);
 
 /*
@@ -81,7 +82,6 @@ void maria_clear_pad_overrides(void)
  * order her table gives for the way she faces; the third makes the done flag. A timer that has run out (and the first frame)
  * clears the step and the flag. A direction held that is not the next one leaves the timer to run down.
  * WAITS: no.
- * Note: the third step has never been traced. After it the step reads the table past its three pairs, as the original did.
  */
 void maria_pad_sequence(void)
 {
@@ -89,17 +89,19 @@ void maria_pad_sequence(void)
 
     if (sequence_timer == 0) {
         sequence_step = 0;
-        sequence_done = 0;
+        sequence_done = false;
     } else {
         sequence_timer--;
         direction = g.pad_held & PAD_DIRECTION_BITS;
         if (direction == 0)
             return;
+        if (sequence_step == SEQUENCE_STEPS)
+            return;     /* done: the original compares with the two bytes after the table's three pairs, $FF and $FF ($B971, from the disc), which no direction (held & $F0) equals */
         if (direction != maria_pad_sequence_direction(2u * sequence_step + richter()->facing_left))
             return;
         sequence_step++;
         if (sequence_step == SEQUENCE_STEPS)
-            sequence_done++;
+            sequence_done = true;
     }
     sequence_timer = SEQUENCE_TIME;
 }
@@ -109,13 +111,13 @@ void maria_pad_sequence_clear(void)
 {
     sequence_step = 0;
     sequence_timer = 0;
-    sequence_done = 0;
+    sequence_done = false;
 }
 
 /* The list of the animation in play: its steps (frames to hold, frame), ending with the $FF or $FE record. */
 static MariaAnimationList animation_list(const Object *o)
 {
-    return maria_animation_list(ANIMATION(o));
+    return maria_animation_list(o->animation);
 }
 
 /*
@@ -172,7 +174,7 @@ void maria_animation_set(uint8_t animation)
 {
     Object *o = richter();
 
-    ANIMATION(o) = animation;
+    o->animation = animation;
     ANIMATION_AT(o) = 0;
     read_entry(o);
 }
@@ -218,7 +220,7 @@ bool maria_animation_wait(void)
 void maria_check_turn_window(void)
 {
     Object *o = richter();
-    bool right_half = (object_px_x(o) & 0x80) != 0;
+    bool right_half = object_px_x_in_screen(o) >= 0x80;
 
     g.door_ready = 0;
     if (SUBSTATE(o) != 0)
@@ -293,7 +295,7 @@ bool maria_try_item_crash(void)
  * @routine 01E0:4C3 MariaFindLiveObject
  * WHAT IT DOES: Says whether an object lives in slots 5 to 14, other than one of kind $18: an item of hers is out.
  * WAITS: no.
- * Note: never traced (only MariaUseItem calls it, past its own untraced test).
+ * Note: only the throw of an item calls it.
  */
 static bool find_live_object(void)
 {
@@ -318,7 +320,6 @@ static void start_item_delay(void)
  * @routine 01E0:43A MariaItemUseAll
  * WHAT IT DOES: The use of her attack button when her pad sequence is done: the attack is all of them ($FF), then the delay.
  * WAITS: no.
- * Note: never traced; no script finished a sequence.
  */
 static void item_use_all(void)
 {
@@ -374,13 +375,12 @@ static void use_item_throw(void)
  * object of hers is alive in slots 5 to 14; a second item needs the second cost, a third is refused (slot 8); the hearts are
  * paid and g.attack_kind says the item is in use. Otherwise it is the plain attack (g.attack_kind 0).
  * WAITS: no.
- * Note: the sequence's arm and the throw have never been traced; no script threw one of her items or finished a sequence.
  */
 bool maria_use_item(void)
 {
     if (richter()->event_id != 0 || !(g.pad_pressed & PAD_ATTACK_BIT))
         return false;
-    if (richter()->state < SEQUENCE_STATES && sequence_done != 0) {
+    if (richter()->state < SEQUENCE_STATES && sequence_done) {
         item_use_all();
         return true;
     }

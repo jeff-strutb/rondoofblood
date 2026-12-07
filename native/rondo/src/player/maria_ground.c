@@ -21,7 +21,6 @@
 #include "player/maria_input.h"
 #include "player/maria_internal.h"
 #include "player/maria_state.h"
-#include "player/player_place.h"
 
 /* The kind $9A objects of the burst: the value they were given, and their number in the burst (0 to 5). */
 #define BURST_VALUE(o) (MARIA_OBJECT_OWN(o)->burst_value)
@@ -35,6 +34,7 @@ enum {
     STEP_NONE = 2,
     STEP_START = 3,
     STEP_RISE = 4,
+    STEP_COUNT = 5,                     /* the words of MariaCrouchSteps */
     ANIMATION_RISE = 0x0F,
     ANIMATION_CROUCH_ATTACK = 0x21,
     ANIMATION_SLIDE_HELD = 0x16,
@@ -74,7 +74,7 @@ void maria_state_walk(void)
 
     maria_read_columns();
     if (!maria_floor_check(NULL)) {
-        player_place_y_add(o, 1);
+        object_add_px_y_in_screen(o, 1);
         maria_read_columns();
         if (!maria_floor_check(NULL)) {
             maria_to_fall();
@@ -128,7 +128,6 @@ static void face_by_pad(uint8_t pad)
 
 /*
  * @routine 01DE:102 MariaCrouchAttack
- * @routine 01DD:5DC MariaStepIndex
  * WHAT IT DOES: Her attack from the crouch: what the attack button said (maria_attack); if it started her attack's object, step 1
  * and animation $21.
  * WAITS: no.
@@ -275,8 +274,10 @@ void maria_state_crouch(void)
         stand_up();
         break;
     default:
-        /* the original's table has five words; a step past them is never set */
-        break;
+        /* MariaCrouchSteps ($A8A2, read from the disc) has five words, $A8AD, $A912, $A8AC, $A923 and $A93A; the table ends there:
+           what follows is the code's own bytes ($2060, then $A8DD, the operand of a JSR), not entries, so a step from 5 on has no
+           routine in the original */
+        maria_stop_past_table("maria_state_crouch", SUBSTATE(maria()), STEP_COUNT);
     }
 }
 
@@ -310,7 +311,6 @@ void maria_check_bit3_under(void)
  * WHAT IT DOES: Starts six objects of kind $9A where object `from` is, in free slots from $30 to $3F: each with the value given in
  * its value and its number, 0 to 5. With no free slot, stops there.
  * WAITS: no.
- * Note: the original keeps the count in the byte BURST_COUNT (g.hit_slot) and leaves it there; it is written as it was.
  */
 static void start_9a_objects(uint8_t value, uint32_t x, uint32_t y)
 {
@@ -319,7 +319,6 @@ static void start_9a_objects(uint8_t value, uint32_t x, uint32_t y)
     for (;;) {
         int slot;
 
-        BURST_COUNT = count;
         slot = object_find_free(BURST_FIRST_SLOT, BURST_END_SLOT);
         if (slot < 0)
             break;

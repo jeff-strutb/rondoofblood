@@ -15,7 +15,10 @@
 #include "player/player_internal.h"
 #include "system/channels.h"
 #include "system/dev_state.h"
+#include "system/layers.h"
 #include "system/stage.h"
+#include <stdio.h>
+#include <stdlib.h>
 #include "system/state.h"
 
 #define KIND_SLOTS_FIRST 1              /* the objects the walk waits to be gone: slots $50 down to 1 */
@@ -30,7 +33,7 @@
 #define DOOR_LIST_B 0x0C
 #define DOOR_LIST_CHANNEL 5
 #define DOOR_LIST 0x66
-#define LIST_KIND 2
+#define LIST_KIND LIST_KIND_ONCE
 #define DISPLAY_DELAY 2
 #define SOUND_FADE_STAGE 0x5B           /* the music a stage's room change plays */
 #define STAGE_SECOND_ROOM_ADPCM 0x1C    /* the sound loaded for the second room by character */
@@ -142,9 +145,9 @@ static WaitRun walk_out_scroll(uint8_t *at_step)
     unsigned r = route();
 
     if (at <= 2) {
-        g.step_x[0] = (int16_t)(hud_walk_scroll_step(r) << 8);
+        g.step_x[0] = step_with_whole(0, (int8_t)hud_walk_scroll_step(r));
         g.scroll_x[0] = scroll_with_fraction(g.scroll_x[0], 0);
-        object_set_px_x_in_screen(&g.objects[0], (uint8_t)(object_px_x_in_screen(&g.objects[0]) + hud_walk_player_step(r)));
+        object_add_px_x_in_screen(&g.objects[0], hud_walk_player_step(r));
     }
     PIECE(3, stage_camera_step());
     *at_step = at;
@@ -152,8 +155,8 @@ static WaitRun walk_out_scroll(uint8_t *at_step)
         return WAIT_ON;
     if (object_px_x_in_screen(&g.objects[0]) != hud_walk_stop_x(route()))
         return WAIT_DONE;
-    stage_scroll_speeds_off();
-    g.step_x[0] = 0;        /* step 0 was written whole at this frame's start (fraction 0); neither the camera nor the objects write it */
+    scroll_speeds_clear();
+    g.step_x[0] = step_with_whole(g.step_x[0], 0);        /* reference StageWalkOutScrollAt: WR8(SCROLLE->step_x_hi[0], 0) after the scroll-off call */
     g.exit_step++;
     return WAIT_DONE;
 }
@@ -178,7 +181,7 @@ static WaitRun walk_to_stop(uint8_t *at_step)
     PIECE(5, stage_player_frame());
     *at_step = at;
     r = route();
-    object_set_px_x_in_screen(&g.objects[0], (uint8_t)(object_px_x_in_screen(&g.objects[0]) - hud_walk_player_step(r)));
+    object_add_px_x_in_screen(&g.objects[0], -(int)hud_walk_player_step(r));
     if (object_px_x_in_screen(&g.objects[0]) != hud_walk_stop_x(2 + r))
         return WAIT_DONE;
     g.exit_route &= (uint8_t)~SHOW_BIT;
@@ -238,8 +241,8 @@ static WaitRun next_room(uint8_t *at_step)
     unsigned r = route();
 
     if (at <= 2) {
-        g.step_x[0] = (int16_t)(hud_walk_scroll_step(r) << 8);
-        object_set_px_x_in_screen(&g.objects[0], (uint8_t)(object_px_x_in_screen(&g.objects[0]) + hud_walk_player_step(r)));
+        g.step_x[0] = step_with_whole(0, (int8_t)hud_walk_scroll_step(r));
+        object_add_px_x_in_screen(&g.objects[0], hud_walk_player_step(r));
     }
     PIECE(3, stage_camera_step());
     *at_step = at;
@@ -271,7 +274,7 @@ static WaitRun stop_and_step(uint8_t *at_step)
     uint8_t at = *at_step;
 
     if (at <= 2)
-        stage_scroll_speeds_off();
+        scroll_speeds_clear();
     if (scroll_and_objects(at_step, 3) == WAIT_ON)
         return WAIT_ON;
     g.exit_step++;
@@ -311,9 +314,10 @@ static WaitRun door_walk_out(uint8_t *at_step)
     PIECE(5, stage_player_frame());
     *at_step = at;
     r = route();
-    object_set_px_x_in_screen(&g.objects[0], (uint8_t)(object_px_x_in_screen(&g.objects[0]) + hud_walk_scroll_step(r)));
-    if (object_px_x_in_screen(&g.objects[0]) == 0)           /* the screen byte steps by the same only when the low byte came round to 0 */
-        g.objects[0].x = (g.objects[0].x + ((uint32_t)(uint8_t)hud_walk_scroll_step(r) << 16)) & OBJ_POS_MASK;
+    /* reference StageClearedWalkOut (stage_flow_c.c): x_lo += step; only when that byte sum is 0 does x_hi += step (a byte add, wrapping) */
+    object_add_px_x_in_screen(&g.objects[0], hud_walk_scroll_step(r));
+    if (object_px_x_in_screen(&g.objects[0]) == 0)
+        object_set_x_screen(&g.objects[0], (uint8_t)(object_x_screen(&g.objects[0]) + hud_walk_scroll_step(r)));
     if (object_px_x_in_screen(&g.objects[0]) != hud_walk_stop_x(6 + route()))
         return WAIT_DONE;
     if (g.exit_route < WALK_OUT_SECTION_FROM) {
@@ -354,9 +358,10 @@ static WaitRun cleared_way(const Step *steps, uint8_t *at)
             return run;
         position = 2;
     }
+    /* the step tables $8465 (walk) and $8682 (door) each hold 5 words, then code (disc sector 0x24D): a step of 5 or more has no entry */
     if (g.exit_step >= 5) {
-        *at = 0;
-        return WAIT_DONE;
+        fprintf(stderr, "rondo: cleared_way: exit step %u, the tables have 5 entries\n", (unsigned)g.exit_step);
+        exit(1);
     }
     before = g.exit_step;
     *at = position;

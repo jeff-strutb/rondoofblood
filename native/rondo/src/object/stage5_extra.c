@@ -6,6 +6,7 @@
 #include "audio/audio.h"
 #include "data/stage5_extra_tables.h"
 #include "object/object.h"
+#include "object/stage5_stop.h"
 
 #define KIND_PIECE 0x29
 
@@ -65,11 +66,14 @@ void stage5_kind_27(unsigned slot)
         }
         ride_owner(slot);
         break;
-    default:                            /* @routine 093C:4A3 */
+    case 2:                             /* @routine 093C:4A3 */
         (void)object_play_list(slot, stage5_throw_list(t->throw_kind));
         object_apply_velocity(slot);
         if (t->throw_kind == 1)
             o->vy = (int16_t)(o->vy + 0x18);
+        break;
+    default:
+        stage5_stop("JumpByStateTable093C3FF", "state", (unsigned)(o->state), 3u);
         break;
     }
 }

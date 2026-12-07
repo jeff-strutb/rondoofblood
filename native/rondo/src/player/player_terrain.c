@@ -20,10 +20,10 @@ enum {
     FLOOR_COLUMNS = 3,                  /* the first three of them are the floor's */
     BLOCKED_COLUMNS = 2,                /* the first two are the ledge's */
     BELOW_FEET = 0x16,                  /* the columns read this far below his position */
-    BELOW_WAIST = 0x0B,
     BELOW_LOW = 0x12,                   /* the low ledge's read */
     BELOW_CHECK = 0x0E,                 /* the solid-under check's and the floor's second read */
     BELOW_SOLES = 0x1E,                 /* straight under his feet */
+    FIRST_SCREEN_LAST_ROW = 0xFF,       /* the last row of the first screen down; a row past it is off that screen */
     TOP_OF_MAP_Y = 0x02,                /* where a lift above the top of the map leaves his Y */
 
     WALL_BIT = 0x02,                    /* the tile's answer: a wall */
@@ -62,10 +62,11 @@ static TerrainPoint nothing_read(uint8_t x, uint8_t row)
  */
 TerrainPoint player_read_below(uint8_t x, uint8_t dy)
 {
+    /* player_terrain.c RichterReadBelow: the row is his Y's low byte plus dy; when the add carries (a sum past 255) nothing is read. */
     unsigned sum = (unsigned)object_px_y_in_screen(richter()) + dy;
     uint8_t row = (uint8_t)sum;
 
-    if (sum > 0xFF)
+    if (sum > FIRST_SCREEN_LAST_ROW)
         return nothing_read(x, row);
     return stage_tile_read(x, row);
 }
@@ -78,10 +79,11 @@ TerrainPoint player_read_below(uint8_t x, uint8_t dy)
  */
 TerrainPoint player_read_above(uint8_t x, uint8_t dy)
 {
+    /* RichterReadAbove: the Y high byte of the point is $FF plus the add's carry; only zero (the add carried) is read. */
     unsigned sum = (unsigned)object_px_y_in_screen(richter()) + dy;
     uint8_t row = (uint8_t)sum;
 
-    if (sum <= 0xFF)
+    if (sum <= FIRST_SCREEN_LAST_ROW)
         return nothing_read(x, row);
     return stage_tile_read(x, row);
 }
@@ -107,7 +109,7 @@ TerrainPoint player_read_on_screen(uint8_t x, uint8_t dy)
  */
 static TerrainPoint read_if_on_page(uint8_t x, uint16_t y)
 {
-    if ((y >> 8) != 0)
+    if (y > FIRST_SCREEN_LAST_ROW)   /* RichterReadIfOnPage: the point's Y high byte is not zero */
         return nothing_read(x, (uint8_t)y);
     return stage_tile_read(x, y);
 }
@@ -125,6 +127,8 @@ int8_t player_column_offset(unsigned column)
 /* One column's point read `below` rows under him: its offset from his X, then the read. */
 static TerrainPoint column_point(unsigned column, uint8_t below)
 {
+    /* RichterReadColumns (read_five_columns): the point's X is the byte OBJ_X_LO plus the column's offset, wrapping in the byte; the
+     * read is of the screen's own 256 columns. */
     uint8_t x = (uint8_t)(object_px_x_in_screen(richter()) + player_column_offset(column));
 
     return player_read_below(x, below);
@@ -165,17 +169,6 @@ static void read_five_columns(uint8_t below)
 void player_read_columns(void)
 {
     read_five_columns(BELOW_FEET);
-}
-
-/*
- * @routine 01BC:31D RichterReadColumnsHigh
- * WHAT IT DOES: Reads the five columns of terrain at his waist, $0B below his position, as player_read_columns. Nothing in the
- * record reaches it.
- * WAITS: no.
- */
-void player_read_columns_high(void)
-{
-    read_five_columns(BELOW_WAIST);
 }
 
 /* ---- the wall --------------------------------------------------------------------------------------------------------- */
@@ -241,7 +234,7 @@ PlayerWallProbe player_wall(uint8_t side)
 static void floor_clears_push(void)
 {
     g.player_push &= (uint8_t)~PUSH_ON_FLOOR;
-    if (!(g.push_floor_depth & 0x80) && ((g.push_y >> 8) & 0x80))
+    if (g.push_floor_depth >= 0 && g.push_y < 0)
         return;
     g.player_push &= (uint8_t)~PUSH_LIFTING;
 }
@@ -273,7 +266,7 @@ bool player_floor_check(uint8_t *column)
 
     if (column != NULL)
         *column = 0;
-    if (object_px_x(richter()) & 0x100) {         /* an odd screen */
+    if (object_x_screen(richter()) % 2 != 0) {    /* an odd screen across */
         floor_odd_screen();
         return true;
     }
@@ -331,9 +324,11 @@ bool player_has_no_footing(void)
 static bool lift_out_of_floor(uint8_t depth)
 {
     Object *o = richter();
-    uint16_t y = (uint16_t)(object_px_y(o) - (uint16_t)(int16_t)(int8_t)depth);
+    /* RichterLiftByColumn: the depth is signed (a negative one sign-extends into the high byte of the subtract); a result below zero
+     * is above the top of the map. */
+    int16_t y = (int16_t)(object_px_y(o) - (int16_t)(int8_t)depth);
 
-    if (y & 0x8000) {
+    if (y < 0) {
         object_set_px_y(o, TOP_OF_MAP_Y);
         return true;
     }
@@ -440,12 +435,12 @@ bool player_ladder_check(void)
         return false;
     if (g.camera_mode == CAMERA_LADDER)
         return true;
-    if (object_px_y(o) >= 0x100 || object_px_y_in_screen(o) >= LADDER_LOWEST_Y)
+    if (object_px_y(o) > FIRST_SCREEN_LAST_ROW || object_px_y_in_screen(o) >= LADDER_LOWEST_Y)
         return false;
     for (;;) {
         unsigned y = object_px_y_in_screen(o) + reach;
 
-        if ((y >> 8) != 0)
+        if (y > FIRST_SCREEN_LAST_ROW)   /* RichterLadderCheck: the point's Y high byte (the add's carry) is not zero */
             return false;
         point = stage_tile_read(object_px_x_in_screen(o), (uint16_t)y);
         if (point.answer & TILE_SOLID) {
@@ -454,7 +449,7 @@ bool player_ladder_check(void)
             break;
         }
         reach += LADDER_STEP;
-        if (reach > 0xFF)
+        if (reach > FIRST_SCREEN_LAST_ROW)   /* the reach's add carried */
             return false;
         first = false;
     }

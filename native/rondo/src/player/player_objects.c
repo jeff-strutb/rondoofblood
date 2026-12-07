@@ -4,12 +4,14 @@
  * player_whip.c (the whip, its spark, kind 7), player_items_objects.c (the thrown items) and player_crashes.c (the item
  * crashes); the pieces of his death are in player_death.c.
  *
- * Kinds by what the kind byte holds (the original's table of 23 handlers): 0 and $15 none, 1 the whip, 2 and 3 thrown items,
+ * Kinds by what the kind byte holds (the original's table of 23 handlers, kinds 0 to $16): 0 and $15 none, 1 the whip, 2 and 3 thrown items,
  * 4 the flask, 5 and $0C the axe's arcs, 6 and $10 the crashes of the stopwatch kind, 7 held items, 8 the chain, 9 a trail of
  * kind 3, $0A a flame, $0B and $0D to $14 the other crashes, $16 the whip's spark.
  */
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "player/player_objects_internal.h"
-#include "player/player_place.h"
 
 enum {
     COMPANIONS_END = 3,                 /* slots 1 and 2 */
@@ -22,7 +24,15 @@ enum {
     COMPANION_END_SCRIPT = 8,
     COMPANION_KIND3_FRAME = 0x14,
     COMPANION_KIND3_FRAMES = 0x80,
-    SUB_MODE_ENDING = 3
+    SUB_MODE_ENDING = 3,
+    FIRST_SCREEN_LAST_ROW = 0xFF,       /* a row past it is off the first screen down */
+    /* the kinds of the original's tables (RichterCompanionKinds: five words, kinds 0 to 4; RichterObjectKinds: 23 words, kinds 0 to $16) */
+    KIND_NONE = 0, KIND_WHIP = 1, KIND_ITEM_2 = 2, KIND_ITEM_3 = 3, KIND_ITEM_4 = 4, KIND_ITEM_5 = 5, KIND_CRASH_6 = 6,
+    KIND_HELD_7 = 7, KIND_CHAIN = 8, KIND_TRAIL_9 = 9, KIND_FLAME = 10, KIND_CRASH_11 = 11, KIND_ARC_12 = 12, KIND_CRASH_13 = 13,
+    KIND_CRASH_14 = 14, KIND_CRASH_15 = 15, KIND_CRASH_16 = 16, KIND_CRASH_17 = 17, KIND_CRASH_18 = 18, KIND_CRASH_19 = 19,
+    KIND_CRASH_20 = 20, KIND_NONE_LAST = 0x15, KIND_SPARK = 0x16,
+    COMPANION_KINDS = 5, OBJECT_KINDS = 23,
+    KIND_ENTRY_MASK = 0x7F              /* the kind << 1 in a byte keeps the kind's low seven bits */
 };
 
 /*
@@ -48,8 +58,8 @@ static void companion_kind1(unsigned slot)
             return;
         }
         index = COMPANION_PLACE(o);
-        /* Y: the low byte only, as the original wrote it; state 0 set the whole Y (his whole Y plus the offset, so the screen number is 1
-           when he is low on the screen) and the fraction, and both stay: run-time state, kept by the named operation */
+        /* RichterCompanionKind1, state 1: Y's low byte alone is written (his Y low byte plus the offset less the rise, wrapping in the
+           byte); the screen number state 0 gave it and the fraction stay, as the part operation keeps them */
         object_set_px_y_in_screen(o, (uint8_t)((uint8_t)-COMPANION_RISE(o) + player_companion_place_y(index) + object_px_y_in_screen(him)));
         COMPANION_RISE(o)++;
         if (!player_object_animation_wait(slot))
@@ -70,12 +80,12 @@ static void companion_kind1(unsigned slot)
     index = (uint8_t)((g.frame_tick & 0x02) | (uint8_t)(slot - 1));
     COMPANION_PLACE(o) = index;
     object_set_px_y(o, (uint16_t)(object_px_y(him) + player_companion_place_y(index)));
-    /* slots 1 and 2 are emptied by every routine that gives them a kind, are not scrolled (under $10), and their X is written only
-       here: its screen byte and fraction stay 0, so the low-byte write is the whole X */
-    o->x = (uint32_t)(uint8_t)(object_px_x_in_screen(him) + player_companion_place_x(index)) << 8;
+    /* RichterCompanionKind1, state 0: X's low byte alone is written (his X low byte plus the offset, wrapping in the byte); the rest of
+       X stays as it was */
+    object_set_px_x_in_screen(o, (uint8_t)(object_px_x_in_screen(him) + player_companion_place_x(index)));
     /* The terrain $10 below him, on the first screen: a hit on a marked tile holds it there. */
     below = (unsigned)object_px_y_in_screen(him) + COMPANION_PLACE_DROP;
-    if (below > 0xFF)
+    if (below > FIRST_SCREEN_LAST_ROW)  /* RichterCompanionKind1: the add of $10 to his Y low byte carried: nothing is read */
         return;
     if ((stage_tile_read(object_px_x_in_screen(him), (uint16_t)below).answer & COMPANION_MARK_BIT) != 0)
         o->anim_timer = COMPANION_HOLD_FRAMES;
@@ -158,19 +168,26 @@ static void companion_kind4(unsigned slot)
  */
 void player_companion_by_kind(unsigned slot)
 {
-    switch (g.objects[slot].kind) {
-    case 1:
-    case 2:
+    /* RichterCompanionByKind: index = OBJ_KIND << 1 in a byte, so bit 7 of the kind is dropped and kind $81 runs kind 1's entry */
+    switch (g.objects[slot].kind & KIND_ENTRY_MASK) {
+    case KIND_NONE:                     /* the table's word is RichterObjectSlot (C409), which only gives the slot */
+        break;
+    case KIND_WHIP:
+    case KIND_ITEM_2:
         companion_kind1(slot);
         break;
-    case 3:
+    case KIND_ITEM_3:
         companion_kind3(slot);
         break;
-    case 4:
+    case KIND_ITEM_4:
         companion_kind4(slot);
         break;
-    default:                            /* 0 is empty; the original's table has five words and no others */
-        break;
+    default:
+        /* RichterCompanionKinds (0xC340, sector $1BD off $340) has five words, kinds 0 to 4: C409 C241 C241 C2F7 C34A; the words after
+           them (D9A6, A8BD) are not companion handlers */
+        fprintf(stderr, "player_companion_by_kind: kind %u (entry %u) in slot %u, the table has %u kinds (0 to 4)\n",
+                (unsigned)g.objects[slot].kind, (unsigned)(g.objects[slot].kind & KIND_ENTRY_MASK), slot, (unsigned)COMPANION_KINDS);
+        exit(1);
     }
 }
 
@@ -183,10 +200,8 @@ static void companions(void)
 {
     unsigned slot;
 
-    for (slot = FIRST_OWN_SLOT; slot != COMPANIONS_END; slot++) {
-        g.richter_object = (uint8_t)slot;
+    for (slot = FIRST_OWN_SLOT; slot != COMPANIONS_END; slot++)
         player_companion_by_kind(slot);
-    }
 }
 
 /*
@@ -196,32 +211,39 @@ static void companions(void)
  */
 static void object_by_kind(unsigned slot)
 {
-    g.richter_object = (uint8_t)slot;
-    switch (g.objects[slot].kind) {
-    case 1: player_whip_frame(slot); break;
-    case 2: player_kind2_frame(slot); break;
-    case 3: player_kind3_frame(slot); break;
-    case 4: player_kind4_frame(slot); break;
-    case 5: player_kind5_frame(slot); break;
-    case 6: player_kind6_frame(slot); break;
-    case 7: player_kind7_frame(slot); break;
-    case 8: player_kind8_frame(slot); break;
-    case 9: player_kind9_frame(slot); break;
-    case 10: player_kind10_frame(slot); break;
-    case 11: player_kind11_frame(slot); break;
-    case 12: player_kind12_frame(slot); break;
-    case 13: player_kind13_frame(slot); break;
-    case 14: player_kind14_frame(slot); break;
-    case 15: player_kind15_frame(slot); break;
-    case 16: player_kind16_frame(slot); break;
-    case 17: player_kind17_frame(slot); break;
-    case 18: player_kind18_frame(slot); break;
-    case 19: player_kind19_frame(slot); break;
-    case 20: player_kind20_frame(slot); break;
-    case 22: player_kind22_frame(slot); break;
-    default:                            /* 0 and $15 do nothing; no object has a kind past $16 */
-        player_object_empty(slot);
+    /* RichterObjectByKind: index = OBJ_KIND << 1 in a byte, so bit 7 of the kind is dropped and kind $83 runs kind 3's entry */
+    switch (g.objects[slot].kind & KIND_ENTRY_MASK) {
+    case KIND_NONE:                     /* the table's word is RichterObjectSlot (C409), which only gives the slot */
+    case KIND_NONE_LAST:                /* and kind $15's is RichterObjectSlotLast (DA3D), the same bytes */
         break;
+    case KIND_WHIP: player_whip_frame(slot); break;
+    case KIND_ITEM_2: player_kind2_frame(slot); break;
+    case KIND_ITEM_3: player_kind3_frame(slot); break;
+    case KIND_ITEM_4: player_kind4_frame(slot); break;
+    case KIND_ITEM_5: player_kind5_frame(slot); break;
+    case KIND_CRASH_6: player_kind6_frame(slot); break;
+    case KIND_HELD_7: player_kind7_frame(slot); break;
+    case KIND_CHAIN: player_kind8_frame(slot); break;
+    case KIND_TRAIL_9: player_kind9_frame(slot); break;
+    case KIND_FLAME: player_kind10_frame(slot); break;
+    case KIND_CRASH_11: player_kind11_frame(slot); break;
+    case KIND_ARC_12: player_kind12_frame(slot); break;
+    case KIND_CRASH_13: player_kind13_frame(slot); break;
+    case KIND_CRASH_14: player_kind14_frame(slot); break;
+    case KIND_CRASH_15: player_kind15_frame(slot); break;
+    case KIND_CRASH_16: player_kind16_frame(slot); break;
+    case KIND_CRASH_17: player_kind17_frame(slot); break;
+    case KIND_CRASH_18: player_kind18_frame(slot); break;
+    case KIND_CRASH_19: player_kind19_frame(slot); break;
+    case KIND_CRASH_20: player_kind20_frame(slot); break;
+    case KIND_SPARK: player_kind22_frame(slot); break;
+    default:
+        /* RichterObjectKinds (0xC3BE, sector $1BD off $3BE) has 23 words, kinds 0 to $16: C409 C40C C57C C64D CB6C C858 C991 CB01
+           D0BA C83B CE13 CF0C D05F D2DE D41A D4DA D5AD D6A5 D6EC D86F D945 DA3D C56E; the words after them (EFA9, 183D) are not
+           handlers */
+        fprintf(stderr, "player_objects: kind %u (entry %u) in slot %u, the table has %u kinds (0 to $16)\n",
+                (unsigned)g.objects[slot].kind, (unsigned)(g.objects[slot].kind & KIND_ENTRY_MASK), slot, (unsigned)OBJECT_KINDS);
+        exit(1);
     }
 }
 

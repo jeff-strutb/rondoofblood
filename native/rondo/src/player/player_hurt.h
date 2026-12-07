@@ -66,6 +66,6 @@ void player_stage_start_reset(unsigned program);
 
 /* What these files call of the other areas is declared in their owners' headers: player_state.h (state: stand, to_fall, speeds,
    stops), player_air.h (the landings), player_terrain.h (the reads and the floor) and player_internal.h (the object system's
-   routines, wanted). */
+   routines). */
 
 #endif

@@ -9,6 +9,7 @@
 #include "object/stage2_b.h"
 #include "object/stage2_c.h"
 #include "system/channels.h"
+#include "system/progress.h"
 
 #define SLOT_SPAWN_FIRST 0x30u          /* the free slots the pieces are started in: $30 to $3F */
 #define SLOT_SPAWN_END 0x40u
@@ -20,7 +21,6 @@
 #define PUFF_SOUND 0x13u
 #define PUFF_RISE (-0x0300)             /* the puff rises by -3 (an 8.8 speed) */
 #define RUBBLE_RISE (-0x0100)           /* and the rubble from its frame $62 on, by -1 */
-#define DOOR_FADE 0x0Cu                 /* the fader's kind when the door is hit (the CD fades out, short) */
 #define SCRIPT_SLOT_END 5u              /* the script slot the stage's end plays its script in */
 #define SCRIPT_ENDED 0x80u
 #define SCRIPT_SLOT_DOOR 8u             /* the slot the stage's door script starts in */
@@ -50,7 +50,7 @@ void stage2_kind_4f(unsigned slot)
 
     if (o->state == 0) {
         (void)object_load_record(slot);
-        if (object_side_of_player(slot) & 0x01u)
+        if (object_left_of_player(slot))
             object_negate_velocity_x(slot);
         return;
     }
@@ -76,7 +76,7 @@ void stage2_kind_4f(unsigned slot)
             return;
         o->state++;
         o->sprite_attr = RUBBLE_LANDED_ATTR;
-        object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(o) + RUBBLE_LANDED_DROP));    /* the low byte alone: no carry to the screen */
+        object_add_px_y_in_screen(o, RUBBLE_LANDED_DROP);    /* the original adds to the Y low byte alone (no carry to the screen): the add within the screen */
         return;
     }
     if (--RUBBLE_COUNT(o) == 0) {
@@ -147,7 +147,7 @@ void stage2_kind_44(unsigned slot)
         return;
     g.exit_route = (uint8_t)(0x80u | o->start_arg);
     g.sub_step = SUB_STEP_LEAVE;
-    music_fade(DOOR_FADE);
+    music_fade(MUSIC_FADE_CD_SHORT);
 }
 
 /*
@@ -225,7 +225,7 @@ void stage2_kind_3e(unsigned slot)
     if (flags == SCROLL_BIT_WEST)
         g.scroll_x_min_screen = 0x01;
     else
-        g.scroll_x_max = 0x0300;       /* whole: the limit's low byte is 0, every entry load writes it whole (x_max_high << 8) and nothing in stage 2 writes it */
+        g.scroll_x_max = scroll_limit_with_screen(g.scroll_x_max, 0x03);       /* the limit's high byte alone (CloseScrollOnce051B, stage02_objects_d.c:465) */
     DONE_FLAG(o)++;
     g.stage_flags |= 0x80u;
     (void)record_object_event(slot);
@@ -260,15 +260,14 @@ void stage2_kind_41(unsigned slot)
 void stage2_kind_2a(unsigned slot)
 {
     const Object *o = &g.objects[slot];
-    uint8_t part, row;
+    uint8_t part;
 
     if (object_load_if_new(slot))
         return;
     if (o->start_arg >= OBJECT_END || g.objects[o->start_arg].state < 0x02u)
         return;
     part = (uint8_t)(g.section_index + 1u);
-    row = (uint8_t)((uint8_t)(part << 1) + (part >> 7) + g.character);
-    script_slot_start(SCRIPT_SLOT_DOOR, SCRIPT_KIND_ONE, door_script(row));
+    script_slot_start(SCRIPT_SLOT_DOOR, SCRIPT_KIND_ONE, door_script(part, g.character));
     (void)record_object_event(slot);
 }
 

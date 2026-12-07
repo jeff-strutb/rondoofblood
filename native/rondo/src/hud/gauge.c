@@ -14,13 +14,13 @@
 #include "math/math.h"
 #include "object/object.h"
 #include "system/state.h"
+#include "video/picture_places.h"
 #include "video/video.h"
 
 #define GAUGE_OBJECT 85
 /* The gauge object's own state: the boss's life timer (not zero once the boss is done), and the flash's step. */
 typedef OBJECT_OWN_VIEW {
     uint8_t life_timer;
-    uint8_t unused;
     uint8_t flash_step;
 } GaugeOwn;
 OBJECT_OWN_FITS(GaugeOwn);
@@ -30,10 +30,7 @@ OBJECT_OWN_FITS(GaugeOwn);
 #define ROW 2                           /* the stage object row the gauge's object is spawned from */
 #define BAR_FULL 0x5E                   /* a cell counts down from here by the value */
 #define SECOND_HALF_FROM 0x3F           /* values from here lie in the bar's second half */
-#define SECOND_HALF_WORDS 0x01C0u       /* the second half's cells lie this many words on (LDA #$C0, STA $08, INC $09: $01C0) */
-#define BAR_FIRST_WORD 0x7D40u          /* the first cell's video memory word */
-#define BAR_ROW_WORDS 0x0080u           /* the words from one row of cells to the next (the cell's high nibble, three shifts) */
-#define TILE_WORDS 16u
+#define BOTH_BYTES 0x0101u              /* a byte mask applied to both bytes of a word (the original's AndVramData takes it as both masks) */
 #define BIT_UP 0x00F0u                  /* the bits a point sets in its word, and the mask that clears them */
 #define MASK_DOWN 0xFF0Fu
 #define OBJECT_X_STOP 0xD8              /* the gauge's object stops walking left here */
@@ -46,22 +43,20 @@ OBJECT_OWN_FITS(GaugeOwn);
  * @routine 024E:4C4 SetGaugeAddressB
  * @routine 05BE:4C4 SetGaugeAddress
  * WHAT IT DOES: The tile word of the gauge's cell for its value; false when the value is zero.
- * HOW: $5E less the value is the cell number; its low nibble is the word along and its high nibble the row ($80 words), from
- * video memory word $7D40; the second half of the bar (values from $3F) is $01C0 words on.
+ * HOW: $5E less the value is the cell number; its low nibble is the word along and its high nibble the row (8 tiles on), from
+ * tile 0x7D4; the second half of the bar (values from $3F) is 28 tiles ($01C0 words) on. 16 cells (words) make a tile.
  */
 static bool gauge_word(TileWord *at)
 {
     uint8_t value = g.boss_gauge_shown;
     uint8_t cell = (uint8_t)(BAR_FULL - value);
-    unsigned address;
 
     if (value == 0)
         return false;
-    address = BAR_FIRST_WORD + (cell & 0x0Fu) + (unsigned)(cell >> 4) * BAR_ROW_WORDS;
+    at->tile = GAUGE_FIRST_TILE + (unsigned)(cell >> 4) * GAUGE_ROW_TILES;
     if (value >= SECOND_HALF_FROM)
-        address += SECOND_HALF_WORDS;
-    at->tile = address / TILE_WORDS;
-    at->word = address % TILE_WORDS;
+        at->tile += GAUGE_SECOND_HALF_TILES;
+    at->word = cell & 0x0Fu;
     return true;
 }
 
@@ -131,8 +126,8 @@ static void boss_flash_mask_cell(TileWord cell)
 
     for (unsigned i = 0; i < FLASH_WORDS; i++) {
         uint8_t random = next_random(&g.random);
-        uint8_t mask = (uint8_t)(random | (uint8_t)(g.random >> 16) | (uint8_t)(g.random >> 8) | hud_boss_flash_mask(step));
-        uint16_t word = (uint16_t)(tile_word(cell.tile, cell.word + i) & (mask | mask << 8));
+        uint8_t mask = (uint8_t)(random | random_third_byte(g.random) | random_second_byte(g.random) | hud_boss_flash_mask(step));
+        uint16_t word = (uint16_t)(tile_word(cell.tile, cell.word + i) & (uint16_t)(mask * BOTH_BYTES));
 
         tile_words_put(cell.tile, cell.word + i, &word, 1);
     }
@@ -199,10 +194,9 @@ WaitRun stage_gauge_frame(void)
         if (gauge->frame == 0)
             return WAIT_DONE;
     }
-    /* slot $55 is filled only by spawn rows 2 (the gauge) and 4 (an anchor), both emptying it: its X screen and fraction are 0,
-       its X speed 0, and nothing else writes its X; the X is a pixel of 0 to $FF, one down with the original's wrap */
-    if (object_px_x(gauge) != OBJECT_X_STOP)
-        gauge->x = (uint32_t)(uint8_t)(object_px_x(gauge) - 1u) << 8;
+    /* reference RunStageGaugeFromFrame (stage_gauge.c:449): x_lo[slot] compared with $D8 and, if different, DEC8'd: the byte alone, wrapping */
+    if (object_px_x_in_screen(gauge) != OBJECT_X_STOP)
+        object_add_px_x_in_screen(gauge, -1);
     gauge_timer_check();
     return WAIT_DONE;
 }

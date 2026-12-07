@@ -17,9 +17,11 @@
 #define CUTSCENE_SLIDE_ARGUMENTS 5      /* the start arguments the scripts give a slide (0 to 4) */
 #define CUTSCENE_DRIFTERS 5
 
+#define CUTSCENE_LISTS 38               /* the disc extent of the largest scene's word table: scene $0C $82F8 to $8344 = 38 (the others: $5C 11, $0A 10, $0E 23, $02 8) */
+
 typedef struct CutsceneSceneData {
     const CutsceneStep *scripts[CUTSCENE_CHARACTERS];   /* by character; a scene with one script has only the first */
-    FrameList lists[128];               /* by the start argument's low seven bits; only the lists the scripts play */
+    FrameList lists[CUTSCENE_LISTS];    /* by the start argument's low seven bits; only the lists the scripts play */
     int16_t slide_speeds[2][CUTSCENE_SLIDE_ARGUMENTS];  /* X speed, Y speed (8.8), by start argument */
 } CutsceneSceneData;
 

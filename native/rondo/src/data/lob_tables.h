@@ -14,9 +14,9 @@
 #include "data/object_tables.h"
 
 /* The lob's X speed (8.8) by the player's distance in steps of 32 pixels, and the list it plays in the air. */
-int16_t lob_speed(ObjectOverlay overlay, unsigned distance_step);
-FrameList lob_list(ObjectOverlay overlay);
+int16_t lob_speed(ObjectTablesStage stage, unsigned distance_step);
+FrameList lob_list(ObjectTablesStage stage);
 /* The faller's lists, by its pick. */
-FrameList lob_fall_list(ObjectOverlay overlay, unsigned pick);
+FrameList lob_fall_list(ObjectTablesStage stage, unsigned pick);
 
 #endif

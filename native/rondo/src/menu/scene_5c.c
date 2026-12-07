@@ -14,10 +14,10 @@ enum {
     FIRST_OBJECT_ATTRIBUTE = 0x10,
     SCROLL_UP_FRAMES = 0x20,
     SCROLL_UP_STEP = 8,
-    DRIFT_START = 0xA0,                 /* the drift's scroll starts here, and the objects' speed is this fraction */
+    DRIFT_START = 0xA0,                 /* the drift's scroll X low byte starts here */
     DRIFT_FRAMES = 0x60,
     DRIFT_OBJECTS = 5,
-    DRIFT_SPEED_HIGH = 0xFF
+    DRIFT_SPEED_X = -0x60               /* the objects' speed (8.8): the original's bytes $FF and $A0 */
 };
 
 /*
@@ -57,18 +57,17 @@ static void scroll_up_and_clear(unsigned object)
         o->state++;
         return;
     }
-    /* Proof (script $5C, command 16 at $1350 set X's screen to 1 with X low 0, the scene's only X writer before is the drift, which
-       ended at pixel 0): X is $0100 + 8 a frame, $01F8 on the 31st; the 32nd frame's low byte wraps to exactly 0 and the screen goes back to 0: pixel 0. */
-    g.scroll_x[0] = scroll_with_px(g.scroll_x[0], (uint16_t)(scroll_px(g.scroll_x[0]) + SCROLL_UP_STEP));
+    /* the original adds the step to the scroll X's low byte alone and, when the count has run out, stores 0 in its screen byte */
+    g.scroll_x[0] = scroll_add_px_in_screen(g.scroll_x[0], SCROLL_UP_STEP);
     if (--SCENE_TIMER(o) != 0)
         return;
-    g.scroll_x[0] = scroll_with_px(g.scroll_x[0], 0);
+    g.scroll_x[0] = scroll_with_screen(g.scroll_x[0], 0);
     object_clear(object);
 }
 
 /*
  * @routine 25D3:249 Scene5CDriftFiveObjects
- * WHAT IT DOES: Drifts five objects left at a quarter dot over a scrolling screen for 96 frames, then puts the scroll back
+ * WHAT IT DOES: Drifts five objects left at three eighths of a dot a frame over a scrolling screen for 96 frames, then puts the scroll back
  * and clears itself.
  */
 static void drift_five_objects(unsigned object)
@@ -76,23 +75,21 @@ static void drift_five_objects(unsigned object)
     Object *o = &g.objects[object];
 
     if (o->state == 0) {
-        /* script $5C: command 16 at $09A0 gave X screen 1 and X low is 0 (kind 4 is placed at $0B40), so X is the pixel $0100 + low */
-        g.scroll_x[0] = scroll_with_px(g.scroll_x[0], 0x0100 | DRIFT_START);
+        g.scroll_x[0] = scroll_with_px_in_screen(g.scroll_x[0], DRIFT_START);      /* the low byte alone */
         SCENE_TIMER(o) = DRIFT_FRAMES;
         o->state++;
         return;
     }
-    /* low $A0 up one a frame, 96 frames: $1A1 to $1FF, and the 96th frame's low byte wraps to 0 with the screen back to 0 just below */
-    g.scroll_x[0] = scroll_with_px(g.scroll_x[0], (uint16_t)(scroll_px(g.scroll_x[0]) + 1));
+    g.scroll_x[0] = scroll_add_px_in_screen(g.scroll_x[0], 1);      /* the low byte up one: a byte INC */
     for (unsigned i = 0; i < DRIFT_OBJECTS; i++) {
         unsigned slot = cutscene_5c_drifter(i);
 
-        g.objects[slot].vx = (int16_t)(DRIFT_SPEED_HIGH << 8 | DRIFT_START);
+        g.objects[slot].vx = DRIFT_SPEED_X;
         object_apply_velocity_x(slot);
     }
     if (--SCENE_TIMER(o) != 0)
         return;
-    g.scroll_x[0] = scroll_with_px(g.scroll_x[0], 0);
+    g.scroll_x[0] = scroll_with_screen(g.scroll_x[0], 0);       /* the screen byte alone */
     object_clear(object);
 }
 
@@ -110,7 +107,7 @@ static const CutsceneKind KINDS[] = {
     0, 0, play_list_once, slide_for_count, drift_five_objects, scroll_up_and_clear, show_first_object
 };
 
-static const CutsceneScene SCENE = { CUTSCENE_5C, KINDS, sizeof KINDS / sizeof KINDS[0], begin, false, 0 };
+static const CutsceneScene SCENE = { CUTSCENE_5C, KINDS, sizeof KINDS / sizeof KINDS[0], begin, false, 0, 17 };
 
 /*
  * @routine 25D3:000 Scene5CStep

@@ -8,6 +8,7 @@
 
 #include "data/scene_after_tables.h"
 #include "math/math.h"
+#include "menu/cutscene.h"
 #include "menu/scene_after.h"
 #include "object/object.h"
 #include "system/channels.h"
@@ -15,17 +16,15 @@
 #include "video/video.h"
 
 enum {
-    SLIDE_RUNNING = 1,                  /* the state in which a slide moves */
     LIST_FIRST = 0x0C,                  /* the first list a list cycle starts */
     LIST_CHANNEL = 0,
-    LIST_KIND = 2,
+    LIST_KIND = LIST_KIND_ONCE,
     SHAKE_TICK_MASK = 0x07,
     SHAKE_INDEX_MASK = 0x18,
     SHAKE_INDEX_SHIFT = 3,
     CYCLE_SLOTS = 6,
     CYCLE_SPAWN_KIND = 1,               /* the text object */
-    CYCLE_SPAWN_Y_HIGH = 1,
-    CYCLE_SPAWN_Y_LOW = 0x70,
+    CYCLE_SPAWN_Y = 0x170,              /* the original's Y high 1 and low $70 */
     SWING_OBJECT = 0x10,
     SWING_STATES = 5,
     SWING_FIRST_TURN = 0x40,            /* the X low an even state turns below, and an odd state at or past */
@@ -37,7 +36,8 @@ enum {
     SHOWN_ATTRIBUTE = 0x10,
     SPARKLE_SLOTS_MASK = 0x0F,
     SPARKLE_Y_MASK = 0x7F,
-    SPARKLE_Y_HIGH = 0xFF,
+    SPARKLE_Y_END = 0x100,              /* the Y at which a falling sparkle is cleared: the original's Y high 1 */
+    SPARKLE_Y_BASE = -0x100,            /* the original's Y high $FF */
     SPARKLE_FRAME_MASK = 0x0F,
     SPARKLE_SPRITE_SET = 3,
     SPARKLE_KIND_FALL = 8,
@@ -50,18 +50,11 @@ enum {
  * @routine 267B:6A1 Scene58PlayListOnce
  * @routine 2703:5BC Scene5APlayListOnce
  * WHAT IT DOES: Plays the start argument's frame list once, then moves the object on a state unless the argument is
- * negative.
+ * held (the script's list number had bit 7: LIST_HOLDS).
  */
 void after_play_list_once(unsigned scene, unsigned object)
 {
-    Object *o = &g.objects[object];
-
-    if (o->state != 0)
-        return;
-    if (object_play_list(object, scene_after_frame_list(scene, o->start_arg)) != FRAME_LIST_ENDED)
-        return;
-    if ((o->start_arg & 0x80) == 0)
-        o->state++;
+    cutscene_list_once_by(scene, object, scene_after_frame_list);
 }
 
 /*
@@ -71,19 +64,7 @@ void after_play_list_once(unsigned scene, unsigned object)
  */
 void after_slide(unsigned scene, unsigned object)
 {
-    Object *o = &g.objects[object];
-
-    if (o->state == 0) {
-        o->vx = scene_after_slide_speed(scene, 0, o->start_arg);
-        o->vy = scene_after_slide_speed(scene, 1, o->start_arg);
-        o->state++;
-        return;
-    }
-    if (o->state != SLIDE_RUNNING)
-        return;
-    object_apply_velocity(object);
-    if (--SCENE_TIMER(o) == 0)
-        o->state++;
+    cutscene_slide_by(scene, object, scene_after_slide_speed);
 }
 
 /*
@@ -130,18 +111,15 @@ void after_cycle_lists(unsigned object, unsigned delay, unsigned limit)
  * WHAT IT DOES: Shakes the screen: every eighth frame the scroll's X high and Y high are set from the overlay's two tables of
  * four, by bits 3 and 4 of the frame count.
  */
-void after_shake(unsigned scene, unsigned object)
+void after_shake(unsigned scene)
 {
     unsigned index;
 
-    (void)object;
     if ((g.frame_tick & SHAKE_TICK_MASK) != 0)
         return;
     index = (g.frame_tick & SHAKE_INDEX_MASK) >> SHAKE_INDEX_SHIFT;
-    /* Proof: X of entry 0 has no writer but this in scenes $58 and $5A (after_scroll_layers scrolls layers 1 and up; the quake kinds write
-       Y), and begin's game_reset zeroed it, so its low byte is 0 and the screen from the table (0 or 1) is the whole pixel. Y keeps its
-       low byte: scene $5A's jitter and quake kinds write it every frame, this writes the screen. */
-    g.scroll_x[0] = scroll_with_px(g.scroll_x[0], (uint16_t)(scene_after_shake(scene, 0, index) << 8));
+    /* the original stores the tables' bytes in the scroll X's and Y's screen (high) bytes alone */
+    g.scroll_x[0] = scroll_with_screen(g.scroll_x[0], scene_after_shake(scene, 0, index));
     g.scroll_y[0] = scroll_with_screen(g.scroll_y[0], scene_after_shake(scene, 1, index));
 }
 
@@ -175,7 +153,7 @@ void after_spawn_cycle(unsigned scene, AfterCycle cycle, unsigned object)
     TEXT_LINE(&g.objects[slot]) = scene_after_cycle_step(scene, cycle, CYCLE_STEP(o), 1);
     g.objects[slot].start_arg = CYCLE_PHASE(o);
     g.objects[slot].kind = CYCLE_SPAWN_KIND;
-    object_set_px_y(&g.objects[slot], (uint16_t)(CYCLE_SPAWN_Y_HIGH << 8 | CYCLE_SPAWN_Y_LOW));     /* a cleared object: the whole pixel */
+    object_set_px_y(&g.objects[slot], CYCLE_SPAWN_Y);
     CYCLE_STEP(o)++;
     wait = scene_after_cycle_step(scene, cycle, CYCLE_STEP(o), 0);
     if (wait == 0) {
@@ -232,7 +210,6 @@ void after_load_patterns(unsigned object)
 
 /*
  * @routine 267B:468 Scene58ShowObjectsAndClear
- * (the same code is at $8383 of the $5A overlay, which the record names by this routine)
  * WHAT IT DOES: Gives objects $13, $11 and $0F sprite attribute $10, then clears itself.
  */
 void after_show_objects_and_clear(unsigned object)
@@ -257,9 +234,8 @@ static bool spawn_sparkle(unsigned scene, unsigned base)
 
     if (s->kind != 0)
         return false;
-    s->x = (uint32_t)next_random(&g.random) << 8;    /* a free sparkle slot (kind 0) has screen and fraction 0: a slot is as game_reset or object_clear left it (sparkles are cleared when
-                                                     they end), or is object $0F, which the scripts of scenes $58 and $5A place with kind 0 at X $0083 (command 4, no speed) */
-    object_set_px_y(s, (uint16_t)(SPARKLE_Y_HIGH << 8 | (next_random(&g.random) & SPARKLE_Y_MASK)));
+    object_set_px_x_in_screen(s, (uint8_t)next_random(&g.random));     /* the original stores X's low byte alone */
+    object_set_px_y(s, (uint16_t)(SPARKLE_Y_BASE + (next_random(&g.random) & SPARKLE_Y_MASK)));
     frame = next_random(&g.random) & SPARKLE_FRAME_MASK;
     if (frame == 0)
         frame++;
@@ -302,7 +278,7 @@ void after_sparkle_fall(unsigned object)
 
     o->vy = (int16_t)(o->vy + SPARKLE_GRAVITY);
     object_apply_velocity_y(object);
-    if (object_y_screen(o) != 0 && (object_y_screen(o) & 0x80) == 0)
+    if (object_px_y_signed(o) >= SPARKLE_Y_END)       /* Y's high byte 1 to $7F (the original tests it for not 0 and for bit 7 clear): the signed Y from $0100 */
         object_clear(object);
 }
 

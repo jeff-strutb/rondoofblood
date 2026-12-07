@@ -10,6 +10,8 @@
 
 #define STAGE 12u
 #define BOSS_PATTERNS 6u                /* g.stream_count is set to $0006 (object/stage12s_boss.c): patterns 0 to 5 */
+#define TWIN_POINTS 9u                  /* $BBBB to $BBDE, four bytes a point, then code */
+#define TWIN_DYING_COUNT 4u             /* STAGE12S_LIST_SLOTS (data/stage12s_data.h) */
 #define TWIN_DYING_LISTS 0xC0B1u        /* the twins' dying lists' pointer table (stage12s_tables.c TWIN_DYING_LISTS): the lists follow it */
 
 static void load(unsigned character, uint8_t fill)
@@ -73,23 +75,25 @@ static void emit(void)
 {
     unsigned dying = dying_lists_count();
 
+    if (dying != TWIN_DYING_COUNT)
+        tg_fail("stage 12's secret route's twin dying list table is not the four words stage12s_data.h declares");
     lists(dying);
     tg_print("\nconst Stage12sData stage12s_data = {\n");
     tg_print("    .spew_steps = {");
     for (unsigned d = 0; d < 8u; d++)
         tg_print(" { %d, %d },", (int)(int16_t)(stage12s_spew_step_x(d) << 8), (int)(int16_t)(stage12s_spew_step_y(d) << 8));
     tg_print(" },\n");
-    tg_i16_array("scatter_step_x", 256, scatter_step_x);
+    tg_i16_array("scatter_step_x", 2, scatter_step_x);
     tg_i16_array("scatter_vy", 4, scatter_vy);
     tg_print("    .scatter_list = scatter_list,\n");
     tg_u8_array("glow_raster", 2, glow_raster);
 
     list_refs("boss_lists", "boss_list", S12B_LISTS);
-    tg_i16_array("boss_walk_vx", 128, boss_walk_vx);
-    tg_i16_array("boss_leap_vx", 128, boss_leap_vx);
-    tg_i16_array("boss_hop_vx", 128, boss_hop_vx);
+    tg_i16_array("boss_walk_vx", 2, boss_walk_vx);
+    tg_i16_array("boss_leap_vx", 2, boss_leap_vx);
+    tg_i16_array("boss_hop_vx", 2, boss_hop_vx);
     tg_u8_array("boss_roar_picks", 8, boss_roar_pick);
-    tg_u8_array("boss_roar_sounds", 256, boss_roar_sound);
+    tg_u8_array("boss_roar_sounds", 3, boss_roar_sound);
     tg_print("    .boss_patterns = {");
     for (unsigned p = 0; p < BOSS_PATTERNS; p++) {
         tg_print("\n        {");
@@ -108,12 +112,12 @@ static void emit(void)
         tg_print("\n        [%u] = twin_dying_list_%u,", a, a);
     tg_print("\n    },\n");
     tg_print("    .twin_points = {");
-    for (unsigned i = 0; i < 64u; i++)
+    for (unsigned i = 0; i < TWIN_POINTS; i++)
         tg_print("%s{ %d, %d },", i % 8 == 0 ? "\n        " : " ", stage12s_twin_point_dx(i), stage12s_twin_point_dy(i));
     tg_print("\n    },\n");
-    tg_u8_array("twin_attack_steps", 256, twin_attack_step);
+    tg_u8_array("twin_attack_steps", 4, twin_attack_step);
     tg_i16_array("twin_dive_dx", 2, twin_dive_dx);
-    tg_u8_array("twin_orbit_offsets", 256, twin_orbit_offset);
+    tg_u8_array("twin_orbit_offsets", 2, twin_orbit_offset);
     tg_print("};\n");
 }
 

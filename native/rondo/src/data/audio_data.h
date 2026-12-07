@@ -12,19 +12,15 @@
 #define AUDIO_PERIODS 129u              /* the note 0 to 127, and note 128 that the step of note 127 reads */
 #define AUDIO_MODULATION_WORDS 256u     /* a word at each whole step of the phase, 0 to 255 */
 #define AUDIO_OFFSET_SCALES 64u
-#define AUDIO_BALANCE_BYTES 272u        /* the second set's 16 plus a pan byte */
-#define AUDIO_ATTACK_PRESETS 128u       /* the preset doubled in a byte */
-#define AUDIO_DECAY_RATES 26u           /* the tens of a byte's rate, 0 to 25, and its units */
-#define AUDIO_WAVES 256u
+#define AUDIO_BALANCE_BYTES 32u         /* two sets of 16 (ram.h:679); the pan of a song is 0 to 15 (gen_audio.c checks every $E3 and $F8) */
+#define AUDIO_ATTACK_PRESETS 16u        /* 0x8D31 to 0x8D51, a pair each (ram.h:736-737); a song's $FA preset is 0 to 15 (gen_audio.c checks) */
+#define AUDIO_DECAY_RATES 10u           /* ram.h:737 "ten rates": the tens and the units of a $FA rate below 100 (gen_audio.c checks) */
+#define AUDIO_WAVES 90u                 /* $BD11 to $C850, 32 bytes each; the disc holds $FF after it to the end of the block (verified against track02.bin sector $4D) */
 #define AUDIO_EFFECTS 0x55u             /* the commands below music */
 #define AUDIO_MUSICS 13u                /* commands $55 to $61 */
 #define AUDIO_MUSIC_CHANNELS 6u
 #define AUDIO_VOICES_FIRST 0x9Au        /* voice commands $62 to $FB less $62 */
 #define AUDIO_VOICES_SECOND 0x8Au       /* less $72 */
-
-typedef struct AttackPreset {
-    uint8_t rate, level;
-} AttackPreset;
 
 typedef struct AudioData {
     const SongCommand *song_commands;

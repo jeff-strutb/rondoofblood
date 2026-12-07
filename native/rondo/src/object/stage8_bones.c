@@ -12,8 +12,7 @@
 /* Its own state. */
 typedef OBJECT_OWN_VIEW {
     uint8_t ticks;                      /* frames run, counted up */
-    uint8_t unused;
-    uint8_t walk_left;                  /* the way it walks, 0 or 1 */
+    bool walk_left;                     /* the way it walks */
 } Bones;
 OBJECT_OWN_FITS(Bones);
 
@@ -158,7 +157,7 @@ void stage8_kind_3e(unsigned slot)
     switch (o->state) {
     case BONES_START:
         (void)object_load_record(slot);
-        bones(o)->walk_left = 0;
+        bones(o)->walk_left = false;
         o->frame = stage8_bones_first_frame(quiet);
         break;
     case BONES_WAIT:
@@ -178,10 +177,10 @@ void stage8_kind_3e(unsigned slot)
     case BONES_FORWARD:
     case BONES_BACK:
         walk(slot, o);
-        bones(o)->walk_left = o->state == BONES_FORWARD ? o->facing_left : o->facing_left ^ 1u;
+        bones(o)->walk_left = (o->state == BONES_FORWARD) == (o->facing_left != 0);
         if (bones(o)->ticks & TURN_EVERY)
             break;
-        o->facing_left = object_side_of_player(slot) & 1u;
+        o->facing_left = object_left_of_player(slot);
         if (o->state == BONES_FORWARD) {
             if (object_distance_x(slot).distance < CLOSE)
                 o->state = BONES_BACK;
@@ -193,6 +192,6 @@ void stage8_kind_3e(unsigned slot)
         down(slot, o);
         break;
     default:
-        break;
+        stage8_stop("kind $3E (ActByStateAfterStruckCheck0D5E)", "state", o->state, BONES_DOWN + 1u);
     }
 }

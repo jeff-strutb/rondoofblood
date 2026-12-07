@@ -92,16 +92,19 @@ static void stream_args(unsigned entry, bool seen[256])
     }
 }
 
-static bool stream_has(unsigned entry)
+/* Fails when a start argument the stream gives objects of dispatch entry `entry` is not under `limit` after `use` (the index the
+   kind's reader makes of it): the tables are cut to their own entries, so the arguments must stay inside. */
+static void stream_args_under(unsigned entry, unsigned limit, unsigned (*use)(unsigned arg), const char *what)
 {
     bool seen[256];
 
     stream_args(entry, seen);
-    for (unsigned i = 0; i < 256u; i++)
-        if (seen[i])
-            return true;
-    return false;
+    for (unsigned arg = 0; arg < 256u; arg++)
+        if (seen[arg] && use(arg) >= limit)
+            tg_fail("stage 4's stream gives kind $%02X the start argument $%02X: %s %u is past the table's %u entries", entry, arg, what, use(arg), limit);
 }
+
+static unsigned arg_whole(unsigned arg) { return arg; }
 
 /* ---- printing ---- */
 
@@ -118,21 +121,19 @@ static void list_refs(const char *field, const char *prefix, unsigned count)
     tg_print(" },\n");
 }
 
-/* A table of list words by an index, the reached entries only (the others stay NULL). */
-static void list_table(const char *field, const char *prefix, const bool reached[128])
-{
-    tg_print("    .%s = {", field);
-    for (unsigned i = 0; i < 128u; i++)
-        if (reached[i])
-            tg_print("\n        [%u] = %s_%u,", i, prefix, i);
-    tg_print("\n    },\n");
-}
-
 /* ======================================================================================================================== */
 /* Unit stage4_a_data: kinds $20 to $22, $3E to $4A (src/object/stage4_a.c, stage4_a_walkers.c) */
 /* ======================================================================================================================== */
 
 #define A(table) stage4_a_bytes(table)
+
+/* Each table's entry count: the table's own extent on the disc (the next table or code starts where it ends, as the dump of the
+   overlay shows; the addresses are in read/data/stage4_a_tables.c). */
+#define A_FALL_LISTS 6u                 /* ADE7 to ADF3: six words (the lists lie from ADF3); the shards give the numbers 0 to 5 */
+#define A_ARG_LISTS 4u                  /* AFEB to AFF3: four words (the lists lie from AFF3); the stream gives kind $45 the arguments 0 to 3 */
+#define A_LANTERNS 4u                   /* AF05 to AF0D (places), AF0D to AF2D (speeds, eight bytes each, code from AF2D) */
+#define A_SHARD_FRAMES 4u               /* AFD7 to AFDB, and AFDB to AFEB (four bytes each) */
+#define A_CHARGE_ROWS 2u                /* B3E9 to B3ED: two words, by the start argument's bits 1 to 6 */
 
 static uint16_t a_shatter(unsigned i)       /* water_level: a word at twice the count's low three bits */
 {
@@ -154,28 +155,21 @@ static uint8_t a_shard_list(unsigned shard)
 }
 
 /* The numbers kind $3F falls by: the list number each shard row gives (throw_shards; the only code that puts the kind in, and the
-   list is what FALL_LIST then holds), and 0 when a stream record puts the kind in (object_clear leaves its own state zero). The
-   word table is indexed by the number's low seven bits (fall_on_list). */
-static void a_fall_reached(bool reached[128])
+   list is what FALL_LIST then holds), and 0 when a stream record puts the kind in (object_clear leaves its own state zero): all
+   under the table's six words. The arguments kind $45 steps its list by (state 2, fall_on_list(S4A_ARG_LISTS, start_arg)), and
+   shards, lanterns and chargers take their rows by, are those of the stream's records of the kinds and of the kinds that become
+   them by their argument (nothing else puts them in): all under the tables' entries. */
+static unsigned a_charge_row(unsigned arg) { return (arg & 0x80u) != 0 ? 0u : arg >> 1; }   /* the caller returns for bit 7 set */
+
+static void a_checks(void)
 {
-    memset(reached, 0, 128);
     for (unsigned shard = 0; shard < SHARD_COUNT; shard++)
-        reached[a_shard_list(shard) & 0x7Fu] = true;
-    if (stream_has(0x3Fu))
-        reached[0] = true;
-}
-
-/* The arguments kind $45 steps its list by (state 2, fall_on_list(S4A_ARG_LISTS, start_arg)): those of the stream's records of
-   the kind and of the kinds that become it by their argument. Nothing else puts the kind in. */
-static void a_arg_reached(bool reached[128])
-{
-    bool seen[256];
-
-    memset(reached, 0, 128);
-    stream_args(0x45u, seen);
-    for (unsigned arg = 0; arg < 256u; arg++)
-        if (seen[arg])
-            reached[arg & 0x7Fu] = true;
+        if (a_shard_list(shard) >= A_FALL_LISTS)
+            tg_fail("stage 4's shard %u falls by list number %u, past the table's %u words", shard, a_shard_list(shard), A_FALL_LISTS);
+    stream_args_under(0x45u, A_ARG_LISTS, arg_whole, "list number");
+    stream_args_under(0x45u, A_SHARD_FRAMES, arg_whole, "shard row");
+    stream_args_under(0x42u, A_LANTERNS, arg_whole, "lantern row");
+    stream_args_under(0x20u, A_CHARGE_ROWS, a_charge_row, "charge row");
 }
 
 /* The numbers the bat's and the walker's list calls pass (stage4_a_walkers.c): step_facing_player(slot, 0, 4, 2 and 8) and
@@ -194,20 +188,15 @@ static bool a_in(const unsigned *set, unsigned n, unsigned index)
 static void a_lists(void)
 {
     char name[48];
-    bool reached[128];
 
-    a_fall_reached(reached);
-    for (unsigned i = 0; i < 128u; i++)
-        if (reached[i]) {
-            snprintf(name, sizeof name, "fall_list_%u", i);
-            tg_frame_list(name, stage4_a_list_by_word(S4A_FALL_LISTS, i));
-        }
-    a_arg_reached(reached);
-    for (unsigned i = 0; i < 128u; i++)
-        if (reached[i]) {
-            snprintf(name, sizeof name, "arg_list_%u", i);
-            tg_frame_list(name, stage4_a_list_by_word(S4A_ARG_LISTS, i));
-        }
+    for (unsigned i = 0; i < A_FALL_LISTS; i++) {
+        snprintf(name, sizeof name, "fall_list_%u", i);
+        tg_frame_list(name, stage4_a_list_by_word(S4A_FALL_LISTS, i));
+    }
+    for (unsigned i = 0; i < A_ARG_LISTS; i++) {
+        snprintf(name, sizeof name, "arg_list_%u", i);
+        tg_frame_list(name, stage4_a_list_by_word(S4A_ARG_LISTS, i));
+    }
     tg_frame_list("bob_list", A(S4A_LIST_BOB));
     tg_frame_list("wait_player_list", A(S4A_LIST_WAIT_PLAYER));
     tg_frame_list("fade_list", A(S4A_LIST_FADE_CD));
@@ -277,7 +266,7 @@ static void a_lantern_places(void)
     const uint8_t *places = A(S4A_LANTERN_PLACES);
 
     tg_print("    .lantern_places = {");
-    for (unsigned i = 0; i < 128u; i++)         /* row = (uint8_t)(start_arg << 1): x at row, y at row + 1 */
+    for (unsigned i = 0; i < A_LANTERNS; i++)   /* row = (uint8_t)(start_arg << 1): x at row, y at row + 1 */
         tg_print("%s{ 0x%02X, 0x%02X },", i % 4 == 0 ? "\n        " : " ", places[2u * i], places[2u * i + 1u]);
     tg_print("\n    },\n");
 }
@@ -287,7 +276,7 @@ static void a_lanterns(void)
     const uint8_t *speeds = A(S4A_LANTERN_SPEEDS);
 
     tg_print("    .lanterns = {");
-    for (unsigned i = 0; i < 32u; i++) {        /* row = (uint8_t)(start_arg << 3): eight bytes a number */
+    for (unsigned i = 0; i < A_LANTERNS; i++) { /* row = (uint8_t)(start_arg << 3): eight bytes a number */
         const uint8_t *row = speeds + 8u * i;
 
         tg_print("\n        { %d, %d, 0x%02X, 0x%02X, 0x%04X },", (int)(int16_t)word(row[1], row[0]),
@@ -301,7 +290,7 @@ static void a_shard_speeds(void)
     const uint8_t *speeds = A(S4A_SHARD_SPEEDS);
 
     tg_print("    .shard_speeds = {");
-    for (unsigned i = 0; i < 64u; i++) {        /* row = (uint8_t)(start_arg << 2) */
+    for (unsigned i = 0; i < A_SHARD_FRAMES; i++) {     /* row = (uint8_t)(start_arg << 2) */
         const uint8_t *row = speeds + 4u * i;
 
         tg_print("%s{ %d, %d },", i % 4 == 0 ? "\n        " : " ", (int)(int16_t)word(row[1], row[0]),
@@ -351,21 +340,18 @@ static void a_bursts(void)
 
 static void a_emit(void)
 {
-    bool fall[128], arg[128];
-
+    a_checks();
     a_lists();
-    a_fall_reached(fall);
-    a_arg_reached(arg);
     tg_print("\nconst Stage4AData stage4_a_data = {\n");
     tg_u16_array("shatter_levels", 8, a_shatter);
     tg_u16_array("drop_levels", 8, a_drop);
     a_shards();
-    list_table("fall_lists", "fall_list", fall);
+    list_refs("fall_lists", "fall_list", A_FALL_LISTS);
     a_lantern_places();
     a_lanterns();
-    tg_u8_array("shard_frames", 256, a_shard_frame);
+    tg_u8_array("shard_frames", A_SHARD_FRAMES, a_shard_frame);
     a_shard_speeds();
-    list_table("arg_lists", "arg_list", arg);
+    list_refs("arg_lists", "arg_list", A_ARG_LISTS);
     tg_i16_array("orbit_kicks", 2, a_orbit_kick);
     tg_i16_array("link_drops", 7, a_link_drop);          /* LINK_NUMBER: the loop of kind $47's link 0 to 6 writes it; others are zero */
     tg_u8_array("link_delays", 7, a_link_delay);
@@ -377,7 +363,7 @@ static void a_emit(void)
             tg_print("\n        [%u] = facing_list_%u,", i, i);
     tg_print("\n    },\n");
     tg_i16_array("charge_x", 2, a_charge_x);
-    tg_i16_array("charge_y", 64, a_charge_y);
+    tg_i16_array("charge_y", A_CHARGE_ROWS, a_charge_y);
     a_pick_speeds();
     tg_u8_array("state_by_distance", 16, a_state_by_distance);
     tg_i16_array("pulls", 2, a_pull);
@@ -423,37 +409,49 @@ static uint16_t s2_thrower_dash(unsigned i) { return stage4_thrower_dash_speed((
 static uint16_t s2_thrower_bounce(unsigned i) { return stage4_thrower_bounce((uint8_t)(i << 1)); }
 static uint8_t s2_thrower_spark_time(unsigned i) { return stage4_thrower_spark_time((uint8_t)i); }
 
-/* start_arg of the stream's records of kinds $28 and $29: kind $28 hands its argument to the kinds $29 it starts
-   (stage4_kind_28), and kind $29 steps the list the argument names (walk_until_near_slot_4d: the word at twice the argument, in a
-   byte). */
-static void s2_walk_reached(bool reached[128])
-{
-    bool seen28[256], seen29[256];
+/* Each table's entry count: the table's own extent on the disc (the next table or code starts where it ends; the dumps of the
+   overlay at the readers' addresses), and the reference's declaration (object/stage04_objects_*.c). */
+#define S2_BOSS_PLACES 2u               /* X words by the section's entry from 1: $C0D7 to $C0DB, BossSetUp07DD's code is the next ($C0A7), CircleBodyTwoBelow07DD at $C0DB */
+#define S2_WATER_LEVELS 32u             /* $C21F to $C25F, the next table at $C25F; the row is ((distance >> 2) & $F0) + ((wait & 7) << 1) of a byte distance: at most $3E, a word each */
+#define S2_SPAWN_WAITS 8u               /* four waits per argument, arguments 0 and 1: $C445 to $C44D (FindEmptyOf30to34_07DD is $C44D) */
+#define S2_ENTER_PLACES 4u              /* X words by number and facing, numbers 0 and 1: $C4C6 to $C4CE */
+#define S2_WALKERS 2u                   /* the walkers' lists $C544 holds two words ($C548 and $C54D, where the first list begins) */
+#define S2_EMIT_WAITS 2u                /* wait words by number: $C5E7 to $C5EB (JSR $C604 begins there) */
+#define S2_RIDER_PLACES 4u              /* X by argument: $C7A9 to $C7AD (JSR begins there) */
+#define S2_BOUNCES 4u                   /* VY words by bounce, $C7E3 to $C7EB (code begins there): -3, -2, -1 and 0 (the caller stops at the third bounce) */
+#define S2_THROWER_NUMBERS 3u           /* the thrower's numbers: eight waits and sixteen substates each ($BC16 to $BC2E, $BCA5 to $BCD5) */
+#define S2_THROWS 23u                   /* VX high and VY high by frame from 1: $BFCC to $BFFA (code begins there), 46 bytes of pairs */
 
-    stream_args(0x28u, seen28);
-    stream_args(0x29u, seen29);
-    memset(reached, 0, 128);
-    for (unsigned arg = 0; arg < 256u; arg++)
-        if (seen28[arg] || seen29[arg])
-            reached[arg & 0x7Fu] = true;
+/* Whole numbers the stream's arguments give the thrower's, the walkers' and the emitters' tables. */
+static unsigned s2_walker_row(unsigned arg) { return arg * 4u + 3u; }       /* the last of four waits per argument */
+static unsigned s2_walker_place(unsigned arg) { return arg * 2u + 1u; }     /* number and facing */
+static unsigned s2_emit_number(unsigned arg) { return arg & 3u; }
+
+/* The tables are cut to their own entries, so the stream's arguments must stay inside them (the stream itself is the only source
+   of a start argument: the kinds a kind starts take its argument, stage4_kind_28 and stage4_kind_30). */
+static void s2_checks(void)
+{
+    stream_args_under(0x28u, S2_WALKERS, arg_whole, "walker list");
+    stream_args_under(0x28u, S2_SPAWN_WAITS, s2_walker_row, "spawn wait");
+    stream_args_under(0x28u, S2_ENTER_PLACES, s2_walker_place, "entering place");
+    stream_args_under(0x29u, S2_WALKERS, arg_whole, "walker list");
+    stream_args_under(0x30u, S2_EMIT_WAITS, s2_emit_number, "emit wait");
+    stream_args_under(0x25u, S2_THROWER_NUMBERS, arg_whole, "thrower number");
 }
 
 static void s2_lists(void)
 {
     char name[48];
-    bool reached[128];
 
     tg_frame_list("shot_list", stage4_shot_list());
     tg_frame_list("circle_list", stage4_circle_list());
     tg_frame_list("water_list", stage4_water_list());
     tg_frame_list("tail_list", stage4_tail_list());
     tg_frame_list("burning_list", stage4_burning_list());
-    s2_walk_reached(reached);
-    for (unsigned i = 0; i < 128u; i++)
-        if (reached[i]) {
-            snprintf(name, sizeof name, "walk_list_%u", i);
-            tg_frame_list(name, stage4_walk_list((uint8_t)(i << 1)));
-        }
+    for (unsigned i = 0; i < S2_WALKERS; i++) {
+        snprintf(name, sizeof name, "walk_list_%u", i);
+        tg_frame_list(name, stage4_walk_list((uint8_t)(i << 1)));
+    }
     tg_frame_list("spark_list", stage4_spark_list());
     tg_frame_list("step_list", stage4_step_list());
     tg_frame_list("raise_list", stage4_raise_list());
@@ -479,11 +477,9 @@ static void speed_array(const char *field, unsigned count, uint8_t (*at)(uint8_t
 static void s2_emit(void)
 {
     tg_print("\n");
+    s2_checks();
     s2_lists();
     {
-        bool reached[128];
-
-        s2_walk_reached(reached);
         tg_print("\nconst Stage4S2Data stage4_s2_data = {\n");
         tg_u16_array("shot_level_speeds", 2, s2_shot_level);        /* number 0 or 1: the branch of launch_by_kind_of_shot that is not number 2 */
         tg_u16_array("shot_hop_speeds", 8, s2_shot_hop);            /* (distance >> 5) of a byte, doubled */
@@ -498,25 +494,25 @@ static void s2_emit(void)
         }
         tg_print("\n    },\n");
         tg_i16_array("leap_vxs", 2, s2_leap_vx);               /* the thrower's facing_left (0 or 1) */
-        tg_u16_array("boss_places", 128, s2_boss_place);            /* ((entry - 1) << 1) in a byte */
+        tg_u16_array("boss_places", S2_BOSS_PLACES, s2_boss_place);   /* the section's entry less 1 */
         tg_print("    .circle_list = circle_list,\n");
         tg_u8_array("spark_times", 16, s2_spark_time);              /* the loop counts sixteen */
         tg_i16_array("spark_vxs", 16, s2_spark_vx);
         tg_print("    .water_list = water_list,\n");
-        tg_u16_array("water_levels", 128, s2_water_level);          /* ((distance >> 2) & $F0) + ((wait & 7) << 1) in a byte: at most $FE */
+        tg_u16_array("water_levels", S2_WATER_LEVELS, s2_water_level);   /* ((distance >> 2) & $F0) + ((wait & 7) << 1) of a byte distance: at most $3E, doubled */
         tg_u8_array("tail_bobs", 2, s2_tail_bob);
         tg_u16_array("tail_speeds", 2, s2_tail_speed);
         tg_print("    .tail_list = tail_list,\n    .burning_list = burning_list,\n");
         tg_u16_array("burning_levels", 8, s2_burning_level);
         tg_u8_array("burning_times", 8, s2_burning_time);
         speed_array("ember_speeds", 8, stage4_ember_speed, 2);      /* throw_ember_of_row: rows 0 to 7 of the loop */
-        tg_u8_array("spawn_waits", 256, s2_spawn_wait);             /* (random & 3) + (start_arg << 2) in a byte */
-        tg_u16_array("enter_places", 128, s2_enter_place);          /* (start_arg << 2) + (facing << 1) in a byte, even */
+        tg_u8_array("spawn_waits", S2_SPAWN_WAITS, s2_spawn_wait);      /* (random & 3) + (start_arg << 2) */
+        tg_u16_array("enter_places", S2_ENTER_PLACES, s2_enter_place);  /* (start_arg << 2) + (facing << 1), doubled */
         tg_u16_array("walk_speeds", 2, s2_walk_speed);              /* facing_left 0 or 1 (enter_from_random_side sets it from 0 or a random bit) */
-        list_table("walk_lists", "walk_list", reached);
+        list_refs("walk_lists", "walk_list", S2_WALKERS);
         tg_print("    .spark_list = spark_list,\n");
         tg_print("    .emit_waits = {");
-        for (unsigned i = 0; i < 4u; i++) {                         /* row = (start_arg & 3) << 1 */
+        for (unsigned i = 0; i < S2_EMIT_WAITS; i++) {                 /* row = (start_arg & 3) << 1 */
             uint8_t row = (uint8_t)(i << 1);
 
             tg_print(" 0x%04X,", word(stage4_emit_wait(row, 1), stage4_emit_wait(row, 0)));
@@ -524,14 +520,14 @@ static void s2_emit(void)
         tg_print(" },\n");
         tg_print("    .step_list = step_list,\n");
         tg_u8_array("chain_powers", 6, s2_chain_power);             /* the loop counts six */
-        tg_u8_array("rider_places", 128, s2_rider_place);           /* the argument's low seven bits */
-        tg_u16_array("bounce_speeds", 3, s2_bounce);                /* RIDER_BOUNCES under 3 where it is read */
+        tg_u8_array("rider_places", S2_RIDER_PLACES, s2_rider_place);   /* the argument's low seven bits */
+        tg_u16_array("bounce_speeds", S2_BOUNCES, s2_bounce);           /* RIDER_BOUNCES under 3 where it is read; the fourth word is the table's own last */
         tg_print("    .raise_list = raise_list,\n    .homing_list = homing_list,\n");
         tg_u8_array("thrower_faces", 6, s2_thrower_faces);          /* the thrower's states 0 to 5 */
         tg_u16_array("thrower_walk_speeds", 2, s2_thrower_walk);    /* THROWER_WAY 0 or 1 */
         tg_print("    .thrower_walk_list = thrower_walk_list,\n");
-        tg_u8_array("thrower_waits", 256, s2_thrower_wait);         /* (start_arg << 3) + (moves & 7) in a byte */
-        tg_u8_array("thrower_moves", 256, s2_thrower_move);         /* (start_arg << 4) + (moves & 15) in a byte */
+        tg_u8_array("thrower_waits", 8u * S2_THROWER_NUMBERS, s2_thrower_wait);     /* (start_arg << 3) + (moves & 7) */
+        tg_u8_array("thrower_moves", 16u * S2_THROWER_NUMBERS, s2_thrower_move);    /* (start_arg << 4) + (moves & 15) */
         list_refs("thrower_lists", "thrower_list", 3);
         tg_print("    .thrower_dash_list = thrower_dash_list,\n");
         tg_u16_array("thrower_dash_speeds", 2, s2_thrower_dash);    /* facing_left 0 or 1 */
@@ -539,7 +535,7 @@ static void s2_emit(void)
         tg_print("    .thrower_burning_list = thrower_burning_list,\n");
         tg_u8_array("thrower_spark_times", 8, s2_thrower_spark_time);
         speed_array("thrower_spark_speeds", 8, stage4_thrower_spark_speed, 2);
-        speed_array("thrower_throws", 128, stage4_thrower_throw_speed, 2);  /* ((frame - 1) << 1) in a byte */
+        speed_array("thrower_throws", S2_THROWS, stage4_thrower_throw_speed, 2);  /* by (frame - 1): a pair of bytes each */
         tg_print("};\n");
     }
 }
@@ -609,6 +605,16 @@ TG_UNIT(tg_stage4_s3, "stage4_s3_data", "data/stage4_s3_data.h", load, s3_emit, 
 /* Unit stage4_s4_data: kinds $32, $38 to $40, $46, $4B (src/object/stage4_s4.c, stage4_s4_chain.c) */
 /* ======================================================================================================================== */
 
+/* The breakable's tables (kind $3A) by its start argument: the original's tables hold two entries each, in a row from $D3EA (frames,
+   waits, load waits and kinds of a byte each, then sizes and offsets of two bytes each, $D3F2 to $D3F6 and $D3F6 to $D3FA, where the
+   state table of words $D477 begins): the stream gives kind $3A only the arguments 0 and 1 (s4_checks). */
+#define S4_BREAKS 2u
+
+static void s4_checks(void)
+{
+    stream_args_under(0x3Au, S4_BREAKS, arg_whole, "breakable");
+}
+
 static uint8_t s4_break_frame(unsigned i) { return stage4_break_frame((uint8_t)i); }
 static uint8_t s4_break_wait(unsigned i) { return stage4_break_wait((uint8_t)i); }
 static uint8_t s4_break_load_wait(unsigned i) { return stage4_break_load_wait((uint8_t)i); }
@@ -621,6 +627,7 @@ static void s4_emit(void)
 {
     char name[48];
 
+    s4_checks();
     for (unsigned i = 0; i < 5u; i++) {
         snprintf(name, sizeof name, "list_%u", i);
         tg_frame_list(name, stage4_s4_list((Stage4S4List)i));
@@ -635,18 +642,18 @@ static void s4_emit(void)
                  (int)(int16_t)word(stage4_dive_speed(row, 3), stage4_dive_speed(row, 2)));
     }
     tg_print("\n    },\n");
-    tg_u8_array("break_frames", 256, s4_break_frame);       /* the start argument, a byte */
-    tg_u8_array("break_waits", 256, s4_break_wait);
-    tg_u8_array("break_load_waits", 256, s4_break_load_wait);
-    tg_u8_array("break_become_kinds", 256, s4_break_kind);
+    tg_u8_array("break_frames", S4_BREAKS, s4_break_frame);       /* the start argument, a byte */
+    tg_u8_array("break_waits", S4_BREAKS, s4_break_wait);
+    tg_u8_array("break_load_waits", S4_BREAKS, s4_break_load_wait);
+    tg_u8_array("break_become_kinds", S4_BREAKS, s4_break_kind);
     tg_print("    .break_sizes = {");
-    for (unsigned i = 0; i < 128u; i++) {                   /* row = (uint8_t)(start_arg << 1) */
+    for (unsigned i = 0; i < S4_BREAKS; i++) {              /* row = (uint8_t)(start_arg << 1) */
         uint8_t row = (uint8_t)(i << 1);
 
         tg_print("%s{ 0x%02X, 0x%02X },", i % 4 == 0 ? "\n        " : " ", stage4_break_size(row, 0), stage4_break_size(row, 1));
     }
     tg_print("\n    },\n    .break_offsets = {");
-    for (unsigned i = 0; i < 128u; i++) {
+    for (unsigned i = 0; i < S4_BREAKS; i++) {
         uint8_t row = (uint8_t)(i << 1);
 
         tg_print("%s{ 0x%02X, 0x%02X },", i % 4 == 0 ? "\n        " : " ", stage4_break_offset(row, 0), stage4_break_offset(row, 1));

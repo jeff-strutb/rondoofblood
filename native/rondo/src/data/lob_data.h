@@ -12,16 +12,17 @@
 #include "data/frame_list.h"
 #include "data/lob_tables.h"
 
-#define LOB_SPEEDS 128                  /* the distance in steps of 32 pixels, doubled, in a byte */
-#define LOB_FALL_LISTS 128              /* the pick, doubled, in a byte */
+#define LOB_SPEEDS 8                    /* the distance in steps of 32 pixels: 16 bytes, StepLobArc's table to its next routine (07DC:231,
+                                           enemies_stage04_temp.c:1371; stage 7 0BFC:700; stage 8 0D5E:3FD) */
+#define LOB_FALL_LISTS 4                /* the picks: four words, 0xBA89 to 0xBA91, then ThrowFromHandAndMove07DB (07DC:291, stage04_objects_b.c:478) */
 
 typedef struct LobTables {
     int16_t speeds[LOB_SPEEDS];
     FrameList list;
-    FrameList fall_lists[LOB_FALL_LISTS];       /* by pick & 0x7F: only the picks the game gives; NULL for the others */
+    FrameList fall_lists[LOB_FALL_LISTS];       /* by pick: only the picks the game gives; NULL for the others */
 } LobTables;
 
-/* By ObjectOverlay: NULL for an overlay that has no lob. */
-extern const LobTables *const lob_tables[OBJECT_OVERLAYS];
+/* By ObjectTablesStage: NULL for an overlay that has no lob. */
+extern const LobTables *const lob_tables[OBJECT_TABLES_STAGES];
 
 #endif

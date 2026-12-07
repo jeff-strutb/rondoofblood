@@ -35,16 +35,6 @@ uint32_t asset_load(const char *path, void *out, uint32_t max)
     return got;
 }
 
-bool asset_exists(const char *path)
-{
-    npce_asset a = npce_asset_open(path);
-
-    if (!a.id)
-        return false;
-    npce_asset_close(a);
-    return true;
-}
-
 /* the field of a CSV row from `p` up to the next comma or the line's end; the number in it, or -1 when blank */
 static long csv_number(const char **p)
 {

@@ -20,18 +20,18 @@ typedef struct TerrainPoint {
     uint8_t down;                       /* how many pixels into the tile the point lies, down (0 to 7), as a slope handler moved it */
 } TerrainPoint;
 
-/* ---- wanted from others ------------------------------------------------------------------------------------------- */
+/* ---- from the object system ------------------------------------------------------------------------------------------- */
 
-/* wanted (n-object, object/terrain.c): StageTileRead (the stage overlay's read at $8006): the map at the point (x, y), both
+/* (object/terrain.c): StageTileRead (the stage overlay's read at $8006): the map at the point (x, y), both
    relative to the screen (the scroll is added inside it). `answer` is what the original left in A, `across` what it left in
    zTemp00 (the pixel into the tile), `down` what it left in zTemp02 (the row in the tile, after the tile's handler). The
    original's points were 16-bit (zTemp00-01 and zTemp02-03). For the 13 overlays of probe_tile_read below it is that. */
 TerrainPoint stage_tile_read(uint16_t x, uint16_t y);
 
-/* wanted (n-data, the stage's loaded attribute data; the original's SaveBuffer): which attribute page serves the tiles of block
+/* (the stage's loaded attribute data; the original's SaveBuffer): which attribute page serves the tiles of block
    `block` (0 to 7: bits 8 to 10 of a map entry): its number, or a byte with bit 7 set when the block has none. */
 uint8_t stage_tile_block_page(unsigned block);
-/* wanted (n-data): byte `index` of attribute page `page` (the original's RAM at ($7D + page) * 256 + index). */
+/* Byte `index` of attribute page `page` (the original's RAM at ($7D + page) * 256 + index). */
 uint8_t stage_tile_attribute(uint8_t page, uint8_t index);
 
 /* ---- the camera's contract (object/camera.c: PlayerWall, PlayerFloor, PlayerMoved) -------------------------------------- */

@@ -9,10 +9,11 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "data/player_camera_tables.h"
 #include "player/player_camera_internal.h"
-#include "player/player_place.h"
 
 enum {
     LEVEL_END_FROM_X = 0xC0,            /* in the last stretch of the screen at the level's end: $C0 up to $EB */
@@ -20,6 +21,19 @@ enum {
     LEVEL_END_FORCED_FRAMES = 0xFF,     /* the frames the forced pad that walks him on lasts; it holds right */
     LEVEL_END_FORCED_PAD = PAD_RIGHT_BIT
 };
+
+/* Sets the low 16 bits of an object's X, which are his pixel's low byte and the fraction: the place within his screen, whole,
+   with the screen number (the byte above them) kept. */
+static void set_place_in_screen(Object *o, uint16_t place)
+{
+    o->x = (o->x & ~0xFFFFu) | place;
+}
+
+/* Sets the fraction (the low byte) of a 16.8 position and keeps the rest. */
+static void set_fraction(uint32_t *position, uint8_t fraction)
+{
+    *position = (*position & ~0xFFu) | fraction;
+}
 
 /* Both steps of the entry 0 scroll, cleared. */
 static void clear_steps(void)
@@ -40,8 +54,8 @@ static void camera_mode_carried(void)
     player_move_y_if_moving();
     player_x_on_screen();
     if (!(g.player_push & PUSH_ADDS_X)) {
-        g.step_x[0] = (int16_t)g.push_x;
-        g.step_y[0] = (int16_t)g.push_y;
+        g.step_x[0] = g.push_x;
+        g.step_y[0] = g.push_y;
     }
 }
 
@@ -55,7 +69,10 @@ static void check_player_at_level_end(void)
 {
     Object *o = richter();
 
-    if (g.x_hi_screen[0] != (uint8_t)(g.scroll_x_max >> 8))
+    /* The reference (object/camera.c CheckPlayerAtLevelEnd) compares the scroll's screen byte with the limit's high byte, and his X
+       pixel byte (OBJ_X_LO) with the range: two separate tests of parts, kept as it has them (the scroll's screen byte and the
+       limit are src/system/state.h's). */
+    if (g.x_hi_screen[0] != scroll_limit_screen(g.scroll_x_max))
         return;
     if (object_px_x_in_screen(o) < LEVEL_END_FROM_X || object_px_x_in_screen(o) >= LEVEL_END_TO_X)
         return;
@@ -69,7 +86,6 @@ static void check_player_at_level_end(void)
  * moves the player on the screen alone (never the scroll). A wall to the left pushes him right by a table on how deep it
  * went, and not past the right edge. In the air he only stops, when not rising.
  * WAITS: no.
- * Reachable in stage 1: no (the table gives this mode to camera mode 4 only).
  */
 static void camera_mode_left_wall(void)
 {
@@ -92,10 +108,10 @@ static void camera_mode_left_wall(void)
     wall = camera_wall(1);
     if (!wall.wall) {
         next = player_next_x();
-        if ((next >> 8) <= PLAYER_MIN_X) {
+        if (next < (PLAYER_MIN_X + 1) * 0x100) {      /* the place's pixel byte is at or under the left edge */
             player_at_left_edge();
         } else {
-            o->x = (o->x & ~0xFFFFu) | next;    /* the low byte and the fraction; the screen byte stays */
+            set_place_in_screen(o, next);       /* the low byte and the fraction; the screen byte stays */
         }
         return;
     }
@@ -104,12 +120,14 @@ static void camera_mode_left_wall(void)
             player_stop_x();
         return;
     }
+    /* The push and his pixel byte are added in a byte, as the reference does (object/camera.c CameraModeLeftWall: `(uint8_t)(push +
+       position) >= PLAYER_MAX_X`, then OBJ_X_LO = the sum): a sum past 255 wraps to a small value and passes the test, as there. */
     pushed = (uint8_t)(wall_left_push(wall.depth) + object_px_x_in_screen(o));
     if (pushed >= PLAYER_MAX_X) {
         player_at_right_edge();
         return;
     }
-    o->x = (o->x & ~0xFFFFu) | (uint32_t)pushed << 8;      /* the place on the screen, whole: the pixel and no fraction; the screen number stays */
+    set_place_in_screen(o, (uint16_t)(pushed << 8));      /* the place on the screen, whole: the pixel and no fraction; the screen number stays */
     player_stop_x();
 }
 
@@ -119,7 +137,6 @@ static void camera_mode_left_wall(void)
  * scroll takes his speed once he is past the middle of the screen). Which way is by the speed's sign, or at no speed by
  * the push.
  * WAITS: no.
- * Reachable in stage 1: yes (camera mode $0F).
  */
 static void camera_mode_follow(void)
 {
@@ -140,7 +157,6 @@ static void camera_mode_follow(void)
  * scroll follows him along Y. Going down it asks the terrain about the floor before and after moving; a floor already under
  * him means no move.
  * WAITS: no.
- * Reachable in stage 1: no (camera modes 1 and $18).
  */
 static void camera_mode_vertical(void)
 {
@@ -183,7 +199,11 @@ static void camera_mode_run(void)
         camera_mode_carried();
         break;
     case CAMERA_KIND_UNKNOWN:
-        break;
+        /* CameraModeHandlers (the disc, sector $47 offset $689, object/camera.c CameraModeDispatch) has 30 words, 678E 6A0F 678E 678E
+           6722 ... 66C5 6A0F ... 678E (modes 0 to 29, each one of the four handlers); the two after them are 7E9C and 9C3E, which
+           are not handlers, so a mode of 30 or more (its bit 7 falls off, as the original doubled the mode in a byte) has none. */
+        fprintf(stderr, "camera_mode_run: camera mode %u, the table has 30 modes (0 to 29)\n", (unsigned)(g.camera_mode & 0x7Fu));
+        exit(1);
     }
 }
 
@@ -207,14 +227,20 @@ WaitRun player_camera_frame(void)
         o->vx = (int16_t)(o->vx + g.push_x);
     if (g.player_push & PUSH_ADDS_Y) {
         o->vy = (int16_t)(o->vy + g.push_y);
-        o->y = (o->y & ~0xFFu) | (g.objects[g.anchor_object].y & 0xFFu);    /* the anchor's Y fraction */
-        g.scroll_y[0] = (g.scroll_y[0] & ~0xFFu) | (o->y & 0xFFu);     /* the scroll takes his Y fraction; its pixel stays (live) */
+        if (g.anchor_object >= OBJECT_END) {
+            fprintf(stderr, "player_camera_frame: anchor object %u, the objects are 0 to %u\n", (unsigned)g.anchor_object, OBJECT_END - 1u);
+            exit(1);
+        }
+        /* The anchor's Y fraction, taken by him and by the scroll (the reference: OBJ_Y_FRAC + anchor into OBJ_Y_FRAC and ScrollYFrac). */
+        set_fraction(&o->y, (uint8_t)g.objects[g.anchor_object].y);
+        set_fraction(&g.scroll_y[0], (uint8_t)o->y);
     }
     if (g.player_push & PUSH_LIFTS_SCROLL) {
-        uint8_t lift = (uint8_t)(g.push_y >> 8);
+        int16_t push = g.push_y;
+        int8_t lift = step_whole(push);         /* the push's whole pixels, signed */
 
-        g.step_y[0] = (int16_t)(lift << 8);
-        player_place_y_add(o, -(int)lift);
+        g.step_y[0] = step_with_fraction(push, 0);  /* the scroll's Y step is those whole pixels (the low byte 0) */
+        object_add_px_y_in_screen(o, -(int)lift);
     } else {
         camera_mode_run();
     }

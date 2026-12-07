@@ -18,9 +18,12 @@
 #include "object/stage5_b1.h"
 #include "object/stage5_c.h"
 #include "object/stage5_views.h"
+#include "object/stage5_level.h"
 #include "system/channels.h"
+#include "system/progress.h"
 #include "system/tile_script.h"
 #include "video/video.h"
+#include "object/stage5_stop.h"
 
 /* Kind $3A, the breakable wall; kind $32, the one that carries a child: one count each. */
 typedef OBJECT_OWN_VIEW {
@@ -50,19 +53,23 @@ OBJECT_OWN_FITS(Banner);
 /* Kind $40, the platform on water. */
 typedef OBJECT_OWN_VIEW {
     uint8_t stood_on;                   /* 1 while the player has been on it */
-    uint8_t home_y;                     /* its Y low byte when it started */
 } WaterPlatform;
 OBJECT_OWN_FITS(WaterPlatform);
 #define PLATFORM_STOOD_ON(o) (OBJECT_OWN(WaterPlatform, o)->stood_on)
-#define PLATFORM_HOME_Y(o) (OBJECT_OWN(WaterPlatform, o)->home_y)
 
+#define WAVE_HALF_PIXEL 0x0080u           /* half a pixel in the 8.8 scroll */
+#define WAVE_PIXEL 0x0100u                /* a pixel in the 8.8 scroll */
+#define WAVE_PHASE_OFFSET 8u
+#define WAVE_PHASES 32u                   /* the wave's phase is five bits */
+#define LEVEL_SEVENTH_SCREEN 0x0700u      /* the level position where the screen byte is 7 */
+#define LEVEL_HALF_SCREEN 0x80u           /* the pixel within a screen whose bit 7 is set: $80 and over */
 #define SPRITE_SET_PICTURES 0x06u
 #define SCRIPT_KIND_ONE 1u
 #define SCRIPT_VANISH 0x88u
 #define SCRIPT_BANNER 0x86u
 #define SCRIPT_SLOT_BANNER 5u
 #define LIST_CHANNEL_WAVE 5u
-#define LIST_KIND_THREE 3u
+#define LIST_KIND_THREE LIST_KIND_COPIES
 #define PAGE 0x100u                     /* a pixel position of this or more is off the first screen */
 #define FREE_FIRST 0x30u                /* FindFreeSlotFrom30: slots $30 to $3F */
 #define FREE_END 0x40u
@@ -85,7 +92,7 @@ OBJECT_OWN_FITS(WaterPlatform);
 #define WALL_ROW 12u
 #define COLUMN_STANDS_TILE 0x15u
 #define STONES_DROPPED 6u               /* five and the count's zero */
-#define CARRIED_LIFT 0xE6u              /* the Y speed high that lifts the carried child: -$1A00 */
+#define CARRIED_LIFT_VY (-0x1A00)       /* the Y speed that lifts the carried child */
 #define PLATFORM_LINE 0xA0u
 #define BANNER_X 0xD0u
 #define BANNER_Y 0x16u
@@ -190,25 +197,25 @@ void stage5_kind_47(unsigned slot)
 void stage5_kind_44(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    unsigned low;
-    unsigned screen;
+    uint16_t level_x;
     uint16_t x;
-    uint8_t speed;
+    int8_t speed;
 
     if (o->state == 0) {
         (void)object_load_record(slot);
         return;
     }
     o->frame = 2;
-    low = (unsigned)object_px_x_in_screen(o) + scroll_px_in_screen(g.scroll_x[0]);
-    screen = (unsigned)object_x_screen(o) + g.x_hi_screen[0] + (low > 0xFFu ? 1u : 0u);
-    if ((uint8_t)screen >= 7 && ((uint8_t)low & 0x80u) != 0)
+    level_x = level_x_of(o);
+    /* ShowOnScreenAndWrapX (enemies_stage05_temp.c:931-934): the screen byte of the sum is 7 or more AND bit 7 of its low byte is set.
+       Not `level_x >= 0x0780`: the low byte is tested on every page ($0810 fails, $0780 passes). */
+    if (level_x >= LEVEL_SEVENTH_SCREEN && level_in_screen(level_x) >= LEVEL_HALF_SCREEN)
         o->frame = 0;
     speed = g.speed_x[0];
     if (speed == 0)
         return;
     x = object_px_x(o);
-    if ((speed & 0x80u) == 0) {
+    if (speed >= 0) {
         if (x < 0xFF00 || (uint8_t)x >= 0xE0)       /* high byte $FF with the low byte under $E0 */
             return;
         object_set_px_x(o, (uint16_t)(0x0100u | (uint8_t)(x + 0x80u)));     /* the low byte wraps alone, the high byte is 1 */
@@ -266,7 +273,7 @@ void stage5_kind_34(unsigned slot)
     }
     (void)object_load_record(slot);
     o->frame = stage5_face_frame(BURST_PIECE_FACE(o));
-    if ((object_side_of_player(slot) & 0x01u) != 0)
+    if (object_left_of_player(slot) != 0)
         object_negate_velocity_x(slot);
 }
 
@@ -287,7 +294,7 @@ void stage5_kind_29(unsigned slot)
         EXPIRE_WAIT(o) = 0x28;
         return;
     }
-    (void)object_play_list(slot, stage5_expire_list((uint8_t)(EXPIRE_PICK(o) << 1)));
+    (void)object_play_list(slot, stage5_expire_list(EXPIRE_PICK(o)));
     if (--EXPIRE_WAIT(o) == 0) {
         object_clear(slot);
         return;
@@ -493,7 +500,7 @@ void stage5_kind_37(unsigned slot)
     o->sprite_set = SPRITE_SET_PICTURES;
     stone = o->start_arg;
     o->frame = (uint8_t)(stone + 0x14u);
-    object_set_px_x(o, (uint16_t)(object_px_x(o) + stage5_stone_x_offset(stone) - 0x100));      /* its offset on, and a screen back */
+    object_set_px_x(o, (uint16_t)(object_px_x(o) + stage5_stone_x_offset(stone)));      /* its offset on, and a screen back */
     object_set_px_y(o, (uint16_t)(object_px_y(o) + stage5_stone_y_offset(stone)));
     o->vy = stage5_stone_speed(stone);      /* the stream emptied the slot and the record writes no speed: the speed's whole part was 0 */
 }
@@ -531,7 +538,7 @@ void stage5_kind_31(unsigned slot)
 {
     Object *o = &g.objects[slot];
     uint16_t wave_x;
-    uint8_t low, high, phase;
+    uint8_t phase;
 
     if (o->state == 0) {
         if (o->start_arg == 0)
@@ -539,9 +546,9 @@ void stage5_kind_31(unsigned slot)
         (void)object_load_record(slot);
     }
     wave_x = (uint16_t)((uint16_t)g.scroll_x[1] - (uint16_t)g.step_x[1]);   /* the scroll's pixel low byte and fraction less the 8.8 step */
-    low = (uint8_t)wave_x;
-    high = (uint8_t)(wave_x >> 8);
-    phase = (uint8_t)((high + 0x08u + (low >> 7)) & 0x1Fu);
+    /* WavingBackdrop093A (stage05_objects_a.c:673-681): the pixel byte, plus 1 when the fraction byte's bit 7 is set (the ASL's carry), plus 8, in
+       five bits: the pixel rounded to the nearest (the fraction's half added) and 8 on, modulo 32 (the byte wrap before the mask changes nothing) */
+    phase = (uint8_t)((((uint16_t)(wave_x + WAVE_HALF_PIXEL)) / WAVE_PIXEL + WAVE_PHASE_OFFSET) % WAVE_PHASES);
     copy_wave_columns(phase);
 }
 
@@ -573,18 +580,18 @@ void banner_write_glyph(uint16_t code, TileWord place)
     buffer[0] = 0;
     buffer[1] = 0;
     for (unsigned i = 0; i != 0x20; i += 2) {                   /* each line shifted right three dots */
-        unsigned pair = (unsigned)(buffer[i] << 8 | buffer[i + 1]) >> 3;
+        unsigned pair = (unsigned)(buffer[i] << 8 | buffer[i + 1]) >> 3;           /* a picture line packed from its two bytes */
 
         buffer[i] = (uint8_t)(pair >> 8);
         buffer[i + 1] = (uint8_t)pair;
     }
     for (unsigned i = 0; i != 0x20; i += 2)
-        words[n++] = (uint16_t)(buffer[i] << 8 | buffer[i + 1]);
+        words[n++] = (uint16_t)(buffer[i] << 8 | buffer[i + 1]);   /* a picture line packed from its two bytes */
     words[n++] = 0;
     for (unsigned i = 0x22; i != 0x40; i += 2) {                /* the lines again, half a line on: the buffer from its start */
-        uint8_t hi = buffer[i - 0x22], lo = buffer[i - 0x21];
+        uint16_t line = (uint16_t)(buffer[i - 0x22] << 8 | buffer[i - 0x21]);       /* a picture line packed from its two bytes */
 
-        words[n++] = (uint16_t)((hi >> 1) << 8 | (uint8_t)((lo >> 1) | ((hi & 0x01u) << 7)));
+        words[n++] = (uint16_t)(line >> 1);
     }
     while (n < GLYPH_WORDS)
         words[n++] = 0;
@@ -651,7 +658,7 @@ static void carry_child(unsigned slot)
         object_clear(child);
         return;
     }
-    c->vy = (int16_t)(CARRIED_LIFT << 8);       /* while the child is in states 0 to 2 nothing writes its Y speed but this: the fraction is 0 */
+    c->vy = CARRIED_LIFT_VY;       /* while the child is in states 0 to 2 nothing writes its Y speed but this: the fraction is 0 */
     object_apply_velocity_y(child);
 }
 
@@ -693,7 +700,7 @@ void stage5_spark_of_row(unsigned slot, unsigned row)
         return;
     object_start_at_place(KIND_SPARK, slot, (unsigned)found);
     sound_play(SOUND_SPARK);
-    g.objects[found].vx = stage5_spark_speed((uint8_t)(row << 1));       /* find_free emptied the slot: the fraction is 0 */
+    g.objects[found].vx = stage5_spark_speed(row);       /* find_free emptied the slot: the fraction is 0 */
     object_apply_velocity((unsigned)found);
 }
 
@@ -732,7 +739,9 @@ void stage5_kind_32(unsigned slot)
     case 0: (void)object_load_record(slot); break;      /* the state table's first word is $40D2, LoadObjectRecord (093B:3E9 on the disc) */
     case 1: throw_when_struck(slot); break;
     case 2: fall_carrying_then_burst(slot); break;
-    default: break;
+    default:
+        stage5_stop("stage5_kind_32 (093B:3D7)", "state", (unsigned)(g.objects[slot].state), 3u);
+        break;
     }
 }
 
@@ -750,7 +759,6 @@ void stage5_kind_40(unsigned slot)
         (void)object_load_record(slot);
         o->sprite_set = SPRITE_SET_PICTURES;
         o->frame = 0x1B;
-        PLATFORM_HOME_Y(o) = object_px_y_in_screen(o);
         return;
     }
     stage5_float_to_line(PLATFORM_LINE, slot);

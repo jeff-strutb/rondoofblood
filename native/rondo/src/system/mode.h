@@ -23,8 +23,6 @@ WaitRun mode_run(void);
 void mode_set(uint8_t mode);
 /* @routine 0045:4B7 NextGameMode: the mode after this one. */
 uint8_t mode_next(void);
-/* @routine 0045:4C1 NextSubMode: the sub-mode after this one, its step cleared. */
-uint8_t sub_mode_next(void);
 /* @routine 0045:4C9 ResetScoreCounters: the score zero and the stock three. */
 void score_reset(void);
 

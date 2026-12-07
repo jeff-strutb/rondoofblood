@@ -6,8 +6,18 @@
 #define RONDO_OBJECT_STAGE9_H
 
 #include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "object/object.h"
+
+/* A state or substate past its jump table's last entry: the original reads the bytes after the table as an address, so the run stops
+   with the routine, the value and the table's entry count. */
+static inline void stage9_past_the_table(const char *routine, unsigned value, unsigned count)
+{
+    fprintf(stderr, "rondo: stage9: %s: %u is past the table's %u entries\n", routine, value, count);
+    exit(1);
+}
 
 /* The bell (kind $22) rolls along the planks in slot $11; kinds $2E and $35 set its state and the barrels read its path. */
 #define STAGE9_BELL_SLOT 0x11u

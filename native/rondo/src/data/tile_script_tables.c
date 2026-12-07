@@ -22,7 +22,7 @@ const TileScript *tile_script_find(uint8_t group, uint8_t item)
     }
     for (unsigned i = 0; i < TILE_SCRIPT_ROUTES; i++) {
         const TileScriptRoute *route = &tile_script_routes[i];
-        unsigned at = (uint8_t)(item << 1) >> 1;        /* the table's word is at twice the item, in a byte: an item's low seven bits */
+        unsigned at = item;                             /* the item's number: the table's entry */
 
         if (route->stage != stage || route->secret != secret)
             continue;

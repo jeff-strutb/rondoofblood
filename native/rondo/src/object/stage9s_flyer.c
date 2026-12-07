@@ -28,11 +28,15 @@
 typedef OBJECT_OWN_VIEW {
     uint8_t list;                       /* place 0: its frame list (@routine 0F6B:711) */
     uint8_t count;                      /* place 1: its wait */
-    uint8_t drop_wait;                  /* place 2: frames to its next thrower; dead, its circle's angle (with place 3 below it) */
-    uint8_t drop_reload;                /* place 3: the wait between throwers; dead, its circle's angle's fraction */
+    union {                             /* places 2 and 3: the throwers' waits; dead, the death circle's angle, 8.8, which the original goes on from in the same two bytes */
+        struct {
+            uint8_t drop_reload;        /* place 3, the circle's fraction (the low byte): the wait between throwers */
+            uint8_t drop_wait;          /* place 2, the circle's angle (the high byte): frames to its next thrower */
+        };
+        uint16_t circle;
+    };
     uint8_t health_kept;                /* place 4: its health as it was */
-    uint16_t circle;                    /* places 5 and 6: its death circle's angle, 8.8 (the original reused places 2 and 3, the throwers' waits, for it) */
-    uint8_t unused_7;
+    uint8_t unused_5_to_7[3];
     uint16_t swing;                     /* places 8 (fraction) and 9 (angle): its loop's angle, 8.8 */
     uint16_t bob;                       /* places 10 (angle) and 11 (fraction): its figure eight's up-down angle, 8.8 */
     uint8_t resume;                     /* place 12: the step it goes back to after dropping */
@@ -47,11 +51,6 @@ static Stage9sFlyer *own(unsigned slot)
 static FrameStep step_own_list(unsigned slot)
 {
     return object_play_list(slot, stage9s_list(own(slot)->list));
-}
-
-static int16_t scaled(uint32_t product)
-{
-    return (int16_t)(uint16_t)(product >> 8);
 }
 
 /* @routine 0F6B:395: struck alive, sound $D2; with slot $10's health under 8, that health 5 and it dead. */
@@ -82,8 +81,6 @@ static void check_dead(unsigned slot)
         return;
     }
     sound_play(0xD3);
-    /* the circle goes on from the angle the original read out of its two thrower waits: place 2 the angle, place 3 its fraction */
-    own(slot)->circle = (uint16_t)(own(slot)->drop_wait << 8 | own(slot)->drop_reload);
     o->state = STATE_DEAD;
     o->substate = 0;
     o->hitbox_on = 0;
@@ -98,11 +95,9 @@ static void wait_for_screen(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (g.game_sub_mode != 1 || g.x_hi_screen[0] != 2)
+    if (g.game_sub_mode != 1 || (scroll_level_x(0) >> 8) != 2)
         return;
-    /* The limit as a whole: the only entry whose screen is 2 (the one this waits for) has x_max_high 2, and the limit's low byte is 0
-       from the entry load (nothing writes it before this), so the limit becomes screen 2, pixel $80. */
-    g.scroll_x_max = 0x0280;
+    g.scroll_x_max = scroll_limit_with_low(g.scroll_x_max, 0x80);     /* the limit's low byte alone (ClearFourAtScreen2, enemies_l8_st21.c:512) */
     g.raster_stage = 3;
     for (unsigned n = 0x40; n < 0x44; n++)
         object_clear(n);
@@ -170,26 +165,30 @@ static void loop_step_x(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    o->vx = scaled(scale_by_cosine((uint8_t)(own(slot)->swing >> 8), 0x0120));
+    o->vx = scale_by_cosine((uint8_t)(own(slot)->swing >> 8), 0x0120);
     object_apply_velocity_x(slot);
 }
 
-/* The loop's angle turns back $70 (8.8); as its angle reaches $80 the loop is done: it is put at Y $40, X $B0 on the level, and
-   true. */
+#define LOOP_TURN 0x0070u
+#define LOOP_PAGE_AFTER 0x8100u
+
+/* The loop's angle turns back $70 (8.8); as its angle reaches $80 the loop is done: it is put at Y $40, X $B0 less the scroll's place
+   within its screen, and true. */
 static bool loop_turn(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Stage9sFlyer *f = own(slot);
-    uint8_t before = (uint8_t)(f->swing >> 8);
+    uint16_t before = f->swing;
 
-    f->swing = (uint16_t)(f->swing + 0xFF90u);
-    if ((uint8_t)(f->swing >> 8) == before || (uint8_t)(f->swing >> 8) != 0x80)
+    f->swing = (uint16_t)(f->swing - LOOP_TURN);
+    /* The angle's page changed to $80: it went down across $8100 (the turn is under a page, and from under $0070 it wraps to $FFxx). */
+    if (before < LOOP_PAGE_AFTER || f->swing >= LOOP_PAGE_AFTER)
         return false;
-    object_set_px_y_in_screen(o, 0x40);                 /* B: its Y screen is the level's (stream-born); only the place within it is set */
-    o->y = (uint32_t)object_px_y(o) << 8;               /* its fraction 0 */
-    f->swing = 0x8000;                                  /* the angle is $80 here (tested above), its fraction 0 */
+    object_set_px_y_in_screen(o, 0x40);
+    object_set_y_fraction(o, 0);
+    f->swing = 0x8000;                                  /* its fraction 0 */
     object_set_px_x_in_screen(o, (uint8_t)(0xB0u - scroll_px_in_screen(g.scroll_x[0])));
-    o->x = (uint32_t)object_px_x(o) << 8;               /* its fraction 0 */
+    object_set_x_fraction(o, 0);
     return true;
 }
 
@@ -238,7 +237,7 @@ static void flight(unsigned slot)
         break;
     case 2:                             /* @routine 0F6B:52F */
         loop_step_x(slot);
-        o->vy = scaled(scale_by_sine((uint8_t)(f->swing >> 8), 0x0050));
+        o->vy = scale_by_sine((uint8_t)(f->swing >> 8), 0x0050);
         object_apply_velocity_y(slot);
         if (loop_turn(slot))
             o->substate++;
@@ -249,14 +248,15 @@ static void flight(unsigned slot)
         o->substate++;
         break;
     case 4:                             /* @routine 0F6B:5B1: Y speed $0100 by the sine of its bob, which turns on $01C0 */
-        o->vy = scaled(scale_by_sine((uint8_t)(f->bob >> 8), 0x0100));
+        o->vy = scale_by_sine((uint8_t)(f->bob >> 8), 0x0100);
         object_apply_velocity_y(slot);
         f->bob = (uint16_t)(f->bob + 0x01C0u);
         loop_step_x(slot);
         if (loop_turn(slot))
             o->substate = 2;
         break;
-    default:
+    default:                            /* the table at $B501 has 5 entries */
+        stage9s_past_the_table("stage9s_flyer_flight", o->substate, 5);
         break;
     }
 }
@@ -277,9 +277,9 @@ static void shed(unsigned slot)
         object_clear(to);
         object_start_at_place(KIND_DEBRIS, slot, to);
         d = &g.objects[to];
-        d->vx = (int16_t)(uint16_t)((uint16_t)(uint8_t)((next_random(&g.random) & 0x1Fu) - 0x0Fu) << 8);       /* object_clear emptied the slot: fractions 0 */
+        d->vx = (int16_t)(((next_random(&g.random) & 0x1F) - 0x0F) * 256);       /* object_clear emptied the slot: fractions 0 */
         object_apply_velocity_x(to);
-        d->vy = (int16_t)(uint16_t)((uint16_t)(uint8_t)((next_random(&g.random) & 0x1Fu) - 0x0Fu) << 8);
+        d->vy = (int16_t)(((next_random(&g.random) & 0x1F) - 0x0F) * 256);
         object_apply_velocity_y(to);
         return;
     }
@@ -299,7 +299,7 @@ static void dead(unsigned slot)
             o->substate++;
             return;
         }
-        o->vx = scaled(scale_by_cosine((uint8_t)(f->circle >> 8), 0x0100));
+        o->vx = scale_by_cosine((uint8_t)(f->circle >> 8), 0x0100);
         o->vy = 0x0080;
         f->circle = (uint16_t)(f->circle + 0x0280u);
         object_apply_velocity_x(slot);
@@ -320,7 +320,10 @@ static void dead(unsigned slot)
         o->frame = 0;
         o->substate++;
         break;
-    default:                            /* @routine 0F6B:70A: nothing */
+    case 2:                             /* @routine 0F6B:70A: nothing (the table's entry is a bare RTS) */
+        break;
+    default:                            /* the table at $B645 has 3 entries */
+        stage9s_past_the_table("stage9s_flyer_dead", o->substate, 3);
         break;
     }
 }
@@ -348,6 +351,6 @@ void stage9s_kind_27(unsigned slot)
     case 4: wake(slot); break;
     case 5: flight(slot); break;
     case STATE_DEAD: dead(slot); break;
-    default: break;
+    default: stage9s_past_the_table("stage9s_kind_27", o->state, 7); break;   /* the table at $B3FE has 7 entries */
     }
 }

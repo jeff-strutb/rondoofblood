@@ -6,6 +6,8 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage14_tables.h"
@@ -13,6 +15,7 @@
 #include "object/stage14.h"
 #include "player/player.h"
 #include "system/channels.h"
+#include "system/progress.h"
 #include "system/save.h"
 #include "system/tile_script.h"
 #include "video/video.h"
@@ -26,21 +29,30 @@
 #define BLOCK_PICK_BASE 5u
 #define BLANK_ENTRY_ATTR 0x01           /* tile $0110: the blank tile */
 #define BLANK_ENTRY_TILE 0x10
-#define DRAWN_MARK 0x13                 /* the low byte of the tile its first cell holds once the column is drawn */
+#define DRAWN_MARK 0x13                 /* the low byte of the tile its first cell holds once the column is drawn (calls_b41.c:222) */
+#define COLUMN_LEFT_EDGE 0xFF80u        /* the column is drawn once its X is off the left edge: screen $FF with bit 7 of its low byte set */
+#define PARTNER_BOXES 8u                /* the partner box table's entries ($C8B5, then a pointer word) */
+#define BLOCK_HEIGHTS 5u                /* the shed heights' entries ($CBD4, then code) */
+
+static void stop(const char *where, unsigned value, unsigned limit)
+{
+    fprintf(stderr, "rondo: stage14_blocks.c %s: %u is past the %u entries of the table\n", where, value, limit);
+    exit(1);
+}
 
 /* Kind $21's own state: a column of four blocks (kinds $21 and $A1 in four slots) that sinks one after the other. */
 typedef OBJECT_OWN_VIEW {
-    uint8_t picture;                    /* place 0 (work_d): its place in the column (0 to 3) */
-    uint8_t count;                      /* place 1 (work_e): frames counted */
-    uint8_t distance;                   /* place 2 (work_f): its distance from the player, signed by his side */
-    uint8_t argument;                   /* place 3 (work_g): its start argument as it was given (its low nibble kept in the start argument) */
-    uint8_t started;                    /* place 4 (work_h): 1 once its first frames have run */
+    uint8_t picture;                    /* its place in the column (0 to 3) */
+    int8_t count;                       /* the count that goes down through 0 in states 2 and 5 (and its 0 / 1 flag in state 3) */
+    uint8_t clock;                      /* the frames counted up in states 4 and 6 */
+    uint8_t argument;                   /* its start argument as it was given (its low nibble kept in the start argument) */
+    uint8_t started;                    /* 1 once its first frames have run */
 } Stage14BlockOwn;
 OBJECT_OWN_FITS(Stage14BlockOwn);
 
 static Stage14BlockOwn *block_own(unsigned slot)
 {
-    return OBJECT_OWN(Stage14BlockOwn, &g.objects[slot % OBJECT_SLOTS]);
+    return OBJECT_OWN(Stage14BlockOwn, &g.objects[slot]);
 }
 
 /* The map cell of its four-by-four picture: its start argument picks the column (4 wide each, from 5 down), the picture starts at
@@ -79,11 +91,9 @@ static void block_draw_column(unsigned slot)
     MapPlace first = block_cell(slot, 0, 0);
     unsigned row = stage14_column_first(block_own(slot)->picture);
 
-    if ((map_entry_word(map_get(first.column, first.row)) & 0xFFu) == DRAWN_MARK)
+    if (map_get(first.column, first.row).tile % 256u == DRAWN_MARK)       /* the tile's low byte alone (calls_b41.c:221-224) */
         return;
-    if (object_x_screen(o) != 0xFF)
-        return;
-    if ((object_px_x_in_screen(o) & 0x80u) == 0)
+    if (object_px_x(o) < COLUMN_LEFT_EDGE)
         return;
     for (unsigned r = 0; r < BLOCK_MAP_ROWS; r++) {
         unsigned tile = stage14_column_row((uint8_t)(row + r));
@@ -177,9 +187,9 @@ static void block_shed(unsigned slot)
     if (to < 0)
         return;
     object_start_at_place(BLOCK_SHED_KIND, slot, (unsigned)to);
-    /* the shedding blocks (states 2 and 5) have not moved: every column block starts at the stream's Y $A0 on screen 0 with no fraction
-       (section 0, camera mode $19: no Y scroll left at the frame's end), so the low-byte write is the whole Y */
-    g.objects[to].y = (uint32_t)stage14_block_height(block_own(slot)->count >> 3) << 8;
+    if ((unsigned)(block_own(slot)->count >> 3) >= BLOCK_HEIGHTS)
+        stop("shed height by its count", (unsigned)(block_own(slot)->count >> 3), BLOCK_HEIGHTS);
+    object_set_px_y_in_screen(&g.objects[to], stage14_block_height((unsigned)(block_own(slot)->count >> 3)));    /* y_lo alone (stage0e_objects_c.c:1313) */
 }
 
 /*
@@ -195,8 +205,8 @@ static void block_count_down(unsigned slot)
     Stage14BlockOwn *own = block_own(slot);
 
     own->count--;
-    if ((own->count & 0x80u) == 0) {
-        if ((own->count & 0x07u) != 0)
+    if (own->count >= 0) {
+        if ((own->count & 0x07) != 0)
             return;
         block_shed(slot);
         return;
@@ -243,17 +253,12 @@ static void block_record(unsigned slot)
 #define SINK_STEP_B 0x18
 #define PUSH_SIDE_BITS 0xF9u            /* player_push without its bits 1 and 2 */
 
-/* How many times 5 can be taken away from the value, the first take with the carry given (a clear carry is a borrow of 1). */
-static uint8_t fifths(uint8_t value, bool carry)
+/* How many times 5 can be taken away from `rest` (stage0e_objects_c.c:233-245: the original's loop of borrowing subtracts, whose first
+   take borrows 1 when its carry is clear: the caller gives the value less that borrow). The loop takes 5 while the value is 5 or more, so
+   the count is rest / 5 for a rest of 0 or more; a rest of -1 (value 0 with the borrow) takes none. */
+static uint8_t fifths(int rest)
 {
-    int rest = (int)value - (carry ? 0 : 1);
-    uint8_t count = 0;
-
-    while (rest >= 5) {
-        rest -= 5;
-        count++;
-    }
-    return count;
+    return rest >= 5 ? (uint8_t)(rest / 5) : 0;
 }
 
 /* The player's hold the block lets go of: his push without its side bits and no depth. */
@@ -278,71 +283,76 @@ static void block_sink(unsigned slot)
     Object *o = &g.objects[slot];
     Stage14BlockOwn *own = block_own(slot);
     uint8_t width, height;
+    bool left_of_him;
+    unsigned away;
 
     if (own->started == 0) {
-        if (own->count == 0) {
-            o->y = (uint32_t)SINK_Y_LOW << 8;   /* not moved yet: Y $A0 on screen 0 with no fraction (see block_shed) */
-            object_add_px_x_in_screen(o, -1);   /* live: its X screen follows the X scroll; at pixel 0 the original wraps in the screen */
+        if (own->clock == 0) {
+            object_set_px_y_in_screen(o, SINK_Y_LOW);       /* y_lo alone (stage0e_objects_c.c:1444) */
+            object_add_px_x_in_screen(o, -1);               /* x_lo one down, in its screen (stage0e_objects_c.c:1445) */
             o->frame = 0x09;
-            list_channel_start(SINK_LIST_CHANNEL, 2, (uint8_t)(((o->start_arg >> 2) & 0x03u) + SINK_LIST_BASE));
+            list_channel_start(SINK_LIST_CHANNEL, LIST_KIND_ONCE, (uint8_t)(((o->start_arg >> 2) & 0x03u) + SINK_LIST_BASE));
             sound_play(SINK_SOUND);
             if ((own->argument & SINK_ARG_NEGATIVE) != 0) {
                 save_block_marks_clear();           /* the backup file's bytes $6B to $6E */
             }
         }
-        if (own->count == 1)
+        if (own->clock == 1)
             own->started++;
     }
-    own->count++;
+    own->clock++;
     o->vy = (int16_t)((uint16_t)o->vy + SINK_PULL);
     object_apply_velocity_y(slot);
-    if ((own->count & SINK_FRAME_EVERY) == 0) {
+    if ((own->clock & SINK_FRAME_EVERY) == 0) {
         o->frame++;
-        /* from $9A00 with no Y speed, $02 more a frame: $AA40 at count $40 and $DE80 (after the 4) at count $80, so the steps never
-           wrap the pixel and are whole adds */
         if (o->frame == SINK_MID_FRAME)
-            o->y = (o->y + ((uint32_t)SINK_STEP_A << 8)) & OBJ_POS_MASK;
+            object_add_px_y_in_screen(o, SINK_STEP_A);      /* y_lo alone (stage0e_objects_c.c:1472-1474) */
         else if (o->frame == SINK_LAST_FRAME)
-            o->y = (o->y + ((uint32_t)SINK_STEP_B << 8)) & OBJ_POS_MASK;
+            object_add_px_y_in_screen(o, SINK_STEP_B);
     }
+    away = object_distance_x(slot).distance;
+    left_of_him = object_left_of_player(slot) != 0;
     if (o->frame > SINK_LAST_FRAME) {
         object_clear(slot);
         return;
     }
     if (o->frame == SINK_LAST_FRAME) {
+        int offset;
+
         o->hitbox_dx = SINK_BOX_SLOPED_DX;
-        own->distance = object_distance_x(slot).distance;
-        if ((object_side_of_player(slot) & 1u) != 0) {
-            own->distance = (uint8_t)(0u - own->distance);
+        if (left_of_him) {
+            offset = -(int)away;
         } else {
-            if (own->distance >= 0x16)
-                own->distance = (uint8_t)(0x2C - own->distance);
-            if (own->distance >= 0x08)
-                own->distance = 0x08;
+            /* The original takes the byte 0x2C - away from 0x16 up: from 0x16 to 0x2C that is 0x2C - away, and past 0x2C it wraps to
+               0x12C - away, which is at least 0x2D; every value of 8 or more then becomes 8 below, so the wrapped values are 8. */
+            if (away >= 0x16)
+                away = away <= 0x2C ? 0x2C - away : 0x08;
+            if (away >= 0x08)
+                away = 0x08;
+            offset = (int)away;
         }
-        height = (uint8_t)(own->distance + 0x3D);
+        height = (uint8_t)(offset + 0x3D);
         width = 0x36;
     } else if (o->frame == SINK_MID_FRAME) {
-        uint8_t sum;
+        int offset, sum;
 
         o->hitbox_dx = SINK_BOX_SLOPED_DX;
-        own->distance = object_distance_x(slot).distance;
-        if (own->distance >= 0x20)
-            own->distance = 0x20;
-        if ((object_side_of_player(slot) & 1u) != 0)
-            own->distance = (uint8_t)(0u - own->distance);
-        sum = (uint8_t)(own->distance + 0x3D);
-        height = (uint8_t)(fifths((uint8_t)(sum << 1), (sum & 0x80u) != 0) + 0x0E);
+        if (away >= 0x20)
+            away = 0x20;
+        offset = left_of_him ? -(int)away : (int)away;
+        sum = offset + 0x3D;        /* away is at most $20 here, so this is $1D to $5D: under $80, the doubled byte's shift carry is clear and the divide's borrow is 1 */
+        height = (uint8_t)(fifths(sum * 2 - 1) + 0x0E);
         width = 0x36;
     } else {
-        unsigned sum;
+        unsigned place, sum;
 
         o->hitbox_dx = SINK_BOX_DX;
-        own->distance = object_distance_x(slot).distance;
-        if ((object_side_of_player(slot) & 1u) != 0)
-            own->distance = (uint8_t)(0u - own->distance);
-        sum = (unsigned)own->distance + 0x3Cu;
-        height = (uint8_t)(fifths((uint8_t)sum, (sum & 0x100u) != 0) + 0x1B);
+        /* The mirrored distance is 0x100 - away (0 stays 0), added to 0x3C as the whole sum. The original's add carry is set exactly when the
+           sum is 0x100 or more, and that carry goes into the divide: set, the divide starts from the sum less 0x100 with no borrow; clear, from
+           the sum with the borrow of 1. */
+        place = (left_of_him && away != 0) ? 0x100u - away : away;
+        sum = place + 0x3Cu;
+        height = (uint8_t)(fifths(sum >= 0x100u ? (int)(sum - 0x100u) : (int)sum - 1) + 0x1B);
         width = 0x38;
     }
     (void)object_contact_with_player(slot, width, height);
@@ -362,13 +372,13 @@ static void block_spawn(unsigned slot)
     Stage14BlockOwn *own = block_own(slot);
 
     own->count--;
-    if (own->count == 0xFF) {
+    if (own->count < 0) {
         o->frame = 5;
         o->state++;
         own->count = 0;
         return;
     }
-    if (own->count >= 0x21 || (own->count & 0x07u) != 0)
+    if (own->count >= 0x21 || (own->count & 0x07) != 0)
         return;
     block_shed(slot);
 }
@@ -394,18 +404,18 @@ static void block_spawn_sink(unsigned slot)
     Object *o = &g.objects[slot];
     Stage14BlockOwn *own = block_own(slot);
 
-    if (own->count == 0)
+    if (own->clock == 0)
         block_fill(slot);
     o->vy = (int16_t)((uint16_t)o->vy + SPAWN_SINK_PULL);
     object_apply_velocity_y(slot);
-    own->count++;
-    if ((own->count & SPAWN_SINK_FRAME_EVERY) == 0) {
+    own->clock++;
+    if ((own->clock & SPAWN_SINK_FRAME_EVERY) == 0) {
         o->frame++;
         if (o->frame == SPAWN_SINK_LAST_FRAME)
             o->frame--;
     }
     (void)object_contact_with_player(slot, SPAWN_SINK_WIDTH, SPAWN_SINK_HEIGHT);
-    if ((own->count & 0x07u) == 0) {
+    if ((own->clock & 0x07u) == 0) {
         int to = object_find_free(FIRST_SLOT_30, END_SLOT_30);
 
         if (to >= 0) {
@@ -419,7 +429,7 @@ static void block_spawn_sink(unsigned slot)
             object_set_px_y(t, (uint16_t)(object_px_y(t) + down));
         }
     }
-    if (object_y_screen(o) != 0)
+    if (object_px_y(o) >= 0x0100)       /* stage0e_objects_c.c:1385: the Y's screen byte not 0 */
         object_clear(slot);
 }
 
@@ -439,7 +449,9 @@ void stage14_kind_21(unsigned slot)
     case BLOCK_STATE_SINK: block_sink(slot); break;
     case BLOCK_STATE_SPAWN: block_spawn(slot); break;
     case BLOCK_STATE_SPAWN_SINK: block_spawn_sink(slot); break;
-    default: break;
+    default:
+        /* the state table at $CA69 holds 7 words, states 0 to 6; the next word is $10DE, which is not code */
+        stop("kind $21 state", g.objects[slot].state, 7);
     }
 }
 
@@ -543,9 +555,7 @@ void stage14_kind_3f(unsigned slot)
         }
         o->state++;
     } else {
-        if (object_y_screen(o) != 0xFF)
-            return;
-        if ((object_px_y_in_screen(o) & 0x80u) == 0)
+        if (object_px_y(o) < 0xFF80u)   /* stage0e_objects_c.c:1610-1613: the Y's screen byte $FF with bit 7 of its low byte set */
             return;
     }
     draw_tile_script(CRYSTAL_SCRIPT, 0);
@@ -553,8 +563,8 @@ void stage14_kind_3f(unsigned slot)
 
 #define FALL_SPRITE_SET 6
 #define FALL_FRAME 0x36
-#define FALL_VX 0xFE00
-#define FALL_VY 0xFE00
+#define FALL_VX_WHOLE (-2)
+#define FALL_VY_WHOLE (-2)
 
 /*
  * @routine 161E:773 LoadDriftOrFall161E
@@ -570,9 +580,8 @@ void stage14_kind_40(unsigned slot)
         (void)object_load_record(slot);
         o->sprite_set = FALL_SPRITE_SET;
         o->frame = FALL_FRAME;
-        /* Kind $40 is placed by the stream into an emptied slot: both speeds' low bytes are 0. */
-        o->vx = (int16_t)FALL_VX;
-        o->vy = (int16_t)FALL_VY;
+        object_set_vx_whole(o, FALL_VX_WHOLE);      /* calls_b7.c:911-912: the high bytes alone */
+        object_set_vy_whole(o, FALL_VY_WHOLE);
         return;
     }
     object_apply_gravity(slot);
@@ -582,17 +591,17 @@ void stage14_kind_40(unsigned slot)
 
 /* Kind $42's own state. */
 typedef OBJECT_OWN_VIEW {
-    uint8_t side;                       /* place 0 (work_d): 0 while it does not push; else 2 or 4, the byte offset of the push by his side */
+    uint8_t side;                       /* 0 while it does not push; else 1 (right of him) or 2 (left of him): the push table's word */
 } Stage14ConveyorOwn;
 OBJECT_OWN_FITS(Stage14ConveyorOwn);
 
 #define CONVEYOR_HEIGHT 0x1E
 #define CONVEYOR_PUSH_BIT 0x10u
 
-/* @routine 161E:700's note_push_side: its place 0 is 2 when it is right of the player (not left), 4 when left of him. */
+/* @routine 161E:700's note_push_side: its side is 1 when it is right of the player (not left), 2 when left of him. */
 static void conveyor_note_side(unsigned slot)
 {
-    OBJECT_OWN(Stage14ConveyorOwn, &g.objects[slot])->side = (uint8_t)(((object_side_of_player(slot) & 1u) + 1u) << 1);
+    OBJECT_OWN(Stage14ConveyorOwn, &g.objects[slot])->side = (uint8_t)(object_left_of_player(slot) + 1u);
 }
 
 /*
@@ -607,7 +616,8 @@ void stage14_kind_42(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Stage14ConveyorOwn *own = OBJECT_OWN(Stage14ConveyorOwn, o);
-    uint8_t arg, pick, side, distance, reach;
+    uint8_t arg, pick, distance, reach;
+    bool left;
 
     if (o->state == 0) {
         (void)object_load_record(slot);
@@ -621,11 +631,11 @@ void stage14_kind_42(unsigned slot)
     if (own->side == 0)
         conveyor_note_side(slot);
     arg = o->start_arg;
-    side = object_side_of_player(slot);
-    if ((side & 1u) == 0)
+    left = object_left_of_player(slot);
+    if (!left)
         arg >>= 1;
     pick = (uint8_t)(arg & 1u);
-    if ((side & 1u) == 0)
+    if (!left)
         pick = (uint8_t)(pick + 2u);
     distance = (uint8_t)(object_distance_x(slot).distance + g.character + g.character);
     reach = stage14_conveyor_reach(pick);
@@ -636,20 +646,19 @@ void stage14_kind_42(unsigned slot)
         return;
     }
     g.player_push |= CONVEYOR_PUSH_BIT;
-    g.push_x = (uint16_t)stage14_conveyor_push(own->side >> 1);       /* its side is 2 or 4 here: the word at that byte place */
+    g.push_x = stage14_conveyor_push(own->side);
 }
 
 /* Kind $45's own state. */
 typedef OBJECT_OWN_VIEW {
-    uint8_t direction;                  /* place 0 (work_d): 0 going up, 2 going down */
-    uint8_t position;                   /* place 1 (work_e): how far it has gone (0 to $A0) */
-    uint8_t phase;                      /* place 2 (work_f): flips between 0 and $80 each frame: it counts every other frame */
+    bool going_down;
+    uint8_t position;                   /* how far it has gone (0 to $A0) */
+    bool counting;                      /* turns over each frame: it counts every other frame */
 } Stage14LiftOwn;
 OBJECT_OWN_FITS(Stage14LiftOwn);
 
 #define LIFT_START_POSITION 0x50
 #define LIFT_POSITION_END 0xA0
-#define LIFT_DOWN 2
 #define LIFT_NEAR 0x14
 #define LIFT_BLOCK_WIDTH 0x17
 #define LIFT_BLOCK_HEIGHT_ADD 0x12
@@ -672,11 +681,9 @@ static void lift_push(unsigned slot)
     if (!object_contact_with_player(slot, LIFT_BLOCK_WIDTH, (uint8_t)(stage14_lift_reach(distance) + LIFT_BLOCK_HEIGHT_ADD)))
         return;
     g.player_push |= LIFT_PUSH_BITS;
-    /* The push's whole part set, its fraction kept, as the original: g.push_x is 0 at the start of the frame (the player's camera clears it),
-       but a kind $24 lift or a kind $41/$42 ring or conveyor (all in section 6 with this lift) that touches the player earlier in the frame
-       writes the whole push first, and its fraction is what stays. */
-    g.push_x = (uint16_t)(stage14_lift_push_x(o->start_arg) * 256 + g.push_x % 256);   /* the high byte is signed: the sum mod $10000 is the same */
-    g.push_y = (uint16_t)o->vy;
+    /* calls_b17.c:299-303: the X push's high byte alone (its low byte stays), the Y push whole */
+    g.push_x = step_with_whole(g.push_x, stage14_lift_push_x(o->start_arg));
+    g.push_y = o->vy;
 }
 
 /*
@@ -700,22 +707,22 @@ void stage14_kind_45(unsigned slot)
         object_apply_velocity_y(slot);
         lift_push(slot);
         (void)object_play_list(slot, stage14_list(o->start_arg != 0 ? S14_LIST_CRYSTAL_UP : S14_LIST_CRYSTAL_DOWN));
-        own->phase ^= 0x80u;
-        if (own->phase == 0)
+        own->counting = !own->counting;
+        if (!own->counting)
             return;
-        if (own->direction != 0) {
+        if (own->going_down) {
             own->position++;
             if (own->position != LIFT_POSITION_END)
                 return;
-            own->direction = 0;
+            own->going_down = false;
         } else {
             own->position--;
             if (own->position != 0)
                 return;
-            own->direction = LIFT_DOWN;
+            own->going_down = true;
         }
     }
-    o->vy = stage14_lift_vy(own->direction >> 1);
+    o->vy = stage14_lift_vy(own->going_down ? 1u : 0u);
 }
 
 #define BOX_FIRST_FRAME 0x57
@@ -730,12 +737,16 @@ void stage14_kind_4e(unsigned slot)
 {
     Object *o = &g.objects[slot];
     const Object *before = &g.objects[slot - 1u];
-    Stage14BlockBox box = stage14_block_partner_box((uint8_t)(before->frame - BOX_FIRST_FRAME));
+    unsigned frame_less = (uint8_t)(before->frame - BOX_FIRST_FRAME);       /* the original's byte index (calls_b17.c:483) */
+    Stage14BlockBox box;
 
     if (o->state == 0) {
         (void)object_load_record(slot);
         return;
     }
+    if (frame_less >= PARTNER_BOXES)
+        stop("partner box by the frame before", frame_less, PARTNER_BOXES);
+    box = stage14_block_partner_box(frame_less);
     object_copy_place(slot - 1u, slot);
     o->facing_left = before->facing_left;
     o->hitbox_dx = box.dx;
@@ -790,9 +801,9 @@ void stage14_kind_4f(unsigned slot)
         return;
     object_start_at_place(DELAY_SHED_KIND, slot, (unsigned)to);
     g.objects[to].facing_left = o->facing_left;
-    /* The piece's slot was emptied by object_find_free: its speeds' low bytes are 0. */
-    g.objects[to].vx = stage14_fall_offset(o->start_arg).vx;
-    g.objects[to].vy = stage14_fall_offset(o->start_arg).vy;
+    /* stage0e_objects_c.c:1244-1245: the speeds' high bytes alone */
+    object_set_vx_whole(&g.objects[to], (int8_t)(stage14_fall_offset(o->start_arg).vx >> 8));
+    object_set_vy_whole(&g.objects[to], (int8_t)(stage14_fall_offset(o->start_arg).vy >> 8));
     if (g.objects[to].facing_left != 0)
         object_negate_velocity_x((unsigned)to);
     object_apply_velocity((unsigned)to);
@@ -800,8 +811,8 @@ void stage14_kind_4f(unsigned slot)
 
 /* Kind $53's own state. */
 typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* place 0 (work_d): counted down through $FF by the creator's value, then place 1 */
-    uint8_t laps;                       /* place 1 (work_e): $10 at the start, counted down at each wrap of place 0 */
+    uint8_t wait;                       /* counted down; each time it passes through $FF a lap is gone */
+    int8_t laps;                        /* $10 at the start, counted down at each pass of the wait through $FF */
 } Stage14DriftOwn;
 OBJECT_OWN_FITS(Stage14DriftOwn);
 
@@ -809,6 +820,7 @@ OBJECT_OWN_FITS(Stage14DriftOwn);
 #define DRIFT_FRAME 0x45
 #define DRIFT_LAPS 0x10
 #define DRIFT_FRACTION 0x01
+#define DRIFT_WAIT_PASSED 0xFFu
 
 /*
  * @routine 161E:617 LoadRecordThenDriftAndCount
@@ -826,35 +838,34 @@ void stage14_kind_53(unsigned slot)
         o->sprite_set = DRIFT_SPRITE_SET;
         o->frame = DRIFT_FRAME;
         own->laps = DRIFT_LAPS;
-        /* Kind $53 is placed by the stream into an emptied slot and nothing else touches its speeds: the high bytes are 0. */
-        o->vx = DRIFT_FRACTION;
-        o->vy = DRIFT_FRACTION;
+        object_set_vx_fraction(o, DRIFT_FRACTION);     /* enemies_l8_st26.c:300-301: the speeds' low bytes alone */
+        object_set_vy_fraction(o, DRIFT_FRACTION);
         return;
     }
     if (o->state != 1)
         return;
     object_apply_velocity(slot);
     own->wait--;
-    if (own->wait != 0xFF)
+    if (own->wait != DRIFT_WAIT_PASSED)     /* enemies_l8_st26.c:314: only the pass through $FF counts */
         return;
     own->laps--;
-    if ((own->laps & 0x80u) == 0)
+    if (own->laps >= 0)
         return;
     o->state++;
 }
 
 /* Kind $55's own state. */
 typedef OBJECT_OWN_VIEW {
-    uint16_t phase;                     /* places 0 (high) and 1 (low): the angle of its swoop in the high byte, which grows by $0280 */
+    uint16_t phase;                     /* the angle of its swoop (its high byte) and the fraction of it: grows by $0280 */
 } Stage14BirdOwn;
 OBJECT_OWN_FITS(Stage14BirdOwn);
 
 #define BIRD_BELOW_PLAYER 0x0C
 #define BIRD_SIDE_SPLIT 0x80
-#define BIRD_FROM_LEFT_X 0xF0
+#define BIRD_FROM_LEFT_X 0x10           /* the pixel -$10: screen $FF, offset $F0 */
 #define BIRD_FROM_LEFT_VX 0x0120
-#define BIRD_FROM_RIGHT_X 0x10
-#define BIRD_FROM_RIGHT_VX ((int16_t)0xFEE0)
+#define BIRD_FROM_RIGHT_X 0x0110        /* screen 1, offset $10 */
+#define BIRD_FROM_RIGHT_VX (-0x0120)
 #define BIRD_SWING 0x0240u
 #define BIRD_PHASE_STEP 0x0280u
 
@@ -875,12 +886,12 @@ void stage14_kind_55(unsigned slot)
     if (o->state == 0) {
         (void)object_load_record(slot);
         object_set_px_y(o, (uint16_t)(object_px_y(player) + BIRD_BELOW_PLAYER));
-        if ((object_px_x_in_screen(player) & BIRD_SIDE_SPLIT) != 0) {
+        if (object_px_x_in_screen(player) >= BIRD_SIDE_SPLIT) {         /* bit 7 of the player's x_lo (calls_b35.c:646) */
             o->facing_left = 1;
-            object_set_px_x(o, (uint16_t)(0xFF00u | BIRD_FROM_LEFT_X));
+            object_set_px_x(o, (uint16_t)-BIRD_FROM_LEFT_X);
             o->vx = BIRD_FROM_LEFT_VX;
         } else {
-            object_set_px_x(o, (uint16_t)(0x0100u | BIRD_FROM_RIGHT_X));
+            object_set_px_x(o, BIRD_FROM_RIGHT_X);
             o->vx = BIRD_FROM_RIGHT_VX;
         }
         return;
@@ -890,7 +901,7 @@ void stage14_kind_55(unsigned slot)
             o->frame = (uint8_t)(o->frame + 2u);
     }
     object_apply_velocity_x(slot);
-    o->vy = (int16_t)(uint16_t)(scale_by_cosine((uint8_t)(own->phase >> 8), BIRD_SWING) >> 8);
+    o->vy = scale_by_cosine((uint8_t)step_whole((int16_t)own->phase), BIRD_SWING);
     object_apply_velocity_y(slot);
     own->phase = (uint16_t)(own->phase + BIRD_PHASE_STEP);
 }

@@ -38,7 +38,7 @@ def run(stage, section, frames):
     out = os.path.join(compare.NATIVE, 'build/lockstep/stage_%02X_s%d' % (stage, section))
     os.makedirs(out, exist_ok=True)
     args = [sys.executable, os.path.join(HERE, 'lockstep.py'), '%02X' % stage, '--section', str(section), '--frames', str(frames),
-            '--out', out]
+            '--out', out, '--psg-replay']
     env = dict(os.environ, PALTRACE_PSG=os.path.join(out, 'original.psg'), RONDO_DEV_PSG=os.path.join(out, 'port.psg'))
     try:
         r = subprocess.run(args, capture_output=True, text=True, timeout=3600, env=env)
@@ -48,6 +48,15 @@ def run(stage, section, frames):
         with open(os.path.join(out, 'psg.txt'), 'w') as f:
             f.write(p.stdout + p.stderr)
         text += 'psg: ' + ((p.stdout + p.stderr).strip().splitlines() or ['no output'])[-1] + '\n'
+        # the replay pairing: the port ran with the original's sound commands on the original's ticks (RONDO_DEV_PSG_REPLAY); untested
+        if os.path.exists(os.path.join(out, 'replay.psg')):
+            p = subprocess.run([sys.executable, os.path.join(HERE, '..', 'psgcompare', 'psgcompare.py'), env['PALTRACE_PSG'],
+                                os.path.join(out, 'replay.psg'), '--replay', '--show', '10'], capture_output=True, text=True, timeout=600)
+        else:
+            p = None
+        with open(os.path.join(out, 'replay.txt'), 'w') as f:
+            f.write((p.stdout + p.stderr) if p else 'no replay.psg\n')
+        text += 'psg replay: ' + (((p.stdout + p.stderr).strip().splitlines() or ['no output'])[-1] if p else 'no replay.psg') + '\n'
     except subprocess.TimeoutExpired:
         text = 'lockstep: timed out'
     with open(os.path.join(out, 'report.txt'), 'w') as f:
@@ -72,8 +81,16 @@ def main():
             lines = text.strip().splitlines()
             head = next((l for l in lines if 'paired' in l), lines[0] if lines else 'no output')
             firsts = [l for l in lines if l.startswith('pair ') and 'random bytes part' not in l][:3]
-            verdict = 'no differences' if any(l == 'no differences' for l in lines) else ('; '.join(firsts) or lines[-1] if lines else '')
+            late = next((l for l in lines if l.startswith('original late frames: ')), None)
+            late_n = int(late.split()[3].rstrip('(')) if late else 0
+            if any(l == 'no differences' for l in lines):
+                verdict = 'match (%d original late frames)' % late_n if late_n else 'no differences'
+            else:
+                verdict = '; '.join(firsts) or lines[-1] if lines else ''
+                if late_n:
+                    verdict += ' [%d original late frames]' % late_n
             verdict += ' | ' + next((l for l in lines if l.startswith('psg: ')), 'psg: none')
+            verdict += ' | ' + next((l for l in lines if l.startswith('psg replay: ')), 'psg replay: none')
             results.append((stage, section, head, verdict))
             print('%02X s%d: %s | %s' % (stage, section, head, verdict), flush=True)
     with open(os.path.join(compare.NATIVE, 'build/lockstep/summary.txt'), 'w') as f:

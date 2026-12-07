@@ -12,18 +12,19 @@
 #include "player/player.h"
 
 typedef OBJECT_OWN_VIEW {
-    uint8_t ridden;                     /* place 0 (work_d): a bit a frame, newest in bit 0, of whether the player rides it */
-    uint8_t bob;                        /* place 1 (work_e): bit 7 while its dip runs, its step in bits 0 to 6 (kind $43) */
-    uint16_t frames;                    /* places 2 and 3 (work_f, work_g): its frames, counted on */
-    uint8_t wave;                       /* place 4 (work_h): its wave's step (kind $23) */
-    uint8_t unused_5_6[2];
-    uint16_t swing;                     /* places 7 and 8 (work_k high, work_l low): its swing's angle and fraction (kind $43) */
-    uint16_t anchor_x;                  /* places 9 and 10 (work_m high, work_n low): its X in the level, about which it swings */
+    bool ridden;                        /* whether the player rides it this frame */
+    bool ridden_before;                 /* and the frame before (kind $43) */
+    bool dipping;                       /* its dip runs (kind $43) */
+    uint8_t dip_step;                   /* the dip's step */
+    uint16_t frames;                    /* its frames, counted on */
+    uint8_t wave;                       /* its wave's step (kind $23) */
+    uint16_t swing;                     /* its swing's angle and fraction, 8.8 (kind $43) */
+    uint16_t anchor_x;                  /* its X in the level, about which it swings */
 } Stage9Raft;
 OBJECT_OWN_FITS(Stage9Raft);
 
 #define RAFT_DRIFT 0x0100               /* kind $23 drifts right a pixel a frame */
-#define RAFT_WIDTH 0x20u                /* its block for the player (@routine 072A:235 ContactWithPlayer, this copy's $AA35) */
+#define RAFT_WIDTH 0x20u                /* its block for the player */
 #define RAFT_HEIGHT 0x16u
 #define PUSH_HELD 0x01u                 /* player_push bit 0: he is held already */
 #define PUSH_RIDING 0x10u               /* bit 4 set, bits 1 and 2 cleared when he rides */
@@ -31,13 +32,16 @@ OBJECT_OWN_FITS(Stage9Raft);
 #define SUB_STEP_RIDING 0x02            /* the sub-mode's step in which the raft notes his facing */
 #define RIDER_FACING 0x01u              /* raft_rider bit 0: his facing while riding */
 #define RIDER_RODE 0x02u                /* bit 1: he rode it then */
-#define FALL_AFTER 0xB8u                /* from its $B8th frame (its frames' high byte 0) it sinks */
+#define FALL_AFTER 0xB8u                /* from its $B8th frame it sinks, */
+#define FALL_UNTIL 0x100u               /* until its 256th */
 #define FALL_GRAVITY 0x48u
 #define FALL_LIMIT (7 * 0x100)
 #define SWING_FRAME 0x18
 #define LOOP_STAYS_PUT 0x01u
 #define LOOP_NOT_CLEARED_FAR_OFF 0x02u
 #define SWING_START_ARGUED 0x8000u      /* kind $43 with a start argument starts its swing at angle $80 */
+#define SWING_WHOLE_TURN 0x10000u       /* a whole turn of the swing's angle */
+#define SWING_HALF_TURN 0x8000u
 #define BOB_STEPS 0x10u
 
 static Stage9Raft *raft_of(Object *o)
@@ -73,7 +77,8 @@ static void note_ridden(unsigned slot)
     Stage9Raft *r = raft_of(&g.objects[slot]);
     bool pushed = stage9_push_on_when_hit(slot);
 
-    r->ridden = (uint8_t)(r->ridden << 1 | (pushed ? 1u : 0u));
+    r->ridden_before = r->ridden;
+    r->ridden = pushed;
 }
 
 /*
@@ -93,13 +98,13 @@ static void raft_follow(unsigned slot)
         return;
     }
     g.player_push |= PUSH_RIDING;
-    g.push_x = (uint16_t)o->vx;
+    g.push_x = o->vx;
     o->loop_flags |= LOOP_STAYS_PUT;
 }
 
 static void ride_or_drift(unsigned slot)
 {
-    if ((raft_of(&g.objects[slot])->ridden & 0x01u) != 0) {
+    if (raft_of(&g.objects[slot])->ridden) {
         raft_follow(slot);
         return;
     }
@@ -116,7 +121,7 @@ void stage9_nudge_by_wave(unsigned slot, uint8_t *wave)
 
     if ((g.wave_counter & 0x07u) != 0)
         return;
-    object_set_px_y(o, (uint16_t)(object_px_y(o) + (uint16_t)stage9_raft_wave_step(*wave)));
+    object_set_px_y(o, (uint16_t)(object_px_y(o) + stage9_raft_wave_step(*wave)));
     (*wave)++;
 }
 
@@ -131,16 +136,14 @@ void stage9_fall_up_to_speed_7(unsigned slot)
 
     if (o->vy >= FALL_LIMIT)
         return;
-    o->vy = (int16_t)((uint16_t)o->vy + FALL_GRAVITY);
+    o->vy = (int16_t)(o->vy + FALL_GRAVITY);
 }
 
 static void sink_when_due(unsigned slot)
 {
     const Stage9Raft *r = raft_of(&g.objects[slot]);
 
-    if ((r->frames >> 8) != 0)
-        return;
-    if ((uint8_t)r->frames < FALL_AFTER)
+    if (r->frames < FALL_AFTER || r->frames >= FALL_UNTIL)
         return;
     stage9_fall_up_to_speed_7(slot);
 }
@@ -157,9 +160,7 @@ void stage9_carry_player_y(unsigned slot, bool ridden)
     if (!ridden)
         return;
     /* B: the add is on his place within the screen (fraction and pixel, 16 bits, carrying no further); his Y screen is run-time state and stays */
-    uint16_t in_screen = (uint16_t)player->y;
-
-    player->y = (player->y - in_screen) + (uint16_t)(in_screen + (uint16_t)o->vy);
+    object_move_y_in_screen(player, o->vy);
 }
 
 /*
@@ -184,23 +185,23 @@ void stage9_kind_23(unsigned slot)
     note_ridden(slot);
     if (g.sub_step == SUB_STEP_RIDING) {
         g.raft_rider |= (uint8_t)(g.objects[PLAYER_SLOT].facing_left & RIDER_FACING);
-        if ((r->ridden & 0x01u) != 0)
+        if (r->ridden)
             g.raft_rider |= RIDER_RODE;
     }
     stage9_nudge_by_wave(slot, &r->wave);
     o->loop_flags &= (uint8_t)~LOOP_STAYS_PUT;
     sink_when_due(slot);
     object_apply_velocity_y(slot);
-    stage9_carry_player_y(slot, (r->ridden & 0x01u) != 0);
+    stage9_carry_player_y(slot, r->ridden);
     ride_or_drift(slot);
 }
 
 /* Its X speed back to its anchor in one frame (the speed's fraction 0), at an end of its swing. */
 static void swing_back(Object *o)
 {
-    uint8_t away = (uint8_t)(level_x(o) - raft_of(o)->anchor_x);
+    int8_t away = (int8_t)(level_x(o) - raft_of(o)->anchor_x);       /* the original works on the low byte of the distance */
 
-    o->vx = (int16_t)(uint16_t)((uint8_t)(-away) << 8);
+    o->vx = (int16_t)(-away * 256);
 }
 
 /*
@@ -213,20 +214,19 @@ static void swinging_platform(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Stage9Raft *r = raft_of(o);
-    uint8_t before = (uint8_t)(r->swing >> 8);
+    uint16_t before = r->swing;
     uint32_t swing;
 
-    o->vx = (int16_t)(uint16_t)(scale_by_cosine(before, stage9_raft_swing_amplitude(o->start_arg)) >> 8);
-    swing = (uint32_t)r->swing + stage9_raft_swing_rate(o->start_arg);
+    o->vx = scale_by_cosine((uint8_t)(before >> 8), stage9_raft_swing_amplitude(o->start_arg));
+    swing = (uint32_t)before + stage9_raft_swing_rate(o->start_arg);
     r->swing = (uint16_t)swing;
     if (o->start_arg == 0) {
-        if (swing <= 0xFFFFu)
+        if (swing < SWING_WHOLE_TURN)
             return;
         r->swing = 0;
     } else {
-        if ((r->swing & 0x8000u) == 0)
-            return;
-        if ((before & 0x80u) != 0)
+        /* it comes to the half turn from below this frame */
+        if (r->swing < SWING_HALF_TURN || before >= SWING_HALF_TURN)
             return;
         r->swing = SWING_START_ARGUED;
     }
@@ -242,18 +242,17 @@ static void bob_by_table(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Stage9Raft *r = raft_of(o);
-    uint8_t step;
 
-    if ((r->bob & 0x80u) == 0)
+    if (!r->dipping)
         return;
-    step = (uint8_t)(r->bob & 0x7Fu);
-    if (step == BOB_STEPS) {
-        r->bob = 0;
+    if (r->dip_step == BOB_STEPS) {
+        r->dipping = false;
+        r->dip_step = 0;
         return;
     }
     /* B: the raft's Y screen and fraction are run-time state (it sank and rose with the wave); the dip moves its place within the screen. */
-    object_add_px_y_in_screen(o, stage9_raft_bob_step(step));
-    r->bob++;
+    object_add_px_y_in_screen(o, stage9_raft_bob_step(r->dip_step));
+    r->dip_step++;
 }
 
 /*
@@ -281,8 +280,10 @@ void stage9_kind_43(unsigned slot)
     }
     note_ridden(slot);
     swinging_platform(slot);
-    if ((r->ridden & 0x03u) == 0x01u && (r->bob & 0x80u) == 0)
-        r->bob = 0x80;
+    if (r->ridden && !r->ridden_before && !r->dipping) {
+        r->dipping = true;
+        r->dip_step = 0;
+    }
     bob_by_table(slot);
     o->loop_flags &= (uint8_t)~LOOP_STAYS_PUT;
     ride_or_drift(slot);

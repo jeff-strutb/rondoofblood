@@ -7,13 +7,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "data/data_internal.h"
 #include "data/hud_data.h"
 #include "data/hud_tables.h"
 #include "system/stage.h"
 #include "system/state.h"
 
-#define STEP_PAIR_MASK 0xFEu            /* the step's address is by the step rounded down to even */
-#define WAVE_MASK 7u                    /* the boss flash's mask is by the flash's step, its low three bits */
 
 /* The tables of the stage the game holds. */
 static const HudData *hud(void)
@@ -45,7 +44,7 @@ uint8_t hud_wave_script(unsigned x)
 
 uint8_t hud_frame_for_state(uint8_t state)
 {
-    return hud()->frames_for_state[state];
+    return hud()->frames_for_state[within(state, HUD_ITEM_FRAMES, "frame for state")];
 }
 
 uint8_t hud_sequence_first_script(unsigned step)
@@ -68,9 +67,9 @@ uint8_t hud_sequence_list(unsigned step)
     return hud()->sequence[within(step, SEQUENCE_STEPS, "sequence")].list;
 }
 
-TileWord hud_tile_step_word(unsigned step)
+TileWord hud_tile_step_word(unsigned pair)
 {
-    return hud()->tile_step_words[within((step & STEP_PAIR_MASK) >> 1, HUD_TILE_STEP_PAIRS, "tile step")];
+    return hud()->tile_step_words[within(pair, HUD_TILE_STEP_PAIRS, "tile step")];
 }
 
 uint8_t hud_tile_row_value(unsigned row, unsigned entry)
@@ -85,7 +84,7 @@ TileWord hud_boss_flash_cell(unsigned index)
 
 uint8_t hud_boss_flash_mask(unsigned step)
 {
-    return hud()->boss_flash_masks[step & WAVE_MASK];
+    return hud()->boss_flash_masks[data_index(step, 8u, __func__)];
 }
 
 uint8_t hud_walk_scroll_step(unsigned route)

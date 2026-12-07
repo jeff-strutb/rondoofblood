@@ -55,11 +55,17 @@ static const MapPlace SCORE_LINE = { 22, 21 };      /* and where the record's pr
 #define ATTRIBUTE_BOUGHT 0x51
 #define ATTRIBUTE_NOT_BOUGHT 0x41
 #define ENTRY_SECOND_FLAG_BYTE 8        /* entries 8 on keep their bought bit in the next byte */
+#define CURSOR_AFTER_MARKS 0x17         /* the cursor on leaving the slot panel with the records flag clear, set */
+#define CURSOR_AFTER_RECORDS 0x16
+#define SCROLL_HALF 0x80                /* the scroll's pixel in its screen past which the step ramps down */
+#define MARK_DIGITS 2
+#define PRICE_DIGITS 6                  /* "00" and the price's four digits */
 #define ENTRY_LAST_SPECIAL 13           /* the entry that is a bit of the slot's first byte */
 #define PAGE_ROW_SEVEN 7                /* the object's page 7 shows the entry 14's price */
 #define ENTRY_PRICE_LAST 14
 #define SCORE_GROUP_BYTES 3
-#define MARK_BCD_ADJUST 0x06            /* a mark number over 9 is made BCD: 10 becomes $10 */
+#define SLOT_MARK_OBJECTS 4
+static const uint8_t SLOT_MARK_OBJECT[SLOT_MARK_OBJECTS] = { 0x31, 0x32, 0x2F, 0x30 };  /* the objects the first byte's bits 0 to 3 keep */
 
 static uint8_t scroll_target;           /* the scroll's high byte a page slides to */
 STATE_KEEP(scroll_target);
@@ -72,16 +78,17 @@ STATE_KEEP(travel);
 
 /*
  * @routine 00DE:11D DrawSlotMark
- * WHAT IT DOES: Draws the selected slot's mark number plus one as a BCD number at (4, 11), and the mark's string.
+ * WHAT IT DOES: Draws the selected slot's mark number plus one as two digits at (4, 11), and the mark's string.
+ * HOW: The original adds 6 to a number of 10 or more to make it packed decimal and writes its two bytes' digits; the digits
+ * of the number are drawn by division. The mark is under MUSIC_CHOICES (13), so the number is 1 to 13.
  */
 void menu_draw_slot_mark(void)
 {
-    unsigned mark = g.menu_slot_music[g.save_slot % MENU_SLOTS];
-    unsigned number = mark + 1;
+    unsigned mark = g.menu_slot_music[menu_slot_index(g.save_slot)];
 
-    if (number >= 0x0A)
-        number = (number + MARK_BCD_ADJUST) & 0xFF;
-    (void)menu_write_hex_byte(MARK_NUMBER, (uint8_t)number);
+    if (mark >= MUSIC_CHOICES)
+        menu_stop("DrawSlotMark", mark, MUSIC_CHOICES);
+    (void)menu_write_digits(MARK_NUMBER, mark + 1, MARK_DIGITS);
     menu_draw_file_text(file_menu_mark_text(mark));
 }
 
@@ -104,12 +111,22 @@ bool menu_slot_entry_reached(unsigned entry)
     }
 }
 
-/* Whether the selected slot has bought entry `entry`: its bit in the slot's byte $22 (entries 0 to 7) or $23. */
+/* Whether the selected slot has bought entry `entry`: its bit in the slot's byte $22 (entries 0 to 7) or $23. The original tests
+   this inline in DrawSlotRecord, DrawRecordList and ShowShopLine. */
 bool menu_slot_entry_bought(unsigned entry)
 {
     unsigned at = entry >= ENTRY_SECOND_FLAG_BYTE ? 1u : 0u;
 
     return (slot_data(g.save_slot)->bought[at] & file_menu_bought_mask(entry)) != 0;
+}
+
+/* Entry `entry`'s bit in the byte $22 (entries 0 to 7) or $23 of the selected slot set; the original does this inline in
+   FileMenuShopStep. */
+void menu_slot_entry_set_bought(unsigned entry)
+{
+    unsigned at = entry >= ENTRY_SECOND_FLAG_BYTE ? 1u : 0u;
+
+    slot_data(g.save_slot)->bought[at] |= file_menu_bought_mask(entry);
 }
 
 /*
@@ -119,33 +136,35 @@ bool menu_slot_entry_bought(unsigned entry)
  */
 bool menu_slot_score_reaches(unsigned entry)
 {
-    /* the price is a packed decimal word; the original compared the third byte, then the second and first with the price's high and low:
-       for decimal digits that is the numbers compared */
-    return slot_data(g.save_slot)->score_total >= decimal_number(file_menu_record_score(entry));
+    /* the original compared the score's third byte, then its second and first with the price's high and low; the prices on the
+       disc are valid packed decimal, so that is the two numbers compared */
+    return slot_data(g.save_slot)->score_total >= file_menu_record_price(entry);
 }
 
 /*
  * @routine 00DE:4EF WriteDimHexByte
- * WHAT IT DOES: Writes a byte as two digit tiles with palette 6 at a map place; returns the place after.
+ * WHAT IT DOES: Writes a number's `count` decimal digits as digit tiles with palette 6 at a map place (the original wrote the
+ * packed bytes, two digits a byte); returns the place after.
  */
-static MapPlace write_dim_hex_byte(MapPlace at, uint8_t byte)
+static MapPlace write_dim_digits(MapPlace at, uint32_t value, unsigned count)
 {
-    npce_map_entry entries[2];
+    npce_map_entry entries[PRICE_DIGITS];
+    uint32_t place = 1;
 
-    entries[0] = map_entry_of(PALETTE_DIM, (uint8_t)((byte >> 4) | DIGIT_TILE_ATTRIBUTE));
-    entries[1] = map_entry_of(PALETTE_DIM, (uint8_t)((byte & 0x0F) | DIGIT_TILE_ATTRIBUTE));
-    map_put_row(at.column, at.row, entries, 2);
-    return map_place_after(at, 2);
+    if (count > PRICE_DIGITS)
+        menu_stop("WriteDimHexByte", count, PRICE_DIGITS);
+    for (unsigned i = 1; i < count; i++)
+        place *= 10u;
+    for (unsigned i = 0; i < count; i++, place /= 10u)
+        entries[i] = map_entry_of(PALETTE_DIM, (uint8_t)((value / place % 10u) | DIGIT_TILE_ATTRIBUTE));
+    map_put_row(at.column, at.row, entries, count);
+    return map_place_after(at, count);
 }
 
 /* The price line lit: "00" and the entry's price, six digits at (22, 21). */
 static void price_line_lit(unsigned index)
 {
-    unsigned price = file_menu_record_score(index);
-    MapPlace at = menu_write_hex_byte(SCORE_LINE, 0);
-
-    at = menu_write_hex_byte(at, (uint8_t)(price >> 8));
-    (void)menu_write_hex_byte(at, (uint8_t)price);
+    (void)menu_write_digits(SCORE_LINE, file_menu_record_price(index), PRICE_DIGITS);
 }
 
 /*
@@ -157,21 +176,16 @@ static void price_line_lit(unsigned index)
 void menu_draw_slot_record(unsigned object)
 {
     unsigned entry = CURSOR_ROW(&OBJ(object));
-    MapPlace at;
-    unsigned price;
 
     if (entry == PAGE_ROW_SEVEN)
         entry = ENTRY_PRICE_LAST;
     else if (CURSOR_VALUE(&OBJ(object)) != 0)
-        entry = (entry + PAGE_ROW_SEVEN) & 0xFF;
+        entry += PAGE_ROW_SEVEN;        /* a byte in the original; an entry past the table stops in the table's lookups */
     if (menu_slot_entry_bought(entry) || menu_slot_score_reaches(entry)) {
         price_line_lit(entry);
         return;
     }
-    price = file_menu_record_score(entry);
-    at = write_dim_hex_byte(SCORE_LINE, 0);
-    at = write_dim_hex_byte(at, (uint8_t)(price >> 8));
-    (void)write_dim_hex_byte(at, (uint8_t)price);
+    (void)write_dim_digits(SCORE_LINE, file_menu_record_price(entry), PRICE_DIGITS);
 }
 
 /*
@@ -243,19 +257,20 @@ void menu_draw_used_slot_rows(void)
 /* The scroll's step along X grown by $40, or shrunk by $40 with the high byte counted up on a borrow too. */
 static void scroll_step_ramp(bool shrink)
 {
-    int step = g.step_x[0];
+    int16_t step = g.step_x[0];
+    uint8_t fraction = step_fraction(step);
 
     if (!shrink) {
         g.step_x[0] = (int16_t)(step + RAMP_STEP);
         return;
     }
-    /* The low byte takes $40 off (it wraps) and, on a borrow, the high byte goes UP one (the original's quirk): the low byte's new
-       value is the whole step less $40 either way, and the high byte is one more than the whole subtraction's on a borrow (which
-       lowers it by one), so a borrow adds $200 to the whole result. */
-    step -= RAMP_STEP;
-    if (step_fraction(g.step_x[0]) < RAMP_STEP)
-        step += 0x200;
-    g.step_x[0] = (int16_t)step;
+    /* wrong: the original takes $40 off the low byte (it wraps) and, when that borrows, adds ONE to the high byte (INC, where the
+       borrow of a subtraction would take one off): FileMenuSlideLeft's and FileMenuSlideBack's ramp, reachable once the step's
+       low byte is under $40 (its multiples of $40 reach 0). Kept as the original has it. */
+    step = step_with_fraction(step, (uint8_t)(fraction - RAMP_STEP));
+    if (fraction < RAMP_STEP)
+        step = step_with_whole(step, (int8_t)(step_whole(step) + 1));
+    g.step_x[0] = step;
 }
 
 /*
@@ -270,12 +285,12 @@ WaitRun file_slide_left(void)
 
     menu_animate_character_choice();
     menu_cursor_jitter();
-    scroll_step_ramp((scroll_px_in_screen(g.scroll_x[0]) & 0x80) != 0);
+    scroll_step_ramp(scroll_px_in_screen(g.scroll_x[0]) >= SCROLL_HALF);
     before = g.scroll_x[0];
     g.scroll_x[0] = (before + (uint16_t)g.step_x[0]) & OBJ_POS_MASK;       /* the step is added unsigned, 24 bits */
-    g.menu_scroll_kept = scroll_px(before);
+    g.menu_scroll_kept = (int16_t)scroll_px(before);
     if (scroll_screen(g.scroll_x[0]) == scroll_target)
-        g.scroll_x[0] = (uint32_t)scroll_screen(g.scroll_x[0]) << 16;      /* the pixel in the screen and the fraction zeroed: the screen alone */
+        g.scroll_x[0] = scroll_with_screen(0, scroll_screen(g.scroll_x[0]));      /* the pixel in the screen and the fraction zeroed */
     menu_objects_shift_by_scroll();
     if (scroll_screen(g.scroll_x[0]) != scroll_target)
         return WAIT_DONE;
@@ -309,11 +324,11 @@ WaitRun file_slide_back(void)
 {
     menu_animate_character_choice();
     menu_cursor_jitter();
-    scroll_step_ramp((scroll_px_in_screen(travel) & 0x80) != 0);
+    scroll_step_ramp(scroll_px_in_screen(travel) >= SCROLL_HALF);
     travel = (travel + (uint16_t)g.step_x[0]) & OBJ_POS_MASK;          /* the step is added unsigned, 24 bits */
     if (scroll_screen(travel) != 0)
-        travel = (uint32_t)scroll_screen(travel) << 16;      /* cleared to a whole panel: the screen alone */
-    g.menu_scroll_kept = scroll_px(g.scroll_x[0]);
+        travel = scroll_with_screen(0, scroll_screen(travel));      /* cleared to a whole panel */
+    g.menu_scroll_kept = (int16_t)scroll_px(g.scroll_x[0]);
     g.scroll_x[0] = (((uint32_t)scroll_target << 16) - travel) & OBJ_POS_MASK;
     menu_objects_shift_by_scroll();
     if (scroll_screen(travel) == 0)
@@ -334,8 +349,9 @@ static void return_page(void)
 
     menu_cursor_jitter();
     if (chosen < SLOT_ITEMS_END)
-        chosen = 8;
-    menu_set_page((uint8_t)(chosen - 1));
+        menu_set_page(PAGE_CHARACTER);
+    else
+        menu_set_page((uint8_t)(chosen - 1));
 }
 
 /*
@@ -359,7 +375,7 @@ WaitRun file_slide_end(void)
             if (!menu_event_test(2) != want_empty)
                 slot = 3;
         }
-        value = (value - 1 + slot) & 0xFF;
+        value = value - 1 + slot;       /* at most $9E - 1 + 3 = $A0 over the table: the original's byte add does not wrap */
     }
     menu_cursor_set_value((uint8_t)value);
     return_page();
@@ -375,9 +391,9 @@ WaitRun file_back_start(void)
 {
     unsigned value;
 
-    list_channel_start(0, 2, LIST_BACK);
+    list_channel_start(0, LIST_KIND_ONCE, LIST_BACK);
     if (g.menu_chosen_item < SLOT_ITEMS_END)
-        value = g.menu_show_records != 0 ? 0x16u : 0x17u;
+        value = g.menu_show_records != 0 ? CURSOR_AFTER_RECORDS : CURSOR_AFTER_MARKS;
     else
         value = (unsigned)g.menu_selected_slot + ITEM_FIRST_SLOT;
     menu_cursor_set_value((uint8_t)value);
@@ -419,9 +435,9 @@ WaitRun file_slide_prepare(void)
  */
 WaitRun file_list_start(void)
 {
-    unsigned list = g.menu_chosen_item < SLOT_ITEMS_END ? LIST_MARKS + (g.menu_show_records & 0xFFu) : LIST_ITEMS;
+    unsigned list = g.menu_chosen_item < SLOT_ITEMS_END ? LIST_MARKS + g.menu_show_records : LIST_ITEMS;
 
-    list_channel_start(0, 2, (uint8_t)list);
+    list_channel_start(0, LIST_KIND_ONCE, (uint8_t)list);
     scroll_target = (uint8_t)(scroll_screen(g.scroll_x[0]) + 1);
     menu_cursor_set_value(0);
     menu_cursor_jitter();
@@ -447,7 +463,7 @@ WaitRun file_list_draw(void)
         list = OBJECTS_MARK;
     } else {
         menu_draw_chosen_item_digit();
-        menu_draw_slot_name(g.save_slot + 12u);
+        menu_draw_slot_name(menu_slot_index(g.save_slot) + 12u);
         menu_draw_slot_score();
         CURSOR_VALUE(&OBJ(PICK_OBJECT)) = 0;
         CURSOR_ROW(&OBJ(PICK_OBJECT)) = 0;
@@ -504,7 +520,7 @@ WaitRun file_slide_start(void)
 
     if (list == 0)
         list = (slot_data(chosen - 1)->character_bits & BIT_HAS_DATA) != 0 ? LIST_SLOT_DATA : LIST_SLOT_NEW;
-    list_channel_start(0, 2, (uint8_t)list);
+    list_channel_start(0, LIST_KIND_ONCE, (uint8_t)list);
     scroll_target = (uint8_t)(scroll_screen(g.scroll_x[0]) + 1);
     menu_cursor_set_value(0);
     menu_cursor_jitter();
@@ -513,7 +529,7 @@ WaitRun file_slide_start(void)
 }
 
 /*
- * WHAT IT DOES: Gives the slot panel its character picture (objects $33 and $34), with the frame of the one beside it when the
+ * WHAT IT DOES: The picture part of FileMenuSlideDraw (00C4:16C), also used by the map's leave draw: gives the slot panel its character picture (objects $33 and $34), with the frame of the one beside it when the
  * slot has data, and puts out the marks of what the slot has not done (objects $31, $32, $2F and $30 by the first byte's bits
  * 0 to 3).
  */
@@ -526,14 +542,10 @@ void menu_slot_pictures(unsigned slot)
     PORTRAIT_SHOWN(&OBJ(CHARACTER_OBJECT)) = (uint8_t)character;
     if (bits & BIT_HAS_DATA)
         OBJ(FLASH_OBJECT).frame = file_menu_picture_by_character(character);
-    if (!(bits & 0x01))
-        OBJ(0x31).frame = 0;
-    if (!(bits & 0x02))
-        OBJ(0x32).frame = 0;
-    if (!(bits & 0x04))
-        OBJ(0x2F).frame = 0;
-    if (!(bits & 0x08))
-        OBJ(0x30).frame = 0;
+    for (unsigned bit = 0; bit < SLOT_MARK_OBJECTS; bit++) {
+        if (!(bits & (1u << bit)))
+            OBJ(SLOT_MARK_OBJECT[bit]).frame = 0;
+    }
 }
 
 /*
@@ -553,19 +565,19 @@ WaitRun file_slide_draw(void)
     if (chosen == ITEM_COPY) {
         menu_draw_slot_rows(0);
     } else if (chosen >= ITEM_RECORDS_FIRST) {
-        list_channel_start(0, 2, (uint8_t)(chosen + LIST_COMMANDS));
+        list_channel_start(0, LIST_KIND_ONCE, (uint8_t)(chosen + LIST_COMMANDS));
         menu_draw_used_slot_rows();
     } else if ((slot_data(chosen - 1)->reached[0] & BIT_FULL) == 0) {
-        list_channel_start(0, 2, LIST_NOT_FULL);
+        list_channel_start(0, LIST_KIND_ONCE, LIST_NOT_FULL);
         not_full = true;
     }
     menu_set_slot_not_full(not_full);
     if (chosen < SLOT_ITEMS_END) {
-        g.save_slot = (uint8_t)(chosen - 1);
+        g.save_slot = (int8_t)(chosen - 1);
         menu_draw_slot_details();
         menu_draw_cursor_row_digit();
-        menu_draw_slot_name(g.save_slot + 6u);
-        menu_draw_slot_percent(g.save_slot + 6u);
+        menu_draw_slot_name(menu_slot_index(g.save_slot) + 6u);
+        menu_draw_slot_percent(menu_slot_index(g.save_slot) + 6u);
     }
     kind = file_menu_kind_by_item(chosen);
     if (kind == 0)

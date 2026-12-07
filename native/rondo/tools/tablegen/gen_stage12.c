@@ -91,6 +91,8 @@ static void item(unsigned i, unsigned per_line)
 #define SPLASH_PICKS 4u                 /* the pick is a random byte masked to 3 */
 #define PIECES 8u                       /* the burst's eight numbers: BURST_COUNT, the only place that starts kind $2B with a number */
 #define BOX_ROWS 6u                     /* the leader's frame is $43 to $48 (BOX_FIRST_FRAME, BOX_END_FRAME) */
+#define FACINGS 2u                      /* a facing, or a way: 0 or 1 */
+#define START_ANGLES 8u                 /* facing * 4 + the start argument (0 to 3) */
 #define SHIELD_ROWS 3u                  /* the leader's frame is $74 to $76 (SHIELD_FIRST_FRAME, SHIELD_END_FRAME) */
 
 static void emit_stage12(void)
@@ -126,11 +128,11 @@ static void emit_stage12(void)
     tg_print("    .hover_list = hover_list,\n");
     tg_print("    .burst_list = burst_list,\n");
     tg_print("    .bit_list = bit_list,\n");
-    U8S("scatter_steps", 256, stage12_scatter_step(i));         /* by facing, a byte */
-    U8S("scatter_headings", 256, stage12_scatter_heading(i));
-    I16S_HIGH("start_steps", 256, stage12_start_step(i));
-    U8S("start_angles", 256, stage12_start_angle(i));           /* by facing * 4 + the start argument, in a byte */
-    I16S_HIGH("above_steps", 256, stage12_above_step(i));
+    U8S("scatter_steps", FACINGS, stage12_scatter_step(i));         /* by facing, a byte */
+    U8S("scatter_headings", FACINGS, stage12_scatter_heading(i));
+    I16S_HIGH("start_steps", FACINGS, stage12_start_step(i));
+    U8S("start_angles", START_ANGLES, stage12_start_angle(i));           /* by facing * 4 + the start argument, in a byte */
+    I16S_HIGH("above_steps", FACINGS, stage12_above_step(i));
     PAIRS("shield_offsets", SHIELD_ROWS, stage12_shield_dx(i), stage12_shield_dy(i));
     tg_print("};\n");
 }
@@ -142,7 +144,12 @@ TG_UNIT(tg_stage12, "stage12_data", "data/stage12_data.h", load, emit_stage12, f
 #define TOSS_ENTRIES 8u                 /* THROWN_ENTRIES (object/stage12_more.c) */
 #define RUSH_BOSSES 5u                  /* g.boss_beaten at the start of a boss is 0 to RUSH_LAST_BOSS (4): it counts on only in state 3,
                                            and the fifth boss goes to state 5, which ends the kind */
-#define FLICKER_MASKS 16u               /* the timer's high nibble */
+#define FLICKER_MASKS 8u                /* the timer starts at LOAD_TIMER ($70) and counts down: its high nibble is 0 to 7 */
+#define RUSH_ADPCM 6u                   /* the six values the reference lists (StartSlot16KindByField92_12DAAdpcm) */
+#define STREAMER_X 32u                  /* eight streamers, four entries each */
+#define STREAMER_Y 30u                  /* the X table two bytes on: number*4+facing is 0 to 29 */
+#define CARRIER_ARGS 3u                 /* the carrier's start argument */
+#define SPINNER_ARGS 16u                /* the spinner's start argument */
 #define BOSS_POINTS 4u                  /* ORBIT_POINTS */
 #define BOSS_RATES 8u                   /* ORBIT_RATES */
 #define CYCLE_PLACES 8u                 /* each cycle is read by its count's low three bits */
@@ -230,7 +237,7 @@ static void emit_more(void)
     U8S("toss_counts", TOSS_ENTRIES, stage12_toss_count(i));
     SPEEDS("toss_speeds", TOSS_ENTRIES, stage12_toss_vx(i), stage12_toss_vy(i));
     /* kind $27 */
-    U8S("rush_adpcm", RUSH_BOSSES, stage12_rush_adpcm(i));
+    U8S("rush_adpcm", RUSH_ADPCM, stage12_rush_adpcm(i));
     U8S("rush_kinds", RUSH_BOSSES, stage12_rush_kind(i));
     U8S("rush_scripts", RUSH_BOSSES, stage12_rush_script(i));
     /* kind $28 */
@@ -254,14 +261,14 @@ static void emit_more(void)
     LIST_REF(debris_list);
     /* kind $2C */
     LIST_REF(lead_walk_list);
-    I16S("lead_walk_speeds", 128, stage12_lead_walk_speed(i));  /* by its way doubled in a byte */
-    U8S("lead_facing_angles", 256, stage12_lead_facing_angle(i));
+    I16S("lead_walk_speeds", FACINGS, stage12_lead_walk_speed(i));  /* by its way doubled in a byte */
+    U8S("lead_facing_angles", FACINGS, stage12_lead_facing_angle(i));
     U8S("lead_cycle", CYCLE_PLACES, stage12_lead_cycle(i));
     LIST_REF(lead_spit_list);
     LIST_REF(lead_bob_list);
-    I16S("lead_launch", 128, (unsigned)stage12_lead_launch(i) << 8 | stage12_lead_launch(i));   /* a word a facing, its first byte read, both halves */
+    I16S("lead_launch", FACINGS, (unsigned)stage12_lead_launch(i) << 8 | stage12_lead_launch(i));   /* a word a facing, its first byte read, both halves */
     LIST_REF(lead_charge_list);
-    I16S("lead_charge_speeds", 128, stage12_lead_charge_speed(i));
+    I16S("lead_charge_speeds", FACINGS, stage12_lead_charge_speed(i));
     LIST_REF(lead_fall_list);
     U8S("lead_script_counts", LEAD_SCRIPT_COUNTS, stage12_lead_script_count(i));
     tile_words("lead_patterns", LEAD_PATTERNS, stage12_lead_pattern_word);
@@ -271,7 +278,7 @@ static void emit_more(void)
     tg_print("    .streamer_offsets_x = {\n");
     for (unsigned table = 0; table < 2u; table++) {
         tg_print("    [%u] = {", table);
-        for (unsigned i = 0; i < 256u; i++) {
+        for (unsigned i = 0; i < STREAMER_X; i++) {
             item(i, 16);
             tg_print("0x%02X,", stage12_streamer_offset_x(table, i));
         }
@@ -281,7 +288,7 @@ static void emit_more(void)
     tg_print("    .streamer_offsets_y = {\n");
     for (unsigned table = 0; table < 2u; table++) {
         tg_print("    [%u] = {", table);
-        for (unsigned i = 0; i < 256u; i++) {
+        for (unsigned i = 0; i < STREAMER_Y; i++) {
             item(i, 16);
             tg_print("0x%02X,", stage12_streamer_offset_y(table, i));
         }
@@ -290,13 +297,13 @@ static void emit_more(void)
     tg_print("    },\n");
     /* kind $2F */
     LIST_REF(spit_list);
-    I16S_HIGH("spit_steps", 256, stage12_spit_step(i));
-    I16S("spit_speeds", 128, stage12_spit_speed(i));
+    I16S_HIGH("spit_steps", FACINGS, stage12_spit_step(i));
+    I16S("spit_speeds", FACINGS, stage12_spit_speed(i));
     LIST_REF(spit_fly_list);
     /* kind $31 */
     LIST_REF(walker1_arms_list);
     tg_print("    .walker1_walk_lists = { walker1_walk_list_0, walker1_walk_list_1, },\n");
-    I16S("walker1_walk_speeds", 128, stage12_walker1_walk_speed(i));
+    I16S("walker1_walk_speeds", FACINGS, stage12_walker1_walk_speed(i));
     U8S("walker1_cycle", CYCLE_PLACES, stage12_walker1_cycle(i));
     LIST_REF(walker1_roar_list);
     LIST_REF(walker1_small_list);
@@ -304,21 +311,21 @@ static void emit_more(void)
     LIST_REF(walker1_shoot_list);
     /* kind $34 */
     tg_print("    .carrier_places = {");
-    for (unsigned i = 0; i < 64u; i++) {
+    for (unsigned i = 0; i < CARRIER_ARGS; i++) {
         item(i, 4);
         tg_print("{ 0x%04X, 0x%04X },", stage12_carrier_x(i), stage12_carrier_y(i));
     }
     tg_print("\n    },\n");
-    I16S("carrier_speeds", 128, stage12_carrier_vx(i));
+    I16S("carrier_speeds", CARRIER_ARGS, stage12_carrier_vx(i));
     /* kind $35 */
-    U8S("spinner_angles", 256, stage12_spinner_angle(i));
-    U8S("spinner_waits", 256, stage12_spinner_wait(i));
-    U16S("spinner_speeds", 128, stage12_spinner_speed(i));
-    U8S("spinner_turns", 256, stage12_spinner_turn(i));
+    U8S("spinner_angles", SPINNER_ARGS, stage12_spinner_angle(i));
+    U8S("spinner_waits", SPINNER_ARGS, stage12_spinner_wait(i));
+    U16S("spinner_speeds", SPINNER_ARGS, stage12_spinner_speed(i));
+    U8S("spinner_turns", FACINGS, stage12_spinner_turn(i));
     tg_print("    .spinner_lists = { spinner_list_0, spinner_list_1, spinner_list_2, spinner_list_3, },\n");
     /* kind $37 */
     LIST_REF(walker2_walk_list);
-    I16S("walker2_walk_speeds", 128, stage12_walker2_walk_speed(i));
+    I16S("walker2_walk_speeds", FACINGS, stage12_walker2_walk_speed(i));
     U8S("walker2_cycle", CYCLE_PLACES, stage12_walker2_cycle(i));
     LIST_REF(walker2_chase_list);
     LIST_REF(walker2_strike_list);

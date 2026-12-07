@@ -11,13 +11,23 @@
 #include "math/math.h"
 #include "object/stage9.h"
 #include "player/player.h"
+#include "system/progress.h"
+#include <stdio.h>
+#include <stdlib.h>
+
+/* A state, substate or kind the routine has no case for stops the run with a message (it is not handled silently). */
+static void stop_unhandled(const char *routine, const char *what, unsigned value, unsigned limit)
+{
+    fprintf(stderr, "rondo: %s: %s %u is past the last handled one (%u)\n", routine, what, value, limit);
+    exit(1);
+}
 
 typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* place 0 (work_d): frames before it turns to throw */
-    uint8_t side;                       /* place 1 (work_e): which way it drifts (0 right, 1 left) */
-    uint8_t throws;                     /* place 2 (work_f): counted on as it throws; its low two bits pick its next wait */
-    uint8_t paces;                      /* place 3 (work_g): its paces before it turns (with a start argument) */
-    uint8_t hop;                        /* place 4 (work_h): its hop's step */
+    uint8_t wait;                       /* frames before it turns to throw */
+    uint8_t side;                       /* which way it drifts (0 right, 1 left) */
+    uint8_t throws;                     /* counted on as it throws; its low two bits pick its next wait */
+    uint8_t paces;                      /* its paces before it turns (with a start argument) */
+    uint8_t hop;                        /* its hop's step */
 } Stage9Diver;
 OBJECT_OWN_FITS(Stage9Diver);
 
@@ -25,14 +35,14 @@ OBJECT_OWN_FITS(Stage9Diver);
 #define HIT_DEAD 0x80u
 #define DIVER_FIRST_WAIT 0x50
 #define DIVER_TOP_Y 0x0002u
-#define LEVEL_X_NEAR_START 0x0150u      /* short of level X $150 it dives at once */
+#define LEVEL_X_NEAR_START 0x0150       /* short of level X $150 it dives at once */
 #define PACE_FRAME 0x41                 /* its first pacing frame */
 #define PACE_TURN_AFTER 0x05u
 #define PACE_TURN_Y 0x78
 #define BOX_HALF_W 0x04
 #define BOX_HALF_H 0x0F
 #define DIVE_NEAR 0x30u
-#define DIVE_DOWN_HIGH 0x20             /* its dive: one step of 32 down */
+#define DIVE_DOWN_VY 0x2000             /* its dive: one step of 32 down */
 #define DIVE_BOX_HALF_W 0x08
 #define DIVE_BOX_HALF_H 0x12
 #define DIVE_FRAME 0x22
@@ -43,7 +53,7 @@ OBJECT_OWN_FITS(Stage9Diver);
 #define REQUEST_WALL 0x22               /* the wall probe with the push */
 #define THROW_FRAME 0x2C
 #define THROW_KIND 0x39
-#define LEAP_VY_HIGH 0xFD
+#define LEAP_VY (-0x0300)               /* its leap's Y speed */
 #define BURST_FRAME 0x41
 #define BURST_PIECES 6u
 #define BURST_KIND 0x3A
@@ -68,13 +78,18 @@ static void restart_animation(Object *o)
  * @routine 0EBE:1EF LevelXBefore150_0EBE
  * WHAT IT DOES: Whether its X in the level (the scroll's X plus its own) is under $150, or negative.
  */
-static bool level_x_before_150(unsigned slot)
+static bool level_x_before_near_start(unsigned slot)
 {
-    uint16_t level = (uint16_t)(scroll_level_x(0) + object_px_x(&g.objects[slot]));
+    int16_t level = (int16_t)(scroll_level_x(0) + object_px_x(&g.objects[slot]));
 
-    if ((level & 0x8000u) != 0)
-        return true;
     return level < LEVEL_X_NEAR_START;
+}
+
+/* The whole pixels of a tabled speed: the original's tables hold the speeds' high bytes only, and its code writes only that byte of
+   the object's speed (the low byte stays), which object_set_vx_whole and object_set_vy_whole do. */
+static int8_t whole_pixels(int16_t speed)
+{
+    return (int8_t)(speed / 256);
 }
 
 /*
@@ -85,7 +100,7 @@ static FrameStep face_and_animate(unsigned slot, enum DiverList list)
 {
     Object *o = &g.objects[slot];
 
-    o->facing_left = (uint8_t)(object_side_of_player(slot) & 0x01u);
+    o->facing_left = object_left_of_player(slot);
     return object_play_list(slot, stage9_diver_list(list));
 }
 
@@ -104,11 +119,11 @@ static void diver_load(unsigned slot)
         return;
     object_set_px_x(o, stage9_diver_spot_x(next_random(&g.random)));
     object_set_px_y(o, DIVER_TOP_Y);
-    if (level_x_before_150(slot)) {
+    if (level_x_before_near_start(slot)) {
         object_clear(slot);
         return;
     }
-    o->facing_left = (uint8_t)(object_side_of_player(slot) & 0x01u);
+    o->facing_left = object_left_of_player(slot);
 }
 
 /*
@@ -122,21 +137,21 @@ static void pacing_diver(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Stage9Diver *d = diver_of(slot);
-    bool argued = o->start_arg != 0, carry;
+    bool argued = o->start_arg != 0;
     FrameStep step = object_play_list(slot, stage9_diver_pace_list(argued));
 
     if (step == FRAME_CHANGED) {
         if (argued) {
-            o->vy = stage9_diver_hop_speed(d->hop);      /* the diver was born emptied and only pacing runs till it dives or leaps: the Y fraction is 0 */
+            object_set_vy_whole(o, whole_pixels(stage9_diver_hop_speed(d->hop)));
             object_apply_velocity_y(slot);
             d->hop++;
         }
     } else if (step == FRAME_LIST_ENDED) {
         o->frame = PACE_FRAME;
-        o->vx = stage9_diver_pace_speed(o->facing_left);   /* the X fraction is 0: it is only ever written whole, from a table of whole high bytes */
+        object_set_vx_whole(o, whole_pixels(stage9_diver_pace_speed(o->facing_left)));
         object_apply_velocity_x(slot);
         if (argued && ++d->paces >= PACE_TURN_AFTER) {
-            o->vx = stage9_diver_turn_speed(o->facing_left);
+            object_set_vx_whole(o, whole_pixels(stage9_diver_turn_speed(o->facing_left)));
             object_apply_velocity_x(slot);
             /* B: the diver's Y screen is the one its load set (DIVER_TOP_Y, screen 0) and its Y fraction is 0 (hops are whole speeds), but only the place within the screen is the original's write, so only that is set. */
             object_set_px_y_in_screen(o, PACE_TURN_Y);
@@ -151,15 +166,18 @@ static void pacing_diver(unsigned slot)
     o->hitbox_half_h = BOX_HALF_H;
     if (argued)
         return;
-    if (!level_x_before_150(slot)) {
+    if (!level_x_before_near_start(slot)) {
+        bool carries;
+
         if (object_distance_x(slot).distance >= DIVE_NEAR)
             return;
-        (void)next_random_carry(&g.random, &carry);
-        if (carry)
+        carries = next_random_carries(g.random);        /* the carry the step's last add leaves, as the state is before it */
+        (void)next_random(&g.random);
+        if (carries)
             return;
     }
-    o->vx = stage9_diver_dive_speed((uint8_t)(o->frame - PACE_FRAME));
-    o->vy = (int16_t)(DIVE_DOWN_HIGH << 8);      /* pacing never lets the Y speed gain a fraction (state 1, substate 0: no gravity) */
+    object_set_vx_whole(o, whole_pixels(stage9_diver_dive_speed((uint8_t)(o->frame - PACE_FRAME))));
+    object_set_vy_whole(o, DIVE_DOWN_VY / 256);
     if (o->facing_left != 0)
         object_negate_velocity_x(slot);
     object_apply_velocity(slot);
@@ -186,8 +204,9 @@ static void diver_enter(unsigned slot)
         pacing_diver(slot);
         return;
     }
+    /* the original's table at $CA22 has two entries (substates 0 and 1) */
     if (o->substate != 1)
-        return;
+        stop_unhandled("diver_enter", "substate", o->substate, 1);
     if ((object_stop_on_landing(slot, LAND_HEIGHT, true, false) & 0x01u) == 0)
         return;
     o->state++;
@@ -204,7 +223,7 @@ static void animate_then_drift(unsigned slot)
 
     if (face_and_animate(slot, LIST_DRIFT) != FRAME_CHANGED)
         return;
-    o->vx = stage9_diver_drift_speed(diver_of(slot)->side);   /* the X fraction is 0, as above */
+    object_set_vx_whole(o, whole_pixels(stage9_diver_drift_speed(diver_of(slot)->side)));
     object_apply_velocity_x(slot);
 }
 
@@ -250,7 +269,7 @@ static void diver_drift(unsigned slot, bool toward)
     uint8_t distance;
 
     animate_then_drift(slot);
-    d->side = (uint8_t)((object_side_of_player(slot) & 0x01u) ^ (toward ? 0u : 1u));
+    d->side = (uint8_t)(object_left_of_player(slot) ^ (toward ? 0u : 1u));
     distance = object_distance_x(slot).distance;
     if (toward && distance < CHASE_NEAR)
         o->state = DIVER_RETREAT;
@@ -305,7 +324,7 @@ static void diver_leap(unsigned slot)
         if (face_and_animate(slot, LIST_LEAP) != FRAME_LIST_ENDED)
             return;
         o->vx = stage9_diver_leap_speed((object_px_x_in_screen(o) >> 7) ^ 0x01u);
-        o->vy = (int16_t)(uint16_t)(LEAP_VY_HIGH << 8);
+        o->vy = LEAP_VY;
         restart_animation(o);
         o->substate++;
         return;
@@ -322,6 +341,7 @@ static void diver_leap(unsigned slot)
         o->substate = 0;
         return;
     default:
+        stop_unhandled("diver_leap", "substate", o->substate, 2);
         return;
     }
 }
@@ -336,8 +356,8 @@ static void diver_burst(unsigned slot)
     Object *o = &g.objects[slot];
 
     if (o->frame >= BURST_FRAME) {
-        o->vx = stage9_diver_dive_speed((uint8_t)(o->frame - BURST_FRAME));    /* the X fraction is 0, as above */
-        object_set_vy_whole(o, DIVE_DOWN_HIGH);      /* kept, live: a hit in the air (gravity ran) leaves a Y fraction */
+        object_set_vx_whole(o, whole_pixels(stage9_diver_dive_speed((uint8_t)(o->frame - BURST_FRAME))));
+        object_set_vy_whole(o, DIVE_DOWN_VY / 256);  /* kept, live: a hit in the air (gravity ran) leaves a Y fraction */
         if (o->facing_left != 0)
             object_negate_velocity_x(slot);
         object_apply_velocity(slot);
@@ -383,7 +403,7 @@ void stage9_kind_38(unsigned slot)
     case DIVER_THROW: diver_throw(slot); break;
     case DIVER_LEAP: diver_leap(slot); break;
     case DIVER_BURST: diver_burst(slot); break;
-    default: break;
+    default: stop_unhandled("stage9_kind_38", "state", o->state, DIVER_BURST); break;
     }
 }
 
@@ -451,7 +471,7 @@ void stage9_kind_44(unsigned slot)
     case AMBUSH_WAIT:
         if (g.game_sub_mode == SUB_MODE_HELD)
             break;
-        if ((object_side_of_player(slot) & 0x01u) == 0) {
+        if (object_left_of_player(slot) == 0) {
             if (object_distance_x(slot).distance < AMBUSH_FAR)
                 break;
             o->state--;
@@ -468,6 +488,7 @@ void stage9_kind_44(unsigned slot)
         to_leap(o);
         break;
     default:
+        stop_unhandled("stage9_kind_44", "state", o->state, AMBUSH_WAIT);
         break;
     }
 }

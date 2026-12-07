@@ -8,11 +8,11 @@
 /* Kind $23: the lob (object_lob). */
 void stage4_kind_23(unsigned slot)
 {
-    object_lob(slot, OVERLAY_SECTOR_07D9);
+    object_lob(slot, OBJECT_TABLES_STAGE4);
 }
 
 /* Kind $24: the faller (object_faller). */
 void stage4_kind_24(unsigned slot)
 {
-    object_faller(slot, OVERLAY_SECTOR_07D9);
+    object_faller(slot, OBJECT_TABLES_STAGE4);
 }

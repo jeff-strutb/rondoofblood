@@ -8,11 +8,14 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage10s_tables.h"
 #include "math/math.h"
 #include "object/stage10s.h"
+#include "object/stage5_level.h"
 #include "player/player.h"
 #include "system/channels.h"
 #include "video/video.h"
@@ -36,27 +39,40 @@
 #define LAND_HEIGHT 4
 #define SCRIPT_KIND 1
 
+#define DISSOLVE_FIRST 0u               /* the first pattern its dissolve walks (the reference's WorkByteA) */
+#define DISSOLVE_END 0x0Eu              /* one past the last (WorkByteB) */
+#define RISE_SPEED_UP (-0x0400)         /* its Y speed leaving upward after its bob */
+#define LEAP_VY (-0x01C0)
+#define STOMP_VY (-0x0800)
+
 enum { STATE_START, STATE_RISE, STATE_FLY, STATE_DIVE, STATE_DESCEND, STATE_GROUND, STATE_DEAD };
 
 typedef OBJECT_OWN_VIEW {
-    uint8_t frames;                     /* place 0: counts every frame */
-    uint8_t wait;                       /* place 1 */
-    uint8_t count;                      /* place 2: its cue count while rising; its walk's count on the ground */
-    uint8_t angle;                      /* place 3: its heading in flight; its sway on the ground */
-    uint16_t speed;                     /* places 4 (high) and 5 (low): its flight's speed, 8.8 */
-    uint8_t target;                     /* place 6: the point (0 to 7) it flies at */
-    uint8_t retarget;                   /* place 7: frames before it picks another */
-    uint8_t quiet;                      /* place 8: 1 once dying: its frames cue nothing */
-    uint8_t bat_wait;                   /* place 9 */
-    uint8_t zone;                       /* place 10: where it stands on the level: 0 the middle, 1 near an edge, 2 at one */
-    uint8_t side;                       /* place 11: which half of the level (1 the right) */
-    uint8_t dissolve;                   /* place 12: its dissolve's step (0 to $3F) */
+    uint8_t frames;                     /* counts every frame */
+    uint8_t wait;
+    uint8_t count;                      /* its cue count while rising; its walk's count on the ground */
+    uint8_t angle;                      /* its heading in flight; its sway on the ground */
+    uint16_t speed;                     /* its flight's speed, 8.8 */
+    uint8_t target;                     /* the point (0 to 7) it flies at */
+    uint8_t retarget;                   /* frames before it picks another */
+    uint8_t quiet;                      /* 1 once dying: its frames cue nothing */
+    uint8_t bat_wait;
+    uint8_t zone;                       /* where it stands on the level: 0 the middle, 1 near an edge, 2 at one */
+    uint8_t side;                       /* which half of the level (1 the right) */
+    uint8_t dissolve;                   /* its dissolve's step (0 to $3F) */
 } Stage10sBoss;
 OBJECT_OWN_FITS(Stage10sBoss);
 
 static Stage10sBoss *own(unsigned slot)
 {
     return OBJECT_OWN(Stage10sBoss, &g.objects[slot]);
+}
+
+/* A state or substate the routine has no handler for stops the run with a message. */
+static void stop_unhandled(const char *routine, const char *what, unsigned value, unsigned limit)
+{
+    fprintf(stderr, "rondo: %s: %s %u has no handler (the table has entries up to %u)\n", routine, what, value, limit);
+    exit(1);
 }
 
 static void restart_list(Object *o)
@@ -228,8 +244,12 @@ static void rise(unsigned slot)
         o->state++;
         o->substate = 0;
         break;
-    default:                            /* @routine 10CB:4A9: nothing */
+    case 6:                             /* @routine 10CB:4A9: nothing */
         break;
+    default:
+        /* JumpByPhaseTable10CB2AB's table at $B2BD on the disc (sector $10C9): seven words ($B2CB $B2E0 $B304 $B3BE $B415 $B45F $B4A9), the
+           first handler's code follows */
+        stop_unhandled("stage10s_kind_25", "rise substate", o->substate, 6);
     }
 }
 
@@ -278,9 +298,9 @@ static void fly(unsigned slot)
     target = angle_to(slot, stage10s_boss_target_x(b->target), stage10s_boss_target_y(b->target));
     b->angle = (uint8_t)(turn_angle_toward(b->angle, target, 4) & 0xFCu);
     if ((uint8_t)(b->angle - target + 4u) < 8) {
-        /* the original tests the 8.8 speed's whole part and its fraction each (not one compare: from $0400, set below, it climbs to $0440
-           before this cuts it back to $0240) */
-        if (b->speed / 256u >= 2u && b->speed % 256u >= 0x40u) {
+        /* the reference tests the speed's high byte (work_h) and its low byte (work_i) each, as unsigned bytes (not one compare: from
+           $0400, set below, it climbs to $0440 before this cuts it back to $0240) */
+        if ((uint8_t)step_whole((int16_t)b->speed) >= 2u && step_fraction((int16_t)b->speed) >= 0x40u) {
             b->speed = 0x0240;
             return;
         }
@@ -412,12 +432,12 @@ static void descend(unsigned slot)
             o->substate = 3;
         break;
     case 6:                             /* @routine 10CC:02D: it bobs ($30 by the cosine of its sway) on its leaving list; then up */
-        o->vy = (int16_t)(uint16_t)(scale_by_cosine(b->angle, 0x0030) >> 8);
+        o->vy = scale_by_cosine(b->angle, 0x0030);
         object_apply_velocity_y(slot);
         b->angle = (uint8_t)(b->angle + 2u);
         if (step(slot, S10B_LIST_LEAVE_AGAIN) != FRAME_LIST_ENDED)
             break;
-        o->vy = (int16_t)0xFC00;
+        o->vy = RISE_SPEED_UP;
         o->substate++;
         break;
     case 7:                             /* @routine 10CC:0C9: at the screen above it comes down at X $C0 or $40, frame $98 */
@@ -426,7 +446,7 @@ static void descend(unsigned slot)
             break;
         o->scroll_band = 0x80;
         g.raster_stage = 0;
-        set_x(o, stage10s_boss_landing_x((g.x_hi_screen[0] >> 2) & 1u));
+        set_x(o, stage10s_boss_landing_x((scroll_level_x(0) >> 10) & 1u));      /* bit 2 of the scroll's screen */
         set_y(o, 0xFFC0);
         o->frame = 0x98;
         o->state = STATE_GROUND;
@@ -435,7 +455,8 @@ static void descend(unsigned slot)
         o->substate = 0;
         break;
     default:
-        break;
+        /* JumpByPhaseTable10CB65E's table at $B670 on the disc: eight words ($B680 .. $B8C9), the first handler's code follows */
+        stop_unhandled("stage10s_kind_25", "descend substate", o->substate, 7);
     }
 }
 
@@ -479,20 +500,24 @@ static void find_zone(unsigned slot)
     const Object *o = &g.objects[slot];
     Stage10sBoss *b = own(slot);
     uint16_t x = (uint16_t)(object_px_x(o) + scroll_level_x(0));
-    uint8_t high = (uint8_t)(x >> 8), low = (uint8_t)x;
 
-    if (high >= 5) {
+    /* The reference adds the object's low byte to the scroll's low byte and carries into the screen bytes, so its sum is this 16-bit
+       sum exactly; it then tests the sum's screen byte (5 and up, below 4, else 4) and its low byte (calls_b45.c SideOfLevelEnds10CC). */
+    uint8_t screen = level_screen(x);
+    uint8_t low = level_in_screen(x);
+
+    if (screen >= 0x05) {
         b->side = 1;
         b->zone = low >= 0x20 ? 2 : 1;
-    } else if (high == 4 && (low & 0x80u) != 0) {
-        b->side = 1;
-        b->zone = low < 0xE0 ? 0 : 1;
-    } else if (high == 4) {
-        b->side = 0;
-        b->zone = low >= 0x20 ? 0 : 1;
-    } else {
+    } else if (screen < 0x04) {
         b->side = 0;
         b->zone = low < 0xE0 ? 2 : 1;
+    } else if (low >= 0x80) {
+        b->side = 1;
+        b->zone = low < 0xE0 ? 0 : 1;
+    } else {
+        b->side = 0;
+        b->zone = low >= 0x20 ? 0 : 1;
     }
 }
 
@@ -505,7 +530,7 @@ static void walk_step(unsigned slot)
     int16_t sway = 0;
 
     if (b->zone == 0) {
-        sway = (int16_t)(uint16_t)(scale_by_cosine(b->angle, 0x0050) >> 8);
+        sway = scale_by_cosine(b->angle, 0x0050);
         b->angle = (uint8_t)(b->angle + 2u);
     }
     o->vx = (int16_t)(sway + stage10s_boss_walk_vx(o->facing_left));
@@ -567,7 +592,7 @@ static void ground(unsigned slot)
             break;
         }
         send_armed_bat(slot);
-        o->facing_left = object_side_of_player(slot) & 0x01u;
+        o->facing_left = object_left_of_player(slot);
         (void)step(slot, S10B_LIST_WALK);
         walk_step(slot);
         break;
@@ -575,7 +600,7 @@ static void ground(unsigned slot)
         b->count >>= 1;
         restart_list(o);
         o->vx = stage10s_boss_leap_vx(o->facing_left);
-        o->vy = (int16_t)0xFE40;
+        o->vy = LEAP_VY;
         o->substate++;
         break;
     case 3:                             /* @routine 10CC:38F: at a level's end it stomps; else its leap's list to the floor */
@@ -595,7 +620,7 @@ static void ground(unsigned slot)
         script_slot_start(8, SCRIPT_KIND, 0xB0);
         restart_list(o);
         o->vx = 0;
-        o->vy = (int16_t)0xF800;
+        o->vy = STOMP_VY;
         b->wait = 0x20;
         o->frame = 0x98;
         o->substate++;
@@ -645,7 +670,8 @@ static void ground(unsigned slot)
             o->substate = 1;
         break;
     default:
-        break;
+        /* CheckThenJump10CC10D's table at $B922 on the disc: ten words ($B9C0 .. $BC68), the check's code at $B936 follows */
+        stop_unhandled("stage10s_kind_25", "ground substate", o->substate, 9);
     }
 }
 
@@ -653,12 +679,12 @@ static void ground(unsigned slot)
 
 /* @routine 10CA:272 and 10CA:29D (the overlay's mask and pattern routines at $AA72 and $AA9D, stage 8 secret's byte for byte): of
    each pattern's 64 words, every fourth from the row the step's high bits name loses the bit its low bits name; the patterns walked
-   are g.stream_count's high byte up to its low byte. */
+   walked are DISSOLVE_FIRST up to DISSOLVE_END. */
 static void dissolve(uint8_t step_now)
 {
     unsigned row = step_now >> 4;
     uint16_t mask = (uint16_t)~(1u << (step_now & 0x0Fu));
-    uint8_t pattern = (uint8_t)(g.stream_count >> 8);
+    uint8_t pattern = DISSOLVE_FIRST;
 
     do {
         for (unsigned n = 0; n < STAGE10S_BOSS_PATTERN_WORDS; n++) {
@@ -672,7 +698,7 @@ static void dissolve(uint8_t step_now)
             tile_words_put(at.tile, at.word, &word, 1);
         }
         pattern++;
-    } while (pattern < (uint8_t)g.stream_count);
+    } while (pattern < DISSOLVE_END);
 }
 
 static void dead(unsigned slot)
@@ -723,8 +749,7 @@ static void dead(unsigned slot)
         start_with_facing(KIND_CHIP, slot, (unsigned)to);
         g.objects[to].start_arg = 1;
         break;
-    default:                            /* @routine 10CC:5BA: it dissolves patterns 0 to $0D every other frame; then the pickup */
-        g.stream_count = 0x000E;
+    case 4:                             /* @routine 10CC:5BA: it dissolves patterns 0 to $0D every other frame; then the pickup */
         if ((b->frames & 0x01u) == 0) { /* @routine 10CC:5E1 */
             dissolve(b->dissolve);
             b->dissolve = (uint8_t)((b->dissolve + 0x13u) & 0x3Fu);
@@ -736,6 +761,9 @@ static void dead(unsigned slot)
         o->kind = KIND_PICKUP;
         o->state = 0;
         break;
+    default:
+        /* JumpByPhaseTable10CC4E1's table at $BCF3 on the disc: five words ($BCFD $BD12 $BD39 $BD50 $BDBA), the first handler's code follows */
+        stop_unhandled("stage10s_kind_25", "dead substate", o->substate, 4);
     }
 }
 
@@ -769,11 +797,13 @@ void stage10s_kind_25(unsigned slot)
     case STATE_DESCEND: descend(slot); break;
     case STATE_GROUND: ground(slot); break;
     case STATE_DEAD: dead(slot); break;
-    default: break;
+    default:
+        /* JumpByStateTable10CB26D's table at $B27F on the disc: seven words ($B28D .. $BCE1), the first handler's code follows */
+        stop_unhandled("stage10s_kind_25", "state", o->state, STATE_DEAD);
     }
     if (o->kind != KIND_SELF_CUEING || b->quiet != 0 || o->frame == 0)
         return;
     cue = stage10s_boss_cue((uint8_t)(o->frame - 1u));
     if (cue != 0)
-        list_channel_start(5, 2, (uint8_t)(cue + 0x81u));
+        list_channel_start(5, LIST_KIND_ONCE, (uint8_t)(cue + 0x81u));
 }

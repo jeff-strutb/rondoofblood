@@ -8,6 +8,8 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage10_g2_tables.h"
@@ -28,6 +30,13 @@ static int free_slot(void)
     return object_find_free(SLOT_FIRST_FREE, SLOT_END_FREE);
 }
 
+/* A state or substate the routine has no handler for stops the run with a message. */
+static void stop_unhandled(const char *routine, const char *what, unsigned value, unsigned limit)
+{
+    fprintf(stderr, "rondo: %s: %s %u has no handler (the table has entries up to %u)\n", routine, what, value, limit);
+    exit(1);
+}
+
 static void restart_animation(Object *o)
 {
     o->anim_step = 0;
@@ -43,18 +52,15 @@ static void move_with_scroll_y(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    object_set_px_y(o, (uint16_t)(object_px_y(o) + (int16_t)(int8_t)g.speed_y[0]));
+    object_set_px_y(o, (uint16_t)(object_px_y(o) + g.speed_y[0]));
 }
 
 /* ======================================== kind $2F: the walking shooter ======================================== */
 
-/* Kind $2F's own state (the original's columns $34B8, $3568 and $3618). */
+/* Kind $2F's own state. */
 typedef OBJECT_OWN_VIEW {
-    uint8_t frames;                     /* work_d: counted on every frame */
-    uint8_t unused_1;
-    uint8_t wait;                       /* work_f: frames it waits before it fires (counted down while it stands) */
-    uint8_t unused_3;
-    uint8_t cycle;                      /* work_h: counted on each time it picks its next act, the low three bits the pick */
+    uint8_t wait;                       /* frames it waits before it fires (counted down while it stands) */
+    uint8_t cycle;                      /* counted on each time it picks its next act, the low three bits the pick */
 } Stage10Shooter;
 OBJECT_OWN_FITS(Stage10Shooter);
 
@@ -152,7 +158,7 @@ static void shooter_load(unsigned slot, Stage10Shooter *s)
  */
 static void shooter_face(unsigned slot, Object *o, Stage10Shooter *s)
 {
-    o->facing_left = (uint8_t)(object_side_of_player(slot) & 0x01u);
+    o->facing_left = object_left_of_player(slot);
     if (object_distance_x(slot).distance >= SHOOTER_NEAR) {
         shooter_count_wait(o, s);
         return;
@@ -321,7 +327,6 @@ void stage10_kind_2f(unsigned slot)
     Object *o = &g.objects[slot];
     Stage10Shooter *s = OBJECT_OWN(Stage10Shooter, o);
 
-    s->frames++;
     shooter_hit(o);
     shooter_box(o);
     switch (o->state) {
@@ -349,14 +354,16 @@ void stage10_kind_2f(unsigned slot)
             shooter_fire_frame(slot, o);
             break;
         default:
-            break;
+            /* JumpByPhaseTable101C381's table at $BB93 on the disc: four words ($BB9B $BBDA $BC6F $BCC6, the four handlers), then $089E */
+            stop_unhandled("stage10_kind_2f", "fire substate", o->substate, FIRE_FRAME);
         }
         break;
     case SHOOTER_ROW:
         shooter_row(slot, o);
         break;
     default:
-        break;
+        /* CheckedJump101C289's table at $BAA4: five words (states 0 to 4), then $A0BD, which is not a handler of this kind */
+        stop_unhandled("stage10_kind_2f", "state", o->state, SHOOTER_ROW);
     }
 }
 
@@ -370,7 +377,7 @@ OBJECT_OWN_FITS(Stage10Shot);
 
 enum ShotState { SHOT_LOAD, SHOT_FLY, SHOT_FOLLOW, SHOT_FALL };
 
-#define SHOT_BOX_DX 0xF4
+#define SHOT_BOX_DX (-0x0C)
 #define SHOT_FOLLOW_FRAMES 0x20
 #define SHOT_FOLLOW_END_MODE 0x04       /* game sub-mode 4 clears it */
 #define SHOT_SCATTER_MASK 0x03   /* it scatters on frames whose wave counter's low two bits are 0 */
@@ -416,8 +423,13 @@ static void shot_fly(unsigned slot, Object *o, Stage10Shot *s)
         return;
     /* In state 1 the X speed is shot_vx(facing), whose low byte is $80 for both facings ($FA80 and $0580, gen/stage10_g2_data.c shot_vxs[0..1]), and
        the Y speed is the load's whole table step (low byte 0; nothing in state 1 changes it): so both speeds are whole values here. */
-    o->vx = (int16_t)(uint16_t)((uint16_t)(uint8_t)(object_px_x_in_screen(o) - object_px_x_in_screen(player)) << 8 | 0x0080u);
-    o->vy = (int16_t)(uint16_t)((uint16_t)(uint8_t)(object_px_y_in_screen(o) - object_px_y_in_screen(player)) << 8);
+    {
+        int8_t dx = (int8_t)(object_px_x_in_screen(o) - object_px_x_in_screen(player));
+        int8_t dy = (int8_t)(object_px_y_in_screen(o) - object_px_y_in_screen(player));
+
+        o->vx = step_with_fraction(step_with_whole(0, dx), 0x80);
+        o->vy = step_with_whole(0, dy);
+    }
     o->hitbox_on = 0;
     s->follow = SHOT_FOLLOW_FRAMES;
     o->sprite_attr |= ATTR_FRONT;
@@ -463,7 +475,7 @@ static void shot_fall(unsigned slot)
         return;
     object_start_at_place(SHOT_DEBRIS_KIND, slot, (unsigned)to);
     p = &g.objects[to];
-    p->vx = (int16_t)(uint16_t)((uint16_t)(uint8_t)((next_random(&g.random) & 0x0Fu) - 0x08u) << 8);       /* object_find_free emptied the slot: fraction 0 */
+    p->vx = (int16_t)(((int)(next_random(&g.random) & 0x0Fu) - 0x08) * 256);       /* object_find_free emptied the slot: fraction 0 */
     object_apply_velocity_x((unsigned)to);
 }
 
@@ -491,7 +503,8 @@ void stage10_kind_30(unsigned slot)
         shot_fall(slot);
         break;
     default:
-        break;
+        /* JumpByStateTable101C52B's table at $BD3D: four words (states 0 to 3), then $D220, which is not a handler of this kind */
+        stop_unhandled("stage10_kind_30", "state", o->state, SHOT_FALL);
     }
 }
 
@@ -506,8 +519,9 @@ OBJECT_OWN_FITS(Stage10Drifter);
 #define DRIFT_ATTR 0x10
 #define DRIFT_FLIP 0x80
 #define DRIFT_FIRST_SLOT 0x48u          /* the slot its Y table starts at */
-#define DRIFT_WRAP_SCREEN 0xFFu         /* the screen it wraps from (X pixel $FF00 to $FF7F) */
-#define DRIFT_WRAP_TO 0x01
+#define DRIFT_WRAP_FROM (-0x100)        /* it wraps from X pixel $FF00 (screen $FF) up to $FF7F ... */
+#define DRIFT_WRAP_BEFORE (-0x80)       /* ... the low byte under $80 */
+#define DRIFT_WRAP_TO 0x01              /* to screen 1 */
 #define DRIFT_PIECES 8
 #define DRIFT_KIND 0xB1                 /* kind $31 with bit 7 set: the same handler through the table's wrap */
 #define DRIFT_START_Y 0x80
@@ -539,11 +553,9 @@ void stage10_kind_31(unsigned slot)
         object_apply_velocity_x(slot);
     }
     move_with_scroll_y(slot);
-    if (object_x_screen(o) != DRIFT_WRAP_SCREEN)
+    if (object_px_x_signed(o) < DRIFT_WRAP_FROM || object_px_x_signed(o) >= DRIFT_WRAP_BEFORE)
         return;
-    if ((object_px_x_in_screen(o) & 0x80u) != 0)
-        return;
-    object_set_px_x(o, (uint16_t)(DRIFT_WRAP_TO << 8 | object_px_x_in_screen(o)));     /* screen $FF becomes screen 1, the place within it and the fraction kept */
+    object_set_x_screen(o, DRIFT_WRAP_TO);     /* screen $FF becomes screen 1, the place within it and the fraction kept */
 }
 
 /*
@@ -556,7 +568,7 @@ void stage10_kind_31(unsigned slot)
 void stage10_kind_32(unsigned slot)
 {
     uint8_t arg = g.objects[slot].start_arg;
-    unsigned scroll_low = (unsigned)(uint8_t)(g.scroll_x[0] >> 8) & DRIFT_SCROLL_MASK;
+    unsigned scroll_low = scroll_px_in_screen(g.scroll_x[0]) & DRIFT_SCROLL_MASK;
 
     for (int i = DRIFT_PIECES - 1; i >= 0; i--) {
         unsigned piece = slot + (unsigned)i;
@@ -592,8 +604,8 @@ OBJECT_OWN_FITS(Stage10Waver);
 #define WAVER_RISE_Y 0x58u              /* bit 0 of its mode ends when it is above this */
 #define WAVER_CLEAR_FROM 0x30u          /* on a screen past the first it goes with its X low byte from $30 to $CF */
 #define WAVER_CLEAR_TO 0xD0u
-#define WAVER_VX 0xFEC0
-#define WAVER_VY 0xFE40
+#define WAVER_VX (-0x0140)
+#define WAVER_VY (-0x01C0)
 #define WAVER_SWAY 0x0020u              /* its sway's amplitude: $20 times the angle's sine, in 8.8 */
 
 /*
@@ -608,11 +620,11 @@ OBJECT_OWN_FITS(Stage10Waver);
 static void waver_drift(unsigned slot, Object *o, Stage10Waver *w)
 {
     if (w->mode == 0) {
-        unsigned below = (unsigned)object_px_y_in_screen(o) + WAVER_TILE_BELOW;
+        uint16_t below = (uint16_t)(object_px_y(o) + WAVER_TILE_BELOW);
 
-        /* the original read Y's high byte from a scratch byte it never set for this read: 0 is what it meant */
-        if ((uint8_t)(object_y_screen(o) + (below > 0xFFu ? 1u : 0u)) == 0
-            && stage_tile_read(object_px_x_in_screen(o), (uint16_t)(uint8_t)below).answer != 0) {
+        /* the reference (1020:0BD) adds $10 to Y's low byte and the carry to its high byte, and reads the tile only when that sum is 0:
+           that is the 16-bit Y plus $10 being under $100, and the tile row is the low byte of the sum */
+        if (below < 0x100u && stage_tile_read(object_px_x_in_screen(o), below).answer != 0) {
             object_clear(slot);
             return;
         }
@@ -621,20 +633,20 @@ static void waver_drift(unsigned slot, Object *o, Stage10Waver *w)
         w->mode = 0;
         o->sprite_flip = WAVER_FLIP;
     }
-    if ((object_y_screen(o) & 0x80u) != 0) {
+    if (object_above_screen(o)) {
         object_clear(slot);
         return;
     }
-    if (object_x_screen(o) != 0 && object_px_x_in_screen(o) < WAVER_CLEAR_TO && object_px_x_in_screen(o) >= WAVER_CLEAR_FROM) {
+    if (object_px_x(o) >= 0x100u && object_px_x_in_screen(o) < WAVER_CLEAR_TO && object_px_x_in_screen(o) >= WAVER_CLEAR_FROM) {
         object_clear(slot);
         return;
     }
     (void)object_play_list(slot, stage10_g2_waver_list(w->list));
-    o->vx = (int16_t)WAVER_VX;
+    o->vx = WAVER_VX;
     object_apply_velocity_x(slot);
     move_with_scroll_y(slot);
-    o->vx = (int16_t)(uint16_t)(scale_by_sine((uint8_t)(w->angle >> 8), WAVER_SWAY) >> 8);
-    o->vy = (int16_t)WAVER_VY;
+    o->vx = scale_by_sine((uint8_t)step_whole((int16_t)w->angle), WAVER_SWAY);
+    o->vy = WAVER_VY;
     object_apply_velocity(slot);
     w->angle = (uint16_t)(w->angle + w->step);
 }
@@ -816,7 +828,7 @@ typedef OBJECT_OWN_VIEW {
     uint8_t wait;                       /* work_j: frames left of its gate's shutting or its homing */
     uint8_t swell;                      /* work_k: the phase its circling speed swells by */
     uint8_t step;                       /* work_l: the master's step in the signal table */
-    uint8_t signal;                     /* work_m: the master's signal ($FF none, else the start argument that is to come down) */
+    int8_t signal;                      /* work_m: the master's signal (-1 none, else the start argument that is to come down) */
     uint8_t brought_down;               /* work_n: 1 once the master is hit: it rises instead of falling */
 } Stage10Segment;
 OBJECT_OWN_FITS(Stage10Segment);
@@ -829,7 +841,7 @@ enum SegmentState { SEG_LOAD, SEG_GATE, SEG_CIRCLE, SEG_HOME, SEG_FALL };
 #define SEG_TIMER_FIRST 0xA0
 #define SEG_TIMER_CYCLE 0xE0
 #define SEG_SIGNALS 0x0Eu               /* its signal table's length */
-#define SEG_NO_SIGNAL 0xFF
+#define SEG_NO_SIGNAL (-1)
 #define SEG_MASTER_DAMAGE_ROW 0x03
 #define SEG_HIT_SOUND 0xDE
 #define SEG_GATE_SCREEN 0x04
@@ -848,7 +860,7 @@ enum SegmentState { SEG_LOAD, SEG_GATE, SEG_CIRCLE, SEG_HOME, SEG_FALL };
 #define SEG_HOME_TURN 0x01
 #define SEG_HOME_OFFSET_Y 0x0010u
 #define SEG_FALL_STEP 0x0020u
-#define SEG_FALL_SCREEN_STOP 0x06u
+#define SEG_FALL_SCREEN 6u              /* the scroll limit's screen along X when the master falls off */
 #define SEG_PIECE_KIND_ARG 0x9B
 #define SEG_PIECE_KIND_MASTER 0x9C
 
@@ -912,7 +924,7 @@ static void segment_load(unsigned slot, Object *o, Stage10Segment *s)
 {
     Stage10G2SegmentBox box;
 
-    if ((object_side_of_player(slot) & 0x01u) != 0) {
+    if (object_left_of_player(slot) != 0) {
         object_clear(slot);
         return;
     }
@@ -966,13 +978,13 @@ static void segment_gate(Object *o, Stage10Segment *s)
 static void segment_circle(unsigned slot, Object *o, Stage10Segment *s)
 {
     const Object *master = &g.objects[SEG_MASTER];
-    uint8_t signal = OBJECT_OWN(Stage10Segment, master)->signal;
+    int8_t signal = OBJECT_OWN(Stage10Segment, master)->signal;
     Stage10G2Point point;
     uint16_t speed;
     uint8_t aim;
 
-    if ((signal & 0x80u) == 0 && signal == o->start_arg) {
-        if ((object_y_screen(o) & 0x80u) != 0 || object_px_y_in_screen(o) < SEG_SIGNAL_Y) {
+    if (signal >= 0 && signal == o->start_arg) {
+        if (object_above_screen(o) || object_px_y_in_screen(o) < SEG_SIGNAL_Y) {
             o->state++;
             o->substate = 0;
             return;
@@ -983,7 +995,7 @@ static void segment_circle(unsigned slot, Object *o, Stage10Segment *s)
         s->point = (uint8_t)(next_random(&g.random) & 0x07u);
     }
     s->count--;
-    speed = (uint16_t)((scale_by_cosine(s->swell, SEG_CIRCLE_SPEED) >> 8) + SEG_CIRCLE_ADD);
+    speed = (uint16_t)(scale_by_cosine(s->swell, SEG_CIRCLE_SPEED) + SEG_CIRCLE_ADD);
     object_set_velocity_from_angle(o, s->heading, speed);
     object_apply_velocity(slot);
     s->swell++;
@@ -1038,7 +1050,7 @@ static void segment_fall(unsigned slot, Object *o, Stage10Segment *s)
     o->sprite_attr |= ATTR_FRONT;
     if (object_y_screen(o) != 0) {
         if (o->start_arg == 0)
-            g.scroll_x_max = (uint16_t)(SEG_FALL_SCREEN_STOP << 8);       /* the limit's low byte is 0: every entry load writes it whole, nothing in this stage writes it */
+            g.scroll_x_max = scroll_limit_with_screen(g.scroll_x_max, SEG_FALL_SCREEN);       /* the limit's high byte alone (FallShedByArg101D, calls_b40.c:1034) */
         object_clear(slot);
         return;
     }
@@ -1056,7 +1068,7 @@ static void segment_fall(unsigned slot, Object *o, Stage10Segment *s)
         return;
     object_start_at_place(o->start_arg != 0 ? SEG_PIECE_KIND_ARG : SEG_PIECE_KIND_MASTER, slot, (unsigned)to);
     p = &g.objects[to];
-    p->vx = (int16_t)(uint16_t)((uint16_t)(uint8_t)((next_random(&g.random) & 0x0Fu) - 0x08u) << 8);       /* object_find_free emptied the slot: fraction 0 */
+    p->vx = (int16_t)(((int)(next_random(&g.random) & 0x0Fu) - 0x08) * 256);       /* object_find_free emptied the slot: fraction 0 */
     object_apply_velocity_x((unsigned)to);
 }
 
@@ -1090,6 +1102,7 @@ void stage10_kind_36(unsigned slot)
         segment_fall(slot, o, s);
         break;
     default:
-        break;
+        /* CheckedJump101C76E's table at $BF86: five words (states 0 to 4), then $40BD, which is not a handler of this kind */
+        stop_unhandled("stage10_kind_36", "state", o->state, SEG_FALL);
     }
 }

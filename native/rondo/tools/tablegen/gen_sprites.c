@@ -223,8 +223,14 @@ static void frame_text(Text *t, Place frames, unsigned frame)
     for (unsigned i = 0; i < count; i++) {
         unsigned at = 1u + i * PART_BYTES;
 
-        snprintf(line, sizeof line, "\n    { 0x%02X, 0x%02X, 0x%02X, 0x%02X, 0x%02X },", byte_at(0, d, at), byte_at(0, d, at + 1u),
-                 byte_at(0, d, at + 2u), byte_at(0, d, at + 3u), byte_at(0, d, at + 4u));
+        unsigned flags = byte_at(0, d, at), pattern = byte_at(0, d, at + 3u), attribute = byte_at(0, d, at + 4u);
+        unsigned pattern_high = (attribute & 0x70u) >> 4;
+
+        /* flags: bit 0 wide, bit 3 mirrored across, bits 4-5 height code, bit 7 mirrored down; attribute: bit 7 in front, bits 4-6 the
+           pattern's bits 8-10, bits 0-3 the palette; the cell is the 11-bit pattern halved (bit 0 is not part of the cell), 9 bits. */
+        snprintf(line, sizeof line, "\n    { %u, %u, %u, %u, %d, %d, 0x%03X, %u, %u, %u },", flags & 1u, (flags >> 3) & 1u,
+                 (flags >> 7) & 1u, (flags >> 4) & 3u, (int)(int8_t)byte_at(0, d, at + 1u), (int)(int8_t)byte_at(0, d, at + 2u),
+                 ((pattern | pattern_high << 8) >> 1) & 0x1FFu, pattern_high, (attribute >> 7) & 1u, attribute & 0xFu);
         text_str(&parts, line);
     }
     place = array_named("SpritePart", parts.s);         /* before indexing `seen`, which the call may move */

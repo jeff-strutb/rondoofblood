@@ -43,11 +43,8 @@ MapPlace file_menu_text_colour_place(unsigned row);
 MapPlace file_menu_percent_place(unsigned row);
 /* The attribute byte (the palette in its high nibble) a row's colour index gives. */
 uint8_t file_menu_text_palette(unsigned index);
-/* The header of a glyph text string held as bytes (menu_draw_glyph_text, for the strings of tables not yet typed, such as the title's
-   stage select): the map entry its first two bytes name (low byte first) and the tile word its next two name; returns the string's
-   glyph pairs after them. Not a table: it decodes the string it is given. */
-const uint8_t *file_menu_glyph_text(const uint8_t *string, MapPlace *map, TileWord *tile);
-
+/* Where a glyph's dots come from (DrawGlyphPair): one of the overlay's own tables (file_menu_glyph_table), or the card's font. */
+typedef enum { GLYPH_FIRST, GLYPH_C9, GLYPH_72, GLYPH_E081, GLYPH_TABLES, GLYPH_FONT } FileMenuGlyph;   /* GLYPH_FONT: no table */
 /* A text of the menu: the map place its first glyph's tiles go to and the tile word its glyph tiles are written at, then its
    glyph codes (a glyph's first byte high: never 0, which ended the string), `count` of them, drawn two to a tile group
    (menu_draw_file_text, file_text.c); an odd count ends with a first glyph whose second is blank. */
@@ -56,6 +53,7 @@ typedef struct FileMenuText {
     TileWord tile;
     unsigned count;
     const uint16_t *codes;
+    const FileMenuGlyph *sources;       /* for each code, where its glyph comes from (written by tools/tablegen) */
 } FileMenuText;
 /* Draws a text (menu/file_text.c, the walker of FileMenuText: menu_draw_glyph_text is the same for the strings of other tables). */
 void menu_draw_file_text(const FileMenuText *text);
@@ -83,7 +81,6 @@ FrameList file_menu_flash_list(unsigned index);
 /* ---- the glyph text (DrawGlyphPair) ---- */
 /* The glyphs the text takes from the overlay's own tables: for a first glyph with code $9C??, a second glyph with code
    $9CC9, $9C72, and $E081. Each is 16 rows of two bytes (left half then right half). */
-typedef enum { GLYPH_FIRST, GLYPH_C9, GLYPH_72, GLYPH_E081, GLYPH_TABLES } FileMenuGlyph;
 typedef struct FileMenuGlyphDots {
     uint8_t rows[16][2];
 } FileMenuGlyphDots;
@@ -93,8 +90,8 @@ const FileMenuGlyphDots *file_menu_glyph_table(FileMenuGlyph which);
 #define RECORD_ENTRIES 14
 /* The text of a mark (a value of a slot's music selection, 0 to MUSIC_CHOICES - 1). */
 const FileMenuText *file_menu_mark_text(unsigned mark);
-/* The price of entry `entry` (0 to 14) as BCD, high byte first when read as a word (RECORD_SCORES). */
-uint16_t file_menu_record_score(unsigned entry);
+/* The price of entry `entry` (0 to 14) as a number. */
+uint16_t file_menu_record_price(unsigned entry);
 /* Where the slot keeps the flag pair of entry `entry` (< RECORD_ENTRIES - 1), from its byte 1, and the bit there. */
 uint8_t file_menu_entry_offset(unsigned entry);
 uint8_t file_menu_entry_mask(unsigned entry);

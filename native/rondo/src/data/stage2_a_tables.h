@@ -84,8 +84,8 @@ uint8_t stage2_a_attack_order(unsigned next);
 uint8_t stage2_a_drip_time(unsigned row);
 Stage2APair stage2_a_drip_speed(unsigned row);
 
-/* Kind $25: the water level word at the byte `row` (always even: the distance's high nibble and twice the clock's low bits). */
-uint16_t stage2_a_water_level(uint8_t row);
+/* Kind $25: the water level word of the entry (the distance's high nibble halved, eight to a step, plus the clock's low three bits). */
+uint16_t stage2_a_water_level(unsigned entry);
 /* Kind $43: its angle, by its start argument. */
 uint8_t stage2_a_launch_angle(uint8_t start_arg);
 

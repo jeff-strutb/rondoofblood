@@ -3,6 +3,9 @@
  * animation from two tables of the overlay that ends with sound $71. Each is one state's step of the flash object in slot `slot`;
  * its kind's code (n-object's dispatch) calls the one its state table names.
  */
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "audio/audio.h"
 #include "data/system_tables.h"
 #include "object/object.h"
@@ -11,7 +14,7 @@
 #include "system/state.h"
 
 #define FLASH_CHANNEL 5
-#define FLASH_LIST_KIND 2
+#define FLASH_LIST_KIND LIST_KIND_ONCE
 #define FLASH_STEPS 4
 #define FLASH_SOUND 0x71
 #define FLASH_FRAME_TIME 4
@@ -20,11 +23,21 @@
 /* The flash object's own state: its frame timer and its list counter. */
 typedef OBJECT_OWN_VIEW {
     uint8_t timer;
-    uint8_t list_counter;
+    int8_t list_counter;                /* 0 to 4 counting up, 3 down to -1 counting down (a negative one ends the flash) */
 } StageFlash;
 OBJECT_OWN_FITS(StageFlash);
 #define FLASH_TIMER(o) (OBJECT_OWN(StageFlash, o)->timer)
 #define FLASH_LIST_COUNTER(o) (OBJECT_OWN(StageFlash, o)->list_counter)
+
+/* The flash object of a slot. A slot past OBJECT_SLOTS (88) stops the run: the original's columns have no such slot. */
+static Object *flash_object(const char *routine, unsigned slot)
+{
+    if (slot >= OBJECT_SLOTS) {
+        fprintf(stderr, "rondo: %s: object slot %u is past the %u slots\n", routine, slot, (unsigned)OBJECT_SLOTS);
+        exit(1);
+    }
+    return &g.objects[slot];
+}
 
 /* The kind's bit 0 (start_arg) picks the tables' entry. */
 
@@ -47,7 +60,7 @@ static void flash_restart(Object *o)
 void flash_wait_field85_two(unsigned slot)
 {
     if (g.exit_step == 2)
-        g.objects[slot % OBJECT_SLOTS].state++;
+        flash_object("flash_wait_field85_two", slot)->state++;
 }
 
 /*
@@ -57,7 +70,7 @@ void flash_wait_field85_two(unsigned slot)
  */
 void flash_step_timer(unsigned slot)
 {
-    Object *o = &g.objects[slot % OBJECT_SLOTS];
+    Object *o = flash_object("flash_step_timer", slot);
 
     if (--FLASH_TIMER(o) != 0)
         return;
@@ -78,7 +91,7 @@ void flash_step_timer(unsigned slot)
  */
 void flash_next_state_by_kind_bits(unsigned slot)
 {
-    Object *o = &g.objects[slot % OBJECT_SLOTS];
+    Object *o = flash_object("flash_next_state_by_kind_bits", slot);
     unsigned low;
 
     if (g.exit_route & ROUTE_LOCK)
@@ -99,12 +112,12 @@ void flash_next_state_by_kind_bits(unsigned slot)
  */
 void flash_step_timer_down(unsigned slot)
 {
-    Object *o = &g.objects[slot % OBJECT_SLOTS];
+    Object *o = flash_object("flash_step_timer_down", slot);
 
     if (--FLASH_TIMER(o) != 0)
         return;
     FLASH_LIST_COUNTER(o)--;
-    if ((FLASH_LIST_COUNTER(o) & 0x80u) == 0) {
+    if (FLASH_LIST_COUNTER(o) >= 0) {
         flash_restart(o);
         return;
     }

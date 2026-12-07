@@ -2,10 +2,11 @@
  * stage6.c: stage 6's object overlay (the record's sector 0A99 set): the dispatch by kind of its table at $AB77, which names the
  * same common objects as the other stages (the candle, the things an enemy drops, the debris, the thrown item, the score marker),
  * the gate, the stage objects that wait for a hit, and the stage's own kinds, which are in the files stage6_a*.c (the kinds of
- * stage6.h) and stage6_b_*.c (the kinds of stage6_b.h), one function each. A kind past the table's end prints its number once on
- * stderr and does nothing.
+ * stage6.h) and stage6_b_*.c (the kinds of stage6_b.h), one function each. The table has $4E entries; a kind whose entry lies past them stops
+ * the game with a message (the original would jump into the bytes that follow the table).
  */
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "object/object.h"
 #include "object/gate.h"
@@ -15,17 +16,20 @@
 #include "object/tile_piece.h"
 #include "system/dev_state.h"
 
-#define KINDS 256u
+#define LAST_ENTRY 0x4Eu
 
-static void unconverted(unsigned slot)
+/* A kind whose table entry lies past the table's last: the original jumps into the bytes that follow the table. */
+static void past_the_table(unsigned slot)
 {
-    static uint8_t said[KINDS];
-    uint8_t kind = g.objects[slot].kind;
+    fprintf(stderr, "rondo: stage 6's dispatch table has no entry for object kind $%02X\n", (unsigned)g.objects[slot].kind);
+    exit(1);
+}
 
-    if (!said[kind]) {
-        said[kind] = 1;
-        fprintf(stderr, "rondo: object kind $%02X is not converted yet (stage 6's dispatch): a stand-in does nothing\n", kind);
-    }
+/* A state or substate past its jump table's last entry: the original jumps into the bytes that follow the table. */
+void stage6_past_the_table(const char *routine, unsigned value, unsigned limit)
+{
+    fprintf(stderr, "rondo: %s: value %u is past the jump table's %u entries\n", routine, value, limit);
+    exit(1);
 }
 
 /*
@@ -39,6 +43,10 @@ static void dispatch(unsigned slot)
     unsigned kind = g.objects[slot].kind;
     unsigned entry = kind == 0 ? 0 : ((kind - 1u) & 0x7Fu) + 1u;
 
+    if (entry > LAST_ENTRY) {
+        past_the_table(slot);
+        return;
+    }
     switch (entry) {
     case 0x00: break;
     /* the common objects, as the other stages' */
@@ -106,9 +114,8 @@ static void dispatch(unsigned slot)
     case 0x4C: break;                           /* the table names a bare return ($B676) */
     case 0x4D: stage6_kind_4d(slot); break;
     case 0x4E: stage6_kind_4e(slot); break;
-    default: unconverted(slot); break;
     }
 }
 
-const ObjectStage stage6_objects = { OVERLAY_SECTOR_0A99, dispatch };
+const ObjectStage stage6_objects = { OBJECT_TABLES_STAGE6, dispatch };
 STATE_TARGET(stage6_objects);

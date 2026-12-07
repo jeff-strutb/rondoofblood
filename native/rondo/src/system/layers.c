@@ -26,25 +26,32 @@
 #define SECOND_SHIFT 0xC0
 #define COLUMNS_SECOND 0x0F
 
-void layers_select(uint8_t stage)
+/* The level position (the level's screen and the pixel within it, scroll_level_x / _y) moved on by an offset word: the original added the
+   offset's low byte to the pixel within the screen and its high byte, with the carry out of that add, to the screen. As one sum of the
+   whole position and the whole offset word: (screen + high + carry) * 256 + ((pixel + low) mod 256), the carry being (pixel + low) / 256,
+   which is 0 or 1 as both are bytes. Same screen and pixel on every input; the screen is then kept to four bits. */
+static unsigned level_moved(unsigned level, uint16_t offset)
 {
-    (void)stage;                                /* the camera's tables are those of the stage the game holds (data/camera_tables.h) */
+    return level + offset;
 }
+
+#define LEVEL_SCREEN(level) (((level) / 0x100u) & SCREEN_MASK)  /* the screen of a moved position, kept to four bits */
+#define LEVEL_PIXEL(level) ((level) % 0x100u)                   /* its pixel within the screen */
 
 /*
  * @routine 0256:180 ScrollXAddWrap
  * WHAT IT DOES: Adds A to entry X of the scroll X the game wants, and moves its screen back by two plus the carry, wrapping
  * within sixteen screens.
+ * HOW: The original added A to the pixel's byte and $FE (two screens back) plus the carry to the screen byte, then kept the screen to four
+ * bits. The whole level position plus A plus $FE00 is that sum: its screen byte is screen + $FE + carry and its low byte (pixel + A) mod 256.
  */
 void scroll_x_add_wrap(uint8_t amount, unsigned entry)
 {
-    unsigned sum = amount + scroll_px_in_screen(g.scroll_x[entry]);
-    unsigned screen = g.x_hi_screen[entry] + 0xFEu + (sum > 0xFF);
+    unsigned moved = scroll_level_x(entry) + amount + 0xFE00u;
 
-    screen &= SCREEN_MASK;
-    g.x_hi_screen[entry] = (uint8_t)screen;
-    /* the whole pixel (screen byte over the sum's byte) written at once, the fraction kept as the original left it */
-    g.scroll_x[entry] = scroll_with_px(g.scroll_x[entry], (uint16_t)(screen << 8 | (sum & 0xFFu)));
+    g.x_hi_screen[entry] = (uint8_t)LEVEL_SCREEN(moved);
+    /* the whole pixel (screen over the pixel within it) written at once, the fraction kept as the original left it */
+    g.scroll_x[entry] = scroll_with_px(g.scroll_x[entry], (uint16_t)(moved % 0x1000u));
 }
 
 /* One axis of the scroll moved on by its step: the 16.8 position takes the 8.8 step (its sign carried into the high byte), and the
@@ -81,7 +88,7 @@ void scroll_y_advance(unsigned entry)
    @routine 10C6:272 ScreenMapAtB */
 static uint8_t screen_map(unsigned row, unsigned column)
 {
-    return g.stage_vram_buffer[(((row & SCREEN_MASK) << 4) | (column & SCREEN_MASK)) & 0xFF];
+    return g.screen_map[row & SCREEN_MASK][column & SCREEN_MASK];
 }
 
 /* The two tables a screen map byte selects (SelectBlockTables): the screen's bank bits and its block numbers. */
@@ -98,6 +105,15 @@ static unsigned bank_bit(const BlockSet *set, unsigned index)
     return (set->bank_bits[(index >> 3) & 7u] >> (index & 7u)) & 1u;
 }
 
+/* A map row kept to the map's 64 rows. This is the original's own wrap, not a guard: CopyTileBlockToVram adds $40 (a row of 64 entries) to the
+   write address after each row of four entries and keeps the address's high byte to four bits (reference system/vram_update.c:83-87,
+   `sum.value & 0x0F`), so the address stays inside $0000-$0FFF, 64 rows of 64 entries. A block's start row and its steps are all in tile
+   rows, so the wrap per step is the same as one wrap of the row number. */
+static unsigned map_row_of(unsigned row)
+{
+    return row % MAP_ROWS;
+}
+
 /*
  * @routine 0255:000 CopyTileBlockToVram
  * WHAT IT DOES: Copies one 4 by 4 tile block's sixteen entries to the map, four to a row, from the block graphics, starting at the
@@ -109,7 +125,7 @@ static void copy_block(uint8_t block, unsigned bit, unsigned column, unsigned ro
 
     camera_block_entries(block, bit, entries);
     for (unsigned y = 0; y < BLOCK_ROWS; y++)
-        map_put_row(column, (row + y) % MAP_ROWS, entries + y * BLOCK_ROW_WORDS, BLOCK_ROW_WORDS);
+        map_put_row(column, map_row_of(row + y), entries + y * BLOCK_ROW_WORDS, BLOCK_ROW_WORDS);
 }
 
 /*
@@ -122,22 +138,23 @@ static void copy_block(uint8_t block, unsigned bit, unsigned column, unsigned ro
  */
 void draw_block_column(unsigned entry, unsigned index)
 {
-    CameraOffset offset = camera_scroll_offset(index);
+    uint16_t offset = camera_scroll_offset(index);
     uint8_t count = (uint8_t)(g.column_blocks[entry] & COLUMN_COUNT_MASK);   /* a byte as the original's counter: a count of 0 runs 256 blocks, never forever */
-    unsigned sum = scroll_px_in_screen(g.scroll_x[entry]) + offset.low;
-    unsigned x_in_screen = sum & 0xFF;
-    unsigned x_screen = (g.x_hi_screen[entry] + offset.high + (sum > 0xFF)) & SCREEN_MASK;
+    unsigned x_moved = level_moved(scroll_level_x(entry), offset);
+    unsigned x_in_screen = LEVEL_PIXEL(x_moved);
+    unsigned x_screen = LEVEL_SCREEN(x_moved);
     unsigned y_in_screen = scroll_px_in_screen(g.scroll_y[entry]);
     unsigned y_row = g.y_hi_screen[entry];
     unsigned block_row, block_column, block_index, column, row, bit;
     BlockSet set;
 
     if (g.column_blocks[entry] & COLUMN_SECOND_OFFSET) {
-        CameraOffset second = camera_scroll_offset(1);
+        uint16_t second = camera_scroll_offset(1);
 
-        sum = y_in_screen + second.low;
-        y_row = (y_row + second.high + (sum > 0xFF)) & SCREEN_MASK;
-        y_in_screen = sum & 0xFF;
+        unsigned y_moved = level_moved(scroll_level_y(entry), second);
+
+        y_row = LEVEL_SCREEN(y_moved);
+        y_in_screen = LEVEL_PIXEL(y_moved);
     }
     block_column = ((x_screen & 1u) << 3) | (x_in_screen >> 5);
     block_row = ((y_row & 1u) << 3) | (y_in_screen >> 5);
@@ -148,10 +165,10 @@ void draw_block_column(unsigned entry, unsigned index)
     bit = bank_bit(&set, block_index);
     for (;;) {
         copy_block(set.numbers[block_index], bit, column, row);
-        row = (row + BLOCK_ROW_STEP) % MAP_ROWS;
+        row = map_row_of(row + BLOCK_ROW_STEP);
         if (--count == 0)
             return;
-        block_index = (block_index + 8u) & 0xFF;
+        block_index += 8u;                                      /* below COLUMN_ROWS (0x40) here, so at most 0x47: it never wraps a byte */
         if (block_index < COLUMN_ROWS) {
             bit = bank_bit(&set, block_index);
             continue;
@@ -166,9 +183,8 @@ void draw_block_column(unsigned entry, unsigned index)
 /* The set-ups' shared end: entry 0's X step, then `columns` columns drawn, the scroll moved on by the step after each, and one more. */
 static void draw_columns_from_entry(unsigned columns)
 {
-    /* every caller (stage_init, stage_entry_reload) ran clear_scroll_state, which zeroed step_x, and nothing but load_stage_entry and the
-       column blocks / scroll shift came between: the step's low byte is 0 */
-    g.step_x[0] = (int16_t)(COLUMN_STEP << 8);
+    /* @routine 0256:14C StageSetUpScroll, from $A96B: the original stores $20 in the step's high byte (step_x_hi[0]) only */
+    g.step_x[0] = step_with_whole(g.step_x[0], COLUMN_STEP);
     do {
         draw_block_column(0, 0);
         scroll_x_advance(0);
@@ -223,22 +239,23 @@ void stage_setup_scroll_second(void)
  */
 void draw_block_row(unsigned entry, unsigned index)
 {
-    CameraOffset offset = camera_scroll_offset(index);
+    uint16_t offset = camera_scroll_offset(index);
     uint8_t count = (uint8_t)(g.column_blocks[0] & COLUMN_COUNT_MASK);   /* a byte as the original's counter: a count of 0 runs 256 blocks, never forever */
-    unsigned sum = scroll_px_in_screen(g.scroll_y[entry]) + offset.low;
-    unsigned y_in_screen = sum & 0xFF;
-    unsigned y_row = (g.y_hi_screen[entry] + offset.high + (sum > 0xFF)) & SCREEN_MASK;
+    unsigned y_moved = level_moved(scroll_level_y(entry), offset);
+    unsigned y_in_screen = LEVEL_PIXEL(y_moved);
+    unsigned y_row = LEVEL_SCREEN(y_moved);
     unsigned x_in_screen = scroll_px_in_screen(g.scroll_x[entry]);
     unsigned x_screen = g.x_hi_screen[entry];
     unsigned block_row, block_column, block_index, bit;
     BlockSet set;
 
     if (g.column_blocks[0] & COLUMN_SECOND_OFFSET) {
-        CameraOffset second = camera_scroll_offset(1);
+        uint16_t second = camera_scroll_offset(1);
 
-        sum = x_in_screen + second.low;
-        x_screen = (x_screen + second.high + (sum > 0xFF)) & SCREEN_MASK;
-        x_in_screen = sum & 0xFF;
+        unsigned x_moved = level_moved(scroll_level_x(entry), second);
+
+        x_screen = LEVEL_SCREEN(x_moved);
+        x_in_screen = LEVEL_PIXEL(x_moved);
     }
     block_column = ((x_screen & 1u) << 3) | (x_in_screen >> 5);
     block_row = ((y_row & 1u) << 3) | (y_in_screen >> 5);
@@ -274,8 +291,8 @@ void row_due(unsigned entry, unsigned index)
     unsigned band = scroll_px_in_screen(g.band_y[entry]);
 
     if (index == 0) {
-        wanted = (wanted - 1u) & 0xFF;
-        band = (band - 1u) & 0xFF;
+        wanted -= 1u;                                           /* only bit 5 of each is compared, and bit 5 of v - 1 is the same */
+        band -= 1u;                                             /* whether the byte wraps at 0 or not */
     }
     if ((wanted ^ band) & 0x20u)
         draw_block_row(entry, index);

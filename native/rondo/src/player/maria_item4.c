@@ -15,12 +15,12 @@
 #include "player/maria_input.h"
 #include "player/maria_internal.h"
 #include "player/maria_twins.h"
+#include "video/picture_places.h"
 #include "video/video.h"
-#include "player/player_place.h"
 
 enum {
     SLOT_ITEM = 5,
-    STEP_WALK = 1, STEP_AIR = 2,
+    STEP_WALK = 1, STEP_AIR = 2, STEP_COUNT = 3,
     ANIM_ITEM4_LAND = 0x28,
     FRAME_ITEM4_STILL = 0x42, FRAME_SEQUENCE_END = 0x46, SEQUENCE_LAND_TIMER = 0x0C,
     ITEM4_END_HIT_TIMER = 0x30,
@@ -30,8 +30,6 @@ enum {
     HARD_LANDING_SPEED = 6, SOUND_ITEM4_HARD = 0x30, SOUND_ITEM4_LAND = 0x4A,
     MARK_FLOOR = 0x24,                  /* bits 2 and 5 of a column's answer: a mark under her */
     MARK_ABOVE_ONLY = 0x20,
-    TILE_BLOCKS = 0x24, BELOW_LOW = 0x12, LOW_COLUMNS = 3,
-    TILES_FROM_FIRST = 0x6F0, TILES_TO_FIRST = 0x6C0,   /* the tiles copied from and to: the first of sixteen */
     TILES_NEXT = 0x10, TILES_WORDS = 4, TILES_FIRST_PAGE_ROWS = 0x10,
     TILES_SECOND_PAGE = 0x40, TILES_DONE = 0x20,
     PAD_II = 0x02
@@ -121,7 +119,7 @@ void maria_copy_tile_word(unsigned from_tile, unsigned from_word, unsigned to_ti
 
 /*
  * @routine 01DF:6FA MariaItem4CopyTiles
- * WHAT IT DOES: Copies four words of item 4's tiles, one tile on each, from tiles $6F0 on to tiles $6C0 on at the row
+ * WHAT IT DOES: Copies four words of item 4's tiles, one tile on each, from tile 0x6F0 on to tile 0x6C0 on at the row
  * ITEM4_TILES_DONE gives (from $10 on, the rows are $40 more and $10 less), and counts it on. True once it has counted to $20.
  * WAITS: no.
  */
@@ -134,7 +132,7 @@ bool maria_item4_copy_tiles(void)
     if (row >= TILES_FIRST_PAGE_ROWS)
         row = (uint8_t)((row - TILES_FIRST_PAGE_ROWS) | TILES_SECOND_PAGE);
     for (word = 0; word < TILES_WORDS; word++) {
-        maria_copy_tile_word(TILES_FROM_FIRST + row / TILE_WORDS, row % TILE_WORDS, TILES_TO_FIRST + row / TILE_WORDS,
+        maria_copy_tile_word(ITEM4_POSE_FROM_TILE + row / TILE_WORDS, row % TILE_WORDS, ITEM4_POSE_TO_TILE + row / TILE_WORDS,
                              row % TILE_WORDS);
         row = (uint8_t)(row + TILES_NEXT);
     }
@@ -195,25 +193,6 @@ void maria_item4_end(void)
     maria_jump();
 }
 
-/* The first of her three low columns (read $12 below her) whose answer has bits $24: its number and those bits in *answer; -1
-   and 0 when none does. (The record's MariaLowColumnsBlocked, which maria_e2_terrain.c keeps private; the same reads.) */
-static int low_columns_blocked(uint8_t *answer)
-{
-    Object *o = maria();
-    unsigned column;
-    uint8_t read;
-
-    for (column = 0; column < LOW_COLUMNS; column++) {
-        read = maria_read_below((uint8_t)(object_px_x_in_screen(o) + maria_column_offset(column)), BELOW_LOW).answer;
-        if (read & TILE_BLOCKS) {
-            *answer = (uint8_t)(read & TILE_BLOCKS);
-            return (int)column;
-        }
-    }
-    *answer = 0;
-    return -1;
-}
-
 /*
  * @routine 01E0:00D MariaItem4Blocked
  * WHAT IT DOES: Whether item 4's walk finds the way ahead OPEN (true) at her low columns: with a mark under her (bits 2 or 5 of
@@ -223,9 +202,9 @@ static int low_columns_blocked(uint8_t *answer)
  */
 bool maria_item4_blocked(void)
 {
-    uint8_t answer;
-    int column = low_columns_blocked(&answer);
-    uint8_t blocking = (uint8_t)(answer & (columns_marked() ? MARK_FLOOR : MARK_ABOVE_ONLY));
+    TerrainPoint point;
+    int column = maria_low_columns_blocked(&point);
+    uint8_t blocking = (uint8_t)(point.answer & (columns_marked() ? MARK_FLOOR : MARK_ABOVE_ONLY));
 
     return blocking == 0 || column == 2 || column == 0;
 }
@@ -268,7 +247,7 @@ void maria_item4_walk(void)
                 g.pad_overrides[3] = 1;
             }
         } else {
-            player_place_y_add(o, 1);
+            object_add_px_y_in_screen(o, 1);
             maria_read_columns();
             if (maria_has_no_footing()) {
                 maria_item4_to_air();
@@ -283,14 +262,14 @@ void maria_item4_walk(void)
     (void)maria_land_on_floor();
     if (g.pad_held & PAD_RIGHT_BIT) {
         o->facing_left = 0;
-        player_place_x_add(o, 1);
+        object_add_px_x_in_screen(o, 1);
         open = maria_item4_blocked();
-        player_place_x_add(o, -1);
+        object_add_px_x_in_screen(o, -1);
     } else if (g.pad_held & PAD_LEFT_BIT) {
         o->facing_left = 1;
-        player_place_x_add(o, -1);
+        object_add_px_x_in_screen(o, -1);
         open = maria_item4_blocked();
-        player_place_x_add(o, 1);
+        object_add_px_x_in_screen(o, 1);
     } else {
         maria_item4_still();
         return;
@@ -332,7 +311,7 @@ void maria_item4_air(void)
             }
         }
         if (landed) {
-            player_place_y_add(o, -(int)g.column_row[column]);
+            object_add_px_y_in_screen(o, -(int)g.column_row[column]);
             maria_replace_slots_one_two_kind5();
             sound_play(o->vy >= HARD_LANDING_SPEED * 0x100 ? SOUND_ITEM4_HARD : SOUND_ITEM4_LAND);
             maria_stop_moving();
@@ -362,9 +341,13 @@ void maria_state_item4(void)
     case STEP_WALK:
         maria_item4_walk();
         break;
-    default:
+    case STEP_AIR:
         maria_item4_air();
         break;
+    default:
+        /* MariaItem4Steps ($B6B7, read from the disc) has three words, $B6BD, $B76B and $B831; what follows ($3F20, $20BE) is not
+           entries: a step from 3 on has no routine in the original */
+        maria_stop_past_table("maria_state_item4", SUBSTATE(maria()), STEP_COUNT);
     }
 }
 

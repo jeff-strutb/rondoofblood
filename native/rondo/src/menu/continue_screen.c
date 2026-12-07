@@ -17,6 +17,7 @@
 #include <stdint.h>
 
 #include "audio/audio.h"
+#include "data/continue_data.h"
 #include "data/continue_tables.h"
 #include "menu/continue_screen.h"
 #include "menu/menu_internal.h"
@@ -25,9 +26,6 @@
 #include "system/pad.h"
 #include "system/state.h"
 #include "video/video.h"
-
-/* The palette effects' kept 512 colours (menu/effects.c). */
-uint16_t *effect_saved_colours(void);
 
 enum {
     LAST_LETTER = 7,
@@ -96,15 +94,12 @@ enum {
 /* The objects' own state: a letter's count (steps it has written or turned, or, for Richter's, waits left); object 0's, the
    screen's: the fade's steps left, and its timer in frames and in rounds; the cursor's step in the blink. */
 typedef OBJECT_OWN_VIEW {
-    union {
-        uint8_t letter_count;
-        uint8_t fade_count;
-        uint8_t blink_step;
-    };
+    uint8_t letter_count;               /* the letters' objects (0 to 7) */
+    uint8_t fade_count;                 /* object 0 only, once the message is done */
+    uint8_t blink_step;                 /* the cursor's object only */
     uint16_t screen_frames;             /* the screen's timer in frames (the original's frame and round counters, columns 1 and 2) */
 } ContinueObject;
 OBJECT_OWN_FITS(ContinueObject);
-#define SOUND_COMMAND_STOP 0xFF        /* the sound command that stops every channel */
 #define LETTER_COUNT(o) (OBJECT_OWN(ContinueObject, o)->letter_count)
 #define SCREEN_FRAMES(o) (OBJECT_OWN(ContinueObject, o)->screen_frames)
 #define FADE_COUNT(o) (OBJECT_OWN(ContinueObject, o)->fade_count)
@@ -115,7 +110,11 @@ static Object *screen_object(void)
     return &g.objects[0];
 }
 
-/* The first tile of a letter's 64 words: $6E0 plus four a letter. */
+/*
+ * @routine 004D:11F LetterPlace
+ * WHAT IT DOES: A letter's places: its tiles (tile $6E0 plus four a letter) and its pattern (CONTINUE_LETTER_WORDS words a
+ * letter, continue_letter_pattern). The original also mapped the patterns' banks.
+ */
 static unsigned letter_tile(unsigned letter)
 {
     return LETTER_FIRST_TILE + letter * CONTINUE_LETTER_WORDS / TILE_WORDS;
@@ -142,11 +141,6 @@ static void set_screen_timer(uint8_t frames)
     SCREEN_FRAMES(screen_object()) = frames != 0 ? frames : 0x100;
 }
 
-/*
- * @routine 004D:11F LetterPlace
- * WHAT IT DOES: A letter's places: its tiles (tile $6E0 plus four a letter, letter_tile) and its pattern
- * (CONTINUE_LETTER_WORDS words a letter, continue_letter_pattern). The original also mapped the patterns' banks.
- */
 
 /*
  * @routine 004D:0F2 WriteLetterColumn
@@ -155,9 +149,15 @@ static void set_screen_timer(uint8_t frames)
  */
 static void write_letter_word(unsigned letter, const uint16_t *pattern, unsigned column)
 {
-    unsigned index = (uint8_t)(column - LETTER_COUNT(&g.objects[letter]));
-    uint16_t word = pattern[index];
+    int index = (int)column - (int)LETTER_COUNT(&g.objects[letter]);
+    uint16_t word;
 
+    /* The original takes (column - count) in a byte and doubles it into a byte offset in the pattern (WriteLetterColumn). A
+       letter writes only while its count is under RICHTER_LAST_STEP ($10) and the columns are $0F, $1F, $2F and $3F, so the
+       difference is $0F - $0F = 0 at the least and $3F - 0 at the most: always one of the pattern's CONTINUE_LETTER_WORDS. */
+    if (index < 0 || index >= (int)CONTINUE_LETTER_WORDS)
+        menu_stop("WriteLetterColumn", (unsigned)index, CONTINUE_LETTER_WORDS);
+    word = pattern[index];
     tile_words_put(letter_tile(letter), index, &word, 1);
 }
 
@@ -176,7 +176,7 @@ static void richter_letter_step(unsigned letter)
             o->state++;
             return;
         }
-        o->x += (uint32_t)RICHTER_STEP_PIXELS << 8;     /* from $48 by at most 14 steps of 8: $B8, no carry out of the low byte */
+        object_add_px_x_in_screen(o, RICHTER_STEP_PIXELS);     /* ADC of x_lo */
         LETTER_COUNT(o)--;
         return;
     }
@@ -188,7 +188,7 @@ static void richter_letter_step(unsigned letter)
         for (unsigned quarter = 1; quarter <= RICHTER_COLUMNS; quarter++)
             write_letter_word(letter, pattern, quarter * CONTINUE_LETTER_WORDS / RICHTER_COLUMNS - 1);
     }
-    o->y += 0x100;                                      /* from $59 by at most $10 steps: no carry out of the low byte */
+    object_add_px_y_in_screen(o, 1);                    /* INC of y_lo */
     LETTER_COUNT(o)++;
 }
 
@@ -208,8 +208,8 @@ static void start_richter(void)
         LETTER_COUNT(o) = (uint8_t)(letter << 1);
         o->frame = (uint8_t)(letter + LETTER_FIRST_FRAME);
         o->sprite_set = LETTER_SPRITE_SET;
-        o->x = (uint32_t)LETTER_X << 8;         /* object_clear above: screens and fractions 0 */
-        o->y = (uint32_t)RICHTER_LETTER_Y << 8;
+        object_set_px_x_in_screen(o, LETTER_X);
+        object_set_px_y_in_screen(o, RICHTER_LETTER_Y);
     }
     script_slot_start(0, SCRIPT_KIND_PALETTE_LIST, MESSAGE_SCRIPT);
     set_screen_timer(RICHTER_WAIT_FRAMES);
@@ -263,9 +263,9 @@ static void start_maria(void)
 
         object_clear((unsigned)letter);
         o->frame = (uint8_t)(letter + LETTER_FIRST_FRAME);
-        o->x = (uint32_t)((letter << MARIA_LETTER_SPACING_SHIFT) + LETTER_X) << 8;      /* object_clear above; at most $B8 */
+        object_set_px_x_in_screen(o, (uint8_t)((letter << MARIA_LETTER_SPACING_SHIFT) + LETTER_X));
         o->sprite_set = LETTER_SPRITE_SET;
-        o->y = (uint32_t)MARIA_LETTER_Y << 8;
+        object_set_px_y_in_screen(o, MARIA_LETTER_Y);
     }
     script_slot_start(0, SCRIPT_KIND_PALETTE_LIST, MESSAGE_SCRIPT);
     set_screen_timer(MARIA_WAIT_FRAMES);
@@ -351,14 +351,15 @@ static void copy_column(unsigned from, unsigned to)
  */
 static void stretch_letter_planes(uint8_t step)
 {
-    uint8_t sum = step;
     int to = PLANE_MIDDLE;
 
     for (int from = PLANE_MIDDLE; from >= 0; from--) {
-        unsigned total = (unsigned)sum + step;
+        /* The original's running byte starts at the step and adds it once a column; the add carries when the sum passes a
+           multiple of 256. After k adds the sum is (k + 1) * step, so the add of column number k carries when a multiple of
+           256 lies between (k + 1) * step and (k + 2) * step. */
+        unsigned before = (unsigned)(PLANE_MIDDLE - from + 1) * step;
 
-        sum = (uint8_t)total;
-        if (total > 0xFF) {
+        if ((before + step) / 0x100 > before / 0x100) {
             copy_column((unsigned)from, (unsigned)to);
             copy_column((unsigned)from ^ (PLANE_COLUMNS - 1), (unsigned)to ^ (PLANE_COLUMNS - 1));
             to--;
@@ -397,6 +398,8 @@ static void maria_letter_reveal(unsigned letter)
     unsigned at = 0;
     uint8_t amount;
 
+    /* The pattern's words are picture data (tile rows): the work buffer holds them as the engine's two planes of bytes, so each
+       word is split here and joined again below before it goes back to the engine (MariaLetterReveal does the same). */
     for (unsigned y = 0; y < PLANE_BYTES; y += 2) {
         *plane(PLANE_LOW + at) = (uint8_t)(pattern[y / 2] & 0xFFu);
         *plane(PLANE_HIGH + at) = (uint8_t)(pattern[y / 2] >> 8);
@@ -405,6 +408,9 @@ static void maria_letter_reveal(unsigned letter)
             at += PLANE_ROW;
     }
     LETTER_COUNT(o)++;
+    /* MariaLetterReveal: amount = life_timer << 3 as a byte, and the stretch is done when that byte is not 0. The count goes up
+       to MARIA_DONE ($20) and $20 << 3 is $100, a byte 0: the last step skips the stretch. The byte wrap is the original's and
+       is reached, so the test stays on the byte. */
     amount = (uint8_t)(LETTER_COUNT(o) << TURN_SHIFT);
     if (amount != 0) {
         stretch_letter_planes(amount);
@@ -502,7 +508,7 @@ static void fade(void)
     Object *screen = screen_object();
 
     if (g.mode_step == 0) {
-        list_channels_clear();                      /* the record clears 127 of the table's 128 bytes */
+        list_channels_clear();                      /* the original clears $7F bytes from $3C80 (clear_by_tai of ContinueFade): the list channels' six columns of eight bytes are the first 48 of them */
         for (unsigned slot = 0; slot < SCRIPT_SLOTS; slot++)
             script_slot_clear((uint8_t)slot);
         script_slot_start(0, SCRIPT_KIND_KEEP, 0);
@@ -530,8 +536,7 @@ static void fade(void)
 /* The cursor on the row of the choice. */
 static void place_cursor(void)
 {
-    /* the cursor was cleared in clear_for_menu and nothing moves it but this: screen and fraction 0 */
-    g.objects[CURSOR].y = (uint32_t)continue_cursor_row(g.continue_choice) << 8;
+    object_set_px_y_in_screen(&g.objects[CURSOR], continue_cursor_row(g.continue_choice));      /* WR8 of y_lo */
 }
 
 /*
@@ -544,7 +549,6 @@ static void clear_for_menu(void)
 {
     object_clear_enemies();
     g.extra_life_taken = 0;
-    g.spare_2091 = 0;
     g.raster_effect = 0;
     g.scroll_x[0] = scroll_with_px(g.scroll_x[0], 0);
     g.scroll_y[0] = scroll_with_px(g.scroll_y[0], 0);
@@ -552,10 +556,10 @@ static void clear_for_menu(void)
     for (unsigned slot = CLEARED_FIRST; slot < OBJECT_END; slot++)
         object_clear(slot);
     g.game_sub_mode++;
-    list_channel_start(0, 2, MENU_LIST);
+    list_channel_start(0, LIST_KIND_ONCE, MENU_LIST);
     g.objects[CURSOR].frame = CURSOR_FRAME;
     g.objects[CURSOR].sprite_set = CURSOR_SPRITE_SET;
-    g.objects[CURSOR].x = (uint32_t)CURSOR_X << 8;       /* object_clear above: screens and fractions 0 */
+    object_set_px_x_in_screen(&g.objects[CURSOR], CURSOR_X);
     g.continue_choice = 0;
     place_cursor();
 }
@@ -610,7 +614,7 @@ static void menu(void)
     cursor_blink();
     if ((pressed & PAD_CHOOSE) != 0) {
         sound_play(continue_voice(g.character));
-        sound_play(SOUND_COMMAND_STOP);          /* SoundCommand $FF (004D:48C), not SoundStopAll */
+        sound_command_stop();                    /* SoundCommand $FF (004D:48C), not SoundStopAll */
         g.mode_done++;
         return;
     }
@@ -629,8 +633,6 @@ static void menu(void)
  * WHAT IT DOES: The continue screen's frame, which the death mode calls: runs the step of g.game_sub_mode, Richter's or (when
  * g.character is not zero) Maria's: Richter's set-up and message, or Maria's; then the fade, the clearing, the menu's showing and
  * the menu, the same for both. The step tables are the program's (continue_step). No step waits.
- * Once the fade has taken its first step the faded colours are written to the palette at the start of each frame, as the
- * original's palette effect did at the start of its frames, until the menu is shown.
  */
 WaitRun continue_screen_frame(void)
 {
@@ -660,7 +662,10 @@ WaitRun continue_screen_frame(void)
         menu();
         break;
     case CONTINUE_STEP_NONE:
-        break;
+        /* Loud stop: the original indexes ContinueStepsRichter (004D:800B) and ContinueStepsMaria (004D:801A) by the doubled
+           sub-mode. Disc words, sector $4D: Richter 803B 8074 8330 83D8 841C 843E, then 1A7C 4A80; Maria 814A 8187 8330 83D8 841C
+           843E, then 61A9 1B20. Six entries each; the words past them are code bytes, not routine addresses. */
+        menu_stop("ContinueFrame", g.game_sub_mode, CONTINUE_STEP_ENTRIES);
     }
     return WAIT_DONE;
 }

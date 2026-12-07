@@ -5,6 +5,8 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/data.h"
@@ -37,12 +39,22 @@
 #define SCREEN_BONUS 4
 #define SCREEN_STAGE 5
 
+/* The slot in use. A slot number past SAVE_SLOTS (3, state.h) stops the run: the original's file has those three slots and no wrap. */
+static SaveSlot *slot_in_use(void)
+{
+    if (g.save_slot < 0 || g.save_slot >= SAVE_SLOTS) {
+        fprintf(stderr, "rondo: mode_screens: save slot %d is not one of the %u slots\n", (int)g.save_slot, (unsigned)SAVE_SLOTS);
+        exit(1);
+    }
+    return &g.save_file.slots[g.save_slot];
+}
+
 /* The continue screen's frame (menu/continue_screen.c): one call a frame, g.mode_done set when it is done. */
 WaitRun continue_screen_frame(void);
 
 /*
  * @routine 0045:34E ModeDead
- * WHAT IT DOES: Mode 7: the continue screen's frame. Then counts a continue used, in BCD up to 999, saves, and goes back into
+ * WHAT IT DOES: Mode 7: the continue screen's frame. Then counts a continue used (a number, held at 999), saves, and goes back into
  * the stage, or at the last continue to the title. A stage with bit 7 set restarts from the stage asked for.
  * WAITS: yes, through the continue screen, the game's reset, the way back to the title and the stage's entry.
  */
@@ -61,7 +73,7 @@ WaitRun mode_dead(void)
         g.continues++;                                   /* the continues used, a number: one more, held at 999 (the original's third digit stopped at 9) */
         if (g.continues > CONTINUES_MOST)
             g.continues = CONTINUES_MOST;
-        if (!(g.save_slot & 0x80))
+        if (g.save_slot >= 0)
             (void)save_score();
         if (g.continue_choice == CONTINUE_TO_TITLE) {
             at = 1;
@@ -169,9 +181,9 @@ WaitRun mode_screen(void)
         if (g.stage == STAGE_TITLE_BACK) {
             at = SCREEN_TITLE;
         } else if (g.stage == STAGE_BONUS) {
-            if (!(g.save_slot & 0x80)) {
+            if (g.save_slot >= 0) {
                 (void)save_read();
-                g.save_file.slots[g.save_slot % SAVE_SLOTS].bonus_seen = 1;
+                slot_in_use()->bonus_seen = 1;
                 (void)save_write();
             }
             at = SCREEN_BONUS;

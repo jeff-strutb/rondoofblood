@@ -8,6 +8,8 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage11_tables.h"
@@ -21,6 +23,8 @@
 #define SOUND_BURST 0x8Bu
 #define SOUND_WING 0x22u
 #define STATE_BURST 6u
+#define BAT_SPEED_X_MAX 0x0200          /* its X speed is held within -2 to 2 pixels a frame; its rise slower than -2 is cut */
+#define BAT_RISE_CAP (-0x0300)
 
 /* The bat's own state, at the original's places (work_d to work_k). */
 typedef OBJECT_OWN_VIEW {
@@ -42,6 +46,13 @@ typedef OBJECT_OWN_VIEW {
 } Stage11BatPiece;
 OBJECT_OWN_FITS(Stage11BatPiece);
 
+/* A state or substate the routine has no handler for stops the run with a message. */
+static void stop_unhandled(const char *routine, const char *what, unsigned value, unsigned limit)
+{
+    fprintf(stderr, "rondo: %s: %s %u has no handler (the table has entries up to %u)\n", routine, what, value, limit);
+    exit(1);
+}
+
 enum BatState { BAT_LOAD, BAT_CHARGE, BAT_PICK, BAT_WALK, BAT_COURSE, BAT_WAIT, BAT_BECOME };
 enum BatCourse { COURSE_TURN, COURSE_FLY, COURSE_SWOOP, COURSE_LEVEL };
 
@@ -61,7 +72,7 @@ static FrameStep step_facing_player(unsigned slot, unsigned number)
 {
     Object *o = &g.objects[slot];
 
-    o->facing_left = object_side_of_player(slot) & 0x01u;
+    o->facing_left = object_left_of_player(slot);
     return object_play_list(slot, stage11_bat_list(number >> 1));
 }
 
@@ -124,10 +135,10 @@ static void charge_when_player_near(unsigned slot, Object *o)
         return;
     restart_animation(o);
     o->scroll_band &= 0x80;
-    /* State 1 (waiting) is entered from the load only and the bat has not moved by speed: both speeds are 0 */
-    o->vx = stage11_bat_charge_x(o->facing_left);
-    o->vy = 0x0200;
-    OBJECT_OWN(Stage11Bat, o)->rise_to = (uint8_t)((object_player_distance_sum(slot, false) & 0x1Fu) + 0x48u);
+    /* the reference stores the speeds' high bytes only: the fractions stay */
+    object_set_vx_whole(o, (int8_t)(stage11_bat_charge_x(o->facing_left) >> 8));
+    object_set_vy_whole(o, 2);
+    OBJECT_OWN(Stage11Bat, o)->rise_to = (uint8_t)((object_player_distance_sum(slot) & 0x1Fu) + 0x48u);
     o->state = BAT_COURSE;
     o->substate = COURSE_SWOOP;
 }
@@ -149,7 +160,7 @@ static void pick_state_by_distance(unsigned slot, Object *o)
         o->state = BAT_COURSE;
         return;
     }
-    o->state = stage11_bat_state_by_distance(object_player_distance_sum(slot, false));
+    o->state = stage11_bat_state_by_distance(object_player_distance_sum(slot));
 }
 
 /*
@@ -166,7 +177,7 @@ static void pick_speed_and_turn(unsigned slot, Object *o)
     o->vx = row.vx;
     o->vy = row.vy;
     b->beats++;
-    if (object_side_of_player(slot) & 0x01u)
+    if (object_left_of_player(slot))
         object_negate_velocity_x(slot);
 }
 
@@ -182,7 +193,7 @@ static void turn_around(unsigned slot, Object *o)
     Stage11Bat *b = OBJECT_OWN(Stage11Bat, o);
 
     b->facing_kept = o->facing_left;
-    b->speed_row = (uint8_t)(object_player_distance_sum(slot, false) & 0x0Fu);
+    b->speed_row = (uint8_t)(object_player_distance_sum(slot) & 0x0Fu);
     pick_speed_and_turn(slot, o);
     object_negate_velocity_x(slot);
     object_negate_velocity_y(slot);
@@ -220,7 +231,7 @@ static void animate_move_then_set_up(unsigned slot, Object *o)
         return;
     sound_play(SOUND_BURST);
     pick_speed_and_turn(slot, o);
-    b->rise_to = (uint8_t)((object_player_distance_sum(slot, false) & 0x3Fu) + 0x58u);
+    b->rise_to = (uint8_t)((object_player_distance_sum(slot) & 0x3Fu) + 0x58u);
     restart_animation(o);
     o->substate++;
 }
@@ -233,28 +244,22 @@ static void animate_move_then_set_up(unsigned slot, Object *o)
  */
 static void clamp_speed_x(Object *o)
 {
-    uint8_t whole = (uint8_t)((uint16_t)o->vx >> 8);
-
-    if ((whole & 0x80u) == 0) {
-        if (whole < 0x02)
-            return;
-        o->vx = 0x0200;
-    } else {
-        if (whole >= 0xFE)
-            return;
-        o->vx = (int16_t)0xFE00;
-    }
+    if (o->vx >= BAT_SPEED_X_MAX)
+        o->vx = BAT_SPEED_X_MAX;
+    else if (o->vx < -BAT_SPEED_X_MAX)
+        o->vx = -BAT_SPEED_X_MAX;
 }
 
 /*
  * @routine 117B:7F1 CapRiseSpeed117B
- * WHAT IT DOES: When the Y speed's high byte is below $FE as an unsigned byte, the Y speed becomes $FD00 (3 pixels up a frame).
+ * WHAT IT DOES: When the Y speed's high byte is below $FE as an unsigned byte, the Y speed becomes $FD00 (3 pixels up a frame). Its one
+ * caller has a negative Y speed, for which that is a speed beyond -$0200.
  * WAITS: no.
  */
 static void cap_rise_speed(Object *o)
 {
-    if ((uint8_t)((uint16_t)o->vy >> 8) < 0xFE)
-        o->vy = (int16_t)0xFD00;
+    if (o->vy < -BAT_SPEED_X_MAX)
+        o->vy = BAT_RISE_CAP;
 }
 
 /*
@@ -269,7 +274,7 @@ static void swoop_and_climb(unsigned slot, Object *o)
     unsigned side;
 
     object_apply_velocity(slot);
-    side = object_side_of_player(slot) & 0x01u;
+    side = object_left_of_player(slot);
     o->vx = (int16_t)(o->vx + stage11_bat_pull(side));
     clamp_speed_x(o);
     o->vy = (int16_t)(o->vy - 0x10);
@@ -326,8 +331,8 @@ static void walk_on_random_beat(unsigned slot, Object *o)
     Stage11Bat *b = OBJECT_OWN(Stage11Bat, o);
 
     if (o->substate == 0) {
-        o->vx = stage11_bat_walk_speed(object_side_of_player(slot) & 0x01u);
-        b->wait = stage11_bat_walk_timer(next_random(&g.random));
+        o->vx = stage11_bat_walk_speed(object_left_of_player(slot));
+        b->wait = stage11_bat_walk_timer(next_random(&g.random) & 7u);
         restart_animation(o);
         b->beats++;
         o->substate++;
@@ -400,12 +405,17 @@ void stage11_kind_23(unsigned slot)
         case COURSE_FLY: animate_move_then_set_up(slot, o); break;
         case COURSE_SWOOP: swoop_and_climb(slot, o); break;
         case COURSE_LEVEL: fly_till_level(slot, o); break;
-        default: break;
+        default:
+            /* JumpByPhaseTable117B673's table at $B685 on the disc (sector $1179): four words ($B68D $B737 $B761 $B80E), then code */
+            stop_unhandled("stage11_kind_23", "course substate", o->substate, COURSE_LEVEL);
         }
         break;
     case BAT_WAIT: wait_then_state_2(slot, o); break;
     case BAT_BECOME: become_9c_when_animation_ends(slot, o); break;
-    default: break;
+    default:
+        /* CheckedJump117B515's table at $B52D on the disc (sector $1179): seven words ($40D2 $B5AE $B63D $B84A $B673 $B89D $B8BB), then
+           the check's code at $B53B */
+        stop_unhandled("stage11_kind_23", "state", o->state, BAT_BECOME);
     }
 }
 
@@ -469,6 +479,9 @@ void stage11_kind_24(unsigned slot)
         o->kind = DEBRIS_KIND;
         o->state = 0;
         break;
-    default: break;
+    default:
+        /* CheckThenJump117C0CB's table at $B8E0 on the disc (sector $1179): five words ($B8F5 $B901 $B90A $B92F $B954), then the check's
+           code at $B8EA */
+        stop_unhandled("stage11_kind_24", "state", o->state, 4);
     }
 }

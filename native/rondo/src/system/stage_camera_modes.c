@@ -8,6 +8,8 @@
  * they draw by (the record's ColumnDue and RowDueAt, Y).
  */
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "math/math.h"
 #include "system/layers.h"
@@ -34,12 +36,10 @@ static void set_scroll_y_in_screen(unsigned entry, uint8_t low)
     g.scroll_y[entry] = scroll_with_px_in_screen(g.scroll_y[entry], low);
 }
 
-/* An entry from 1 to 6 set to a pixel row, whole. Entries 1 to 6's scroll Y is zeroed by every section load (clear_scroll_state) and,
-   within a section, written only by its own camera mode: no object or other code of the stages that run these modes writes it, and
-   none of it is ever given a fraction. So what the original wrote byte by byte is the whole value. */
-static void set_band_scroll_y(unsigned entry, uint16_t pixel)
+/* The screen byte of an entry's scroll Y pixel set alone (the in-screen byte and the fraction stay): the original's write of y_hi[entry]. */
+static void set_scroll_y_screen(unsigned entry, uint8_t screen)
 {
-    g.scroll_y[entry] = (uint32_t)pixel << 8;
+    g.scroll_y[entry] = scroll_with_screen(g.scroll_y[entry], screen);
 }
 
 /* The scroll Y pixel of an entry set whole (low byte and high byte), its fraction kept. */
@@ -83,7 +83,7 @@ static void step_sum(unsigned a, unsigned b, unsigned to)
  */
 static void keep_screen_byte(void)
 {
-    g.camera_screen_byte = g.stage_vram_buffer[(((g.y_hi_screen[0] & 0x0Fu) << 4) | (g.x_hi_screen[0] & 0x0Fu)) & 0xFFu];
+    g.camera_screen_byte = g.screen_map[g.y_hi_screen[0] & 0x0Fu][g.x_hi_screen[0] & 0x0Fu];
 }
 
 /*
@@ -95,8 +95,8 @@ static void keep_screen_byte(void)
 static void column_due(unsigned entry, unsigned index)
 {
     if (index == 0) {
-        uint8_t band = (uint8_t)(scroll_px_in_screen(g.band_x[entry]) - 1);
-        uint8_t wanted = (uint8_t)(scroll_px_in_screen(g.scroll_x[entry]) - 1);
+        unsigned band = scroll_px_in_screen(g.band_x[entry]) - 1u;      /* only bit 5 of each is compared, and bit 5 of v - 1 is the */
+        unsigned wanted = scroll_px_in_screen(g.scroll_x[entry]) - 1u;  /* same whether the byte wraps at 0 or not */
 
         if ((wanted ^ band) & COLUMN_BIT)
             draw_block_column(entry, index);
@@ -344,10 +344,11 @@ static void camera_mode_08(void)
 
     camera_mode_00_set(8, 0);
     g.y_hi_screen[1] = 2;
-    set_band_scroll_y(1, 0);            /* its screen byte 0: the rest is 0 (entry 1 untouched otherwise in mode 8) */
+    set_scroll_y_screen(1, 0);          /* y_hi[1] 0 */
     g.column_blocks[0] = 0x10;
-    half = (uint8_t)((scroll_px_in_screen(g.scroll_x[0]) >> 1) | ((g.x_hi_screen[0] & 1u) << 7));
-    g.step_x[1] = (int16_t)((uint16_t)(uint8_t)(half - scroll_px_in_screen(g.scroll_x[1])) << 8);
+    /* CameraMode08Moved: the step's high byte is entry 0's level X halved (its low byte) less entry 1's in-screen byte, as a byte; its low byte 0 */
+    half = (uint8_t)(scroll_level_x(0) >> 1);
+    g.step_x[1] = step_with_whole(0, (int8_t)(uint8_t)(half - scroll_px_in_screen(g.scroll_x[1])));
     g.column_blocks[1] = 4;
     advance_and_draw_column(1);
     g.scroll_y_offset = 0;
@@ -361,8 +362,8 @@ static void camera_mode_09(void)
     g.column_blocks[0] = 8;
     step_half(0, 1);
     step_half(1, 2);
-    set_band_scroll_y(1, 0x100);        /* their screen byte 1: the rest is 0 */
-    set_band_scroll_y(2, 0x100);
+    set_scroll_y_screen(1, 1);          /* y_hi[1] and y_hi[2] 1 */
+    set_scroll_y_screen(2, 1);
     scroll_x_advance(1);
     scroll_x_advance(2);
     scroll_y_from_level_word();
@@ -374,7 +375,7 @@ static void camera_mode_0e(void)
 {
     camera_mode_00_set(8, 0);
     g.y_hi_screen[1] = 1;
-    set_band_scroll_y(1, 0x100);        /* its screen byte 1: the rest is 0 */
+    set_scroll_y_screen(1, 1);          /* y_hi[1] 1 */
     g.column_blocks[0] = 0x10;
     step_half(0, 1);
     g.column_blocks[1] = 5;
@@ -389,13 +390,12 @@ static void camera_mode_10(void)
     set_scroll_y_in_screen(0, 0);
     g.column_blocks[0] = 8;
     step_half(0, 1);
-    /* steps 4 to 6 have only their fractions written, here, and nothing else writes them in a mode $10 section (stage 2 secret's):
-       their whole parts are the section load's 0 */
-    g.step_x[4] = 0x0080;
+    /* CameraMode10: steps 4 to 6 have their fractions (step_x_lo) written, the whole parts kept */
+    g.step_x[4] = step_with_fraction(g.step_x[4], 0x80);
     step_half(1, 2);
-    g.step_x[5] = 0x0040;
+    g.step_x[5] = step_with_fraction(g.step_x[5], 0x40);
     step_half(2, 3);
-    g.step_x[6] = 0x0020;
+    g.step_x[6] = step_with_fraction(g.step_x[6], 0x20);
     parallax_advance();
 }
 
@@ -415,9 +415,9 @@ static void camera_mode_12(void)
     step_sum(5, 2, 2);
     camera_mode_00_set(2, 0xC0);
     g.column_blocks[3] = 4;
-    set_band_scroll_y(3, 0x40);
+    set_scroll_y_in_screen(3, 0x40);
     advance_and_draw_column(3);
-    set_band_scroll_y(3, 0x47);
+    set_scroll_y_in_screen(3, 0x47);
     scroll_x_advance(1);
     scroll_x_advance(4);
     g.column_blocks[2] = 2;
@@ -438,8 +438,8 @@ static void camera_mode_13(void)
     g.column_blocks[2] = 5;
     advance_and_draw_column(2);
     scroll_y_from_level_word();
-    set_scroll_y_px(0, (uint16_t)(0x100u | (g.level_y_word & 0xFFu)));     /* the level word's pixel with its high byte set to 1 */
-    set_band_scroll_y(2, scroll_px_in_screen(g.scroll_y[0]));
+    set_scroll_y_screen(0, 1);          /* y_hi[0] 1; the in-screen byte is the level word's, just set */
+    set_scroll_y_in_screen(2, scroll_px_in_screen(g.scroll_y[0]));
     scroll_x_advance(1);
 }
 
@@ -449,7 +449,7 @@ static void camera_mode_14(void)
     camera_mode_00_set(8, 0);
     set_scroll_y_in_screen(0, 0);
     g.column_blocks[0] = 8;
-    set_band_scroll_y(4, 0x100);        /* its screen byte 1: the rest is 0 */
+    set_scroll_y_screen(4, 1);          /* y_hi[4] 1 */
     parallax_steps();
 }
 
@@ -460,12 +460,11 @@ static void camera_mode_14(void)
  */
 static void camera_water_wave(void)
 {
-    uint32_t product = scale_by_sine((uint8_t)(g.camera_wave_phase + WAVE_TURN), WAVE_VALUE);
-    uint8_t byte = (uint8_t)(product >> 16);
-    unsigned sum = byte + WAVE_ADD;
-    uint8_t extension = (byte & 0x80u) ? 0xFFu : 0;
+    int8_t byte = step_whole(scale_by_sine((uint8_t)(g.camera_wave_phase + WAVE_TURN), WAVE_VALUE));
 
-    g.level_y_word = (uint16_t)((uint8_t)sum | (uint8_t)(extension + (sum > 0xFF)) << 8);
+    /* CameraWaterWave: the byte plus $0C into the word's low byte, its sign extension plus the carry into the high byte: for every byte
+       that is the 16-bit sum of the signed byte and $0C (a byte of 128 to 255 adds $FF and the carry of byte + $0C past 255 cancel to 0) */
+    g.level_y_word = (uint16_t)(byte + WAVE_ADD);
     g.camera_wave_phase = (uint8_t)(g.camera_wave_phase + 1);
 }
 
@@ -482,11 +481,9 @@ static void camera_mode_15(void)
 /* @routine 0255:210 CameraMode16: entry 2's screen from entry 0's, its low byte crept along every fourth wave count, then camera mode $15. */
 static void camera_mode_16(void)
 {
-    uint8_t low = scroll_px_in_screen(g.scroll_x[2]);        /* the creeping low byte is this entry's own state: kept from frame to frame */
-
-    if ((g.wave_counter & 0x03) == 0)
-        low = (uint8_t)((low + 1) & 0x3F);
-    g.scroll_x[2] = scroll_with_px(g.scroll_x[2], (uint16_t)(scroll_screen(g.scroll_x[0]) << 8 | low));    /* the screen from entry 0, then the low byte, written together */
+    g.scroll_x[2] = scroll_with_screen(g.scroll_x[2], (uint8_t)scroll_screen(g.scroll_x[0]));    /* x_hi[2] from entry 0's */
+    if ((g.wave_counter & 0x03) == 0)       /* x_lo[2] is this entry's own state, kept from frame to frame, and counts on within 6 bits */
+        g.scroll_x[2] = scroll_with_px_in_screen(g.scroll_x[2], (uint8_t)((scroll_px_in_screen(g.scroll_x[2]) + 1) & 0x3F));
     camera_mode_15();
 }
 
@@ -515,13 +512,13 @@ static void camera_mode_19(void)
     step_half(2, 3);
     step_less(3, 6, 0x10);
     g.column_blocks[1] = 6;
-    set_band_scroll_y(1, 0xC0);
+    set_scroll_y_in_screen(1, 0xC0);
     advance_and_draw_column(1);
-    set_band_scroll_y(1, 0);
+    set_scroll_y_in_screen(1, 0);
     g.column_blocks[2] = 6;
-    set_band_scroll_y(2, 0xA0);
+    set_scroll_y_in_screen(2, 0xA0);
     advance_and_draw_column(2);
-    set_band_scroll_y(2, 0);
+    set_scroll_y_in_screen(2, 0);
     for (unsigned entry = 3; entry <= PARALLAX_LAST; entry++)
         scroll_x_advance(entry);
 }
@@ -532,7 +529,7 @@ static void camera_mode_1b(void)
     camera_mode_00_set(8, 0);
     set_scroll_y_in_screen(0, 0);
     g.column_blocks[0] = 8;
-    set_band_scroll_y(1, 0xBF);
+    set_scroll_y_in_screen(1, 0xBF);
     g.step_x[1] = -0x40;
     scroll_x_advance(1);
 }
@@ -550,16 +547,14 @@ static void camera_mode_1c(void)
 /* @routine 0255:5A4 CameraMode1D: camera mode 0 with eight blocks a column at scroll Y 0, then entry 1 at half entry 0's scroll X, its screen one past the half. */
 static void camera_mode_1d(void)
 {
-    unsigned screen;
-
     g.column_blocks[0] = 8;
     set_scroll_y_in_screen(0, 0);
     camera_mode_00();
     set_scroll_y_in_screen(0, 0);
     g.column_blocks[0] = 8;
-    screen = (uint8_t)(g.x_hi_screen[0] + 1);
-    g.scroll_x[1] = scroll_with_px(g.scroll_x[1], (uint16_t)((uint8_t)((screen >> 1) + 1) << 8
-                                                              | (uint8_t)((scroll_px_in_screen(g.scroll_x[0]) >> 1) | ((screen & 1u) << 7))));
+    /* CameraMode1D: x_hi[1] is ((entry 0's screen + 1) >> 1) + 1 and x_lo[1] its in-screen byte halved with the screen's low bit above
+       it: the level X one screen on, halved, one screen more (16 bits, so the high byte wraps as the original's byte add does) */
+    g.scroll_x[1] = scroll_with_px(g.scroll_x[1], (uint16_t)(((uint16_t)(scroll_level_x(0) + 0x100u) >> 1) + 0x100u));
 }
 
 /*
@@ -598,6 +593,13 @@ void stage_camera_mode_other(unsigned mode)
     case 0x1B: camera_mode_1b(); break;
     case 0x1C: camera_mode_1c(); break;
     case 0x1D: camera_mode_1d(); break;
-    default: break;                             /* the table's words past $1D are code bytes: no mode */
+    case 0x0D: case 0x0F: case 0x11:
+        /* in the table ($A0E6: $3EB, $3C5, $38D) but held by player_stage_camera.c, which never passes them on */
+        fprintf(stderr, "rondo: stage_camera_mode_other: camera mode %02X is player_stage_camera.c's\n", mode);
+        exit(1);
+    default:
+        /* StageCameraModeDispatch's table at $A0E6 has 30 words, modes 0 to $1D; the words after it ($B8AD, $8D3E) are code bytes, not a mode */
+        fprintf(stderr, "rondo: stage_camera_mode_other: camera mode %02X is past the table's %u modes\n", mode, 0x1Eu);
+        exit(1);
     }
 }

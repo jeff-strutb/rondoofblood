@@ -3,6 +3,8 @@
  * system/stage_vram_mask.c, stage_mask.c): two objects (84 and 85, set up by the second spawn pair) step along tables of speeds and
  * times, and their sprite cells' patterns are faded out with random masks. Run each frame by the stage's frame.
  */
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "audio/audio.h"
@@ -12,10 +14,6 @@
 #include "system/stage.h"
 #include "system/state.h"
 #include "video/video.h"
-
-/* wanted from the object core: @routine 0045:5F6 ApplyVelocityY, 0045:61B ApplyVelocityX. */
-void object_apply_velocity_x(unsigned slot);
-void object_apply_velocity_y(unsigned slot);
 
 #define OBJECT_X 84
 #define OBJECT_Y 85
@@ -51,10 +49,16 @@ OBJECT_OWN_FITS(StageEndingOwn);
 static void mask_row(unsigned x, unsigned from, uint8_t mask)
 {
     for (int step = MASK_STEPS - 1; step >= 0; step--) {
-        unsigned cell = (stage_mask_offset((unsigned)step) + x) & 0xFFu;
+        unsigned cell = stage_mask_offset((unsigned)step) + x;
         unsigned source = cell + from;
 
-        g.stage_mask_buffer[cell % MASK_CELLS] = (uint8_t)((source < MASK_CELLS ? g.stage_mask_buffer[source] : 0) & mask);
+        /* The table's offsets are 0 to $61 (gen/system_data.c mask_offsets), x is at most 2 * 14 (rows is at most 15 here), from at most 2:
+           cell is at most $7D and source at most $7F, inside the 128 cells; one outside stops the run */
+        if (source >= MASK_CELLS) {
+            fprintf(stderr, "rondo: mask_row: cell %u (from %u) is past the %u cells\n", cell, source, (unsigned)MASK_CELLS);
+            exit(1);
+        }
+        g.stage_mask_buffer[cell] = (uint8_t)(g.stage_mask_buffer[source] & mask);
     }
 }
 
@@ -91,7 +95,7 @@ static void mask_vram_rows(TileWord at, unsigned rows)
         for (unsigned y = rows; y != 0; y--, x += 2)
             mask_row(x, 0, (uint8_t)((uint8_t)(g.random >> 16) | (uint8_t)(g.random >> 24)));
     }
-    for (unsigned i = 0; i < MASK_CELLS / 2; i++)
+    for (unsigned i = 0; i < MASK_CELLS / 2; i++)       /* picture data: the pattern words of the sprite cell rebuilt for the engine from its bytes */
         words[i] = (uint16_t)(g.stage_mask_buffer[MASK_CELLS - 1 - 2 * i] | g.stage_mask_buffer[MASK_CELLS - 2 - 2 * i] << 8);
     tile_words_put(at.tile, at.word, words, MASK_CELLS / 2);
 }
@@ -122,7 +126,7 @@ static void ending_fade(uint8_t pick)
         a += 0x20;
     }
     rows = FADE_ROWS - (a & 0x0Fu);
-    row = ((a & 0xFFu) >> 2) & 0x0Cu;
+    row = (a >> 4) & 0x03u;             /* the row's number (the original's offset, four bytes a row): a is at most $3F here (a pick below $20, or at most $0F + $10 + $20): no byte wraps */
     fade = stage_ending_fade(row);
     at = fade.at;
     columns = fade.columns;

@@ -12,12 +12,9 @@
 
 #include "npce/npce.h"
 
-/* The scroll offset word `index` (0 or 1) as the layers add it to a scroll position: its low and its high byte (the table holds the two
-   low bytes of its two words, then their high bytes). */
-typedef struct CameraOffset {
-    uint8_t low, high;
-} CameraOffset;
-CameraOffset camera_scroll_offset(unsigned index);        /* index 0 or 1 */
+/* The scroll offset word `index` (0 or 1) as the layers add it to a scroll position (the original's table holds the two low bytes of its
+   two words, then their high bytes; tools/tablegen/gen_camera.c makes each a word). */
+uint16_t camera_scroll_offset(unsigned index);        /* index 0 or 1 */
 
 /* The column blocks the second set-up of raster effect `effect` draws (the table by effect). */
 uint8_t camera_effect_blocks(unsigned effect);            /* effect is the raster effect, a byte */

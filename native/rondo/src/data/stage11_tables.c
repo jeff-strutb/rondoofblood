@@ -8,12 +8,13 @@
 
 #include "data/stage11_data.h"
 #include "data/stage11_tables.h"
+#include "data/data_internal.h"
 
 /* An index a table has no entry for: one the code does not give (tools/tablegen gen_stage11.c names each table's domain). */
 static unsigned within(unsigned index, unsigned count, const char *what)
 {
     if (index >= count) {
-        fprintf(stderr, "rondo: stage 11 has no %s entry %u\n", what, index);
+        fprintf(stderr, "rondo: stage 11 %s: index %u, the table has %u entries\n", what, index, count);
         exit(1);
     }
     return index;
@@ -33,33 +34,37 @@ FrameList stage11_bat_list(unsigned entry)
 
 int16_t stage11_bat_charge_x(unsigned facing)
 {
-    return stage11_data.bat_charge_x[facing & 0xFFu];
+    return stage11_data.bat_charge_x[within(facing, 2u, "stage11_bat_charge_x")];
 }
 
+/* The original masks the distance sum inside the picking helper,
+ * `y = sum & 0x0F` (include/enemy_objects.h:905, pick_state_by_distance, called
+ * from object/enemies_stage0b_temp.c:1236 with the table at $B663); the caller
+ * passes the whole sum. */
 uint8_t stage11_bat_state_by_distance(unsigned sum)
 {
     return stage11_data.bat_state_by_distance[sum & 0x0Fu];
 }
 
-/* Four bytes a row at work_i doubled twice, in a byte. */
+/* Four bytes a row, work_i 0 to 15 ($B6E2 to $B722). */
 Stage11Speed stage11_bat_pick_speed(unsigned row)
 {
-    return stage11_data.bat_pick_speeds[row & 0x3Fu];
+    return stage11_data.bat_pick_speeds[within(row, 16u, "stage11_bat_pick_speed")];
 }
 
 int16_t stage11_bat_pull(unsigned side)
 {
-    return stage11_data.bat_pulls[side & 1u];
+    return stage11_data.bat_pulls[data_index(side, 2u, __func__)];
 }
 
 int16_t stage11_bat_walk_speed(unsigned side)
 {
-    return stage11_data.bat_walk_speeds[side & 1u];
+    return stage11_data.bat_walk_speeds[data_index(side, 2u, __func__)];
 }
 
 uint8_t stage11_bat_walk_timer(unsigned pick)
 {
-    return stage11_data.bat_walk_timers[pick & 7u];
+    return stage11_data.bat_walk_timers[data_index(pick, 8u, __func__)];
 }
 
 Stage11BatBurst stage11_bat_piece(unsigned piece)
@@ -75,12 +80,12 @@ Stage11Box stage11_follow_box(unsigned row)
 
 uint8_t stage11_fall_frame(unsigned picture)
 {
-    return stage11_data.fall_frames[picture & 0xFFu];
+    return stage11_data.fall_frames[within(picture, 5u, "stage11_fall_frame")];
 }
 
 int16_t stage11_spin_speed(unsigned facing)
 {
-    return stage11_data.spin_speeds[facing & 0xFFu];
+    return stage11_data.spin_speeds[within(facing, 2u, "stage11_spin_speed")];
 }
 
 FrameList stage11_spin_list(void)
@@ -88,10 +93,10 @@ FrameList stage11_spin_list(void)
     return stage11_data.spin_list;
 }
 
-/* The row of four bytes at the frame less $2C doubled twice, in a byte. */
+/* The row of four bytes at the frame less $2C: frames $2C to $33. */
 Stage11Box stage11_spin_box(unsigned row)
 {
-    return stage11_data.spin_boxes[row & 0x3Fu];
+    return stage11_data.spin_boxes[within(row, 8u, "stage11_spin_box")];
 }
 
 Stage11Box stage11_arm_box(unsigned row)
@@ -104,10 +109,10 @@ uint8_t stage11_copy_byte(unsigned index)
     return stage11_data.copy_rows[within(index, STAGE11_COPY_BYTES, "copied byte")];
 }
 
-/* A word at the facing doubled in a byte. */
+/* A word at the facing. */
 int16_t stage11_launch_speed(unsigned facing)
 {
-    return stage11_data.launch_speeds[facing & 0x7Fu];
+    return stage11_data.launch_speeds[within(facing, 2u, "stage11_launch_speed")];
 }
 
 FrameList stage11_launch_list(void)

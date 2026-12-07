@@ -11,6 +11,7 @@
 #include "object/object.h"
 #include "object/stage2.h"
 #include "object/stage2_a.h"
+#include "system/progress.h"
 
 #define SLOT_FIRST_FREE 0x30u
 #define SLOT_END_FREE 0x40u
@@ -135,7 +136,7 @@ void stage2_kind_3d(unsigned slot)
         return;
     }
     object_play_list(slot, stage2_a_list(S2A_LIST_FALL_OR_LEAVE));
-    if (object_y_screen(o) != 0 && (object_y_screen(o) & 0x80) == 0) {
+    if (object_px_y_signed(o) >= 0x100) {
         object_clear(slot);
         return;
     }
@@ -160,7 +161,7 @@ void stage2_kind_21(unsigned slot)
     } else {
         unsigned left;
 
-        if (g.speed_x[0] == 0 || (g.speed_x[0] & 0x80) != 0)
+        if (g.speed_x[0] <= 0)
             return;
         left = stage2_a_wait(o);
         if (left != 0) {

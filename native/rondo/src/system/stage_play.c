@@ -3,16 +3,20 @@
  * the fade's countdown, the pause, the frame of the player, the camera and the objects, and the sub-steps asked for by
  * g.sub_step (death, the fade out, the clear, the tally).
  *
- * Written for the first stage's overlay; the sub-modes after the play are in stage_flow.c's other routines (not converted yet).
+ * The sub-modes after the play are in stage_flow.c.
  */
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "audio/audio.h"
+#include "hud/hud.h"
 #include "hud/hud_internal.h"
 #include "object/object.h"
 #include "player/player.h"
+#include "player/player_camera.h"
 #include "system/channels.h"
 #include "system/dev_state.h"
+#include "system/layers.h"
 #include "system/pad.h"
 #include "system/stage.h"
 #include "system/state.h"
@@ -25,8 +29,6 @@
 #define FIELD8E_KEEP_CD 0x10
 #define FIELD8E_NO_FADE 0x18
 #define FIELD8E_CENTRE 0x80             /* the walk to the screen's middle */
-#define FADE_TYPE_OUT 0x0C
-#define FADE_TYPE_NONE 0x00
 #define FADE_RESTART 2
 #define SUB_MODE_DEATH 2
 #define SUB_MODE_CLEAR 3
@@ -38,19 +40,6 @@
 #define TALLY_STEP(o) (OBJECT_OWN(PlayerOwn, o)->tally_step)          /* and the tally's step */
 #define SLOW_TIMER_SCRIPT 9
 #define SLOW_TIMER_SLOT 7
-
-/* wanted: the camera and scroll pieces (core, not converted yet), the object system's hit tests and the player's move. */
-void stage_demo_pad_step(void);                 /* @routine 024D:0E8 StageDemoPadStep (n-sound) */
-WaitRun stage_camera_step(void);                /* @routine 024D:0BF StageCameraStep */
-WaitRun stage_player_to_centre(void);           /* @routine 024D:72C StagePlayerToCentre */
-WaitRun stage_tick(void);
-WaitRun objects_hit_tests(void);                /* the object system's hit tests (0x24F: hit_test.c) */
-WaitRun player_move(void);                      /* the player's move (n-front) */
-WaitRun player_camera_frame(void);              /* @routine 0047:608 PlayerAndCameraFrame */
-
-/* wanted: StepStageSequence (n-sound, with the stage tick) and the stream's scroll step (n-object). */
-WaitRun stage_sequence_step(void);
-void object_stream_scroll_step(void);
 
 /*
  * @routine 024E:6EA StagePausedStep
@@ -98,15 +87,6 @@ WaitRun stage_scroll_step(void)
     return WAIT_DONE;
 }
 
-/* @routine 0255:067 ClearScrollSpeeds: every layer's scroll stopped. */
-static void scroll_speeds_off(void)
-{
-    for (unsigned i = 0; i < SCROLL_ENTRIES; i++) {
-        g.speed_x[i] = 0;
-        g.speed_y[i] = 0;
-    }
-}
-
 /*
  * @routine 024D:178 StageFadeTimer
  * WHAT IT DOES: The fade's countdown, two a frame. When the count reaches zero on the first step the fade is running and,
@@ -120,7 +100,7 @@ void stage_fade_timer(void)
     if (--g.fade_count == 0) {
         g.fade_active = 1;
         if ((g.stage_flags & FIELD8E_NO_FADE) == 0)
-            music_fade(FADE_TYPE_OUT);
+            music_fade(MUSIC_FADE_CD_SHORT);
         return;
     }
     if (--g.fade_count != 0)
@@ -131,7 +111,7 @@ void stage_fade_timer(void)
     if (g.stage_flags & FIELD8E_SOUND)
         sound_play(g.fade_sound);
     else
-        music_fade(FADE_TYPE_NONE);
+        music_fade(MUSIC_FADE_CANCEL);
 }
 
 /* With the time-slowing mode set it is cleared and the fade runs again from 2. */
@@ -150,7 +130,7 @@ static void sub_step_start(uint8_t sub_mode, uint8_t step)
     g.game_sub_mode = sub_mode;
     g.mode_step = step;
     g.death_done = 0;
-    scroll_speeds_off();
+    scroll_speeds_clear();
 }
 
 /*
@@ -160,7 +140,7 @@ static void sub_step_start(uint8_t sub_mode, uint8_t step)
  */
 static void pause_set(void)
 {
-    if (SEQUENCE_FLAG == 0 && !(g.paused & PAUSED_ON)) {
+    if (!SEQUENCE_FLAG && !(g.paused & PAUSED_ON)) {
         STOCK_TIMER = 0;                        /* StageSequenceDelay */
         g.paused = 1;
     } else {
@@ -257,7 +237,7 @@ static void sub_step_clear_kind(void)
     g.clear_kind = kind;
     g.game_sub_mode = SUB_MODE_CLEAR;
     g.exit_step = 0;
-    scroll_speeds_off();
+    scroll_speeds_clear();
     g.forced_press = 0;
     g.forced_press_b = 0;
     g.time_slow_mode = 0;
@@ -285,30 +265,31 @@ static void run_asked_step(void)
     case 6:
         sub_step_tally();
         break;
+    case 0:
+    case 1:
+        break;                                  /* the overlay's table: a return */
     default:
-        break;                                  /* 0 and 1: a return */
+        /* StageSubStepPlay's table at $822D (sector 0x24D offset 0x22D) has 7 words, $823B $823C $823D $8260 $82A2 $82AD $82BA (0 and 1 a return, then
+           sub-steps 2 to 6); the words after it, $6060 and $02A9, are not routines */
+        fprintf(stderr, "rondo: run_asked_step: sub-step %u is past the table's 7 steps\n", step);
+        exit(1);
     }
 }
 
-/* One frame of the slow timer: its low byte counts down and, when that reaches 0, its high byte does; true when the high byte
-   reaches 0 as well (the end of the slowing).
-   The two bytes are counted as the original counted them (the low byte alone wraps from 0 to $FF without a borrow), so on
-   the whole word: a low byte of 1 goes to 0 and takes 1 off the high byte (the word less $0101, wrapping in sixteen bits);
-   a low byte of 0 goes to $FF with the high byte kept (the word plus $FF); any other low byte takes 1 off the word. The timer
-   ended when the word is 0 (low 0 and high 0). */
+/* One frame of the slow timer, as the original counts the two bytes (reference system/stage_play.c:529-531): the low byte counts down
+   (DEC8, so 0 goes to $FF with nothing taken from the high byte) and, when that leaves it 0, the high byte counts down (DEC8 as well).
+   True when the high byte is then 0 too (the end of the slowing). No whole-number subtract gives this: the high byte is taken from when
+   the low byte reaches 0, not when it wraps, so the two bytes are counted through their own parts. */
 static bool slow_timer_count_down(void)
 {
-    uint16_t timer = g.slow_timer;
-    uint8_t low = (uint8_t)timer;
+    uint8_t low = (uint8_t)(g.slow_timer % 0x100u);
+    uint8_t high = (uint8_t)(g.slow_timer / 0x100u);
 
-    if (low == 1)
-        timer = (uint16_t)(timer - 0x0101u);
-    else if (low == 0)
-        timer = (uint16_t)(timer + 0x00FFu);
-    else
-        timer = (uint16_t)(timer - 1u);
-    g.slow_timer = timer;
-    return timer == 0;
+    low = (uint8_t)(low - 1u);
+    if (low == 0)
+        high = (uint8_t)(high - 1u);
+    g.slow_timer = (uint16_t)(high * 0x100u + low);
+    return low == 0 && high == 0;
 }
 
 /*
@@ -405,11 +386,15 @@ WaitRun stage_sub_play(void)
             return run;
         at = 8;
         /* fall through */
-    default:
+    case 8:
         run = stage_player_move();
         if (run == WAIT_ON)
             return run;
         break;
+    default:
+        /* `at` is this function's own resume point (0 to 8, set above); the original has no table for it */
+        fprintf(stderr, "rondo: stage_sub_play: resume point %u is past the last, 8\n", (unsigned)at);
+        exit(1);
     }
     run_asked_step();
     at = 0;

@@ -1,10 +1,11 @@
 /*
- * stage14s_kinds.c: stage 14's secret route's own kinds besides the boss (the overlay at sector 16C9), written from the overlay's
- * bytes on the disc: the spit, the floor's slider, the head with its arm (five segments) and two hands that seize the player, the
- * shards it scatters, the eyes, and a dropper of shards.
+ * stage14s_kinds.c: stage 14's secret route's own kinds besides the boss: the spit, the floor's slider, the head with its arm (five
+ * segments) and two hands that seize the player, the shards it scatters, the eyes, and a dropper of shards.
  */
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage14s_tables.h"
@@ -24,6 +25,23 @@
 #define FIRST_SEGMENT 0x11u
 #define LAST_SEGMENT 0x15u
 #define FIRST_HAND 0x17u
+#define SEGMENTS 5u                     /* the segment tables' entries (waits $BA73 and frames $BA78, then code) */
+#define HANDS 2u                        /* the hand steps' entries ($BB69, then the easing table) */
+#define ARM_STEPS 10u                   /* the first segment's Y steps by the head's frame less $0C ($B95B, then code) */
+#define SHARD_ARGS 6u                   /* the shards' start arguments (frames $BD2A, speeds $BD30, then code) */
+#define FIRST_ARM_FRAME 0x0Cu
+
+static void table_stop(const char *where, unsigned index, unsigned limit)
+{
+    fprintf(stderr, "rondo: stage14s_kinds.c %s: index %u is past the table's %u entries\n", where, index, limit);
+    exit(1);
+}
+
+static void state_stop(const char *where, unsigned state, unsigned limit)
+{
+    fprintf(stderr, "rondo: stage14s_kinds.c %s: %u is past the %u entries of the table\n", where, state, limit);
+    exit(1);
+}
 
 static Stage14sArm *arm(unsigned slot)
 {
@@ -48,9 +66,8 @@ void stage14s_kind_22(unsigned slot)
     if (o->state == 0) {
         (void)object_load_record(slot);
         o->sprite_attr = 0x10;
-        /* Kind $22 starts only in a slot object_find_free emptied (stage14s_boss.c): both speeds' low bytes are 0. */
-        o->vx = (int16_t)((uint16_t)(uint8_t)((next_random(&g.random) & 0x0Fu) - 8u) << 8);
-        o->vy = (int16_t)((uint16_t)(uint8_t)((next_random(&g.random) & 0x0Fu) - 0x10u) << 8);
+        object_set_vx_whole(o, (int8_t)((int)(next_random(&g.random) & 0x0Fu) - 8));        /* enemies_l6_stage16.c:543-548: the high bytes alone */
+        object_set_vy_whole(o, (int8_t)((int)(next_random(&g.random) & 0x0Fu) - 0x10));
         object_apply_velocity(slot);
         o->vx = stage14s_spit_vx(next_random(&g.random) & 0x03u);
         o->vy = stage14s_spit_vy(next_random(&g.random) & 0x03u);
@@ -71,7 +88,7 @@ typedef OBJECT_OWN_VIEW {
 OBJECT_OWN_FITS(Stage14sWait);
 
 /* @routine 16CC:02E: every fourth count sound $19 and a thrown item (kind $9A, number 1, a random row) 16 above the floor, with a
-   random step along X; with no free slot from $30 it goes into slot $40, as the original's finder left it. */
+   random step along X; with no free slot from $30 it goes into slot $40, as the original's finder left it (calls_b43.c:1336-1337). */
 static void slide_throw(unsigned slot)
 {
     Object *t;
@@ -85,12 +102,10 @@ static void slide_throw(unsigned slot)
         to = 0x40;
     object_start_at_place(KIND_THROWN, slot, (unsigned)to);
     t = &g.objects[to];
-    /* only kind $27 throws, in its state 1, where it stays at the Y its state 0 set whole ($F6 on screen 0): the item took that place,
-       so the low-byte write is the whole pixel; the fraction (the boss's, which it started from) stays */
-    object_set_px_y(t, 0xC2);
+    object_set_px_y_in_screen(t, 0xC2);      /* calls_b43.c:1339: y_lo alone */
     THROWN_NUMBER(t) = 1;
     THROWN_ROW(t) = (uint8_t)(next_random(&g.random) & 0x07u);
-    object_set_vx_whole(t, (uint8_t)((next_random(&g.random) & 0x1Fu) - 8u));
+    object_set_vx_whole(t, (int8_t)((int)(next_random(&g.random) & 0x1Fu) - 8));
     object_apply_velocity_x((unsigned)to);
     object_set_vx_whole(t, 0);
 }
@@ -108,8 +123,8 @@ void stage14s_kind_27(unsigned slot)
         (void)object_load_record(slot);
         g.raster_effect = 0x0B;
         g.raster_arg = 0xBF;
-        object_set_px_x(o, 0x0010);     /* X screen 0, low byte $10 */
-        object_set_px_y(o, 0x00F6);     /* Y screen 0, low byte $F6 */
+        object_set_px_x(o, 0x0010);     /* x_hi and x_lo written (enemies_l6_stage16.c:359-362) */
+        object_set_px_y(o, 0x00F6);
         w->wait = 0x40;
         break;
     case 1:                             /* @routine 16CB:7A3 */
@@ -117,20 +132,23 @@ void stage14s_kind_27(unsigned slot)
         if (--w->wait != 0)
             break;
         o->vx = 0x0200;
-        o->vy = (int16_t)0xFDC0;
+        o->vy = -0x0240;
         o->state++;
         break;
-    default:                            /* @routine 16CB:7C3 */
+    case 2:                             /* @routine 16CB:7C3 */
         if (object_play_list(slot, stage14s_list(S14_LIST_SLIDE)) == FRAME_CHANGED && o->anim_step == 3)
             sound_play(0x8E);
         object_apply_velocity(slot);
         o->vy = (int16_t)(o->vy + 0x09);
-        if (object_y_screen(o) == 0)
+        if (object_px_y(o) < 0x0100)    /* calls_b19.c:744: the Y's screen byte 0 */
             break;
         g.raster_arg = 0;
         g.raster_effect = 0;
         object_clear(slot);
         break;
+    default:
+        /* the state table at $B77C holds 3 words, states 0 to 2; the next word is $D220, which is not code */
+        state_stop("kind $27", o->state, 3);
     }
 }
 
@@ -143,7 +161,11 @@ static void arm_follow(void)
 
         if (s == LAST_SEGMENT) {
             object_copy_place(HEAD_SLOT, s);
-            object_set_vy_whole(seg, stage14s_arm_step((uint8_t)(g.objects[HEAD_SLOT].frame - 0x0Cu)));
+            unsigned step = (uint8_t)(g.objects[HEAD_SLOT].frame - FIRST_ARM_FRAME);   /* the original's byte index (check_jump_b.c:219) */
+
+            if (step >= ARM_STEPS)
+                table_stop("arm step by the head's frame", step, ARM_STEPS);
+            object_set_vy_whole(seg, (int8_t)stage14s_arm_step(step));
         } else {
             object_copy_place(s + 1u, s);
             object_set_vy_whole(seg, 0x08);
@@ -155,7 +177,7 @@ static void arm_follow(void)
     }
 }
 
-/* @routine 16CC:06E JumpByStateTable16CC06E: kind $23, the head (in slot $16). Its record (counted at the boss's place 8) below the
+/* @routine 16CC:06E JumpByStateTable16CC06E: kind $23, the head (in slot $16). Its record (counted in the boss) below the
    screen's top at X $A0, rising $0260; its arm's five segments (kind $24 in slots $11 to $15) and two hands (kind $25 in $17 and
    $18). It rises, slowing, to its stop (sound $8F); then it lunges at the point 64 below the player at $04C0 and either rises off
    ($20 a frame) or, sound $2A, shoots shards (kind $26) every eighth count for $60 counts and then rises off. */
@@ -170,9 +192,9 @@ void stage14s_kind_23(unsigned slot)
     switch (o->state) {
     case 0:                             /* @routine 16CC:086 */
         (void)object_load_record(slot);
-        OBJECT_OWN(Stage14sBoss, &g.objects[STAGE14S_BOSS_SLOT])->heads++;
-        object_set_px_x(o, 0x00A0);     /* X screen 0, low byte $A0 */
-        object_set_px_y(o, 0xFFA0);     /* Y screen $FF, low byte $A0 */
+        OBJECT_OWN(Stage14sBoss, &g.objects[STAGE14S_BOSS_SLOT])->second_head ^= 1u;
+        object_set_px_x(o, 0x00A0);
+        object_set_px_y(o, (uint16_t)-0x60);
         o->vy = 0x0260;
         for (unsigned s = FIRST_SEGMENT; s <= LAST_SEGMENT; s++) {
             object_clear(s);
@@ -187,9 +209,11 @@ void stage14s_kind_23(unsigned slot)
         arm_follow();
         (void)object_play_list(slot, stage14s_list(S14_LIST_HEAD));
         object_apply_velocity_y(slot);
-        if (object_y_screen(o) != 0)
+        if (object_px_y(o) >= 0x0100)   /* calls_b17.c:635: the Y's screen byte not 0 */
             break;
-        if ((uint16_t)o->vy >= 0x10) {  /* no borrow */
+        /* the speed is the unsigned 16-bit value the subtraction borrows from (calls_b17.c:639-642); it starts at $0260 and only falls
+           by $10 until this test fails, so it is never negative here */
+        if (o->vy >= 0x10) {
             o->vy = (int16_t)(o->vy - 0x10);
             break;
         }
@@ -198,7 +222,7 @@ void stage14s_kind_23(unsigned slot)
         w->wait = 0x40;
         o->state++;
         break;
-    default:                            /* @routine 16CC:165 */
+    case 2:                             /* @routine 16CC:165 */
         arm_follow();
         switch (o->substate) {
         case 0:                         /* @routine 16CC:184 */
@@ -208,7 +232,7 @@ void stage14s_kind_23(unsigned slot)
             angle = angle_between_offset(object_px_x(o), object_px_y(o), object_px_x(p), object_px_y(p), 0x0000, 0x0040);
             object_set_velocity_from_angle(o, angle, 0x04C0);
             w->wait = 0x60;
-            o->substate = (uint8_t)((OBJECT_OWN(Stage14sBoss, &g.objects[STAGE14S_BOSS_SLOT])->heads & 0x01u) + 1u);
+            o->substate = (uint8_t)(OBJECT_OWN(Stage14sBoss, &g.objects[STAGE14S_BOSS_SLOT])->second_head + 1u);
             break;
         case 2:                         /* @routine 16CC:1FB */
             sound_play(0x2A);
@@ -226,15 +250,23 @@ void stage14s_kind_23(unsigned slot)
             o->vy = 0;
             o->substate++;
             break;
-        default:                        /* @routine 16CC:1BD (1) and 16CC:22F (4): it rises off */
+        case 1:                         /* @routine 16CC:1BD (1) and 16CC:22F (4): it rises off */
+        case 4:
             (void)object_play_list(slot, stage14s_list(o->substate == 1 ? S14_LIST_HEAD_RISE : S14_LIST_HEAD));
             object_apply_velocity(slot);
             o->vy = (int16_t)(o->vy - 0x20);
-            if (object_y_screen(o) != 0 && (object_px_y_in_screen(o) & 0x80u) == 0)
+            /* calls_b10.c:380-383: the Y's screen byte not 0 and bit 7 of its low byte clear */
+            if (object_px_y(o) >= 0x0100 && (object_px_y(o) & 0x0080u) == 0)
                 object_clear(slot);
             break;
+        default:
+            /* the substate table at $B97A holds 5 words, substates 0 to 4; the next words are $01A9, $1085, which are not code */
+            state_stop("head substate", o->substate, 5);
         }
         break;
+    default:
+        /* the state table at $B880 holds 3 words, states 0 to 2; the next word is $D220, which is not code */
+        state_stop("kind $23", o->state, 3);
     }
 }
 
@@ -253,11 +285,13 @@ static void grab(unsigned slot)
         o->hitbox_on = 2;
         if (o->hit_taken == 0 || o->hit_taken >= 5)
             return;
-        a->pull_x = (uint8_t)(object_px_x_in_screen(p) - object_px_x_in_screen(o));
-        a->pull_y = (uint8_t)(object_px_y_in_screen(p) - object_px_y_in_screen(o));
+        /* calls_b42.c:71,74: the offsets are the byte differences of the two low bytes */
+        a->pull_x = (int8_t)(uint8_t)(object_px_x_in_screen(p) - object_px_x_in_screen(o));
+        a->pull_y = (int8_t)(uint8_t)(object_px_y_in_screen(p) - object_px_y_in_screen(o));
         a->holding = 1;
         return;
     }
+    /* calls_b42.c:153-155: the tests are on the low bytes */
     if (object_px_y_in_screen(o) < 0x20 || object_px_x_in_screen(o) < 0x30 || object_px_x_in_screen(o) >= 0xD0) {
         o->hitbox_on = 0;
         a->holding = 0;
@@ -268,11 +302,11 @@ static void grab(unsigned slot)
     object_set_vy_whole(p, a->pull_y);
     object_apply_velocity(PLAYER_SLOT);
     if (a->pull_x != 0)
-        a->pull_x = (uint8_t)(a->pull_x + stage14s_pull_ease(a->pull_x >> 7));
+        a->pull_x = (int8_t)(a->pull_x + (int8_t)stage14s_pull_ease(a->pull_x < 0));
     if (a->pull_y != 0)
-        a->pull_y = (uint8_t)(a->pull_y + stage14s_pull_ease(a->pull_y >> 7));
+        a->pull_y = (int8_t)(a->pull_y + (int8_t)stage14s_pull_ease(a->pull_y < 0));
     p->vx = g.objects[HEAD_SLOT].vx;
-    p->vy = (int16_t)0xFF00;
+    p->vy = -0x0100;
     player_force_pad(2, 0);
 }
 
@@ -284,27 +318,34 @@ void stage14s_kind_24(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Stage14sArm *a = arm(slot);
-    unsigned n = (uint8_t)(slot - FIRST_SEGMENT);
 
     if (g.objects[HEAD_SLOT].kind != KIND_HEAD) {
         object_clear(slot);
         return;
     }
     switch (o->state) {
-    case 0:
+    case 0: {
+        unsigned n = (uint8_t)(slot - FIRST_SEGMENT);   /* the original's byte index (calls_b14.c:430) */
+
+        if (n >= SEGMENTS)
+            table_stop("segment by its slot", n, SEGMENTS);
         (void)object_load_record(slot);
         a->wait = stage14s_segment_wait(n);
         o->frame = stage14s_segment_frame(n);
         break;
+    }
     case 1:
         if (--a->wait == 0)
             o->state++;
         break;
-    default:
+    case 2:
         a->angle = (uint8_t)(a->angle + 2u);
         if (slot == FIRST_SEGMENT)
             grab(slot);
         break;
+    default:
+        /* the state table at $BA58 holds 3 words, states 0 to 2; the next word is $D220, which is not code */
+        state_stop("kind $24", o->state, 3);
     }
 }
 
@@ -320,12 +361,17 @@ void stage14s_kind_25(unsigned slot)
     }
     if (o->state == 0) {
         (void)object_load_record(slot);
-        o->vy = 0x2300;                 /* the hand's slot was emptied by the head (object_clear(FIRST_HAND...)): the low byte is 0 */
+        object_set_vy_whole(o, 0x23);   /* calls_b42.c:112: vy_hi alone */
         return;
     }
     object_copy_place(HEAD_SLOT, slot);
-    /* The hand's X speed is written only here, from the emptied slot: its low byte is 0. */
-    o->vx = stage14s_hand_step((uint8_t)(slot - FIRST_HAND));
+    {
+        unsigned n = (uint8_t)(slot - FIRST_HAND);      /* the original's byte index (calls_b42.c:118) */
+
+        if (n >= HANDS)
+            table_stop("hand step by its slot", n, HANDS);
+        object_set_vx_whole(o, step_whole(stage14s_hand_step(n)));      /* vx_hi alone (calls_b42.c:119) */
+    }
     object_apply_velocity(slot);
     grab(slot);
 }
@@ -336,23 +382,26 @@ void stage14s_kind_26(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Stage14sWait *w = OBJECT_OWN(Stage14sWait, o);
-    uint8_t high;
 
     switch (o->state) {
-    case 0:                             /* @routine 16CC:385 */
+    case 0: {                           /* @routine 16CC:385 */
+        int whole;
+        unsigned fraction;
+
         (void)object_load_record(slot);
         object_copy_place(FIRST_SEGMENT, slot);
-        high = (uint8_t)((next_random(&g.random) & 0x03u) + 0xFDu);
-        o->vx = (int16_t)(uint16_t)(high << 8 | next_random(&g.random));
+        whole = (int)(next_random(&g.random) & 0x03u) - 3;
+        fraction = next_random(&g.random);
+        o->vx = step_with_fraction(step_with_whole(0, (int8_t)whole), (uint8_t)fraction);
         o->vy = 0x02C0;
         break;
+    }
     case 1:                             /* @routine 16CC:3A9 */
         (void)object_play_list(slot, stage14s_list(S14_LIST_SHARD));
         object_apply_velocity(slot);
+        /* calls_b10.c:624,627: the test and the write are on the Y's low byte alone */
         if (object_px_y_in_screen(o) < 0xB8)
             break;
-        /* B: the Y's low byte alone, as the original: the shard took the head segment's place, which comes from the boss's pursuit flight,
-           whose Y screen the code does not bound; its screen byte and fraction stay */
         object_set_px_y_in_screen(o, 0xB8);
         (void)next_random(&g.random);
         w->wait = 0x20;
@@ -360,17 +409,20 @@ void stage14s_kind_26(unsigned slot)
         o->hitbox_on = 0;
         o->state++;
         break;
-    default:                            /* @routine 16CC:3E0 */
+    case 2:                             /* @routine 16CC:3E0 */
         (void)object_play_list(slot, stage14s_list(S14_LIST_SHARD));
         if (--w->wait == 0)
             object_clear(slot);
         break;
+    default:
+        /* the state table at $BB7F holds 3 words, states 0 to 2; the next word is $D220, which is not code */
+        state_stop("kind $26", o->state, 3);
     }
 }
 
 typedef OBJECT_OWN_VIEW {
-    uint16_t speed;                     /* places 0 (high) and 1 (low): 8.8 */
-    uint8_t angle;                      /* place 2 */
+    uint16_t speed;                     /* 8.8 */
+    uint8_t angle;
 } Stage14sEye;
 OBJECT_OWN_FITS(Stage14sEye);
 
@@ -386,8 +438,8 @@ void stage14s_kind_28(unsigned slot)
     case 0:                             /* @routine 16CC:40C */
         (void)object_load_record(slot);
         first = (uint8_t)(next_random(&g.random) & 0x7Fu);
-        object_set_px_x(o, (uint8_t)((next_random(&g.random) & 0x3Fu) + first + 0x20u));     /* X screen 0 */
-        object_set_px_y(o, (uint8_t)((next_random(&g.random) & 0x3Fu) + 0x10u));             /* Y screen 0 */
+        object_set_px_x(o, (uint8_t)((next_random(&g.random) & 0x3Fu) + first + 0x20u));    /* x_hi 0 and x_lo written */
+        object_set_px_y(o, (uint8_t)((next_random(&g.random) & 0x3Fu) + 0x10u));            /* y_hi 0 and y_lo written */
         break;
     case 1:                             /* @routine 16CC:436 */
         if (object_play_list(slot, stage14s_list(S14_LIST_EYE_OPEN)) != FRAME_LIST_ENDED)
@@ -397,12 +449,15 @@ void stage14s_kind_28(unsigned slot)
         e->speed = 0x0080;
         o->state++;
         break;
-    default:                            /* @routine 16CC:46B */
+    case 2:                             /* @routine 16CC:46B */
         (void)object_play_list(slot, stage14s_list(S14_LIST_EYE));
         object_set_velocity_from_angle(o, e->angle, e->speed);
         e->speed = (uint16_t)(e->speed + 8u);
         object_apply_velocity(slot);
         break;
+    default:
+        /* the state table at $BC06 holds 3 words, states 0 to 2; the next word is $D220, which is not code */
+        state_stop("kind $28", o->state, 3);
     }
 }
 
@@ -421,9 +476,9 @@ void stage14s_kind_2b(unsigned slot)
     }
     o->vy = (int16_t)(o->vy + 0x18);
     object_apply_velocity_y(slot);
+    /* calls_b23.c:372,375: the test and the write are on the Y's low byte alone */
     if (object_px_y_in_screen(o) < 0xB8)
         return;
-    /* B: the last drop took the dead boss's place (the pursuit flight, Y screen not bounded): the screen byte and fraction stay */
     object_set_px_y_in_screen(o, 0xB8);
     for (uint8_t n = 0; n < 6; n++) {
         to = object_find_free(0x30, 0x40);
@@ -459,6 +514,8 @@ void stage14s_kind_2c(unsigned slot)
     case 0:
         (void)object_load_record(slot);
         o->sprite_attr = 0x10;
+        if (o->start_arg >= SHARD_ARGS)
+            table_stop("shard by its start argument", o->start_arg, SHARD_ARGS);
         o->frame = stage14s_shard_frame(o->start_arg);
         o->vx = stage14s_shard_vx(o->start_arg);
         o->vy = stage14s_shard_vy(o->start_arg);
@@ -467,14 +524,15 @@ void stage14s_kind_2c(unsigned slot)
         piece_spark(slot);
         o->vy = (int16_t)(o->vy + 0x18);
         object_apply_velocity(slot);
+        /* calls_b40.c:229,232: the test and the write are on the Y's low byte alone */
         if (object_px_y_in_screen(o) < 0xBC)
             break;
-        /* B: the piece started at the last drop's place (see kind $2B's drop): its Y screen byte and fraction are run-time and stay */
         object_set_px_y_in_screen(o, 0xBC);
         w->wait = 0x40;
         o->state++;
         break;
-    default:                            /* @routine 16CC:577 */
+    default:                            /* @routine 16CC:577: the reference's SpawnFallThenWait16CC is a compare chain (state - 1 == 0 for the fall,
+                                           else the wait: calls_b40.c:223-243), so every later state waits */
         piece_spark(slot);
         if (--w->wait == 0)
             object_clear(slot);

@@ -21,12 +21,13 @@ static void load(unsigned character, uint8_t fill)
     (void)fill;
 }
 
-/* An effect's steps 0 to `last` as RasterStep rows { band, y_add, line }: the Y add a byte of its table (y_adds) or a word at twice the
+/* An effect's steps 1 to `last` (the original's table symbols stand one byte before their first element, so their entry 0 is a byte of
+   the table before: config/rondo/tables.csv "index 1 to 5"; it is no entry of the table and is not kept) as RasterStep rows { band, y_add, line }: the Y add a byte of its table (y_adds) or a word at twice the
    step (y_add_words), as the number it adds whole. */
 static void steps(const char *field, RasterTable bands, RasterTable lines, int y_adds, int y_add_words, unsigned last)
 {
     tg_print("    .%s = {\n", field);
-    for (unsigned s = 0; s <= last; s++) {
+    for (unsigned s = 1; s <= last; s++) {
         unsigned y_add = y_adds >= 0 ? raster_table_byte((RasterTable)y_adds, s)
                                      : (unsigned)(raster_table_byte((RasterTable)y_add_words, 2u * s) |
                                                   raster_table_byte((RasterTable)y_add_words, 2u * s + 1u) << 8);

@@ -19,9 +19,8 @@
 #include "data/maria_hurt_tables.h"
 #include "player/maria_hurt.h"
 #include "player/player_internal.h"
-#include "player/player_place.h"
 
-#define KNOCK_FORWARD(o) (OBJECT_OWN(PlayerOwn, o)->knock_forward)     /* 1 when the hit knocks her the way she faces */
+#define KNOCK_FORWARD(o) (OBJECT_OWN(PlayerOwn, o)->knock_forward)     /* the hit knocks her the way she faces */
 
 enum {
     /* the objects beside her, slots 1 and 2 */
@@ -43,7 +42,7 @@ enum {
     FRAME_CROUCHED = 0x1B, FRAME_SLIDE = 0x16, FRAME_CLIMB_HIT = 0x2C, SLIDE_FRAMES = 8, RESUME_FRAMES = 0x20,
     ANIMATION_KNOCKED = 0x22, ANIMATION_DOWN = 0x1A, ANIMATION_THROWN = 0x1B, ANIMATION_THROWN_LAND = 0x1D,
     ANIMATION_THROWN_HELD = 0x24, ANIMATION_STOPPED = 0xFF,
-    /* speeds (8.8): the *_WHOLE landings' are the speed's whole part, in pixels a frame, set with the fraction left (set_fall_whole) */
+    /* speeds (8.8): the *_WHOLE landings' are the speed's whole part, in pixels a frame, set with the fraction left (object_set_vy_whole) */
     KNOCK_UP = -0x400, IN_AIR_UP = -0x200, KIND_FIVE_UP = -0x500, THROWN_AIR_UP = -0x1B0,
     THROWN_GROUND_UP = -0x3B0, THROWN_FOUR_UP = -0x700, THROWN_FOUR_RIGHT = 0x0480, HELD_FALL_WHOLE = 0x02,
     HURT_FALL_WHOLE = 0x07, WAVE_EVERY_EIGHTH = 0x07
@@ -74,24 +73,24 @@ void maria_hurt_side(void)
     uint8_t kind = o->hit_taken & HIT_KINDS;
 
     if (kind == HIT_KIND_SPIKE) {
-        KNOCK_RIGHT(o) = o->facing_left;
+        KNOCK_RIGHT(o) = o->facing_left != 0;
         o->hit_taken = HIT_SPIKE_BECOMES;
     } else {
-        KNOCK_RIGHT(o) = 0;
+        KNOCK_RIGHT(o) = false;
         if (kind == HIT_KIND_FOUR) {
-            KNOCK_RIGHT(o) = 1;
+            KNOCK_RIGHT(o) = true;
         } else {
             const Object *hitter = &g.objects[HIT_BY_SLOT(o)];
 
             if (object_px_x(hitter) >= 0x100) {
-                if (object_px_x(hitter) & 0x8000u)
-                    KNOCK_RIGHT(o) = 1;
+                if (object_px_x_signed(hitter) < 0)
+                    KNOCK_RIGHT(o) = true;
             } else if (object_px_x_in_screen(hitter) < object_px_x_in_screen(o)) {
-                KNOCK_RIGHT(o) = 1;
+                KNOCK_RIGHT(o) = true;
             }
         }
     }
-    KNOCK_FORWARD(o) = (KNOCK_RIGHT(o) ^ o->facing_left) & 0x01;
+    KNOCK_FORWARD(o) = ((KNOCK_RIGHT(o) ^ o->facing_left) & 0x01) != 0;
 }
 
 /*
@@ -320,7 +319,7 @@ static void hurt_kind_four(void)
 {
     Object *o = richter();
 
-    KNOCK_RIGHT(o) = 1;
+    KNOCK_RIGHT(o) = true;
     maria_stop_moving();
     if (maria_hurt_throw_kind(STATE_BEFORE_HIT(o)) == MARIA_THROW_ITEM4)
         maria_clear_slot5_as_kind9();
@@ -340,7 +339,7 @@ static bool floor_under_or_below(bool read_first)
         maria_read_columns();
     if (maria_floor_check(NULL))
         return true;
-    player_place_y_add(o, 1);
+    object_add_px_y_in_screen(o, 1);
     maria_read_columns();
     return maria_floor_check(NULL);
 }
@@ -403,13 +402,6 @@ static void hurt_start(void)
     }
 }
 
-/* Sets the whole part of the Y speed (8.8) to `whole`, the fraction kept: live here, for the speed has been falling (gravity adds to
-   its fraction every frame), and the original wrote the high byte alone: kept live. */
-static void set_fall_whole(Object *o, int whole)
-{
-    o->vy = (int16_t)(whole * 0x100 + (o->vy & 0xFF));
-}
-
 /* The tail of MariaHurtKnocked at $B5D5 (@routine 01DF:593): slots 1 and 2 as kind 5, then sound $4A. */
 static void hurt_land_sound(void)
 {
@@ -428,7 +420,7 @@ static void hurt_land_sound(void)
  */
 static void hurt_held_landing(void)
 {
-    set_fall_whole(richter(), HELD_FALL_WHOLE);
+    object_set_vy_whole(richter(), HELD_FALL_WHOLE);
 }
 
 /*
@@ -442,7 +434,7 @@ static void hurt_land_on_marked(void)
         hurt_held_landing();
         return;
     }
-    set_fall_whole(richter(), HURT_FALL_WHOLE);
+    object_set_vy_whole(richter(), HURT_FALL_WHOLE);
     maria_land_on_marked();
 }
 
@@ -458,7 +450,7 @@ static void hurt_land_on_marked_feet(uint8_t row)
         hurt_held_landing();
         return;
     }
-    set_fall_whole(richter(), HURT_FALL_WHOLE);
+    object_set_vy_whole(richter(), HURT_FALL_WHOLE);
     maria_land_on_marked_feet(row);
 }
 
@@ -481,12 +473,12 @@ static void hurt_knocked(void)
         maria_read_columns();
         if (maria_floor_check(&column) && !maria_solid_under_column(column)) {
             if (g.held != 0) {
-                set_fall_whole(o, HELD_FALL_WHOLE);
+                object_set_vy_whole(o, HELD_FALL_WHOLE);
                 maria_jump_land(column);
                 hurt_land_sound();
                 return;
             }
-            set_fall_whole(o, HURT_FALL_WHOLE);
+            object_set_vy_whole(o, HURT_FALL_WHOLE);
             maria_jump_land(column);
             return;
         }
@@ -522,7 +514,7 @@ static void hurt_thrown(void)
         if (maria_floor_check(&column) && !maria_solid_under_column(column)) {
             uint8_t animation;
 
-            player_place_y_add(o, -(int)g.column_row[column]);
+            object_add_px_y_in_screen(o, -(int)g.column_row[column]);
             o->vy = 0;
             maria_replace_slots_one_two_kind5();
             if (ANIMATION_TIMER(o) == ANIMATION_STOPPED) {

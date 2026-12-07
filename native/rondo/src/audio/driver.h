@@ -21,6 +21,8 @@
 #define EFFECT_SHARED_FIRST 4           /* PSG channels 4 and 5 give way to the effects on 6 and 7 */
 #define EFFECT_CHANNEL_A 6
 #define EFFECT_CHANNEL_B 7
+#define VOICE_COMMANDS_FIRST 0x62       /* the driver's commands from here are ADPCM voices (SoundStartVoice) */
+#define VOICE_COMMANDS_END 0xFC         /* the voices' last command is the one before: $FC up are the balance tables and the stop */
 
 /* The whole part of an 8.8 value the channel keeps (tempo, slide, ramp, pan, vibrato depth, modulation phase, pitch): its
    integer, as arithmetic on the whole value. */
@@ -46,8 +48,8 @@ static inline uint16_t fixed_with_fraction(uint16_t value, uint8_t fraction)
 typedef struct Loop {
     SongPos start;                      /* where the loop's first command is */
     uint8_t passes;                     /* passes made */
-    uint8_t volume_add;                 /* added to the volume while the loop runs */
-    uint16_t detune;                    /* added to every note: the note in the high byte, the fine part in the low */
+    int8_t volume_add;                  /* added to the volume while the loop runs (signed) */
+    int16_t detune;                     /* added to every note: signed, in the pitch's 8.8 (the note in the high byte) */
 } Loop;
 
 typedef struct Channel {
@@ -57,7 +59,7 @@ typedef struct Channel {
 
     /* time */
     uint16_t tempo;                     /* the tempo in the high byte, added to the phase each frame; below it the fraction */
-    uint8_t tempo_phase;                /* the tempo summed; a carry out is a tick */
+    uint8_t tempo_phase;                /* the tempo's whole part summed each frame, less 256 when it reaches 256: that is a tick */
     uint8_t tempo_slide_by;             /* 0 none */
     uint8_t tempo_target;
     uint8_t note_length;                /* ticks of the note left */
@@ -71,7 +73,7 @@ typedef struct Channel {
     uint8_t volume_base;                /* the volume before every attenuation; 0 none */
     uint8_t volume_default;             /* the volume a note takes when it gives none */
     uint16_t slide;                     /* the sliding attenuation: whole part in the high byte */
-    uint16_t slide_step;
+    int16_t slide_step;                 /* signed: negative when the slide goes down in attenuation */
     uint8_t slide_target;
     uint16_t ramp;                      /* the ramp after the gate, whole part in the high byte */
     uint8_t ramp_by;                    /* 0 none */
@@ -85,16 +87,17 @@ typedef struct Channel {
 
     /* pan */
     uint16_t pan;                       /* the pan, whole part in the high byte; picks the balance */
-    uint16_t pan_step;
+    int16_t pan_step;                   /* signed, as the slide's step */
     uint8_t pan_target, pan_set;
 
     /* pitch: 16 bits, the note in the high byte and the fine part in the low */
     uint16_t pitch;
-    uint8_t transpose;
-    uint8_t fine_tune;                  /* signed */
+    int8_t transpose;                   /* signed, added to the note in a byte */
+    int8_t fine_tune;                   /* signed: the low part of the pitch's 8.8 below the note */
     uint8_t glide_frames, glide_delay, glide_frames_set, glide_delay_set;
     bool glide_from_last;
-    uint16_t glide_step, glide_target, glide_offset;
+    int16_t glide_step;                 /* signed: the pitch's step a frame, negative when the glide goes down */
+    uint16_t glide_target, glide_offset;
     uint8_t vibrato_wait, vibrato_phase, vibrato_depth_max, vibrato_delay, vibrato_speed;
     uint16_t vibrato_depth, vibrato_grow;
     uint16_t modulation_phase;          /* the table step in the high byte */
@@ -111,11 +114,11 @@ typedef struct Channel {
 /* The ADPCM voices the driver plays (commands $62 up): the unit the original had one of. */
 typedef struct VoiceUnit {
     uint8_t priority;                   /* of the voice playing; 0 none */
-    uint8_t flags;                      /* VOICE_SECOND_SET, VOICE_WAITING */
+    bool second_set;                    /* the voice is of the second set (the original's flag bit 7) */
+    bool waiting;                       /* a voice waits to play, the unit having been busy (the original's flag bit 0) */
     uint8_t index;                      /* the voice within its set */
     uint8_t character;                  /* which character plays, as the last voice command saw it (bit 0) */
 } VoiceUnit;
-enum { VOICE_WAITING = 0x01, VOICE_SECOND_SET = 0x80 };
 
 typedef enum VoiceVerdict {
     VOICE_DROPPED,                      /* a lower priority than the one playing: not started */
@@ -141,6 +144,9 @@ uint32_t play_updates(uint32_t codes, uint32_t rate_mhz, uint32_t update_hz);
 uint32_t voice_frames(uint32_t codes, uint32_t rate_mhz);
 /* The rate a rate code plays at, in thousandths of a hertz. */
 uint32_t adpcm_rate_mhz(uint8_t rate);
+/* The rate code itself, which the unit takes in four bits: stops the run with a message for one over ADPCM_RATE_CODE_MAX. */
+#define ADPCM_RATE_CODE_MAX 15
+uint8_t adpcm_rate_code(uint8_t rate);
 
 /* What the game sends the driver (audio.c sends, driver.c takes), one way and in order. */
 typedef enum MessageKind {

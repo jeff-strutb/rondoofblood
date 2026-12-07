@@ -11,8 +11,16 @@
 #include "math/math.h"
 #include "object/stage9.h"
 #include "player/player.h"
+#include <stdio.h>
+#include <stdlib.h>
 
-void start_debris_burst(unsigned slot, unsigned timer);
+/* A state, substate or kind the routine has no case for stops the run with a message (it is not handled silently). */
+static void stop_unhandled(const char *routine, const char *what, unsigned value, unsigned limit)
+{
+    fprintf(stderr, "rondo: %s: %s %u is past the last handled one (%u)\n", routine, what, value, limit);
+    exit(1);
+}
+
 
 #define FALL_CLEAR_ATTR 0x8B
 
@@ -90,11 +98,11 @@ void stage9_kind_40(unsigned slot)
         object_set_px_x(o, stage9_hoverer_x(side));
         /* B: the stream gave its Y screen (kept); only the place within it is set; its fraction is the stream's 0. */
         object_set_px_y_in_screen(o, stage9_hoverer_y(next_random(&g.random)));
-        o->facing_left = (uint8_t)(object_side_of_player(slot) & 0x01u);
+        o->facing_left = object_left_of_player(slot);
         break;
     case 1:
         (void)object_play_list(slot, stage9_hoverer_list());
-        o->vy = (int16_t)(uint16_t)(scale_by_cosine(h->phase, HOVER_BOB) >> 8);
+        o->vy = scale_by_cosine(h->phase, HOVER_BOB);
         object_apply_velocity_y(slot);
         h->phase++;
         object_apply_velocity_x(slot);
@@ -102,7 +110,7 @@ void stage9_kind_40(unsigned slot)
             break;
         if (next_random(&g.random) >= HOVER_SWOOP_CHANCE)
             break;
-        pick = next_random(&g.random);
+        pick = next_random(&g.random) & 7u;
         o->vx = stage9_hoverer_swoop_vx(pick);
         o->vy = stage9_hoverer_swoop_vy(pick);
         if (o->facing_left != 0)
@@ -120,6 +128,7 @@ void stage9_kind_40(unsigned slot)
         stage9_fall_list_then_clear(slot);
         break;
     default:
+        stop_unhandled("stage9_kind_40", "state", o->state, HOVER_FALL_STATE);
         break;
     }
 }

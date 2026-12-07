@@ -8,6 +8,26 @@
 #include "tablegen.h"
 
 #define STAGE 5u
+#define STANDING_STATES 8u              /* STAGE5S_STANDING_STATES: STANDING_PICKS $B6FF to $B706 */
+#define WAKER_STEPS 16u                 /* STAGE5S_WAKER_STEPS: $B59B to $B5BA */
+#define WAKER_SWINGS 16u                /* STAGE5S_WAKER_SWINGS: $B614 to $B653 */
+#define SPARK_VXS 2u                    /* STAGE5S_SPARK_VXS: $B74E to $B751 */
+#define FOLLOWER_HITBOXES 33u           /* STAGE5S_FOLLOWER_HITBOXES: $BC8B to $BD10, 134 bytes: 33 whole rows of four (SubStepPickup09EC511 starts at $BD11) */
+#define BUBBLE_WAITS 16u                /* STAGE5S_BUBBLE_WAITS: $B801 to $B810 */
+#define TAIL_WAITS 8u                   /* STAGE5S_TAIL_WAITS: $B888 to $B88F */
+#define TAIL_LEAD_VXS 2u                /* STAGE5S_TAIL_LEAD_VXS: $B923 to $B924 */
+#define TAIL_FALLS 8u                   /* STAGE5S_TAIL_FALLS: $B950 to $B96F */
+#define DROP_VXS 2u                     /* STAGE5S_DROP_VXS: $B9BD to $B9BE */
+#define BIT_WAITS 5u                    /* STAGE5S_BIT_WAITS: $BA51 to $BA55 */
+#define SHARD_STEPS 8u                  /* STAGE5S_SHARD_STEPS: $BAB5 to $BAC4 */
+#define SHARD_SPEEDS 8u                 /* STAGE5S_SHARD_SPEEDS: $BAC5 to $BAE4 */
+#define SWIMMER_VXS 6u                  /* STAGE5S_SWIMMER_VXS: $C0DE to $C0E9 */
+#define BOSS_FACES 24u                  /* STAGE5S_BOSS_FACES: $AD70 to $AD87 */
+#define BOSS_HIT_ROWS 24u               /* STAGE5S_BOSS_HIT_ROWS: $ADB0 to $ADC7 */
+#define BOSS_HIT_STATES 3u              /* STAGE5S_BOSS_HIT_STATES: $ADC8 to $ADCA */
+#define BOSS_HEALTH_MARKS 2u            /* STAGE5S_BOSS_HEALTH_MARKS: $AE09 to $AE0A */
+#define BOSS_HEALTH_STATES 3u           /* STAGE5S_BOSS_HEALTH_STATES: $AE0B to $AE0D */
+#define BOSS_HITBOXES 30u               /* STAGE5S_BOSS_HITBOXES: $BC13 to $BC8A */
 #define SWIMMER_PHASES 3u               /* object/stage5s_kinds.c kind $26: its phase is 0 (state 1), 1 (states 2 and 4), 2 (state 3) */
 #define SPIT_TIMERS 22u                 /* object/stage5s_boss.c spit_scripts: indices 0 to 7 and 8 to 21 */
 
@@ -87,10 +107,10 @@ static void speed_array(const char *field, unsigned count, Stage5sSpeed (*at)(un
     tg_print("\n    },\n");
 }
 
-static void hitbox_array(const char *field, Stage5sHitbox (*at)(uint8_t i))
+static void hitbox_array(const char *field, unsigned count, Stage5sHitbox (*at)(uint8_t i))
 {
     tg_print("    .%s = {", field);
-    for (unsigned i = 0; i < 64u; i++) {
+    for (unsigned i = 0; i < count; i++) {
         Stage5sHitbox b = at((uint8_t)i);
 
         tg_print("%s{ %u, %u, %u, %u },", i % 4 == 0 ? "\n        " : " ", b.dx, b.dy, b.half_w, b.half_h);
@@ -119,44 +139,44 @@ static void emit(void)
     for (unsigned i = 0; i < S5_LISTS; i++)
         tg_print(" list_%u,", i);
     tg_print(" },\n");
-    tg_u8_array("standing_is_b", 256, standing_is_b);
+    tg_u8_array("standing_is_b", STANDING_STATES, standing_is_b);
     tg_u16_array("shakes", 4, shake);
-    whole_pair_array("waker_steps", 128, waker_vx_high, waker_vy_high);
+    whole_pair_array("waker_steps", WAKER_STEPS, waker_vx_high, waker_vy_high);
     tg_print("    .waker_swings = {");
-    for (unsigned i = 0; i < 64u; i++) {
+    for (unsigned i = 0; i < WAKER_SWINGS; i++) {
         Stage5sSwing s = stage5s_waker_swing(i);
 
         tg_print("%s{ 0x%02X, 0x%02X, 0x%02X, 0x%02X },", i % 4 == 0 ? "\n        " : " ", s.speed, s.angle, s.slow, s.turn);
     }
     tg_print("\n    },\n");
-    tg_i16_array("spark_vxs", 256, spark_vx);
-    hitbox_array("follower_hitboxes", follower_hitbox);
-    tg_u8_array("bubble_waits", 256, bubble_wait);
-    tg_u8_array("tail_waits", 256, tail_wait);
+    tg_i16_array("spark_vxs", SPARK_VXS, spark_vx);
+    hitbox_array("follower_hitboxes", FOLLOWER_HITBOXES, follower_hitbox);
+    tg_u8_array("bubble_waits", BUBBLE_WAITS, bubble_wait);
+    tg_u8_array("tail_waits", TAIL_WAITS, tail_wait);
     tg_u16_array("tail_turns", 8, tail_turn);
-    tg_i16_array("tail_lead_vxs", 256, tail_lead_vx);
-    speed_array("tail_falls", 64, tail_fall);
-    tg_i16_array("drop_vxs", 256, drop_vx);
-    tg_u8_array("bit_waits", 256, bit_wait);
-    whole_pair_array("shard_steps", 128, shard_step_x, shard_step_y);
-    speed_array("shard_speeds", 64, shard_speed);
+    tg_i16_array("tail_lead_vxs", TAIL_LEAD_VXS, tail_lead_vx);
+    speed_array("tail_falls", TAIL_FALLS, tail_fall);
+    tg_i16_array("drop_vxs", DROP_VXS, drop_vx);
+    tg_u8_array("bit_waits", BIT_WAITS, bit_wait);
+    whole_pair_array("shard_steps", SHARD_STEPS, shard_step_x, shard_step_y);
+    speed_array("shard_speeds", SHARD_SPEEDS, shard_speed);
     speed_array("scatter_speeds", 16, scatter_speed);
     tg_print("    .swimmer_lists = {");
     for (unsigned i = 0; i < SWIMMER_PHASES; i++)
         tg_print("\n        [%u] = swimmer_list_%u,", i, i);
     tg_print("\n    },\n");
-    tg_i16_array("swimmer_vxs", 128, swimmer_vx);
+    tg_i16_array("swimmer_vxs", SWIMMER_VXS, swimmer_vx);
 
     tg_print("    .boss_lists = {");
     for (unsigned i = 0; i < S5B_LISTS; i++)
         tg_print(" boss_list_%u,", i);
     tg_print(" },\n");
-    tg_u8_array("boss_faces", 256, boss_faces);
-    tg_u8_array("boss_hit_rows", 256, boss_hit_row);
-    tg_u8_array("boss_hit_states", 256, boss_hit_state);
-    tg_u8_array("boss_health_marks", 256, boss_health_mark);
-    tg_u8_array("boss_health_states", 256, boss_health_state);
-    hitbox_array("boss_hitboxes", boss_hitbox);
+    tg_u8_array("boss_faces", BOSS_FACES, boss_faces);
+    tg_u8_array("boss_hit_rows", BOSS_HIT_ROWS, boss_hit_row);
+    tg_u8_array("boss_hit_states", BOSS_HIT_STATES, boss_hit_state);
+    tg_u8_array("boss_health_marks", BOSS_HEALTH_MARKS, boss_health_mark);
+    tg_u8_array("boss_health_states", BOSS_HEALTH_STATES, boss_health_state);
+    hitbox_array("boss_hitboxes", BOSS_HITBOXES, boss_hitbox);
     tg_u8_array("boss_move_waits", 4, boss_move_wait);
     pair_array("boss_moves", 2, boss_move_state, boss_move_sound);
     tg_u8_array("boss_spit_timers", SPIT_TIMERS, boss_spit_timer);

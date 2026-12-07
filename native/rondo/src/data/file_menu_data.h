@@ -18,7 +18,7 @@
 #define FILE_MENU_TEXT_PALETTES 2
 #define FILE_MENU_FACES 13                  /* a slot's progress: 0 to 12 */
 #define FILE_MENU_OBJECT_LISTS 8            /* lists 0 to 7: the largest list number the menu starts */
-#define FILE_MENU_PORTRAIT_LISTS 128
+#define FILE_MENU_PORTRAIT_LISTS 4          /* PORTRAIT_LISTS_AT $BC90 to FLASH_LISTS_AT $BC98: four words */
 #define FILE_MENU_ITEMS 8                   /* the chosen item 1 to 7, and 0 */
 #define FILE_MENU_SLOTS 3
 #define FILE_MENU_NAME_CHARACTERS 8
@@ -27,15 +27,20 @@
 #define FILE_MENU_POSITIONS 13              /* the positions the slot's progress and the map's moves can be on: 0 to 12 */
 #define FILE_MENU_MARKS 14
 #define FILE_MENU_NEIGHBOUR_DIRECTIONS 6
-#define FILE_MENU_PATH_LISTS 256
+#define FILE_MENU_PATH_LISTS 56             /* MAP_PATH_LISTS_AT $B1CA to MAP_NAMES_AT $B23A: 56 words */
+#define FILE_MENU_CURSOR_PLACE_BYTES 124    /* CURSOR_PLACES_AT $AD1F: 31 values of four bytes, then code ($A5 $80 $20 ...) */
+#define FILE_MENU_CURSOR_MENUS 6            /* CURSOR_FIRST_ITEMS_AT $9CBE and CURSOR_LAST_ITEMS_AT $9CC4: six bytes each, the second then code */
+#define FILE_MENU_NAME_GRID 81              /* NAME_GRID_AT $9645 to NAME_COLUMN_PLACES_AT $9696 */
 
 typedef struct FileMenuData {
     uint8_t cleared_offsets[CLEARED_ITEMS];
     uint8_t cleared_masks[CLEARED_ITEMS];
-    uint8_t cursor_places[256];                 /* by the index the cursor value and cursor make, in a byte, plus the axis */
+    uint8_t cursor_places[FILE_MENU_CURSOR_PLACE_BYTES];   /* by the index the cursor value and cursor make, in a byte, plus the axis: values 0 to 30, four bytes each ($AD1F to $AD9A; code follows) */
     uint8_t cursor_frames[4];
-    uint8_t cursor_first_items[256];            /* by a menu number, then by the byte the pad's move leaves (file_cursor.c) */
-    uint8_t cursor_last_items[256];
+    uint8_t cursor_first_items[FILE_MENU_CURSOR_MENUS];     /* by a menu number ($9CBE, six bytes) */
+    uint8_t cursor_first_items_past[256 - FILE_MENU_CURSOR_MENUS];   /* what the original reads on from it by the byte the pad's move leaves (menu/file_cursor.c menu_cursor_move_by_pad, "wrong:"): the next table, then code */
+    uint8_t cursor_last_items[FILE_MENU_CURSOR_MENUS];      /* by a menu number ($9CC4, six bytes) */
+    uint8_t cursor_last_items_past[256 - FILE_MENU_CURSOR_MENUS];    /* likewise, on into the code */
     MapPlace text_row_places[FILE_MENU_TEXT_ROWS];
     MapPlace text_colour_places[FILE_MENU_COLOUR_ROWS];
     MapPlace percent_places[FILE_MENU_PERCENT_ROWS];
@@ -46,7 +51,7 @@ typedef struct FileMenuData {
     FrameList flash_lists[2];
     FileMenuGlyphDots glyphs[GLYPH_TABLES];
     FileMenuText mark_texts[MUSIC_CHOICES];
-    uint16_t record_scores[RECORD_ENTRIES + 1];
+    uint16_t record_prices[RECORD_ENTRIES + 1];
     uint8_t entry_offsets[RECORD_ENTRIES - 1];
     uint8_t entry_masks[RECORD_ENTRIES - 1];
     uint8_t bought_masks[RECORD_ENTRIES + 1];
@@ -57,7 +62,7 @@ typedef struct FileMenuData {
     uint8_t kind_by_item[FILE_MENU_ITEMS];
     uint8_t picture_by_character[2];
     uint8_t cursor_by_item[FILE_MENU_ITEMS];
-    uint8_t name_grid[256];
+    uint8_t name_grid[FILE_MENU_NAME_GRID];
     uint8_t name_column_places[8];
     uint8_t name_row_places[FILE_MENU_GRID_ROWS];
     uint8_t name_cheat[FILE_MENU_NAME_CHARACTERS];

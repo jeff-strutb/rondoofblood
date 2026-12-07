@@ -52,7 +52,7 @@ static inline void raft_set_swing_angle(Object *o, uint16_t angle) { OBJECT_OWN(
 static void start_piece(unsigned slot, unsigned to, uint8_t kind)
 {
     g.objects[to].kind = kind;
-    g.objects[to].y = (uint32_t)object_px_y_in_screen(&g.objects[slot]) << 8;    /* whole: both callers emptied the slot, so the screen and the fraction are 0 */
+    object_set_px_y_in_screen(&g.objects[to], object_px_y_in_screen(&g.objects[slot]));    /* both callers emptied the slot: the Y low byte alone is set */
     object_set_px_x(&g.objects[to], object_px_x(&g.objects[slot]));
 }
 
@@ -91,18 +91,19 @@ static void break_into_six(unsigned slot)
 static void swing_and_drift(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint32_t product = scale_by_cosine((uint8_t)(raft_swing_angle(o) >> 8), SWING_SPEED);
     unsigned angle = raft_swing_angle(o) + SWING_STEP;
-    uint8_t map_x;
+    unsigned map_x;
 
-    o->vx = (int16_t)(product >> 8);
+    o->vx = scale_by_cosine((uint8_t)(raft_swing_angle(o) >> 8), SWING_SPEED);
     raft_set_swing_angle(o, (uint16_t)angle);
     if (angle <= 0xFFFFu)
         return;
     raft_set_swing_angle(o, 0);
     o->x = (uint32_t)object_px_x(o) << 8;       /* the fraction is dropped */
-    map_x = (uint8_t)(scroll_px_in_screen(g.scroll_x[0]) + object_px_x_in_screen(o));
-    o->vx = (int16_t)(uint16_t)((0u - (unsigned)(map_x - RAFT_KEPT_X(o))) << 8);  /* the negated difference's low 8 bits as the whole speed: only the kept pixel's low part is read */
+    map_x = (uint16_t)(scroll_level_x(0) + object_px_x(o));
+    /* the pixels it has drifted back, as the whole part of the 8.8 speed: the speed is the difference times 256 in 16 bits, so only
+       the difference's low 8 bits count, as the original's byte did */
+    o->vx = (int16_t)(uint16_t)(((unsigned)RAFT_KEPT_X(o) - map_x) * 256u);
 }
 
 /*
@@ -128,7 +129,7 @@ static void carry_touching_player(unsigned slot)
         return;
     }
     g.player_push |= PUSH_CARRIED;
-    g.push_x = (uint16_t)o->vx;
+    g.push_x = o->vx;
     o->loop_flags |= LOOP_CARRIES_PLAYER;
 }
 
@@ -175,14 +176,11 @@ static void sink_and_throw_on_touch(unsigned slot)
 void stage2_kind_2b(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    unsigned map_x;
 
     if (object_load_if_new(slot)) {
         o->sprite_set = SPRITE_SET_RAFT;
         o->frame = FRAME_RAFT;
-        map_x = (unsigned)scroll_px_in_screen(g.scroll_x[0]) + object_px_x_in_screen(o);
-        /* the map X as one word: the screens added over the pixel bytes added, the carry into the screen, wrapping in sixteen bits */
-        RAFT_KEPT_X(o) = (uint16_t)(((g.x_hi_screen[0] + object_x_screen(o)) << 8) + map_x);
+        RAFT_KEPT_X(o) = (uint16_t)(scroll_level_x(0) + object_px_x(o));    /* the map X, wrapping in sixteen bits as the original's two adds with carry */
         return;
     }
     if (o->anim_step != 0)

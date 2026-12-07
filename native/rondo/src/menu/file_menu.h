@@ -1,6 +1,5 @@
 /*
- * file_menu.h: the file menu's own pieces (docs/rondo/native/STANDINS.md, "File menu"), which the files of menu/file_*.c share
- * with each other and with nobody else. menu.h has the one entry the rest of the game calls: stage_load_frame.
+ * file_menu.h: the file menu's own pieces, which the files of menu/file_*.c share with each other and with nobody else. menu.h has the one entry the rest of the game calls: stage_load_frame.
  *
  * The menu is a page (g.game_sub_mode) and a step of the page (g.mode_step, the record's zField80): each frame it runs
  * the step its page names. Seventeen pages take the player from reading the save through the slot list, the slot's own
@@ -32,6 +31,8 @@ void menu_event_clear(unsigned event);
 void menu_events_clear(void);
 
 /* ---- the slots (file_slots.c) ---- */
+/* The slot number checked: a number past the file's MENU_SLOTS slots stops the run (the original's tables have no wrap). */
+unsigned menu_slot_index(unsigned slot);
 /* @routine 00DE:216 SlotCompletionPercent: how complete slot `slot` (< MENU_SLOTS) is, a number 0 to 176
    (two for each bit of its first byte, four for each bit of the OR of its stage bytes). */
 unsigned slot_completion(unsigned slot);
@@ -99,15 +100,12 @@ void menu_draw_slot_score(void);
 void menu_blank_text_row(unsigned row);
 /* @routine 00DE:0B2 RecolorTextRun: a run of text row `row` given the palette `palette_index` names. */
 void menu_recolor_text_row(unsigned row, unsigned palette_index);
-/* @routine 00DE:171 WriteHexByteTiles: a byte as two hex digit tiles at map place `at`; returns the place after them. */
-MapPlace menu_write_hex_byte(MapPlace at, uint8_t byte);
+/* @routine 00DE:171 WriteHexByteTiles: a number's `count` decimal digits, high digit first, as digit tiles at map place `at`
+   (the original wrote the packed bytes of it, two digits a byte); returns the place after them. */
+MapPlace menu_write_digits(MapPlace at, uint32_t value, unsigned count);
 /* @routine 00DD:50A PlaceObjectList: the scene objects of object list `list` put on the screen. */
 void menu_place_object_list(unsigned list);
 
-/* ---- the glyph text (file_text.c) ---- */
-/* @routine 00C1:4AC DrawGlyphText: the string drawn: its map place and tile place (two bytes each, low first), then pairs of
-   glyph codes until a zero byte. */
-void menu_draw_glyph_text(const uint8_t *string);
 
 /* ---- the pages (file_menu.c has the frame, pages 0 to 7; the others have the rest) ---- */
 #include "system/wait.h"
@@ -153,6 +151,8 @@ void menu_draw_slot_menu(void);
 bool menu_slot_entry_reached(unsigned entry);
 bool menu_slot_score_reaches(unsigned entry);
 bool menu_slot_entry_bought(unsigned entry);
+/* The selected slot's bought bit of entry `entry` set (the shop's buy). */
+void menu_slot_entry_set_bought(unsigned entry);
 /* @routine 00DE:48D DrawSlotRecord: the price line for the entry the cursor object `object` is on. */
 void menu_draw_slot_record(unsigned object);
 /* @routine 00E0:1E2 DrawUnknownName, 00E0:202 DrawEntryName: the entry's name (or the string of one not reached) at its place,
@@ -165,8 +165,6 @@ void menu_draw_slot_mark(void);
 void menu_draw_used_slot_rows(void);
 /* @routine 00DD:7A0 DrawSlotRows: the copy page's three rows; `swap` 1 gives the colours the other way. */
 void menu_draw_slot_rows(unsigned swap);
-
-#define ASK_FOR_INTRO 1                 /* the intro scenes (mode 10, menu/ending.c) are converted: the record's bit 3 is set */
 
 /* The cursor value's slot items: item values 9 to 11 are the slots 1 to 3 on the pick pages. */
 #define ITEM_FIRST_SLOT 8
@@ -202,9 +200,6 @@ WaitRun file_music_select(void);        /* @routine 00DF:68B MusicSelectStep */
 WaitRun file_shop_start(void);          /* @routine 00DF:71B FileMenuShopStart */
 WaitRun file_shop_step(void);           /* @routine 00DF:76F FileMenuShopStep */
 WaitRun file_leave_step(void);          /* @routine 00E0:31D FileMenuLeaveStep */
-
-/* The kept 512 colours of palette effect kind 6, which the way out fades (menu/effects.c: n-front's). */
-uint16_t *effect_saved_colours(void);
 
 /* @routine 00DE:7B1 SlotClearedFlags: whether the flag of item `item` the last slot_last_cleared found is set. */
 bool menu_slot_cleared(unsigned item);

@@ -2,11 +2,8 @@
  * stage5.c: zStage 5's object overlay (the record's sector 0939 set, files stage05_objects_a to _e and
  * enemies_stage05_temp): the dispatch by kind of its table at $AB3A, which names the same common objects as stage 1's and 2's
  * (the candle, the things an enemy drops, the debris, the thrown item, the score marker), the two trigger objects of the
- * stage overlay (the same code as stage 2's) and the stage's own kinds. A kind not converted yet prints its number once on
- * stderr and does nothing.
+ * stage overlay (the same code as stage 2's) and the stage's own kinds.
  */
-#include <stdio.h>
-
 #include "object/gate.h"
 #include "object/object.h"
 #include "object/stage2.h"
@@ -17,23 +14,11 @@
 #include "object/stage5_c.h"
 #include "object/stage5_d.h"
 #include "system/dev_state.h"
+#include "object/stage5_stop.h"
 
 /* stage5_extra.c */
 void stage5_kind_27(unsigned slot);
 void stage5_kind_2d(unsigned slot);
-
-#define KINDS 256u
-
-static void unconverted(unsigned slot)
-{
-    static uint8_t said[KINDS];
-    uint8_t kind = g.objects[slot].kind;
-
-    if (!said[kind]) {
-        said[kind] = 1;
-        fprintf(stderr, "rondo: object kind $%02X is not converted yet (stage 5's dispatch): a stand-in does nothing\n", kind);
-    }
-}
 
 /*
  * @routine 0939:313 DispatchByKind0939 (the table is at $AB3A in every copy; kind 0 does nothing)
@@ -108,11 +93,13 @@ static void dispatch(unsigned slot)
     case 0x46: stage5_kind_46(slot); break;
     case 0x48: stage5_kind_48(slot); break;
     case 0x49: stage5_kind_49(slot); break;
-    /* the overlay's empty handler (the table names $ABCC) */
+    /* the overlay's empty handler: the table names $ABCC, an RTS (the byte after the table): nothing */
     case 0x14: case 0x15: case 0x16: case 0x18: break;
-    default: unconverted(slot); break;
+    default:     /* the table's addresses end at entry $49: a later entry would run bytes that are not code */
+        stage5_stop("DispatchByKind0939", "table entry", entry, 73u);
+        break;
     }
 }
 
-const ObjectStage stage5_objects = { OVERLAY_SECTOR_0939, dispatch };
+const ObjectStage stage5_objects = { OBJECT_TABLES_STAGE5, dispatch };
 STATE_TARGET(stage5_objects);

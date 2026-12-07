@@ -1,9 +1,9 @@
 /*
  * scene_objects.c: the scene objects of the title, the attract scene and the opening: every object slot with a kind is
- * stepped once a frame by the handler its kind names (the table of 20 kinds at the front end's overlay), as entry 3
+ * stepped once a frame by the handler its kind names (the table of 19 kinds at the front end's overlay), as entry 3
  * of the overlay did. A handler keeps its place in the object's own state and runs one step of it a frame.
  *
- * Kinds 1 and 20 are the glyph objects of glyph_reveal.c.
+ * Kind 1 is the glyph object of glyph_reveal.c.
  */
 #include <stdint.h>
 
@@ -18,7 +18,7 @@
 #include "video/video.h"
 
 enum {
-    KINDS = 20,
+    KINDS = 19,
     KIND_DEBRIS = 8,
     KIND_DRIFT = 0x0B,
     SCENE_SPRITES = 3,                  /* the sprite set the scene's pictures use */
@@ -54,9 +54,8 @@ static void slide_for_count(unsigned object)
     Object *o = &g.objects[object];
 
     if (o->state == 0) {
-        /* a kind 3 object is placed by command 14 (place_object: object_clear first), so its speeds are 0 here: the whole speed is the table's */
-        o->vx = menu_slide_speed(0, o->start_arg);
-        o->vy = menu_slide_speed(1, o->start_arg);
+        o->vx = step_with_whole(o->vx, step_whole(menu_slide_speed(0, o->start_arg)));       /* the table's byte is the speed's whole part (SlideForCount) */
+        o->vy = step_with_whole(o->vy, step_whole(menu_slide_speed(1, o->start_arg)));
         o->state++;
     } else if (o->state == 1) {
         object_apply_velocity(object);
@@ -98,16 +97,6 @@ static void kind_17(unsigned object) { animate_and_cue_seven(object, 0); }
 static void kind_18(unsigned object) { animate_and_cue_seven(object, 1); }
 
 /*
- * Proof for every scroll write of the scene objects (the attract script, menu_tables / gen menu_data.c): each scene of the script
- * begins with command 0, whose screen_clear zeroes scroll entries 0 and 2 whole (fractions and screens included), and the
- * only writers of those entries in a scene are the kinds in this file (the script-slot scripts, channels.c, never touch
- * a scroll; attract.c and title.c wrote theirs before the reset). Every write below changes pixels and screens, never the
- * fraction, so the fraction stays 0. Which kinds a scene holds, from the script: $0550 kind 19; $0BB0 kinds 4 and 5; $0D50 kind 6;
- * $0F20 kind 9; $1160 kinds 10 and 11; $14A0 kind 12 (with 13 to 16). So within a scene one kind owns an entry, and the
- * byte the original left alone is the byte it held since the clear: 0 for the screens kind 5, 6 and 19 never write, as stated at each.
- */
-
-/*
  * @routine 00C2:21F AnimateAndCueNine
  * @routine 00C2:252 AnimateList9AndCueNine
  * WHAT IT DOES: Kinds 13 and 14: on its first frame gives the object sprite set 3 and state 1; then, while the scroll
@@ -122,7 +111,7 @@ static void animate_and_cue_nine(unsigned object, unsigned list)
         o->sprite_set = SCENE_SPRITES;
         o->state++;
     }
-    if ((scroll_screen(g.scroll_x[SCROLL_LAYER]) | scroll_screen(g.scroll_y[SCROLL_LAYER]) | scroll_px_in_screen(g.scroll_y[SCROLL_LAYER])) != 0)
+    if (scroll_screen(g.scroll_x[SCROLL_LAYER]) != 0 || scroll_px(g.scroll_y[SCROLL_LAYER]) != 0)
         return;
     cue_when_changed(object, object_frame_list(object, list), 9, true);
 }
@@ -142,8 +131,7 @@ static void kind_19(unsigned object)
     if (o->state == 0)
         o->state++;
     SCENE_TIMER(o)++;
-    /* Scene $0550 holds kind 19 alone with a scroll writer: X's low byte stays 0 from the clear, so the pixel is the high byte's whole screen. */
-    g.scroll_x[SCROLL_LAYER] = scroll_with_px(g.scroll_x[SCROLL_LAYER], (SCENE_TIMER(o) & 0x7F) >= 0x78 ? 0x0100 : 0);
+    g.scroll_x[SCROLL_LAYER] = scroll_with_screen(g.scroll_x[SCROLL_LAYER], (SCENE_TIMER(o) & 0x7F) >= 0x78 ? 1 : 0);
 }
 
 /*
@@ -185,15 +173,14 @@ static void kind_5(unsigned object)
     if (o->state == 0) {
         o->state++;
     } else if (o->state == 1) {
-        /* Scene $0BB0: nothing writes X's screen byte (kind 19 is not in the scene), so it is 0 and the pixel wraps at 8 bits alone. */
-        g.scroll_x[SCROLL_LAYER] = scroll_with_px(g.scroll_x[SCROLL_LAYER], (uint8_t)(scroll_px(g.scroll_x[SCROLL_LAYER]) + 1));
-        if (scroll_px(g.scroll_x[SCROLL_LAYER]) != 0)
+        g.scroll_x[SCROLL_LAYER] = scroll_add_px_in_screen(g.scroll_x[SCROLL_LAYER], 1);
+        if (scroll_px_in_screen(g.scroll_x[SCROLL_LAYER]) != 0)
             return;
-        g.scroll_y[SCROLL_LAYER] = (g.scroll_y[SCROLL_LAYER] + 0x10000u) & OBJ_POS_MASK;
+        g.scroll_y[SCROLL_LAYER] = scroll_add_screen(g.scroll_y[SCROLL_LAYER], 1);
         o->state++;
     } else if (o->state == 2) {
-        g.scroll_x[SCROLL_LAYER] = scroll_with_px(g.scroll_x[SCROLL_LAYER], (uint8_t)(scroll_px(g.scroll_x[SCROLL_LAYER]) + 1));
-        if (scroll_px(g.scroll_x[SCROLL_LAYER]) == 0x80)
+        g.scroll_x[SCROLL_LAYER] = scroll_add_px_in_screen(g.scroll_x[SCROLL_LAYER], 1);
+        if (scroll_px_in_screen(g.scroll_x[SCROLL_LAYER]) == 0x80)
             o->state++;
     }
 }
@@ -211,21 +198,22 @@ static void kind_6(unsigned object)
 
     if (o->state == 0) {
         o->state++;
-        o->vy = 0x0200;         /* state 0 is the first frame after the place command emptied the object: its speed was 0 */
-        /* scene $0D50: Y is 0 whole from the clear (kind 6 never writes its screen byte), so the pixel is 0xFF */
-        g.scroll_y[SCROLL_LAYER] = scroll_with_px(g.scroll_y[SCROLL_LAYER], 0xFF);
+        object_set_vy_whole(o, 2);
+        g.scroll_y[SCROLL_LAYER] = scroll_with_px_in_screen(g.scroll_y[SCROLL_LAYER], 0xFF);
     } else if (o->state == 1) {
         unsigned borrow, take;
 
+        /* The speed's fraction is taken from the object's Y fraction and its borrow, with the speed's whole pixels, from the scroll's low
+           byte (reference DropAndShakeScreen: SBC of OBJ->y_frac, then of SCROLL->y_lo): the borrow passes between two values. */
         o->vy = (int16_t)(o->vy + 0x40);
         borrow = scroll_fraction(o->y) < step_fraction(o->vy);
         o->y = scroll_with_fraction(o->y, (uint8_t)(scroll_fraction(o->y) - step_fraction(o->vy)));
         take = (unsigned)step_whole(o->vy) + borrow;
-        if (scroll_px(g.scroll_y[SCROLL_LAYER]) >= take) {
-            g.scroll_y[SCROLL_LAYER] = scroll_with_px(g.scroll_y[SCROLL_LAYER], (uint16_t)(scroll_px(g.scroll_y[SCROLL_LAYER]) - take));
+        if (scroll_px_in_screen(g.scroll_y[SCROLL_LAYER]) >= take) {
+            g.scroll_y[SCROLL_LAYER] = scroll_with_px_in_screen(g.scroll_y[SCROLL_LAYER], (uint8_t)(scroll_px_in_screen(g.scroll_y[SCROLL_LAYER]) - take));
             return;
         }
-        g.scroll_y[SCROLL_LAYER] = scroll_with_px(g.scroll_y[SCROLL_LAYER], 0);
+        g.scroll_y[SCROLL_LAYER] = scroll_with_px_in_screen(g.scroll_y[SCROLL_LAYER], 0);
         script_slot_start(1, 1, 0x0A);
         SCENE_TIMER(o) = 0x10;
         o->state++;
@@ -252,14 +240,14 @@ static void scatter_debris(void)
         unsigned object = DEBRIS_FIRST - piece;
         Object *o;
         DebrisPiece p = menu_debris(piece);
-        int speed = 2 * (int8_t)(uint8_t)(p.x - 0x80);
 
         object_clear(object);
         o = &g.objects[object];
-        o->x = (uint32_t)p.x << 8;      /* object_clear above: screens and fractions 0 */
-        o->vx = (int16_t)speed;
-        o->y = (uint32_t)p.y << 8;
-        o->vy = (int16_t)(p.y_speed * 0x100 + next_random(&g.random));     /* whole pixels, plus a random fraction */
+        object_set_px_x_in_screen(o, p.x);
+        o->vx = p.vx;                                       /* ScatterDebris: the place byte less $80, doubled */
+        object_set_px_y_in_screen(o, p.y);
+        object_set_vy_whole(o, p.y_speed);
+        o->vy = step_with_fraction(o->vy, next_random(&g.random));      /* the Y speed's fraction is the random byte, by the original's design */
         o->frame = p.frame;
         o->sprite_set = SCENE_SPRITES;
         o->kind = KIND_DEBRIS;
@@ -305,17 +293,18 @@ static void kind_8(unsigned object)
     }
     object_apply_velocity(object);
     o->vy = (int16_t)(o->vy + 0x20);
-    if ((object_y_screen(o) & 0x80) || object_y_screen(o) == 0)
+    if (object_above_screen(o) || object_y_screen(o) == 0)
         return;
     if (object_px_y_in_screen(o) >= 0x80)
         object_clear(object);
 }
 
-/* The scroll's Y low byte down by two, its high byte cleared; true when it reaches 0. */
+/* The scroll's Y high byte cleared and its low byte down by two (it wraps in the byte, as the original's DEC twice does); true when the low byte reaches 0. */
 static bool scroll_down_two(void)
 {
-    g.scroll_y[SCROLL_LAYER] = scroll_with_px(g.scroll_y[SCROLL_LAYER], (uint8_t)(scroll_px_in_screen(g.scroll_y[SCROLL_LAYER]) - 2));      /* the high byte is cleared, the low byte wraps alone */
-    return scroll_px(g.scroll_y[SCROLL_LAYER]) == 0;
+    g.scroll_y[SCROLL_LAYER] = scroll_with_screen(g.scroll_y[SCROLL_LAYER], 0);
+    g.scroll_y[SCROLL_LAYER] = scroll_add_px_in_screen(g.scroll_y[SCROLL_LAYER], -2);
+    return scroll_px_in_screen(g.scroll_y[SCROLL_LAYER]) == 0;
 }
 
 /*
@@ -332,11 +321,11 @@ static void kind_9(unsigned object)
         uint8_t first;
 
         o->state++;
-        o->vy = -0x100;         /* state 0, the first frame after the place command emptied the object: its speed was 0 */
+        object_set_vy_whole(o, -1);
         o->frame = 0x2F;
         o->sprite_set = SCENE_SPRITES;
-        g.scroll_x[SCROLL_LAYER] = (g.scroll_x[SCROLL_LAYER] + 0x10000u) & OBJ_POS_MASK;
-        g.scroll_y[SCROLL_LAYER] = (g.scroll_y[SCROLL_LAYER] + 0x10000u) & OBJ_POS_MASK;
+        g.scroll_x[SCROLL_LAYER] = scroll_add_screen(g.scroll_x[SCROLL_LAYER], 1);
+        g.scroll_y[SCROLL_LAYER] = scroll_add_screen(g.scroll_y[SCROLL_LAYER], 1);
         script_slot_start(2, 1, 0x0B);
         script_slot_start(1, 4, 6);
         first = g.script_slots[2].script;
@@ -346,7 +335,7 @@ static void kind_9(unsigned object)
     }
     case 1:
         object_apply_velocity(object);
-        if (!(object_px_y_in_screen(o) & 0x80))
+        if (object_px_y_in_screen(o) < 0x80)       /* the original tests bit 7 of Y's low byte */
             o->state++;
         break;
     case 2:
@@ -356,8 +345,8 @@ static void kind_9(unsigned object)
     case 3:
         object_apply_velocity(object);
         if (scroll_down_two()) {
-            g.scroll_x[SCROLL_LAYER] = (g.scroll_x[SCROLL_LAYER] - 0x10000u) & OBJ_POS_MASK;
-            g.scroll_y[SCROLL_LAYER] = (g.scroll_y[SCROLL_LAYER] + 0x10000u) & OBJ_POS_MASK;
+            g.scroll_x[SCROLL_LAYER] = scroll_add_screen(g.scroll_x[SCROLL_LAYER], -1);
+            g.scroll_y[SCROLL_LAYER] = scroll_add_screen(g.scroll_y[SCROLL_LAYER], 1);
             o->state++;
         }
         break;
@@ -367,7 +356,7 @@ static void kind_9(unsigned object)
             o->state++;
         break;
     default:
-        break;
+        break;          /* IntroSceneObject's last compare: a state past 4 returns at once (state 4 goes on to 5 and stays there) */
     }
 }
 
@@ -384,8 +373,8 @@ static void kind_10(unsigned object)
     switch (o->state) {
     case 0:
         o->sprite_set = SCENE_SPRITES;
-        g.scroll_x[SCROLL_LAYER] = (g.scroll_x[SCROLL_LAYER] + 0x10000u) & OBJ_POS_MASK;
-        o->vy = -0x100;         /* state 0, the first frame after the place command emptied the object: its speed was 0 */
+        g.scroll_x[SCROLL_LAYER] = scroll_add_screen(g.scroll_x[SCROLL_LAYER], 1);
+        object_set_vy_whole(o, -1);
         SCENE_TIMER(o) = 0x10;
         o->state++;
         break;
@@ -393,8 +382,7 @@ static void kind_10(unsigned object)
         if (--SCENE_TIMER(o) != 0)
             return;
         SCENE_TIMER(o) = 4;
-        /* scene $1160: X's low byte is never written, 0 since the clear, so clearing the screen byte leaves pixel 0 */
-        g.scroll_x[SCROLL_LAYER] = scroll_with_px(g.scroll_x[SCROLL_LAYER], 0);
+        g.scroll_x[SCROLL_LAYER] = scroll_with_screen(g.scroll_x[SCROLL_LAYER], 0);
         o->state++;
         break;
     case 2:
@@ -412,7 +400,7 @@ static void kind_10(unsigned object)
     default:
         object_frame_list(object, 6);
         object_apply_velocity(object);
-        if (object_y_screen(o) & 0x80)
+        if (object_above_screen(o))
             object_clear(object);
         break;
     }
@@ -428,17 +416,15 @@ static void kind_11(unsigned object)
     Object *o = &g.objects[object];
 
     if (o->state == 0) {
-        /* Proof: kind 11 is reached only from kind 10's cue, in scene $1160, where command 0 cleared every object and command 4
-           placed object $1E (a place empties it: speed 0) at $1160; nothing writes its speed before this (the debris of
-           scene $0DF0 is gone with that scene's clear). So the speed is 0 + $100 with its low byte $40: $0140. */
-        o->vx = 0x0140;
+        object_set_vx_whole(o, (int8_t)(step_whole(o->vx) + 1));
+        o->vx = step_with_fraction(o->vx, 0x40);
         o->state++;
         return;
     }
     object_frame_list(object, object_px_y_in_screen(o) >= 0x50 ? 7 : 6);
     object_apply_velocity(object);
     o->vy = (int16_t)(o->vy - 4);
-    if (object_y_screen(o) & 0x80)
+    if (object_above_screen(o))
         object_clear(object);
 }
 
@@ -460,9 +446,9 @@ static void kind_12(unsigned object)
         SCENE_TIMER(o) = 0x40;
         g.raster_effect = 0x12;
         g.raster_arg = 0;
-        g.scroll_y[2] = scroll_with_px(g.scroll_y[2], 0x38);
-        g.scroll_x[SCROLL_LAYER] = (g.scroll_x[SCROLL_LAYER] + 0x10000u) & OBJ_POS_MASK;
-        g.scroll_y[SCROLL_LAYER] = scroll_with_px(g.scroll_y[SCROLL_LAYER], 0x68);      /* scene $14A0: Y and entry 2 are 0 whole from the clear and nothing else writes them */
+        g.scroll_y[2] = scroll_with_px_in_screen(g.scroll_y[2], 0x38);
+        g.scroll_x[SCROLL_LAYER] = scroll_add_screen(g.scroll_x[SCROLL_LAYER], 1);
+        g.scroll_y[SCROLL_LAYER] = scroll_with_px_in_screen(g.scroll_y[SCROLL_LAYER], 0x68);
         break;
     case 1:
         if (--SCENE_TIMER(o) == 0)
@@ -472,24 +458,23 @@ static void kind_12(unsigned object)
         object_apply_velocity(0x10);
         object_apply_velocity(0x11);
         if (g.raster_effect != 0) {
-            g.scroll_y[2] = scroll_with_px(g.scroll_y[2], (uint16_t)(scroll_px(g.scroll_y[2]) - 1));        /* from 0x38, stops at 0 with the effect: no wrap */
-            if (scroll_px(g.scroll_y[2]) == 0)
+            g.scroll_y[2] = scroll_add_px_in_screen(g.scroll_y[2], -1);
+            if (scroll_px_in_screen(g.scroll_y[2]) == 0)
                 g.raster_effect = 0;
         }
-        {}
-        g.scroll_y[SCROLL_LAYER] = scroll_with_px(g.scroll_y[SCROLL_LAYER], (uint16_t)(scroll_px(g.scroll_y[SCROLL_LAYER]) - 1));      /* 0x68 down to 0, screen 0: no wrap */
-        if (scroll_px(g.scroll_y[SCROLL_LAYER]) != 0)
+        g.scroll_y[SCROLL_LAYER] = scroll_add_px_in_screen(g.scroll_y[SCROLL_LAYER], -1);
+        if (scroll_px_in_screen(g.scroll_y[SCROLL_LAYER]) != 0)
             return;
         object_clear(0x10);
         object_clear(0x11);
-        g.scroll_x[SCROLL_LAYER] = scroll_with_px(g.scroll_x[SCROLL_LAYER], 0);        /* X was 0x100 (low byte never written): pixel 0 */
-        g.scroll_y[SCROLL_LAYER] = (g.scroll_y[SCROLL_LAYER] + 0x10000u) & OBJ_POS_MASK;
+        g.scroll_x[SCROLL_LAYER] = scroll_with_screen(g.scroll_x[SCROLL_LAYER], 0);
+        g.scroll_y[SCROLL_LAYER] = scroll_add_screen(g.scroll_y[SCROLL_LAYER], 1);
         o->state++;
         break;
     case 3:
-        /* the screen byte cleared and the low byte down one: the pixel is the low byte alone (Y was 0x100, low 0, so the first frame gives 0xFF) */
-        g.scroll_y[SCROLL_LAYER] = scroll_with_px(g.scroll_y[SCROLL_LAYER], (uint8_t)(scroll_px_in_screen(g.scroll_y[SCROLL_LAYER]) - 1));
-        if (scroll_px(g.scroll_y[SCROLL_LAYER]) == 0)
+        g.scroll_y[SCROLL_LAYER] = scroll_with_screen(g.scroll_y[SCROLL_LAYER], 0);
+        g.scroll_y[SCROLL_LAYER] = scroll_add_px_in_screen(g.scroll_y[SCROLL_LAYER], -1);
+        if (scroll_px_in_screen(g.scroll_y[SCROLL_LAYER]) == 0)
             o->state++;
         break;
     default:
@@ -518,26 +503,25 @@ static void fling(unsigned object, bool left)
     switch (o->state) {
     case 0:
         o->sprite_set = SCENE_SPRITES;
-        if (left) {
-            o->vx = (int16_t)0xFF90;        /* state 0 of an object the place command emptied: the speed was 0 */
-        } else {
-            o->vx = 0x0070;
-        }
+        o->vx = step_with_fraction(o->vx, left ? 0x90 : 0x70);
+        if (left)
+            object_set_vx_whole(o, (int8_t)(step_whole(o->vx) - 1));
         wait_eight_then_advance(o);
         break;
     case 1:
         object_apply_velocity(object);
         if (object_frame_list(object, 0x0A) != FRAME_LIST_ENDED || --SCENE_TIMER(o) != 0)
             return;
-        o->vy = (int16_t)0xFFB0;        /* the speed's Y was 0 until now (nothing else sets it): $B0 less $100 */
+        o->vy = step_with_fraction(o->vy, 0xB0);
+        object_set_vy_whole(o, (int8_t)(step_whole(o->vy) - 1));
         wait_eight_then_advance(o);
         break;
     case 2:
         object_apply_velocity(object);
         if (object_frame_list(object, left ? 0x0C : 0x0B) != FRAME_LIST_ENDED || --SCENE_TIMER(o) != 0)
             return;
-        o->vx = left ? -1 : 1;          /* the X speed was $FF90 or $0070 (state 0, unchanged since): its high byte, $FF or 0, with the new low byte */
-        o->vy = (int16_t)0xFFFF;
+        o->vx = step_with_fraction(o->vx, left ? 0xFF : 1);
+        o->vy = -1;
         wait_eight_then_advance(o);
         break;
     default:
@@ -549,17 +533,10 @@ static void fling(unsigned object, bool left)
 static void kind_15(unsigned object) { fling(object, false); }
 static void kind_16(unsigned object) { fling(object, true); }
 
-/* Kind 1: the glyph objects (glyph_objects.c). Kind 20 names an address inside another routine's code: nothing
-   places it, and it is not converted. */
+/* Kind 1: the glyph objects (glyph_objects.c). */
 static void kind_1(unsigned object)
 {
     glyph_object_step(object);
-}
-
-static void kind_20(unsigned object)
-{
-    (void)object;
-    menu_unconverted("the glyph object of scene object kind 20");
 }
 
 /*
@@ -572,7 +549,7 @@ void scene_objects_step(void)
 {
     static void (*const handlers[KINDS])(unsigned) = {
         kind_1, play_frame_list_once, slide_for_count, kind_4, kind_5, kind_6, kind_7, kind_8, kind_9, kind_10,
-        kind_11, kind_12, kind_13, kind_14, kind_15, kind_16, kind_17, kind_18, kind_19, kind_20
+        kind_11, kind_12, kind_13, kind_14, kind_15, kind_16, kind_17, kind_18, kind_19
     };
     unsigned slot;
 
@@ -581,10 +558,11 @@ void scene_objects_step(void)
 
         if (kind == 0)
             continue;
-        if (kind <= KINDS)
-            handlers[kind - 1](slot);
-        else
-            menu_unconverted("a scene object kind past the table");
+        /* The kind table at 00C2:898A: 19 words, kind 1 first (0xA000 0x89B0 0x89C1 0x8A86 0x8AF0 0x8B19 0x8B85 0x8C6A 0x8C95 0x8D1C 0x8D81
+           0x8DBB 0x8A1F 0x8A52 0x8E34 0x8E86 0x89EC 0x8A0E 0x8A6E); the words past it, 0xA8BD 0xD027, are the code of the first handler. */
+        if (kind > KINDS)
+            menu_stop("DispatchSceneObject", kind, KINDS);
+        handlers[kind - 1](slot);
     }
 }
 

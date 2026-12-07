@@ -9,9 +9,11 @@
 
 #include "data/video_tables.h"
 
-/* @routine 093B:001 ClearBannerArea093A, 0ECC:2A5 ClearBannerArea0ECC: $400 words of tiles cleared from tile $0C0. */
+/* @routine 093B:001 ClearBannerArea093A
+   @routine 0ECC:2A5 ClearBannerArea0ECC: $400 words of tiles cleared from tile $0C0. */
 void banner_clear_area(void);
-/* @routine 093B:022 WriteBannerGlyph093A, 0ECC:2C6 DrawGlyph0ECC: the font's glyph for the Shift-JIS pair `code`, its lines shifted
+/* @routine 093B:022 WriteBannerGlyph093A
+   @routine 0ECC:2C6 DrawGlyph0ECC: the font's glyph for the Shift-JIS pair `code`, its lines shifted
    three pixels, written at `place`, its shadow plane half a line on. */
 void banner_write_glyph(uint16_t code, TileWord place);
 

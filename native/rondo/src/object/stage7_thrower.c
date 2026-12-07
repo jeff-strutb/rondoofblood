@@ -48,7 +48,7 @@ static void restart_animation(Object *o)
  */
 static FrameStep face_player_play_list(unsigned slot, Stage7ThrowerList list)
 {
-    g.objects[slot].facing_left = object_side_of_player(slot) & 1u;
+    g.objects[slot].facing_left = object_left_of_player(slot);
     return object_play_list(slot, stage7_thrower_list(list));
 }
 
@@ -168,6 +168,7 @@ static void leap(unsigned slot, Object *o)
         }
         break;
     default:
+        stage7_past_the_table("thrower leap", o->substate, 3);   /* the table at $BDDB has 3 entries */
         break;
     }
 }
@@ -184,7 +185,6 @@ static void burst(unsigned slot, const Object *o)
         Stage7Burst start;
         Object *p;
 
-        g.hit_slot = (uint8_t)piece;
         to = object_find_free(THROWN_FIRST_SLOT, THROWN_END_SLOT);
         if (to < 0)
             break;
@@ -205,13 +205,13 @@ static void burst(unsigned slot, const Object *o)
 /* @routine 0BFC:6B5 LeapAtPlayer0BFC, 0BFC:700 ArcWithGravity24_0BFC: kind $39, the lob (object_lob). */
 void stage7_kind_39(unsigned slot)
 {
-    object_lob(slot, OVERLAY_SECTOR_0BF9);
+    object_lob(slot, OBJECT_TABLES_STAGE7);
 }
 
 /* @routine 0BFC:71F HopThenBecome9B_0BFC: kind $3A, the faller (object_faller). */
 void stage7_kind_3a(unsigned slot)
 {
-    object_faller(slot, OVERLAY_SECTOR_0BF9);
+    object_faller(slot, OBJECT_TABLES_STAGE7);
 }
 
 /*
@@ -242,6 +242,6 @@ void stage7_kind_38(unsigned slot)
     case STATE_THROW: throw_on_frame(slot, o); break;
     case STATE_LEAP: leap(slot, o); break;
     case STATE_BURST: burst(slot, o); break;
-    default: break;
+    default: stage7_past_the_table("stage7_kind_38", o->state, 7); break;   /* the table at $BC59 has 7 entries (states 0 to 6) */
     }
 }

@@ -18,10 +18,12 @@
 #define TEXT_ROWS 15u
 #define COLOUR_ROWS 13u
 #define PERCENT_ROWS 12u
+#define CURSOR_PLACE_BYTES 124u         /* CURSOR_PLACES_AT $AD1F: 31 values of four bytes; the next byte, $A5, is code (checked against the disc: assets/data/s*.bin) */
+/* CURSOR_MENUS (6) is the read copy's: CURSOR_FIRST_ITEMS_AT $9CBE and CURSOR_LAST_ITEMS_AT $9CC4 hold six bytes each, the second followed by code */
 #define TEXT_PALETTES 2u
 #define FACES 13u
 #define OBJECT_LISTS 8u
-#define PORTRAIT_LISTS 128u
+#define PORTRAIT_LISTS 4u               /* the start arguments 0 to 3 (PORTRAIT_LISTS_AT $BC90 to FLASH_LISTS_AT $BC98: four words) */
 #define ITEMS 8u
 #define SLOTS 3u
 #define NAME_CHARACTERS 8u
@@ -30,7 +32,8 @@
 #define POSITIONS 13u
 #define MARKS 14u
 #define NEIGHBOUR_DIRECTIONS 6u
-#define PATH_LISTS 256u
+#define NAME_GRID 81u                   /* NAME_GRID_AT $9645 to NAME_COLUMN_PLACES_AT $9696; the page forms at most index 40 */
+#define PATH_LISTS 56u                  /* MAP_PATH_LISTS_AT $B1CA to MAP_NAMES_AT $B23A: 0x70 bytes, 56 words */
 #define TEXT_CODES_MAX 256u             /* a text longer than this has no end in the bytes */
 #define OBJECTS_MAX 64u
 #define NAME_TILES 12u                  /* an entry's name: ENTRY_NAME_TILES */
@@ -50,11 +53,26 @@ static uint8_t cursor_place(unsigned i) { return file_menu_cursor_place(i >> 2, 
 static uint8_t cursor_frame(unsigned i) { return file_menu_cursor_frame(i); }
 static uint8_t cursor_first_item(unsigned i) { return file_menu_cursor_first_item(i); }
 static uint8_t cursor_last_item(unsigned i) { return file_menu_cursor_last_item(i); }
+static uint8_t cursor_first_item_past(unsigned i) { return file_menu_cursor_first_item(CURSOR_MENUS + i); }
+static uint8_t cursor_last_item_past(unsigned i) { return file_menu_cursor_last_item(CURSOR_MENUS + i); }
 static uint8_t text_palette(unsigned i) { return file_menu_text_palette(i); }
 static uint8_t bought_mask(unsigned i) { return file_menu_bought_mask(i); }
 static uint8_t entry_offset(unsigned i) { return file_menu_entry_offset(i); }
 static uint8_t entry_mask(unsigned i) { return file_menu_entry_mask(i); }
-static uint16_t record_score(unsigned i) { return file_menu_record_score(i); }
+/* The extraction reader gives the price as the disc holds it, packed decimal (a nibble a digit, the low nibble the units); the game
+   holds the number. Every nibble of every entry must be a digit. */
+static uint16_t record_price(unsigned i)
+{
+    unsigned bcd = file_menu_record_score(i);
+    unsigned value = 0;
+
+    for (unsigned place = 1; bcd != 0; bcd >>= 4, place *= 10u) {
+        if ((bcd & 0x0Fu) > 9u)
+            tg_fail("record price %u is not packed decimal ($%04X)", i, file_menu_record_score(i));
+        value += (bcd & 0x0Fu) * place;
+    }
+    return (uint16_t)value;
+}
 static uint8_t list_by_item(unsigned i) { return file_menu_list_by_item(i); }
 static uint8_t kind_by_item(unsigned i) { return file_menu_kind_by_item(i); }
 static uint8_t picture_by_character(unsigned i) { return file_menu_picture_by_character(i); }
@@ -135,6 +153,7 @@ static void print_text_codes(const char *name, const uint8_t *string)
     if (count == 0)
         tg_print(" 0");
     tg_print("\n};\n");
+    tg_glyph_sources(name, codes, count);
 }
 
 static void text_record(const char *name, const uint8_t *string)
@@ -145,7 +164,7 @@ static void text_record(const char *name, const uint8_t *string)
     TileWord tile;
 
     (void)file_menu_glyph_text(string, &map, &tile);
-    tg_print("{ { %u, %u }, { %u, %u }, %u, %s_codes }", map.column, map.row, tile.tile, tile.word, count, name);
+    tg_print("{ { %u, %u }, { %u, %u }, %u, %s_codes, %s_sources }", map.column, map.row, tile.tile, tile.word, count, name, name);
 }
 
 /* The object lists the menu starts (file_draw.c menu_place_object_list): 0 (open_start, file_map.c), 3 and 5 (OBJECTS_SLOT_DATA and
@@ -212,6 +231,10 @@ static bool path_reached(unsigned path)
 static void lists(void)
 {
     char name[64];
+
+    for (unsigned position = 0; position < POSITIONS; position++)
+        if (file_menu_map_path(position) >= PATH_LISTS)
+            tg_fail("position %u has path %u, past the %u path lists", position, file_menu_map_path(position), PATH_LISTS);
 
     object_list_check();
     for (unsigned list = 0; list < OBJECT_LISTS; list++)
@@ -285,6 +308,7 @@ static void print_asserts(void)
     tg_print("_Static_assert(FILE_MENU_POSITIONS == %uu && FILE_MENU_MARKS == %uu && FILE_MENU_NEIGHBOUR_DIRECTIONS == %uu, \"map\");\n",
              POSITIONS, MARKS, NEIGHBOUR_DIRECTIONS);
     tg_print("_Static_assert(FILE_MENU_PATH_LISTS == %uu, \"paths\");\n", PATH_LISTS);
+    tg_print("_Static_assert(FILE_MENU_CURSOR_PLACE_BYTES == %uu && FILE_MENU_CURSOR_MENUS == %uu, \"cursor\");\n", CURSOR_PLACE_BYTES, CURSOR_MENUS);
     tg_print("_Static_assert(CLEARED_ITEMS == %uu && MUSIC_CHOICES == %uu && RECORD_ENTRIES == %uu && MAP_POSITIONS == %uu, \"counts\");\n",
              (unsigned)CLEARED_ITEMS, (unsigned)MUSIC_CHOICES, (unsigned)RECORD_ENTRIES, (unsigned)MAP_POSITIONS);
 }
@@ -300,13 +324,15 @@ static void emit(void)
     /* what a slot has done: the items 0 to 12 (file_slots.c slot_last_cleared's loop to DISPLAYED_ITEMS 13) */
     tg_u8_array("cleared_offsets", CLEARED_ITEMS, cleared_offset);
     tg_u8_array("cleared_masks", CLEARED_ITEMS, cleared_mask);
-    tg_u8_array("cursor_places", 256, cursor_place);
+    tg_u8_array("cursor_places", CURSOR_PLACE_BYTES, cursor_place);
     /* the cursor's picture: index 0 to 3, a Y below BELOW_PLACE or not and the objects 0 and 1 or 3 up (file_cursor.c glide_cursor) */
     tg_u8_array("cursor_frames", 4, cursor_frame);
     /* the cursor's first and last items: file_cursor.c menu_cursor_move_by_pad indexes them by the menu, then by the byte the
        move left (index = (value << 1 | 1) << 1, in a byte), so every byte */
-    tg_u8_array("cursor_first_items", 256, cursor_first_item);
-    tg_u8_array("cursor_last_items", 256, cursor_last_item);
+    tg_u8_array("cursor_first_items", CURSOR_MENUS, cursor_first_item);
+    tg_u8_array("cursor_first_items_past", 256u - CURSOR_MENUS, cursor_first_item_past);
+    tg_u8_array("cursor_last_items", CURSOR_MENUS, cursor_last_item);
+    tg_u8_array("cursor_last_items_past", 256u - CURSOR_MENUS, cursor_last_item_past);
     print_places("text_row_places", TEXT_ROWS, text_row_place);
     print_places("text_colour_places", COLOUR_ROWS, text_colour_place);
     print_places("percent_places", PERCENT_ROWS, percent_place);
@@ -338,9 +364,9 @@ static void emit(void)
         tg_print(",\n");
     }
     tg_print("    },\n");
-    /* the prices: entry 0 to 14 (file_pages.c: the record list 0 to 13, the price line's entry 14, the shop's entries 0 to 13 and row
+    /* the prices (numbers): entry 0 to 14 (file_pages.c: the record list 0 to 13, the price line's entry 14, the shop's entries 0 to 13 and row
        7's 14) */
-    tg_u16_array("record_scores", RECORD_ENTRIES + 1, record_score);
+    tg_u16_array("record_prices", RECORD_ENTRIES + 1, record_price);
     /* the flag pair of an entry: entries 0 to 12 (the 13th is a bit of the slot's first byte, file_pages.c ENTRY_LAST_SPECIAL) */
     tg_u8_array("entry_offsets", RECORD_ENTRIES - 1, entry_offset);
     tg_u8_array("entry_masks", RECORD_ENTRIES - 1, entry_mask);
@@ -362,7 +388,7 @@ static void emit(void)
     tg_u8_array("picture_by_character", 2, picture_by_character);
     tg_u8_array("cursor_by_item", ITEMS, cursor_by_item);
     /* the name page's grid: the index is (row << 3) + column + ... in a byte (name_entry.c name_type_character) */
-    tg_u8_array("name_grid", 256, name_grid);
+    tg_u8_array("name_grid", NAME_GRID, name_grid);
     /* the cursor's column 0 to 7 (masked with GRID_COLUMNS - 1) and its row 0 to 4 (wrapped at GRID_ROWS 5) */
     tg_u8_array("name_column_places", 8, name_column_place);
     tg_u8_array("name_row_places", GRID_ROWS, name_row_place);

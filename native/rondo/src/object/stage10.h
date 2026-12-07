@@ -21,6 +21,5 @@ void stage10_kind_2a(unsigned slot);
 void stage10_kind_3b(unsigned slot);
 
 /* @routine 1019:90B StartDebrisBurst (object/debris_burst.c) */
-void start_debris_burst(unsigned slot, unsigned timer);
 
 #endif

@@ -1,12 +1,13 @@
 /*
  * stage11_more_walker.c: stage 11's walker (kind $2B: it waits for a hit or the player, walks to and from him, hops, leaps, throws pieces
  * off itself, launches at him when hurt hard and shatters into eight pieces when it is dead). The objects' overlay at sector 1179, its check at
- * $BE53 (the table at $BE74: states 0 to 7). Written from the assembly (asm/rondo/object: checked_jump_b.s, enemies_stage0b_temp.s,
- * enemies_common_temp.s, stage0b_objects_c.s, calls_b6.s, calls_b40.s, calls_b9.s, calls_b4.s, calls_b8.s, calls_b39.s, calls_b25.s,
- * jump_tables_b.s) and the overlay's bytes where the assembly has no routine ($C18B).
+ * $BE53 (the table at $BE74: states 0 to 7). Written from the reference's typed C (src/rondo/object: checked_jump_b.c, stage0b_objects_c.c,
+ * jump_tables_b.c and the calls files the routine tags name) and the overlay's bytes where the reference has no routine ($C18B).
  */
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage11_more_tables.h"
@@ -50,7 +51,7 @@ enum MoveStep { MOVE_PICK, MOVE_WALK, MOVE_LEAP, MOVE_CROUCH, MOVE_LAND, MOVE_ST
 #define STOP_STATE_HOP 4u
 #define HARD_HIT 5u
 #define HOP_FRAME 0x38u
-#define HOP_VY_HIGH 0xFDu
+#define HOP_VY (-0x0300)                /* the hop's Y speed, whole (the fraction is 0) */
 #define HOP_WAIT 0x08u
 #define LANDED_FRAME 0x3Bu
 #define LANDED_WAIT_HOP 0x0Cu
@@ -62,14 +63,21 @@ enum MoveStep { MOVE_PICK, MOVE_WALK, MOVE_LEAP, MOVE_CROUCH, MOVE_LAND, MOVE_ST
 #define DROP_FROM_FRAME 0x2Du
 #define FREE_FIRST 0x30u
 #define FREE_END 0x40u
-#define LEAP_VY ((int16_t)0xFB80)
-#define LAUNCH_VY ((int16_t)0xFD00)
+#define LEAP_VY (-0x0480)
+#define LAUNCH_VY (-0x0300)
 #define SHATTER_KIND 0x2Du
 #define SHATTER_PIECES 8u
 #define GONE_KIND 0x9Cu
 #define FLOOR_COLUMNS_ALL 0x01u
 #define WALL_BITS 0x02u
 #define FRAME_BASE 0x29u                /* its hit box's row is by its frame less this */
+
+/* A state or substate the routine has no handler for stops the run with a message. */
+static void stop_unhandled(const char *routine, const char *what, unsigned value, unsigned limit)
+{
+    fprintf(stderr, "rondo: %s: %s %u has no handler (the table has entries up to %u)\n", routine, what, value, limit);
+    exit(1);
+}
 
 static Stage11Walker *walker_of(Object *o)
 {
@@ -92,7 +100,7 @@ static void walk_while_frame_changes(unsigned slot, Object *o, unsigned which)
 {
     if (object_play_list(slot, stage11_walker_list(which)) != FRAME_CHANGED)
         return;
-    o->vx = stage11_walker_speed(walker_of(o)->side);      /* every other X speed of the walker ends with a landing, which zeroes both speeds; the table holds the whole speed */
+    object_set_vx_whole(o, (int8_t)(stage11_walker_speed(walker_of(o)->side) >> 8));   /* the reference stores the high byte only: the fraction stays */
     object_apply_velocity_x(slot);
 }
 
@@ -193,7 +201,7 @@ static void launch_hop_by_facing(Object *o)
     o->vx = 0;
     o->vy = 0;
     o->vx = stage11_walker_hop_speed(o->facing_left);      /* both speeds were just zeroed above: the fractions are 0 */
-    o->vy = (int16_t)(uint16_t)(HOP_VY_HIGH << 8);
+    o->vy = HOP_VY;
     o->frame = HOP_FRAME;
     walker_of(o)->count = HOP_WAIT;
     o->substate++;
@@ -253,7 +261,7 @@ static void next_random_move(unsigned slot, Object *o)
 
     w->cycle++;
     w->wait = stage11_walker_count(w->cycle);
-    w->side = object_side_of_player(slot) & 0x01u;
+    w->side = object_left_of_player(slot);
     o->substate = (uint8_t)((next_random(&g.random) & 0x01u) + 1u);
 }
 
@@ -299,7 +307,7 @@ static void walk_by_list(unsigned slot, Object *o)
         return;
     if (o->frame == STEP_SOUND_FRAME)
         sound_play(STEP_SOUND);
-    o->vx = stage11_walker_step_speed(w->side);            /* as the walk: the X fraction is 0 */
+    object_set_vx_whole(o, (int8_t)(stage11_walker_step_speed(w->side) >> 8));   /* the reference stores the high byte only: the fraction stays */
     if (object_bounce_at_walls(slot, WALK_HEIGHT))
         drop_on_frame(slot, o);
 }
@@ -352,7 +360,8 @@ static void list_land_then(unsigned slot, Object *o)
 }
 
 /*
- * (the overlay's code at $C18B, the table at $C064's last entry: no routine of its own in the reference)
+ * (the overlay's code at $C18B, the table at $C064's last entry: no routine of its own in the reference. Its disc bytes, sector 117D
+ * offset $18B: DEC $35C0,X; BNE to the RTS; STZ $3408,X; STZ $3460,X; LDA #3; STA $27A8,X; RTS.)
  * WHAT IT DOES: Move substate 5. Its count goes down; at zero its animation stops and it enters state 3.
  * WAITS: no.
  */
@@ -377,7 +386,7 @@ static void countdown_stop_then_state_3(Object *o)
 static void launch_at_player_side(unsigned slot, Object *o)
 {
     if (o->substate == 0) {
-        o->vx = stage11_walker_side_speed(object_side_of_player(slot) & 0x01u);
+        o->vx = stage11_walker_side_speed(object_left_of_player(slot));
         o->vy = LAUNCH_VY;
         o->frame = HOP_FRAME;
         o->substate++;
@@ -433,7 +442,7 @@ static void shatter_eight(unsigned slot, Object *o)
 static void face_the_player_in_some_states(unsigned slot, Object *o)
 {
     if (stage11_walker_faces(o->state) != 0)
-        o->facing_left = object_side_of_player(slot) & 0x01u;
+        o->facing_left = object_left_of_player(slot);
 }
 
 /*
@@ -505,7 +514,9 @@ void stage11_kind_2b(unsigned slot)
         case HOP_RISE: countdown_next_step(o); break;
         case HOP_FALL: land_in_front(slot, o); break;
         case HOP_STAND: countdown_stop_then_state_2(o); break;
-        default: break;
+        default:
+            /* JumpByPhaseTable117C7E2's table at $BFF4 on the disc (sector $1179): four words ($BFFC $C020 $C029 $C041), then code */
+            stop_unhandled("stage11_kind_2b", "hop substate", o->substate, HOP_STAND);
         }
         break;
     case WALKER_MOVE:
@@ -516,11 +527,15 @@ void stage11_kind_2b(unsigned slot)
         case MOVE_CROUCH: list_then_substate(slot, o); break;
         case MOVE_LAND: list_land_then(slot, o); break;
         case MOVE_STAND: countdown_stop_then_state_3(o); break;
-        default: break;
+        default:
+            /* JumpByPhaseTable117D052's table at $C064 on the disc (sector $1179): six words ($C070 $C097 $C102 $C13E $C15A $C18B), then code */
+            stop_unhandled("stage11_kind_2b", "move substate", o->substate, MOVE_STAND);
         }
         break;
     case WALKER_LAUNCH: launch_at_player_side(slot, o); break;
     case WALKER_SHATTER: shatter_eight(slot, o); break;
-    default: break;
+    default:
+        /* CheckedJump117C653's table at $BE74 on the disc (sector $1179): eight words ($BEF1 .. $C1E4), then code */
+        stop_unhandled("stage11_kind_2b", "state", o->state, WALKER_SHATTER);
     }
 }

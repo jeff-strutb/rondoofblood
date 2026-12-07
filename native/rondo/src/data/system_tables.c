@@ -12,7 +12,7 @@
 
 uint8_t attract_stage(unsigned step)
 {
-    return system_attract_stages[step % ATTRACT_STAGES];
+    return system_attract_stages[data_index(step, ATTRACT_STAGES, __func__)];
 }
 
 /* The set of tables of the stage route g.stage holds (its index and secret bit, as StageLoad takes them), or of the route `stage` names. */
@@ -71,11 +71,11 @@ uint8_t stage_ending_timer(unsigned step)
     return this_stage()->ending_timers[step];
 }
 
-/* Four rows of four bytes; the caller's row is the byte offset in the table. */
+/* Four rows of four bytes, by the row's number. */
 StageEndingFade stage_ending_fade(unsigned row)
 {
-    in_table(row >> 2, SYSTEM_FADE_ROWS, "ending fade row");
-    return this_stage()->ending_fade[row >> 2];
+    in_table(row, SYSTEM_FADE_ROWS, "ending fade row");
+    return this_stage()->ending_fade[row];
 }
 
 uint8_t stage_mask_offset(unsigned index)
@@ -87,7 +87,7 @@ uint8_t stage_mask_offset(unsigned index)
 /* ---- the stage's screen-flash object (the four step routines of system/stage_flash.c): two tables of two bytes in the overlay ---- */
 uint8_t stage_flash_first_frame(unsigned kind)
 {
-    return this_stage()->flash_frames[kind & 1u];
+    return this_stage()->flash_frames[data_index(kind, 2u, __func__)];
 }
 
 uint8_t stage_flash_list_base(unsigned kind)
@@ -165,14 +165,18 @@ uint8_t stage_terrain_attribute(uint8_t page, uint8_t index)
     return stage_buffer[page * STAGE_PAGE_BYTES + index];
 }
 
-void stage_lists_fill(unsigned at, unsigned count, uint8_t value)
+void stage_terrain_attribute_set(uint8_t page, uint8_t index, uint8_t value)
 {
-    for (unsigned i = 0; i < count && at + i < sizeof stage_buffer; i++)
-        stage_buffer[at + i] = value;
+    if (page >= STAGE_PAGES) {
+        fprintf(stderr, "rondo: stage_terrain_attribute_set: page %u, the buffer has %u\n", page, STAGE_PAGES);
+        exit(1);
+    }
+    stage_buffer[page * STAGE_PAGE_BYTES + index] = value;
 }
 
 bool stage_raster_has_second_setup(uint8_t effect)
 {
+    in_table(effect, SYSTEM_RASTER_EFFECTS, "raster effect");
     return this_stage()->raster_second_setup[effect] != 0;
 }
 

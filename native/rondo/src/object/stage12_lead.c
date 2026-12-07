@@ -1,11 +1,12 @@
 /*
  * stage12_lead.c: stage 12's kind $2C (the lead boss, in slot $10, which walks, spits, throws bursts, charges, and leaves a trail of
- * angles its eight streamers follow), kind $2D (the streamers) and kind $2F (its spit), in the objects' overlay at sector 12D9. Written
- * from the assembly (asm/rondo/object: calls_b*.s, leaf_b*.s, jump_tables_b.s, hit_checks_b.s, stage0c_objects_c.s) and checked
- * against the overlay's bytes on the disc. Stage 10's lead (object/stage10_g4.c) is a creature of the same make with other numbers.
+ * angles its eight streamers follow), kind $2D (the streamers) and kind $2F (its spit). Written
+ * from the assembly (asm/rondo/object: calls_b*.s, leaf_b*.s, jump_tables_b.s, hit_checks_b.s, stage0c_objects_c.s). Stage 10's lead (object/stage10_g4.c) is a creature of the same make with other numbers.
  */
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "audio/audio.h"
@@ -25,7 +26,7 @@
 #define FREE_FIRST 0x30u                /* the free slots the kinds start things in: $30 to $3F */
 #define FREE_END 0x40u
 #define SPIT_SLOT 0x50u
-#define TRAIL_BYTES 0xF0u
+#define TRAIL_BYTES 57u                 /* the streamers' largest lag is 56 (the lag table: 0, 8, 16 ... 56), so a trail of 57 angles holds every angle read */
 #define TRAIL_START_ANGLE 0xC0u
 
 #define STATE_LOAD 0
@@ -59,13 +60,13 @@ typedef OBJECT_OWN_VIEW {
     uint8_t angle;                      /* place 1 (work_e): the angle it flies along */
     uint8_t unused_2_3[2];              /* places 2 and 3 (work_f, work_g) */
     uint8_t count;                      /* place 4 (work_h): frames of its turn */
-    uint8_t speed;                      /* place 5 (work_i): its whole speed in pixels a frame */
+    uint16_t speed;                     /* place 5 (work_i): its speed in pixels a frame, 8.8 (wraps at 256 pixels as the original's byte did) */
 } Stage12Streamer;
 OBJECT_OWN_FITS(Stage12Streamer);
 
 /* A scatterer of kind $30 (slot $30 on) takes its number as its start argument; nothing else of its own is set here. */
 
-/* The trail of angles the lead leaves, newest first, which the streamers read at their lags. It lived in the overlay's RAM at $BA41. */
+/* The trail of angles the lead leaves, newest first, which the streamers read at their lags. */
 static uint8_t trail[TRAIL_BYTES];
 
 static Stage12Lead *lead_of(unsigned slot)
@@ -138,8 +139,8 @@ static void wave_accumulate(unsigned slot)
 {
     Stage12Lead *l = lead_of(slot);
 
-    l->bob = (uint16_t)(l->bob + (uint16_t)(scale_by_cosine(l->phase, BOB_SPEED) >> 8));
-    if (l->phase + BOB_PHASE_STEP > 0xFFu)
+    l->bob = (uint16_t)(l->bob + scale_by_cosine(l->phase, BOB_SPEED));
+    if (l->phase >= 0x100u - BOB_PHASE_STEP)          /* the phase passes $FF with this step: the old value is $FC or more */
         l->bob = 0;
     l->phase = (uint8_t)(l->phase + BOB_PHASE_STEP);
 }
@@ -191,12 +192,10 @@ static bool fall_to_floor(unsigned slot)
     (void)object_probe_terrain(LAND_REQUEST, slot, WALK_HEIGHT, PROBE_LOOK_PLAIN);
     object_apply_velocity(slot);
     object_apply_gravity(slot);
+    /* the original tests and writes the Y's low byte alone (calls_b36.c FallToFloorA4_12DC: y_lo < $A4, then y_lo = $A4) */
     if (object_px_y_in_screen(o) < LAND_FLOOR_Y)
         return false;
-    /* kind $2C starts at the rush's place, Y $58 on screen 0 (no Y scroll in camera mode 0), falls to $A4 and jumps only from there
-       ($F900 or $F8C0 up with gravity $38: at most $7C pixels up, to $28): its Y screen is 0 here, so the low-byte write is the
-       whole pixel; the fraction stays */
-    object_set_px_y(o, LAND_FLOOR_Y);
+    object_set_px_y_in_screen(o, LAND_FLOOR_Y);
     return true;
 }
 
@@ -258,7 +257,7 @@ static void lead_stalk(unsigned slot, Object *o)
     steer_and_bob(slot);
     l->way = o->facing_left;
     if ((l->frames & FACE_MASK) == 0)
-        o->facing_left = object_side_of_player(slot) & 0x01u;
+        o->facing_left = object_left_of_player(slot);
     if (count_to_turn(slot))
         return;
     if (object_distance_x(slot).distance >= 0x50)
@@ -281,7 +280,7 @@ static void lead_retreat(unsigned slot, Object *o)
     steer_and_bob(slot);
     l->way = (uint8_t)(o->facing_left ^ 0x01u);
     if ((l->frames & FACE_MASK) == 0)
-        o->facing_left = object_side_of_player(slot) & 0x01u;
+        o->facing_left = object_left_of_player(slot);
     if (count_to_turn(slot))
         return;
     if (object_distance_x(slot).distance < 0x70)
@@ -400,7 +399,7 @@ static void moves_bob(unsigned slot, Object *o)
 static void moves_throw_up(Object *o)
 {
     o->vx = 0;
-    o->vy = (int16_t)0xF900;
+    o->vy = -0x0700;
     OBJECT_OWN(Stage12Lead, o)->steps = 0x30;
     o->substate++;
 }
@@ -445,7 +444,7 @@ static void aim_trail_then_steer(unsigned slot)
     }
     sound_play(0x1A);
     l->angle = (uint8_t)(angle_between_offset(object_px_x(next), object_px_y(next), object_px_x(player), object_px_y(player), 0x0000,
-                                              0xFFF0) & 0xF8u);
+                                              -0x10) & 0xF8u);
     l->mode = 1;
 }
 
@@ -471,7 +470,7 @@ static void moves_aim_fall(unsigned slot, Object *o)
 static void moves_launch(Object *o)
 {
     o->vx = stage12_lead_launch(o->facing_left);
-    o->vy = (int16_t)0xF8C0;
+    o->vy = -0x0740;
     o->substate++;
 }
 
@@ -505,7 +504,7 @@ static void lead_moves(unsigned slot, Object *o)
     case 5: moves_aim_fall(slot, o); break;
     case 6: moves_launch(o); break;
     case 7: moves_bob_fall(slot, o); break;
-    default: break;
+    default: stage12_stop_unhandled("stage12 lead moves (JumpByPhaseTable12DC526)", "substate", o->substate, 7);
     }
 }
 
@@ -638,7 +637,7 @@ static void lead_dead(unsigned slot, Object *o)
     case 0: dead_fall(slot, o); break;
     case 1: dead_scripts(slot, o); break;
     case 2: dead_dissolve(slot); break;
-    default: break;
+    default: stage12_stop_unhandled("stage12 lead dead (TurnThenSubstate12DC)", "substate", o->substate, 2);
     }
 }
 
@@ -660,7 +659,7 @@ static void parry_when_hit(unsigned slot, Object *o)
     if (o->state != STATE_STALK && o->state != STATE_RETREAT)
         return;
     sound_play(PARRY_SOUND);
-    o->facing_left = object_side_of_player(slot) & 0x01u;
+    o->facing_left = object_left_of_player(slot);
     o->state = STATE_CHARGE;
     restart_animation(o);
 }
@@ -697,7 +696,7 @@ static void lead_states(unsigned slot, Object *o)
     case STATE_TURN: lead_moves(slot, o); break;
     case STATE_CHARGE: lead_charge(slot, o); break;
     case STATE_DEAD: lead_dead(slot, o); break;
-    default: break;
+    default: stage12_stop_unhandled("stage12 lead states (JumpByStateTable12DC388)", "state", o->state, 6);
     }
 }
 
@@ -717,16 +716,19 @@ void stage12_kind_2c(unsigned slot)
     hit_stop_to_dead(o);
     lead_states(slot, o);
     memmove(&trail[1], &trail[0], sizeof trail - 1u);
-    trail[0] = (uint8_t)((l->bob >> 8) + l->angle);
+    trail[0] = (uint8_t)((uint8_t)step_whole((int16_t)l->bob) + l->angle);
 }
 
 /* ---- kind $2D: the streamers ---- */
 
-#define STREAMER_FIRST_SPEED 8u
+#define STREAMER_ENTRIES (STREAMERS * 4u)
+#define STREAMER_FIRST_SPEED 0x0800u
 #define STREAMER_TURN_RATE 8u
 #define STREAMER_TURN_MASK 0xF8u
-#define STREAMER_FOLLOW_TOP 8u          /* its speed settles at this while it follows the trail */
-#define STREAMER_TURN_TOP 0x0Eu         /* and at this while it turns toward the lead's angle */
+#define STREAMER_FOLLOW_TOP 0x0800u     /* its speed settles at this while it follows the trail */
+#define STREAMER_TURN_TOP 0x0E00u       /* and at this while it turns toward the lead's angle */
+#define STREAMER_FOLLOW_STEP (-0x0100)  /* 1 pixel a frame less */
+#define STREAMER_TURN_STEP 0x0200       /* 2 pixels a frame more */
 #define STREAMER_TURN_FRAMES 0x18u
 
 /*
@@ -753,7 +755,13 @@ static void streamer_load(unsigned slot, Object *o)
 static void streamer_follow(unsigned slot, Object *o, unsigned table)
 {
     const Object *lead = &g.objects[LEAD_SLOT];
-    unsigned index = (unsigned)((uint8_t)(streamer_of(slot)->index << 2) + lead->facing_left);
+    unsigned index = streamer_of(slot)->index * 4u + lead->facing_left;
+
+    /* the tables hold four entries a streamer, eight streamers: 32 (the streamer's number is 0 to 7 and the facing 0 or 1) */
+    if (index >= STREAMER_ENTRIES) {
+        fprintf(stderr, "rondo: stage12_lead.c streamer_follow: entry %u is outside the %u entries of the streamer tables\n", index, STREAMER_ENTRIES);
+        exit(1);
+    }
 
     o->sprite_attr = lead->sprite_attr;
     o->hitbox_on = lead->hitbox_on;
@@ -768,10 +776,10 @@ static void streamer_follow(unsigned slot, Object *o, unsigned table)
  * WHAT IT DOES: Its speed takes `step` until it is `target`.
  * WAITS: no.
  */
-static void streamer_settle(Stage12Streamer *s, uint8_t target, uint8_t step)
+static void streamer_settle(Stage12Streamer *s, uint16_t target, int step)
 {
     if (s->speed != target)
-        s->speed = (uint8_t)(s->speed + step);
+        s->speed = (uint16_t)(s->speed + step);
 }
 
 /*
@@ -783,12 +791,18 @@ static void streamer_settle(Stage12Streamer *s, uint8_t target, uint8_t step)
 static void streamer_orbit(unsigned slot, Object *o)
 {
     Stage12Streamer *s = streamer_of(slot);
+    unsigned lag;
 
     streamer_follow(slot, o, 0);
-    s->angle = trail[stage12_streamer_lag(s->index)];
-    object_set_velocity_from_angle(o, s->angle, (uint16_t)(s->speed << 8));
+    lag = stage12_streamer_lag(s->index);
+    if (lag >= TRAIL_BYTES) {
+        fprintf(stderr, "rondo: stage12_lead.c streamer_orbit: lag %u is outside the trail of %u angles\n", (unsigned)lag, TRAIL_BYTES);
+        exit(1);
+    }
+    s->angle = trail[lag];
+    object_set_velocity_from_angle(o, s->angle, s->speed);
     object_apply_velocity(slot);
-    streamer_settle(s, STREAMER_FOLLOW_TOP, 0xFF);
+    streamer_settle(s, STREAMER_FOLLOW_TOP, STREAMER_FOLLOW_STEP);
     if (lead_of(LEAD_SLOT)->mode == 0)
         return;
     s->count = STREAMER_TURN_FRAMES;
@@ -807,9 +821,9 @@ static void streamer_turn(unsigned slot, Object *o)
 
     streamer_follow(slot, o, 1);
     s->angle = (uint8_t)(turn_angle_toward(s->angle, lead_of(LEAD_SLOT)->angle, STREAMER_TURN_RATE) & STREAMER_TURN_MASK);
-    object_set_velocity_from_angle(o, s->angle, (uint16_t)(s->speed << 8));
+    object_set_velocity_from_angle(o, s->angle, s->speed);
     object_apply_velocity(slot);
-    streamer_settle(s, STREAMER_TURN_TOP, 2);
+    streamer_settle(s, STREAMER_TURN_TOP, STREAMER_TURN_STEP);
     if (--s->count == 0)
         o->state--;
 }
@@ -831,13 +845,13 @@ void stage12_kind_2d(unsigned slot)
     case 0: streamer_load(slot, o); break;
     case 1: streamer_orbit(slot, o); break;
     case 2: streamer_turn(slot, o); break;
-    default: break;
+    default: stage12_stop_unhandled("stage12_kind_2d (StateWhileOwner12DD)", "state", o->state, 2);
     }
 }
 
 /* ---- kind $2F: the spit ---- */
 
-#define SPIT_START_VY_HIGH 0xF0u
+#define SPIT_START_VY (-0x1000)
 #define SPIT_FRAME 0x36u
 
 /*
@@ -850,9 +864,8 @@ static void spit_launch(unsigned slot, Object *o)
 {
     if (object_play_list(slot, stage12_spit_list()) != FRAME_LIST_ENDED)
         return;
-    /* Kind $2F starts in slot $50 emptied by object_clear: its speeds' low bytes are 0, so each speed is its high byte alone. */
     o->vx = stage12_spit_step(o->facing_left);
-    o->vy = (int16_t)(SPIT_START_VY_HIGH << 8);
+    o->vy = SPIT_START_VY;
     object_apply_velocity(slot);
     o->vx = stage12_spit_speed(o->facing_left);
     o->hitbox_on = 2;
@@ -884,6 +897,6 @@ void stage12_kind_2f(unsigned slot)
     case 0: (void)object_load_record(slot); break;
     case 1: spit_launch(slot, o); break;
     case 2: spit_fly(slot); break;
-    default: break;
+    default: stage12_stop_unhandled("stage12_kind_2f (JumpByStateTable12DD199)", "state", o->state, 2);
     }
 }

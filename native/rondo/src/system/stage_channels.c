@@ -6,10 +6,11 @@
  *   kind 3  steps a list of video-memory copies (the channel's word is its place in the list: the step's number);
  *   any other kind runs one video-memory list and frees the channel.
  *
- * The original's kind 1 (a list of video-memory lists with a hold between them) is started by no code of the stage (every
- * list_channel_start gives kind 2 or 3: tools/tablegen/gen_system_lists.c), so it is not here.
+ * The original's kind 1 (a list of video-memory lists with a hold between them) has no native form: a channel of that kind stops the run.
  */
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "data/system_lists_tables.h"
 #include "data/video_tables.h"
@@ -18,6 +19,7 @@
 #include "video/video.h"
 
 #define CHANNELS 8
+#define KIND_LIST_OF_LISTS 1
 #define KIND_COPIES 3
 
 static void free_channel(ListChannel *c)
@@ -28,25 +30,14 @@ static void free_channel(ListChannel *c)
     c->place = 0;
 }
 
-/* The channel's word (its place in the list of copies: the number of the step). */
-static uint16_t place_of(const ListChannel *c)
-{
-    return c->word;
-}
-
 /*
  * @routine 0251:133 AddToListWord
- * WHAT IT DOES: Moves the channel's 16-bit word (its place in a list of copies) on to `place`, the place of the entry after the one just
- * taken (data/ gives it), carrying into the high byte.
+ * The channel's word (c->word, one 16-bit number) is its place in a list of copies, the number of the step: set to the place of the
+ * entry after the one just taken (data/ gives it), and to 0 at the list's start.
  */
-static void place_set(ListChannel *c, uint16_t place)
-{
-    c->word = place;
-}
-
 static void load_copy_list(ListChannel *c)
 {
-    place_set(c, 0);
+    c->word = 0;
 }
 
 /* `count` words (0 is 256) of a step copied, in order, from its source to its destination: each side tile words or map entries by its own address. */
@@ -72,7 +63,7 @@ static void run_copies(ListChannel *c)
         return;
     }
     for (;;) {
-        CopyStep step = system_copy_step(c->list, place_of(c), map_columns());
+        CopyStep step = system_copy_step(c->list, c->word, map_columns());
 
         if (step.kind == COPY_STEP_END) {
             free_channel(c);
@@ -80,7 +71,7 @@ static void run_copies(ListChannel *c)
         }
         if (step.kind == COPY_STEP_HOLD) {
             c->hold = step.hold;
-            place_set(c, step.next);
+            c->word = step.next;
             return;
         }
         if (step.kind == COPY_STEP_RESTART) {
@@ -88,7 +79,7 @@ static void run_copies(ListChannel *c)
             continue;
         }
         copy_words(&step);
-        place_set(c, step.next);
+        c->word = step.next;
     }
 }
 
@@ -141,6 +132,12 @@ static void run_copies(ListChannel *c)
  */
 static void run_channel(ListChannel *c)
 {
+    if (c->kind == KIND_LIST_OF_LISTS) {
+        /* The original's kind 1 plays a list of VRAM lists with a hold between them, from the overlay's table of channel lists at $9800
+           (menu/list_channels_census.c run_list_channel); the stage's data has no such lists, so there is nothing to play */
+        fprintf(stderr, "rondo: stage_channels_frame: list channel kind 1 (a list of VRAM lists) has no native form (list %u)\n", (unsigned)c->list);
+        exit(1);
+    }
     if (c->kind == KIND_COPIES) {
         run_copies(c);
     } else {

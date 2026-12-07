@@ -101,26 +101,24 @@ TABLE(uint8_t, player_charge_colour, charge_colours)
 TABLE(uint8_t, player_flash_flags, flash_flags)
 TABLE(uint8_t, player_frame_hitbox, frame_hitboxes)
 
-/* A hitbox is read by its number; the original took four times it in a byte, so the number counts in its low six bits. */
+/* A hitbox is read by its number: the animation hitbox table's own 12 and the objects' table's 31 (player_data.h). */
 PlayerHitbox player_animation_hitbox(unsigned hitbox)
 {
-    return player_data.animation_hitbox[hitbox & (PLAYER_HITBOXES - 1u)];
+    return AT(animation_hitbox, hitbox);
 }
 
 PlayerHitbox player_object_hitbox_record(unsigned hitbox)
 {
-    return player_data.object_hitboxes[hitbox & (PLAYER_HITBOXES - 1u)];
+    return AT(object_hitboxes, hitbox);
 }
 
 PlayerAnimList player_animation_list(unsigned animation)
 {
-    PlayerAnimList list = animation < PLAYER_ANIMATIONS ? player_data.animations[animation] : (PlayerAnimList){ 0, 0 };
-
-    if (!list.steps) {
-        fprintf(stderr, "rondo: Richter has no animation %u (tools/tablegen/gen_player.c names those the game starts)\n", animation);
-        exit(1);
-    }
-    return list;
+    for (unsigned i = 0; i < player_data.animation_count; i++)
+        if (player_data.animations[i].number == animation)
+            return player_data.animations[i].list;
+    fprintf(stderr, "rondo: Richter has no animation %u (tools/tablegen/gen_player.c names those the game starts)\n", animation);
+    exit(1);
 }
 
 PlayerAnimStep player_animation_step(PlayerAnimList list, unsigned at)

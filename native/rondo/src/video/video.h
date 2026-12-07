@@ -37,9 +37,8 @@ void video_reset(void);                 /* the state as at power-on: map, tiles,
 void video_state_loaded(void);          /* a save state was loaded into the state below: all of it sent again (development aid) */
 
 /* ---- the map ---- */
-/* The map's size now (map_size_set); 32 x 32 until the game sets another. */
+/* The map's width now (map_size_set); 32 until the game sets another. */
 unsigned map_columns(void);
-unsigned map_rows(void);
 /* ex_scrsiz: the map's size. The entries are kept in order along the rows, so a map written for one width shows cut up at
    another, as the console's did. */
 void map_size_set(unsigned columns, unsigned rows);
@@ -104,7 +103,6 @@ void display_reset(void);
 void display_off(void);
 /* The screen's mode: 0 the 256-wide timing, 1 the wide one (zVideoMode); ex_scrmod's size is the mode's width. */
 void screen_mode_set(uint8_t mode);
-uint8_t screen_mode(void);
 void screen_rows_set(unsigned lines);                   /* the display height in lines */
 
 /* ---- the frame ---- */

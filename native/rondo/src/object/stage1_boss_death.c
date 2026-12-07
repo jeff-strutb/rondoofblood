@@ -4,6 +4,9 @@
  * src/rondo/object/stage_pickups.c and enemies_l8_st13.c): the drop of the pickup, the flight, the spin out and the end of the
  * boss, which hands the stage on.
  */
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "audio/audio.h"
 #include "data/object_tables.h"
 #include "math/math.h"
@@ -56,7 +59,7 @@ static void sub_0(unsigned slot)
     Object *o = &g.objects[slot];
 
     drop_pickup(slot);
-    list_channel_start(5, 2, 0x83);
+    list_channel_start(5, LIST_KIND_ONCE, 0x83);
     o->hitbox_on = 0;
     animation_reset(o);
     o->vx = 0x0300;
@@ -104,7 +107,7 @@ static void sub_2(unsigned slot)
     BOSS_COUNT(o)--;
     if (BOSS_COUNT(o) != 0)
         return;
-    list_channel_start(5, 2, 0x85);
+    list_channel_start(5, LIST_KIND_ONCE, 0x85);
     BOSS_MODE(o) = 5;
     BOSS_COUNT(o) = 0x7B;
     g.objects[slot - 1].frame = 0x2F;
@@ -222,7 +225,7 @@ static void sub_8(unsigned slot)
     boss_set_timer(o, timer);
     if (timer != 0)
         return;
-    list_channel_start(5, 2, 0x86);
+    list_channel_start(5, LIST_KIND_ONCE, 0x86);
     sound_play(0x76);
     animation_reset(o);
     BOSS_ANGLE(o) = 0;
@@ -241,7 +244,6 @@ static void sub_9(unsigned slot)
 {
     Object *o = &g.objects[slot];
     AngleVelocity v;
-    bool wraps = (unsigned)BOSS_ANGLE(o) + 4u > 0xFFu;
 
     list_ends_step(slot, BOSS_LIST_SPIRAL_STEP);
     v = velocity_from_angle(BOSS_ANGLE(o), boss_radius(o));
@@ -250,7 +252,7 @@ static void sub_9(unsigned slot)
     object_apply_velocity(slot);
     boss_set_radius(o, (uint16_t)(boss_radius(o) - 1));
     BOSS_ANGLE(o) = (uint8_t)(BOSS_ANGLE(o) + 4);
-    if (wraps)
+    if (BOSS_ANGLE(o) < 4)                          /* the angle turned past its last value (the original's carry out of the add) */
         o->substate++;
 }
 
@@ -290,8 +292,8 @@ static void sub_11(unsigned slot)
 
 /*
  * @routine 025C:068 JumpByPhaseTable025C068
- * WHAT IT DOES: Goes to the code the overlay's table of twelve names for the object's sub-state (a sub-state past them would run
- * bytes that are code, and does nothing here).
+ * WHAT IT DOES: Goes to the code the overlay's table of twelve names for the object's sub-state (it starts at 0 or 2, goes up by one
+ * in the routines' own code and ends in the last (index 11), which empties the object: only the table's twelve are reached).
  * WAITS: no.
  */
 void boss_substate(unsigned slot)
@@ -299,8 +301,9 @@ void boss_substate(unsigned slot)
     static void (*const handlers[12])(unsigned) = {
         sub_0, sub_1, sub_2, sub_3, sub_4, sub_5, sub_6, sub_7, sub_8, sub_9, sub_10, sub_11
     };
-    unsigned sub = g.objects[slot].substate;
-
-    if (sub < 12)
-        handlers[sub](slot);
+    if (g.objects[slot].substate >= 12) {
+        fprintf(stderr, "rondo: boss_substate: sub-state %u is past its table of 12\n", (unsigned)(g.objects[slot].substate));
+        exit(1);
+    }
+    handlers[g.objects[slot].substate](slot);
 }

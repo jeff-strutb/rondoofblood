@@ -98,11 +98,11 @@ static void boxes(const char *field, const uint8_t *p, unsigned count)
     tg_print("\n    },\n");
 }
 
-/* A hitbox by a frame in a byte: the row the first table gives by it, then that row's four bytes in a byte. */
-static void boxes_by_row_table(const char *field, const uint8_t *rows, const uint8_t *table)
+/* A hitbox by a frame: the row the first table gives by it, then that row's four bytes. */
+static void boxes_by_row_table(const char *field, const uint8_t *rows, const uint8_t *table, unsigned count)
 {
     tg_print("    .%s = {", field);
-    for (unsigned i = 0; i < 256u; i++) {
+    for (unsigned i = 0; i < count; i++) {
         const uint8_t *box = table + (uint8_t)((unsigned)rows[i] << 2);
 
         item(i, 4);
@@ -161,11 +161,11 @@ static void emit_stage11(void)
         if (bat_entry_reached(entry))
             tg_print("\n        [%u] = bat_list_%u,", entry, entry);
     tg_print("\n    },\n");
-    high_speeds("bat_charge_x", stage11_bytes(S11_BAT_CHARGE_X), 256);                  /* by facing, a byte */
+    high_speeds("bat_charge_x", stage11_bytes(S11_BAT_CHARGE_X), 2);                  /* by facing, a byte */
     u8s("bat_state_by_distance", stage11_bytes(S11_BAT_STATE_BY_DISTANCE), 16); /* the low nibble of a sum */
-    p = stage11_bytes(S11_BAT_PICK_SPEEDS);                                     /* a row of four in a byte: 64 rows (X low, X high, Y low, Y high) */
+    p = stage11_bytes(S11_BAT_PICK_SPEEDS);                                     /* a row of four: 16 rows (X low, X high, Y low, Y high) */
     tg_print("    .bat_pick_speeds = {");
-    for (unsigned row = 0; row < 64u; row++) {
+    for (unsigned row = 0; row < 16u; row++) {
         item(row, 4);
         tg_print("{ %d, %d },", (int)(int16_t)word_at(p + 4u * row), (int)(int16_t)word_at(p + 4u * row + 2u));
     }
@@ -184,13 +184,13 @@ static void emit_stage11(void)
     }
     tg_print("\n    },\n");
     boxes("follow_boxes", stage11_bytes(S11_FOLLOW_BOXES), FOLLOW_ROWS);
-    u8s("fall_frames", stage11_bytes(S11_FALL_FRAMES), 256);                     /* by work_d, a byte */
-    high_speeds("spin_speeds", stage11_bytes(S11_SPIN_SPEEDS), 256);                     /* by facing, a byte */
+    u8s("fall_frames", stage11_bytes(S11_FALL_FRAMES), 5);                     /* by work_d, a byte */
+    high_speeds("spin_speeds", stage11_bytes(S11_SPIN_SPEEDS), 2);                     /* by facing, a byte */
     list_ref("spin_list", "spin_list");
-    boxes("spin_boxes", stage11_bytes(S11_SPIN_BOXES), 64);                      /* frame less $2C doubled twice in a byte */
+    boxes("spin_boxes", stage11_bytes(S11_SPIN_BOXES), 8);                       /* frame less $2C: frames $2C to $33 */
     boxes("arm_boxes", stage11_bytes(S11_ARM_BOXES), ARM_ROWS);
     u8s("copy_rows", stage11_bytes(S11_COPY_ROWS), 0xF0u);
-    i16s("launch_speeds", stage11_bytes(S11_LAUNCH_SPEEDS), 128);                /* facing doubled in a byte */
+    i16s("launch_speeds", stage11_bytes(S11_LAUNCH_SPEEDS), 2);                  /* facing */
     list_ref("launch_list", "launch_list");
     list_ref("pass_list", "pass_list");
     boxes("shield_boxes", stage11_bytes(S11_SHIELD_BOXES), SHIELD_ROWS);
@@ -212,13 +212,12 @@ static void flyer_and_bank_four(void)
     tg_frame_list("flyer_walk_list", M(FLYER_WALK_LIST));
     tg_frame_list("flyer_spit_list", M(FLYER_SPIT_LIST));
     tg_frame_list("flyer_fall_list", M(FLYER_FALL_LIST));
-    /* The leaper's list (bank four $9346): its 128 pairs run from byte 188 into $9400 on, which the character's scene writes, so
-       they differ by character. Only the leaper (kind $26, object/stage11_bank4.c) plays it, and plays nothing else while it is kind
-       $26: it is put in an emptied slot (the stream's fill, object/stream.c, or object_start_at_place's free slot), so its step
-       starts at 0, goes on one a play and is set back at the end mark (pair 4); its knock-up sets it to 0 and the state to 3,
-       which plays no list (stage11_flash_fall_then_remove). So
-       no step past 4 reaches the list: its pairs to 93 are the original's bytes, the rest are never read. */
-    tg_frame_list_first("leaper_list", M(LEAPER_LIST), 94u);
+    /* The leaper's list (bank four $9346): four pairs and the end mark, so its count is 5. Only the leaper (kind $26,
+       object/stage11_bank4.c) plays it, and plays nothing else while it is kind $26: it is put in an emptied slot (the stream's
+       object_clear, stream.c:81, or object_find_free's, which object_clear empties), so its step starts at 0, goes on one a play and
+       is set back at the end mark (pair 4); its knock-up sets it to 0 and the state to 3, which plays the flyer's fall list
+       (stage11_flash_fall_then_remove). So the highest step it reaches is 4, the mark. */
+    tg_frame_list("leaper_list", M(LEAPER_LIST));
 }
 
 static void emit_more_lists(void)
@@ -285,12 +284,12 @@ static void emit_more(void)
     list_ref("flyer_weave_list", "flyer_weave_list");
     list_ref("flyer_rise_list", "flyer_rise_list");
     list_ref("flyer_walk_list", "flyer_walk_list");
-    i16s("flyer_walk_speeds", M(FLYER_WALK_SPEEDS), 128);                       /* facing doubled in a byte */
+    i16s("flyer_walk_speeds", M(FLYER_WALK_SPEEDS), 2);                         /* facing */
     u8s("flyer_choices", M(FLYER_CHOICES), 16);                                 /* a random byte's high nibble */
-    i16s("flyer_facing_speeds", M(FLYER_FACING_SPEEDS), 128);
+    i16s("flyer_facing_speeds", M(FLYER_FACING_SPEEDS), 2);
     list_ref("flyer_spit_list", "flyer_spit_list");
     i16s("flyer_bounce_speeds", M(FLYER_BOUNCE_SPEEDS), 2);                     /* bounces below 2 */
-    i16s("flyer_slide_steps", M(FLYER_SLIDE_STEPS), 128);
+    i16s("flyer_slide_steps", M(FLYER_SLIDE_STEPS), 2);
     list_ref("flyer_fall_list", "flyer_fall_list");
 
     /* kinds $26 and $28: the stage's bank four */
@@ -305,46 +304,46 @@ static void emit_more(void)
     list_ref("leaper_list", "leaper_list");
     speed_pairs("leaper_leaps", M(LEAPER_LEAPS), 8);                            /* three random bits */
 
-    /* kind $29: the carrier (a start argument and a direction, doubled in a byte) */
-    u16s("carrier_ranges", M(CARRIER_RANGES), 128);
-    u16s("carrier_paces", M(CARRIER_PACES), 128);
-    u16s("carrier_targets", M(CARRIER_TARGETS), 128);
-    i16s("carrier_steps", M(CARRIER_STEPS), 128);
+    /* kind $29: the carrier (a start argument 0 to 7 and a direction 0 or 1) */
+    u16s("carrier_ranges", M(CARRIER_RANGES), 8);                               /* $B112 to $B122: the code begins at $B132 after the paces */
+    u16s("carrier_paces", M(CARRIER_PACES), 8);
+    u16s("carrier_targets", M(CARRIER_TARGETS), 2);
+    i16s("carrier_steps", M(CARRIER_STEPS), 2);
 
     /* kind $3A: its side, 0 or 1 */
     tg_print("    .touch_lists = { touch_list_0, touch_list_1, },\n");
 
     /* kind $32 */
-    i16s("leap_speeds", M(LEAP_SPEEDS), 128);                                   /* the kind doubled in a byte */
+    i16s("leap_speeds", M(LEAP_SPEEDS), 3);                                     /* the kind 0 to 2 */
     i16s("leap_reaches", M(LEAP_REACHES), 8);                                   /* a distance (a byte) over 32 */
-    high_speed_pairs("leap_steps", M(LEAP_SPEEDS_HIGH), 128);
+    high_speed_pairs("leap_steps", M(LEAP_SPEEDS_HIGH), 3);
     list_ref("leap_list", "leap_list");
     p = M(LEAP_ACCEL);                                                          /* rows of (step word, target word), four bytes a row in a byte */
     tg_print("    .leap_accels = {");
-    for (unsigned row = 0; row < 64u; row++) {
+    for (unsigned row = 0; row < 2u; row++) {
         item(row, 4);
         tg_print("{ %d, 0x%04X },", (int)(int16_t)word_at(p + 4u * row), word_at(p + 4u * row + 2u));
     }
     tg_print("\n    },\n");
 
     /* kinds $33 and $35 */
-    high_speeds("held_speeds", M(HELD_SPEEDS), 256);
-    i16s("arm_speeds", M(ARM_SPEEDS), 128);
+    high_speeds("held_speeds", M(HELD_SPEEDS), 2);
+    i16s("arm_speeds", M(ARM_SPEEDS), 2);
 
     /* kinds $38, $3C, $3E */
     list_ref("wave_list", "wave_list");
     u8s("piece_waits", M(PIECE_WAITS), 6);                                      /* the six pieces: the loop's count */
     list_ref("home_list", "home_list");
-    u8s("segment_frames", M(SEGMENT_FRAMES), 256);                              /* by its number, a byte */
+    u8s("segment_frames", M(SEGMENT_FRAMES), 6);                                /* by its number 0 to 5 */
     u16s("segment_rates", M(SEGMENT_RATES), 4);                                 /* the low two bits of its rate */
 
     /* kind $2B: the walker */
-    u8s("walker_faces", M(WALKER_FACES), 256);                                  /* by its state, a byte */
+    u8s("walker_faces", M(WALKER_FACES), 8);                                    /* by its state 0 to 7 */
     tg_print("    .walker_lists = { walker_list_0, walker_list_1, },\n");
-    high_speeds("walker_speeds", M(WALKER_SPEEDS), 256);
-    high_speeds("walker_hop_speeds", M(WALKER_HOP_SPEEDS), 256);
+    high_speeds("walker_speeds", M(WALKER_SPEEDS), 2);
+    high_speeds("walker_hop_speeds", M(WALKER_HOP_SPEEDS), 2);
     u8s("walker_counts", M(WALKER_COUNTS), 4);
-    high_speeds("walker_step_speeds", M(WALKER_STEP_SPEEDS), 256);
+    high_speeds("walker_step_speeds", M(WALKER_STEP_SPEEDS), 2);
     list_ref("walker_step_list", "walker_step_list");
     i16s("walker_leaps", M(WALKER_LEAPS), 8);                                   /* a distance (a byte) over 32 */
     list_ref("walker_crouch_list", "walker_crouch_list");
@@ -358,10 +357,10 @@ static void emit_more(void)
         tg_print("\n        { %u, %u, %d, %d },", row[0], row[1], (int)(int16_t)(row[2] << 8 | row[3]), (int)(int16_t)(row[4] << 8 | row[5]));
     }
     tg_print("\n    },\n");
-    boxes_by_row_table("walker_boxes", M(WALKER_BOX_ROWS), M(WALKER_BOXES));
+    boxes_by_row_table("walker_boxes", M(WALKER_BOX_ROWS), M(WALKER_BOXES), 25u);   /* frames $29 to $41: the 25 row bytes $C2B9 to $C2D2 */
 
     /* kind $2F: the guard */
-    u8s("guard_faces", M(GUARD_FACES), 256);
+    u8s("guard_faces", M(GUARD_FACES), 12);                                      /* by its state 0 to $0B */
     tg_print("    .guard_walks = {");
     for (unsigned row = 0; row < GUARD_WALKS; row++)
         tg_print("\n        { guard_walk_list_%u, %d },", row, (int)(int16_t)word_at(M(GUARD_ROWS) + row * 4u + 2u));
@@ -371,44 +370,44 @@ static void emit_more(void)
         tg_print(" 0x%02X,", M(GUARD_STATES)[M(GUARD_PICKS)[i]]);
     tg_print(" },\n");
     u8s("guard_waits", M(GUARD_WAITS), 4);
-    high_speeds("guard_lunges", M(GUARD_LUNGES), 256);
+    high_speeds("guard_lunges", M(GUARD_LUNGES), 2);
     list_ref("guard_lunge_list", "guard_lunge_list");
     u8s("guard_stomp_waits", M(GUARD_STOMP_WAITS), 4);
     tg_print("    .guard_stomp_lists = { guard_stomp_list_0, guard_stomp_list_1, },\n");
     list_ref("guard_pace_list", "guard_pace_list");
-    i16s("guard_strike_speeds", M(GUARD_STRIKE_SPEEDS), 128);
+    i16s("guard_strike_speeds", M(GUARD_STRIKE_SPEEDS), 4);
     list_ref("guard_strike_list", "guard_strike_list");
     list_ref("guard_shed_list", "guard_shed_list");
     u8s("guard_shed_counts", M(GUARD_SHED_COUNTS), 8);
     high_speed_pairs("guard_shed_speeds", M(GUARD_SHED_SPEEDS), 8);
 
     /* kind $31: the keeper */
-    u8s("keeper_faces", M(KEEPER_FACES), 256);
-    high_speed_pairs("keeper_hold_offsets", M(KEEPER_HOLD_OFFSETS), 128);
-    i16s("keeper_walk_speeds", M(KEEPER_WALK_SPEEDS), 128);
+    u8s("keeper_faces", M(KEEPER_FACES), 6);                                     /* by its state 0 to 5 */
+    high_speed_pairs("keeper_hold_offsets", M(KEEPER_HOLD_OFFSETS), 23);          /* frames $42 to $58: the pairs $C95B to $C989, where code begins */
+    i16s("keeper_walk_speeds", M(KEEPER_WALK_SPEEDS), 2);
     list_ref("keeper_walk_list", "keeper_walk_list");
     u8s("keeper_waits", M(KEEPER_WAITS), 8);
-    u8s("keeper_cycles", M(KEEPER_CYCLES), 256);
+    u8s("keeper_cycles", M(KEEPER_CYCLES), 48);                                /* three rows of 16: start arguments 0 to 2, $C638 to $C668 */
     tg_print("    .keeper_cast_lists = { keeper_cast_list_0, keeper_cast_list_1, keeper_cast_list_2, },\n");
     list_ref("keeper_step_list", "keeper_step_list");
-    i16s("keeper_step_speeds", M(KEEPER_STEP_SPEEDS), 128);
-    i16s("keeper_hops", M(KEEPER_HOPS), 128);
+    i16s("keeper_step_speeds", M(KEEPER_STEP_SPEEDS), 2);
+    i16s("keeper_hops", M(KEEPER_HOPS), 7);
     list_ref("keeper_rise_list", "keeper_rise_list");
     u8s("keeper_throw_counts", M(KEEPER_THROW_COUNTS), 8);
     high_speed_pairs("keeper_throw_speeds", M(KEEPER_THROW_SPEEDS), 8);
 
     /* kind $34: the boss */
-    u8s("boss_faces", M(BOSS_FACES), 256);
-    boxes_by_row_table("boss_boxes", M(BOSS_BOX_ROWS), M(BOSS_BOXES));
-    high_speed_pairs("boss_hold_offsets", M(BOSS_HOLD_OFFSETS), 128);
+    u8s("boss_faces", M(BOSS_FACES), 6);                                        /* by its state 0 to 5 */
+    boxes_by_row_table("boss_boxes", M(BOSS_BOX_ROWS), M(BOSS_BOXES), 43u);        /* frames 2 to $2C: the 43 row bytes $D2FD to $D328, where code begins */
+    high_speed_pairs("boss_hold_offsets", M(BOSS_HOLD_OFFSETS), 37);              /* frames 2 to $26: the pairs $D810 to $D85A, where code begins */
     u8s("boss_cycles", M(BOSS_CYCLE), 8);
-    high_speeds("boss_dash_speeds", M(BOSS_DASH_SPEEDS), 256);
+    high_speeds("boss_dash_speeds", M(BOSS_DASH_SPEEDS), 2);
     list_ref("boss_walk_list", "boss_walk_list");
     list_ref("boss_charge_list", "boss_charge_list");
-    high_speeds("boss_charge_speeds", M(BOSS_CHARGE_SPEEDS), 256);
+    high_speeds("boss_charge_speeds", M(BOSS_CHARGE_SPEEDS), 2);
     list_ref("boss_run_list", "boss_run_list");
-    high_speeds("boss_run_speeds", M(BOSS_RUN_SPEEDS), 256);
-    high_speeds("boss_ram_speeds", M(BOSS_RAM_SPEEDS), 256);
+    high_speeds("boss_run_speeds", M(BOSS_RUN_SPEEDS), 2);
+    high_speeds("boss_ram_speeds", M(BOSS_RAM_SPEEDS), 2);
     list_ref("boss_ram_list", "boss_ram_list");
     list_ref("boss_throw_list", "boss_throw_list");
     u8s("boss_waits", M(BOSS_WAITS), 4);

@@ -9,6 +9,8 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "object/item_views.h"
@@ -16,7 +18,6 @@
 #include "player/player_camera.h"
 #include "player/player_internal.h"
 #include "player/player_state.h"
-#include "player/player_place.h"
 
 enum {
     FRAME_AIR_ATTACK_END = 0x12,        /* the frame he shows when an attack in the air ends */
@@ -47,7 +48,7 @@ enum {
     PUSH_ON_FLOOR = 0x01,
     JUMP_KNOCKED = 0x01, JUMP_WAY_FACED = 0x80,
     FIRST_CLIMB_STATE = 5,
-    PROBE_RIGHT = 0x08, PROBE_LEFT = 0xF8, PROBE_NEAR = 0x0E, PROBE_DEEP = 0x1E, CLIMB_MARK = 0x04
+    PROBE_RIGHT = 8, PROBE_LEFT = -8, PROBE_NEAR = 0x0E, PROBE_DEEP = 0x1E, CLIMB_MARK = 0x04
 };
 
 /* A debris piece (the thrown item, kind $9A; item_views.h's ItemOwn): the value it was given, and its number in the burst, 0 to 5. */
@@ -106,6 +107,8 @@ void player_debris_on_marked_columns(void)
         }
         slot--;
     }
+    /* His Y 16 pixels down, as one 16.8 add that wraps in the position's 24 bits: the reference (richter_fall.c
+       RichterDebrisOnMarkedColumns) adds $10 to the Y pixel byte, carries into the screen byte, which wraps in its byte. */
     start_debris_burst_at(o->x, (o->y + ((uint32_t)DEBRIS_BELOW << 8)) & OBJ_POS_MASK, DEBRIS_TIMER);
 }
 
@@ -239,7 +242,7 @@ void player_fall_attacking(void)
     Object *o = richter();
 
     player_pad_overrides_off();
-    ANIMATION(o) = player_air_attack_animation(g.attack_kind);
+    o->animation = player_air_attack_animation(g.attack_kind);
     if (player_animation_ended_after_tick()) {
         player_to_fall();
         return;
@@ -249,26 +252,6 @@ void player_fall_attacking(void)
     o->vy = FALL_ATTACK_VY;
     FALL_DRIFT_DELAY(o) = FALL_ATTACK_DRIFT;
     player_stop_x();
-}
-
-/*
- * @routine 01BA:211 RichterDownOnFirstColumnFloor
- * WHAT IT DOES: Says whether, with down held and not rising, the columns read have a floor at the first column that answers 0.
- * Nothing in the record is known to reach it.
- * WAITS: no.
- */
-bool player_down_on_first_column_floor(void)
-{
-    uint8_t column;
-
-    if (!(g.pad_held & PAD_DOWN_HELD) || richter()->vy < 0)
-        return false;
-    player_read_columns();
-    if (!player_floor_check(&column))
-        return false;
-    if (player_solid_under_column(column))
-        return false;
-    return column == 0;
 }
 
 /*
@@ -283,10 +266,20 @@ static bool air_landing(uint8_t *column)
     return !player_solid_under_column(*column);
 }
 
-/* A mark (bit 2) read below him at his X plus dx, the row his Y plus dy. A row off the screen reads as nothing. */
-static bool mark_beside(uint8_t dx, uint8_t dy)
+/* A mark (bit 2) read below him at his X plus dx (a signed offset), the row his Y plus dy. A row off the screen reads as nothing.
+   The read's X is a byte of the screen: the reference (richter_fall.c climb_mark_below) adds dx to his X pixel byte
+   (`add_bytes(OBJ_X_LO, dx)`) and passes that byte, so the sum wraps in the byte for a position within 8 pixels of a screen's
+   edge, as there. */
+static bool mark_beside(int dx, uint8_t dy)
 {
     return (player_read_below((uint8_t)(object_px_x_in_screen(richter()) + dx), dy).answer & CLIMB_MARK) != 0;
+}
+
+/* Whether his Y speed is at the fall's top speed: its whole part is FALL_TOP_SPEED (richter_fall.c RichterLand, and the
+   marked landing's sound test before RichterLandOnMarkedFeet: `vy_hi == FALL_TOP_SPEED`). */
+static bool at_fall_top_speed(const Object *o)
+{
+    return o->vy >= FALL_TOP_SPEED * 0x100 && o->vy < (FALL_TOP_SPEED + 1) * 0x100;
 }
 
 /* The state, frame and animation a landing on a marked floor takes, by the index (facing, or facing plus 2 for the other side). */
@@ -296,7 +289,7 @@ static void climb_land_set(uint8_t at)
 
     o->frame = player_climb_land_frame(at);
     o->state = player_climb_land_state(at);
-    ANIMATION(o) = player_climb_land_animation(at);
+    o->animation = player_climb_land_animation(at);
 }
 
 /* The same landing while attacking: the state, and the attack's animation for that climb, which is stepped. */
@@ -307,7 +300,7 @@ static void climb_land_attacking(uint8_t at)
 
     o->state = player_climb_land_state(at);
     pair = (uint8_t)((o->state - FIRST_CLIMB_STATE) >> 1);
-    ANIMATION(o) = player_climb_land_attack_animation((uint8_t)((g.attack_kind << 1) + pair));
+    o->animation = player_climb_land_attack_animation((uint8_t)((g.attack_kind << 1) + pair));
     player_animation_tick();
 }
 
@@ -324,7 +317,7 @@ static void climb_land_right(void)
     }
     move = player_climb_land_step_right(g.column_x[0]);
     if (SUBSTATE(o) == STEP_ATTACK) {
-        player_place_x_add(o, move);
+        object_add_px_x_in_screen(o, move);
         climb_land_attacking(o->facing_left);
         return;
     }
@@ -339,7 +332,7 @@ static void climb_land_left(void)
     int8_t move = player_climb_land_step_left(g.column_x[0]);
 
     if (SUBSTATE(o) == STEP_ATTACK) {
-        player_place_x_add(o, move);
+        object_add_px_x_in_screen(o, move);
         climb_land_attacking((uint8_t)(o->facing_left + 2));
         return;
     }
@@ -354,7 +347,7 @@ static void land_on_mark(void)
 {
     Object *o = richter();
 
-    if ((g.jump_kind & JUMP_KNOCKED) || (o->vy >> 8) == FALL_TOP_SPEED) {
+    if ((g.jump_kind & JUMP_KNOCKED) || at_fall_top_speed(o)) {
         player_replace_slots_one_two();
         sound_play(SOUND_LAND);
         PAD_FORCE_FRAMES(o) = MARK_FORCE_FRAMES;
@@ -364,8 +357,8 @@ static void land_on_mark(void)
     g.may_leave_top = 1;
     g.climb_land_facing = 0;
     player_stop_moving();
-    o->x &= ~0xFFu;                     /* the fractions of his place cleared */
-    o->y &= ~0xFFu;
+    object_set_x_fraction(o, 0);        /* the fractions of his place cleared */
+    object_set_y_fraction(o, 0);
     if (mark_beside(PROBE_RIGHT, PROBE_NEAR)) {
         climb_land_right();
         return;
@@ -399,7 +392,7 @@ void player_land_on_marked(void)
 {
     Object *o = richter();
 
-    player_place_y_add(o, -(int)g.column_row[0]);
+    object_add_px_y_in_screen(o, -(int)g.column_row[0]);
     land_on_mark();
 }
 
@@ -413,7 +406,7 @@ void player_land_on_marked_feet(uint8_t row)
 {
     Object *o = richter();
 
-    player_place_y_add(o, (int)(MARKED_LIFT - row));
+    object_add_px_y_in_screen(o, (int)(MARKED_LIFT - row));
     land_on_mark();
 }
 
@@ -430,7 +423,7 @@ void player_land_attacking(void)
     player_pad_overrides_off();
     g.jump_kind = 0;
     o->state = STATE_STAND;
-    ANIMATION(o) = player_land_attack_animation(g.attack_kind);
+    o->animation = player_land_attack_animation(g.attack_kind);
     if (player_animation_ended_after_tick())
         player_stand();
     else
@@ -458,7 +451,7 @@ void player_land_hard(void)
     }
     sound_play(SOUND_LAND);
     if (SUBSTATE(o) == STEP_ATTACK) {
-        ANIMATION(o) = ANIMATION_CROUCH_ATTACK_LAND;
+        o->animation = ANIMATION_CROUCH_ATTACK_LAND;
         if (!player_animation_ended_after_tick()) {
             o->state = STATE_CROUCH;
             player_stop_moving();
@@ -490,7 +483,7 @@ void player_land(void)
 {
     Object *o = richter();
 
-    if ((o->vy >> 8) == FALL_TOP_SPEED) {
+    if (at_fall_top_speed(o)) {
         player_land_hard();
         return;
     }
@@ -612,14 +605,17 @@ static void air_step1(void)
 static bool knock_back_pressed(void)
 {
     Object *o = richter();
+    int whole = o->vx >> 8;             /* the whole part of the speed, signed */
     bool backward = true;
 
     if (g.jump_kind != 0)
         return false;
-    if ((o->vx >> 8) != 0) {
-        /* Bit 2 of the speed's high byte stands for the way he moves (a left speed has all its high bits set); against the
-           facing it is backward. */
-        backward = ((((uint8_t)(o->vx >> 8) >> 2) ^ o->facing_left) & 1) != 0;
+    if (whole != 0) {
+        /* The reference (richter_fall.c RichterAirStep0) takes bit 2 of the speed's whole part, against the facing: it is
+           backward when they differ. That is the way he moves only while the whole part is -4 to 3, and nothing here bounds it
+           (the camera adds g.push_x to the speed, player_camera.c), so no test of the speed's sign gives the same on every
+           speed; the reference's test is kept. */
+        backward = ((whole & 4) != 0) != (o->facing_left != 0);
     }
     if (!backward || ANIMATION_AT(o) >= KNOCK_BAND)
         return false;
@@ -700,7 +696,7 @@ static void air_step3(void)
 
 /*
  * @routine 01BA:3BD RichterStateAir
- * WHAT IT DOES: States 3, 11 and 12, in the air: runs the step's handler (the four words of the original's table by step).
+ * WHAT IT DOES: States 3, 11 and 12, in the air: runs the step's handler (the four words of the original's table by step: RichterAirSteps).
  * WAITS: no.
  */
 void player_state_air(void)
@@ -715,9 +711,14 @@ void player_state_air(void)
     case STEP_HURT_FALL:
         air_step2();
         break;
-    default:
+    case STEP_HURT_END:
         air_step3();
         break;
+    default:
+        /* RichterAirSteps (the disc, sector $1BA offset $3C3, richter_fall.c RichterStateAir) has four words, ABE6 AA56 AA9E
+           AAB5 (steps 0 to 3: air_step0, 1, 2, 3); the word after them is 88AD, not code of the overlay. */
+        fprintf(stderr, "player_state_air: step %u, the table has 4 steps (0 to 3)\n", (unsigned)SUBSTATE(richter()));
+        exit(1);
     }
 }
 

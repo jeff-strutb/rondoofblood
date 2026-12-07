@@ -22,8 +22,8 @@ static void emit(void)
 {
     tg_print("const Stage10Data stage10_data = {\n");
     tg_u8_array("burst_next_kinds", 8, burst_next_kind);
-    tg_u8_array("shift_limits", 256, shift_limit);
-    tg_u8_array("shift_first_scripts", 256, shift_first_script);
+    tg_u8_array("shift_limits", 3, shift_limit);
+    tg_u8_array("shift_first_scripts", 2, shift_first_script);
     tg_print("};\n");
 }
 

@@ -7,6 +7,7 @@
 #ifndef RONDO_DEV_RECORD_H
 #define RONDO_DEV_RECORD_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 enum {
@@ -16,6 +17,17 @@ enum {
     DEV_RECORD_ADPCM_LOAD = 4,          /* AdpcmLoad */
     DEV_RECORD_VOICE = 5                /* AdpcmPlayFromDisc */
 };
+
+/* Who last wrote the glyph buffer the original keeps at $3B40 (the stage mask buffer's place): the three menu writers, whose buffers
+   are private to their files. The record writes that buffer's bytes at $3B40 instead of the mask buffer's while the game is in a
+   menu mode (dev_record.c). No game logic reads this. */
+typedef enum { DEV_GLYPH_NONE = 0, DEV_GLYPH_TITLE, DEV_GLYPH_FILE, DEV_GLYPH_SCENE } DevRecordGlyph;
+void dev_record_glyph_writer(DevRecordGlyph who);
+
+/* A cutscene or ending script placed a list-playing object in `slot` with the kind `kind`; `holds` says the script's list number had bit 7
+   (the native object keeps that bit apart from its start argument, where the original's byte held it). The record adds the bit back
+   to that slot's start argument for as long as the slot holds that kind. */
+void dev_record_list_object(unsigned slot, bool holds, uint8_t kind);
 
 /* A sound call of this update, as the original's routine took it at its entry. */
 void dev_record_event(uint8_t kind, uint8_t value);

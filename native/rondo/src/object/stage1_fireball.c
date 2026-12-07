@@ -3,6 +3,9 @@
  * the six states its table at $BADE names: src/rondo/object/enemies_l8_st13.c and stage_pickups.c). It flies at the player,
  * can be hit, and when it reaches the boss's slot ($19) hurts it; hit with the order 2 it goes to state 5, which slows and flies away.
  */
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "audio/audio.h"
 #include "data/object_tables.h"
 #include "math/math.h"
@@ -36,7 +39,7 @@ static void state_0(unsigned slot)
     object_load_record(slot);
     o->vx = (int16_t)0xE000;                /* whole: both starts (stage1_boss.c, stage1_boss_death.c) emptied the slot, the fraction is 0 */
     object_apply_velocity_x(slot);
-    angle = angle_between_offset(object_px_x(o), object_px_y(o), object_px_x(player), object_px_y(player), 0x0000, 0xFFF0);
+    angle = angle_between_offset(object_px_x(o), object_px_y(o), object_px_x(player), object_px_y(player), 0x0000, -0x10);
     object_set_velocity_from_angle(o, angle, 0x0280);
     FIREBALL_COUNT(o) = 0x40;
 }
@@ -186,8 +189,8 @@ static void sub_2(unsigned slot)
 
 /*
  * @routine 025C:40D JumpByPhaseTable025C40D
- * WHAT IT DOES: Goes to the code the overlay's table names for the object's sub-state (three; a sub-state past them runs bytes
- * that are code, and does nothing here).
+ * WHAT IT DOES: Goes to the code the overlay's table names for the object's sub-state (three: the sub-state is 0 on entering the
+ * state, only sub_0 and sub_1 raise it, and sub_2 ends in emptying the object).
  * WAITS: no.
  */
 static void state_4(unsigned slot)
@@ -196,7 +199,9 @@ static void state_4(unsigned slot)
     case 0: sub_0(slot); break;
     case 1: sub_1(slot); break;
     case 2: sub_2(slot); break;
-    default: break;
+    default:
+        fprintf(stderr, "rondo: state_4 (fireball): sub-state %u is outside 0 to 2\n", (unsigned)(g.objects[slot].substate));
+        exit(1);
     }
 }
 
@@ -239,7 +244,8 @@ static void sound_when_hurt(Object *o)
 /*
  * @routine 025C:2C9 SoundWhenHurtThenByStateBADE
  * WHAT IT DOES: Plays the hurt sound in states 1 to 3 (see sound_when_hurt), then goes to the state's handler: the overlay's table of
- * six (a state past them runs bytes that are code, and does nothing here).
+ * six (the state is 0 at the start, state_0 moves it to 1, state_1 and state_2 raise it by one, state_3 empties the object and
+ * sound_when_hurt sets 4 or 5: nothing else writes it).
  * WAITS: no.
  */
 void object_kind_29(unsigned slot)
@@ -248,6 +254,9 @@ void object_kind_29(unsigned slot)
     Object *o = &g.objects[slot];
 
     sound_when_hurt(o);
-    if (o->state < 6)
-        states[o->state](slot);
+    if (o->state >= 6) {
+        fprintf(stderr, "rondo: object_kind_29 (fireball): state %u is past its table of 6\n", (unsigned)(o->state));
+        exit(1);
+    }
+    states[o->state](slot);
 }

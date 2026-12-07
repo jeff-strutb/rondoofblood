@@ -16,22 +16,14 @@
 #define KIND_PIECE 0x9Au                /* a piece thrown out, the common thrown item */
 #define BREAK_SOUND 0x19u
 #define BREAK_INVULNERABLE 0x18u        /* frames after a break it cannot be hit again */
-#define Y_SCREEN_ABOVE 0xFFu            /* the screens above and below the first the piece is drawn from at the edge */
-#define Y_SCREEN_BELOW 0x01u
-#define Y_ABOVE_FROM 0xC0u              /* drawn from this Y on the screen above */
-#define Y_BELOW_UNTIL 0x40u             /* and up to this Y on the screen below */
-#define FIELD_RECORD_BREAKS 0u          /* the fields of tile_piece_record */
-#define FIELD_RECORD_HALF_W 1u
-#define FIELD_RECORD_HALF_H 2u
-#define FIELD_RECORD_ITEM 3u
-#define FIELD_RECORD_ROW 4u
-#define FIELD_RECORD_KIND 5u
-#define FIELD_RECORD_SPEEDS 6u
+#define FIRST_SCREEN_HEIGHT 0x100       /* the first screen's pixels, 0 to $FF */
+#define DRAWN_ABOVE 0x40                /* it is also drawn this many pixels above the first screen's top */
+#define DRAWN_BELOW 0x40                /* and this many below its bottom */
 
 /* The tile piece's own state. */
 typedef OBJECT_OWN_VIEW {
     uint8_t breaks;                     /* the breaks it has had */
-    uint8_t record;                     /* its record's place in tile_piece_record: the start argument times 16 */
+    uint8_t record;                     /* its record's number in tile_piece_record: the start argument */
 } Stage2TilePiece;
 OBJECT_OWN_FITS(Stage2TilePiece);
 #define PIECE_RECORD(o) (OBJECT_OWN(Stage2TilePiece, o)->record)
@@ -51,7 +43,7 @@ static uint8_t bit_mask(uint8_t index)
 /* The tile script the piece draws now: its record's script plus the breaks it has had (PIECE_BREAKS). */
 static void draw_piece(const Object *o)
 {
-    draw_tile_script((uint8_t)(tile_piece_record(PIECE_RECORD(o), FIELD_RECORD_ITEM) + PIECE_BREAKS(o)), 0);
+    draw_tile_script((uint8_t)(tile_piece_record(PIECE_RECORD(o)).script + PIECE_BREAKS(o)), 0);
 }
 
 /*
@@ -63,7 +55,7 @@ static void draw_piece(const Object *o)
 static void finish_breaking(Object *o)
 {
     g.pieces_broken |= bit_mask(o->start_arg);
-    o->kind = tile_piece_record(PIECE_RECORD(o), FIELD_RECORD_KIND);
+    o->kind = tile_piece_record(PIECE_RECORD(o)).kind;
     o->state = 0;
     /* The speeds' whole parts 0 and their fractions are 0 too: the piece is only ever started by the stream (place_object, which
        empties the slot), nothing in this kind adds to a speed, and break_piece writes both speeds whole. */
@@ -127,22 +119,22 @@ static void throw_pieces(unsigned slot, uint8_t value)
 static void break_piece(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint8_t step;
+    TilePieceSpeed speed;
 
     o->invuln_timer = BREAK_INVULNERABLE;
-    draw_tile_script((uint8_t)(tile_piece_record(PIECE_RECORD(o), FIELD_RECORD_ITEM) + PIECE_BREAKS(o) + 1u), 0);
+    draw_tile_script((uint8_t)(tile_piece_record(PIECE_RECORD(o)).script + PIECE_BREAKS(o) + 1u), 0);
     sound_play(BREAK_SOUND);
     throw_pieces(slot, 1);
     PIECE_BREAKS(o)++;
-    if (PIECE_BREAKS(o) >= tile_piece_record(PIECE_RECORD(o), FIELD_RECORD_BREAKS)) {
+    if (PIECE_BREAKS(o) >= tile_piece_record(PIECE_RECORD(o)).breaks) {
         finish_breaking(o);
         return;
     }
-    step = (uint8_t)((uint8_t)(PIECE_BREAKS(o) - 1u) * 2u + PIECE_RECORD(o));
+    speed = tile_piece_speed(PIECE_RECORD(o), (uint8_t)(PIECE_BREAKS(o) - 1u));
     /* The record's two bytes are the speeds' whole parts; the fractions are 0 (the stream emptied the slot, only these two writes
        and object_apply_velocity, which does not change a speed, touch the speeds), so the speeds are written whole. */
-    o->vx = (int16_t)(uint16_t)(tile_piece_record(step, FIELD_RECORD_SPEEDS) << 8);
-    o->vy = (int16_t)(uint16_t)(tile_piece_record(step, FIELD_RECORD_SPEEDS + 1u) << 8);
+    o->vx = (int16_t)(speed.vx * 256);
+    o->vy = (int16_t)(speed.vy * 256);
     object_apply_velocity(slot);
 }
 
@@ -173,34 +165,31 @@ static void break_piece(unsigned slot)
 static void check_hit(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint8_t row = tile_piece_record(PIECE_RECORD(o), FIELD_RECORD_ROW);
+    uint8_t row = tile_piece_record(PIECE_RECORD(o)).row;
 
-    if (tile_piece_entry((uint8_t)((uint8_t)(row << 4) + o->hit_taken)) != 0)
+    if (tile_piece_entry(row, o->hit_taken) != 0)
         break_piece(slot);
 }
 
 /*
  * @routine 051A:060 TilePieceInRange051A
- * WHAT IT DOES: Decides from the object's position whether its piece is drawn: with a high X it is; with high X 0 and high Y 0 it goes
- * straight on to the table entry; high Y $FF draws it from low Y $C0 up, high Y 1 up to low Y $3F, and any other high Y not at all.
+ * WHAT IT DOES: Decides from the object's position whether its piece is drawn: with a high X it is; with high X 0 and Y on the first
+ * screen it goes straight on to the table entry; Y from 64 pixels above the screen (Y screen $FF, low Y $C0 up) or to 64 below its
+ * bottom (Y screen 1, low Y under $40) draws it, and any other Y not at all.
  * WAITS: no.
  */
 static void in_range(unsigned slot)
 {
     const Object *o = &g.objects[slot];
+    int y = object_px_y_signed(o);
 
     if (object_px_x(o) < 0x100) {
-        if (object_y_screen(o) == 0) {
+        if (y >= 0 && y < FIRST_SCREEN_HEIGHT) {
             check_hit(slot);
             return;
         }
-        if (object_y_screen(o) == Y_SCREEN_ABOVE) {
-            if (object_px_y_in_screen(o) < Y_ABOVE_FROM)
-                return;
-        } else {
-            if (object_y_screen(o) != Y_SCREEN_BELOW || object_px_y_in_screen(o) >= Y_BELOW_UNTIL)
-                return;
-        }
+        if (y < -DRAWN_ABOVE || y >= FIRST_SCREEN_HEIGHT + DRAWN_BELOW)
+            return;
     }
     draw_piece(o);
     check_hit(slot);
@@ -209,7 +198,7 @@ static void in_range(unsigned slot)
 /*
  * @routine 051A:01D TilePieceObject051A
  * WHAT IT DOES: A piece of the scenery drawn from a tile script. In state 0 the object is cleared when the bit its start argument
- * names is set in the stage's flags; otherwise it loads its record, takes PIECE_RECORD as the start argument times 16, copies two bytes of
+ * names is set in the stage's flags; otherwise it loads its record, takes PIECE_RECORD as the start argument, copies two bytes of
  * its record into its hit box and draws the tile script the record names (plus PIECE_BREAKS). In later states it checks its place.
  * WAITS: no.
  */
@@ -226,8 +215,8 @@ void stage2_kind_17(unsigned slot)
         return;
     }
     (void)object_load_record(slot);
-    PIECE_RECORD(o) = (uint8_t)(o->start_arg << 4);
-    o->hitbox_half_w = tile_piece_record(PIECE_RECORD(o), FIELD_RECORD_HALF_W);
-    o->hitbox_half_h = tile_piece_record(PIECE_RECORD(o), FIELD_RECORD_HALF_H);
+    PIECE_RECORD(o) = o->start_arg;
+    o->hitbox_half_w = tile_piece_record(PIECE_RECORD(o)).half_w;
+    o->hitbox_half_h = tile_piece_record(PIECE_RECORD(o)).half_h;
     draw_piece(o);
 }

@@ -85,9 +85,12 @@ static void step(const uint8_t *s, unsigned length, unsigned scene)
             tg_fail("scene %02X: command %u has length %u, not %u", scene, command, length, 8u + used);
         tg_print("    { .command = %u, .time = 0x%04X, .place = { %u, 0x%04X, 0x%04X, {", command, time, s[3],
                  (unsigned)(s[4] | s[5] << 8), (unsigned)(s[6] | s[7] << 8));
+        /* a list number's bit 7 is not part of the number: it is the flag the list's end reads (cutscene_tables.h list_holds) */
+        bool list_flag = command == COMMAND_PLACE_NEXT;
+
         for (unsigned i = 0; i < used; i++)
-            tg_print(" 0x%02X,", s[8 + i]);
-        tg_print(" } } },\n");
+            tg_print(" 0x%02X,", i == 0 && list_flag ? s[8] & 0x7Fu : s[8 + i]);
+        tg_print(" }, %s } },\n", list_flag && (s[8] & 0x80u) ? "true" : "false");
         if (command == COMMAND_PLACE_NEXT)
             list_reached[s[8] & 0x7Fu] = true;
         else if (command == COMMAND_PLACE_TIMED) {
@@ -137,6 +140,7 @@ static void script(const char *name, const uint8_t *s, unsigned scene)
     tg_print("};\n");
 }
 
+#define LISTS 38u                       /* src/data/cutscene_data.h CUTSCENE_LISTS: the highest list played is $25 */
 static bool kept_lists[SCENE_COUNT][128];       /* the lists each scene's scripts reach, kept for its struct */
 
 static void scene_tables(unsigned which)
@@ -155,6 +159,8 @@ static void scene_tables(unsigned which)
     }
     for (unsigned i = 0; i < 128u; i++)
         if (list_reached[i]) {
+            if (i >= LISTS)
+                tg_fail("scene %02X plays list %u, past the %u lists", c->scene, i, LISTS);
             snprintf(name, sizeof name, "%s_list_%02X", c->tag, i);
             tg_frame_list(name, cutscene_frame_list(c->scene, i));
             kept_lists[which][i] = true;

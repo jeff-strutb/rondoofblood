@@ -46,7 +46,7 @@ uint8_t scene_after_sparkle_slot(unsigned scene, unsigned index);
 /* The 24-bit speed (16.8) of the scrolling layer `layer` (1 to 4). */
 uint32_t scene_after_layer_speed(unsigned scene, unsigned layer);
 
-/* One line of the text object: the place's X, the attribute (whose bit 7 marks a line drawn from patterns) and `count` codes:
+/* One line of the text object: the place's X, the attribute (whose bit 7 marks a line drawn from patterns: those are the lines that have `patterns`) and `count` codes:
    pattern codes in `patterns` for a line drawn from patterns, else font glyph codes (high byte first) in `glyphs`. The count
    is where the original's end condition ends the line (scene_after_text.c). */
 typedef struct AfterTextLine {

@@ -26,18 +26,6 @@
 #define LAND_Y 0x98
 #define WALL_BIT 0x02u                  /* tile_hit: a wall */
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;
-    uint8_t count;
-    uint8_t walk_dir;
-    uint8_t walks;                      /* walks made: picks the next walk's length */
-    uint8_t frames;                     /* counts every frame */
-    uint8_t shows_hitbox;               /* place 5: its frames start lists, and its hitbox follower shows (Stage6sBossShared) */
-    uint8_t wake_step;
-    uint8_t struck;                     /* times struck (and, dying, its bounces) */
-} Stage6sBoss;
-OBJECT_OWN_FITS(Stage6sBoss);
-
 static Stage6sBoss *own(unsigned slot)
 {
     return OBJECT_OWN(Stage6sBoss, &g.objects[slot]);
@@ -144,14 +132,14 @@ static void stomp_debris(unsigned slot)
 static void slam_mark(unsigned slot)
 {
     const Object *o = &g.objects[slot];
-    unsigned map_x;
+    uint16_t map_x;
     MapPlace at;
     npce_map_entry mark = map_entry_from_word(0x518F);
 
     if (o->frame != 0x24)
         return;
     sound_play(0x19);
-    map_x = (unsigned)(((object_x_screen(o) + g.x_hi_screen[0]) << 8) + object_px_x_in_screen(o) + scroll_px_in_screen(g.scroll_x[0]));
+    map_x = (uint16_t)(object_px_x(o) + scroll_level_x(0));
     at = stage6s_slam_place((uint8_t)(((map_x - 0x200u) >> 3) & 0x3Fu));
     map_put(at.column, at.row, mark);
     at = map_place_after(at, 1);
@@ -171,7 +159,7 @@ static void slam_leapers(unsigned slot)
             return;
         object_start_at_place(0x27, slot, (unsigned)to);
         g.objects[to].facing_left = g.objects[slot].facing_left;
-        OBJECT_OWN(Stage6sBossShared, &g.objects[to])->unread[0] = n;
+        OBJECT_OWN(Stage6sLeaper, &g.objects[to])->number = n;
         if (n == 4)
             return;
     }
@@ -310,7 +298,7 @@ static void run_state(unsigned slot)
             break;
         }
         o->frame = 2;
-        o->facing_left = object_side_of_player(slot) & 0x01u;
+        o->facing_left = object_left_of_player(slot);
         o->anim_timer = 0;
         {
             uint8_t row = (uint8_t)((o->health >> 1) & 0xF0u);
@@ -376,8 +364,7 @@ static void run_state(unsigned slot)
             restart_list(o);
             o->state = 5;
             break;
-        default:
-            break;
+        default: stage6s_past_the_table("run_state (kind $24, state $0A)", (unsigned)o->substate, 3); break;
         }
         break;
     case 0x0B:                          /* @routine 0B4B:99B: breathes fire: at frame $15 sound $20 and the flame in slot $51 */
@@ -442,8 +429,7 @@ static void run_state(unsigned slot)
             restart_list(o);
             o->state = 5;
             break;
-        default:
-            break;
+        default: stage6s_past_the_table("run_state (kind $24, state $0C)", (unsigned)o->substate, 4); break;
         }
         break;
     case 0x0D:                          /* @routine 0B4C:304: the slam */
@@ -482,15 +468,14 @@ static void run_state(unsigned slot)
             restart_list(o);
             o->state = 5;
             break;
-        default:
-            break;
+        default: stage6s_past_the_table("run_state (kind $24, state $0E)", (unsigned)o->substate, 3); break;
         }
         break;
     case STATE_DEAD:                    /* @routine 0B4C:4DB */
         g.keeps_last_point = 1;
         switch (o->substate) {
         case 0:                         /* kind $2D in slot $51 and kind $2E in slot $11 */
-            o->facing_left = object_side_of_player(slot) & 0x01u;
+            o->facing_left = object_left_of_player(slot);
             object_clear(FLAME_SLOT);
             object_start_at_place(0x2D, slot, FLAME_SLOT);
             g.objects[FLAME_SLOT].facing_left = o->facing_left;
@@ -502,7 +487,7 @@ static void run_state(unsigned slot)
             (void)fall_to_floor(slot);
             step = step_list(slot, S6B_LIST_DYING);
             if (step == FRAME_LIST_ENDED) {
-                o->facing_left = object_side_of_player(slot) & 0x01u;
+                o->facing_left = object_left_of_player(slot);
                 o->vx = stage6s_boss_stagger_vx(o->facing_left);
                 o->substate++;
                 break;
@@ -556,12 +541,10 @@ static void run_state(unsigned slot)
             if (b->struck != 2)
                 b->struck++;
             break;
-        default:
-            break;
+        default: stage6s_past_the_table("run_state (kind $24, state $0F)", (unsigned)o->substate, 5); break;
         }
         break;
-    default:
-        break;
+    default: stage6s_past_the_table("run_state (state)", (unsigned)o->state, 16); break;
     }
 }
 
@@ -578,7 +561,7 @@ void stage6s_kind_24(unsigned slot)
 
     b->frames++;
     if ((b->frames & 0x07u) == 0 && stage6s_boss_faces(o->state))              /* @routine 0B4B:57E */
-        o->facing_left = object_side_of_player(slot) & 0x01u;
+        o->facing_left = object_left_of_player(slot);
     o->damage_row = stage6s_boss_damage_row(o->state);                          /* @routine 0B4B:5AE */
     if (stage6s_boss_staggers(o->state) && o->hit_taken >= 5) {
         o->state = STATE_STRUCK;
@@ -604,5 +587,5 @@ void stage6s_kind_24(unsigned slot)
     }
     run_state(slot);
     if (b->shows_hitbox != 0)
-        list_channel_start(5, 2, (uint8_t)(o->frame - 1u + 0x83u));
+        list_channel_start(5, LIST_KIND_ONCE, (uint8_t)(o->frame - 1u + 0x83u));
 }

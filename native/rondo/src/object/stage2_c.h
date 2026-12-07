@@ -55,6 +55,5 @@ void stage2_spawn_point_from_tables(unsigned slot);
 void draw_tile_script(uint8_t item, uint8_t flag);
 /* wanted (n-object, object/debris_burst): the burst of debris at the object in `slot` (the record's StartDebrisBurst,
    025A:10B); the player's copy has the same declaration. */
-void start_debris_burst(unsigned slot, unsigned timer);
 
 #endif

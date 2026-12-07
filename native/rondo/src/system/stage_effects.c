@@ -32,8 +32,6 @@
 #define SPRITE_FIRST 0x180              /* ...and the last eight sprite palettes */
 #define SPRITE_COLOURS 128
 #define COMPONENT_MASK 7
-#define CURSOR(s) ((s)->field_18)
-#define ROUNDS(s) ((s)->field_24)
 
 static uint16_t saved_background[BACKGROUND_COLOURS];
 STATE_KEEP(saved_background);
@@ -45,6 +43,18 @@ STATE_KEEP(saved_all);
 static void clear_slot(ScriptSlot *s)
 {
     *s = (ScriptSlot){ 0 };
+}
+
+/* A palette's first colour from a table: the VCE's colour address is nine bits, and every first colour of the stage's lists (the packed
+   palettes, the fade lists, the colour entries and the flash palettes of the tables) is below 512 with its 8 or 16 colours inside the
+   512 (checked over gen/system_lists_data.c and gen/system_data.c); one outside stops the run. */
+static unsigned colour_index(const char *routine, unsigned first)
+{
+    if (first >= COLOURS) {
+        fprintf(stderr, "rondo: %s: colour %u is past the %u colours\n", routine, first, (unsigned)COLOURS);
+        exit(1);
+    }
+    return first;
 }
 
 static unsigned blue(uint16_t colour) { return colour & COMPONENT_MASK; }
@@ -69,10 +79,10 @@ static unsigned down(unsigned component, unsigned amount)
  */
 static void load_packed_palette(const PackedPalette *p)
 {
-    unsigned first = p->first & (COLOURS - 1);
+    unsigned first = colour_index("load_packed_palette", p->first);
 
     for (unsigned block = 0; block < p->blocks; block++)
-        palette_write((uint16_t)((first + 8 * block) & (COLOURS - 1)), 8, p->colours + 8 * block);
+        palette_write((uint16_t)(first + 8 * block), 8, p->colours + 8 * block);
 }
 
 /*
@@ -95,16 +105,16 @@ static void effect_list(ScriptSlot *s)
         for (;;) {
             /* the original took the entry at (cursor << 2) + 2 in a byte: its lists have at most 63 entries (tools/tablegen/
                gen_system_lists.c stops on more), so the cursor is below the count, or at it, where the list's end mark was */
-            if (CURSOR(s) < list->count) {
-                load_packed_palette(&list->palettes[CURSOR(s)]);
-                CURSOR(s)++;
+            if (s->cursor < list->count) {
+                load_packed_palette(&list->palettes[s->cursor]);
+                s->cursor++;
                 break;
             }
-            ROUNDS(s)++;
-            CURSOR(s) = 0;
-            if (list->rounds & 0x80)
+            s->rounds++;
+            s->cursor = 0;
+            if (list->forever)
                 continue;
-            if ((list->rounds & 0x7F) >= ROUNDS(s))
+            if (list->rounds >= s->rounds)
                 continue;
             clear_slot(s);
             return;
@@ -137,14 +147,14 @@ static void effect_fade(ScriptSlot *s)
         s->timer--;
         return;
     }
-    if (++ROUNDS(s) >= FADE_ROUNDS) {
+    if (++s->rounds >= FADE_ROUNDS) {
         clear_slot(s);
         return;
     }
     list = system_effect_fade_list(s->script);
     s->timer = list->hold;
     for (unsigned at = 0; at < list->count; at++) {
-        unsigned first = list->firsts[at] & (COLOURS - 1);
+        unsigned first = colour_index("effect_fade", list->firsts[at]);
         uint16_t colours[PALETTE_SIZE];
 
         palette_read((uint16_t)first, PALETTE_SIZE, colours);
@@ -189,7 +199,7 @@ static void effect_colour(ScriptSlot *s)
     const EffectColour *entry = system_effect_colour(s->script);
     uint16_t colour = (uint16_t)(entry->colour & 0x1FF);
 
-    palette_write((uint16_t)(entry->at & (COLOURS - 1)), 1, &colour);
+    palette_write((uint16_t)colour_index("effect_colour", entry->at), 1, &colour);
     clear_slot(s);
 }
 
@@ -207,11 +217,11 @@ static void effect_flash(ScriptSlot *s)
     StageFlashPalettes palettes;
 
     g.fade_active = 1;
-    if (ROUNDS(s) == 0) {
+    if (s->rounds == 0) {
         palette_read(0, BACKGROUND_COLOURS, saved_background);
         palette_read(SPRITE_FIRST, SPRITE_COLOURS, saved_sprites);
     }
-    round = ++ROUNDS(s);
+    round = ++s->rounds;
     if (round >= FLASH_ROUNDS) {
         g.fade_active = 0;
         palette_write(0, BACKGROUND_COLOURS, saved_background);
@@ -220,7 +230,7 @@ static void effect_flash(ScriptSlot *s)
         return;
     }
     {
-        unsigned index = (uint8_t)((uint8_t)(s->script << 5) + 2 * round);
+        unsigned index = (unsigned)((uint8_t)(s->script << 5) >> 1) + round;   /* a word a colour: the original's offset is twice this, at most $FE, no byte wrap */
         uint16_t colour = stage_effect_flash_colour(index);
 
         for (unsigned i = 0; i < PALETTE_SIZE; i++)
@@ -228,7 +238,7 @@ static void effect_flash(ScriptSlot *s)
     }
     palettes = stage_effect_flash_palettes();
     for (at = 0; at < palettes.count; at++)
-        palette_write((uint16_t)(palettes.at[at] & (COLOURS - 1)), PALETTE_SIZE, fill);
+        palette_write((uint16_t)colour_index("effect_flash", palettes.at[at]), PALETTE_SIZE, fill);
 }
 
 /* @routine 0251:539 EffectVceSave0251: Kind 6: keeps all 512 colours. */
@@ -256,17 +266,14 @@ static void effect_dispatch(unsigned slot)
     };
     ScriptSlot *s = &g.script_slots[slot];
 
-    if (getenv("RONDO_DEV_TRACE")) {             /* a development aid: each slot's kind and list as they change */
-        static uint8_t seen_kind[SCRIPT_SLOTS], seen_list[SCRIPT_SLOTS];
-
-        if (seen_kind[slot] != s->kind || seen_list[slot] != s->script) {
-            seen_kind[slot] = s->kind;
-            seen_list[slot] = s->script;
-            fprintf(stderr, "trace: effect slot %X kind %u list %02X timer %02X\n", slot, s->kind, s->script, s->timer);
-        }
+    /* RunScriptSlotByKind jumps through the table at $82DB by kind less one: 7 words ($82E9 $8362 $840B $84FF $8560 $8539 $8543, the seven
+       effects), then $30BD and $F03C, which are not routines (sector 0x251 offset 0x2DB); callers run only a slot with a kind */
+    if (s->kind < 1 || s->kind > sizeof effects / sizeof effects[0]) {
+        fprintf(stderr, "rondo: effect_dispatch: script slot %u has kind %u, past the table's %u kinds\n", slot, (unsigned)s->kind,
+                (unsigned)(sizeof effects / sizeof effects[0]));
+        exit(1);
     }
-    if (s->kind >= 1 && s->kind <= sizeof effects / sizeof effects[0])
-        effects[s->kind - 1](s);
+    effects[s->kind - 1](s);
 }
 
 /*

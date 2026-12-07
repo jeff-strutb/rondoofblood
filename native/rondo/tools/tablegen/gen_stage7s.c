@@ -60,6 +60,8 @@ static unsigned ring_lists_count(void)
 
     if (bytes <= 0 || bytes > 256 || (bytes & 1) != 0)
         tg_fail("stage 7's secret route's ring lists do not follow their table");
+    if (bytes / 2 != 8)
+        tg_fail("stage 7's secret route's ring lists number %d, not the 8 of stage7s_data.h STAGE7S_RINGS", (int)(bytes / 2));
     return (unsigned)bytes / 2u;
 }
 
@@ -121,13 +123,13 @@ static void emit(void)
     pointer_table("drifter_lists", "drifter_list", DRIFTER_NUMBERS);
     pointer_table("ring_lists", "ring_list", ring_count);
     pointer_table("orbit_lists", "orbit_list", ORBIT_NUMBERS);
-    tg_u8_array("block_waits", 256, block_wait);
-    tg_u8_array("eye_shows", 256, eye_shows);
-    tg_i16_array("sounded_vx", 256, sounded_vx);
-    tg_u8_array("sounded_sounds", 256, sounded_sound);
-    tg_i16_array("drifter_vx", 256, drifter_vx);
+    tg_u8_array("block_waits", 4, block_wait);
+    tg_u8_array("eye_shows", 64, eye_shows);
+    tg_i16_array("sounded_vx", 2, sounded_vx);
+    tg_u8_array("sounded_sounds", SOUNDED_NUMBERS, sounded_sound);
+    tg_i16_array("drifter_vx", 2, drifter_vx);
     tg_print("    .drifter_speeds = {");
-    for (unsigned i = 0; i < 64u; i++) {
+    for (unsigned i = 0; i < DRIFTER_NUMBERS; i++) {
         Stage7sSpeed s = stage7s_drifter_speed(i);
 
         tg_print("%s{ %d, %d },", i % 8 == 0 ? "\n        " : " ", s.vx, s.vy);
@@ -136,20 +138,20 @@ static void emit(void)
     tg_i16_array("shard_steps", 8, shard_step);
     tg_i16_array("shard_vx", 8, shard_vx);
     tg_i16_array("shard_vy", 8, shard_vy);
-    tg_i16_array("bouncer_vx", 256, bouncer_vx);
+    tg_i16_array("bouncer_vx", 2, bouncer_vx);
     tg_u16_array("bouncer_speeds", 8, bouncer_speed);
-    tg_u8_array("bouncer_angles", 256, bouncer_angle);
-    tg_u8_array("bouncer_half_h", 256, bouncer_half_h);
+    tg_u8_array("bouncer_angles", 8, bouncer_angle);
+    tg_u8_array("bouncer_half_h", 4, bouncer_half_h);
     tg_u8_array("hunter_turns", 4, hunter_turn);
-    tg_u8_array("ring_angles", 256, ring_angle);
-    tg_u8_array("orbit_angles", 256, orbit_angle);
+    tg_u8_array("ring_angles", ring_count, ring_angle);
+    tg_u8_array("orbit_angles", ORBIT_NUMBERS, orbit_angle);
     tg_u8_array("cage_items", 5, cage_item);
     tg_print("    .watch_place = { %u, %u },\n", watch.column, watch.row);
 
     list_refs("boss_lists", "boss_list", S7B_LISTS);
-    tg_u8_array("boss_frame_lists", 256, boss_frame_list);
+    tg_u8_array("boss_frame_lists", 80, boss_frame_list);
     tg_print("    .boss_hitboxes = {");
-    for (unsigned i = 0; i < 256u; i++) {
+    for (unsigned i = 0; i < 80u; i++) {
         Stage7sHitbox b = { 0, 0, 0, 0 };
         bool present = stage7s_boss_hitbox((uint8_t)i, &b);
 
@@ -160,7 +162,7 @@ static void emit(void)
     tg_u16_array("boss_drift_speeds", 4, boss_drift_speed);
     tg_u8_array("boss_drift_slows", 8, boss_drift_slow);
     tg_u8_array("boss_drift_pauses", 4, boss_drift_pause);
-    tg_u8_array("boss_attacks", 256, boss_attack);
+    tg_u8_array("boss_attacks", 48, boss_attack);
     tg_u8_array("boss_appear_places", 8, boss_appear_place);
     tg_u8_array("boss_orbit_angles", 8, boss_orbit_angle);
     tg_u8_array("boss_orbit_sounds", 4, boss_orbit_sound);

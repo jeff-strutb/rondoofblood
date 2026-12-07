@@ -12,10 +12,10 @@
 #include "math/math.h"
 #include "object/stage7.h"
 #include "player/player.h"
+#include "system/progress.h"
 
 /* Its own state. */
 typedef OBJECT_OWN_VIEW {
-    uint8_t unused;
     uint8_t angle;                      /* the angle it moves at */
     uint16_t speed;                     /* its speed, 8.8 */
     uint8_t count;                      /* the frames of a back-away or of its defeat */
@@ -45,7 +45,7 @@ static Opener *opener(Object *o) { return OBJECT_OWN(Opener, o); }
 #define STEER_ABOVE (-0x20)             /* it steers at the point this far above the player */
 #define STEER_TURN 1
 #define STEER_SPEED_UP 2
-#define STEER_FASTEST_LOW 0x80          /* the speed's low byte below which it speeds up */
+#define STEER_FASTEST_LOW 0x80          /* the speed's fraction below which it speeds up */
 #define BACK_AWAY_SPEED 0x0080
 #define BACK_AWAY_FRAMES 0x14
 #define SOUND_STOP 0xFF
@@ -61,7 +61,8 @@ static Opener *opener(Object *o) { return OBJECT_OWN(Opener, o); }
 #define OPEN_SCROLL_FLAG 0x80           /* g.stage_flags: the scroll opened on */
 #define OPEN_SCROLL_FROM 1
 #define OPEN_SCROLL_TO 5
-#define SCROLL_OPENED_ABOVE 0xC0        /* it opens the scroll while its Y is $100 to $1BF */
+#define SCROLL_OPENED_FROM_Y 0x0100u    /* it opens the scroll while its Y is $100 to $1BF */
+#define SCROLL_OPENED_UNTIL_Y 0x01C0u
 
 static void restart_animation(Object *o)
 {
@@ -73,7 +74,13 @@ static void restart_animation(Object *o)
 static void hold_scroll_x(uint8_t from, uint8_t to)
 {
     g.scroll_x_min_screen = from;
-    g.scroll_x_max = (uint16_t)((g.scroll_x_max & 0x00FFu) | (uint16_t)to << 8);
+    g.scroll_x_max = scroll_limit_with_screen(g.scroll_x_max, to);
+}
+
+/* The fraction of an 8.8 speed. */
+static uint8_t speed_fraction(uint16_t speed)
+{
+    return step_fraction((int16_t)speed);
 }
 
 static uint8_t angle_to_player(const Object *o)
@@ -157,9 +164,9 @@ static void steer_toward_player(unsigned slot, Object *o)
 
     (void)object_play_list(slot, stage7_list(STAGE7_LIST_STEER));
     target = angle_between_offset(object_px_x(o), object_px_y(o), object_px_x(player), object_px_y(player), 0x0000,
-                                  (uint16_t)STEER_ABOVE);
+                                  STEER_ABOVE);
     opener(o)->angle = turn_angle_toward(opener(o)->angle, target, STEER_TURN);
-    if ((uint8_t)opener(o)->speed < STEER_FASTEST_LOW)  /* the original tests the speed's fraction alone */
+    if (speed_fraction(opener(o)->speed) < STEER_FASTEST_LOW)    /* reference SteerTowardPlayer0BFB (stage07_calls_c.c:773) tests the speed's fraction alone */
         opener(o)->speed = (uint16_t)(opener(o)->speed + STEER_SPEED_UP);
     object_set_velocity_from_angle(o, opener(o)->angle, opener(o)->speed);
     object_apply_velocity(slot);
@@ -202,7 +209,6 @@ static void piece_on_count(unsigned slot, Object *o)
             break;
     if (index == STAGE7_PIECE_COUNTS)
         return;
-    g.hit_slot = (uint8_t)index;
     piece = object_find_free(PIECE_FIRST_SLOT, PIECE_END_SLOT);
     if (piece < 0)
         return;
@@ -244,13 +250,14 @@ static void defeat(unsigned slot, Object *o)
         object_apply_velocity_y(slot);
         opener(o)->count--;
         piece_on_count(slot, o);
-        if (object_y_screen(o) != 1 || object_px_y_in_screen(o) >= SCROLL_OPENED_ABOVE)
+        if (object_px_y(o) < SCROLL_OPENED_FROM_Y || object_px_y(o) >= SCROLL_OPENED_UNTIL_Y)
             break;
         g.stage_flags |= OPEN_SCROLL_FLAG;
         hold_scroll_x(OPEN_SCROLL_FROM, OPEN_SCROLL_TO);
         object_clear(slot);
         break;
     default:
+        stage7_past_the_table("opener defeat", o->substate, 3);   /* the table at $B70E has 3 entries (substates 0 to 2) */
         break;
     }
 }
@@ -269,7 +276,7 @@ static void open_when_guards_down(unsigned slot, Object *o)
             return;
     o->hitbox_on = 0;
     for (unsigned after = 1; after <= 3; after++)
-        g.objects[(slot + after) % OBJECT_SLOTS].state++;
+        g.objects[stage7_slot(slot + after)].state++;
     o->state = STATE_DEFEAT;
     o->substate = 0;
 }
@@ -300,12 +307,12 @@ void stage7_kind_2c(unsigned slot)
     case STATE_STEER: steer_toward_player(slot, o); break;
     case STATE_BACK_AWAY: back_away_from_player(slot, o); break;
     case STATE_DEFEAT: defeat(slot, o); break;
-    default: break;
+    default: stage7_past_the_table("stage7_kind_2c", o->state, 7); break;   /* the table at $B511 has 7 entries (states 0 to 6) */
     }
     if (o->state != STATE_STEER && o->state != STATE_BACK_AWAY)
         return;
     for (unsigned index = 0; index < GUARD_SLOTS; index++) {
-        unsigned guard = (slot + OBJECT_SLOTS - GUARD_SLOTS + index) % OBJECT_SLOTS;
+        unsigned guard = stage7_slot(slot - GUARD_SLOTS + index);
         Object *held = &g.objects[guard];
 
         if (held->kind != KIND_GUARD || held->state >= GUARD_DOWN_STATE)

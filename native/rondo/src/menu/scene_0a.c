@@ -32,10 +32,13 @@ enum {
     SWOOP_BACK_STEP = 3,
     SWOOP_END = 0x98,
     SWOOP_WAIT = 1,
+    ORBIT_END_ANGLE = 0x80,             /* the orbit's angle at which it stops growing (the original tests the byte's bit 7) */
     SCROLL_START_LOW = 0x80,
-    SCROLL_STEP_FRACTION = 0x80,
+    SCROLL_STEP = 0x180,                /* 1.5 pixels (16.8): the fraction takes $80, the pixel byte 1 and the fraction's carry */
     STEP_SCROLL_START = 0,
-    STEP_SCROLL_RIGHT = 1
+    STEP_SCROLL_RIGHT = 1,
+    STEP_SCROLL_DONE = 2,               /* the disc's table at $8370 has three words; the third ($839B) is a return */
+    STEP_STATES = 3
 };
 
 /*
@@ -58,12 +61,6 @@ typedef OBJECT_OWN_VIEW { uint8_t angle_count; } Scene0AOrbit;
 OBJECT_OWN_FITS(Scene0AOrbit);
 #define ANGLE_COUNT(o) (OBJECT_OWN(Scene0AOrbit, o)->angle_count)
 
-/* The whole part of a speed (8.8): its high byte. */
-static inline uint8_t speed_whole(int16_t speed)
-{
-    return (uint8_t)((uint16_t)speed >> 8);
-}
-
 /*
  * @routine 23F6:234 Scene0AOrbit
  * WHAT IT DOES: Shows an object, swings it on a growing circle from ($CE, $B1), then after pauses flies it off.
@@ -82,12 +79,11 @@ static void orbit(unsigned object)
     case 1:
         ANGLE_COUNT(o)++;
         object_set_velocity_from_angle(o, ANGLE_COUNT(o), ORBIT_SPEED);
-        /* Proof: the only script place of kind 6 in scene $0A is object 0 at ($0089, $00F2), screens and fractions 0 (cutscene_data.c
-           s0a_script_0, command 3 at $0820); this state sets only X and Y low bytes and applies no speed, so the screens and
-           fractions stay 0 and the position is the whole pixel. */
-        object_set_px_x(o, (uint8_t)(ORBIT_CENTRE_X + speed_whole(o->vx)));
-        object_set_px_y(o, (uint8_t)(ORBIT_CENTRE_Y + speed_whole(o->vy)));
-        if (ANGLE_COUNT(o) & 0x80) {
+        /* the original stores the sums in X's and Y's low bytes only; the angles run $61 to $80, so the speed's whole part is
+           -$5F to 0 on X and 0 to $43 on Y, and the sums stay within a byte ($6F to $CE, $B1 to $F4) */
+        object_set_px_x_in_screen(o, (uint8_t)(ORBIT_CENTRE_X + step_whole(o->vx)));
+        object_set_px_y_in_screen(o, (uint8_t)(ORBIT_CENTRE_Y + step_whole(o->vy)));
+        if (ANGLE_COUNT(o) >= ORBIT_END_ANGLE) {
             ANGLE_COUNT(o) = ORBIT_WAIT;
             o->state++;
         }
@@ -106,7 +102,7 @@ static void orbit(unsigned object)
             o->state++;
         break;
     default:
-        break;
+        break;                          /* the reference Scene0AOrbit: after its state 3 nothing is done */
     }
 }
 
@@ -115,10 +111,10 @@ static void orbit(unsigned object)
 static void swoop_place(Object *o)
 {
     object_set_velocity_from_angle(o, ANGLE_COUNT(o), SWOOP_SPEED);
-    /* Proof: the only script place of kind 7 in scene $0A is object 0 at ($0041, $00FD) (s0a_script_1, command 3 at $07C0); the swoop
-       sets X's low byte and Y whole and applies no speed, so X's screen and both fractions stay 0: X is the whole pixel. */
-    object_set_px_x(o, (uint8_t)(SWOOP_CENTRE_X + speed_whole(o->vx)));
-    object_set_px_y(o, (uint16_t)(SWOOP_CENTRE_Y + (int8_t)speed_whole(o->vy)));
+    /* the original stores X's low byte alone (the whole part of the X speed is -$4F to $4F, so the sum stays in a byte) and Y as
+       the 16-bit sum of $FF and the Y speed's whole part, sign extended */
+    object_set_px_x_in_screen(o, (uint8_t)(SWOOP_CENTRE_X + step_whole(o->vx)));
+    object_set_px_y(o, (uint16_t)(SWOOP_CENTRE_Y + step_whole(o->vy)));
 }
 
 /*
@@ -152,13 +148,13 @@ static void swoop(unsigned object)
         o->state++;
         break;
     case 3:
-        ANGLE_COUNT(o) = (uint8_t)(ANGLE_COUNT(o) - SWOOP_BACK_STEP);
+        ANGLE_COUNT(o) -= SWOOP_BACK_STEP;       /* from $B0 by 3 to $98: no wrap */
         swoop_place(o);
         if (ANGLE_COUNT(o) == SWOOP_END)
             o->state++;
         break;
     default:
-        break;
+        break;                          /* the reference Scene0ASwoop: after its state 3 nothing is done */
     }
 }
 
@@ -172,28 +168,23 @@ static void swoop(unsigned object)
 static void steps(unsigned object)
 {
     Object *o = &g.objects[object];
-    unsigned total;
 
-    /*
-     * Proof of the other byte: this kind is placed ($0380 in script 0, $03B0 in script 1) right after a command 0, whose screen_clear
-     * zeroes the whole scroll, and nothing else writes X's screen until it ends (the next command 16 is at $0420 and $0410, after the
-     * 1 + 86 frames from $0380 and $03B0). So X's screen is 0 and the pixel is the low byte. The low byte goes up by 1 and the
-     * fraction's carry each frame, from $80, and the original's end test is the carry out of the low byte: the low byte then goes
-     * to 0 (not the sum's remainder: $FF + 1 + carry is $101 on the 86th frame) and the screen up, X pixel $0100.
-     */
     if (o->state == STEP_SCROLL_START) {
-        g.scroll_x[0] = scroll_with_px(g.scroll_x[0], SCROLL_START_LOW);
+        /* the original stores the scroll X's low byte alone */
+        g.scroll_x[0] = scroll_with_px_in_screen(g.scroll_x[0], SCROLL_START_LOW);
         o->state++;
     } else if (o->state == STEP_SCROLL_RIGHT) {
-        total = (unsigned)SCROLL_STEP_FRACTION + scroll_fraction(g.scroll_x[0]);
-        g.scroll_x[0] = scroll_with_fraction(g.scroll_x[0], (uint8_t)total);
-        total = 1u + scroll_px_in_screen(g.scroll_x[0]) + (total > 0xFF ? 1u : 0u);
-        if (total > 0xFF) {
-            g.scroll_x[0] = scroll_with_px(g.scroll_x[0], 0x0100);
+        uint32_t scrolled = (g.scroll_x[0] + SCROLL_STEP) & OBJ_POS_MASK;
+
+        /* a carry out of the low byte is the screen byte going up: the original then sets the low byte to 0 (not the sum's
+           remainder, which is 0 or 1) and goes on a state */
+        if (scroll_screen(scrolled) != scroll_screen(g.scroll_x[0])) {
+            scrolled = scroll_with_px_in_screen(scrolled, 0);
             o->state++;
-        } else {
-            g.scroll_x[0] = scroll_with_px(g.scroll_x[0], (uint16_t)total);
         }
+        g.scroll_x[0] = scrolled;
+    } else if (o->state != STEP_SCROLL_DONE) {
+        menu_stop("Scene0ASteps", o->state, STEP_STATES);
     }
 }
 
@@ -209,7 +200,7 @@ static void slide_for_count(unsigned object)
 
 static const CutsceneKind KINDS[] = { 0, 0, play_list_once, slide_for_count, 0, steps, orbit, swoop };
 
-static const CutsceneScene SCENE = { CUTSCENE_0A, KINDS, sizeof KINDS / sizeof KINDS[0], begin, false, 0 };
+static const CutsceneScene SCENE = { CUTSCENE_0A, KINDS, sizeof KINDS / sizeof KINDS[0], begin, false, 0, 17 };
 
 /*
  * @routine 23F6:000 Scene0AStep

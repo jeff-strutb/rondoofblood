@@ -64,7 +64,8 @@ static void draw_water_tiles(unsigned slot)
     uint8_t level = WATER_CAMERA_X(o);
     uint8_t wave;
 
-    if (step_fraction(g.step_x[SCROLL_ENTRY_WATER]) != (uint8_t)step_whole(g.step_x[SCROLL_ENTRY_WATER]))   /* the original compares the step's two bytes */
+    /* the original tests (low byte xor high byte) != 0 of the step: its two bytes differ */
+    if (step_fraction(g.step_x[SCROLL_ENTRY_WATER]) != (uint8_t)step_whole(g.step_x[SCROLL_ENTRY_WATER]))
         level = (uint8_t)((next_random(&g.random) & 0x03u) + level);
     wave = (uint8_t)(((level >> 1) & 0x0Fu) ^ 0x0Fu);
     /* CopyScrollToTimer (051D:4E8): the object's timer takes the camera entry's X low byte for the next frame */

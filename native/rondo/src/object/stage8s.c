@@ -1,8 +1,7 @@
 /*
  * stage8s.c: zStage 8's secret route's object overlay (the record's sector 0E09 set): the dispatch by kind of its table at
  * $AAAA, which names the same common objects as the other stages' (the candle, the things an enemy drops, the debris, the
- * thrown item, the score marker, the gate and the tile piece) and the stage's own kinds. A kind not converted yet prints its
- * number once on stderr and does nothing.
+ * thrown item, the score marker, the gate and the tile piece) and the stage's own kinds.
  *
  * The stage's own kinds (kind, the handler's address in the overlay, the record's routine where the record names it):
  *   $20  $ABD4  StartFrameByArgSet6_0E0A
@@ -18,8 +17,6 @@
  *   $2A  $BCA8  CheckedJump0E0C4A8
  *   $2B  $BDC0  JumpByStateTable0E0C5C0
  */
-#include <stdio.h>
-
 #include "object/gate.h"
 #include "object/object.h"
 #include "object/secret_pickup.h"
@@ -27,19 +24,6 @@
 #include "object/stage2s.h"
 #include "object/stage8s.h"
 #include "system/dev_state.h"
-
-#define KINDS 256u
-
-static void unconverted(unsigned slot)
-{
-    static uint8_t said[KINDS];
-    uint8_t kind = g.objects[slot].kind;
-
-    if (!said[kind]) {
-        said[kind] = 1;
-        fprintf(stderr, "rondo: object kind $%02X is not converted yet (zStage 8 secret's dispatch): a stand-in does nothing\n", kind);
-    }
-}
 
 /*
  * @routine 0E09:313 DispatchByKind0E09 (the table is at $AAAA; kind 0 does nothing)
@@ -49,7 +33,7 @@ static void unconverted(unsigned slot)
  */
 static void dispatch(unsigned slot)
 {
-    /* the table is indexed by the kind less one, doubled in a byte: a kind from $81 on goes round to the table's start again */
+    /* the table is indexed by the kind less one, doubled in a byte (reference dispatch_by_kind, object_dispatch.c: `third = (uint8_t)(second << 1)`): a kind from $81 on goes round to the table's start again, as the original does */
     unsigned kind = g.objects[slot].kind;
     unsigned entry = kind == 0 ? 0 : ((kind - 1u) & 0x7Fu) + 1u;
 
@@ -87,8 +71,8 @@ static void dispatch(unsigned slot)
     /* the overlay's empty handlers */
     case 0x14: case 0x15: case 0x16: case 0x18:
         break;
-    case 0x21: secret_pickup(slot, OVERLAY_SECTOR_0E09); break;
-    case 0x22: secret_piece(slot, OVERLAY_SECTOR_0E09); break;
+    case 0x21: secret_pickup(slot, OBJECT_TABLES_STAGE8S); break;
+    case 0x22: secret_piece(slot, OBJECT_TABLES_STAGE8S); break;
     case 0x20: stage2s_kind_20(slot); break;   /* @routine 0E0A:3D4 StartFrameByArgSet6_0E0A: stage 2 secret's $20, byte for byte */
     case 0x23: stage8s_kind_23(slot); break;
     case 0x24: stage8s_kind_24(slot); break;
@@ -99,9 +83,9 @@ static void dispatch(unsigned slot)
     case 0x29: stage8s_kind_29(slot); break;
     case 0x2A: stage8s_kind_2a(slot); break;
     case 0x2B: stage8s_kind_2b(slot); break;
-    default: unconverted(slot); break;
+    default: stage8s_stop("stage 8 secret dispatch", "entry", entry, 0x2C); break;   /* the table ends at kind $2B */
     }
 }
 
-const ObjectStage stage8s_objects = { OVERLAY_SECTOR_0E09, dispatch };
+const ObjectStage stage8s_objects = { OBJECT_TABLES_STAGE8S, dispatch };
 STATE_TARGET(stage8s_objects);

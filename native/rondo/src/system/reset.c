@@ -66,7 +66,8 @@ void game_ram_clear(void)
     memset(g.tile_hit, 0, sizeof g.tile_hit);
     memset(g.tile_depth_x, 0, sizeof g.tile_depth_x);
     memset(g.tile_depth_y, 0, sizeof g.tile_depth_y);
-    g.stream_count = 0;
+    g.dissolve_first = 0;
+    g.dissolve_end = 0;
     g.stream_step = 0;
     g.object_cue_index = 0;
     memset(&g.hitbox_pos, 0, sizeof g.hitbox_pos);
@@ -79,7 +80,7 @@ void game_ram_clear(void)
     g.hit_store_gate_b = 0;
     memset(g.stage_hit_report, 0, sizeof g.stage_hit_report);
     memset(g.stage_mask_buffer, 0, sizeof g.stage_mask_buffer);
-    memset(g.stage_vram_buffer, 0, 64);                  /* the original's block ended inside the buffer: its first 64 bytes */
+    memset(g.screen_map, 0, 4 * sizeof g.screen_map[0]);   /* the original's block ended inside the map: its first 64 bytes, four rows */
     memset(g.column_hit, 0, sizeof g.column_hit);
     memset(g.column_row, 0, sizeof g.column_row);
     memset(g.column_x, 0, sizeof g.column_x);
@@ -98,7 +99,7 @@ void game_ram_clear(void)
     g.whip_struck = 0;
     g.held = 0;
     g.held_count = 0;
-    g.feet_on_mark = 0;
+    g.feet_on_mark = false;
     g.slow_timer = 0;
     g.kept_raster_stage = 0;
     g.kind7_caught = 0;

@@ -3,8 +3,8 @@
  * stage_init.c, stage_entry.c, stage_spawn.c): the game state wiped, the stage's lists and VRAM runs expanded, the section's
  * entry loaded into the scroll state, the objects set up, the player placed, the music started.
  *
- * Written for the first stage's overlay (the record's 024E copy): the tables it reads lie in its overlay, which data/ reads
- * (data/system_lists_tables.h gives its records, tools/tablegen having read them). The other stage overlays carry the same code with other table addresses and are added as their layouts.
+ * The tables it reads lie in the stage's overlay, which data/ reads (data/system_lists_tables.h gives its records, tools/tablegen
+ * having read them).
  */
 #include <string.h>
 
@@ -12,22 +12,27 @@
 #include "data/data.h"
 #include "data/system_lists_tables.h"
 #include "data/system_tables.h"
+#include "hud/hud.h"
 #include "hud/hud_internal.h"
 #include "object/object.h"
 #include "player/player_internal.h"
 #include "system/channels.h"
 #include "system/dev_state.h"
+#include "system/layers.h"
 #include "system/reset.h"
 #include "system/stage.h"
 #include "system/state.h"
 #include "video/video.h"
 
 #define SCRIPT_SLOT 6
-#define LIST_CHANNEL_KIND 2
+#define LIST_CHANNEL_KIND LIST_KIND_ONCE
 #define SKIP_BIT 0x02                   /* g.stage_flags */
 #define FIELD_RIGHT 0x80
 #define KIND_FIRST 5
 #define KIND_SPAN 4
+#define FLAG_FADE_SOUND 0x08            /* g.stage_flags: the fade's end sends a sound */
+#define STAGE_BOSS 0x10
+#define STAGE_KEEPS_MUSIC 0x0C
 
 /*
  * @routine 024F:277 ExpandStageLists
@@ -93,11 +98,11 @@ void stage_vram_runs_expand(void)
 {
     const StageVramRunsRecord *r = system_vram_runs_record(g.stage, g.section_index);
 
-    memset(g.stage_vram_buffer, 0, sizeof g.stage_vram_buffer);
+    memset(g.screen_map, 0, sizeof g.screen_map);
     if (!r->present)
         return;
     for (unsigned i = 0; i < r->count; i++)
-        g.stage_vram_buffer[r->stores[i].at] = r->stores[i].value;
+        g.screen_map[r->stores[i].row][r->stores[i].column] = r->stores[i].value;
 }
 
 /*
@@ -198,28 +203,24 @@ static void load_stage_entry(uint8_t saved_screen, uint8_t saved_x)
     g.raster_stage = 0;
     if (!p->present)
         return;
-    /* Every scroll position below is written whole. Proof that the part the original's byte writes left alone is 0 on every path in:
-       every load but one (stage_init's three, stage_entry_reload's first and its raster-effect $0E/$0F ones) runs clear_scroll_state first, which
-       zeroes scroll_x, scroll_y, step_x and scroll_x_max / scroll_y_max; the one load that follows no clear (stage_entry_reload's
-       narrow-camera branch, after stage_setup_scroll_first) finds scroll_x[1..7] and scroll_y untouched by the set-up (it moves entry 0
-       only, along X), so they still hold this record's first load, and entry 0's X fraction 0 because the set-up's step is $2000
-       (whole part $20, fraction 0) and no scroll_x_add_wrap runs for the narrow modes. The camera limits are written by nothing between
-       a clear and this load. */
-    a = p->x_screen;
+    /* LoadStageEntryBody (stage_entry.c): the screen byte goes to every entry's x_hi_screen and its low bit to every x_hi (the pixel's high
+       byte); entry 0's x_lo and y_lo (the in-screen bytes) come from the record; the other bytes of the positions stay as they are */
+    a = level_screen(p->x);
     for (unsigned s = 0; s < SCROLL_ENTRIES; s++) {
         g.x_hi_screen[s] = a;
-        g.scroll_x[s] = (uint32_t)(a & 1u) << 16;
+        g.scroll_x[s] = scroll_with_screen(g.scroll_x[s], (uint8_t)(a & 1u));
     }
-    g.scroll_x[0] = (uint32_t)((unsigned)(a & 1u) << 8 | p->x_in_screen) << 8;
-    a = p->y_screen;
+    g.scroll_x[0] = scroll_with_px_in_screen(g.scroll_x[0], level_in_screen(p->x));
+    a = level_screen(p->y);
     g.y_hi_screen[0] = a;
-    g.scroll_y[0] = (uint32_t)((unsigned)(a & 1u) << 8 | p->y_in_screen) << 8;
+    g.scroll_y[0] = scroll_with_screen(g.scroll_y[0], (uint8_t)(a & 1u));
+    g.scroll_y[0] = scroll_with_px_in_screen(g.scroll_y[0], level_in_screen(p->y));
     g.camera_mode = p->camera_mode;
     g.column_blocks[0] = p->column_blocks;
     g.scroll_x_min_screen = p->x_min_screen;
-    g.scroll_x_max = (uint16_t)(p->x_max_high << 8);        /* the low byte 0: cleared, nothing writes it before the entry loads */
+    g.scroll_x_max = scroll_limit_with_screen(g.scroll_x_max, p->x_max_screen);        /* x_max.hi only */
     g.scroll_y_min_screen = p->y_min_screen;
-    g.scroll_y_max = (uint16_t)(p->y_max_high << 8);
+    g.scroll_y_max = scroll_limit_with_screen(g.scroll_y_max, p->y_max_screen);
     if (g.stage_flags & SKIP_BIT) {
         g.stage_flags &= (uint8_t)~SKIP_BIT;
     } else {
@@ -228,10 +229,11 @@ static void load_stage_entry(uint8_t saved_screen, uint8_t saved_x)
             object_set_px_x_in_screen(&g.objects[0], a);
         } else {
             g.x_hi_screen[0] = saved_screen;
-            g.scroll_x[0] = (uint32_t)((unsigned)(saved_screen & 1u) << 8 | saved_x) << 8;   /* the fraction 0 as above */
+            g.scroll_x[0] = scroll_with_screen(g.scroll_x[0], (uint8_t)(saved_screen & 1u));
+            g.scroll_x[0] = scroll_with_px_in_screen(g.scroll_x[0], saved_x);
         }
         object_set_px_y(&g.objects[0], p->start_y);          /* the low byte set, the screen byte 0 */
-        object_set_px_x(&g.objects[0], object_px_x_in_screen(&g.objects[0]));
+        object_set_x_screen(&g.objects[0], 0);
         if (g.character != 0) {
             unsigned kind = g.objects[0].state;
 
@@ -246,10 +248,6 @@ static void load_stage_entry(uint8_t saved_screen, uint8_t saved_x)
     if (!(a & FIELD_RIGHT))
         g.objects[0].facing_left = a;
 }
-
-/* wanted from the stage's camera (core, stage_camera.c): the overlay's first and second scroll set-up. */
-void stage_setup_scroll_first(void);
-void stage_setup_scroll_second(void);
 
 /*
  * @routine 024E:0EC InitStage
@@ -297,25 +295,18 @@ WaitRun stage_init(void)
     return WAIT_DONE;
 }
 
-/* wanted from n-object (the object system): the pieces of the stage's object set-up and first spawns. */
-void object_clear_enemies(void);                       /* @routine 0046:28D ClearEnemySlots */
-void object_spawn_stage_row(unsigned row);             /* the stage overlay's SpawnStageObject */
-void object_stream_full_walk(void);                    /* @routine 0046:53E StreamFullWalk */
-void object_stream_section(unsigned section);          /* the object core: the section's stream record */
-/* wanted from n-front (the player): @routine 024D:0CB PlayerStageStart. */
-void player_start(void);                            /* @routine 01B9:... RichterStart (the player program's start vector) */
-void player_stage_start(void);
-
 #define ANCHOR_X 0x54
 #define ANCHOR_Y 0x55
 /* An anchor object's own state: the frames it holds (its second place). */
 typedef OBJECT_OWN_VIEW {
     uint8_t unused;
     uint8_t hold;                       /* $3510 (OBJ_WORK_E) */
-    uint8_t unused_3568;
+    uint8_t unused_2;
     uint8_t angle;                      /* $35C0 (OBJ_WORK_G, the original's angle_lo) */
 } AnchorOwn;
 OBJECT_OWN_FITS(AnchorOwn);
+OBJECT_OWN_PLACE(AnchorOwn, hold, 1);
+OBJECT_OWN_PLACE(AnchorOwn, angle, 3);
 #define ANCHOR_HOLD(o) (OBJECT_OWN(AnchorOwn, o)->hold)
 #define FIELD8E_SKIP_SECOND_PAIR 0x01
 #define FIELD8E_PAIR 0x20
@@ -353,8 +344,8 @@ void stage_spawn_rows_34(void)
     object_spawn_stage_row(4);
     g.objects[ANCHOR_X].x = (g.objects[ANCHOR_X].x - 0x10000u) & OBJ_POS_MASK;      /* the screen byte down one */
     g.objects[ANCHOR_Y].y = (g.objects[ANCHOR_Y].y - 0x10000u) & OBJ_POS_MASK;
-    g.objects[ANCHOR_X].vx = (int16_t)(4 << 8);     /* rows 3 and 4 just emptied both slots (object_spawn_stage_row): the low bytes are 0 */
-    g.objects[ANCHOR_Y].vy = (int16_t)(4 << 8);
+    object_set_vx_whole(&g.objects[ANCHOR_X], 4);   /* vx_hi and vy_hi 4 (stage_spawn.c SPEED_ONE) */
+    object_set_vy_whole(&g.objects[ANCHOR_Y], 4);
     ANCHOR_HOLD(&g.objects[ANCHOR_X]) = 0x20;
     ANCHOR_HOLD(&g.objects[ANCHOR_Y]) = 0x20;
     OBJECT_OWN(AnchorOwn, &g.objects[ANCHOR_X])->angle = 0;        /* the first one's angle cleared (angle_lo, $35C0) */
@@ -419,7 +410,7 @@ static void start_sound(uint8_t command)
 
 static void music_by_stage(void)                    /* a stage of $80 or more: $80 itself nothing, else the music stopped and $5A */
 {
-    if (g.stage == 0x80)
+    if (g.stage == STAGE_SECRET_BIT)
         return;
     sound_command_stop();
     start_sound(0x5A);
@@ -427,13 +418,13 @@ static void music_by_stage(void)                    /* a stage of $80 or more: $
 
 static void music_keep(void)                        /* the same, the fade's end sending the sound (bit 3) */
 {
-    g.stage_flags |= 0x08;
+    g.stage_flags |= FLAG_FADE_SOUND;
     music_by_stage();
 }
 
 static void music_boss(void)                        /* the music stopped and $5B kept and sent, with bit 3 */
 {
-    g.stage_flags |= 0x08;
+    g.stage_flags |= FLAG_FADE_SOUND;
     sound_command_stop();
     start_sound(0x5B);
 }
@@ -534,20 +525,20 @@ WaitRun stage_sub_start(void)
         player_stage_start();
         at = 0;
     }
-    if (!(g.stage_flags & 0x01)) {                /* StageStartPlain */
-        if (g.stage == 0x10) {
+    if (!(g.stage_flags & FIELD8E_SKIP_SECOND_PAIR)) {                /* StageStartPlain */
+        if (g.stage == STAGE_BOSS) {
             music_boss();
-        } else if (g.stage == 0x0C) {
+        } else if (g.stage == STAGE_KEEPS_MUSIC) {
             music_keep();
         }
         start_done();
         return WAIT_DONE;
     }
-    if (g.stage & 0x80)
+    if (g.stage & STAGE_SECRET_BIT)
         music_by_stage();
-    else if (g.stage == 0x0C)
+    else if (g.stage == STAGE_KEEPS_MUSIC)
         music_keep();
-    else if (g.stage == 0x10)
+    else if (g.stage == STAGE_BOSS)
         music_boss();
     else
         music_track_again();                        /* the first stage: the track the load chose, from its start */

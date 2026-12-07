@@ -7,6 +7,7 @@
 
 #include "data/stage5_data.h"
 #include "data/stage5_extra_tables.h"
+#include "data/data_internal.h"
 
 /* A kind of throw no maker of kind $27 gives (tools/tablegen gen_stage5.c throw_kind_reached). */
 static unsigned throw_kind(unsigned kind)
@@ -21,12 +22,12 @@ static unsigned throw_kind(unsigned kind)
 /* Eight bytes a kind and four a facing: the kind of throw (0 or 1) and the facing (a bit). */
 int16_t stage5_throw_vx(unsigned kind, unsigned facing_left)
 {
-    return stage5_data.extra_throws[throw_kind(kind)][facing_left & 1u].vx;
+    return stage5_data.extra_throws[throw_kind(kind)][data_index(facing_left, 2u, __func__)].vx;
 }
 
 int16_t stage5_throw_vy(unsigned kind, unsigned facing_left)
 {
-    return stage5_data.extra_throws[throw_kind(kind)][facing_left & 1u].vy;
+    return stage5_data.extra_throws[throw_kind(kind)][data_index(facing_left, 2u, __func__)].vy;
 }
 
 FrameList stage5_throw_list(unsigned kind)

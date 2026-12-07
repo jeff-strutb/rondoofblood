@@ -27,6 +27,7 @@ void tg_load_scene(unsigned scene);
 void tg_print(const char *fmt, ...);
 /* Ends with a message on stderr and exit status 1. */
 void tg_fail(const char *fmt, ...);
+unsigned tg_system_entry_count(unsigned stage, bool secret);     /* gen_system_lists.c: the entries of the stage's overlay */
 
 /* One generator: `emit` prints the file's text in the context loaded; `load` loads that context with the character and fill
    given. */
@@ -35,14 +36,13 @@ typedef struct TgUnit {
     const char *header;                 /* the schema header it includes, as "data/....h" */
     void (*load)(unsigned character, uint8_t fill);
     void (*emit)(void);
-    bool by_character;                  /* the text may differ by character: it is written for each, as two files */
 } TgUnit;
 
 /* Each generator file names its unit once, at file scope: TG_UNIT(tg_stage7, "stage7_data", "data/stage7_data.h", load, emit, false);
-   the unit adds itself to the generator's list as the program starts, so no list is shared between generator files. */
+   (the last argument is not used: a unit has one text for both characters, which the generator checks). The unit adds itself to the generator's list as the program starts, so no list is shared between generator files. */
 void tg_register(const TgUnit *unit);
-#define TG_UNIT(var, name, header, load, emit, by_character) \
-    const TgUnit var = { name, header, load, emit, by_character }; \
+#define TG_UNIT(var, name, header, load, emit, unused) \
+    const TgUnit var = { name, header, load, emit }; \
     __attribute__((constructor)) static void var##_register(void) { tg_register(&var); }
 
 /* ---- printing helpers ---- */
@@ -51,13 +51,17 @@ void tg_i8_array(const char *field, unsigned count, int8_t (*at)(unsigned i));
 void tg_u16_array(const char *field, unsigned count, uint16_t (*at)(unsigned i));
 void tg_i16_array(const char *field, unsigned count, int16_t (*at)(unsigned i));
 
-/* A frame list (pairs of frames to hold and a frame, a hold of 0 ending it), read from `bytes`, as a static array named `name`;
-   its pairs to the end and the end. Fails when no end comes within the 128 pairs a list's step can reach. */
+/* A frame list (pairs of frames to hold and a frame, a hold of 0 ending it), read from `bytes`, as a static array `name`_pairs of its
+   pairs up to and including the end mark (the mark's frame prints as 0: it is no part of the list), and `name` as the FrameList (a one-element
+   array of FrameListData, src/data/frame_list.h) of them, count being the pairs with the mark. Fails when no
+   end mark comes within the 128 pairs a list's step can reach. */
 void tg_frame_list(const char *name, const uint8_t *bytes);
-/* A frame list in the banks printed as its first `pairs` pairs only (to and past its end mark), for a list whose 128 pairs reach
-   bytes its context does not hold alike (written by the character's scene, say): the unit proves in a comment that no step of
-   `pairs` or more reaches it. */
-void tg_frame_list_first(const char *name, const uint8_t *bytes, unsigned pairs);
+void tg_frame_list_past(const char *name, const uint8_t *bytes, unsigned count, unsigned past);
+
+/* A file-menu text's glyph sources: a static array `name`_sources of FileMenuGlyph, one for each of its `count` codes, naming the table the
+   glyph is drawn from or GLYPH_FONT for the card's font (DrawGlyphPair: a first glyph, an even place, with the high byte $9C takes the
+   first table; a second glyph, an odd place, takes the table of its code $9CC9, $9C72 or $E081; any other comes from the font). */
+void tg_glyph_sources(const char *name, const uint16_t *codes, unsigned count);
 
 /* A VRAM list (its entries as the extraction readers give them, NULL for none) decoded in the context loaded into the pieces
    src/data/vram_list.h holds: static VramPieces `name`_busy and `name`_idle (the idle flag's bit 0 clear and set; the second a

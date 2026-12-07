@@ -100,6 +100,7 @@ B8S(companion_y_offsets, MT_COMPANION_Y_OFFSETS)
 B8S(companion_x_offsets, MT_COMPANION_X_OFFSETS)
 B8(attack_angles, MT_ATTACK_ANGLES)
 B8(frame_by_player_frame, MT_FRAME_BY_PLAYER_FRAME)
+static uint8_t frame_by_player_frame_past(unsigned i) { return maria_table8(MT_FRAME_BY_PLAYER_FRAME, 2 + i); }
 B16S(walk_speeds, MT_WALK_SPEEDS)
 B16S(fall_drift_speeds, MT_FALL_DRIFT_SPEEDS)
 B16S(slide_speeds, MT_SLIDE_SPEEDS)
@@ -123,19 +124,18 @@ static uint8_t animation_hitbox_index(unsigned i) { return (uint8_t)(maria_table
 
 /* ---- the counts that come from the values of the game's own tables ---- */
 
-/* The crash sounds: maria_attack.c crash_start reads sound (kind less $0D, in a byte) of the kind the table gives for the item in
-   hand (0 to 8). Kind 0 (item 1) gives $F3. */
-static unsigned crash_sound_count(void)
+/* The crash sounds: maria_attack.c crash_start reads sound (kind less $0D) of the kind the table gives for the item in hand (0 to 8).
+   The table holds the seven crash kinds $0D to $13 (MariaCrashSounds $A3B6 to MariaCrashHandlers $A4F9's seven); the one item whose
+   kind is 0 (item 1) has no crash and crash_start stops on it before the read. */
+#define CRASH_SOUNDS 7u
+static void check_crash_kinds(void)
 {
-    unsigned most = 0;
-
     for (unsigned item = 0; item < ITEMS; item++) {
-        unsigned index = (uint8_t)(maria_table8(MT_CRASH_KINDS, item) - 0x0Du);
+        unsigned kind = maria_table8(MT_CRASH_KINDS, item);
 
-        if (index > most)
-            most = index;
+        if (kind != 0 && (kind < 0x0Du || kind >= 0x0Du + CRASH_SOUNDS))
+            tg_fail("item %u gives crash kind $%02X, outside the crash sounds' kinds $0D to $13", item, kind);
     }
-    return most + 1u;
 }
 
 /* The probe offsets: maria_read_at_offset (maria_climb.c) reads the pair at an offset: the climb low looks (states 5 and 6) and
@@ -202,8 +202,11 @@ static void check_domains(void)
             tg_fail("MariaSlotPlaceByState %u is not the start of a pair", state);
     if (probe_offset_count() % 2u || slot_place_count() % 2u)
         tg_fail("the probe offsets' or slot places' byte count is not whole pairs");
-    if (crash_sound_count() != 244u)
-        tg_fail("the crash sounds' count is not the header's 244");
+    check_crash_kinds();
+    /* every frame's hitbox number lies inside the table's 16 records (the original's index table holds 88 numbers) */
+    for (unsigned frame = 0; frame < 88u; frame++)
+        if (animation_hitbox_index(frame) >= 16u)
+            tg_fail("frame %u has hitbox number %u, past the 16 records", frame, animation_hitbox_index(frame));
     if (probe_offset_count() != 8u)
         tg_fail("the probe offsets' count is not the header's 8");
     if (slot_place_count() != 20u)
@@ -214,6 +217,34 @@ static void check_domains(void)
 
 /* The animations the game starts for her (slot 0), as the player's lists: every call of maria_animation_set and
    maria_set_animation (stage_flow.c), and the writes of ANIMATION(o) of player/maria_*.c. The file is the caller's. */
+/* The idle chain: maria_stand.c stand_frame, step 0 of state 0, when her animation has stopped, with no push on the floor and all
+   three columns under her solid, starts the animation whose number is the one that stopped plus one (o->animation++, then
+   maria_animation_set: its step 0; the reference's INC8(OBJ->work_a) then MariaSetAnimation, maria_stand.c line 244-246). Which
+   animation can have stopped there: state 0 is entered at step 0 only by maria_stand (animation 1) or by the stage's start (animation 0:
+   its list ends with $FE, so it never stops); stand_frame's own start of the look is animation 7. So the chain starts at 1 and at 7 and
+   goes on from each animation whose list ends with $FF (a list ending with $FE starts over and never stops). */
+static unsigned list_steps(const uint8_t *bytes);
+
+static bool idle_chain_started(unsigned animation)
+{
+    static const uint8_t bases[] = { 1u, 7u };
+
+    for (unsigned b = 0; b < sizeof bases; b++) {
+        unsigned n = bases[b];
+
+        while (n < ANIMATIONS) {
+            const uint8_t *bytes = maria_animation_list(n);
+
+            if (bytes[2u * (list_steps(bytes) - 1u)] != 0xFFu)
+                break;                                          /* an $FE record: it starts over, it does not stop */
+            n++;
+            if (n == animation)
+                return true;
+        }
+    }
+    return false;
+}
+
 static bool player_started(unsigned animation)
 {
     static const uint8_t constants[] = {
@@ -235,6 +266,8 @@ static bool player_started(unsigned animation)
     for (unsigned i = 0; i < sizeof constants; i++)
         if (constants[i] == animation)
             return true;
+    if (idle_chain_started(animation))                          /* maria_stand.c stand_frame: the animation after the one that stopped */
+        return true;
     for (unsigned i = 0; i < 4u; i++)                           /* maria_air.c maria_ledge_pose; maria_climb.c maria_climb_pad */
         if (maria_table8(MT_LEDGE_ANIMATIONS, i) == animation || maria_table8(MT_CLIMB_TURN_ANIMATIONS, i) == animation)
             return true;
@@ -395,19 +428,19 @@ static void emit(void)
     check_domains();
     lists();
     tg_print("\nconst MariaData maria_data = {\n");
-    u8("animation_sounds", 256, animation_sounds);                      /* by her frame, a byte */
+    u8("animation_sounds", 88, animation_sounds);                      /* by her frame ($C1A8 to $C200) */
     u8("foot_y_by_state", STATES, foot_y_by_state);                     /* by her state */
     u8("hit_timers", 8, hit_timers);                                    /* hit_taken & 7 (maria_frame.c HIT_KINDS) */
     u8("crash_kinds", ITEMS, crash_kinds);                              /* the item in hand */
-    u8("crash_sounds", crash_sound_count(), crash_sounds);
+    u8("crash_sounds", CRASH_SOUNDS, crash_sounds);
     u8("item4_by_state", STATES, item4_by_state);                       /* her state (maria_attack.c) */
     u8("ledge_states", 4, ledge_states);                                /* her facing plus 0 or 2: maria_air.c ledge_hold */
     u8("ledge_frames", 4, ledge_frames);
     u8("ledge_animations", 4, ledge_animations);
-    i8("ledge_nudge_x", 256, ledge_nudge_x);                            /* g.column_x[0], a byte */
-    i8("ledge_nudge_y", 256, ledge_nudge_y);
-    i8("ledge_nudge_x_behind", 256, ledge_nudge_x_behind);
-    i8("ledge_nudge_y_behind", 256, ledge_nudge_y_behind);
+    i8("ledge_nudge_x", 8, ledge_nudge_x);                            /* g.column_x[0]: the pixel across its tile, 0 to 7 ($ABFF to $AC07, the next three the same) */
+    i8("ledge_nudge_y", 8, ledge_nudge_y);
+    i8("ledge_nudge_x_behind", 8, ledge_nudge_x_behind);
+    i8("ledge_nudge_y_behind", 8, ledge_nudge_y_behind);
     i16("climb_move_speeds_x", CLIMB_WAYS, climb_move_speeds_x);        /* state 5 to 8 less 5 */
     i16("climb_move_speeds_y", CLIMB_WAYS, climb_move_speeds_y);
     u8("climb_pads_a", CLIMB_WAYS, climb_pads_a);                       /* state 5 to 8 less 5: maria_climb_pad, from the two frames */
@@ -430,14 +463,15 @@ static void emit(void)
     i8("column_offsets", 10, column_offsets);                           /* twice a column (0 to 4) plus her facing */
     i8("wall_reach", 2, wall_reach);                                    /* the side, 0 or 1 (player_camera_move.c) */
     u8("wall_push_bits", 2, wall_push_bits);
-    u8("animation_hitbox_index", 256, animation_hitbox_index);          /* her frame, a byte */
-    records("animation_hitbox", 64, 4u, 2u, MT_ANIMATION_HITBOX);       /* (index << 2) in a byte, plus 0 to 3: 64 records */
+    u8("animation_hitbox_index", 88, animation_hitbox_index);           /* her frame (MariaAnimationHitboxIndex $C200 to $C258) */
+    records("animation_hitbox", 16, 4u, 2u, MT_ANIMATION_HITBOX);       /* $C258 to $C29A: 16 records of four bytes */
     i8("companion_y_offsets", 4, companion_y_offsets);                  /* (slot less 1) of slots 1 and 2, or'd with bit 1 */
     i8("companion_x_offsets", 4, companion_x_offsets);
     records("slot_places", slot_place_count() / 2u, 2u, 2u, MT_SLOT_PLACES);
     u8("slot_place_by_state", STATES, slot_place_by_state);             /* her state */
     u8("attack_angles", FACINGS, attack_angles);
-    u8("frame_by_player_frame", 256, frame_by_player_frame);            /* her frame less $53, in a byte */
+    u8("frame_by_player_frame", 2, frame_by_player_frame);
+    u8("frame_by_player_frame_past", 6, frame_by_player_frame_past);              /* her frame less $53: $D3D1 to MariaCrash0Object at $D3D3 */
     i16("wall_lifts", 6, wall_lifts);                                   /* the wall probe's columns, 0 to 5 (WALL_COLUMNS) */
     i16("walk_speeds", FACINGS, walk_speeds);
     i16("fall_drift_speeds", FACINGS, fall_drift_speeds);

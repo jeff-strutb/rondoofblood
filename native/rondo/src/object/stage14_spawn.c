@@ -5,11 +5,14 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage14_tables.h"
 #include "math/math.h"
 #include "object/stage14.h"
+#include "object/stage5_level.h"
 #include "player/player.h"
 #include "system/channels.h"
 
@@ -17,6 +20,20 @@
 #define END_SLOT_30 0x40u
 #define HIT_DEAD 0x80u                  /* hit_status bit 7 */
 #define HIT_BIT(o) (((o)->hit_status & HIT_DEAD) != 0)
+
+/* Table entries counted from the disc (sector 1619): the tables end where the next one or code begins. */
+#define FLIER_STATES 3u                 /* $B1D8: $B1DE $B255 $B2A1, then $D220 */
+#define RIDER_STATES 3u                 /* $B2F4: $B2FA $B303 $B319, then $D220 */
+#define PEST_STATES 5u                  /* $B337: $B37F $B388 $B3B7 $B4BE $B533, then code */
+#define HEAD_STATES 4u                  /* $B61D: $B63D $B646 $B68D $B71E, then code */
+#define FACINGS 2u                      /* $B58D, $B58F, $B591: a byte a facing, then the next table */
+#define PIECE_PICKS 8u                  /* $B773: four bytes a pick, eight picks */
+
+static void stop(const char *where, unsigned value, unsigned limit)
+{
+    fprintf(stderr, "rondo: stage14_spawn.c %s: %u is past the %u entries of the table\n", where, value, limit);
+    exit(1);
+}
 
 /* The first slot from `first` to `end` with no kind, as the original's own scans find it: not emptied. -1 when there is none. */
 static int first_empty(unsigned first, unsigned end)
@@ -28,18 +45,18 @@ static int first_empty(unsigned first, unsigned end)
     return -1;
 }
 
+#define SCREEN_PIXELS 0x0100u
+
 /* @routine 161B:112 CapPlayerXOnScreen1: on the scroll's screen 1 the player's X low byte is kept at $36 or more. */
 static void cap_player_x_on_screen_1(void)
 {
     Object *p = &g.objects[PLAYER_SLOT];
+    uint16_t scroll = scroll_level_x(0);
 
-    if (g.x_hi_screen[0] != 1)
+    if (scroll < SCREEN_PIXELS || scroll >= 2u * SCREEN_PIXELS)     /* the scroll's screen is 1 (enemies_l8_st26.c:246) */
         return;
-    if (object_px_x_in_screen(p) >= 0x36)
+    if (object_px_x_in_screen(p) >= 0x36)       /* the player's x_lo alone (enemies_l8_st26.c:246-253) */
         return;
-    /* B: the X's low byte alone, as the original: the player's X screen byte and fraction are his own run-time state. (It is 0 from player_start
-       and every camera move keeps it, but object_copy_place from a holder and a 24-bit object_apply_velocity of his slot can write it, and the
-       holders' X screen is not bounded to 0: not proven always 0, so it is kept.) */
     object_set_px_x_in_screen(p, 0x36);
 }
 
@@ -58,11 +75,12 @@ OBJECT_OWN_FITS(Stage14SpawnerOwn);
 #define DIVER_FIRST 0x11u               /* the slots a kind $55 is started in: $11 to $1F */
 #define DIVER_KIND 0x55
 #define DIVER_WAIT 0xD0
-#define SCROLL_X_LAST_SCREEN 9
-#define SCROLL_X_FIRST_FROM 0xA0
-#define SCROLL_X_LAST_UNTIL 0x20
-#define SCROLL_Y_SCREENS 2
-#define SCROLL_Y_UNTIL 0xD0
+#define SCROLL_X_FIRST_FROM 0x01A0u     /* the window of the scroll's X: from screen 1 offset $A0 to screen 9 offset $20 (enemies_l8_st26.c:750-767) */
+#define SCROLL_X_LAST_UNTIL 0x0920u
+#define SCROLL_X_SCREEN_1 0x0100u       /* and the screens before 1 */
+#define SCROLL_Y_UNTIL 0x01D0u          /* the scroll's Y: screens 0 and 1, the offset under $D0 (enemies_l8_st26.c:784-790) */
+#define SCROLL_Y_SCREENS_END 0x0200u
+#define SCROLL_Y_OFFSET_END 0xD0u
 
 /*
  * @routine 161B:126 SpawnerWithScrollGates
@@ -86,7 +104,7 @@ void stage14_kind_2b(unsigned slot)
     }
     if (o->state == 1) {
         if (o->start_arg != 0)
-            list_channel_start(SPAWNER_LIST_CHANNEL, 2, SPAWNER_LIST);
+            list_channel_start(SPAWNER_LIST_CHANNEL, LIST_KIND_ONCE, SPAWNER_LIST);
         o->state++;
         return;
     }
@@ -100,27 +118,24 @@ void stage14_kind_2b(unsigned slot)
     if (to < 0)
         return;
     if (o->start_arg == 0) {
-        uint8_t screen = g.x_hi_screen[0];
+        uint16_t scroll = scroll_level_x(0);
 
-        if (screen < SCROLL_X_LAST_SCREEN) {
-            if (screen == 1 && scroll_px_in_screen(g.scroll_x[0]) < SCROLL_X_FIRST_FROM)
-                return;
-        } else {
-            if (screen != SCROLL_X_LAST_SCREEN)
-                return;
-            if (scroll_px_in_screen(g.scroll_x[0]) >= SCROLL_X_LAST_UNTIL)
-                return;
-        }
+        if (scroll >= SCROLL_X_SCREEN_1 && scroll < SCROLL_X_FIRST_FROM)
+            return;
+        if (scroll >= SCROLL_X_LAST_UNTIL)
+            return;
         object_start_at_place(FLIER_KIND, slot, (unsigned)to);
         g.objects[to].start_arg = own->count;
         own->count++;
         own->wait = (uint8_t)((next_random(&g.random) & 0x3Fu) + 0x80u);
         return;
     }
-    if (g.y_hi_screen[0] >= SCROLL_Y_SCREENS)
-        return;
-    if (scroll_px_in_screen(g.scroll_y[0]) >= SCROLL_Y_UNTIL)
-        return;
+    {
+        uint16_t scroll = scroll_level_y(0);
+
+        if (scroll >= SCROLL_Y_SCREENS_END || level_in_screen(scroll) >= SCROLL_Y_OFFSET_END)
+            return;
+    }
     to = first_empty(DIVER_FIRST, SLOTS_END);
     if (to < 0)
         return;
@@ -131,9 +146,8 @@ void stage14_kind_2b(unsigned slot)
 
 /* Kind $2C's own state: the flier that comes in from a side. Its rider (kind $2D) is started with its owner's slot at place 0. */
 typedef OBJECT_OWN_VIEW {
-    uint8_t phase;                      /* place 0 (work_d): the angle of its bob, 2 more a frame */
-    uint8_t wait;                       /* place 1 (work_e): frames it bobs before it goes on */
-    uint8_t unused_2;                   /* place 2 (work_f): set to $F0 as it starts, never read */
+    uint8_t phase;                      /* the angle of its bob, 2 more a frame */
+    uint8_t wait;                       /* frames it bobs before it goes on */
 } Stage14FlierOwn;
 OBJECT_OWN_FITS(Stage14FlierOwn);
 
@@ -143,11 +157,10 @@ typedef OBJECT_OWN_VIEW {
 OBJECT_OWN_FITS(Stage14RiderOwn);
 
 #define FLIER_BOX_DY 0x04
-#define FLIER_UNUSED_START 0xF0
-#define FLIER_FROM_LEFT_X 0xF0
+#define FLIER_FROM_LEFT_X ((uint16_t)-0x10)
 #define FLIER_FROM_LEFT_VX 0x0010
-#define FLIER_FROM_RIGHT_X 0x10
-#define FLIER_FROM_RIGHT_VX ((int16_t)0xFE40)
+#define FLIER_FROM_RIGHT_X 0x0110u
+#define FLIER_FROM_RIGHT_VX (-0x01C0)
 #define FLIER_ABOVE_PLAYER 0x10
 #define RIDER_KIND 0x2D
 #define BOB_SWING 0x0100u               /* the bob's scale: the cosine of the phase of 1 pixel a frame */
@@ -165,21 +178,19 @@ OBJECT_OWN_FITS(Stage14RiderOwn);
 static void flier_load(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    Stage14FlierOwn *own = OBJECT_OWN(Stage14FlierOwn, o);
     bool from_left = false;
     int to;
 
     (void)object_load_record(slot);
     o->hitbox_dy = FLIER_BOX_DY;
-    own->unused_2 = FLIER_UNUSED_START;
     if ((o->start_arg & 0x03u) == 0)
         from_left = (next_random(&g.random) & 0x03u) != 0;
     if (from_left) {
         o->facing_left = 1;
-        object_set_px_x(o, (uint16_t)(0xFF00u | FLIER_FROM_LEFT_X));     /* screen $FF, low byte $F0: the whole pixel */
+        object_set_px_x(o, FLIER_FROM_LEFT_X);
         o->vx = FLIER_FROM_LEFT_VX;
     } else {
-        object_set_px_x(o, (uint16_t)(0x0100u | FLIER_FROM_RIGHT_X));    /* screen 1, low byte $10 */
+        object_set_px_x(o, FLIER_FROM_RIGHT_X);
         o->vx = FLIER_FROM_RIGHT_VX;
     }
     object_set_px_y(o, (uint16_t)(object_px_y(&g.objects[PLAYER_SLOT]) - FLIER_ABOVE_PLAYER));
@@ -196,7 +207,7 @@ static void flier_load(unsigned slot)
 /* The bob of both of its waits: its Y speed the cosine of its phase (at 1 pixel), and the phase on by 2. */
 static void flier_bob_speed(Object *o, Stage14FlierOwn *own)
 {
-    o->vy = (int16_t)(uint16_t)(scale_by_cosine(own->phase, BOB_SWING) >> 8);
+    o->vy = scale_by_cosine(own->phase, BOB_SWING);
 }
 
 /*
@@ -251,7 +262,7 @@ void stage14_kind_2c(unsigned slot)
     case 0: flier_load(slot); break;
     case 1: flier_bob_until_random(slot); break;
     case 2: flier_bob_and_count(slot); break;
-    default: break;
+    default: stop("kind $2C state", g.objects[slot].state, FLIER_STATES);
     }
 }
 
@@ -280,7 +291,9 @@ void stage14_kind_2d(unsigned slot)
         o->hitbox_dy = RIDER_BOX_DY;
         break;
     case 1:
-        owner = OBJECT_OWN(Stage14RiderOwn, o)->owner % OBJECT_SLOTS;
+        owner = OBJECT_OWN(Stage14RiderOwn, o)->owner;
+        if (owner >= OBJECT_SLOTS)
+            stop("kind $2D owner slot", owner, OBJECT_SLOTS);
         source = &g.objects[owner];
         object_copy_place(owner, slot);
         if (source->kind == 0) {
@@ -295,7 +308,7 @@ void stage14_kind_2d(unsigned slot)
         object_apply_velocity_y(slot);
         break;
     default:
-        break;
+        stop("kind $2D state", o->state, RIDER_STATES);
     }
 }
 
@@ -304,8 +317,8 @@ typedef OBJECT_OWN_VIEW {
     uint8_t wait;                       /* place 0 (work_d): frames of the spit's rest, then of its spit */
     uint8_t frames;                     /* place 1 (work_e): counts every frame */
     uint8_t angle;                      /* place 2 (work_f): the heading it flies on */
-    uint16_t speed;                     /* places 3 (high) and 4 (low): 8.8 */
-    uint8_t point;                      /* place 5 (work_i): the point it heads for (0 to 7) */
+    uint16_t speed;                     /* 8.8 */
+    uint8_t point;                      /* the point it heads for (0 to 7) */
     uint8_t point_wait;                 /* place 6 (work_j): frames before it picks another point */
     uint8_t flight;                     /* place 7 (work_k): frames before it spits */
 } Stage14PestOwn;
@@ -314,7 +327,8 @@ OBJECT_OWN_FITS(Stage14PestOwn);
 #define PEST_FLIGHT_START 0x80
 #define PEST_HIT_PIECE_KIND 0x92
 #define PEST_HIT_BEFORE_STATE 4
-#define PEST_HIT_RISE ((int16_t)0xFC00)
+#define PEST_PIECE(slot) ((slot) + 1u)  /* the kind $92 piece goes in the next slot */
+#define PEST_HIT_RISE (-0x0400)
 #define PEST_HIT_INVULN 0x16
 #define PEST_HIT_FRAME 0x09
 #define PEST_POINT_PICKS 8
@@ -323,9 +337,9 @@ OBJECT_OWN_FITS(Stage14PestOwn);
 #define PEST_FACE_EVERY 0x1F            /* it faces the player when its frame count's low five bits are 0 */
 #define PEST_POINT_WAIT_BASE 0x30
 #define PEST_TURN_STEP 2
-#define PEST_SPEED_TOP 0x01C0           /* its speed's cap: the high byte 1 and the low byte $C0, each tested */
+#define PEST_SPEED_TOP 0x01C0           /* its speed's cap, tested a byte at a time as the reference does (stage0e_objects_c.c:200-207) */
 #define PEST_SPEED_STEP 0x10
-#define PEST_SPEED_LEAST 0x80           /* it stops slowing at a high byte of 0 and a low byte under $80 */
+#define PEST_SPEED_LEAST 0x80           /* it stops slowing under this speed (stage0e_objects_c.c:360) */
 #define PEST_NEAR_POINT 0x08            /* its heading within 4 either way of the point's */
 #define SPIT_REST_SOUND 0x89
 #define SPIT_SOUND 0x07
@@ -358,7 +372,7 @@ static void pest_head_for_random_point(unsigned slot)
         return;
     }
     if ((own->frames & PEST_FACE_EVERY) == 0)
-        o->facing_left = object_side_of_player(slot) & 1u;
+        o->facing_left = object_left_of_player(slot);
     (void)object_play_list(slot, stage14_list(S14_LIST_HEAD_POINT));
     if (own->point_wait == 0) {
         own->point_wait = (uint8_t)((next_random(&g.random) & 0x3Fu) + PEST_POINT_WAIT_BASE);
@@ -371,13 +385,13 @@ static void pest_head_for_random_point(unsigned slot)
     now = (uint8_t)(turn_angle_toward(own->angle, aim, PEST_TURN_STEP) & 0xFEu);
     own->angle = now;
     if ((uint8_t)(now - aim + 4u) < PEST_NEAR_POINT) {
-        if ((own->speed >> 8) >= 1u && (own->speed & 0xFFu) >= (PEST_SPEED_TOP & 0xFFu))
+        if ((uint8_t)step_whole((int16_t)own->speed) >= (uint8_t)step_whole((int16_t)PEST_SPEED_TOP) && step_fraction((int16_t)own->speed) >= step_fraction((int16_t)PEST_SPEED_TOP))
             own->speed = PEST_SPEED_TOP;
         else
             own->speed = (uint16_t)(own->speed + PEST_SPEED_STEP);
         return;
     }
-    if ((own->speed >> 8) == 0 && (own->speed & 0xFFu) < PEST_SPEED_LEAST)
+    if (own->speed < PEST_SPEED_LEAST)
         return;
     own->speed = (uint16_t)(own->speed - PEST_SPEED_STEP);
 }
@@ -397,7 +411,7 @@ static void pest_spit_then_rest(unsigned slot)
 
     if (o->substate == 0) {
         if ((own->frames & PEST_FACE_EVERY) == 0)
-            o->facing_left = object_side_of_player(slot) & 1u;
+            o->facing_left = object_left_of_player(slot);
         (void)object_play_list(slot, stage14_list(S14_LIST_SPIT));
         if (--own->wait != 0)
             return;
@@ -438,7 +452,7 @@ static void pest_fall(unsigned slot)
 
     object_apply_gravity(slot);
     object_apply_velocity_y(slot);
-    if (object_y_screen(o) == FLOOR_SCREEN) {
+    if (object_px_y(o) >= FLOOR_SCREEN * SCREEN_PIXELS && object_px_y(o) < (FLOOR_SCREEN + 1u) * SCREEN_PIXELS) {     /* y_hi == 1 (calls_b36.c:405) */
         object_clear(slot);
         return;
     }
@@ -459,12 +473,12 @@ static void pest_fall(unsigned slot)
 static void pest_hit(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    Object *piece = &g.objects[slot + 1u];
+    Object *piece = &g.objects[PEST_PIECE(slot)];
 
     if (o->state >= PEST_HIT_BEFORE_STATE || !HIT_BIT(o))
         return;
-    object_clear(slot + 1u);
-    object_start_at_place(PEST_HIT_PIECE_KIND, slot, slot + 1u);
+    object_clear(PEST_PIECE(slot));
+    object_start_at_place(PEST_HIT_PIECE_KIND, slot, PEST_PIECE(slot));
     piece->vy = PEST_HIT_RISE;
     piece->invuln_timer = PEST_HIT_INVULN;
     o->frame = PEST_HIT_FRAME;
@@ -502,11 +516,12 @@ void stage14_kind_2e(unsigned slot)
     case 2: pest_head_for_random_point(slot); break;
     case 3: pest_spit_then_rest(slot); break;
     case 4: pest_fall(slot); break;
-    default: break;
+    default: stop("kind $2E state", o->state, PEST_STATES);
     }
 }
 
 #define SCATTER_SPEED_MASK 0x1F
+#define SCATTER_WHOLE 0x0100u           /* a whole pixel a frame */
 #define SCATTER_SPEED_AWAY 0x0400u
 
 /*
@@ -527,16 +542,18 @@ void stage14_kind_2f(unsigned slot)
         return;
     }
     (void)object_load_record(slot);
-    /* Kind $2F starts only in a slot object_find_free emptied (the pest's spit): the X speed's low byte is 0 here. */
-    o->vx = stage14_scatter_step(o->facing_left);
+    if (o->facing_left >= FACINGS)
+        stop("kind $2F scatter by its facing", o->facing_left, FACINGS);
+    /* The reference writes the X speed's high byte alone (calls_b36.c:443). */
+    object_set_vx_whole(o, (int8_t)(stage14_scatter_step(o->facing_left) >> 8));
     object_apply_velocity_x(slot);
     object_set_velocity_from_angle(o, stage14_scatter_angle(o->facing_left),
-                                   (uint16_t)((next_random(&g.random) & SCATTER_SPEED_MASK) << 8));
+                                   (uint16_t)((next_random(&g.random) & SCATTER_SPEED_MASK) * SCATTER_WHOLE));
     object_apply_velocity(slot);
     object_set_velocity_from_angle(o, stage14_scatter_heading(o->facing_left), SCATTER_SPEED_AWAY);
 }
 
-/* Kind $31's own state: its wait, a word the original kept as its high byte (place 0) and its low byte (place 1). */
+/* Kind $31's own state: its wait, one 16-bit count. */
 typedef OBJECT_OWN_VIEW {
     uint16_t wait;
 } Stage14DripOwn;
@@ -546,7 +563,7 @@ OBJECT_OWN_FITS(Stage14DripOwn);
 #define DRIP_KIND 0x32
 #define DRIP_WAIT_MASK 0x3F
 #define DRIP_WAIT_BASE 0x40
-#define DRIP_AGAIN 0x0100u              /* its wait's high byte 1 after a drip */
+#define DRIP_AGAIN 0x0100u              /* what a drip's wait is made of besides its roll */
 
 static uint8_t drip_random_wait(void)
 {
@@ -572,7 +589,7 @@ void stage14_kind_31(unsigned slot)
         own->wait = drip_random_wait();
         return;
     }
-    if (object_y_screen(o) != 0)
+    if (object_px_y(o) >= SCREEN_PIXELS)        /* y_hi != 0 (calls_b32.c:199) */
         return;
     if (own->wait != 0) {
         own->wait--;
@@ -584,16 +601,15 @@ void stage14_kind_31(unsigned slot)
         return;
     }
     object_start_at_place(DRIP_KIND, slot, (unsigned)drip);
-    own->wait = (uint16_t)((next_random(&g.random) & DRIP_WAIT_MASK) | DRIP_AGAIN);
+    own->wait = (uint16_t)(DRIP_AGAIN + (next_random(&g.random) & DRIP_WAIT_MASK));
 }
 
 /* Kind $32's own state: the drip that becomes a homing head (the kind $2C, $2E and $34 fall about it). */
 typedef OBJECT_OWN_VIEW {
-    uint8_t unused_0;
-    uint8_t angle;                      /* place 1 (work_e): the heading it homes on */
-    uint16_t speed;                     /* places 2 (high) and 3 (low): 8.8; only the low byte is tested against its top */
-    uint8_t wait;                       /* place 4 (work_h): frames it is shown or held */
-    uint8_t frames;                     /* place 5 (work_i): counts every frame */
+    uint8_t angle;                      /* the heading it homes on */
+    uint16_t speed;                     /* 8.8 */
+    uint8_t wait;                       /* frames it is shown or held */
+    uint8_t frames;                     /* counts every frame */
 } Stage14HeadOwn;
 OBJECT_OWN_FITS(Stage14HeadOwn);
 
@@ -661,7 +677,7 @@ static void head_home(unsigned slot)
     Object *o = &g.objects[slot];
     Stage14HeadOwn *own = OBJECT_OWN(Stage14HeadOwn, o);
     const Object *player = &g.objects[PLAYER_SLOT];
-    uint8_t screen = object_y_screen(o);
+    uint8_t screen = (uint8_t)(object_px_y(o) >> 8);        /* y_hi, then y_lo apart: the reference's own test (calls_b34.c:924-932) */
 
     if (screen != 0) {
         if ((screen & 0x80u) == 0) {
@@ -675,13 +691,13 @@ static void head_home(unsigned slot)
         }
     }
     (void)object_play_list(slot, stage14_list(S14_LIST_HEAD));
-    o->facing_left = object_side_of_player(slot) & 1u;
+    o->facing_left = object_left_of_player(slot);
     if ((own->frames & 1u) == 0) {
         uint8_t aim = angle_between(object_px_x(o), object_px_y(o), object_px_x(player), object_px_y(player));
 
         own->angle = turn_angle_toward(own->angle, aim, HEAD_TURN_STEP);
     }
-    if ((own->speed & 0xFFu) < HEAD_SPEED_TOP)
+    if (step_fraction((int16_t)own->speed) < HEAD_SPEED_TOP)      /* the speed's low byte alone (calls_b34.c:951) */
         own->speed = (uint16_t)(own->speed + HEAD_SPEED_STEP);
     object_set_velocity_from_angle(o, own->angle, own->speed);
     object_apply_velocity(slot);
@@ -745,7 +761,7 @@ void stage14_kind_32(unsigned slot)
     case 1: head_spawn_while_waiting(slot); break;
     case 2: head_home(slot); break;
     case 3: head_break_into_five(slot); break;
-    default: break;
+    default: stop("kind $32 state", o->state, HEAD_STATES);
     }
 }
 
@@ -764,9 +780,7 @@ void stage14_kind_34(unsigned slot)
     Object *o = &g.objects[slot];
 
     if (o->state != 0) {
-        uint8_t screen = object_y_screen(o);
-
-        if (screen != 0 && (screen & 0x80u) == 0) {
+        if (object_px_y_signed(o) >= 0x100) {      /* y_hi from 1 to $7F (calls_b39.c:114) */
             object_clear(slot);
             return;
         }
@@ -776,6 +790,8 @@ void stage14_kind_34(unsigned slot)
     }
     (void)object_load_record(slot);
     o->frame = (uint8_t)((next_random(&g.random) & PIECE_FRAME_MASK) + PIECE_FRAME_BASE);
+    if (o->start_arg >= PIECE_PICKS)
+        stop("kind $34 speeds by its start argument", o->start_arg, PIECE_PICKS);
     o->vx = stage14_piece_vx(o->start_arg);
     o->vy = stage14_piece_vy(o->start_arg);
 }

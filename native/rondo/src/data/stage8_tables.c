@@ -1,20 +1,21 @@
 /*
  * stage8_tables.c: the readers of stage 8's objects' tables (stage8_tables.h), over the tables as the game holds them
- * (stage8_data.h, written by tools/tablegen). Each reader indexes as the original's code did: an index in a byte where it took
- * one, so a reader gives what the original read for every index the game can pass.
+ * (stage8_data.h, written by tools/tablegen). A table that held a count of its own is read by an index checked against that count:
+ * an index past it stops the run with a message naming the reader, the index and the count. A table whose index the original
+ * masked to its size (a count of two, four, eight or sixteen) keeps the mask.
  */
 #include <stdio.h>
 #include <stdlib.h>
 
 #include "data/stage8_data.h"
 #include "data/stage8_tables.h"
+#include "data/data_internal.h"
 
 #define LEAPS 5
 #define CARRIER_LISTS 4
 #define LOBBER_LISTS 4
 #define LIFT_ROOM_FIRST_SLOT 0x10u
 #define LIFT_ROOM_PIECES 16u
-#define LEAPER_CHOICE_MASK 0x0Fu
 #define BONES_FIRST_BOX_FRAME 0x5Au
 #define BURNER_FIRST_BOX_FRAME 0x9Cu
 #define CARRIER_FIRST_FRAME 0x43u
@@ -22,16 +23,18 @@
 #define THROWER_PART_FIRST_FRAME 0x1Eu
 #define PILLAR_FIRST_FRAME 0x8Au
 
-/* A list a pick or argument reaches that the tables have none for: one no table or stream of the game gives (tools/tablegen
-   gen_stage8.c names what each list is written for). */
-static FrameList present(FrameList list, const char *what, unsigned index)
+/* An index past a table's own entries: the original has no entry there. Say which reader, the index and the entry count, and stop. */
+static unsigned within(const char *reader, unsigned index, unsigned count)
 {
-    if (!list) {
-        fprintf(stderr, "rondo: stage 8 has no %s list %u\n", what, index);
+    if (index >= count) {
+        fprintf(stderr, "rondo: %s: index %u is past the table's %u entries\n", reader, index, count);
         exit(1);
     }
-    return list;
+    return index;
 }
+
+#define COUNT(a) ((unsigned)(sizeof(a) / sizeof((a)[0])))
+#define AT(reader, array, index) (stage8_data.array[within(reader, (index), COUNT(stage8_data.array))])
 
 /* ---- the leaper ---- */
 
@@ -42,13 +45,13 @@ FrameList stage8_leaper_list(void)
 
 uint8_t stage8_leaper_choice(unsigned distance_step)
 {
-    return stage8_data.leaper_choices[distance_step & LEAPER_CHOICE_MASK];
+    return stage8_data.leaper_choices[data_index(distance_step, 16u, __func__)];
 }
 
 /* The leaps are 0 to 4 (stage8_leaper.c sets no other). */
 Stage8Speed stage8_leaper_leap(unsigned facing_left, unsigned leap)
 {
-    return stage8_data.leaper_leaps[facing_left & 1u][leap % LEAPS];
+    return stage8_data.leaper_leaps[facing_left & 1u][data_index(leap, LEAPS, __func__)];
 }
 
 uint8_t stage8_leaper_frame(bool rising)
@@ -60,13 +63,13 @@ uint8_t stage8_leaper_frame(bool rising)
 
 uint8_t stage8_nest_turn_column(unsigned arg)
 {
-    return stage8_data.nest_turn_columns[arg & 0x7Fu];
+    return AT("stage8_nest_turn_column", nest_turn_columns, arg);
 }
 
-/* A word at twice the bounce, in a byte. */
+/* A word for each bounce: the table has four words, of which the game reads the first three. */
 int16_t stage8_nest_bounce(unsigned bounce)
 {
-    return stage8_data.nest_bounces[bounce & 0x7Fu];
+    return AT("stage8_nest_bounce", nest_bounces, bounce);
 }
 
 FrameList stage8_nest_open_list(void)
@@ -81,12 +84,12 @@ FrameList stage8_nest_home_list(void)
 
 uint8_t stage8_nest_burst_wait(unsigned piece)
 {
-    return stage8_data.nest_burst_waits[piece % STAGE8_WHIP_PIECES];
+    return stage8_data.nest_burst_waits[data_index(piece, STAGE8_WHIP_PIECES, __func__)];
 }
 
 uint8_t stage8_whip_frame(unsigned piece)
 {
-    return stage8_data.whip_frames[piece & 0xFFu];
+    return AT("stage8_whip_frame", whip_frames, piece);
 }
 
 uint16_t stage8_whip_phase_step(unsigned phase)
@@ -106,7 +109,7 @@ FrameList stage8_grower_list(void)
 
 uint8_t stage8_grower_half_height(uint8_t frame)
 {
-    return stage8_data.grower_half_heights[(uint8_t)(frame - GROWER_FIRST_FRAME)];
+    return AT("stage8_grower_half_height", grower_half_heights, (uint8_t)(frame - GROWER_FIRST_FRAME));
 }
 
 FrameList stage8_rider_list(void)
@@ -123,75 +126,75 @@ FrameList stage8_thrower_list(Stage8ThrowerList list)
 
 bool stage8_thrower_faces_in_state(uint8_t state)
 {
-    return stage8_data.thrower_faces_in_state[state] != 0;
+    return AT("stage8_thrower_faces_in_state", thrower_faces_in_state, state) != 0;
 }
 
-/* A word at twice the way, in a byte. */
+/* A word for each facing. */
 int16_t stage8_thrower_walk_speed(unsigned left)
 {
-    return stage8_data.thrower_walk_speeds[(uint8_t)(left << 1) >> 1];
+    return AT("stage8_thrower_walk_speed", thrower_walk_speeds, left);
 }
 
 int16_t stage8_thrower_stride_speed(unsigned left)
 {
-    return stage8_data.thrower_stride_speeds[(uint8_t)(left << 1) >> 1];
+    return AT("stage8_thrower_stride_speed", thrower_stride_speeds, left);
 }
 
 uint8_t stage8_thrower_wait(uint8_t arg, uint8_t count)
 {
-    return stage8_data.thrower_waits[(uint8_t)((uint8_t)(arg << 3) + (count & 7u))];
+    return AT("stage8_thrower_wait", thrower_waits, ((unsigned)arg << 3) + (count & 7u));
 }
 
 uint8_t stage8_thrower_move(uint8_t arg, uint8_t count)
 {
-    return stage8_data.thrower_moves[(uint8_t)((uint8_t)(arg << 4) + (count & 0x0Fu))];
+    return AT("stage8_thrower_move", thrower_moves, ((unsigned)arg << 4) + (count & 0x0Fu));
 }
 
-/* Two bytes a frame from $1E, at twice the index in a byte. */
+/* Two bytes a frame from $1E: frames $1E to $34. */
 Stage8Kick stage8_thrower_part_kick(uint8_t frame)
 {
-    return stage8_data.thrower_part_kicks[(uint8_t)(frame - THROWER_PART_FIRST_FRAME) & 0x7Fu];
+    return AT("stage8_thrower_part_kick", thrower_part_kicks, (uint8_t)(frame - THROWER_PART_FIRST_FRAME));
 }
 
 int16_t stage8_thrower_bounce(unsigned bounce)
 {
-    return stage8_data.thrower_bounces[(uint8_t)(bounce << 1) >> 1];
+    return AT("stage8_thrower_bounce", thrower_bounces, bounce);
 }
 
 uint8_t stage8_thrower_piece_count(unsigned index)
 {
-    return stage8_data.thrower_piece_counts[index % STAGE8_DYING_PIECES];
+    return stage8_data.thrower_piece_counts[data_index(index, STAGE8_DYING_PIECES, __func__)];
 }
 
 Stage8Kick stage8_thrower_piece_kick(unsigned index)
 {
-    return stage8_data.thrower_piece_kicks[index % STAGE8_DYING_PIECES];
+    return stage8_data.thrower_piece_kicks[data_index(index, STAGE8_DYING_PIECES, __func__)];
 }
 
 Stage8Kick stage8_axe_first_kick(unsigned throw_kind)
 {
-    return stage8_data.axe_first_kicks[(uint8_t)throw_kind & 0x7Fu];
+    return AT("stage8_axe_first_kick", axe_first_kicks, throw_kind);
 }
 
 int16_t stage8_axe_speed(unsigned throw_kind)
 {
-    return stage8_data.axe_speeds[(uint8_t)(throw_kind << 1) >> 1];
+    return AT("stage8_axe_speed", axe_speeds, throw_kind);
 }
 
 int16_t stage8_axe_lob_speed(unsigned distance_step)
 {
-    return stage8_data.axe_lob_speeds[(uint8_t)(distance_step << 1) >> 1];
+    return AT("stage8_axe_lob_speed", axe_lob_speeds, distance_step);
 }
 
-/* Four bytes a facing, at four times it in a byte. */
+/* Four bytes a facing. */
 Stage8Ease stage8_axe_return(unsigned left)
 {
-    return stage8_data.axe_returns[(uint8_t)(left << 2) >> 2];
+    return AT("stage8_axe_return", axe_returns, left);
 }
 
 int16_t stage8_part_leap_speed(unsigned left)
 {
-    return stage8_data.part_leap_speeds[left & 0xFFu];
+    return AT("stage8_part_leap_speed", part_leap_speeds, left);
 }
 
 /* ---- the bone pile ---- */
@@ -206,20 +209,21 @@ FrameList stage8_bones_rise_list(bool bit4)
     return stage8_data.bones_rise_lists[bit4 ? 1 : 0];
 }
 
-/* Four bytes a start argument (its low four bits) and two a way, as a byte offset into the words. */
+/* Four bytes a start argument (its low four bits, of which the table has two) and two a way: the word at twice the start argument
+   plus the way. */
 int16_t stage8_bones_walk_speed(uint8_t arg, unsigned left)
 {
-    return stage8_data.bones_walk_speeds[(uint8_t)(((arg & 0x0Fu) << 2) + (uint8_t)(left << 1)) >> 1];
+    return AT("stage8_bones_walk_speed", bones_walk_speeds, ((arg & 0x0Fu) << 1) + left);
 }
 
 FrameList stage8_bones_fall_list(uint8_t arg)
 {
-    return present(stage8_data.bones_fall_lists[arg & 0x0Fu], "bone pile fall", arg & 0x0Fu);
+    return AT("stage8_bones_fall_list", bones_fall_lists, arg & 0x0Fu);
 }
 
 FrameList stage8_bones_rise_again_list(uint8_t arg)
 {
-    return present(stage8_data.bones_rise_again_lists[arg & 0x0Fu], "bone pile rise-again", arg & 0x0Fu);
+    return AT("stage8_bones_rise_again_list", bones_rise_again_lists, arg & 0x0Fu);
 }
 
 FrameList stage8_bones_walk_list(void)
@@ -227,10 +231,10 @@ FrameList stage8_bones_walk_list(void)
     return stage8_data.bones_walk_list;
 }
 
-/* Four bytes a frame from $5A, at four times it in a byte. */
+/* Four bytes a frame from $5A: frames $5A to $60. */
 Stage8Box stage8_bones_box(uint8_t frame)
 {
-    return stage8_data.bones_boxes[(uint8_t)(frame - BONES_FIRST_BOX_FRAME) & 0x3Fu];
+    return AT("stage8_bones_box", bones_boxes, (uint8_t)(frame - BONES_FIRST_BOX_FRAME));
 }
 
 uint8_t stage8_section_by_side(unsigned left)
@@ -240,55 +244,56 @@ uint8_t stage8_section_by_side(unsigned left)
 
 /* ---- the senders, the follower and the roamer ---- */
 
-/* A word each by the start argument at twice it, in a byte. */
+/* A word each by the start argument. */
 uint16_t stage8_spawner_wait(uint8_t arg)
 {
-    return stage8_data.spawner_waits[arg & 0x7Fu];
+    return AT("stage8_spawner_wait", spawner_waits, arg);
 }
 
 uint16_t stage8_spawner_retry(uint8_t arg)
 {
-    return stage8_data.spawner_retries[arg & 0x7Fu];
+    return AT("stage8_spawner_retry", spawner_retries, arg);
 }
 
 FrameList stage8_follower_list(uint8_t pick)
 {
-    return present(stage8_data.follower_lists[pick & 0x7Fu], "follower", pick & 0x7Fu);
+    return AT("stage8_follower_list", follower_lists, pick);
 }
 
 uint8_t stage8_sender_min_x(uint8_t arg)
 {
-    return stage8_data.sender_min_xs[arg];
+    return AT("stage8_sender_min_x", sender_min_xs, arg);
 }
 
 uint8_t stage8_sender_min_y(uint8_t arg)
 {
-    return stage8_data.sender_min_ys[arg];
+    return AT("stage8_sender_min_y", sender_min_ys, arg);
 }
 
+/* The row the scroll's Y over 8 gives: the four place tables have 65 rows. */
 Stage8SendPlace stage8_sender_place(uint8_t row)
 {
-    return stage8_data.sender_places[row];
+    return AT("stage8_sender_place", sender_places, row);
 }
 
-/* Four bytes a point, at four times the pick in a byte. */
+/* Four bytes a point. */
 Stage8Offset stage8_roamer_offset(unsigned pick)
 {
-    return stage8_data.roamer_offsets[(uint8_t)(pick << 2) >> 2];
+    return AT("stage8_roamer_offset", roamer_offsets, pick);
 }
 
 uint8_t stage8_roamer_part_delay(unsigned part)
 {
-    return stage8_data.roamer_part_delays[part & 0xFFu];
+    return AT("stage8_roamer_part_delay", roamer_part_delays, part);
 }
 
 /* ---- the lift's program ---- */
 
-/* The address of the kind's record is the table's word at the kind less one doubled in a byte; the kinds the lift's program loads one
-   for are $3F, $47 and $49 (object/stage8_lift.c load_own_record), each with or without bit 7. */
+/* The address of the kind's record is the table's word at the kind less one in 7 bits (the table has 96 words); the kinds the lift's
+   program loads one for are $3F, $47 and $49 (object/stage8_lift.c load_own_record), each with or without bit 7. */
 Stage8OwnRecord stage8_own_record(uint8_t kind)
 {
-    unsigned index = (uint8_t)((uint8_t)(kind - 1u) << 1) >> 1;
+    unsigned index = within("stage8_own_record", (kind - 1u) & 0x7Fu, COUNT(stage8_data.own_records));
 
     if (!stage8_data.own_records[index].present) {
         fprintf(stderr, "rondo: stage 8 has no lift program record for kind $%02X\n", kind);
@@ -299,16 +304,23 @@ Stage8OwnRecord stage8_own_record(uint8_t kind)
 
 FrameList stage8_carrier_list(unsigned list)
 {
-    return stage8_data.carrier_lists[list % CARRIER_LISTS];
+    return stage8_data.carrier_lists[data_index(list, CARRIER_LISTS, __func__)];
 }
 
+/* Frames $43 to $51. */
 Stage8CarrierBox stage8_carrier_box(uint8_t frame)
 {
-    return stage8_data.carrier_boxes[(uint8_t)(frame - CARRIER_FIRST_FRAME)];
+    return AT("stage8_carrier_box", carrier_boxes, (uint8_t)(frame - CARRIER_FIRST_FRAME));
 }
 
+/* The three speed tables have three bytes each, for the states 0 to 2; the lift's state 3 reads the byte after each table, which is
+   the next table's first byte (lift_speeds_past). */
 Stage8LiftSpeed stage8_lift_speed(uint8_t state)
 {
+    unsigned tables = COUNT(stage8_data.lift_speeds);
+
+    if (state >= tables)
+        return AT("stage8_lift_speed", lift_speeds_past, state - tables);
     return stage8_data.lift_speeds[state];
 }
 
@@ -320,68 +332,64 @@ FrameList stage8_lift_list(void)
 /* The slots $10 to $1F. */
 Stage8LiftPiece stage8_lift_room_piece(unsigned slot)
 {
-    return stage8_data.lift_room_pieces[(slot - LIFT_ROOM_FIRST_SLOT) % LIFT_ROOM_PIECES];
+    return stage8_data.lift_room_pieces[data_index((slot - LIFT_ROOM_FIRST_SLOT), LIFT_ROOM_PIECES, __func__)];
 }
 
 uint8_t stage8_block_line(uint8_t number)
 {
-    return stage8_data.block_lines[number % STAGE8_BLOCKS];
+    return stage8_data.block_lines[data_index(number, STAGE8_BLOCKS, __func__)];
 }
 
 uint8_t stage8_block_wait(uint8_t number)
 {
-    return stage8_data.block_waits[number % STAGE8_BLOCKS];
+    return stage8_data.block_waits[data_index(number, STAGE8_BLOCKS, __func__)];
 }
 
 MapPlace stage8_block_tiles_place(uint8_t number)
 {
-    return stage8_data.block_tiles_places[number % STAGE8_BLOCKS];
+    return stage8_data.block_tiles_places[data_index(number, STAGE8_BLOCKS, __func__)];
 }
 
 /* ---- the stage's bank $19 ---- */
 
 uint8_t stage8_chain_wait(uint8_t arg, uint8_t link)
 {
-    return stage8_data.chain_waits[(uint8_t)((uint8_t)(arg << 3) + link)];
+    return AT("stage8_chain_wait", chain_waits, ((unsigned)arg << 3) + link);
 }
 
 uint16_t stage8_chain_follow_speed(uint8_t link)
 {
-    return stage8_data.chain_follow_speeds[link];
+    return AT("stage8_chain_follow_speed", chain_follow_speeds, link);
 }
 
 uint16_t stage8_chain_swing(uint8_t arg)
 {
-    return stage8_data.chain_swings[arg & 0x7Fu];
+    return AT("stage8_chain_swing", chain_swings, arg);
 }
 
 int16_t stage8_chain_drop(uint8_t link)
 {
-    return stage8_data.chain_drops[link];
+    return AT("stage8_chain_drop", chain_drops, link);
 }
 
 Stage8HiddenRecord stage8_hidden_record(uint8_t record)
 {
-    return stage8_data.hidden_records[record];
+    return AT("stage8_hidden_record", hidden_records, record);
 }
 
 uint8_t stage8_hidden_key_of_item(uint8_t item)
 {
-    return stage8_data.hidden_keys_by_item[item];
+    return AT("stage8_hidden_key_of_item", hidden_keys_by_item, item);
 }
 
 /* ---- the stage's bank $0C ---- */
 
-/* The lists the scene draws: a word at twice the list, in a byte. */
+/* The lists the scene draws: the table's seven words. */
 unsigned stage8_block_list_cells(unsigned list, Stage8MapCell *out, unsigned max)
 {
-    Stage8CellList cells = stage8_data.block_lists[(uint8_t)(list << 1) >> 1];
+    Stage8CellList cells = AT("stage8_block_list_cells", block_lists, list);
     unsigned n;
 
-    if (!cells.cells) {
-        fprintf(stderr, "rondo: stage 8 has no block list %u\n", list);
-        exit(1);
-    }
     n = cells.count < max ? cells.count : max;
     for (unsigned i = 0; i < n; i++)
         out[i] = cells.cells[i];
@@ -391,7 +399,7 @@ unsigned stage8_block_list_cells(unsigned list, Stage8MapCell *out, unsigned max
 /* The records are the wall's rows, 0 to $11 (object/stage8_bank0c.c). */
 Stage8TileMask stage8_tile_mask(uint8_t record, unsigned which)
 {
-    return stage8_data.tile_masks[record % STAGE8_MASK_RECORDS][which % 3u];
+    return stage8_data.tile_masks[data_index(record, STAGE8_MASK_RECORDS, __func__)][data_index(which, 3u, __func__)];
 }
 
 uint16_t stage8_scene_level_word(unsigned step)
@@ -414,29 +422,33 @@ Stage8Speed stage8_scene_piece_speed(unsigned slot)
     return stage8_data.scene_piece_speeds[slot & 3u];
 }
 
-/* Two bytes a row, at twice it in a byte. */
+/* Two bytes a row: the 18 rows. */
 Stage8Step stage8_scene_piece_step(uint8_t row)
 {
-    return stage8_data.scene_piece_steps[row & 0x7Fu];
+    return AT("stage8_scene_piece_step", scene_piece_steps, row);
 }
 
 /* ---- the cart ---- */
 
 uint8_t stage8_cart_wall_push(uint8_t across)
 {
-    return stage8_data.cart_wall_pushes[across];
+    return AT("stage8_cart_wall_push", cart_wall_pushes, across);
 }
 
 uint8_t stage8_cart_height(unsigned distance_step)
 {
-    return stage8_data.cart_heights[distance_step & 0x0Fu];
+    return stage8_data.cart_heights[data_index(distance_step, 16u, __func__)];
 }
 
 /* ---- the bone pillar ---- */
 
+/* Frames $8A to $8F. Frame 0, a slot's first tick before its record is loaded, is the one frame below them the original reads (a byte
+   past the table that the record's load overwrites in the same tick): it has its own entry. */
 uint8_t stage8_pillar_hit_dx(uint8_t frame)
 {
-    return stage8_data.pillar_hit_dx[(uint8_t)(frame - PILLAR_FIRST_FRAME)];
+    if (frame == 0)
+        return stage8_data.pillar_hit_dx_before_first;
+    return AT("stage8_pillar_hit_dx", pillar_hit_dx, (uint8_t)(frame - PILLAR_FIRST_FRAME));
 }
 
 int16_t stage8_pillar_shift(unsigned bit)
@@ -446,7 +458,7 @@ int16_t stage8_pillar_shift(unsigned bit)
 
 uint16_t stage8_pillar_wait(unsigned pick)
 {
-    return stage8_data.pillar_waits[pick & 3u];
+    return stage8_data.pillar_waits[data_index(pick, 4u, __func__)];
 }
 
 uint16_t stage8_pillar_turn_wait(unsigned pick)
@@ -466,7 +478,7 @@ uint8_t stage8_pillar_breath(unsigned pick)
 
 uint8_t stage8_pillar_repeats(uint8_t index)
 {
-    return stage8_data.pillar_repeats[index];
+    return AT("stage8_pillar_repeats", pillar_repeats, index);
 }
 
 uint8_t stage8_pillar_variant(unsigned bit)
@@ -476,13 +488,13 @@ uint8_t stage8_pillar_variant(unsigned bit)
 
 uint8_t stage8_pillar_breath_kind(uint8_t breath)
 {
-    return stage8_data.pillar_breath_kinds[breath];
+    return AT("stage8_pillar_breath_kind", pillar_breath_kinds, breath);
 }
 
-/* The list the word at the byte offset names (twice the breath plus the variant). */
-FrameList stage8_pillar_breath_list(uint8_t offset)
+/* The list the entry names (the breath plus the variant: the table has six). */
+FrameList stage8_pillar_breath_list(unsigned entry)
 {
-    return present(stage8_data.pillar_breath_lists[offset], "pillar breath", offset);
+    return AT("stage8_pillar_breath_list", pillar_breath_lists, entry);
 }
 
 FrameList stage8_pillar_dying_list(unsigned bit)
@@ -492,20 +504,20 @@ FrameList stage8_pillar_dying_list(unsigned bit)
 
 /* ---- the flier and the burner ---- */
 
-/* Eight bytes a pick and four a facing, in a byte, over the four of a speed pair. */
+/* Eight bytes a pick and four a facing: a speed pair for each pick and facing. */
 Stage8Speed stage8_flier_speed(uint8_t pick, unsigned left)
 {
-    return stage8_data.flier_speeds[(uint8_t)((uint8_t)(pick << 3) + (uint8_t)(left << 2)) >> 2];
+    return AT("stage8_flier_speed", flier_speeds, ((unsigned)pick << 1) + left);
 }
 
 FrameList stage8_flier_list(uint8_t pick)
 {
-    return present(stage8_data.flier_lists[pick & 0x7Fu], "flier", pick & 0x7Fu);
+    return AT("stage8_flier_list", flier_lists, pick);
 }
 
 int16_t stage8_burner_step(unsigned left)
 {
-    return stage8_data.burner_steps[left & 0xFFu];
+    return AT("stage8_burner_step", burner_steps, left);
 }
 
 FrameList stage8_burner_list(void)
@@ -513,27 +525,27 @@ FrameList stage8_burner_list(void)
     return stage8_data.burner_list;
 }
 
-/* Four bytes a frame from $9C, at four times it in a byte. */
+/* Four bytes a frame from $9C: frames $9C to $A2. */
 Stage8Box stage8_burner_box(uint8_t frame)
 {
-    return stage8_data.burner_boxes[(uint8_t)(frame - BURNER_FIRST_BOX_FRAME) & 0x3Fu];
+    return AT("stage8_burner_box", burner_boxes, (uint8_t)(frame - BURNER_FIRST_BOX_FRAME));
 }
 
 /* ---- the lobber ---- */
 
 uint8_t stage8_lobber_first_wait(uint8_t arg)
 {
-    return stage8_data.lobber_first_waits[arg];
+    return AT("stage8_lobber_first_wait", lobber_first_waits, arg);
 }
 
 int16_t stage8_lobber_step_speed(unsigned way)
 {
-    return stage8_data.lobber_step_speeds[way & 0xFFu];
+    return AT("stage8_lobber_step_speed", lobber_step_speeds, way);
 }
 
 FrameList stage8_lobber_list(Stage8LobberList list)
 {
-    return stage8_data.lobber_lists[(unsigned)list % LOBBER_LISTS];
+    return stage8_data.lobber_lists[data_index((unsigned)list, LOBBER_LISTS, __func__)];
 }
 
 uint8_t stage8_lobber_rest(unsigned throws)
@@ -543,11 +555,11 @@ uint8_t stage8_lobber_rest(unsigned throws)
 
 int16_t stage8_lobber_leap_speed(unsigned way)
 {
-    return stage8_data.lobber_leap_speeds[(uint8_t)(way << 1) >> 1];
+    return AT("stage8_lobber_leap_speed", lobber_leap_speeds, way);
 }
 
-/* Eight bytes a piece, at eight times it in a byte. */
+/* Eight bytes a piece: the six pieces. */
 Stage8LobberPiece stage8_lobber_piece(unsigned piece)
 {
-    return stage8_data.lobber_pieces[(uint8_t)(piece << 3) >> 3];
+    return AT("stage8_lobber_piece", lobber_pieces, piece);
 }

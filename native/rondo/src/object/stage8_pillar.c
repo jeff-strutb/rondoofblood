@@ -38,7 +38,7 @@ typedef OBJECT_OWN_VIEW {
     uint16_t breath_wait;               /* frames to its next breath, counted while it is on the first screen */
     uint8_t turns;                      /* its turns counted: bit 0 picks its turning list, its dying list and its breath's variant */
     uint8_t breath;                     /* the breath it chose: 0 to 2 */
-    uint8_t variant;                    /* the breath's variant: 0, or 6 turned the other way */
+    uint8_t variant;                    /* the breath's variant: 0, or 3 (the entries the turned lists are on) turned the other way */
     uint8_t repeats;                    /* the breaths it has left this time */
     uint8_t unused;
     uint8_t first;                      /* the first head's slot */
@@ -54,9 +54,10 @@ static void restart_animation(Object *o)
     o->anim_timer = 0;
 }
 
-/* @routine 0D5F:2F0 RandomWaitDE0D5F, 0D5F:30C RandomWordFG0D5F: its waits, each one of four at random. */
-static void pick_wait(Object *o) { pillar(o)->wait = stage8_pillar_wait(next_random(&g.random)); }
-static void pick_breath_wait(Object *o) { pillar(o)->breath_wait = stage8_pillar_turn_wait(next_random(&g.random)); }
+/* @routine 0D5F:2F0 RandomWaitDE0D5F: its wait, one of four at random. */
+static void pick_wait(Object *o) { pillar(o)->wait = stage8_pillar_wait(next_random(&g.random) & 3u); }
+/* @routine 0D5F:30C RandomWordFG0D5F: its second wait, one of four at random. */
+static void pick_breath_wait(Object *o) { pillar(o)->breath_wait = stage8_pillar_turn_wait(next_random(&g.random) & 3u); }
 
 /*
  * @routine 0D5F:2CB ShiftOnceByArg0D5F
@@ -64,9 +65,11 @@ static void pick_breath_wait(Object *o) { pillar(o)->breath_wait = stage8_pillar
  */
 static void shift_once(unsigned slot, Object *o)
 {
-    /* The slot started empty and its speeds are both 0 here (vy is first written with 0 at its state 1): whole speeds. */
+    /* The slot started empty and its speeds are both 0 here (vy is first written with 0 at its state 1): whole speeds. The heads are
+       numbered 0 to 5 (the stream's kind $52 records start with 1, 5 and 1 heads above the first, and the first head counts the
+       number down to 0 as it starts them), so the whole pixels up are HEAD_HEIGHT for each number, well inside a signed byte. */
     o->vx = stage8_pillar_shift(o->start_arg);
-    o->vy = (int16_t)((uint16_t)(uint8_t)-(uint8_t)(o->start_arg << 4) << 8);
+    o->vy = (int16_t)(-(int)o->start_arg * HEAD_HEIGHT * 256);
     object_apply_velocity(slot);
     o->vx = 0;
     o->vy = 0;
@@ -199,7 +202,7 @@ static void pick_breath(unsigned slot, Object *o)
     Stage8Pillar *p = pillar(o);
     uint8_t faced = (uint8_t)((o->facing_left ^ p->turns) & 1u);
 
-    if ((object_side_of_player(slot) & 1u) != faced) {
+    if (object_left_of_player(slot) != faced) {
         o->state = STATE_WAIT;
         return;
     }
@@ -225,7 +228,6 @@ static void breathe(unsigned slot, Object *o)
         back_to_wait(o);
         return;
     }
-    g.hit_slot = (uint8_t)to;
     object_start_at_place(stage8_pillar_breath_kind(p->breath), slot, (unsigned)to);
     fire = &g.objects[to];
     OBJECT_OWN(Stage8Follower, fire)->pick = p->breath;
@@ -255,7 +257,7 @@ static void breathing(unsigned slot, Object *o)
     case 0: pick_breath(slot, o); break;
     case 1: breathe(slot, o); break;
     case 2:
-        if (object_play_list(slot, stage8_pillar_breath_list((uint8_t)((uint8_t)(p->breath << 1) + p->variant))) == FRAME_LIST_ENDED)
+        if (object_play_list(slot, stage8_pillar_breath_list((unsigned)p->breath + p->variant)) == FRAME_LIST_ENDED)
             o->substate++;
         break;
     case 3:
@@ -267,7 +269,7 @@ static void breathing(unsigned slot, Object *o)
         back_to_wait(o);
         break;
     default:
-        break;
+        stage8_stop("kind $52 (ActBySubstate0D5F)", "substate", o->substate, 4);
     }
 }
 
@@ -317,7 +319,7 @@ void stage8_kind_52(unsigned slot)
         o->state = STATE_DYING;
     }
     if (o->state != STATE_START && o->state != STATE_DYING && g.time_slow_mode != 0 &&
-        loop_slow_skip(OVERLAY_SECTOR_0D59, g.time_slow_mode, (uint8_t)((g.wave_counter & 0x07u) + SLOW_SKIP_ROW)) != 0)
+        loop_slow_skip(OBJECT_TABLES_STAGE8, g.time_slow_mode, (uint8_t)((g.wave_counter & 0x07u) + SLOW_SKIP_ROW)) != 0)
         return;
     fall(slot, o);
     hit_box_by_frame(o);
@@ -327,6 +329,6 @@ void stage8_kind_52(unsigned slot)
     case STATE_TURN: turn(slot, o); break;
     case STATE_BREATHE: breathing(slot, o); break;
     case STATE_DYING: dying(slot, o); break;
-    default: break;
+    default: stage8_stop("kind $52 (ActByState)", "state", o->state, STATE_DYING + 1u); break;
     }
 }

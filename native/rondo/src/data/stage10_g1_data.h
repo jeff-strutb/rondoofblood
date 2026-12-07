@@ -15,20 +15,20 @@
 #define STAGE10_G1_HALVES 2
 
 typedef struct Stage10G1Data {
-    int16_t walk_speeds[256];                 /* whole X speeds (the original table byte is the high byte, the low byte 0) */
+    int16_t walk_speeds[2];                   /* whole X speeds (the original table byte is the high byte, the low byte 0) */
     FrameList walk_list;
     FrameList wait_list;
-    Stage10G1BoxOffset box_offsets[128];        /* by the frame less 6, doubled in a byte */
-    Stage10G1Speeds beat_speeds[256];           /* by the byte offset the start argument times four gives */
+    Stage10G1BoxOffset box_offsets[16];         /* by the frame less 6: frames 6 to $15, a pair a frame ($B1E8 to $B208) */
+    Stage10G1Speeds beat_speeds[8];             /* by the start argument 0 to 7, four bytes each ($B249 to $B269) */
     FrameList chase_list;
-    Stage10G1ChaseOffset chase_offsets[64];     /* by the pick, times four in a byte */
-    FrameList row_lists[256];                   /* by the row, a byte offset into a table of words; only the rows the walker plays */
-    Stage10G1FrameBox frame_boxes[256];         /* by the frame less $25 */
+    Stage10G1ChaseOffset chase_offsets[8];      /* by the pick, random & 7, four bytes each ($B406 to $B426) */
+    FrameList row_lists[11];                    /* by the row halved: the words at $B88F to $B8A5, rows 0, 2 ... $14 */
+    Stage10G1FrameBox frame_boxes[78];          /* by the frame less $25: frames $25 to $72 ($B841 to $B88F) */
     int16_t slow_steps[2];
-    int16_t side_speeds[256];                   /* by the byte offset (the facing eor its piece place, doubled, in a byte) */
+    int16_t side_speeds[12];                    /* by the facing eor its piece place, 0 to $0B: words at $B755 to $B76D */
     int16_t leap_speeds[2];
     Stage10G1Half halves[STAGE10_G1_HALVES];
-    FrameList fish_lists[128];                  /* by the start argument, doubled in a byte; only those the halves give */
+    FrameList fish_lists[2];                    /* by the start argument 0 or 1: the two words at $BA08 (the lists follow at $BA0C) */
     FrameList spit_list;
 } Stage10G1Data;
 

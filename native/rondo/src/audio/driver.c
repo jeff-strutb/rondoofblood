@@ -19,7 +19,6 @@
 #define MUSIC_FIRST 0x55
 #define MUSIC_LAST 0x61
 #define COMMAND_EXCLUSIVE 0x60          /* music that nothing starts over while it plays */
-#define COMMAND_VOICES 0x62
 #define COMMAND_PAIRED 0x3D             /* the effects from here play on both effect channels */
 #define COMMAND_STOP 0xFF
 #define COMMAND_FADE 0xFE
@@ -197,7 +196,7 @@ static bool unit_play(Driver *d, const VoicePlay *play)
     v.sample = d->sound;
     v.start = play->start;
     v.length = play->length > codes - play->start ? codes - play->start : play->length;
-    v.adpcm_rate = (uint8_t)(play->rate & 15);
+    v.adpcm_rate = adpcm_rate_code(play->rate);
     v.end = NPCE_END_STOP;
     dev_psg_voice((uint16_t)(play->start / 2u), (uint16_t)(play->length / 2u), play->rate);
     npce_voice_play(ADPCM_VOICE, &v);
@@ -225,10 +224,11 @@ static void start_voice(Driver *d, const AudioMessage *m)
         return;
     npce_voice_stop(ADPCM_VOICE);
     if (unit_playing() || !unit_play(d, &play)) {
-        d->voice.flags |= VOICE_WAITING;
+        d->voice.waiting = true;
         return;
     }
-    d->voice.flags = 0;
+    d->voice.second_set = false;
+    d->voice.waiting = false;
 }
 
 /*
@@ -264,7 +264,7 @@ static void take_command(Driver *d, const AudioMessage *m)
     if (d->last_command == COMMAND_EXCLUSIVE && (d->channels_on & 1))
         return;
     d->last_command = command;
-    if (command >= COMMAND_VOICES)
+    if (command >= VOICE_COMMANDS_FIRST)
         start_voice(d, m);
     else if (command >= MUSIC_FIRST)
         start_music(d, command);
@@ -341,7 +341,7 @@ static void take_voice_message(Driver *d, const AudioMessage *m)
         npce_voice v = { 0 };
 
         v.sample.id = m->sample;
-        v.adpcm_rate = (uint8_t)(m->rate & 15);
+        v.adpcm_rate = adpcm_rate_code(m->rate);
         v.end = NPCE_END_STOP;
         npce_voice_play(ADPCM_VOICE, &v);
         voice_now = (VoiceNow){ v.sample.id, 0, 0, v.adpcm_rate, 0, 0 };
@@ -465,12 +465,12 @@ void music_tick(void)
         run_channels(d, EFFECT_CHANNEL_A);
         return;
     }
-    if ((d->voice.flags & VOICE_WAITING) && !unit_held(d)) {
+    if (d->voice.waiting && !unit_held(d)) {
         VoicePlay play = voice_retry(&d->voice);
 
         npce_voice_stop(ADPCM_VOICE);
         if (!unit_playing() && unit_play(d, &play))
-            d->voice.flags = 0;
+            d->voice.second_set = d->voice.waiting = false;
     }
     fade_step(d);
     run_channels(d, 0);

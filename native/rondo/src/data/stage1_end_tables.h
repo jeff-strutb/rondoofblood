@@ -9,7 +9,8 @@
 
 #include "data/frame_list.h"
 
-/* @routine 025B:36F: a figure's place, step and wait by its start argument (0 to 4) */
+/* @routine 025B:36F: a figure's place, step and wait by its start argument (0 to 4: the five figures kind $2B is started for, object/stage1_sequence.c state_0) */
+#define STAGE1_FIGURES 5
 uint16_t stage1_figure_x(unsigned arg);                    /* the whole pixel: screen and low byte */
 uint16_t stage1_figure_y(unsigned arg);
 int16_t stage1_figure_vx(unsigned arg);                   /* the whole speed, 8.8 */

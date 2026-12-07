@@ -38,21 +38,21 @@ typedef struct SecretPickup {
     bool piece_held_far;                /* the piece's launch keeps it from being cleared far off screen (loop flags bit 1) */
 } SecretPickup;
 
-/* The pickup's numbers in `overlay` (a secret route's); NULL for an overlay that has no pickup. */
-const SecretPickup *secret_pickup_of(ObjectOverlay overlay);
+/* The pickup's numbers in `stage` (a secret route's); NULL for an overlay that has no pickup. */
+const SecretPickup *secret_pickup_of(ObjectTablesStage stage);
 /* The frame list it waits and plays its first round with, and the one it falls and rests with. */
-FrameList secret_pickup_wait_list(ObjectOverlay overlay);
-FrameList secret_pickup_fall_list(ObjectOverlay overlay);
+FrameList secret_pickup_wait_list(ObjectTablesStage stage);
+FrameList secret_pickup_fall_list(ObjectTablesStage stage);
 /* The piece's (FlungObject05CB and its copies): its frame list as it flies, and speed `pick` (0 to 3) of its four X speeds and of its
    four Y speeds. */
-FrameList secret_piece_fly_list(ObjectOverlay overlay);
-int16_t secret_piece_vx(ObjectOverlay overlay, unsigned pick);
-int16_t secret_piece_vy(ObjectOverlay overlay, unsigned pick);
+FrameList secret_piece_fly_list(ObjectTablesStage stage);
+int16_t secret_piece_vx(ObjectTablesStage stage, unsigned pick);
+int16_t secret_piece_vy(ObjectTablesStage stage, unsigned pick);
 
 #define SECRET_PICKUP_PATTERNS 8u
 #define SECRET_PICKUP_PATTERN_WORDS 64u
 /* Word `word` (0 to 63) of pattern `pattern` (0 to 7) its erosion wears: the pattern table's address with its low byte stepped (the
    original stepped only the low byte, so a pattern lying over a 256-word line would go round within it). */
-TileWord secret_pickup_pattern_word(ObjectOverlay overlay, unsigned pattern, unsigned word);
+TileWord secret_pickup_pattern_word(ObjectTablesStage stage, unsigned pattern, unsigned word);
 
 #endif

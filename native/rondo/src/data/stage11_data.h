@@ -21,21 +21,21 @@
 
 typedef struct Stage11Data {
     FrameList bat_lists[STAGE11_BAT_LISTS];     /* by the entry; only those the bat steps */
-    int16_t bat_charge_x[256];                  /* by facing */
+    int16_t bat_charge_x[2];                    /* by facing ($B5F3) */
     uint8_t bat_state_by_distance[16];
-    Stage11Speed bat_pick_speeds[64];           /* by work_i, four bytes a row in a byte */
+    Stage11Speed bat_pick_speeds[16];           /* by work_i 0 to 15, four bytes a row ($B6E2 to $B722) */
     int16_t bat_pulls[2];
     int16_t bat_walk_speeds[2];
     uint8_t bat_walk_timers[8];
     Stage11BatBurst bat_pieces[STAGE11_BAT_PIECES];
     Stage11Box follow_boxes[STAGE11_FOLLOW_ROWS];
-    uint8_t fall_frames[256];                   /* by work_d */
-    int16_t spin_speeds[256];                   /* by facing */
+    uint8_t fall_frames[5];                     /* by work_d 0 to 4 ($C35A) */
+    int16_t spin_speeds[2];                     /* by facing ($D77E) */
     FrameList spin_list;
-    Stage11Box spin_boxes[64];                  /* by frame less $2C, four bytes a row in a byte */
+    Stage11Box spin_boxes[8];                   /* by frame less $2C (frames $2C to $33), four bytes a row ($D966 to $D986) */
     Stage11Box arm_boxes[STAGE11_ARM_ROWS];
     uint8_t copy_rows[STAGE11_COPY_BYTES];
-    int16_t launch_speeds[128];                 /* by facing doubled in a byte */
+    int16_t launch_speeds[2];                   /* by facing ($B992) */
     FrameList launch_list;
     FrameList pass_list;
     Stage11Box shield_boxes[STAGE11_SHIELD_ROWS];
@@ -61,12 +61,12 @@ typedef struct Stage11MoreData {
     FrameList flyer_weave_list;
     FrameList flyer_rise_list;
     FrameList flyer_walk_list;
-    int16_t flyer_walk_speeds[128];             /* by facing doubled in a byte */
+    int16_t flyer_walk_speeds[2];               /* by facing ($BC96) */
     uint8_t flyer_choices[16];
-    int16_t flyer_facing_speeds[128];
+    int16_t flyer_facing_speeds[2];             /* ($BD0F) */
     FrameList flyer_spit_list;
     int16_t flyer_bounce_speeds[2];
-    int16_t flyer_slide_steps[128];
+    int16_t flyer_slide_steps[2];               /* ($BDDD) */
     FrameList flyer_fall_list;
     /* kinds $26 and $28, the stage's bank four */
     uint8_t thrower_pieces[8];
@@ -76,82 +76,82 @@ typedef struct Stage11MoreData {
     FrameList leaper_list;
     Stage11Speed leaper_leaps[8];
     /* kind $29, the carrier */
-    uint16_t carrier_ranges[128];               /* by its start argument doubled in a byte */
-    uint16_t carrier_paces[128];
-    uint16_t carrier_targets[128];              /* by its direction doubled in a byte */
-    int16_t carrier_steps[128];
+    uint16_t carrier_ranges[8];                 /* by its start argument 0 to 7 ($B112 to $B122) */
+    uint16_t carrier_paces[8];                  /* ($B122 to $B132) */
+    uint16_t carrier_targets[2];                /* by its direction ($B1CC) */
+    int16_t carrier_steps[2];                   /* ($B1D0) */
     /* kind $3A */
     FrameList touch_lists[STAGE11_TOUCH_LISTS];
     /* kind $32 */
-    int16_t leap_speeds[128];                   /* by the kind doubled in a byte */
+    int16_t leap_speeds[3];                     /* by the kind 0 to 2 ($C856 to $C85C) */
     int16_t leap_reaches[8];
-    Stage11Speed leap_steps[128];
+    Stage11Speed leap_steps[3];                 /* by the kind 0 to 2 ($C888 to $C88E) */
     FrameList leap_list;
-    Stage11Accel leap_accels[64];               /* by its second kind, four bytes a row in a byte */
+    Stage11Accel leap_accels[2];                /* by its second kind 0 or 1, four bytes a row ($C907 to $C90F) */
     /* kinds $33 and $35 */
-    int16_t held_speeds[256];
-    int16_t arm_speeds[128];
+    int16_t held_speeds[2];                     /* by facing ($C99B) */
+    int16_t arm_speeds[2];                      /* ($D806) */
     /* kinds $38, $3C and $3E */
     FrameList wave_list;
     uint8_t piece_waits[STAGE11_SEGMENT_PIECES];
     FrameList home_list;
-    uint8_t segment_frames[256];                /* by its number */
+    uint8_t segment_frames[STAGE11_SEGMENT_PIECES]; /* by its number 0 to 5 ($D17A) */
     uint16_t segment_rates[4];
     /* kind $2B, the walker */
-    uint8_t walker_faces[256];                  /* by its state */
+    uint8_t walker_faces[8];                    /* by its state 0 to 7 ($BE95) */
     FrameList walker_lists[STAGE11_WALKER_LISTS];
-    int16_t walker_speeds[256];                 /* by its side */
-    int16_t walker_hop_speeds[256];             /* by its facing */
+    int16_t walker_speeds[2];                   /* by its side ($BF5A) */
+    int16_t walker_hop_speeds[2];               /* by its facing ($C01E) */
     uint8_t walker_counts[4];
-    int16_t walker_step_speeds[256];            /* by its side */
+    int16_t walker_step_speeds[2];              /* by its side ($C0CF) */
     FrameList walker_step_list;
     int16_t walker_leaps[8];
     FrameList walker_crouch_list;
     FrameList walker_land_list;
     int16_t walker_side_speeds[2];
     Stage11WalkerPiece walker_pieces[STAGE11_WALKER_PIECES];
-    Stage11Box walker_boxes[256];               /* by its frame less $29 in a byte: the row table's row, resolved */
+    Stage11Box walker_boxes[25];                /* by its frame less $29 (frames $29 to $41, the 25 bytes at $C2B9 to $C2D2): the row table's row, resolved */
     /* kind $2F, the guard */
-    uint8_t guard_faces[256];                   /* by its state */
+    uint8_t guard_faces[12];                    /* by its state 0 to $0B ($C9C0) */
     Stage11GuardWalk guard_walks[STAGE11_GUARD_WALKS];
     uint8_t guard_next_states[8];               /* by the low three bits of its picks: the pick, resolved to its state */
     uint8_t guard_waits[4];
-    int16_t guard_lunges[256];                  /* by facing */
+    int16_t guard_lunges[2];                    /* by facing ($CC1A) */
     FrameList guard_lunge_list;
     uint8_t guard_stomp_waits[4];
     FrameList guard_stomp_lists[STAGE11_GUARD_STOMP_LISTS];
     FrameList guard_pace_list;
-    int16_t guard_strike_speeds[128];           /* the word at four bytes a frame and two a facing, in a byte */
+    int16_t guard_strike_speeds[4];             /* by the frame along the strike (two) and the facing: the words $CD78 to $CD80 */
     FrameList guard_strike_list;
     FrameList guard_shed_list;
     uint8_t guard_shed_counts[STAGE11_SHED_COUNTS];
     Stage11Speed guard_shed_speeds[STAGE11_SHED_COUNTS];
     /* kind $31, the keeper */
-    uint8_t keeper_faces[256];                  /* by its state */
-    Stage11Speed keeper_hold_offsets[128];       /* by its frame less $42, doubled in a byte */
-    int16_t keeper_walk_speeds[128];            /* by its side doubled in a byte */
+    uint8_t keeper_faces[6];                    /* by its state 0 to 5 ($C4A7) */
+    Stage11Speed keeper_hold_offsets[23];       /* by its frame less $42 (frames $42 to $58, a pair each, $C95B to $C989) */
+    int16_t keeper_walk_speeds[2];              /* by its side ($C587) */
     FrameList keeper_walk_list;
     uint8_t keeper_waits[8];
-    uint8_t keeper_cycles[256];                 /* by its start argument times 16 plus its pattern step, in a byte */
+    uint8_t keeper_cycles[48];                  /* by its start argument 0 to 2 times 16 plus its pattern step ($C638 to $C668) */
     FrameList keeper_cast_lists[STAGE11_KEEPER_CASTS];
     FrameList keeper_step_list;
-    int16_t keeper_step_speeds[128];            /* by facing doubled in a byte */
-    int16_t keeper_hops[128];                   /* by its hops doubled in a byte */
+    int16_t keeper_step_speeds[2];              /* by facing ($C73E) */
+    int16_t keeper_hops[7];                     /* by its hops 0 to 6 ($C782 to $C790) */
     FrameList keeper_rise_list;
     uint8_t keeper_throw_counts[STAGE11_SHED_COUNTS];
     Stage11Speed keeper_throw_speeds[STAGE11_SHED_COUNTS];
     /* kind $34, the boss */
-    uint8_t boss_faces[256];                    /* by its state */
-    Stage11Box boss_boxes[256];                 /* by its frame less 2 in a byte: the row table's row, resolved */
-    Stage11Speed boss_hold_offsets[128];         /* by its frame less 2, doubled in a byte */
+    uint8_t boss_faces[6];                      /* by its state 0 to 5 ($D2A7) */
+    Stage11Box boss_boxes[43];                  /* by its frame less 2 (frames 2 to $2C, the 43 bytes at $D2FD to $D328): the row table's row, resolved */
+    Stage11Speed boss_hold_offsets[37];          /* by its frame less 2 (frames 2 to $26, a pair each, $D810 to $D85A) */
     uint8_t boss_cycles[8];
-    int16_t boss_dash_speeds[256];              /* by its heading */
+    int16_t boss_dash_speeds[2];                /* by its heading ($D477) */
     FrameList boss_walk_list;
     FrameList boss_charge_list;
-    int16_t boss_charge_speeds[256];            /* by facing */
+    int16_t boss_charge_speeds[2];              /* by facing ($D551) */
     FrameList boss_run_list;
-    int16_t boss_run_speeds[256];
-    int16_t boss_ram_speeds[256];
+    int16_t boss_run_speeds[2];                 /* ($D582) */
+    int16_t boss_ram_speeds[2];                 /* ($D5BB) */
     FrameList boss_ram_list;
     FrameList boss_throw_list;
     uint8_t boss_waits[4];

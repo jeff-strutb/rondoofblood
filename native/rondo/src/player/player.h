@@ -34,8 +34,8 @@ typedef OBJECT_OWN_VIEW {
     uint8_t hit_frames;
     uint8_t death_count;                /* in the death: its steps left (Maria's dissolve clock) */
     uint8_t death_progress;             /* in the death: the progress the stage's rows of points keep (Maria's dissolve phase) */
-    uint8_t knock_right;
-    uint8_t knock_forward;              /* Maria's: 1 when the hit knocks her the way she faces (added to her hurt animations) */
+    bool knock_right;                   /* the hit throws him or her to the right */
+    bool knock_forward;                 /* Maria's: the hit knocks her the way she faces (added to her hurt animations) */
 } PlayerOwn;
 OBJECT_OWN_FITS(PlayerOwn);
 

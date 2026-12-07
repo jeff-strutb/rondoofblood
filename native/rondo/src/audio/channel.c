@@ -24,6 +24,7 @@
 #define TEMPO_START 0x01
 #define PHASE_FULL 0xFF
 #define TEMPO_PHASE_TOP 0x80
+#define TEMPO_TICK 0x100                /* the phase at which a frame is a tick; the phase keeps what is over */
 
 /* The PSG voice a channel sounds on: the effect channels 6 and 7 take over voices 4 and 5. */
 unsigned channel_voice(unsigned channel)
@@ -107,9 +108,10 @@ void channel_start_envelope(Channel *c)
  */
 void channel_start(Channel *c)
 {
-    /* The original clears the mask's low byte only (SoundStartChannel's list). The mask is read only while modulation_speed is
-       not 0 (modulate), the speed is cleared below and is set only by command $E5, which writes the whole mask (sequence.c), so
-       the old high byte is never read: the whole mask is cleared. */
+    /* The original clears the mask's low byte only (SoundStartChannel's list). The whole mask is cleared here, and the old high
+       byte is not read afterwards: the mask is read only in modulate (channel.c), after its `modulation_speed == 0` return;
+       modulation_speed is cleared further down in this routine and is assigned nowhere else but sequence.c's case $E5, which
+       writes the speed and the whole mask together. */
     c->modulation_mask = 0;
     c->gate_timer = 0;
     c->last_length = 0;
@@ -123,7 +125,7 @@ void channel_start(Channel *c)
     c->slide_step = 0;
     /* run-time state the original keeps: SoundPanStepLo is cleared, SoundPanStepHi stays - 0 or $FF, the sign of the last pan
        slide's step (slide_start); a $FF there is a step of -256 that slide_on runs until the pan reaches its target */
-    c->pan_step = fixed_with_fraction(c->pan_step, 0);
+    c->pan_step = (int16_t)fixed_with_fraction((uint16_t)c->pan_step, 0);
     c->glide_frames_set = 0;
     /* run-time state the original keeps: SoundVibratoDepthLo is cleared, the depth's whole part stays (pitch_tick_plain reads
        the depth with no check of the maximum; the next note start, note_pitch, clears it) */
@@ -150,9 +152,10 @@ void channel_start(Channel *c)
     c->tempo_phase = PHASE_FULL;
     c->decay_rate = 0;
     c->release_rate = 0;
-    /* The original writes SoundTempo only and keeps SoundTempoLo. That fraction is read only by tempo_slide_step, which does
-       nothing while tempo_slide_by is 0 (cleared below), and command $EB (the only setter of tempo_slide_by) clears the
-       fraction first (sequence.c): so it is never read, and the whole value is written. */
+    /* The original writes SoundTempo only and keeps SoundTempoLo. The whole value is written here, and the old fraction is not
+       read afterwards: the fraction changes the tempo only in tempo_slide_step, which returns while tempo_slide_by is 0;
+       tempo_slide_by is cleared below and is assigned nowhere else but sequence.c's case $EB, whose next statement clears the
+       fraction. */
     c->tempo = (uint16_t)(TEMPO_START * 256u);
     c->tempo_slide_by = 0;
     c->gate_set = 0;
@@ -182,12 +185,14 @@ static void set_frequency(const Driver *d, unsigned channel, uint16_t pitch)
         psg_noise(voice, true, (uint8_t)((note - 1) & NOISE_RATE_MASK));
         return;
     }
-    /* the step is the original's: the two periods' low bytes subtracted, which is the low byte of their difference */
+    /* the step is the original's byte (sound_driver.c SoundSetFrequency: `step = (uint8_t)(first - second)`, the two periods'
+       low bytes), which is the low byte of the difference. The difference of entries 0 to 126 is 0 to 255 (the periods table
+       in gen/audio_data.c); entry 127's neighbour is the first modulation word, so the byte wrap is reachable there and kept. */
     step = (uint8_t)(period_word(entry) - period_word(entry + 1u));
     share = (uint8_t)((step * fine) >> 8);
     psg_noise(voice, false, 0);
-    /* the period less the share, the low byte's borrow taken from the high byte: the word less the share (a byte, so it
-       borrows once at most), wrapping in sixteen bits as the two bytes did */
+    /* the period less the share (a byte), wrapping in sixteen bits as the original's low and high subtract did, then the chip's
+       twelve bits */
     psg_set_period(voice, (uint16_t)((uint16_t)(period_word(entry) - share) & PERIOD_MASK));
 }
 
@@ -198,16 +203,16 @@ static void set_frequency(const Driver *d, unsigned channel, uint16_t pitch)
  * WHAT IT DOES: A signed offset: an entry of the offset table times the channel's vibrato depth, negated when bit 6
  * of the byte is set.
  */
-static uint16_t scaled_offset(const Channel *c, uint8_t byte)
+static int scaled_offset(const Channel *c, uint8_t byte)
 {
     uint8_t entry = byte & 0x7F;
-    uint16_t offset = (uint16_t)(vibrato_offset_scale(entry & (OFFSET_ENTRIES - 1)) * fixed_whole(c->vibrato_depth));
+    int offset = vibrato_offset_scale(entry & (OFFSET_ENTRIES - 1)) * fixed_whole(c->vibrato_depth);
 
-    return entry >= OFFSET_NEGATIVE ? (uint16_t)(0 - offset) : offset;
+    return entry >= OFFSET_NEGATIVE ? -offset : offset;
 }
 
 /* The vibrato's phase moved on, and its offset for that phase. */
-static uint16_t vibrato_offset(Channel *c)
+static int vibrato_offset(Channel *c)
 {
     c->vibrato_phase = (uint8_t)(c->vibrato_phase + c->vibrato_speed);
     return scaled_offset(c, c->vibrato_phase);
@@ -218,14 +223,14 @@ static uint16_t vibrato_offset(Channel *c)
  * WHAT IT DOES: Adds a channel's modulation to a pitch offset: a table word at its phase, masked by channel; the
  * phase moves on by the channel's speed.
  */
-static uint16_t modulate(Channel *c, uint16_t offset)
+static int modulate(Channel *c, int offset)
 {
     uint16_t word = modulation_word(fixed_whole(c->modulation_phase));
 
     if (c->modulation_speed == 0)
         return offset;
     c->modulation_phase = (uint16_t)(c->modulation_phase + c->modulation_speed);
-    return (uint16_t)(offset + (word & c->modulation_mask));
+    return offset + (word & c->modulation_mask);
 }
 
 /*
@@ -237,7 +242,7 @@ static uint16_t modulate(Channel *c, uint16_t offset)
 static void pitch_tick(Driver *d, unsigned channel)
 {
     Channel *c = &d->ch[channel];
-    uint16_t offset = 0;
+    int offset = 0;
 
     if (c->glide_frames != 0) {
         if (c->glide_delay != 0) {
@@ -247,7 +252,7 @@ static void pitch_tick(Driver *d, unsigned channel)
             if (c->glide_frames == 0)
                 c->pitch = c->glide_target;
             else
-                c->pitch = (uint16_t)(c->pitch + c->glide_step);
+                c->pitch = (uint16_t)(c->pitch + c->glide_step);        /* the step is signed; the pitch wraps in sixteen bits */
         }
     }
     if (c->vibrato_depth_max != 0) {
@@ -260,9 +265,7 @@ static void pitch_tick(Driver *d, unsigned channel)
         }
     }
     offset = modulate(c, offset);
-    {
-        set_frequency(d, channel, (uint16_t)(c->pitch + offset));
-    }
+    set_frequency(d, channel, (uint16_t)(c->pitch + offset));
 }
 
 /*
@@ -276,25 +279,25 @@ static void pitch_tick(Driver *d, unsigned channel)
 static void pitch_tick_plain(Driver *d, unsigned channel)
 {
     Channel *c = &d->ch[channel];
-    uint16_t word = 0;
+    int word = 0;
 
     if (c->vibrato_depth != 0 && c->vibrato_wait == c->vibrato_delay)
         word = vibrato_offset(c);
-    word = (uint16_t)(word + c->pitch);
+    word += c->pitch;
     if (c->glide_frames != 0 && c->glide_delay == 0) {
-        bool down = (c->glide_step & 0x8000) != 0;
-        uint16_t step = down ? (uint16_t)(0 - c->glide_step) : c->glide_step;
+        bool down = c->glide_step < 0;
+        unsigned step = down ? (unsigned)-c->glide_step : (unsigned)c->glide_step;
         unsigned shifts = 1;
 
         for (uint8_t phase = c->tempo_phase; phase != 0 && !(phase & TEMPO_PHASE_TOP); phase = (uint8_t)(phase << 1))
             shifts++;
         if (c->tempo_phase == 0)
             shifts = 9;
-        step = (uint16_t)(step >> shifts);
-        word = down ? (uint16_t)(word - step) : (uint16_t)(word + step);
+        step >>= shifts;
+        word = down ? word - (int)step : word + (int)step;
     }
     word = modulate(c, word);
-    set_frequency(d, channel, word);
+    set_frequency(d, channel, (uint16_t)word);
 }
 
 /*
@@ -302,6 +305,11 @@ static void pitch_tick_plain(Driver *d, unsigned channel)
  * WHAT IT DOES: Divides a word by a byte, sixteen steps of shift and subtract. Where the remainder's low byte is
  * under the divisor but its high byte is not 0, the high byte is taken down once before the subtract and again by
  * its borrow; the quotient keeps that, as the original's does.
+ * HOW: This is the original's own algorithm and not a plain division: for a divisor over 128 the remainder reaches 256
+ * with its low byte under the divisor, and the original then takes 256 off more (sound_driver.c SoundDivide, the
+ * `division.took` branch at `fine != 0`, which also takes the high byte down), so its quotient differs from the true
+ * one there. No plain division gives the same result on every input, so the steps are kept; the remainder is the
+ * original's two bytes held as one 16-bit word.
  */
 static uint16_t divide(uint16_t dividend, uint8_t divisor)
 {
@@ -333,17 +341,23 @@ static uint16_t divide(uint16_t dividend, uint8_t divisor)
  */
 void channel_glide_setup(Channel *c, uint16_t pitch)
 {
-    uint16_t distance, step;
+    int16_t distance;
 
     if (c->glide_frames == 0)
         return;
     c->glide_target = pitch;
-    distance = (uint16_t)(c->glide_target - c->pitch);
-    if (distance & 0x8000)
-        step = (uint16_t)(0 - divide((uint16_t)(0 - distance), c->glide_frames));
+    distance = (int16_t)(c->glide_target - c->pitch);   /* the pitch's difference in sixteen bits, signed */
+    if (distance < 0)
+        c->glide_step = (int16_t)-(int)divide((uint16_t)-distance, c->glide_frames);
     else
-        step = divide(distance, c->glide_frames);
-    c->glide_step = step;
+        c->glide_step = (int16_t)divide((uint16_t)distance, c->glide_frames);
+}
+
+/* The pitch of a note with the transpose (the note wraps in a byte) and the signed fine tune below it, in sixteen bits: the
+   original takes the note down one when the fine tune's sign is set, which is adding the signed fine tune to the 8.8. */
+static uint16_t pitch_of(uint8_t note, const Channel *c)
+{
+    return (uint16_t)((uint8_t)(note + c->transpose) * 256 + c->fine_tune);
 }
 
 /*
@@ -356,12 +370,8 @@ static void note_pitch(Driver *d, unsigned channel, uint8_t note)
 {
     Channel *c = &d->ch[channel];
     uint16_t last = c->pitch;
-    uint8_t whole = (uint8_t)(note + c->transpose);
-    uint16_t target;
+    uint16_t target = (uint16_t)(pitch_of(note, c) + c->loop_a.detune + c->loop_b.detune);
 
-    if (c->fine_tune & 0x80)
-        whole--;
-    target = (uint16_t)((whole * 256u + c->fine_tune) + c->loop_a.detune + c->loop_b.detune);
     c->pitch = target;
     c->vibrato_phase = 0;
     c->vibrato_wait = 0;
@@ -450,6 +460,9 @@ static void apply_volume(Driver *d, unsigned channel, uint8_t less)
     if (channel < PSG_CHANNELS)
         volume = (uint8_t)(volume - d->fading);
     volume = (uint8_t)(volume + c->loop_a.volume_add + c->loop_b.volume_add);
+    /* the sum is a byte, as the original's (sound_driver.c SoundApplyVolume: `if (a & 0x80) a = 0`): the envelope level, the slide
+       and the loops' additions can carry it past a signed range, so the byte's sign is the test and no whole-value form gives
+       the same result on every input */
     if (volume & 0x80)
         volume = 0;
     else if (volume >= VOLUME_LIMIT)
@@ -494,10 +507,8 @@ static bool volume_tick(Driver *d, unsigned channel)
         phase = (uint8_t)(c->tremolo_phase + c->tremolo_speed);
         c->tremolo_phase = phase;
         swing = (phase & 0x80) ? (uint8_t)(0 - phase) : phase;
-        for (uint8_t place = c->tremolo_depth; place != 0; place--) {
-            less = (uint8_t)(less << 1 | (swing >> 7));
-            swing = (uint8_t)(swing << 1);
-        }
+        /* the swing shifted up by the depth, its top byte kept: depth places of its top bits (a depth of 16 or more leaves 0) */
+        less = (uint8_t)(((unsigned)swing << (c->tremolo_depth < 16 ? c->tremolo_depth : 16)) >> 8);
     }
     apply_volume(d, channel, less);
     return false;
@@ -506,7 +517,7 @@ static bool volume_tick(Driver *d, unsigned channel)
 /* A slide on by its step until its whole part reaches the target; used by the volume and the pan.
    @routine 004D:743 SoundSlideStep
    @routine 004D:7CC SoundPanSlideStep */
-static void slide_on(uint16_t *step, uint16_t *value, uint8_t target)
+static void slide_on(int16_t *step, uint16_t *value, uint8_t target)
 {
     if (*step == 0)
         return;
@@ -542,7 +553,6 @@ static void glide_lookahead(Driver *d, unsigned channel, SongPos *pos)
 {
     Channel *c = &d->ch[channel];
     SongPos next = *pos;
-    uint8_t fine, note;
 
     if (c->glide_frames != 0)
         return;
@@ -551,11 +561,7 @@ static void glide_lookahead(Driver *d, unsigned channel, SongPos *pos)
     *pos = next;
     c->glide_delay = d->args[0];
     c->glide_frames = d->args[1];
-    note = (uint8_t)(d->args[2] + c->transpose);
-    fine = c->fine_tune;
-    if (fine & 0x80)
-        note--;
-    channel_glide_setup(c, (uint16_t)(note * 256u + fine));
+    channel_glide_setup(c, pitch_of(d->args[2], c));
 }
 
 /* ---- notes ---- */
@@ -663,16 +669,17 @@ void channel_tick(Driver *d, unsigned channel)
 {
     Channel *c = &d->ch[channel];
     SongPos pos;
-    unsigned sum = (unsigned)fixed_whole(c->tempo) + c->tempo_phase;
+    unsigned phase = (unsigned)fixed_whole(c->tempo) + c->tempo_phase;
 
-    c->tempo_phase = (uint8_t)sum;
-    if (sum <= 0xFF) {                          /* between ticks */
+    if (phase < TEMPO_TICK) {                   /* between ticks */
+        c->tempo_phase = (uint8_t)phase;
         if (c->resting)
             return;
         volume_tick(d, channel);
         pitch_tick_plain(d, channel);
         return;
     }
+    c->tempo_phase = (uint8_t)(phase - TEMPO_TICK);
     pos = c->sequence;
     if (--c->note_length == 0) {
         if (sequence_read(d, channel, &pos)) {

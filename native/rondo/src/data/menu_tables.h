@@ -47,6 +47,7 @@ FrameList menu_frame_list(unsigned list);
 typedef struct DebrisPiece {
     uint8_t x, y, frame;
     int8_t y_speed;                     /* whole pixels a frame, signed */
+    int16_t vx;                         /* its X speed: the place byte less $80, signed, doubled */
 } DebrisPiece;
 DebrisPiece menu_debris(unsigned piece);
 /* SlideForCount's speed (8.8, whole: a whole number of pixels a frame) on `axis` (0 X, 1 Y) for a start argument (0 up, 1 left). */

@@ -13,7 +13,7 @@
 static unsigned within(unsigned index, unsigned count, const char *what)
 {
     if (index >= count) {
-        fprintf(stderr, "rondo: stage 12 has no %s entry %u\n", what, index);
+        fprintf(stderr, "rondo: %s: index %u, the table has %u entries\n", what, index, count);
         exit(1);
     }
     return index;
@@ -21,22 +21,22 @@ static unsigned within(unsigned index, unsigned count, const char *what)
 
 int16_t stage12_spew_step_x(unsigned direction)
 {
-    return stage12_data.spew_steps[within(direction, STAGE12_SPEW_DIRECTIONS, "spew step")].vx;
+    return stage12_data.spew_steps[within(direction, STAGE12_SPEW_DIRECTIONS, "stage12_spew_step_x")].vx;
 }
 
 int16_t stage12_spew_step_y(unsigned direction)
 {
-    return stage12_data.spew_steps[within(direction, STAGE12_SPEW_DIRECTIONS, "spew step")].vy;
+    return stage12_data.spew_steps[within(direction, STAGE12_SPEW_DIRECTIONS, "stage12_spew_step_y")].vy;
 }
 
 int16_t stage12_splash_vx(unsigned pick)
 {
-    return stage12_data.splash_vx[within(pick, STAGE12_SPLASH_PICKS, "splash")];
+    return stage12_data.splash_vx[within(pick, STAGE12_SPLASH_PICKS, "stage12_splash_vx")];
 }
 
 int16_t stage12_splash_vy(unsigned pick)
 {
-    return stage12_data.splash_vy[within(pick, STAGE12_SPLASH_PICKS, "splash")];
+    return stage12_data.splash_vy[within(pick, STAGE12_SPLASH_PICKS, "stage12_splash_vy")];
 }
 
 FrameList stage12_sink_list(void)
@@ -46,32 +46,32 @@ FrameList stage12_sink_list(void)
 
 int16_t stage12_piece_vx(unsigned number)
 {
-    return stage12_data.piece_speeds[within(number, STAGE12_PIECES, "piece")].vx;
+    return stage12_data.piece_speeds[within(number, STAGE12_PIECES, "stage12_piece_vx")].vx;
 }
 
 int16_t stage12_piece_vy(unsigned number)
 {
-    return stage12_data.piece_speeds[within(number, STAGE12_PIECES, "piece")].vy;
+    return stage12_data.piece_speeds[within(number, STAGE12_PIECES, "stage12_piece_vy")].vy;
 }
 
 uint8_t stage12_box_dx(unsigned row)
 {
-    return stage12_data.boxes[within(row, STAGE12_BOX_ROWS, "box")].dx;
+    return stage12_data.boxes[within(row, STAGE12_BOX_ROWS, "stage12_box_dx")].dx;
 }
 
 uint8_t stage12_box_dy(unsigned row)
 {
-    return stage12_data.boxes[within(row, STAGE12_BOX_ROWS, "box")].dy;
+    return stage12_data.boxes[within(row, STAGE12_BOX_ROWS, "stage12_box_dy")].dy;
 }
 
 uint8_t stage12_box_half_w(unsigned row)
 {
-    return stage12_data.boxes[within(row, STAGE12_BOX_ROWS, "box")].half_w;
+    return stage12_data.boxes[within(row, STAGE12_BOX_ROWS, "stage12_box_half_w")].half_w;
 }
 
 uint8_t stage12_box_half_h(unsigned row)
 {
-    return stage12_data.boxes[within(row, STAGE12_BOX_ROWS, "box")].half_h;
+    return stage12_data.boxes[within(row, STAGE12_BOX_ROWS, "stage12_box_half_h")].half_h;
 }
 
 FrameList stage12_cross_list(void) { return stage12_data.cross_list; }
@@ -81,20 +81,20 @@ FrameList stage12_hover_list(void) { return stage12_data.hover_list; }
 FrameList stage12_burst_list(void) { return stage12_data.burst_list; }
 FrameList stage12_bit_list(void) { return stage12_data.bit_list; }
 
-uint8_t stage12_scatter_step(unsigned facing_left) { return stage12_data.scatter_steps[facing_left & 0xFFu]; }
-uint8_t stage12_scatter_heading(unsigned facing_left) { return stage12_data.scatter_headings[facing_left & 0xFFu]; }
+uint8_t stage12_scatter_step(unsigned facing_left) { return stage12_data.scatter_steps[within(facing_left, STAGE12_FACINGS, "stage12_scatter_step")]; }
+uint8_t stage12_scatter_heading(unsigned facing_left) { return stage12_data.scatter_headings[within(facing_left, STAGE12_FACINGS, "stage12_scatter_heading")]; }
 
-int16_t stage12_start_step(unsigned facing_left) { return stage12_data.start_steps[facing_left & 0xFFu]; }
-uint8_t stage12_start_angle(unsigned index) { return stage12_data.start_angles[index & 0xFFu]; }
+int16_t stage12_start_step(unsigned facing_left) { return stage12_data.start_steps[within(facing_left, STAGE12_FACINGS, "stage12_start_step")]; }
+uint8_t stage12_start_angle(unsigned index) { return stage12_data.start_angles[within(index, STAGE12_START_ANGLES, "stage12_start_angle")]; }
 
-int16_t stage12_above_step(unsigned facing_left) { return stage12_data.above_steps[facing_left & 0xFFu]; }
+int16_t stage12_above_step(unsigned facing_left) { return stage12_data.above_steps[within(facing_left, STAGE12_FACINGS, "stage12_above_step")]; }
 
 uint8_t stage12_shield_dx(unsigned row)
 {
-    return stage12_data.shield_offsets[within(row, STAGE12_SHIELD_ROWS, "shield offset")].x;
+    return stage12_data.shield_offsets[within(row, STAGE12_SHIELD_ROWS, "stage12_shield_dx")].x;
 }
 
 uint8_t stage12_shield_dy(unsigned row)
 {
-    return stage12_data.shield_offsets[within(row, STAGE12_SHIELD_ROWS, "shield offset")].y;
+    return stage12_data.shield_offsets[within(row, STAGE12_SHIELD_ROWS, "stage12_shield_dy")].y;
 }

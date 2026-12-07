@@ -15,7 +15,7 @@
 #define SPAWN_END 0x40u
 #define SPAWNED_KIND 0xAF               /* what the emitter starts */
 
-/* The emitter's and the sinker's own state. */
+/* The emitter's own state. */
 typedef OBJECT_OWN_VIEW {
     uint8_t timer;
     uint8_t point;                      /* the emitter's point counter */
@@ -23,6 +23,13 @@ typedef OBJECT_OWN_VIEW {
 OBJECT_OWN_FITS(Stage2Emitter);
 #define TIMER(o) (OBJECT_OWN(Stage2Emitter, o)->timer)
 #define POINT(o) (OBJECT_OWN(Stage2Emitter, o)->point)
+
+/* The sinking object's (kind $2D) own state. */
+typedef OBJECT_OWN_VIEW {
+    uint8_t rest_row;                   /* the row within its screen it starts at and returns to when its list ends */
+} Stage2Sinker;
+OBJECT_OWN_FITS(Stage2Sinker);
+#define REST_ROW(o) (OBJECT_OWN(Stage2Sinker, o)->rest_row)
 
 /*
  * @routine 051E:009 FallAndClearBelow051B
@@ -74,7 +81,7 @@ void stage2_spawn_point_from_tables(unsigned slot)
     spawned = &g.objects[found];
     spawned->kind = SPAWNED_KIND;
     spawned->start_arg = o->start_arg;
-    point = stage2_spawn_point((uint8_t)(((POINT(o) & 0x07u) << 2) + stage2_spawn_row(o->start_arg)));
+    point = stage2_spawn_point((POINT(o) & 0x07u) + stage2_spawn_row(o->start_arg));
     /* The point's whole pixels, then the random 0 to 7 added to each within its screen (no carry to the screens: the sum wraps in the
        screen). The slot was emptied by object_find_free, so nothing of the old place is kept but the fraction, 0. The X's random is
        taken first, as it was. */
@@ -90,24 +97,28 @@ void stage2_spawn_point_from_tables(unsigned slot)
  * @routine 051E:090 LoadThenSinkAlongList
  * WHAT IT DOES: In state 0 loads the object's record, sets its sprite flip to $80, keeps its Y low in its timer and gives its
  * animation step a random $00 to $0F. Each frame it adds $FE80 to its Y position (fraction and low byte) and steps its
- * animation list; when the list ends it puts its Y low back from the timer.
+ * animation list; when the list ends it puts its Y low back from the row it kept.
  * WAITS: no.
  */
 void stage2_kind_2d(unsigned slot)
 {
     Object *o = &g.objects[slot];
+    uint32_t rise;
 
     if (o->state == 0) {
         (void)object_load_record(slot);
         o->sprite_flip = 0x80;
-        TIMER(o) = object_px_y_in_screen(o);
+        REST_ROW(o) = object_px_y_in_screen(o);
         o->anim_step = (uint8_t)(next_random(&g.random) & 0x0Fu);
     }
-    /* $FE80 added to the place within the screen (8.8: the pixel's low byte and the fraction); the carry does not reach the screen,
-       which stays (the sink is 49 frames of 1.5 pixels, so an object near the screen's top wraps within it as the original's did) */
-    o->y = (uint32_t)object_y_screen(o) << 16 | (uint16_t)(o->y + 0xFE80u);
+    /* 1.5 pixels up (the original added $FE80 to the Y low byte and fraction alone): within the screen, so an object near the screen's
+       top wraps to its bottom as the original's did, the borrow from the screen taken back */
+    rise = o->y - 0x0180u;
+    if ((rise >> 16) != (o->y >> 16))
+        rise += 0x010000u;
+    o->y = rise & OBJ_POS_MASK;
     if (object_play_list(slot, stage2_sink_list()) == FRAME_LIST_ENDED)
-        object_set_px_y_in_screen(o, TIMER(o));
+        object_set_px_y_in_screen(o, REST_ROW(o));
 }
 
 /*
@@ -137,7 +148,8 @@ void stage2_kind_3c(unsigned slot)
         o->anim_step = 0;
         o->anim_timer = 0;
         object_set_px_x_in_screen(o, object_px_x_in_screen(player));      /* the low bytes alone, as they are the place's */
-        object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(player) + 0xD8u));
+        /* the player's row is $AA here (the test above), so $28 above it, $82, within the screen */
+        object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(player) - 0x28u));
         return;
     }
     PLAYER_PAD_FORCE_FRAMES(player) = 0xC0;

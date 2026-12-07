@@ -19,7 +19,6 @@
 
 #define BLEND_NONE 5                    /* the step at which the blend has finished: the new row alone */
 #define BLEND_STEPS 6                   /* the score blend ends after this many steps */
-#define NIBBLE 0x0F
 #define SUB_MODE_STOCK 1                /* the sub-mode in which a changed stock asks for a pause */
 #define SUB_MODE_TALLY 6
 #define STOCK_PAUSE_FRAMES 0xC0
@@ -50,18 +49,17 @@ static uint8_t row_entry(unsigned y, unsigned row_a, unsigned row_b)
    high six bits, kind 3 into the low byte's low two. */
 static uint16_t pack_value(uint16_t word, uint8_t value, int kind)
 {
-    uint8_t low = (uint8_t)word;
-    uint8_t high = (uint8_t)(word >> 8);
-
-    if (kind == 1) {
-        low = (uint8_t)((low & 0x0F) | (uint8_t)(value << 2));
-        high = (uint8_t)((high & 0xFC) | (value >> 6));
-    } else if (kind == 2) {
-        high = (uint8_t)((high & 0x0F) | (uint8_t)(value << 2));
-    } else {
-        low = (uint8_t)((low & 0xFC) | (value >> 6));
-    }
-    return (uint16_t)(low | high << 8);
+    /* Each kind written on the whole word (its bits 0 to 7 the original's low byte, 8 to 15 its high byte):
+       kind 1: the original kept the low byte's low nibble and the high byte's high six bits (word & 0xFC0F) and ORed in value << 2 (low byte
+               bits 2-7 = value bits 0-5, high byte bits 0-1 = value bits 6-7: the word's bits 2 to 9);
+       kind 2: kept the low byte whole and the high byte's low nibble (word & 0x0FFF) and ORed in the byte value << 2 into the high byte
+               (value bits 0-5 to the word's bits 10-15; the byte drops value's top two bits);
+       kind 3: kept all but the low byte's low two bits (word & 0xFFFC) and ORed in value >> 6. */
+    if (kind == 1)
+        return (uint16_t)((word & 0xFC0Fu) | (unsigned)value << 2);
+    if (kind == 2)
+        return (uint16_t)((word & 0x0FFFu) | (unsigned)(value & 0x3Fu) << 10);
+    return (uint16_t)((word & 0xFFFCu) | (unsigned)value >> 6);
 }
 
 /* The five values of the step's row packed into the five pattern words from the step's word, one word each (SetVramAddresses
@@ -89,40 +87,49 @@ static void write_entries(TileWord from, int kind, unsigned row_a, unsigned row_
 void tile_rows_blend(unsigned step, unsigned row_a, unsigned row_b)
 {
     if ((step & 1) == 0) {
-        write_entries(hud_tile_step_word(step), 1, row_a, row_b);
+        write_entries(hud_tile_step_word(step >> 1), 1, row_a, row_b);
         return;
     }
-    write_entries(hud_tile_step_word(step), 2, row_a, row_b);
-    write_entries(hud_tile_step_word(step + 1), 3, row_a, row_b);
+    write_entries(hud_tile_step_word(step >> 1), 2, row_a, row_b);
+    write_entries(hud_tile_step_word((step + 1) >> 1), 3, row_a, row_b);
+}
+
+/* The decimal digit of a number at `place` (0 the units, 1 the tens ...): the number's own digits, no packed byte. */
+static unsigned digit_of(uint32_t value, unsigned place)
+{
+    for (; place != 0; place--)
+        value /= 10u;
+    return (unsigned)(value % 10u);
 }
 
 /*
  * @routine 024F:266 BlendStageRowPair
- * WHAT IT DOES: Blends the two rows a byte names: its low nibble's row at the step, its high nibble's at the step
+ * WHAT IT DOES: Blends the two rows two digits name: the first digit's row at the step, the second's at the step
  * after (the second row of the first is `row_b`, of the second 5: only a blend that slides uses one).
  */
-static void row_pair_blend(unsigned step, uint8_t value, unsigned row_b)
+static void row_pair_blend(unsigned step, unsigned first_digit, unsigned second_digit, unsigned row_b)
 {
-    tile_rows_blend(step, value & NIBBLE, row_b);
-    tile_rows_blend(step + 1, value >> 4, OTHER_ROW);
+    tile_rows_blend(step, first_digit, row_b);
+    tile_rows_blend(step + 1, second_digit, OTHER_ROW);
 }
 
 /*
  * @routine 024F:236 BlendStageRowChanges
- * WHAT IT DOES: Blends the rows a byte changed: of the two bytes, for each nibble that differs, the new nibble's row
- * is blended in over the old at the step (low nibble) or the step after (high nibble).
+ * WHAT IT DOES: Blends the rows two digits of the score changed: the digit pair `pair` (0 units and tens, 1 hundreds and thousands, 2 ten
+ * thousands and up) of the new score against the shown one, for each digit that differs the new digit's row is blended in over the old at
+ * the step (the pair's first digit) or the step after (its second).
  */
-static void row_changes_blend(unsigned step, uint8_t new_byte, uint8_t old_byte)
+static void row_changes_blend(unsigned step, unsigned pair, uint32_t new_value, uint32_t old_value)
 {
-    unsigned low_new = new_byte & NIBBLE;
-    unsigned low_old = old_byte & NIBBLE;
-    unsigned high_new = new_byte >> 4;
-    unsigned high_old = old_byte >> 4;
+    unsigned first_new = digit_of(new_value, pair * 2u);
+    unsigned first_old = digit_of(old_value, pair * 2u);
+    unsigned second_new = digit_of(new_value, pair * 2u + 1u);
+    unsigned second_old = digit_of(old_value, pair * 2u + 1u);
 
-    if (low_new != low_old)
-        tile_rows_blend(step, low_new, low_old);
-    if (high_new != high_old)
-        tile_rows_blend(step + 1, high_new, high_old);
+    if (first_new != first_old)
+        tile_rows_blend(step, first_new, first_old);
+    if (second_new != second_old)
+        tile_rows_blend(step + 1, second_new, second_old);
 }
 
 /*
@@ -150,7 +157,7 @@ void stock_blend(void)
     if (SCORE_BLEND_ON == 0) {
         BLEND_RUNNING = 0;
         SHOWN_STOCK = g.stock;
-        row_pair_blend(STOCK_STEP, decimal_pair(g.stock, 0), OTHER_ROW);
+        row_pair_blend(STOCK_STEP, digit_of(g.stock, 0), digit_of(g.stock, 1), OTHER_ROW);
         return;
     }
     if (SHOWN_STOCK != g.stock && g.game_sub_mode == SUB_MODE_STOCK) {
@@ -170,8 +177,8 @@ void score_add_blend(void)
     if (SCORE_BLEND_ON != 0)
         return;
     BLEND_RUNNING = 0;
-    row_pair_blend(SCORE_ADD_LOW_STEP, decimal_pair(g.score_add, 0), OTHER_ROW);       /* the digits are made where they are shown */
-    row_pair_blend(SCORE_ADD_HIGH_STEP, decimal_pair(g.score_add, 1), OTHER_ROW);
+    row_pair_blend(SCORE_ADD_LOW_STEP, digit_of(g.score_add, 0), digit_of(g.score_add, 1), OTHER_ROW);
+    row_pair_blend(SCORE_ADD_HIGH_STEP, digit_of(g.score_add, 2), digit_of(g.score_add, 3), OTHER_ROW);
 }
 
 /*
@@ -200,12 +207,11 @@ void score_blend(void)
             if (SHOWN_SCORE == g.score)
                 return;
             BLEND_STEP++;
-            SCORE_COPY = g.score;
         }
     }
-    row_changes_blend(SCORE_LOW_STEP, decimal_pair(g.score, 0), decimal_pair(SHOWN_SCORE, 0));
-    row_changes_blend(SCORE_MID_STEP, decimal_pair(g.score, 1), decimal_pair(SHOWN_SCORE, 1));
-    row_changes_blend(SCORE_HIGH_STEP, decimal_pair(g.score, 2), decimal_pair(SHOWN_SCORE, 2));
+    row_changes_blend(SCORE_LOW_STEP, 0, g.score, SHOWN_SCORE);
+    row_changes_blend(SCORE_MID_STEP, 1, g.score, SHOWN_SCORE);
+    row_changes_blend(SCORE_HIGH_STEP, 2, g.score, SHOWN_SCORE);
     if (++BLEND_STEP == BLEND_STEPS) {
         BLEND_STEP = 0;
         SHOWN_SCORE = g.score;

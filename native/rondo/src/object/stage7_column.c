@@ -19,7 +19,7 @@ typedef OBJECT_OWN_VIEW {
     uint16_t steps;                     /* its frames before it next throws */
     uint8_t round;                      /* its rounds of standing: bit 0 picks its lists */
     uint8_t pick;                       /* the throw it picked */
-    uint8_t way;                        /* the way its throw goes: 0 as it faces, else turned */
+    uint8_t way;                        /* the way its throw goes: 0 as it faces, else 3 (the entries the turned lists are on) */
     uint8_t repeats;                    /* the throws left of this pick */
     uint8_t unused;
     uint8_t leader;                     /* the first slot of its column */
@@ -90,10 +90,11 @@ static void start_column(unsigned slot, Object *o)
         column(o)->leader = (uint8_t)slot;
         column(o)->last = (uint8_t)(slot + o->start_arg);
         do {
-            Object *f = &g.objects[follower % OBJECT_SLOTS];
+            unsigned at = stage7_slot(follower);
+            Object *f = &g.objects[at];
 
-            object_clear(follower % OBJECT_SLOTS);
-            object_start_at_place(KIND_COLUMN, slot, follower % OBJECT_SLOTS);
+            object_clear(at);
+            object_start_at_place(KIND_COLUMN, slot, at);
             f->start_arg = number++;
             column(f)->leader = (uint8_t)slot;
             column(f)->last = column(o)->last;
@@ -105,7 +106,10 @@ static void start_column(unsigned slot, Object *o)
     o->facing_left = (uint8_t)((arg & 1u) ^ 1u);
     /* The column's slot was emptied when it started (both speeds 0), and nothing writes its speed before this: whole speeds. */
     o->vx = stage7_column_side_step(arg);
-    o->vy = (int16_t)((uint16_t)(uint8_t)-(uint8_t)(arg << 4) << 8);
+    /* up by 16 pixels for each of its number, the pixels negated in a byte as the reference does (OffsetUpByArg0BFD, stage07_calls_c.c:
+       1658-1659): a number of 9 or more gives a speed down (the stream's
+       columns have 1 and 2 followers, so it is not reached there) */
+    object_set_vy_whole(o, (int8_t)(uint8_t)(0u - (unsigned)(arg << 4)));
     object_apply_velocity(slot);
     o->vx = 0;
     o->vy = 0;
@@ -167,7 +171,7 @@ static void throw(unsigned slot, Object *o)
     case 0: {
         unsigned turn = (o->facing_left ^ column(o)->round) & 1u;
 
-        if ((object_side_of_player(slot) & 1u) != turn) {
+        if (object_left_of_player(slot) != turn) {
             o->state = 1;
             break;
         }
@@ -185,7 +189,6 @@ static void throw(unsigned slot, Object *o)
             stand(o);
             break;
         }
-        g.hit_slot = (uint8_t)to;
         object_start_at_place(stage7_column_thrown_kind(column(o)->pick), slot, (unsigned)to);
         thrown = &g.objects[to];
         OBJECT_OWN(Stage7Thrown, thrown)->pick = column(o)->pick;
@@ -213,6 +216,7 @@ static void throw(unsigned slot, Object *o)
         }
         break;
     default:
+        stage7_past_the_table("column throw", o->substate, 4);    /* the table at $C1B6 has 4 entries (substates 0 to 3) */
         break;
     }
 }
@@ -229,7 +233,7 @@ static void leave_and_renumber(unsigned slot, Object *o)
     if (object_play_list(slot, stage7_column_leave_list(column(o)->round)) != FRAME_LIST_ENDED)
         return;
     for (unsigned part = column(o)->leader; part < (unsigned)(uint8_t)(column(o)->last + 1u); part++) {
-        Object *p = &g.objects[part % OBJECT_SLOTS];
+        Object *p = &g.objects[stage7_slot(part)];
 
         if (p->kind != KIND_COLUMN || p->state >= STATE_BEATEN)
             continue;
@@ -250,7 +254,7 @@ static bool skip_frame_when_slowed(const Object *o)
 {
     if (o->state == 0 || o->state == STATE_BEATEN || g.time_slow_mode == 0)
         return false;
-    return loop_slow_skip(OVERLAY_SECTOR_0BF9, g.time_slow_mode == SLOW_MODE_SECOND ? 2 : 1,
+    return loop_slow_skip(OBJECT_TABLES_STAGE7, g.time_slow_mode == SLOW_MODE_SECOND ? 2 : 1,
                           (uint8_t)((g.wave_counter & 0x07u) + SLOW_SKIP_FIRST)) != 0;
 }
 
@@ -322,6 +326,6 @@ void stage7_kind_3c(unsigned slot)
         break;
     case 3: throw(slot, o); break;
     case STATE_BEATEN: leave_and_renumber(slot, o); break;
-    default: break;
+    default: stage7_past_the_table("stage7_kind_3c", o->state, 5); break;   /* the table at $BF84 has 5 entries (states 0 to 4) */
     }
 }

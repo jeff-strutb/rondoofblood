@@ -51,6 +51,7 @@ void loaded_fill(uint8_t value);        /* read/data/loaded.c: the core's own fi
 #define OBJECT_KINDS 20u                /* the overlay's table of scene object kinds (menu/scene_objects.c KINDS) */
 #define LISTS 256u
 #define COPY_LISTS 128u
+#define LISTS_KEPT 29u                  /* MENU_LISTS and MENU_GLYPH_STRINGS (src/data/menu_data.h): the highest number reached is 28 */
 #define COPY_STEPS_MAX 64u
 #define GLYPH_STRING_CODES_MAX 64u
 #define TEXT_CODES_MAX 256u
@@ -172,7 +173,8 @@ void gen_overlay_effect_list(const char *tag, unsigned list, const uint8_t *b, c
         tg_fail("%s effect list %02X has %u entries: menu/effects.c reads at most %u", tag, list, n, OV_KIND_1_ENTRIES_MAX);
     ov_palettes(tag, "effect", list, e, n);
     ov_name(name, sizeof name, n, tag, "effect", list, "palettes");
-    tg_print("static const EffectPaletteList %s_effect_%02X = { 0x%02X, 0x%02X, %u, %s };\n", tag, list, b[0], b[1], n, name);
+    tg_print("static const EffectPaletteList %s_effect_%02X = { 0x%02X, %s, 0x%02X, %u, %s };\n", tag, list, b[0],
+             (b[1] & 0x80u) != 0 ? "true" : "false", b[1] & 0x7Fu, n, name);
 }
 
 /* Kind 3's list (a hold, then four bytes an entry), as `tag`_shade_NN (an EffectShadeList). */
@@ -271,7 +273,7 @@ static void print_step(const Step *s)
                  (unsigned)(b[4] | b[5] << 8), (unsigned)(b[6] | b[7] << 8));
         for (unsigned i = 0; i < used; i++)
             tg_print(" 0x%02X,", b[8 + i]);
-        tg_print(" } } },\n");
+        tg_print(" }, false } },\n");           /* the attract script's list numbers are plain (menu/attract.c command 13) */
         break;
     }
     case COMMAND_TITLE_A:
@@ -706,7 +708,13 @@ static void emit(void)
 
         snprintf(name, sizeof name, "stage_select_%u_codes", i);
         print_codes(name, codes, count);
+        snprintf(name, sizeof name, "stage_select_%u", i);
+        tg_glyph_sources(name, codes, count);
     }
+
+    for (unsigned i = LISTS_KEPT; i < LISTS; i++)
+        if (r_effect[i] || r_fade[i] || r_shade[i] || r_colour[i] || r_vram[i] || r_glyph_string[i])
+            tg_fail("menu: list or string %u is reached, past the %u the header holds", i, LISTS_KEPT);
 
     /* the palette effects' lists */
     for (unsigned i = 0; i < LISTS; i++) {
@@ -767,7 +775,7 @@ static void emit(void)
     for (unsigned i = 0; i < DEBRIS_PIECES; i++) {
         DebrisPiece p = menu_debris(i);
 
-        tg_print("%s{ 0x%02X, 0x%02X, 0x%02X, %d },", i % 4 == 0 ? "\n        " : " ", p.x, p.y, p.frame, (int8_t)p.y_speed_whole);
+        tg_print("%s{ 0x%02X, 0x%02X, 0x%02X, %d, %d },", i % 4 == 0 ? "\n        " : " ", p.x, p.y, p.frame, (int8_t)p.y_speed_whole, 2 * (int8_t)(uint8_t)(p.x - 0x80));
     }
     tg_print("\n    },\n    .slide_speeds = {");
     tg_print("\n        {");
@@ -787,8 +795,8 @@ static void emit(void)
         TileWord tile;
 
         (void)file_menu_glyph_text(string, &map, &tile);
-        tg_print("\n        { { %u, %u }, { %u, %u }, %u, stage_select_%u_codes },", map.column, map.row, tile.tile, tile.word,
-                 count, i);
+        tg_print("\n        { { %u, %u }, { %u, %u }, %u, stage_select_%u_codes, stage_select_%u_sources },", map.column, map.row, tile.tile, tile.word,
+                 count, i, i);
     }
     tg_print("\n    },\n");
     tg_u8_array("stage_select_voices", STAGE_SELECT_CHARACTERS, stage_select_voice);

@@ -7,35 +7,12 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "player/maria.h"
+#include "player/player.h"
 #include "system/stage.h"
 #include "system/state.h"
 
 #define MARIA 1
-
-/* Richter's entries (player/player.h) and Maria's (player/maria.h, n-front). */
-WaitRun player_frame(void);
-WaitRun player_objects(void);
-WaitRun player_move(void);
-void player_start(void);
-void player_leap_clearing_others(void);
-void player_death_objects(void);
-void player_animation_sound(void);
-void player_clear_others_keep_whip(void);
-void player_animation_set(uint8_t animation);
-bool player_animation_tick(void);
-void player_object_apply_velocity(void);
-
-WaitRun maria_frame(void);
-WaitRun maria_run_objects(void);
-WaitRun maria_apply_move_and_push(void);
-void maria_start(void);
-void maria_death_leap(void);
-void maria_death_objects(void);
-void maria_animation_sound(void);
-void maria_clear_objects_but(void);
-void maria_set_animation(uint8_t animation);
-bool maria_animation_tick(void);
-void maria_object_apply_velocity(void);
 
 static bool is_maria(void)
 {

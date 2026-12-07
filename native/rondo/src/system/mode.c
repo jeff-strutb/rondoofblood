@@ -1,10 +1,11 @@
 /*
- * mode.c: the game's modes (src/rondo/system/game_mode.c). The modes on the way to the title are converted here: the
- * boot (the opening scene's frame), the logo, the title and its demo loop. The modes of play and after (stage load,
- * stage, cleared, dead, game over, screen, ending) are stage 6's and 7's: each prints its name once and does nothing.
+ * mode.c: the game's modes (src/rondo/system/game_mode.c): the boot (the opening scene's frame), the logo, the title and its
+ * demo loop here; the modes of play and after (stage load, stage, cleared, dead, game over, screen, ending) through mode_run's table,
+ * their handlers in stage_modes.c and mode_screens.c.
  */
 #include <stdbool.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/system_tables.h"
@@ -29,7 +30,6 @@
 #define BOOT_MAP_ROWS 64
 #define CHARACTER_NONE 0xFF
 #define GAME_OVER_WAIT 0x40
-#define CD_FADE_OUT 0x0C
 #define STAGES_ATTRACT 5
 #define DONE_NEGATIVE 0x80
 
@@ -212,7 +212,7 @@ static WaitRun mode_attract_play(void)
         }
         g.game_running = 0;
         sound_fade_music();
-        music_fade(CD_FADE_OUT);
+        music_fade(MUSIC_FADE_CD_SHORT);
         g.wait_timer[0] = GAME_OVER_WAIT;
         at = 1;
     }
@@ -250,13 +250,10 @@ WaitRun mode_run(void)
         running = true;
     }
     if (mode >= GAME_MODES) {
-        static bool said;
-
-        if (!said)
-            fprintf(stderr, "rondo: game mode %u is past the dispatch table\n", (unsigned)mode);
-        said = true;
-        running = false;
-        return WAIT_DONE;
+        /* GameModeHandlers ($510E, game_mode.c FrameModeDispatch) has 11 words, $5124 $514F $515E $51B6 $51DD $5265 $52FE $534E $5432
+           $544E $549A; the words after it, $0020 and $A580, are the first bytes of ModeBoot's code, not a mode */
+        fprintf(stderr, "rondo: mode_run: game mode %u is past the dispatch table's %u modes\n", (unsigned)mode, (unsigned)GAME_MODES);
+        exit(1);
     }
     run = handlers[mode]();
     if (run == WAIT_ON)

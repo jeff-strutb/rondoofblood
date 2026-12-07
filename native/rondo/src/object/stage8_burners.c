@@ -97,7 +97,7 @@ void stage8_kind_53(unsigned slot)
             o->vy = (int16_t)(o->vy + FLIER_FALL);
         break;
     default:
-        break;
+        stage8_stop("kind $53 (ActByState0D5F_54A)", "state", o->state, 3);
     }
 }
 
@@ -160,7 +160,7 @@ void stage8_kind_54(unsigned slot)
             object_clear(slot);
         break;
     default:
-        break;
+        stage8_stop("kind $54 (ActByState0D5F_630)", "state", o->state, 3);
     }
     stage8_keep_owner_y(slot);
 }

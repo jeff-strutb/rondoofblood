@@ -23,8 +23,8 @@ static int16_t pull_step(unsigned i) { return stage10_g3_pull_step(i); }
 static void move_array(const char *field, int16_t (*at)(unsigned index, unsigned axis))
 {
     tg_print("    .%s = {", field);
-    for (unsigned i = 0; i < 256u; i++)
-        tg_print("%s{ %d, %d },", i % 8 == 0 ? "\n        " : " ", at(i, 0), at(i, 1));
+    for (unsigned i = 0; i < 9u; i++)
+        tg_print("%s{ %d, %d },", i % 8 == 0 ? "\n        " : " ", at(i << 2, 0), at(i << 2, 1));
     tg_print("\n    },\n");
 }
 
@@ -37,11 +37,11 @@ static void emit(void)
     tg_frame_list("swallow_list", stage10_g3_swallow_list());
     tg_frame_list("fall_list", stage10_g3_fall_list());
     tg_print("\nconst Stage10G3Data stage10_g3_data = {\n    .shoot_list = shoot_list,\n");
-    tg_i16_array("fire_speeds", 256, fire_speed);
+    tg_i16_array("fire_speeds", 2, fire_speed);
     tg_print("    .door_list = door_list,\n    .orbit_list = orbit_list,\n    .away_list = away_list,\n"
              "    .swallow_list = swallow_list,\n");
-    tg_i16_array("away_speeds", 256, away_speed);
-    tg_i16_array("pull_steps", 256, pull_step);
+    tg_i16_array("away_speeds", 2, away_speed);
+    tg_i16_array("pull_steps", 2, pull_step);
     tg_print("    .fall_list = fall_list,\n");
     move_array("start_moves", stage10_g3_start_move);
     move_array("start_speeds", stage10_g3_start_speed);

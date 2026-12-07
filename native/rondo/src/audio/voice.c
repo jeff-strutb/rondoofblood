@@ -6,18 +6,33 @@
  * audio thread plays what this says (driver.c); the game thread asks the same of its own copy of the unit and counts
  * the play's length in updates, which is what a wait on the unit's end becomes (audio.c; conversion guide, section 6).
  */
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "audio/driver.h"
 
-#define VOICE_FIRST 0x62                /* the first set's first command */
 #define VOICE_SECOND_FIRST 0x72         /* the second set's first command */
 #define VOICE_SECOND_STAGES 0x0C        /* the second set is for stages from this one up */
 #define VOICE_BACK 0x3FF6u              /* the second character's voices start this far on in a 16-bit address (ten back) */
 #define VOICE_MOVED_ABOVE 0x0E          /* of the first set, the voices above this one are the second character's too */
 #define CODES_PER_BYTE 2
 
+/* The rate code the unit takes is four bits (0 to 15). The voice tables' real entries hold 0 to 14 (the first set's 136 and the
+   second set's 34 in gen/audio_data.c); a code past 15 is an entry read from the bytes past the second set's 34, and stops
+   the run with a message. */
+uint8_t adpcm_rate_code(uint8_t rate)
+{
+    if (rate > ADPCM_RATE_CODE_MAX) {
+        fprintf(stderr, "rondo: adpcm_rate_code: rate code %u is over the unit's limit %u\n", (unsigned)rate,
+                (unsigned)ADPCM_RATE_CODE_MAX);
+        exit(1);
+    }
+    return rate;
+}
+
 uint32_t adpcm_rate_mhz(uint8_t rate)
 {
-    return NPCE_ADPCM_BASE_MHZ / (16u - (rate & 15u));
+    return NPCE_ADPCM_BASE_MHZ / (16u - adpcm_rate_code(rate));
 }
 
 /* The original's frame: its master clock (236,250,000 / 11 Hz) over the 358,995 clocks of a frame (59.826 Hz). */
@@ -41,7 +56,7 @@ uint32_t play_updates(uint32_t codes, uint32_t rate_mhz, uint32_t update_hz)
 
 static VoicePlay voice_play_of(const VoiceUnit *unit)
 {
-    bool second = (unit->flags & VOICE_SECOND_SET) != 0;
+    bool second = unit->second_set;
     VoiceEntry e = voice_entry(second, unit->index);
     uint16_t start = e.start;
     VoicePlay play;
@@ -60,7 +75,7 @@ static VoicePlay voice_play_of(const VoiceUnit *unit)
  * WHAT IT DOES: Starts an ADPCM voice, commands $62 up: the second set from $72 on stages $0C up, else the first. One
  * of lower priority than the voice playing is dropped unless one is waiting or it is of the second set; otherwise the
  * playing voice is stopped and this one played. The second character's voices start ten bytes back.
- * HOW: The unit's state: its priority, its flags (bit 7 the second set, bit 0 one waiting to play) and the voice's
+ * HOW: The unit's state: its priority, whether it is of the second set, whether one waits to play, and the voice's
  * index; the table's entry six bytes a voice. The caller stops the unit and plays what comes back.
  */
 VoiceVerdict voice_request(VoiceUnit *unit, bool playing, uint8_t command, uint8_t stage, uint8_t character,
@@ -69,19 +84,19 @@ VoiceVerdict voice_request(VoiceUnit *unit, bool playing, uint8_t command, uint8
     bool second = command >= VOICE_SECOND_FIRST && (stage & 0x7F) >= VOICE_SECOND_STAGES;
     uint8_t priority;
 
-    if (!playing && !(unit->flags & VOICE_WAITING))
+    if (!playing && !unit->waiting)
         unit->priority = 0;
     if (second) {
-        unit->flags |= VOICE_SECOND_SET;
+        unit->second_set = true;
         unit->index = (uint8_t)(command - VOICE_SECOND_FIRST);
     } else {
-        unit->flags = (uint8_t)(unit->flags & ~VOICE_SECOND_SET);
-        unit->index = (uint8_t)(command - VOICE_FIRST);
+        unit->second_set = false;
+        unit->index = (uint8_t)(command - VOICE_COMMANDS_FIRST);
     }
     unit->character = character;
     priority = voice_entry(second, unit->index).priority;
     if (priority < unit->priority) {
-        if (unit->flags == 0)
+        if (!unit->second_set && !unit->waiting)        /* neither flag of the original's byte set: the byte was 0 */
             return VOICE_DROPPED;
         priority = unit->priority;
     }

@@ -12,9 +12,9 @@
 
 #define MENU_VOICES 2                   /* the stage select's characters */
 #define MENU_SLIDE_ARGUMENTS 2          /* the start arguments SlideForCount's table has: 0 up, 1 left */
-#define MENU_LISTS 256                  /* a palette effect's or a video-memory list's number is a byte */
+#define MENU_LISTS 29                   /* a list number: the video-memory table's disc extent, $9809 to the first list at $9843 = 29 (effect 16, fade 10, shade 5, colour 7 entries, all inside) */
 #define MENU_COPY_LISTS 128             /* a copy list's number doubled in a byte */
-#define MENU_GLYPH_STRINGS 256          /* a glyph object's string number is a byte */
+#define MENU_GLYPH_STRINGS 29           /* a glyph object's string number: the word table $A230 to the first string at $A26A = 29 */
 #define MENU_GLYPH_ARGUMENTS 5          /* the start arguments the script gives the title's glyph objects: 0 to 4 */
 #define MENU_GLYPH_STEPS 17             /* the most glyphs a reached string draws */
 

@@ -21,6 +21,7 @@ enum {
     STEP_STILL = 0,
     STEP_ATTACK = 1,
     STEP_CRASH = 2,
+    STEP_COUNT = 3,                     /* the words of MariaStandSteps */
     ANIMATION_WALK = 0,
     ANIMATION_LOOK = 7,                 /* the idle animation she falls back on, and the one she looks up in */
     ANIMATION_ATTACK = 0x20,            /* the animation of her standing attack */
@@ -82,9 +83,10 @@ bool maria_ground_checks(void)
 void maria_climb_start(const Ledge *ledge)
 {
     Object *o = maria();
-    uint8_t offset = maria_column_offset(ledge->column);
+    int8_t offset = maria_column_offset(ledge->column);
     uint8_t ahead = (uint8_t)(offset + object_px_x_in_screen(o) + CLIMB_PAST_EDGE);
-    uint8_t across, reach, state;
+    int8_t across, reach;
+    uint8_t state;
     bool past;
 
     maria_pad_forces_off();
@@ -92,25 +94,25 @@ void maria_climb_start(const Ledge *ledge)
     g.may_leave_top = 1;
     if (ledge->kind == LEDGE_LOW) {
         past = (maria_read_below(ahead, CLIMB_LOW_BELOW).answer & CLIMB_EDGE_BIT) != 0;
-        across = (uint8_t)(offset - ledge->edge_x);
+        across = (int8_t)(offset - ledge->edge_x);
         if (past) {
-            reach = (uint8_t)(across - CLIMB_PAST_EDGE);
+            reach = (int8_t)(across - CLIMB_PAST_EDGE);
             state = MARIA_STATE_CLIMB_LOW_EDGE;
         } else {
-            reach = (uint8_t)(across + CLIMB_LOW_NEAR + CLIMB_PAST_EDGE);
+            reach = (int8_t)(across + CLIMB_LOW_NEAR + CLIMB_PAST_EDGE);
             state = MARIA_STATE_CLIMB_LOW_OPEN;
         }
     } else {
         past = (maria_read_below(ahead, CLIMB_HIGH_BELOW).answer & CLIMB_EDGE_BIT) != 0;
-        across = (uint8_t)(offset - g.column_x[ledge->column]);
+        across = (int8_t)(offset - g.column_x[ledge->column]);
         if (past) {
-            reach = (uint8_t)(across + CLIMB_HIGH_EDGE_ADD);
+            reach = (int8_t)(across + CLIMB_HIGH_EDGE_ADD);
             state = MARIA_STATE_CLIMB_HIGH_EDGE;
         } else {
             reach = across;
             state = MARIA_STATE_CLIMB_HIGH_OPEN;
         }
-        o->facing_left = (reach & 0x80) ? FACING_LEFT : FACING_RIGHT;
+        o->facing_left = (reach < 0) ? FACING_LEFT : FACING_RIGHT;
     }
     g.climb_reach = reach;
     if (o->state != MARIA_STATE_WALK)
@@ -160,8 +162,8 @@ static void stand_frame(void)
             if (!(g.player_push & PUSH_ON_FLOOR))
                 idle = (g.column_hit[0] & g.column_hit[1] & g.column_hit[2] & COLUMN_SOLID) != 0;
             if (idle) {
-                ANIMATION(o)++;
-                maria_animation_set(ANIMATION(o));
+                o->animation++;
+                maria_animation_set(o->animation);
             } else {
                 maria_animation_set(ANIMATION_LOOK);
             }
@@ -194,7 +196,7 @@ static void stand_attack_frame(void)
 {
     if (!maria_animation_ended_after_tick()) {
         stand_frame();
-        if (ANIMATION(maria()) == ANIMATION_ATTACK)
+        if (maria()->animation == ANIMATION_ATTACK)
             return;
     }
     maria_read_columns();
@@ -224,7 +226,8 @@ void maria_state_stand(void)
         maria_crash_frame();
         break;
     default:
-        /* the original's table has three words; a step past them is never set */
-        break;
+        /* MariaStandSteps ($A5E7, read from the disc) has three words, $A61C, $A4C4 and $A4E7; the words after it are $3F20 and
+           $20BE, which name no code of her overlay: a step from 3 on has no routine in the original */
+        maria_stop_past_table("maria_state_stand", SUBSTATE(maria()), STEP_COUNT);
     }
 }

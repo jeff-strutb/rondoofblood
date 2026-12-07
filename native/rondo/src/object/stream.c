@@ -4,6 +4,7 @@
  * g.level_stream (the index of a record in the section's records, read through data/object_tables.h; the original held the record's
  * address in the stream's banks, a record ten bytes on). The section is stream_section_number.
  */
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -12,6 +13,7 @@
 #include "object/object.h"
 #include "system/channels.h"
 #include "system/dev_state.h"
+#include "system/progress.h"
 
 #define AXIS_VERTICAL 1u                /* level_axis: the level runs vertically */
 #define AXIS_HEIGHT_FIXED 2u            /* level_axis: horizontal, and its height is fixed */
@@ -44,9 +46,18 @@ static const StreamRecord *record_at(unsigned index)
     return &s.records[index];
 }
 
-/* The scroll along the level's axis: its low byte, its screen number and the speed this frame. */
+/* A section the stage has no stream for (the table's filler record, pointer $FFFF, which the generator keeps as no records): the
+   original's walks over it read machine registers and place nothing (tools/tablegen/gen_object.c, sections), so the walks here do
+   nothing. */
+static bool section_has_records(void)
+{
+    return stream_section(stream_section_number).count != 0;
+}
+
+/* The scroll along the level's axis (the level position) and the speed this frame. */
 typedef struct Axis {
-    uint8_t low, screen, speed;
+    uint16_t scroll;
+    int8_t speed;
 } Axis;
 
 static Axis level_axis_scroll(void)
@@ -54,12 +65,10 @@ static Axis level_axis_scroll(void)
     Axis a;
 
     if (g.level_axis == AXIS_VERTICAL) {
-        a.low = scroll_px_in_screen(g.scroll_y[0]);
-        a.screen = g.y_hi_screen[0];
+        a.scroll = scroll_level_y(0);
         a.speed = g.speed_y[0];
     } else {
-        a.low = scroll_px_in_screen(g.scroll_x[0]);
-        a.screen = g.x_hi_screen[0];
+        a.scroll = scroll_level_x(0);
         a.speed = g.speed_x[0];
     }
     return a;
@@ -83,13 +92,10 @@ static void place_object(const StreamRecord *r)
     o->kind = r->kind;
     scroll_x = scroll_level_x(0);
     if (g.level_axis != AXIS_VERTICAL) {
-        uint16_t across = (uint16_t)(r->across - (g.scroll_y_offset | g.y_hi_screen[0] << 8));
+        uint16_t across = (uint16_t)(r->across - scroll_y_offset_level());
 
-        if (g.level_axis != AXIS_HEIGHT_FIXED) {
-            uint8_t sign = (scroll_px_in_screen(g.scroll_y[0]) & 0x80) ? 0xFFu : 0;
-
-            across = (uint16_t)(across - (scroll_px_in_screen(g.scroll_y[0]) | sign << 8));
-        }
+        if (g.level_axis != AXIS_HEIGHT_FIXED)
+            across = (uint16_t)(across - scroll_px_in_screen_signed(g.scroll_y[0]));
         object_set_px_x(o, (uint16_t)(r->position - scroll_x));
         object_set_px_y(o, across);
     } else {
@@ -128,7 +134,7 @@ static void record_if_marked(const StreamRecord *r)
  * action: 0 puts the object in the record's slot if the slot is empty; 1 starts a script slot (script, slot from the
  * arguments); 2 starts a list channel as kind 2, only during a full walk; 3 starts one as kind 3; 4 empties the object slot the
  * first argument names; 5 puts the object in unless the slot already holds the object of this same event; 6 calls the code
- * the arguments point to (stage 1's stream has none). Handlers 1 to 4 and 6 then mark the event when the record asks.
+ * the arguments point to. Handlers 1 to 4 and 6 then mark the event when the record asks.
  * WAITS: it can wait where a handler's code does; no handler used here does.
  */
 static void run_record(const StreamRecord *r)
@@ -148,12 +154,12 @@ static void run_record(const StreamRecord *r)
         break;
     case HANDLER_START_LIST_KIND2:
         if (g.level_full_walk) {
-            list_channel_start(r->target, 2, r->number);
+            list_channel_start(r->target, LIST_KIND_ONCE, r->number);
             record_if_marked(r);
         }
         break;
     case HANDLER_START_LIST_KIND3:
-        list_channel_start(r->target, 3, r->number);
+        list_channel_start(r->target, LIST_KIND_COPIES, r->number);
         record_if_marked(r);
         break;
     case HANDLER_CLEAR_OBJECT:
@@ -176,15 +182,19 @@ static void run_record(const StreamRecord *r)
             if (g.character != 0)
                 object_add_px_x_in_screen(&g.objects[0x41], 8);
             break;
+        case STREAM_CALL_UNKNOWN:       /* no record of handler 6 in the generated sections carries it */
+            fprintf(stderr, "rondo: run_record: a stream record of handler 6 names no call\n");
+            exit(1);
         default:
-            fprintf(stderr, "rondo: a stream record calls overlay code ($%04X): not converted yet\n", r->address);
-            break;
+            fprintf(stderr, "rondo: run_record: stream call %u is past the last (%u)\n", (unsigned)r->call,
+                    (unsigned)STREAM_CALL_MARIA_NUDGE_41);
+            exit(1);
         }
         record_if_marked(r);
         break;
-    default:
-        fprintf(stderr, "rondo: a stream record names handler %u, which the stream's table does not have\n", r->handler);
-        break;
+    default:                            /* the reference's table has the seven handlers 0 to 6; past it the bytes after it run (RunStreamRecord's default) */
+        fprintf(stderr, "rondo: run_record: a stream record names handler %u (the table has 0 to 6)\n", r->handler);
+        exit(1);
     }
 }
 
@@ -204,6 +214,8 @@ static uint16_t distance(uint16_t position, uint16_t walk)
  */
 static void walk_forward(uint16_t walk, uint8_t range)
 {
+    if (!section_has_records())
+        return;
     for (;;) {
         StreamRecord r = *record_at(g.level_stream);
         uint16_t gap = distance(r.position, walk);
@@ -231,10 +243,13 @@ static void walk_forward(uint16_t walk, uint8_t range)
  */
 static void walk_back(uint16_t walk, uint8_t range)
 {
+    if (!section_has_records())
+        return;
     for (;;) {
         StreamRecord r = *record_at(g.level_stream);
         uint16_t gap = distance(r.position, walk);
         uint16_t before;
+        int16_t previous;
 
         if (gap < range) {
             run_record(&r);
@@ -251,7 +266,8 @@ static void walk_back(uint16_t walk, uint8_t range)
         if (g.level_stream == 0)
             return;
         before = (uint16_t)(g.level_stream - 1u);
-        if (record_at(before)->position & 0x8000u)
+        previous = (int16_t)record_at(before)->position;
+        if (previous < 0)
             return;
         g.level_stream = before;
     }
@@ -263,14 +279,16 @@ static void walk_back(uint16_t walk, uint8_t range)
  * a range of 1, the walk's position moving by the step each line, for `lines` lines.
  * WAITS: it can wait where a handler's code does.
  */
-static void walk_lines(uint16_t walk, uint16_t step, uint16_t lines)
+static void walk_lines(uint16_t walk, bool back, uint16_t lines)
 {
     do {
-        if (step & 0x80)
+        if (back) {
             walk_back(walk, 1);
-        else
+            walk = (uint16_t)(walk - 1u);
+        } else {
             walk_forward(walk, 1);
-        walk = (uint16_t)(walk + step);
+            walk = (uint16_t)(walk + 1u);
+        }
         lines--;
     } while (lines != 0);
 }
@@ -284,12 +302,11 @@ static void walk_lines(uint16_t walk, uint16_t step, uint16_t lines)
  */
 void object_stream_full_walk(void)
 {
-    Axis a = level_axis_scroll();
-    uint16_t scroll = (uint16_t)(a.low | a.screen << 8);
+    uint16_t scroll = level_axis_scroll().scroll;
 
     g.level_full_walk = 1;
-    walk_lines(scroll, 0x0001, WALK_FULL_AHEAD);
-    walk_lines(scroll, 0xFFFF, WALK_FULL_BEHIND);
+    walk_lines(scroll, false, WALK_FULL_AHEAD);
+    walk_lines(scroll, true, WALK_FULL_BEHIND);
     g.level_full_walk = 0;
 }
 
@@ -307,18 +324,18 @@ void object_stream_full_walk(void)
 void object_stream_scroll_step(void)
 {
     Axis a = level_axis_scroll();
-    uint16_t scroll = (uint16_t)(a.low | a.screen << 8);
+    uint16_t scroll = a.scroll;
 
     if (a.speed == 0)
         return;
-    if ((a.speed & 0x80) == 0) {
+    if (a.speed >= 0) {
         walk_forward((uint16_t)(scroll + EDGE_AHEAD), a.speed);
     } else {
-        uint16_t edge = (uint16_t)(scroll - EDGE_BEHIND);
+        int16_t edge = (int16_t)(scroll - EDGE_BEHIND);
 
-        if (edge & 0x8000u)
+        if (edge < 0)
             return;
-        walk_back(edge, (uint8_t)(0u - a.speed));
+        walk_back((uint16_t)edge, (uint8_t)-a.speed);
     }
 }
 

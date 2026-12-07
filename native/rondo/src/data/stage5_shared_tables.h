@@ -9,6 +9,7 @@
 #include <stdint.h>
 
 #include "data/frame_list.h"
+#include "data/stage5_record.h"
 
 #define STAGE5_MARK_FRAMES 6u           /* the frames 1 to 6 of the first kind's mark box have an offset */
 #define STAGE5_EXPIRE_BOX_FRAMES 7u     /* the rows of the hit box AnimateHitboxThenExpire's list shows (its frames from the first) */
@@ -33,7 +34,7 @@ FrameList stage5_shared_step_list(unsigned entry);
 FrameList stage5_shared_number_list(unsigned side);
 /* $BD63 and $BDA8 (AnimateHitboxThenExpire, SetHitboxFromFrameRows): the list, and the box's row bytes (X offset, Y offset, half width, half height) by row. */
 FrameList stage5_shared_expire_list(void);
-uint8_t stage5_shared_expire_box(unsigned row, unsigned k);
+Stage5Box stage5_shared_expire_box(unsigned row);
 /* $B9A3 (ThrowByNextKind): the X speed (whole) by bit 0 of start_arg. */
 int16_t stage5_shared_throw_speed(unsigned bit);
 /* $B9B9, $B9D5 (PickTimersAtRandom, PickAngleAtRandom): the 16-bit value by pair (0 to 3). */
@@ -65,11 +66,11 @@ uint16_t stage5_shared_leap_speed(unsigned step);
 /* $C590 (AnimateThenNextStepB): the frame list. */
 FrameList stage5_shared_next_step_list_b(void);
 /* $C674 (BurstIntoEightPieces): a piece's frame pick (0) and life (1), and its whole X and Y speeds. */
-uint8_t stage5_shared_burst_byte(unsigned piece, unsigned k);
+Stage5BurstPiece stage5_shared_burst_piece(unsigned piece);
 int16_t stage5_shared_burst_vx(unsigned piece);
 int16_t stage5_shared_burst_vy(unsigned piece);
 /* $C6E6, $C6FF (SetHitboxFromFrameRowsIndirect): the row number by the frame less the first, and the row's four bytes (X offset, Y offset, half width, half height). */
 uint8_t stage5_shared_box_row(unsigned index);
-uint8_t stage5_shared_box_byte(unsigned row, unsigned k);
+Stage5Box stage5_shared_box(unsigned row);
 
 #endif

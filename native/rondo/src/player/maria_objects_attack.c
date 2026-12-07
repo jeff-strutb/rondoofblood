@@ -13,36 +13,38 @@ enum {
     ITEM5_FIRST = 5, ITEM5_SECOND = 8, KIND_ITEM5 = 5,
     START_ACROSS = 0x0A, START_DOWN_STANDING = -13, START_DOWN_CROUCHING = 3,
     ATTACK_HALF = 8, ATTACK_HITBOX_DX = -4,
-    ATTACK_VX_ENTRY = 0, ATTACK_VY_ENTRY = 1, ATTACK_FALL_START = 0xFFF0, ATTACK_POWER = 5,
+    ATTACK_VX_ENTRY = 0, ATTACK_VY_ENTRY = 1, ATTACK_FALL_START = -0x10, ATTACK_POWER = 5,
     TURN_VY_ENTRY = 2, TURN_FALL = 0x0006,
     RETURN_SPEED = 0x0300, RETURN_STANDING_UP = 13,
     ITEM5_VX_ENTRY = 4, ITEM5_VY_ENTRY = 5, ITEM5_FALL = 0x0044, ITEM5_ATTRIBUTE = 0x85,
-    ANIMATION_START = 0, ANIMATION_TURN = 1, ANIMATION_RETURN = 2
+    ANIMATION_START = 0, ANIMATION_TURN = 1, ANIMATION_RETURN = 2,
+    OBJECT_STATES = 4                                   /* the words of MariaAttackStates and of MariaItem5States */
 };
 
 /*
  * @routine 01E1:77B MariaAttackStart
- * WHAT IT DOES: Starts her attack's object: takes her facing and sprite flip; $0A across and $0D up from her ($0A across and 3
+ * WHAT IT DOES: Starts her attack's object: takes her sprite flip and the facing given (hers, for the attack); $0A across and $0D up from her ($0A across and 3
  * down when she crouches); an 8 by 8 hitbox $04 to the left, live; its X speed from entry 0 of the speeds the way it faces, its Y
  * speed from entry 1; falling by $FFF0 a frame, attack power 5; then animation 0 and its next state.
  * WAITS: no.
  */
-static void attack_start(unsigned slot)
+static void attack_start(unsigned slot, uint8_t facing)
 {
     Object *o = &g.objects[slot];
 
     maria_object_from_player(slot);
+    o->facing_left = facing;
     maria_object_at_player(slot, START_ACROSS, START_DOWN_STANDING);
     if (maria()->state == MARIA_STATE_CROUCH)
         maria_object_at_player(slot, START_ACROSS, START_DOWN_CROUCHING);
     o->hitbox_half_h = ATTACK_HALF;
     o->hitbox_half_w = ATTACK_HALF;
-    o->hitbox_dx = (uint8_t)ATTACK_HITBOX_DX;
+    o->hitbox_dx = ATTACK_HITBOX_DX;
     o->hitbox_on = 1;
     maria_set_velocity_x_from_table(slot, ATTACK_VX_ENTRY);
     maria_object_facing_velocity(slot);
     maria_set_velocity_y_from_table(slot, ATTACK_VY_ENTRY);
-    object_set_fall_pull(o, (uint16_t)ATTACK_FALL_START);
+    object_set_fall_pull(o, ATTACK_FALL_START);
     OBJECT_ATTACK_POWER(o) = ATTACK_POWER;
     maria_object_start_animation(slot, ANIMATION_START);
 }
@@ -64,7 +66,7 @@ static void attack_fly(unsigned slot)
     if (!maria_object_accelerate(slot))
         return;
     maria_set_velocity_y_from_table(slot, TURN_VY_ENTRY);
-    object_set_fall_pull(o, (uint16_t)TURN_FALL);
+    object_set_fall_pull(o, TURN_FALL);
     maria_object_start_animation(slot, ANIMATION_TURN);
 }
 
@@ -86,7 +88,7 @@ static void attack_fall(unsigned slot)
     }
     maria_object_move_by_velocity(slot);
     maria_object_fall_capped(slot);
-    if (!maria_object_animation_ended_after_tick(slot))
+    if (!maria_object_animation_running(slot))
         return;
     OBJECT_FLY_ANGLE(o) = maria_attack_angle(o->facing_left);
     maria_object_start_animation(slot, ANIMATION_RETURN);
@@ -105,7 +107,7 @@ static void attack_return(unsigned slot)
     Object *o = &g.objects[slot];
     Object *she = maria();
     uint16_t her_x = object_px_x(she);
-    uint16_t aim_y = (uint16_t)(object_px_y(she) + (uint16_t)(int16_t)(int8_t)she->hitbox_dy);
+    uint16_t aim_y = (uint16_t)(object_px_y(she) + she->hitbox_dy);
 
     if (maria_object_near_player(slot)) {
         object_clear(slot);
@@ -127,12 +129,14 @@ static void attack_return(unsigned slot)
 void maria_attack_object(unsigned slot)
 {
     switch (g.objects[slot].state) {
-    case 0: attack_start(slot); break;
+    case 0: attack_start(slot, maria()->facing_left); break;
     case 1: attack_fly(slot); break;
     case 2: attack_fall(slot); break;
     case 3: attack_return(slot); break;
-    default:                                            /* the original's table has four words; no object has a later state */
-        break;
+    default:
+        /* MariaAttackStates ($C773, read from the disc) has four words, $C77B, $C7DA, $C7FF and $C825; what follows ($D9A6, $8720)
+           is not entries: a state from 4 on has no routine in the original */
+        maria_stop_past_table("maria_attack_object", g.objects[slot].state, OBJECT_STATES);
     }
 }
 
@@ -151,15 +155,14 @@ static void item5_start(unsigned slot)
 
     if (slot == ITEM5_FIRST || slot == ITEM5_SECOND) {
         g.objects[slot + 1].kind = KIND_ITEM5;
-        maria()->facing_left = (uint8_t)((facing ^ 0x01) & 0x01);
+        facing = (uint8_t)((facing ^ 0x01) & 0x01);     /* the first of the pair starts as her attack starts, turned the other way */
     }
-    attack_start(slot);
+    attack_start(slot, facing);
     maria_set_velocity_x_from_table(slot, ITEM5_VX_ENTRY);
     maria_object_facing_velocity(slot);
     maria_set_velocity_y_from_table(slot, ITEM5_VY_ENTRY);
-    object_set_fall_pull(o, (uint16_t)ITEM5_FALL);
+    object_set_fall_pull(o, ITEM5_FALL);
     o->sprite_attr = ITEM5_ATTRIBUTE;
-    maria()->facing_left = facing;
 }
 
 /*
@@ -175,7 +178,9 @@ void maria_item5(unsigned slot)
     case 1: attack_fly(slot); break;
     case 2: attack_fall(slot); break;
     case 3: attack_return(slot); break;
-    default:                                            /* the original's table has four words; no object has a later state */
-        break;
+    default:
+        /* MariaItem5States ($C8E5, read from the disc) has four words, $C8F6, $C934, $C945 and $C948; what follows ($A9E8, $9D05) is
+           not entries: a state from 4 on has no routine in the original */
+        maria_stop_past_table("maria_item5", g.objects[slot].state, OBJECT_STATES);
     }
 }

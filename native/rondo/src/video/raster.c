@@ -5,10 +5,12 @@
  * or none. A handler writes only the bands (the game's scroll copied at the frame's start), so the steps can all be
  * run when the frame starts.
  *
- * Effects 0, 1, 2, 12, 18 and 21 are here; 3 to 11, 13 to 17, 19, 20 and 22 to 31 are in raster_more.c (plan_more_effects).
- * An effect number past those prints once and makes no split.
+ * Effects 1, 2, 12, 18 and 21 are here (effect 0 only ends the interrupt: no band); 3 to 11, 13 to 17, 19, 20 and 22 to 31 are in
+ * raster_more.c (plan_more_effects). An effect number of 32 or more stops the run: the original's table (RasterEffects, 32 words, disc
+ * sector 0x43 offset 0x4E9) ends at effect 31 and the word after it is code (01A2 F920).
  */
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "npce/npce.h"
 #include "data/video_tables.h"
@@ -19,8 +21,8 @@
 #include "video/video.h"
 
 #define WORK_BAND 8                     /* band 8 of the tables: where most effects build their next scroll */
-#define COMPARE_BASE 64                 /* the compare is the picture's line plus this (api.md 3.6) */
 #define PLAN_MAX 160                    /* the most bands an effect writes (effect 26's $70 steps are the most) */
+#define RASTER_EFFECTS 32               /* the effects the original's table holds: 0 to 31 */
 #define EVENT_MAX 48                    /* the most other changes by line an effect makes (the sprite palette's 15 colours twice) */
 
 typedef struct Band {
@@ -62,10 +64,15 @@ static void work_x(unsigned band)
     g.band_x[WORK_BAND] = scroll_with_px(g.band_x[WORK_BAND], scroll_px(g.band_x[band]));
 }
 
-/* The working band's Y pixel set whole, and its low byte alone. */
+/* The working band's Y pixel set whole, its screen byte alone, and its low byte alone. */
 static void work_y(uint16_t pixel)
 {
     g.band_y[WORK_BAND] = scroll_with_px(g.band_y[WORK_BAND], pixel);
+}
+
+static void work_y_screen(uint8_t screen)
+{
+    g.band_y[WORK_BAND] = scroll_with_screen(g.band_y[WORK_BAND], screen);
 }
 
 static void work_y_in_screen(uint8_t low)
@@ -76,27 +83,24 @@ static void work_y_in_screen(uint8_t low)
 /* @routine 0043:2F9 WriteBandScroll, from a handler: band `band`'s scroll holds from picture line `line` on. */
 static void band_from(uint32_t line, unsigned band)
 {
-    if (plan_count < PLAN_MAX) {
-        plan[plan_count].line = line;
-        plan[plan_count].x = band_scroll_x(band);
-        plan[plan_count].y = band_scroll_y(band);
-        plan_count++;
+    if (plan_count >= PLAN_MAX) {
+        fprintf(stderr, "rondo: band_from: band %u of the plan, the limit is %u\n", plan_count + 1u, (unsigned)PLAN_MAX);
+        exit(1);
     }
+    plan[plan_count].line = line;
+    plan[plan_count].x = band_scroll_x(band);
+    plan[plan_count].y = band_scroll_y(band);
+    plan_count++;
 }
 
-static uint32_t line_of_compare(unsigned compare)
+/* A band number of the scroll tables: SCROLL_BANDS of them, so one past stops the run. */
+static unsigned band_checked(const char *routine, unsigned band)
 {
-    return compare >= COMPARE_BASE ? compare - COMPARE_BASE : 0;
-}
-
-static void unconverted(const char *name, unsigned effect)
-{
-    static uint32_t seen;
-
-    if (effect < 32 && !(seen >> effect & 1u)) {
-        seen |= 1u << effect;
-        fprintf(stderr, "rondo: raster effect %u (%s) is not converted: no split\n", effect, name);
+    if (band >= SCROLL_BANDS) {
+        fprintf(stderr, "rondo: %s: band %u, the limit is %u\n", routine, band, (unsigned)SCROLL_BANDS);
+        exit(1);
     }
+    return band;
 }
 
 /*
@@ -113,15 +117,16 @@ static void effect_1(uint32_t first)
  * @routine 0045:0F0 RasterBandThenLine
  * @routine 0045:0ED RasterSetNextLine
  * @routine 0043:532 RasterEndWorkBand
- * WHAT IT DOES: Effect 2: two bands, split at compare $BF. Step 0 writes band 1 and asks for the next interrupt at
- * compare $BF; step 1 builds the working band from band 0's X scroll, band 0's Y high byte and Y low $7F, and writes it.
+ * WHAT IT DOES: Effect 2: two bands, split at line 127 (the handler's compare $BF less 64). Step 0 writes band 1 and asks for the next interrupt at
+ * line 127; step 1 builds the working band from band 0's X scroll, band 0's Y screen byte and Y low $7F, and writes it.
  */
 static void effect_2(uint32_t first)
 {
     band_from(first, 1);
     work_x(0);
-    work_y((uint16_t)(scroll_screen(g.band_y[0]) * 256u + 0x7Fu));       /* band 0's Y screen (run-time), the pixel in the screen $7F */
-    band_from(line_of_compare(0xBF), WORK_BAND);
+    work_y_screen(scroll_screen(g.band_y[0]));                  /* band 0's Y screen byte, the pixel in the screen $7F */
+    work_y_in_screen(0x7F);
+    band_from(127, WORK_BAND);                                  /* compare $BF = 191, less 64: line 127 */
 }
 
 /* The effects' tables are in the resident kernel (data/video_tables.h). */
@@ -142,7 +147,7 @@ static void effect_12(uint32_t first)
     uint32_t line;
 
     band_from(first, 2);
-    line = line_of_compare(0x7F);
+    line = 63;                                                /* compare $7F = 127, less 64: line 63 */
     for (unsigned step = 1; step <= 3; step++) {
         RasterStep t = raster_step_effect12(step);
 
@@ -151,7 +156,7 @@ static void effect_12(uint32_t first)
         line = t.line;
     }
     work_x(5);
-    work_y_in_screen(0xB8);                                   /* its Y high stays as the last step left it */
+    work_y_in_screen(0xB8);                                   /* reference RasterEffect12 step 4 writes bgy_lo[8] only: the Y screen byte stays as step 3's work_from left it */
     band_from(line, WORK_BAND);
 }
 
@@ -166,33 +171,33 @@ static void effect_18(uint32_t first)
     unsigned height = scroll_px_in_screen(g.band_y[2]);
     unsigned low;
 
-    g.band_x[WORK_BAND] = scroll_with_px(g.band_x[WORK_BAND], (uint16_t)(0x100 | scroll_px_in_screen(g.band_x[0])));
+    g.band_x[WORK_BAND] = scroll_with_screen(scroll_with_px_in_screen(g.band_x[WORK_BAND], scroll_px_in_screen(g.band_x[0])), 1);
     work_y(0x168);
     band_from(first, WORK_BAND);
     low = scroll_px_in_screen(g.band_y[0]) + height;
     g.band_x[1] = scroll_with_px(g.band_x[1], scroll_px(g.band_x[0]));
     g.band_y[1] = scroll_with_px(g.band_y[1], (uint16_t)low);
     band_from(height, 1);
-    band_from((0xE0u - height) & 0xFFu, WORK_BAND);
+    band_from((uint8_t)(0xE0u - height), WORK_BAND);           /* reference sub_bytes(0xE0, bgy_lo[2], true): a byte, wrapping when the height is over $E0 */
 }
 
 /*
  * @routine 0044:532 RasterEffect21
- * WHAT IT DOES: Raster effect 21: five bands split at compare $7F, $87, $FF and a late one ($0107): band 2 from the first line, band 1,
+ * WHAT IT DOES: Raster effect 21: five bands split at lines 63, 71, 191 and a late one (199): band 2 from the first line, band 1,
  * band 3, then band 0 with Y $BF and again with Y $C7, the background off from the last when the stage value is 3.
  */
 static void effect_21(uint32_t first)
 {
     band_from(first, 2);
-    band_from(line_of_compare(0x7F), 1);
-    band_from(line_of_compare(0x87), 3);
+    band_from(63, 1);                    /* compare $7F = 127: line 63 */
+    band_from(71, 3);                    /* compare $87 = 135: line 71 */
     work_x(0);
     work_y(0xBF);
-    band_from(line_of_compare(0xFF), WORK_BAND);
+    band_from(191, WORK_BAND);           /* compare $FF = 255: line 191 */
     work_y(0xC7);                        /* the same X from band 0, the last band's Y: the line above set work_y(0xBF), high byte 0, nothing wrote it between */
-    band_from(0x107u - COMPARE_BASE, WORK_BAND);
+    band_from(199, WORK_BAND);           /* compare $107 = 263: line 199 */
     if (g.raster_stage == 3)
-        split_sprites_off_from(0x107u - COMPARE_BASE);       /* the handler cleared the VDC's sprite enable (bit 6 of its control) */
+        split_sprites_off_from(199);       /* the handler cleared the VDC's sprite enable (bit 6 of its control) */
 }
 
 void split_plan_begin(uint8_t effect, uint8_t first_line)
@@ -218,8 +223,11 @@ void split_plan_begin(uint8_t effect, uint8_t first_line)
         effect_21(first_line);
         break;
     default:
-        if (!plan_more_effects(effect, first_line))
-            unconverted("RasterEffect", effect);
+        if (effect >= RASTER_EFFECTS) {
+            fprintf(stderr, "rondo: split_plan_begin: raster effect %u, the table has %u\n", effect, (unsigned)RASTER_EFFECTS);
+            exit(1);
+        }
+        plan_more_effects(effect, first_line);
         break;
     }
 }
@@ -239,28 +247,25 @@ void split_plan_send(void)
 
 void split_band_from(uint32_t line, unsigned band)
 {
-    band_from(line, band % SCROLL_BANDS);
-}
-
-uint32_t split_line_of_compare(unsigned compare)
-{
-    return line_of_compare(compare);
+    band_from(line, band_checked("split_band_from", band));
 }
 
 void split_work_band(unsigned x_from_band, uint16_t y)
 {
-    work_x(x_from_band % SCROLL_BANDS);
+    work_x(band_checked("split_work_band", x_from_band));
     work_y(y);
 }
 
 void split_line_event(uint32_t line, int field, int32_t value)
 {
-    if (event_count < EVENT_MAX) {
-        events[event_count].line = line;
-        events[event_count].field = field;
-        events[event_count].value = value;
-        event_count++;
+    if (event_count >= EVENT_MAX) {
+        fprintf(stderr, "rondo: split_line_event: event %u of the plan, the limit is %u\n", event_count + 1u, (unsigned)EVENT_MAX);
+        exit(1);
     }
+    events[event_count].line = line;
+    events[event_count].field = field;
+    events[event_count].value = value;
+    event_count++;
 }
 
 /* The sprites off from `line` on: the handlers' "background off" cleared bit 6 of the VDC's control, which is the sprite enable (bit 7 is the
@@ -275,7 +280,3 @@ void split_sprites_on_from(uint32_t line)
     split_line_event(line, NPCE_LINE_SPRITES_ON, 1);
 }
 
-void split_layer_off_from(uint32_t line)
-{
-    split_line_event(line, NPCE_LINE_LAYER_ON, 0);
-}

@@ -26,13 +26,17 @@
  *  - video-memory lists: the operands of commands 0 and 12 (ending.c run_command: list_channel_start(0, 2, operand)), list $0D
  *    (ending_objects.c, kind 2 on an object's channel) and lists $18 to $1B (ending_credits.c: $18 plus the frame count's two low
  *    bits, kind 2); the unit stops on a number of $80 or more (the bank's second table). Decoded with tg_vram_list.
- *  - the lists of copies: ending_objects.c start_list_3 starts a kind 3 channel with list 0, and the frozen extraction readers
- *    have no reader of the ending bank's copy lists, so that list is not generated (the ending's tables have none: the channel
- *    says so when it runs).
+ *  - the lists of copies (kind 3 channels): ending_objects.c start_list_3 starts list 0. The bank's RunListChannel is the 00C5
+ *    overlay's bytes (0111:018, front_end_copies.c) and reads its lists through the word table at $829F (the operand of its
+ *    LDA $829F,Y), so the entries are the front end's: copy_step_decode (read/data/data_internal.h) decodes them. The frozen
+ *    readers give no accessor of that table, so its bytes are read through ending_effect_blocks, which maps a bank address;
+ *    the table's extent is the words before the first list (COPY_LISTS_AT to the word's value). Every list of the table is
+ *    generated (one: list 0 at $82A1, four entries ending at the end entry at $82AE).
  * The effects' lists are decoded by gen_menu.c's shared writers (gen_overlay_*).
  */
 #include <string.h>
 
+#include "data/data_internal.h"
 #include "data/ending_tables.h"
 #include "tablegen.h"
 
@@ -44,6 +48,8 @@ void gen_overlay_fade_list(const char *tag, unsigned list, const uint8_t *b);
 void loaded_fill(uint8_t value);        /* read/data/loaded.c: the core's own fill of the banks */
 void tg_vram_bank0_rewritten(bool rewritten);  /* vram.c */
 
+#define COPY_LISTS_AT 0x829Fu           /* the bank's table of kind 3's lists (words), the operand of 0111:018's LDA abs,Y */
+#define COPY_STEPS_MAX 64u
 #define COMMAND_END 2u
 #define COMMAND_PLACE_KIND 3u
 #define COMMAND_PLACE_FRAME 4u
@@ -63,10 +69,12 @@ void tg_vram_bank0_rewritten(bool rewritten);  /* vram.c */
 #define KIND_FALLING_PIECE 0x1Eu        /* ending_objects.c KINDS */
 #define FLY_ARGUMENTS 5u                /* ENDING_FLY_ARGUMENTS (src/data/ending_data.h) */
 #define FALLING_PIECES 5u               /* ENDING_FALLING_PIECES */
-#define CREDIT_STATES 10u               /* ENDING_CREDIT_STATES */
+#define CREDIT_STATES 9u                /* ENDING_CREDIT_STATES: the states 1 to 9, held by state less 1 */
 #define PIECE_FIRST 0x10u               /* ending_credits.c PIECE_FIRST and PIECE_LAST */
 #define PIECE_LAST 0x2Eu
-#define EFFECT_LISTS_MAX 128u
+#define EFFECT_LISTS_MAX 28u            /* ENDING_EFFECT_LISTS (src/data/ending_data.h) */
+#define ENDING_COPY_LISTS 1u            /* src/data/ending_data.h: the table at $829F to the first list at $82A1 = 1 */
+#define LISTS_MAX 17u                   /* ENDING_LISTS */
 
 static uint8_t the_fill;
 static unsigned the_character;
@@ -88,9 +96,9 @@ static void load(unsigned character, uint8_t fill)
 }
 
 static bool list_reached[128];
-static bool effect_reached[EFFECT_LISTS_MAX];
-static bool fade_reached[EFFECT_LISTS_MAX];
-static bool vram_reached[EFFECT_LISTS_MAX];
+static bool effect_reached[256];        /* a script operand is a byte: the numbers are checked against EFFECT_LISTS_MAX below */
+static bool fade_reached[256];
+static bool vram_reached[256];
 #define TAG "e"
 
 /* The numbers of the palette effect scripts the ending's objects start (ending_objects.c and ending_credits.c). */
@@ -116,9 +124,12 @@ static void step(const uint8_t *s, unsigned length)
             tg_fail("ending: command %u has length %u, not %u", command, length, 8u + used);
         tg_print("    { .command = %u, .time = 0x%04X, .place = { %u, 0x%04X, 0x%04X, {", command, time, s[3],
                  (unsigned)(s[4] | s[5] << 8), (unsigned)(s[6] | s[7] << 8));
+        /* a list number's bit 7 is not part of the number: it is the flag the list's end reads (cutscene_tables.h list_holds) */
+        bool list_flag = command == COMMAND_PLACE_NEXT;
+
         for (unsigned i = 0; i < used; i++)
-            tg_print(" 0x%02X,", s[8 + i]);
-        tg_print(" } } },\n");
+            tg_print(" 0x%02X,", i == 0 && list_flag ? s[8] & 0x7Fu : s[8 + i]);
+        tg_print(" }, %s } },\n", list_flag && (s[8] & 0x80u) ? "true" : "false");
         if (command == COMMAND_PLACE_NEXT)
             list_reached[s[8] & 0x7Fu] = true;
         else if (command == COMMAND_PLACE_TIMED) {
@@ -183,10 +194,63 @@ static void script(void)
 
 static uint8_t scatter_x(unsigned i) { return ending_scatter_x(PIECE_FIRST + i); }
 static uint8_t scatter_y(unsigned i) { return ending_scatter_y(PIECE_FIRST + i); }
-static uint8_t credit_x(unsigned i) { return ending_credit_scroll_x(i); }
-static uint8_t credit_y(unsigned i) { return ending_credit_scroll_y(i); }
+static uint8_t credit_x(unsigned i) { return ending_credit_scroll_x(i + 1u); }
+static uint8_t credit_y(unsigned i) { return ending_credit_scroll_y(i + 1u); }
 static int16_t piece_speed(unsigned i) { return (int16_t)(ending_piece_speed(i) << 8); }
 static uint8_t piece_attribute(unsigned i) { return ending_piece_attribute(i); }
+
+/* A word of the ending's second bank at a run address, read through the frozen mapper (it takes a pointer to an address word). */
+static unsigned bank_word(unsigned address)
+{
+    uint8_t pointer[2] = { (uint8_t)address, (uint8_t)(address >> 8) };
+    const uint8_t *b = ending_effect_blocks(pointer);
+
+    return (unsigned)(b[0] | b[1] << 8);
+}
+
+static const uint8_t *bank_at(unsigned address)
+{
+    uint8_t pointer[2] = { (uint8_t)address, (uint8_t)(address >> 8) };
+
+    return ending_effect_blocks(pointer);
+}
+
+/* The lists of copies the table holds: the words from its start up to the first list's place. */
+static unsigned copy_list_count(void)
+{
+    unsigned first = bank_word(COPY_LISTS_AT);
+
+    if (first <= COPY_LISTS_AT || (first - COPY_LISTS_AT) % 2u != 0)
+        tg_fail("ending: the copy lists' table at $%04X begins with %04X, not a list place after it", COPY_LISTS_AT, first);
+    return (first - COPY_LISTS_AT) / 2u;
+}
+
+/* One list of copies as steps, to its first end or restart (as RunListChannel stops there). */
+static void print_copy_list(unsigned list)
+{
+    unsigned place = bank_word(COPY_LISTS_AT + 2u * list), n = 0;
+
+    tg_print("static const OverlayCopyStep copy_list_%u_steps[] = {\n", list);
+    for (;; n++) {
+        CopyStep s;
+
+        if (n == COPY_STEPS_MAX)
+            tg_fail("ending: copy list %u has no end within %u steps", list, COPY_STEPS_MAX);
+        /* a map place made at a width of 65536 columns is the map entry itself, in its column */
+        s = copy_step_decode(bank_at(place), (uint16_t)place, 0x10000u);
+        tg_print("    { %s, %u, %u, %u, { %u, %u }, { %u, %u }, 0x%04X, 0x%04X, %u },\n",
+                 s.kind == COPY_STEP_END ? "COPY_STEP_END" : s.kind == COPY_STEP_HOLD ? "COPY_STEP_HOLD" :
+                 s.kind == COPY_STEP_RESTART ? "COPY_STEP_RESTART" : "COPY_STEP_COPY", s.hold, (unsigned)s.from_tiles,
+                 (unsigned)s.to_tiles, s.tile_from.tile, s.tile_from.word, s.tile_to.tile, s.tile_to.word, s.map_from.column,
+                 s.map_to.column, s.count);
+        if (s.kind == COPY_STEP_END || s.kind == COPY_STEP_RESTART) {
+            n++;
+            break;
+        }
+        place = s.next;
+    }
+    tg_print("};\nstatic const OverlayCopyList copy_list_%u = { copy_list_%u_steps, %u };\n", list, list, n);
+}
 
 static void emit(void)
 {
@@ -203,12 +267,17 @@ static void emit(void)
     script();
     for (unsigned i = 0; i < sizeof OBJECT_LISTS / sizeof OBJECT_LISTS[0]; i++)
         list_reached[OBJECT_LISTS[i]] = true;
+    for (unsigned i = EFFECT_LISTS_MAX; i < 256u; i++)
+        if (effect_reached[i] || fade_reached[i] || vram_reached[i])
+            tg_fail("the ending starts list %u, past the %u lists", i, EFFECT_LISTS_MAX);
     for (unsigned i = 0; i < sizeof OBJECT_VRAM_LISTS / sizeof OBJECT_VRAM_LISTS[0]; i++)
         vram_reached[OBJECT_VRAM_LISTS[i]] = true;
     for (unsigned i = 0; i < sizeof OBJECT_EFFECT_SCRIPTS / sizeof OBJECT_EFFECT_SCRIPTS[0]; i++)
         effect_reached[OBJECT_EFFECT_SCRIPTS[i]] = true;
     for (unsigned i = 0; i < 128u; i++)
         if (list_reached[i]) {
+            if (i >= LISTS_MAX)
+                tg_fail("the ending plays list %u, past the %u lists", i, LISTS_MAX);
             snprintf(name, sizeof name, "list_%02X", i);
             tg_frame_list(name, ending_frame_list(i));
         }
@@ -223,8 +292,12 @@ static void emit(void)
             snprintf(name, sizeof name, "vram_%02X", i);
             tg_vram_list(name, ending_vram_list((uint8_t)i).entries);
         }
+    if (copy_list_count() != ENDING_COPY_LISTS)
+        tg_fail("ending: the bank's copy lists' table holds %u lists, not %u", copy_list_count(), ENDING_COPY_LISTS);
+    for (unsigned i = 0; i < ENDING_COPY_LISTS; i++)
+        print_copy_list(i);
     tg_print("\nconst EndingData ending_data = {\n    .script = script,\n    .lists = {");
-    for (unsigned i = 0; i < 128u; i++)
+    for (unsigned i = 0; i < LISTS_MAX; i++)
         if (list_reached[i])
             tg_print("\n        [0x%02X] = list_%02X,", i, i);
     tg_print("\n    },\n");
@@ -253,6 +326,9 @@ static void emit(void)
     for (unsigned i = 0; i < EFFECT_LISTS_MAX; i++)
         if (vram_reached[i])
             tg_print("\n        [0x%02X] = { &vram_%02X_busy, &vram_%02X_idle },", i, i, i);
+    tg_print("\n    },\n    .copy_lists = {");
+    for (unsigned i = 0; i < ENDING_COPY_LISTS; i++)
+        tg_print("\n        [%u] = &copy_list_%u,", i, i);
     tg_print("\n    },\n};\n");
     tg_vram_bank0_rewritten(false);     /* the other units' contexts do not say so */
 }

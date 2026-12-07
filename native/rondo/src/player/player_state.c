@@ -7,6 +7,8 @@
  * player_stand.c (stand, walk, crouch) and in the other areas (air, fall, climb, hurt).
  */
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "player/player_internal.h"
@@ -18,7 +20,7 @@
 enum {
     SCRIPT_SLOT_PLAYER = 7,             /* the script slot of the player's own scripts */
     LIST_CHANNEL_PLAYER = 7,            /* the list channel of the player's animation sounds */
-    LIST_KIND_2 = 2,
+    LIST_KIND_2 = LIST_KIND_ONCE,
     SCRIPT_KIND_1 = 1,
     SCRIPT_BLINK_START = 0,             /* the script that starts the blink after a hit */
     SCRIPT_BLINK_HIT = 1,               /* the script of a hit taken while the blink is on */
@@ -184,8 +186,10 @@ static void dying_step(void)
  * and the timer counts down, with a sound as it starts ($80) and another as it wears off ($10), a flashing script at each of
  * six marks, and his hit timer and flash back to 1 at the end.
  * WAITS: no.
- * Note: the original asks for the second sound of what the first sound's call leaves in a register (a bank number),
- * not of the timer; that is never $10, so the second sound plays only on its own timer value here.
+ * Note: the reference (richter_state.c RichterInvincibleTick) tests for the second sound the value `compared`: the timer,
+ * or, after the first sound was made (timer $80), the first call's saved bank number (tick.first.mpr4) or $31 when that call
+ * was not taken. The second sound at timer $80 would play only if that bank number is $10; the reference gives no value for it,
+ * so the second sound plays here on the timer's own $10 only, as it did before this pass (the question is in the NOTES).
  */
 static void invincible_tick(void)
 {
@@ -273,8 +277,10 @@ static void run_state_handler(void)
         player_state_land_crouch();
         break;
     default:
-        /* the original's table has thirteen entries; the state is never past them */
-        break;
+        /* PlayerStateHandlers (the disc, sector $1B9 offset $27E) has thirteen words, A3D6 A739 A85E ABBD A963 AF54 AF54 B1B6 B1B6
+           B227 AE5E ABBD ABBD; the word after them is 9864, outside the overlay's code, so a state of 13 or more has no handler. */
+        fprintf(stderr, "run_state_handler: state %u, the table has 13 states (0 to 12)\n", (unsigned)richter()->state);
+        exit(1);
     }
 }
 
@@ -352,14 +358,16 @@ static void state_frame(void)
 {
     Object *o = richter();
     uint8_t damage, health;
-    uint16_t y = object_px_y(o);
+    int16_t y = object_px_y_signed(o);
 
     if (g.dying != 0) {
         dying_step();
         return;
     }
-    /* fallen from the map: a whole pixel Y of 256 to 511, or a low byte of $FF on the screens above */
-    if (y < 0x8000 && ((y >> 8) == 1 || (uint8_t)y == 0xFF)) {
+    /* fallen from the map (richter_state.c RichterStateFrame: `!(Y high & 0x80) && (Y high == 1 || Y low == 0xFF)`): not above the
+       map (the whole pixel Y not negative), and on its screen 1, or with a pixel low byte of $FF. The reference tests the screen
+       number and the low byte, and no one-value test gives the same on every Y, so it reads them by the named part readers. */
+    if (y >= 0 && (object_y_screen(o) == 1 || object_px_y_in_screen(o) == 0xFF)) {
         die();
         return;
     }

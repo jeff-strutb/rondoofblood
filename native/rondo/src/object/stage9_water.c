@@ -1,6 +1,5 @@
 /*
- * stage9_water.c: stage 9's ripple columns (kinds $31 and $33), whose code lies in the stage's bank 12 (sector 0ECB; the objects'
- * overlay's stubs at $AC19 and $AC2B map it at $C000 and call $D400 and $D403). The player standing on the water bumps the columns
+ * stage9_water.c: stage 9's ripple columns (kinds $31 and $33). The player standing on the water bumps the columns
  * under him and sinks 2 pixels; a column first bumped is drawn pressed, and drawn raised again 8 frames after its bumps stop. Written
  * from the reference C (src/rondo: calls_b43.c, calls_b45.c, calls_b37.c, stage_loose_s_c.c, leaf_b2.c).
  */
@@ -10,6 +9,7 @@
 #include "data/stage9_tables.h"
 #include "object/stage9.h"
 #include "player/player.h"
+#include "data/video_tables.h"
 #include "system/dev_state.h"
 #include "video/video.h"
 
@@ -17,8 +17,7 @@
 #define RISE_COUNT 0x08
 #define MAP_SIZE 64u                    /* the map's columns and rows */
 
-/* A set of columns: the original kept its three counters by column in the bank's own memory ($D8F7, $D90F, $D927; the second
-   set's $D93F, $D957, $D96F). */
+/* A set of columns, with its three counters by column. */
 typedef struct RippleSet {
     bool second;
     uint8_t columns;                    /* 23 or 20 */
@@ -39,20 +38,20 @@ STATE_KEEP(ripple_b);
  * @routine 0ECB:595 DrawColumnCell0ECB
  * @routine 0ECB:4C1 ColumnUp0ECB, 0ECB:4AB ColumnDown0ECB, 0ECB:772 ColumnUpB0ECB, 0ECB:75C ColumnDownB0ECB
  * WHAT IT DOES: The column's point from the object, the scroll added, as a map cell (X and Y over 8, 64 by 64); its cell's map words
- * written down the map column from there (the original's VRAM increment of 64 words).
+ * written down the map column from there.
  */
 static void draw_column(const RippleSet *set, unsigned slot, unsigned column, bool up)
 {
     const Object *o = &g.objects[slot];
     uint16_t words[STAGE9_RIPPLE_CELLS_MAX];
     unsigned n = stage9_ripple_cells(set->second, up, column, words, STAGE9_RIPPLE_CELLS_MAX);
-    uint16_t x = (uint16_t)(object_px_x(o) + stage9_ripple_dx(set->second, column) + (uint16_t)(g.scroll_x[0] >> 8));
-    uint16_t y = (uint16_t)(object_px_y(o) + stage9_ripple_dy(set->second, column) + (uint16_t)(g.scroll_y[0] >> 8));
+    int x = object_px_x(o) + stage9_ripple_dx(set->second, column) + scroll_px(g.scroll_x[0]);
+    int y = object_px_y(o) + stage9_ripple_dy(set->second, column) + scroll_px(g.scroll_y[0]);
     unsigned map_column = (x >> 3) & (MAP_SIZE - 1u);
     unsigned map_row = (y & 0x01FFu) >> 3;
 
     for (unsigned i = 0; i < n; i++)
-        map_put(map_column, (map_row + i) & (MAP_SIZE - 1u), map_entry_of((uint8_t)(words[i] >> 8), (uint8_t)words[i]));
+        map_put(map_column, (map_row + i) & (MAP_SIZE - 1u), map_entry_from_word(words[i]));
 }
 
 /*
@@ -68,9 +67,9 @@ static void ripple_under_player(RippleSet *set, unsigned slot)
 
     if ((g.column_hit[0] | g.column_hit[1] | g.column_hit[2]) == 0)
         return;
-    if ((object_px_y_in_screen(player) & 0x80u) != 0)
+    if (object_px_y_in_screen(player) >= 0x80u)
         return;
-    if ((object_y_screen(player) | object_y_screen(o) | object_x_screen(o)) != 0)
+    if (object_px_y(player) >= 0x100u || object_px_y(o) >= 0x100u || object_px_x(o) >= 0x100u)
         return;
     column = (uint8_t)(object_px_x_in_screen(player) - object_px_x_in_screen(o) + set->half);
     if (column >= set->width)
@@ -79,10 +78,9 @@ static void ripple_under_player(RippleSet *set, unsigned slot)
     set->bumps[column]++;
     /* B: the player's Y screen and fraction are his own run-time state; he sinks 2 within the screen. */
     object_add_px_y_in_screen(player, 2);
-    column--;
-    if ((column & 0x80u) == 0)
-        set->bumps[column]++;
-    column = (uint8_t)(column + 2u);
+    if (column > 0)
+        set->bumps[column - 1u]++;
+    column++;
     if (column >= set->columns)
         return;
     set->bumps[column]++;

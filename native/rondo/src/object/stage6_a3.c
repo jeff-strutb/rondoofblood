@@ -27,17 +27,16 @@
 #define BOX_WIDTH 0x14u
 #define BOX_HEIGHT 0x20u
 #define SHARDS 6u
-#define LEAP_LIFT 0xF0u                 /* the Y speed high byte that lifts it 16 pixels before it leaps */
+#define LEAP_LIFT (-0x1000)             /* the Y speed (8.8) that lifts it 16 pixels before it leaps */
 #define LEAP_SPEED_Y ((int16_t)0xFB80)
 #define LEAP_BAND_SHIFT 5u
 #define FLY_GRAVITY 0x0024
-#define THROW_SPEED_FORWARD 0xF8u
-#define THROW_SPEED_BACK 0xEEu
+#define THROW_SPEED_FORWARD (-0x0800)   /* 8.8 */
+#define THROW_SPEED_BACK (-0x1200)
 #define FRAME_STAND 0x80u
 #define FRAME_STAND_BACK 0x83u
 #define SLOW_MODE_SECOND 2u
 #define SLOW_SKIP_FIRST_INDEX 0x18u     /* the skip tables are read from their entry $18 on, by the wave counter's low three bits */
-#define SIDE_LEFT 0x01u
 #define CHANCE_MASK 0x07u
 #define THROW_PICKS_MASK 0x0Fu
 #define THROW_REPEATS_MASK 0x03u
@@ -50,7 +49,7 @@
  */
 void stage6_pick_action_by_chance(unsigned slot)
 {
-    unsigned pick = object_player_distance_sum(slot, false) & CHANCE_MASK;
+    unsigned pick = object_player_distance_sum(slot) & CHANCE_MASK;
 
     if (pick < 2)
         stage6_pick_action_3(slot);
@@ -80,7 +79,7 @@ void stage6_pick_action_none(unsigned slot)
  */
 void stage6_pick_action_by_chance_and_facing(unsigned slot)
 {
-    unsigned pick = object_player_distance_sum(slot, false) & CHANCE_MASK;
+    unsigned pick = object_player_distance_sum(slot) & CHANCE_MASK;
 
     if (pick == 0) {
         stage6_pick_action_3(slot);
@@ -155,13 +154,13 @@ void stage6_kind_2c(unsigned slot)
     stage6_state_6_when_hit_bit_7(slot);
     switch (g.objects[slot].state) {
     case 0: stage6_load_wait_and_clear_work(slot); break;
-    case 1: stage6_land_then_state_on_0a9e(slot); break;
+    case 1: stage6_kind_2c_land_then_state_on(slot); break;
     case 2: stage6_approach_until_near(slot); break;
     case 3: stage6_back_away_until_far(slot); break;
     case 4: stage6_attack_list_spawn_2d(slot); break;
-    case 5: stage6_run_by_substate_297(slot); break;
+    case 5: stage6_kind_2c_run_by_substate(slot); break;
     case 6: stage6_burst_into_six_kind_2e(slot); break;
-    default: break;                             /* the table has seven handlers */
+    default: stage6_past_the_table("stage6_kind_2c", (unsigned)g.objects[slot].state, 7); break;
     }
 }
 
@@ -183,7 +182,7 @@ void stage6_state_6_when_hit_bit_7(unsigned slot)
  * WHAT IT DOES: Falls with height 8 and on landing steps the state on.
  * WAITS: no.
  */
-void stage6_land_then_state_on_0a9e(unsigned slot)
+void stage6_kind_2c_land_then_state_on(unsigned slot)
 {
     if ((object_stop_on_landing(slot, PROBE_HEIGHT_WALKER, true, false) & PROBE_FLOOR) != 0)
         g.objects[slot].state++;
@@ -196,7 +195,7 @@ void stage6_land_then_state_on_0a9e(unsigned slot)
  */
 FrameStep stage6_face_player_play_list(unsigned slot, unsigned list)
 {
-    g.objects[slot].facing_left = object_side_of_player(slot) & SIDE_LEFT;
+    g.objects[slot].facing_left = object_left_of_player(slot);
     return object_play_list(slot, stage6_face_list(list));
 }
 
@@ -251,15 +250,15 @@ void stage6_kind_2d(unsigned slot)
     Object *o = &g.objects[slot];
 
     if (o->state != 0) {
-        stage6_fly_list_with_gravity_0a9e(slot);
+        stage6_kind_2d_fly_list_with_gravity(slot);
         return;
     }
     (void)object_load_record(slot);
-    o->vy = (int16_t)(LEAP_LIFT << 8);      /* a fresh slot and nothing wrote its Y speed before: the fraction is 0 (the speed is replaced below) */
+    o->vy = LEAP_LIFT;      /* a fresh slot and nothing wrote its Y speed before: the fraction is 0 (the speed is replaced below) */
     object_apply_velocity_y(slot);
     o->vx = stage6_leap_speed(object_distance_x(slot).distance >> LEAP_BAND_SHIFT);
     o->vy = LEAP_SPEED_Y;
-    if ((object_side_of_player(slot) & SIDE_LEFT) != 0)
+    if (object_left_of_player(slot) != 0)
         object_negate_velocity_x(slot);
 }
 
@@ -268,7 +267,7 @@ void stage6_kind_2d(unsigned slot)
  * WHAT IT DOES: Plays its list, adds $24 to the Y speed and moves.
  * WAITS: no.
  */
-void stage6_fly_list_with_gravity_0a9e(unsigned slot)
+void stage6_kind_2d_fly_list_with_gravity(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
@@ -289,7 +288,7 @@ void stage6_kind_2e(unsigned slot)
 
     if (o->state == 0) {
         (void)object_load_record(slot);
-        if ((object_side_of_player(slot) & SIDE_LEFT) != 0)
+        if (object_left_of_player(slot) != 0)
             object_negate_velocity_x(slot);
         return;
     }
@@ -322,9 +321,9 @@ void stage6_kind_30(unsigned slot)
     case 0: stage6_start_knife_thrower(slot); break;
     case 1: stage6_count_both_waits(slot); break;
     case 2: stage6_play_alternate_list_then_state_1(slot); break;
-    case 3: stage6_run_by_substate_684(slot); break;
+    case 3: stage6_kind_30_run_by_substate(slot); break;
     case 4: stage6_renumber_kind_30_then_clear(slot); break;
-    default: break;                             /* the table has five handlers */
+    default: stage6_past_the_table("stage6_kind_30", (unsigned)g.objects[slot].state, 5); break;
     }
 }
 
@@ -369,7 +368,7 @@ bool stage6_skip_frame_when_slowed(unsigned slot)
 
     if (o->state == 0 || o->state == STATE_HIT_SLOWED || mode == 0)
         return false;
-    return loop_slow_skip(OVERLAY_SECTOR_0A99, mode == SLOW_MODE_SECOND ? 2 : 1,
+    return loop_slow_skip(OBJECT_TABLES_STAGE6, mode == SLOW_MODE_SECOND ? 2 : 1,
                           (uint8_t)((g.wave_counter & 0x07u) + SLOW_SKIP_FIRST_INDEX)) != 0;
 }
 
@@ -399,7 +398,7 @@ void stage6_pick_move_at_random(unsigned slot)
     Object *o = &g.objects[slot];
     unsigned away = (unsigned)(o->facing_left ^ THROWER_ROUND(o)) & 0x01u;
 
-    if ((object_side_of_player(slot) & SIDE_LEFT) != away) {
+    if (object_left_of_player(slot) != away) {
         o->state = STATE_STAND;
         return;
     }
@@ -432,9 +431,9 @@ void stage6_throw_picked_kind(unsigned slot)
     thrown->facing_left = o->facing_left;
     THROWN_THROWER(thrown) = (uint8_t)slot;
     if (THROWER_SET(o) == 0) {
-        thrown->vx = (int16_t)(THROW_SPEED_FORWARD << 8);      /* find_free emptied the slot: the fraction is 0 */
+        thrown->vx = THROW_SPEED_FORWARD;      /* find_free emptied the slot: the fraction is 0 */
     } else {
-        thrown->vx = (int16_t)(THROW_SPEED_BACK << 8);
+        thrown->vx = THROW_SPEED_BACK;
         thrown->facing_left ^= 0x01u;
     }
     o->substate++;

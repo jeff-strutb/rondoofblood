@@ -19,24 +19,31 @@
 /* ---- the object's columns by their use on Richter's objects ---- */
 #define HIT_RESULT(o) (object_hit_own(o)->strike_report)       /* what the stage's hit handler made of its strike: 1 hit, 2 deflected */
 
-/* The own state his objects share across their kinds. */
+/* The own state of the whip and the thrown items (kinds 1 to 5 and $0C: charged by holding the attack). */
 typedef OBJECT_OWN_VIEW {
-    union {
-        uint8_t out_count;              /* charged by holding the attack (the whip and the thrown items): frames out, the charge's count */
-        uint8_t struck;                 /* kind 7 (held out while he attacks): 1 once an enemy's striking hitbox tested it */
-        uint8_t rise;                   /* the flash companions of slots 1 and 2 (kinds 1 and 2): frames it has risen */
-    };
-    uint8_t companion_place;            /* the flash companions: their place's index in the tables (bit 1 of the frame count, the slot less 1) */
+    uint8_t out_count;                  /* frames out, the charge's count */
+    uint8_t unused_1;
     uint8_t charged;                    /* 1 once the pad's press has charged it */
     uint8_t quickened;                  /* 1 once its frame was made longer (player_object_quicken) */
-} RichterObjectOwn;
-OBJECT_OWN_FITS(RichterObjectOwn);
-#define OUT_COUNT(o) (OBJECT_OWN(RichterObjectOwn, o)->out_count)
-#define CHARGED(o) (OBJECT_OWN(RichterObjectOwn, o)->charged)
-#define QUICKENED(o) (OBJECT_OWN(RichterObjectOwn, o)->quickened)
-#define KIND7_STRUCK(o) (OBJECT_OWN(RichterObjectOwn, o)->struck)
-#define COMPANION_RISE(o) (OBJECT_OWN(RichterObjectOwn, o)->rise)
-#define COMPANION_PLACE(o) (OBJECT_OWN(RichterObjectOwn, o)->companion_place)
+} RichterItemOwn;
+OBJECT_OWN_FITS(RichterItemOwn);
+/* Kind 7 (held out while he attacks). */
+typedef OBJECT_OWN_VIEW {
+    uint8_t struck;                     /* 1 once an enemy's striking hitbox tested it */
+} RichterKind7Own;
+OBJECT_OWN_FITS(RichterKind7Own);
+/* The flash companions of slots 1 and 2 (kinds 1 and 2). */
+typedef OBJECT_OWN_VIEW {
+    uint8_t rise;                       /* frames it has risen */
+    uint8_t companion_place;            /* its place's index in the tables (bit 1 of the frame count, the slot less 1) */
+} RichterCompanionOwn;
+OBJECT_OWN_FITS(RichterCompanionOwn);
+#define OUT_COUNT(o) (OBJECT_OWN(RichterItemOwn, o)->out_count)
+#define CHARGED(o) (OBJECT_OWN(RichterItemOwn, o)->charged)
+#define QUICKENED(o) (OBJECT_OWN(RichterItemOwn, o)->quickened)
+#define KIND7_STRUCK(o) (OBJECT_OWN(RichterKind7Own, o)->struck)
+#define COMPANION_RISE(o) (OBJECT_OWN(RichterCompanionOwn, o)->rise)
+#define COMPANION_PLACE(o) (OBJECT_OWN(RichterCompanionOwn, o)->companion_place)
 #define HIT_LANDED 1
 #define HIT_DEFLECTED 2
 
@@ -72,13 +79,13 @@ static inline void player_object_set_y(unsigned slot, uint16_t y)
     object_set_px_y(&g.objects[slot], y);
 }
 /* An object's speed set (8.8). */
-static inline void player_object_set_vx(unsigned slot, uint16_t v)
+static inline void player_object_set_vx(unsigned slot, int16_t v)
 {
-    g.objects[slot].vx = (int16_t)v;
+    g.objects[slot].vx = v;
 }
-static inline void player_object_set_vy(unsigned slot, uint16_t v)
+static inline void player_object_set_vy(unsigned slot, int16_t v)
 {
-    g.objects[slot].vy = (int16_t)v;
+    g.objects[slot].vy = v;
 }
 
 /* @routine 01BD:238 RichterObjectMarkOn / 01BD:3EC RichterObjectMarkOff: sets / clears bit 4 of OBJ_SPRITE_ATTR. */
@@ -108,8 +115,8 @@ void player_object_at_player_place(unsigned slot);
 void player_object_to_point(unsigned slot, uint16_t x, uint16_t y);
 /* @routine 01BD:00C RichterObjectAddXLow, 01BD:014 RichterObjectAddXHigh: the object's X moved by a word. */
 void player_object_add_x(unsigned slot, int16_t amount);
-/* @routine 01BD:1CF RichterObjectFall (+6), 01BD:1E0 RichterObjectFallSlow (+3), 01BD:1D5 RichterObjectSetFall: the object's Y
-   speed made larger by `pull`. */
+/* @routine 01BD:1CF RichterObjectFall (pull 6), 01BD:1E0 RichterObjectFallSlow (pull 3), 01BD:1D5 RichterObjectSetFall: the
+   object's Y speed made larger by `pull`. */
 void player_object_fall(unsigned slot, uint8_t pull);
 /* @routine 01BD:637 RichterObjectFallCapped: the object's Y speed made larger by `pull`, held at $0700. */
 void player_object_fall_capped(unsigned slot, uint8_t pull);
@@ -131,8 +138,9 @@ void player_object_move_by_velocity(unsigned slot);
    its speed. */
 void player_object_scroll_and_move(unsigned slot);
 /* @routine 01BE:3CC RichterObjectProbe: the stage's tile attribute at the point offset from the object by (across, down);
-   0 for a point past the bottom of the first screen. *depth gets how far into the tile the point lies. */
-uint8_t player_object_probe(unsigned slot, int16_t across, uint16_t down, uint8_t *depth);
+   0 for a point past the bottom of the first screen (the original's answer there is 0 too). *depth gets how far into the tile the
+   point lies. */
+uint8_t player_object_probe(unsigned slot, int16_t across, int16_t down, uint8_t *depth);
 /* @routine 01BE:3BE RichterObjectProbeBelow: the probe straight below by `below`, its bits 0, 4 and 5. */
 uint8_t player_object_probe_below(unsigned slot, uint8_t below, uint8_t *depth);
 /* @routine 01BE:428 RichterObjectHitAndMove: the object's hitbox on, then moved with the scroll. */
@@ -153,9 +161,6 @@ bool player_object_animation_wait(unsigned slot);
 void player_object_start_animation(unsigned slot, uint8_t animation);
 
 /* ---- the kinds (each file's handlers, by what the kind byte holds) ---- */
-/* @routine 01BD:409 RichterObjectSlot, 01C0:23D RichterObjectSlotLast: the handler of an empty slot and of kind $15. */
-void player_object_empty(unsigned slot);
-
 /* player_objects.c: companions */
 void player_companion_by_kind(unsigned slot);
 
@@ -163,7 +168,6 @@ void player_companion_by_kind(unsigned slot);
 void player_whip_frame(unsigned slot);              /* kind 1 */
 void player_kind22_frame(unsigned slot);            /* kind $16: the whip's spark */
 void player_kind7_frame(unsigned slot);             /* kind 7 */
-void player_claim_kind3_slot(void);
 
 /* player_items_objects.c */
 void player_kind2_frame(unsigned slot);
@@ -194,6 +198,6 @@ void player_kind20_frame(unsigned slot);
 /* player_death.c */
 /* @routine 01BD:11C RichterDeathPointStep: `count` points of the stage's picture from `address`, $40 apart, cleared by the
    stage; `progress` goes in for each and the last one's comes back. */
-uint8_t player_death_points(uint16_t address, unsigned count, uint8_t progress);
+uint8_t player_death_points(TileWord place, unsigned count, uint8_t progress);
 
 #endif

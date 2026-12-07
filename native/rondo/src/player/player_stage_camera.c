@@ -3,8 +3,8 @@
  * each layer entry at its own fraction of entry 0's (the parallax), by the section's camera mode of the stage overlay.
  *
  * Only the modes the first stage uses are here, with the pieces they share: mode $0F (the first stage's), and $0D and $11,
- * which differ from it in a few lines. The other modes of the overlay (the rest of its table) are not converted:
- * stage_camera_mode_other, wanted in player_camera.h, stands for them.
+ * which differ from it in a few lines. The other modes of the overlay (the rest of its table) are in src/system/stage_camera_modes.c:
+ * stage_camera_mode_other (declared in player_camera.h) runs them.
  */
 #include <stdbool.h>
 #include <stdint.h>
@@ -24,22 +24,11 @@ enum {
     FIXED_STEPS_FIRST = 3               /* entries 3 to 6: their steps along X: the whole part */
 };
 
-/* Entries 3 to 6 of mode $0F: their steps' whole parts (8.8: 1, 4, 8 and 10 pixels a frame). */
-static const int16_t fixed_steps[] = { 0x0100, 0x0400, 0x0800, 0x0A00 };
+/* Entries 3 to 6 of mode $0F: their steps' whole parts (1, 4, 8 and 10 pixels a frame). */
+static const int8_t fixed_steps[] = { 1, 4, 8, 0x0A };
 
 /* The modes after which the camera step moves the player against the scroll along Y: 4, 5, 7, 9, $0D, $13, $15, $16, $1C. */
 static const uint8_t player_moves_with_y[] = { 0x04, 0x05, 0x07, 0x09, 0x0D, 0x13, 0x15, 0x16, 0x1C };
-
-/* An entry's step along X as one word. */
-static uint16_t step_x(unsigned entry)
-{
-    return (uint16_t)g.step_x[entry];
-}
-
-static void set_step_x(unsigned entry, uint16_t step)
-{
-    g.step_x[entry] = (int16_t)step;
-}
 
 /*
  * @routine 0255:132 ScrollStepXHalf
@@ -50,15 +39,13 @@ static void set_step_x(unsigned entry, uint16_t step)
  */
 static void scroll_step_x_half(unsigned from, unsigned to)
 {
-    uint16_t step = step_x(from);
-
-    set_step_x(to, (uint16_t)((step >> 1) | (step & 0x8000)));
+    g.step_x[to] = (int16_t)(g.step_x[from] >> 1);   /* ScrollStepXHalf: an arithmetic shift right of the two bytes, the sign kept */
 }
 
 /* Entry `to`'s step along X: entry `from`'s plus `add`. */
 static void parallax_step_plus(unsigned from, unsigned to, uint8_t add)
 {
-    set_step_x(to, (uint16_t)(step_x(from) + add));
+    g.step_x[to] = (int16_t)(g.step_x[from] + add);   /* CameraParallaxSteps: the low byte plus `add`, its carry into the high byte */
 }
 
 /*
@@ -115,12 +102,11 @@ static void camera_mode_parallax_fixed(void)
     unsigned i;
 
     camera_mode_level_y();
-    /* The original wrote one byte of each step. Mode $0F is the only mode of stage 0's one section; the section load clears every step,
-       and in that section nothing but these writes sets steps 2 to 6 (the stage's sequence object writes step 1 only): the other byte is
-       always 0, so each step is written whole. */
-    g.step_x[FIXED_STEP_ENTRY] = FIXED_STEP_FRACTION;
+    /* CameraMode0F (system/stage_camera.c) writes the low byte of entry 2's step ($40) and the high byte of entries 3 to 6 (1, 4, 8, $0A),
+       and no other byte of them: the part writers do the same. */
+    g.step_x[FIXED_STEP_ENTRY] = step_with_fraction(g.step_x[FIXED_STEP_ENTRY], FIXED_STEP_FRACTION);
     for (i = 0; i < sizeof fixed_steps / sizeof fixed_steps[0]; i++)
-        g.step_x[FIXED_STEPS_FIRST + i] = fixed_steps[i];
+        g.step_x[FIXED_STEPS_FIRST + i] = step_with_whole(g.step_x[FIXED_STEPS_FIRST + i], fixed_steps[i]);
     camera_parallax_advance();
 }
 

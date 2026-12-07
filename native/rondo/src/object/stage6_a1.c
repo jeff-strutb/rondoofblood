@@ -9,6 +9,7 @@
 #include "object/contact.h"
 #include "object/object.h"
 #include "object/stage6.h"
+#include "system/progress.h"
 
 #define SOUND_BURST 0x19u
 #define SOUND_LIGHT 0x3Au
@@ -31,7 +32,6 @@
 #define FREE_FIRST_20 0x20u
 #define FREE_FIRST_30 0x30u
 #define FREE_END 0x40u
-#define FREE_FIRST_38 0x38u
 #define SLOT_29 0x29u
 #define LINE_29 0xB0u
 #define LAST_PART_HIT_REACTION 0x44u
@@ -44,7 +44,9 @@
 #define PUSHED_WAIT_FRAMES 5u
 #define FRAME_DROP 0x6Bu
 #define FRAME_DIRECTION_BASE 0x70u
-#define DROP_SPEED_Y 0x17u
+#define DROP_SPEED_Y 0x1700             /* 8.8: $17 pixels a frame down */
+#define ONE_PIXEL 0x100                 /* 8.8: one pixel a frame */
+#define DIRECTION_HALF_TURN 0x80u       /* a direction from this on is the opposite of the one $80 less */
 #define SHARD_FIVE_HITS 5u
 #define LIGHT_FRAME_FIRST 5u
 #define BREAKABLE_HALF_HEIGHT 0x10u
@@ -111,7 +113,7 @@ void stage6_kind_2a(unsigned slot)
             object_clear(slot);
         return;
     }
-    place = stage6_ring_place(object_player_distance_sum(slot, false) & 0x07u);
+    place = stage6_ring_place(object_player_distance_sum(slot) & 0x07u);
     object_set_px_x(o, place.x);      /* the place's whole pixel (screen 0); the x fraction stays (the stream's place) */
     object_set_px_y(o, place.y);
     stage6_drift_with_scroll_speed(slot);
@@ -141,7 +143,7 @@ void stage6_load_and_arm_last_part(unsigned slot)
     (void)object_load_record(slot);
     if (RING_NUMBER(o) != RING_LAST_PART)
         return;
-    RING_LAST_PICK(o) = stage6_last_part_pick(object_player_distance_sum(slot, true) & 0x03u);   /* the compare with 5 left the carry set */
+    RING_LAST_PICK(o) = stage6_last_part_pick(object_player_distance_sum_far_from(slot, OBJECT_FAR_AWAY_CARRIED) & 0x03u);   /* the compare with 5 left the carry set */
     o->hitbox_on = LAST_PART_HITBOX;
     o->hit_reaction = LAST_PART_HIT_REACTION;
     o->hit_status = 0;
@@ -176,7 +178,7 @@ void stage6_move_by_direction_frame(unsigned slot)
     direction = RING_DIRECTION(o);
     o->vx = stage6_direction_speed_x(direction);
     o->vy = stage6_direction_speed_y(direction);
-    if (direction & 0x80u) {
+    if (direction >= DIRECTION_HALF_TURN) {
         object_negate_velocity_x(slot);
         object_negate_velocity_y(slot);
     }
@@ -194,9 +196,9 @@ void stage6_turn_and_drop_at_player(unsigned slot)
     Object *o = &g.objects[slot];
 
     o->frame = FRAME_DROP;
-    o->facing_left = object_side_of_player(slot) & 0x01u;
+    o->facing_left = object_left_of_player(slot);
     o->vx = stage6_drop_speed(o->facing_left);      /* object_clear emptied the part's slot and only these writes touch its speeds: the fractions are 0 */
-    o->vy = (int16_t)(DROP_SPEED_Y << 8);
+    o->vy = DROP_SPEED_Y;
     object_apply_velocity(slot);
 }
 
@@ -291,9 +293,9 @@ void stage6_contact_while_player_moves_y(unsigned slot)
     o->sprite_attr = ATTR_LIGHT;
     if (!object_contact_with_player(slot, BOX_PUSHED_WIDTH, BOX_PUSHED_HEIGHT))
         return;
-    if ((uint8_t)(g.objects[0].vy >> 8) == 0)
+    if (g.objects[0].vy >= 0 && g.objects[0].vy < ONE_PIXEL)      /* a Y speed under one pixel a frame, not upward */
         return;
-    PUSHED_SIDE(o) = object_side_of_player(slot) & 0x01u;
+    PUSHED_SIDE(o) = object_left_of_player(slot);
     PUSHED_WAIT(o) = PUSHED_WAIT_FRAMES;
     o->state++;
 }
@@ -390,7 +392,7 @@ void stage6_rise_then_become_kind(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(o) - 1));      /* the low byte alone: no borrow into its screen (live) */
+    object_add_px_y_in_screen(o, -1);      /* the pixel within its screen alone: no borrow into the screen */
     if (--LIGHT_RISE(o) != 0)
         return;
     (void)record_object_event(slot);
@@ -436,16 +438,6 @@ void stage6_kind_48(unsigned slot)
 void stage6_play_fixed_list(unsigned slot)
 {
     (void)object_play_list(slot, stage6_a_list(STAGE6_A_LIST_FIXED));
-}
-
-/*
- * @routine 0A9B:7A5 FreeSlotFrom38_0A9B
- * WHAT IT DOES: Finds the first empty slot from $38 to $3F and clears it. Returns it, or -1 when none is empty.
- * WAITS: no.
- */
-int stage6_free_slot_from_38(void)
-{
-    return object_find_free(FREE_FIRST_38, FREE_END);
 }
 
 /*

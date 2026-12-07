@@ -1,5 +1,5 @@
 /*
- * stage3s.h: zStage 3's secret route's object kinds (the overlay at sector 0729, its table at $AB3A), one function for
+ * stage3s.h: zStage 3's secret route's object kinds, one function for
  * each handler the table names that the stage owns. stage3s.c is the dispatch; a kind is added here and as a case there.
  */
 #ifndef RONDO_OBJECT_STAGE3S_H
@@ -22,7 +22,6 @@ void stage3s_kind_24(unsigned slot);
 void stage3s_kind_25(unsigned slot);
 void stage3s_kind_26(unsigned slot);
 
-/* @routine 072A:10B (the overlay's copy of the core's 025A:10B StartDebrisBurst, byte for byte): the burst of debris at `slot`. */
-void start_debris_burst(unsigned slot, unsigned timer);
+/* @routine 025A:10B StartDebrisBurst (object/debris_burst.c): the burst of debris at `slot`. */
 
 #endif

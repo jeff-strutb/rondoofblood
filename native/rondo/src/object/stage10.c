@@ -1,10 +1,11 @@
 /*
  * stage10.c: stage 10's object overlay (the record's sector 1019 set, loaded by scene $42): the dispatch by kind of its table at
  * $AB77 (kinds $01 to $4A), which names the same common objects as stage 9's (the same bytes but for the per-overlay table operands,
- * which the overlay's places give), the gate, the stage objects that wait for a hit, and the stage's own kinds. A kind not converted
- * yet prints its number once on stderr and does nothing.
+ * which the overlay's places give), the gate, the stage objects that wait for a hit, and the stage's own kinds. A kind past the table's
+ * last entry stops the run with a message.
  */
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "object/gate.h"
 #include "object/object.h"
@@ -16,18 +17,7 @@
 #include "object/stage2.h"
 #include "system/dev_state.h"
 
-#define KINDS 256u
-
-static void unconverted(unsigned slot)
-{
-    static uint8_t said[KINDS];
-    uint8_t kind = g.objects[slot].kind;
-
-    if (!said[kind]) {
-        said[kind] = 1;
-        fprintf(stderr, "rondo: object kind $%02X is not converted yet (stage 10's dispatch): a stand-in does nothing\n", kind);
-    }
-}
+#define STAGE10_LAST_KIND 0x4Au            /* the table at $AB77 has 74 entries, kinds $01 to $4A */
 
 /*
  * @routine 1019:313 DispatchByKind1019 (the table is at $AB77; kind 0 does nothing; the same bytes as 0EB9:313)
@@ -36,9 +26,19 @@ static void unconverted(unsigned slot)
  */
 static void dispatch(unsigned slot)
 {
-    /* the table is indexed by the kind less one, doubled in a byte: a kind from $81 on goes round to the table's start again */
+    /*
+     * The table is indexed by the kind less one, doubled in a byte (reference dispatch_by_kind, object_dispatch.c: `second = first - 1;
+     * third = second << 1` in a uint8_t): a kind from $81 on goes round to the table's start again (the original's wrap). The table at $AB77 has the entries for kinds $01 to $4A (74 words
+     * on the disc, sector $1019 at $AB77: $A329 .. $BE20); the two words past them are $0060 and $0100, which name no code in the overlay.
+     */
     unsigned kind = g.objects[slot].kind;
     unsigned entry = kind == 0 ? 0 : ((kind - 1u) & 0x7Fu) + 1u;
+
+    if (entry > STAGE10_LAST_KIND) {
+        fprintf(stderr, "rondo: stage10 dispatch: object kind $%02X reads table entry %u, past the last (%u)\n", kind, entry,
+                (unsigned)STAGE10_LAST_KIND);
+        exit(1);
+    }
 
     switch (entry) {
     case 0x00: break;
@@ -102,9 +102,8 @@ static void dispatch(unsigned slot)
     case 0x35: stage10_kind_35(slot); break;
     case 0x46: stage10_kind_46(slot); break;
     case 0x47: stage10_kind_47(slot); break;
-    default: unconverted(slot); break;
     }
 }
 
-const ObjectStage stage10_objects = { OVERLAY_SECTOR_1019, dispatch };
+const ObjectStage stage10_objects = { OBJECT_TABLES_STAGE10, dispatch };
 STATE_TARGET(stage10_objects);

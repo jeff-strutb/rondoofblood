@@ -16,11 +16,13 @@ enum {
     KIND_DRIFT = 4,
     DRIFT_FRAMES = 0x20,                /* the drift lasts this many frames and one */
     DRIFT_SPEED_X = 2,
-    DRIFT_FIRST = 0x11,                 /* the objects that drift: $11, 2 and 3 */
+    DRIFT_OBJECT_A = 0x11,              /* the three pictures that drift */
+    DRIFT_OBJECT_B = 2,
+    DRIFT_OBJECT_C = 3,
     DRIFT_COUNT = 3
 };
 
-static const uint8_t DRIFTERS[DRIFT_COUNT] = { DRIFT_FIRST, 2, 3 };
+static const uint8_t DRIFTERS[DRIFT_COUNT] = { DRIFT_OBJECT_A, DRIFT_OBJECT_B, DRIFT_OBJECT_C };
 
 /*
  * @routine 20BC:00B Scene0CBegin
@@ -52,16 +54,18 @@ static void drift_three(unsigned object)
         return;
     }
     if (o->state != 1)
-        return;
-    if ((uint8_t)(--SCENE_TIMER(o)) & 0x80) {
+        return;                         /* the reference Scene0CDriftThree: a state past 1 does nothing */
+    /* the original counts the timer down in a byte and goes on a state when it passes 0 (bit 7 set) */
+    if (SCENE_TIMER(o) == 0) {
         o->state++;
         return;
     }
+    SCENE_TIMER(o)--;
     for (unsigned i = 0; i < DRIFT_COUNT; i++) {
         Object *mover = &g.objects[DRIFTERS[i]];
 
-        object_set_px_x(mover, (uint16_t)(object_px_x(mover) - DRIFT_SPEED_X));
-        mover->y -= 0x100;      /* up one dot: the drifters are at Y $68 to $88 (script places) and rise 33 times, so the low byte never borrows */
+        object_set_px_x(mover, (uint16_t)(object_px_x(mover) - DRIFT_SPEED_X));     /* a 16-bit subtract: the borrow goes on */
+        object_add_px_y_in_screen(mover, -1);   /* the original takes one off the Y low byte alone (no borrow) */
     }
 }
 
@@ -82,7 +86,7 @@ static void slide_for_count(unsigned object)
 
 static const CutsceneKind KINDS[] = { 0, 0, play_list_once, slide_for_count, drift_three };
 
-static const CutsceneScene SCENE = { CUTSCENE_0C, KINDS, sizeof KINDS / sizeof KINDS[0], begin, false, 0 };
+static const CutsceneScene SCENE = { CUTSCENE_0C, KINDS, sizeof KINDS / sizeof KINDS[0], begin, false, 0, 17 };
 
 /*
  * @routine 20BC:000 Scene0CStep

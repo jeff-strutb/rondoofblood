@@ -43,6 +43,8 @@ static inline void object_set_thrower_angle_wait(Object *o, uint16_t wait) { OBJ
 #define WALK_COUNT_RESET 4u             /* the walk count SetWorkD4 gives */
 #define PROBE_HEIGHT_LEDGE 8u           /* the ledge and wall probe's height */
 #define PROBE_HEIGHT_HOP 0x0Au
+#define LIFT_NIBBLE 0x0Fu
+#define LIFT_SHIFT 4u
 #define TILE_FLOOR_ANY 0x01u            /* the attribute bit of a column that has floor */
 #define APPROACH_NEAR 0x4Cu             /* a walker this close to the player (pixels) stops approaching */
 #define BACK_AWAY_FAR 0x6Cu             /* and one this far stops backing away */
@@ -51,9 +53,11 @@ static inline void object_set_thrower_angle_wait(Object *o, uint16_t wait) { OBJ
 #define LIST_JUMP 2u
 #define LIST_LAND 3u
 #define FRAME_BONE_THROWN 0x59u         /* the frame of its attack that throws the bone */
-#define JUMP_SPEED_Y_HIGH 0xFDu         /* a jump rises at 3 pixels a frame */
-#define THROWER_FIRST_NUMBER 0x81u      /* the start argument of the first knife of a group; the knives are numbered on */
-#define COUNT_BIT 0x80u                 /* the thrower's start argument has this bit set when it starts no knives */
+#define JUMP_SPEED_Y (-0x0300)          /* 8.8: a jump rises at 3 pixels a frame */
+#define SCREEN 0x100u                   /* the pixels of a screen along one axis */
+#define SCREEN_HALF 0x80u               /* the pixel of a screen from which its right half starts */
+#define THROWER_FIRST_NUMBER 1u         /* the start argument of the first knife of a group; the knives are numbered on */
+#define COUNT_BIT 0x80u                 /* the stream's start argument of a thrower has this bit set when it starts no knives */
 #define LOADED_WAIT 0x50u
 #define FRAME_BOX_END 0x86u
 
@@ -154,7 +158,7 @@ void stage6_approach_until_near(unsigned slot)
     Object *o = &g.objects[slot];
 
     stage6_walk_by_way(slot);
-    WALKER_WAY(o) = object_side_of_player(slot) & 0x01u;
+    WALKER_WAY(o) = object_left_of_player(slot);
     if (object_distance_x(slot).distance < APPROACH_NEAR)
         o->state = STATE_WALK_NEAR;
     stage6_stop_at_ledge_or_wall(slot);
@@ -170,7 +174,7 @@ void stage6_back_away_until_far(unsigned slot)
     Object *o = &g.objects[slot];
 
     stage6_walk_by_way(slot);
-    WALKER_WAY(o) = (uint8_t)((object_side_of_player(slot) & 0x01u) ^ 0x01u);
+    WALKER_WAY(o) = (uint8_t)(object_left_of_player(slot) ^ 0x01u);
     if (object_distance_x(slot).distance >= BACK_AWAY_FAR)
         o->state = STATE_WALK_FAR;
     stage6_stop_at_ledge_or_wall(slot);
@@ -192,7 +196,7 @@ void stage6_attack_list_spawn_2d(unsigned slot)
     if (step != FRAME_LIST_ENDED) {
         if (step != FRAME_CHANGED)
             return;
-        if ((object_x_screen(o) | object_y_screen(o)) == 0) {          /* on the first screen: frame $59 throws a bone */
+        if (object_px_x(o) < SCREEN && object_px_y(o) < SCREEN) {      /* on the first screen: frame $59 throws a bone */
             if (o->frame != FRAME_BONE_THROWN)
                 return;
             bone = object_find_free(SLOT_FIRST_FREE, SLOT_END_FREE);
@@ -212,13 +216,13 @@ void stage6_attack_list_spawn_2d(unsigned slot)
  * WHAT IT DOES: Runs the handler of the object's substate: 0 jumps after its list, 1 lands (part A's), 2 plays its list and goes to state 3.
  * WAITS: no.
  */
-void stage6_run_by_substate_297(unsigned slot)
+void stage6_kind_2c_run_by_substate(unsigned slot)
 {
     switch (g.objects[slot].substate) {
     case 0: stage6_jump_after_list(slot); break;
     case 1: stage6_land_then_substate_on(slot); break;
     case 2: stage6_list_then_state_3(slot); break;
-    default: break;                             /* the table has three handlers: a later substate is never reached */
+    default: stage6_past_the_table("stage6_kind_2c_run_by_substate", (unsigned)g.objects[slot].substate, 3); break;
     }
 }
 
@@ -236,14 +240,14 @@ void stage6_jump_after_list(unsigned slot)
     if (stage6_face_player_play_list(slot, LIST_JUMP) != FRAME_LIST_ENDED)
         return;
     if (o->start_arg != 0) {
-        way = (object_px_x_in_screen(o) >> 7) ^ 0x01u;                           /* toward the middle of the screen */
+        way = (object_px_x(o) & SCREEN_HALF) == 0;                               /* toward the middle of the screen */
     } else {
         way = WALKER_WAY(o);
-        if ((object_player_distance_sum(slot, false) & 0x03u) == 0)
+        if ((object_player_distance_sum(slot) & 0x03u) == 0)
             way ^= 0x01u;
     }
     o->vx = stage6_jump_speed(way);
-    o->vy = (int16_t)((uint16_t)JUMP_SPEED_Y_HIGH << 8);
+    o->vy = JUMP_SPEED_Y;
     restart_animation(o);
     o->substate++;
 }
@@ -274,11 +278,11 @@ void stage6_list_then_state_3(unsigned slot)
 void stage6_hop_and_settle(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint8_t lift;
+    unsigned lift;
 
-    if (o->state == 0 || object_y_screen(o) != 0)
+    if (o->state == 0 || object_px_y(o) >= SCREEN)
         return;
-    lift = (uint8_t)(o->start_arg << 4);
+    lift = (o->start_arg & LIFT_NIBBLE) << LIFT_SHIFT;      /* the original keeps start argument times 16 in a byte: its low nibble times 16 */
     object_set_px_y(o, (uint16_t)(object_px_y(o) + lift));
     object_apply_velocity_y(slot);
     object_apply_gravity(slot);
@@ -308,8 +312,8 @@ void stage6_set_hitbox_by_frame(unsigned slot)
 
 /*
  * @routine 0A9E:53F StartKnifeThrower
- * WHAT IT DOES: Loads the object's record. If its start argument is a count (bit 7 clear) it starts that many kind $30 objects after it, each
- * numbered from $81 up, each remembering this object's slot and its last slot; then the count loses bit 7, its low bit decides the facing,
+ * WHAT IT DOES: Loads the object's record. If its start argument is a count (bit 7 clear) and it is not a knife another thrower started, it starts
+ * that many kind $30 objects after it, each numbered from 1 up, each remembering this object's slot and its last slot; then the count loses bit 7, its low bit decides the facing,
  * and the throw, the timers and the angle are picked (ThrowByNextKind, PickTimersAtRandom, PickAngleAtRandom).
  * WAITS: no.
  */
@@ -320,7 +324,7 @@ void stage6_start_knife_thrower(unsigned slot)
     unsigned number = THROWER_FIRST_NUMBER;
 
     (void)object_load_record(slot);
-    if ((o->start_arg & COUNT_BIT) == 0) {
+    if ((o->start_arg & COUNT_BIT) == 0 && GROUP_LEADER(o) == 0) {      /* a knife a thrower started has its leader's slot: it starts none */
         GROUP_LEADER(o) = (uint8_t)slot;
         GROUP_LAST(o) = (uint8_t)(slot + o->start_arg);
         do {
@@ -358,7 +362,7 @@ void stage6_throw_by_next_kind(unsigned slot)
     /* the slot was emptied when it was started (the stream or object_clear): the speeds' fractions are 0, and the two writes are the only
        ones before the moves */
     o->vx = stage6_throw_speed(o->start_arg & 0x01u);
-    o->vy = (int16_t)((uint16_t)(uint8_t)(0u - (uint8_t)(o->start_arg << 4)) << 8);
+    o->vy = (int16_t)((int8_t)(0u - ((o->start_arg & LIFT_NIBBLE) << LIFT_SHIFT)) * 256);     /* the original negates the byte: the whole part of the Y speed */
     object_apply_velocity(slot);
     o->vx = 0;
     o->vy = 0;
@@ -419,7 +423,7 @@ void stage6_count_down_angle_then_advance(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (object_x_screen(o) != 0)
+    if (object_px_x(o) >= SCREEN)
         return;
     if (object_thrower_angle_wait(o) != 0) {
         object_set_thrower_angle_wait(o, (uint16_t)(object_thrower_angle_wait(o) - 1u));
@@ -448,14 +452,14 @@ void stage6_count_both_waits(unsigned slot)
  * or stands.
  * WAITS: no.
  */
-void stage6_run_by_substate_684(unsigned slot)
+void stage6_kind_30_run_by_substate(unsigned slot)
 {
     switch (g.objects[slot].substate) {
     case 0: stage6_pick_move_at_random(slot); break;
     case 1: stage6_throw_picked_kind(slot); break;
     case 2: stage6_play_list_by_work_ij(slot); break;
     case 3: stage6_repeat_or_stand(slot); break;
-    default: break;                             /* the table has four handlers: a later substate is never reached */
+    default: stage6_past_the_table("stage6_kind_30_run_by_substate", (unsigned)g.objects[slot].substate, 4); break;
     }
 }
 

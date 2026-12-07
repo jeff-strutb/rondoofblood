@@ -7,7 +7,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/* Works out the plan of `effect` whose first interrupt is at picture line `first`; false when it is not one of these. */
-bool plan_more_effects(uint8_t effect, uint32_t first);
+/* Works out the plan of `effect` whose first interrupt is at picture line `first`; an effect that is not one of these stops the run. */
+void plan_more_effects(uint8_t effect, uint32_t first);
 
 #endif

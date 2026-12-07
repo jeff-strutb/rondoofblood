@@ -14,10 +14,10 @@
 #include "data/maria_kinds_tables.h"
 #include "math/math.h"
 #include "object/object.h"
+#include "player/maria_internal.h"
 #include "player/maria_objects_kind15.h"
 #include "system/channels.h"
 #include "system/state.h"
-#include "player/player_place.h"
 
 /* ---- the object's columns by their use on these kinds (the fly angle and the swoop speed are maria.h's) ---- */
 #define RAIN_COUNT(o) (MARIA_OBJECT_OWN(o)->rain_count)        /* the pieces of kind 11 it has dropped */
@@ -28,10 +28,10 @@
 enum {
     PLAYER_SLOT_OBJECT = 0, PLAYER_STATE_HURT = 9, PLAYER_FRAME_START = 0x51, SLOT_FIRST = 5,
     SPRITE_SET_MARIA_OBJECTS = 1, SCRIPT_SLOT_EFFECTS = 3, SCRIPT_EVERY_MASK = 0x1F,
-    KIND16_HALF = 0x40, KIND16_HIT_KIND = 0x0E, KIND16_PLACE_Y = 0xA3, KIND16_PLACE_X = 0xFFC4,
-    KIND16_FRAME = 0x28, KIND16_SPEED = 0x300, KIND16_ANGLE = 0x24, KIND16_START_TIMER = 0x44, KIND16_FLY_TIMER = 0x10,
+    KIND16_HALF = 0x40, KIND16_HIT_KIND = 0x0E, KIND16_PLACE_Y = 0xA3,
+    KIND16_PLACE_X = -0x3C, KIND16_FRAME = 0x28, KIND16_SPEED = 0x300, KIND16_CIRCLE_SPEED = 0x340, KIND16_ANGLE = 0x24, KIND16_START_TIMER = 0x44, KIND16_FLY_TIMER = 0x10,
     KIND16_ENTRY_VY = 0x0D, KIND16_ENTRY_VX = 0x0E, KIND16_WAIT_TIMER = 8, KIND22 = 0x16, KIND16_DRIFT_TIMER = 0xD0,
-    FLY_RESET_SPEED = 0x40, KIND16_CIRCLE_AT = 0x30, KIND16_CIRCLE_ANGLE = 0x38, KIND16_SCRIPT = 2,
+    FLY_RESET_SPEED = 0x40, KIND16_STATES = 5, KIND15_STATES = 6, KIND16_CIRCLE_AT = 0x30, KIND16_CIRCLE_ANGLE = 0x38, KIND16_SCRIPT = 2,
     KIND22_HALF = 0x60, KIND22_HIT_KIND = 0x0D, KIND22_FRAME = 0x29, KIND22_SPEED_ADD = 0x18, KIND22_SOUND = 0x37,
     KIND15 = 0x0F, KIND15_START_HALF = 0x20, KIND15_HIT_KIND = 0x0E, KIND15_FRAME = 0x26, KIND15_START_TIMER = 0x7F,
     KIND15_SCRIPT = 1, KIND15_SOUND = 0x46, KIND15_ANIM_TIMER = 0x40, KIND15_ANIMATION = 0x12, KIND15_FLY_HALF_H = 0x10,
@@ -95,10 +95,9 @@ static void kind16_start(unsigned slot)
     o->hitbox_half_w = KIND16_HALF;
     o->hitbox_on = 1;
     HIT_KIND(o) = KIND16_HIT_KIND;
-    /* kind $10 is a crash kind: crash_start emptied slot 5 before giving it, and state 0 does not move it (slots under $10 are not
-       scrolled): its place is 0, so the low-byte write is the whole Y */
-    o->y = (uint32_t)KIND16_PLACE_Y << 8;
-    object_set_px_x(o, KIND16_PLACE_X);
+    /* the reference writes Y low alone (Y high as it was) and the X word $FFC4, which is -$3C */
+    object_set_px_y_in_screen(o, KIND16_PLACE_Y);
+    object_set_px_x(o, (uint16_t)KIND16_PLACE_X);
     o->sprite_set = SPRITE_SET_MARIA_OBJECTS;
     o->frame = KIND16_FRAME;
     maria_object_mark_on(slot);
@@ -177,7 +176,7 @@ static void kind16_circle(unsigned slot)
 
     fly_along(slot);
     if (TIMER(o) == KIND16_CIRCLE_AT) {
-        object_set_swoop_speed(o, FLY_RESET_SPEED | KIND16_SPEED);
+        object_set_swoop_speed(o, KIND16_CIRCLE_SPEED);
         OBJECT_FLY_ANGLE(o) = KIND16_CIRCLE_ANGLE;
     }
     OBJECT_FLY_ANGLE(o) = (uint8_t)(OBJECT_FLY_ANGLE(o) + 2);
@@ -214,9 +213,8 @@ void maria_kind16(unsigned slot)
         kind16_circle(slot);
         break;
     default:
-        /* The original jumped through its table of five words by the state; the circle empties the object before a sixth
-           state can be reached, so nothing runs here. */
-        break;
+        /* MariaKind16States ($D603) has five words (D610 D666 D682 D69E D6D9); the two after it are $544C $A640, not code */
+        maria_stop_past_table("maria_kind16", g.objects[slot].state, KIND16_STATES);
     }
 }
 
@@ -253,8 +251,8 @@ void maria_kind22(unsigned slot)
         return;
     sound_play(KIND22_SOUND);
     /* the screens are cleared, not the pixels' low bytes */
-    object_set_px_x(o, object_px_x(o) & 0xFF);
-    object_set_px_y(o, object_px_y(o) & 0xFF);
+    object_set_px_x(o, object_px_x_in_screen(o));
+    object_set_px_y(o, object_px_y_in_screen(o));
 }
 
 /*
@@ -292,16 +290,10 @@ static void kind15_start(unsigned slot)
         uint8_t x = start.x;
         uint8_t y = start.y;
 
-        if (slot == SLOT_FIRST) {
-            /* slot 5 is the crash's (crash_start emptied it) and has not moved: its place is 0, so these are the whole place */
-            o->x = (uint32_t)x << 8;
-            o->y = (uint32_t)y << 8;
-        } else {
-            /* live: the followers (slots 6 to 8) were given the kind alone, as the original did; a slot may still hold one of her items
-               in flight, whose place stays */
-            object_set_px_x_in_screen(o, x);
-            object_set_px_y_in_screen(o, y);
-        }
+        /* the reference writes X low and Y low alone; the screens stay as they were (slot 5's are 0 from crash_start, a
+           follower may still hold one of her items in flight) */
+        object_set_px_x_in_screen(o, x);
+        object_set_px_y_in_screen(o, y);
     }
     index = slot - SLOT_FIRST;
     o->vx = maria_kind15_start_speed_x(index);
@@ -425,9 +417,12 @@ static void kind15_ride(unsigned slot)
     const Object *hitter;
 
     if (slot == SLOT_FIRST) {
-        /* hit_by_slot is a slot the hit test stored, always inside the object table. */
+        /* the reference (maria_objects_kind15.c:662-663) reads the hitbox and health columns at hit_by_slot, a byte the hit
+           test stored; the columns are OBJECT_SLOTS long, so a larger value stops the run */
+        if (HIT_BY_SLOT(o) >= OBJECT_SLOTS)
+            maria_stop_past_table("maria_kind15 hit_by_slot", HIT_BY_SLOT(o), OBJECT_SLOTS);
         hitter = &g.objects[HIT_BY_SLOT(o)];
-        if (hitter->hitbox_on >= HITBOX_STRIKING && (hitter->health & 0x80) == 0) {
+        if (hitter->hitbox_on >= HITBOX_STRIKING && !object_health_none(hitter)) {
             o->anim_timer = KIND15_RIDE_WAIT;
             maria_object_stop(slot);
             maria_object_next_state(slot);
@@ -528,8 +523,7 @@ void maria_kind15(unsigned slot)
         kind15_rain(slot);
         break;
     default:
-        /* The original jumped through its table of six words by the state; the rain empties the object before a seventh
-           state can be reached, so nothing runs here. */
-        break;
+        /* MariaKind15States ($D783) has six words (D792 D817 D859 D89B D913 D938); the two after it are $544C $A640, not code */
+        maria_stop_past_table("maria_kind15", g.objects[slot].state, KIND15_STATES);
     }
 }

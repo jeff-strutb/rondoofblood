@@ -2,18 +2,22 @@
  * sense.c: what an object can tell about the player (slot 0): how far on each axis, which side, and the sum the item
  * drops use as a roll (src/rondo/object/sensing.c, camera.c).
  */
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "object/object.h"
 
 /* |object - player| on one axis as a byte, or FAR_AWAY when either is outside the first 256 pixels. */
 static ObjectDistance axis_distance(uint16_t pixel, uint16_t player_pixel)
 {
     ObjectDistance d = { OBJECT_FAR_AWAY, true, false };
-    uint8_t low = (uint8_t)pixel, player_low = (uint8_t)player_pixel;
 
     if ((pixel | player_pixel) < 0x100u) {
+        int difference = (int)pixel - (int)player_pixel;
+
         d.far = false;
-        d.further = low >= player_low;
-        d.distance = d.further ? (uint8_t)(low - player_low) : (uint8_t)(player_low - low);
+        d.further = difference >= 0;
+        d.distance = (uint8_t)(difference >= 0 ? difference : -difference);
     }
     return d;
 }
@@ -43,75 +47,118 @@ ObjectDistance object_distance_y(unsigned slot)
     return axis_distance(object_px_y(o), object_px_y(p));
 }
 
+/* One axis of SideOfPlayer: a high byte that is not zero decides by its sign (negative is before the player); zero compares the
+   low byte with the player's. The player's high byte is not looked at (reference SideOfPlayer, object/sensing.c: it reads the object's
+   x_hi/y_hi and the player's x_lo/y_lo only). A pixel under 256 has a zero high byte; the sign of the high byte is the pixel's sign
+   as 16 bits. */
+static bool before_player(uint16_t pixel, uint16_t player_pixel)
+{
+    if (pixel < 0x100u)
+        return (uint8_t)pixel < (uint8_t)player_pixel;
+    return (int16_t)pixel < 0;
+}
+
 /*
  * @routine 0047:2FB SideOfPlayer
- * WHAT IT DOES: Says which side of the player an object is on: bit 0 set when it is left of the player, bit 1 when
- * above. On each axis a high byte that is not zero decides by its sign (negative is before the player); zero compares
- * the low byte with the player's. The player's high byte is not looked at. (A pixel under 256 has a zero high byte; the sign of the
- * high byte is bit 15 of the pixel.)
+ * WHAT IT DOES: Says whether an object is left of the player (the original's answer bit 0).
  * WAITS: no.
  */
-uint8_t object_side_of_player(unsigned slot)
+bool object_left_of_player(unsigned slot)
 {
-    const Object *o = &g.objects[slot], *p = &g.objects[0];
-    uint16_t x = object_px_x(o), y = object_px_y(o);
-    uint8_t sides;
+    return before_player(object_px_x(&g.objects[slot]), object_px_x(&g.objects[0]));
+}
 
-    if (x < 0x100u)
-        sides = (uint8_t)x < (uint8_t)object_px_x(p) ? 1 : 0;
-    else
-        sides = (x & 0x8000u) != 0 ? 1 : 0;
-    if (y < 0x100u) {
-        if ((uint8_t)y < (uint8_t)object_px_y(p))
-            sides |= 2;
-    } else if ((y & 0x8000u) != 0) {
-        sides |= 2;
-    }
-    return sides;
+/*
+ * @routine 0047:2FB SideOfPlayer
+ * WHAT IT DOES: Says whether an object is above the player (the original's answer bit 1).
+ * WAITS: no.
+ */
+bool object_above_player(unsigned slot)
+{
+    return before_player(object_px_y(&g.objects[slot]), object_px_y(&g.objects[0]));
 }
 
 /* The low byte of a position's pixel (the original's X or Y low), and its fraction byte, as the sum reads them. */
 static uint8_t pixel_low(uint32_t position) { return (uint8_t)(position >> 8); }
 static uint8_t fraction(uint32_t position) { return (uint8_t)position; }
 
-/* One term of the sum. The original's chain of adds each took the carry of the one before; the accumulator and the carry together are the
-   sum of everything so far with the carry brought back round, so one number holds both: adding a term and, past 255, taking 255 off.
-   Proved equal to the byte-and-carry chain: for every accumulator, carry and term the new accumulator plus the new carry is this number,
-   and for every accumulator, carry, term and hurt timer the last two adds give the same byte (scratch exhaustive checks, 2^25 cases), plus
-   300 million random whole chains of 14 terms. */
-static uint32_t add_term(uint32_t sum, uint8_t term)
+#define SUM_TERMS 13u                   /* the adds that take the carry of the one before; the 14th and the last add are taken apart below */
+#define SUM_NOT_REDUCED 0x100u          /* the one start that is past a byte: a far distance with the caller's carry set, or 255 and the carry */
+
+/* The sum of the first 13 terms, as the original's chain of adds with carries gives it, in whole numbers. Let n be the accumulator a plus
+   the carry c (0 to 256). Each add gives a + c + term = n + term; past 255 the accumulator is that less 256 and the carry 1, so the new n is
+   n + term less 255 when n + term is past 255, else n + term. So n is the whole total of the start and the terms, taken down by 255 as
+   often as the chain took it, and:
+   - from a start of at most 255 n never reaches 256 (a reduction leaves at most 255 + 255 - 255), it is 0 only when the total is 0 (a
+     reduction leaves at least 1), and it is congruent to the total modulo 255; the one number from 1 to 255 that is, is (total - 1) % 255 + 1;
+   - from a start of 256 the first add gives term + 1, which is 256 again only for a term of 255, so n stays 256 only while every term is
+     255; once any term is under 255 n is in 1 to 255 and the rule above holds for the total. */
+static uint32_t chain_sum(uint32_t start, const uint8_t terms[SUM_TERMS])
 {
-    sum += term;
-    return sum > 0xFFu ? sum - 0xFFu : sum;
+    uint32_t added = 0;
+    uint32_t total;
+    unsigned i;
+
+    for (i = 0; i < SUM_TERMS; i++)
+        added += terms[i];
+    if (start == SUM_NOT_REDUCED && added == SUM_TERMS * 0xFFu)
+        return SUM_NOT_REDUCED;
+    total = start + added;
+    return total == 0 ? 0 : (total - 1u) % 0xFFu + 1u;
 }
 
 /*
  * @routine 0047:557 PlayerDistanceSum
  * WHAT IT DOES: Takes the distance to the player along X and adds and subtracts fourteen bytes of fixed object slots to
  * it, then takes off the player's hurt timer, the carry running through all of them. What the sum means is not known
- * (the record says so); the item drops use its low nibble as a roll that depends on the state of those slots.
- * The carry starts as the distance's (the caller's when the distance is far away).
+ * (the reference's own comment says so); the item drops use its low nibble as a roll that depends on the state of those slots.
+ * The sum starts from the distance plus the carry the distance leaves: 1 when the object is the further along. A far distance
+ * leaves no carry of its own, so the sum then starts from the number the caller gives for it (`far_distance`): OBJECT_FAR_AWAY
+ * where the original's caller has its carry clear, OBJECT_FAR_AWAY_CARRIED where it has it set (reference PlayerDistanceSum,
+ * object/camera.c:126-134: `sum.carry = distance.far ? carry_in : distance.object_further`).
  * WAITS: no.
  */
-uint8_t object_player_distance_sum(unsigned slot, bool carry_in)
+static uint8_t distance_sum(unsigned slot, unsigned far_distance)
 {
     ObjectDistance d = object_distance_x(slot);
-    uint32_t sum = d.distance + (d.far ? (carry_in ? 1u : 0u) : (d.further ? 1u : 0u));
+    uint32_t sum = d.far ? far_distance : (uint32_t)d.distance + (d.further ? 1u : 0u);
     const Object *s = g.objects;
 
-    sum = add_term(sum, s[0x10].anim_step);
-    sum = add_term(sum, s[0x20].anim_timer);
-    sum = add_term(sum, pixel_low(s[0x11].y));
-    sum = add_term(sum, (uint8_t)~fraction(s[0x12].x));
-    sum = add_term(sum, (uint8_t)~pixel_low(s[0x13].y));
-    sum = add_term(sum, pixel_low(s[0x14].x));
-    sum = add_term(sum, s[0x15].kind);
-    sum = add_term(sum, (uint8_t)~s[0x16].kind);
-    sum = add_term(sum, (uint8_t)~fraction(s[0x17].x));
-    sum = add_term(sum, pixel_low(s[0x30].y));
-    sum = add_term(sum, s[0x31].kind);
-    sum = add_term(sum, (uint8_t)~pixel_low(s[0x32].x));
-    sum = add_term(sum, (uint8_t)~pixel_low(s[0x33].y));
+    if (far_distance != OBJECT_FAR_AWAY && far_distance != OBJECT_FAR_AWAY_CARRIED) {
+        fprintf(stderr, "rondo: object_player_distance_sum: far distance %u is not %u or %u\n", far_distance, OBJECT_FAR_AWAY,
+                OBJECT_FAR_AWAY_CARRIED);
+        exit(1);
+    }
+    const uint8_t terms[SUM_TERMS] = {
+        s[0x10].anim_step,
+        s[0x20].anim_timer,
+        pixel_low(s[0x11].y),
+        (uint8_t)~fraction(s[0x12].x),
+        (uint8_t)~pixel_low(s[0x13].y),
+        pixel_low(s[0x14].x),
+        s[0x15].kind,
+        (uint8_t)~s[0x16].kind,
+        (uint8_t)~fraction(s[0x17].x),
+        pixel_low(s[0x30].y),
+        s[0x31].kind,
+        (uint8_t)~pixel_low(s[0x32].x),
+        (uint8_t)~pixel_low(s[0x33].y),
+    };
+
+    sum = chain_sum(sum, terms);
     /* the 14th term and the last add (the carry set to 1, the hurt timer's complement): one byte, the carry out of them unused */
-    return (uint8_t)(sum + ANIMATION(&s[0]) + (uint8_t)~s[0].hurt_timer + 1u);
+    return (uint8_t)(sum + s[0].animation + (uint8_t)~s[0].hurt_timer + 1u);
+}
+
+/* The sum where the original's caller has its carry clear. */
+uint8_t object_player_distance_sum(unsigned slot)
+{
+    return distance_sum(slot, OBJECT_FAR_AWAY);
+}
+
+/* The sum where the original's caller has a carry that is not always clear (a distance that is far then starts the sum from
+   `far_distance`: OBJECT_FAR_AWAY or OBJECT_FAR_AWAY_CARRIED). */
+uint8_t object_player_distance_sum_far_from(unsigned slot, unsigned far_distance)
+{
+    return distance_sum(slot, far_distance);
 }

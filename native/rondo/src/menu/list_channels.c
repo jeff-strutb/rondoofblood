@@ -2,7 +2,8 @@
  * list_channels.c: the list channels of the front end's overlay (the scene's per-frame entry 0, RunListChannels).
  * There are eight channels; each holds a kind and runs once a frame, from the last down:
  *
- *   kind 1  plays a list of video-memory lists with a hold between them (the channel's place counts along it);
+ *   kind 1  plays a list of video-memory lists with a hold between them: no overlay of the front end starts one
+ *           (tools/tablegen/gen_menu.c stops on one), so the channel stops the run with a message;
  *   kind 3  steps a list of video-memory copies (the channel's word is its place in the list);
  *   any other kind runs one video-memory list and frees the channel.
  *
@@ -45,8 +46,8 @@ static uint16_t place_of(const ListChannel *c)
 
 /*
  * @routine 00C5:133 AddToListWord
- * WHAT IT DOES: Moves the channel's 16-bit word (its place in a list of copies) on to `place`, the place of the entry after the one just
- * taken (the overlay's tables give it), carrying into the high byte.
+ * WHAT IT DOES: Sets the channel's word (its place in a list of copies, one 16-bit value) to `place`, the place of the entry after
+ * the one just taken (the overlay's tables give it).
  * WAITS: no.
  */
 static void place_set(ListChannel *c, uint16_t place)
@@ -54,17 +55,13 @@ static void place_set(ListChannel *c, uint16_t place)
     c->word = place;
 }
 
-/* The channel's word (its step in its list of copies) set to the list's first; false (the channel freed) where the overlay's tables
-   have no list of copies. */
-static bool load_copy_list(ListChannel *c)
+/* The channel's word (its step in its list of copies) set to the list's first. The set of tables holds no list of copies for an
+   overlay that starts no kind 3 channel; one that does start one is a missing table, and stops the run with a message. */
+static void load_copy_list(ListChannel *c)
 {
-    if (tables->copy_list == 0) {
-        menu_unconverted("a list of copies of an overlay whose tables have none");
-        free_channel(c);
-        return false;
-    }
+    if (tables->copy_list == 0)
+        menu_stop("load_copy_list", c->list, 0);
     place_set(c, 0);
-    return true;
 }
 
 /* `count` words (0 is 256) of a step copied, in order, from its source to its destination: each side tile words or map entries by its own address. */
@@ -94,8 +91,7 @@ static void run_copies(ListChannel *c)
         return;
     if (c->place == 0) {
         c->place++;
-        if (!load_copy_list(c))
-            return;
+        load_copy_list(c);
     } else if (c->hold != 0) {
         c->hold--;
         return;
@@ -104,11 +100,8 @@ static void run_copies(ListChannel *c)
     for (;;) {
         const OverlayCopyStep *entry;
 
-        if (place_of(c) >= list->count) {
-            menu_unconverted("a list of copies past its last step");
-            free_channel(c);
-            return;
-        }
+        if (place_of(c) >= list->count)         /* the original's list ends at its end step; a place past the steps has none */
+            menu_stop("run_copies", place_of(c), list->count);
         entry = &list->steps[place_of(c)];
         if (entry->kind == COPY_STEP_END) {
             free_channel(c);
@@ -144,18 +137,6 @@ static void run_copies(ListChannel *c)
 }
 
 /*
- * @routine 00C5:142 VramListFromTableA
- * @routine 00C5:151 VramListFromIndex
- * Kind 1 plays a list of video-memory lists with a hold between them. No overlay of the front end starts one (tools/tablegen/
- * gen_menu.c finds none), so it has no list: the run says so and the channel is freed.
- */
-static void run_lists(ListChannel *c)
-{
-    menu_unconverted("a list channel of kind 1");
-    free_channel(c);
-}
-
-/*
  * @routine 00C5:018 RunListChannel00C5
  * WHAT IT DOES: Runs one list channel by its kind: 1 plays a list of video-memory lists with a hold between them, 3
  * steps a list of copies, any other runs one video-memory list and frees the channel.
@@ -164,7 +145,9 @@ static void run_lists(ListChannel *c)
 static void run_channel(ListChannel *c)
 {
     if (c->kind == KIND_LISTS) {
-        run_lists(c);
+        /* @routine 00C5:142 VramListFromTableA, @routine 00C5:151 VramListFromIndex: plays a list of video-memory lists with a hold
+           between them. No overlay of the front end starts one (tools/tablegen/gen_menu.c stops on one), so it has no list. */
+        menu_stop("run_channel kind 1", c->list, 0);
     } else if (c->kind == KIND_COPIES) {
         run_copies(c);
     } else {

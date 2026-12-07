@@ -11,6 +11,12 @@
  * @routine 0255:067 ClearScrollSpeeds
  * @routine 10C5:3F7 ClearScrollSpeedsB
  * @routine 12D5:3F0 ClearScrollSpeedsC
+ * @routine 024D:0C5 StageScrollSpeedsOff
+ * @routine 10BD:0C5 MapThenFade10BD
+ * @routine 0A8D:66A StepField82Table0A8D
+ * @routine 0BED:66A StepField82Table0BED
+ * @routine 0D4D:66A StepField82Table0D4D
+ * @routine 12CD:0C5 StageScrollSpeedsOff12CD
  * WHAT IT DOES: Stops every layer's scroll: the eight X speeds and the eight Y speeds go to zero.
  */
 void scroll_speeds_clear(void)
@@ -27,8 +33,8 @@ void scroll_speeds_clear(void)
 void scroll_speeds_from_bands(void)
 {
     for (unsigned entry = 0; entry < SCROLL_ENTRIES; entry++) {
-        g.speed_x[entry] = (uint8_t)(scroll_px_in_screen(g.scroll_x[entry]) - scroll_px_in_screen(g.band_x[entry]));
-        g.speed_y[entry] = (uint8_t)(scroll_px_in_screen(g.scroll_y[entry]) - scroll_px_in_screen(g.band_y[entry]));
+        g.speed_x[entry] = (int8_t)(scroll_px_in_screen(g.scroll_x[entry]) - scroll_px_in_screen(g.band_x[entry]));
+        g.speed_y[entry] = (int8_t)(scroll_px_in_screen(g.scroll_y[entry]) - scroll_px_in_screen(g.band_y[entry]));
     }
 }
 

@@ -3,6 +3,8 @@
  * still picture, kind $21 the watcher that opens the second screen, kind $26 the followers of slot $10 that take hold of the player,
  * kind $28 the runner that sends kind $29, and kind $29 the flung pieces. Written from the overlay's bytes on the disc.
  */
+#include <stdio.h>
+#include <stdlib.h>
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -11,6 +13,7 @@
 #include "math/math.h"
 #include "object/stage2s.h"
 #include "player/player.h"
+#include "system/progress.h"
 #include "system/tile_script.h"
 
 /*
@@ -74,7 +77,7 @@ void stage2s_kind_21(unsigned slot)
 #define TAKE_HOLD_HITBOX 2
 #define EDGE_LOW 0x10                   /* off the sides: below this, or from EDGE_HIGH on */
 #define EDGE_HIGH 0xF0
-#define THROW_VY 0xFF00                 /* the player's Y speed as it is thrown */
+#define THROW_VY (-0x0100)              /* the player's Y speed as it is thrown, 8.8 */
 #define THROW_PAD_FRAMES 2
 
 typedef OBJECT_OWN_VIEW {
@@ -87,7 +90,9 @@ OBJECT_OWN_FITS(Stage2sFollower);
 /* @routine 05CC:362 CarryIfOffSides05CC: whether it is off the first screen, or within 16 pixels of its sides. */
 static bool off_sides(const Object *o)
 {
-    return object_x_screen(o) != 0 || object_px_x_in_screen(o) >= EDGE_HIGH || object_px_x_in_screen(o) < EDGE_LOW;
+    uint16_t x = object_px_x(o);
+
+    return x < EDGE_LOW || x >= EDGE_HIGH;       /* a pixel from the second screen on is far past EDGE_HIGH */
 }
 
 static int8_t worn(int8_t aim)
@@ -120,7 +125,7 @@ void stage2s_kind_26(unsigned slot)
     if (g.game_sub_mode == SUB_MODE_STILL)
         return;
     object_copy_place(LEADER, slot);
-    o->vx = stage2s_follow_vx((uint8_t)(((slot - FOLLOWER_FIRST) << 1) + leader->facing_left));   /* whole: nothing but this line writes its X speed, the fraction stays 0 */
+    o->vx = stage2s_follow_vx(slot - FOLLOWER_FIRST, leader->facing_left);   /* whole: nothing but this line writes its X speed, the fraction stays 0 */
     object_apply_velocity(slot);
     if (f->aimed == 0) {
         if (leader->state != LEADER_HOLDS || (leader->substate != 2 && leader->substate != 3))
@@ -145,7 +150,7 @@ void stage2s_kind_26(unsigned slot)
     f->aim_x = worn(f->aim_x);
     f->aim_y = worn(f->aim_y);
     player->vx = leader->vx;
-    player->vy = (int16_t)THROW_VY;
+    player->vy = THROW_VY;
     player_force_pad(THROW_PAD_FRAMES, 0);
 }
 
@@ -214,7 +219,8 @@ static void bouncer_fall(unsigned slot)
 
 /*
  * @routine 05CC:0E9 JumpByStateTable05CC0E9, @routine 05CC:204 StepListThenClearWhenEnded
- * WHAT IT DOES: Kind $25, by its state: the launch, the bounce, the fall, then its last list, cleared at the list's end.
+ * WHAT IT DOES: Kind $25, by its state: the launch, the bounce, the fall, then its last list, cleared at the list's end. The state
+ * is 0 to 3: it starts 0, the record's load makes it 1, and only the bounce (1 to 2) and the fall (2 to 3) count it on.
  */
 void stage2s_kind_25(unsigned slot)
 {
@@ -226,7 +232,9 @@ void stage2s_kind_25(unsigned slot)
         if (object_play_list(slot, stage2s_bouncer_end_list()) == FRAME_LIST_ENDED)
             object_clear(slot);
         break;
-    default: break;
+    default:
+        fprintf(stderr, "rondo: stage2s_kind_25: state %u is past the last (3)\n", (unsigned)g.objects[slot].state);
+        exit(1);
     }
 }
 
@@ -240,7 +248,7 @@ void stage2s_kind_25(unsigned slot)
 #define KIND_BURST 0x9C
 #define BURST_FIRST_SLOT 0x50u
 #define BURST_END_SLOT 0x54u
-#define BURST_VY 0xFA00u
+#define BURST_VY (-0x0600)              /* 8.8 */
 
 /*
  * @routine 05CB:0E3 LoadRecordThenRecordEventAtFifth
@@ -274,7 +282,7 @@ void stage2s_kind_27(unsigned slot)
         return;
     object_start_at_place(KIND_BURST, slot, (unsigned)to);
     burst = &g.objects[to];
-    burst->vy = (int16_t)BURST_VY;      /* whole: object_find_free emptied the slot, the fraction is 0 */
+    burst->vy = BURST_VY;               /* whole: object_find_free emptied the slot, the fraction is 0 (the original wrote the high byte alone) */
     object_apply_velocity_y((unsigned)to);
     burst->vy = 0;
 }
@@ -321,7 +329,7 @@ static void runner_fall(unsigned slot)
     object_apply_velocity(slot);
     if (object_px_y_in_screen(o) < LANDS_AT)
         return;
-    side = object_side_of_player(slot) & 1u;
+    side = object_left_of_player(slot);
     o->facing_left = side;
     o->vx = stage2s_turn_speed(side);
     object_set_px_y_in_screen(o, STANDS_AT);
@@ -356,7 +364,8 @@ static void runner_run(unsigned slot)
 
 /*
  * @routine 05CC:376 CountFramesThenRunByState
- * WHAT IT DOES: Kind $28. Counts its frames, then its state's code: the launch, the fall, the run.
+ * WHAT IT DOES: Kind $28. Counts its frames, then its state's code: the launch, the fall, the run. The state is 0 to 2: it starts 0,
+ * the record's load makes it 1 and the fall (1 to 2) is the only other count.
  */
 void stage2s_kind_28(unsigned slot)
 {
@@ -365,7 +374,9 @@ void stage2s_kind_28(unsigned slot)
     case 0: runner_launch(slot); break;
     case 1: runner_fall(slot); break;
     case 2: runner_run(slot); break;
-    default: break;
+    default:
+        fprintf(stderr, "rondo: stage2s_kind_28: state %u is past the last (2)\n", (unsigned)g.objects[slot].state);
+        exit(1);
     }
 }
 

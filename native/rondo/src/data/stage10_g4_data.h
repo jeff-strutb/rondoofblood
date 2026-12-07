@@ -16,20 +16,20 @@ typedef struct Stage10G4Data {
     FrameList lead_walk_list;
     FrameList lead_turn_list;
     FrameList lead_bob_list;
-    int16_t lead_walk_speeds[128];              /* words by the way, doubled in a byte */
-    uint8_t lead_turns[256];
-    uint16_t lead_offsets[128];                 /* words by the pick, doubled in a byte */
-    uint8_t piece_frames[256];
-    uint8_t piece_lags[256];
-    G4Move piece_first_moves[128];              /* by the lead's frame less 1, doubled in a byte */
-    uint8_t orbit_turns[256];
-    G4Move drop_moves[128];                     /* by the number in the row, doubled in a byte */
-    G4DropSpeed drop_speeds[64];                /* by the number in the row, times four in a byte */
-    G4Point circle_points[64];                  /* by the pick, times four in a byte */
+    int16_t lead_walk_speeds[2];                /* words by the way ($C995) */
+    uint8_t lead_turns[2];                        /* $CAD5: by the facing */
+    uint16_t lead_offsets[2];                   /* words by the turn count & 1 ($CAD7) */
+    uint8_t piece_frames[15];                     /* by the piece 0 to 14 ($CBD6) */
+    uint8_t piece_lags[16];                       /* $CC1B to $CC2A, then code: 0, 2 .. $1E; the pieces 0 to 14 read the first fifteen */
+    G4Move piece_first_moves[19];               /* by the lead's frame less 1: frames 1 to 19, two bytes each ($CC5C to $CC82) */
+    uint8_t orbit_turns[2];                       /* by the facing ($CD51) */
+    G4Move drop_moves[9];                       /* $CC82 to $CC93, then code: nine pairs; the number in the row 0 to 7 (slots $11 to $18) reads the first eight */
+    G4DropSpeed drop_speeds[8];                 /* by the number in the row 0 to 7, four bytes each ($CDCB to $CDEB) */
+    G4Point circle_points[8];                   /* by the pick, random & 7, four bytes each ($CFA8 to $CFC8) */
     FrameList circle_list;
-    G4Box scout_boxes[256];                     /* by the frame less $74 */
+    G4Box scout_boxes[40];                      /* by the frame less $74: frames $74 to $9B */
     FrameList scout_walk_list;
-    int16_t scout_walk_speeds[128];             /* words by the facing, doubled in a byte */
+    int16_t scout_walk_speeds[2];               /* words by the facing */
     uint8_t scout_next_substates[8];
     uint8_t scout_next_counts[8];
     FrameList scout_twice_list;

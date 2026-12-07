@@ -76,13 +76,13 @@ static RasterStep raster_step_of(const RasterStep *steps, unsigned last, unsigne
         fprintf(stderr, "rondo: raster effect %s table read at step %u, outside its steps 1 to %u\n", effect, step, last);
         exit(1);
     }
-    return steps[step];
+    return steps[step - 1u];
 }
 
 #define RASTER_STEP_ACCESSOR(n) \
     RasterStep raster_step_effect##n(unsigned step) \
     { \
-        return raster_step_of(video_data.effect##n, sizeof video_data.effect##n / sizeof video_data.effect##n[0] - 1u, step, #n); \
+        return raster_step_of(video_data.effect##n, sizeof video_data.effect##n / sizeof video_data.effect##n[0], step, #n); \
     }
 
 RASTER_STEP_ACCESSOR(6)
@@ -96,17 +96,17 @@ RASTER_STEP_ACCESSOR(30)
 
 uint8_t raster_flicker_mask(unsigned bit)
 {
-    return video_data.flicker_masks[bit & 1u];
+    return video_data.flicker_masks[data_index(bit, 2u, __func__)];
 }
 
 uint16_t raster_water_wave(unsigned word)
 {
-    return video_data.water_wave[word % RASTER_WAVE_WORDS];
+    return video_data.water_wave[data_index(word, RASTER_WAVE_WORDS, __func__)];
 }
 
 uint16_t raster_deep_wave(unsigned word)
 {
-    return video_data.deep_wave[word % RASTER_WAVE_WORDS];
+    return video_data.deep_wave[data_index(word, RASTER_WAVE_WORDS, __func__)];
 }
 
 /* ---- the object sprites' tables ----
@@ -200,6 +200,7 @@ uint8_t sprite_least_x(unsigned wide)
     return sprite_tables()->least_x[wide];
 }
 
+/* The original masks here: system/layer_draw.c:334 (the stage value is doubled in a byte, so its bit 7 falls off). */
 bool sprite_draw_order(uint8_t value, uint8_t order[SPRITE_ORDER_ENTRIES])
 {
     const SpriteOrder *o = &sprite_tables()->orders[value & (SPRITE_ORDERS - 1u)];

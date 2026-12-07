@@ -11,6 +11,7 @@
 #include "data/scene_after_data.h"
 #include "data/scene_after_tables.h"
 #include "system/scene.h"
+#include "data/data_internal.h"
 
 enum {
     PAIR_58_SECOND = 0x59,
@@ -58,10 +59,16 @@ const CutsceneStep *scene_after_branch_script(void)
 
 FrameList scene_after_frame_list(unsigned scene, unsigned list)
 {
-    FrameList l = scene_of(scene)->lists[list & LISTS_MASK];
+    FrameList l;
+
+    if (list >= AFTER_LISTS) {
+        fprintf(stderr, "scene after a stage: scene %02X has no frame list %u (past its %u)\n", scene, list, AFTER_LISTS);
+        exit(1);
+    }
+    l = scene_of(scene)->lists[list];
 
     if (!l) {
-        fprintf(stderr, "scene after a stage: scene %02X has no frame list %u\n", scene, list & LISTS_MASK);
+        fprintf(stderr, "scene after a stage: scene %02X has no frame list %u\n", scene, list);
         exit(1);
     }
     return l;
@@ -82,7 +89,7 @@ uint8_t scene_after_shake(unsigned scene, unsigned axis, unsigned index)
         fprintf(stderr, "scene after a stage: no shake step %u\n", index);
         exit(1);
     }
-    return scene_of(scene)->shake[axis & 1u][index];
+    return scene_of(scene)->shake[data_index(axis, 2u, __func__)][index];
 }
 
 static const AfterCycleData *cycle_of(unsigned scene, AfterCycle cycle)
@@ -119,7 +126,7 @@ uint8_t scene_after_cycle_step(unsigned scene, AfterCycle cycle, unsigned step, 
 
 uint8_t scene_after_sparkle_slot(unsigned scene, unsigned index)
 {
-    return scene_of(scene)->sparkle_slots[index & 0x0Fu];
+    return scene_of(scene)->sparkle_slots[data_index(index, 16u, __func__)];
 }
 
 uint32_t scene_after_layer_speed(unsigned scene, unsigned layer)
@@ -131,9 +138,16 @@ uint32_t scene_after_layer_speed(unsigned scene, unsigned layer)
     return scene_of(scene)->layer_speeds[layer];
 }
 
+/* The original masks here: menu/scene_text_c.c:140 and :271 (the line number is doubled in a byte, so its bit 7 falls off). */
 const AfterTextLine *scene_after_text_line(unsigned scene, unsigned line)
 {
-    const AfterTextLine *l = scene_of(scene)->lines[line & LISTS_MASK];
+    const AfterTextLine *l;
+
+    if ((line & LISTS_MASK) >= AFTER_TEXT_LINES) {
+        fprintf(stderr, "scene after a stage: scene %02X has no text line %u (past its %u)\n", scene, line & LISTS_MASK, AFTER_TEXT_LINES);
+        exit(1);
+    }
+    l = scene_of(scene)->lines[line & LISTS_MASK];
 
     if (!l) {
         fprintf(stderr, "scene after a stage: scene %02X has no text line %u\n", scene, line & LISTS_MASK);

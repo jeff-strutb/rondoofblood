@@ -8,7 +8,7 @@
 #include "system/stage.h"
 #include "system/state.h"
 
-#define NO_SAVE_SLOT 0x80               /* g.save_slot: negative, no slot (the menu's leave step does not write the backup) */
+#define NO_SAVE_SLOT (-128)             /* g.save_slot: negative, no slot (the menu's leave step does not write the backup); the byte kept as it was ($80), not the original's $FF none */
 
 static int read_number(const char *name, int fallback)
 {
@@ -69,23 +69,24 @@ void dev_start_section(void)
     fprintf(stderr, "rondo: development start at section %d, entry %02X\n", section, g.section_entry);
 }
 
-/* RONDO_START_RANDOM="R0,R1,R2,R3,TICK": the random bytes and the frame tick the original held as its first frame in the stage
+/* RONDO_START_RANDOM="RANDOM,TICK": the 32-bit random state and the frame tick the original held as its first frame in the stage
    mode began (its stage start clears neither while the game is not running), given to the port as its first frame in that mode
    begins, before the frame's step, so a lockstep run's objects take the same random numbers from their set-up on. */
 void dev_start_random(void)
 {
     static bool taken;
     const char *text = getenv("RONDO_START_RANDOM");
-    unsigned v[5];
+    long random;
+    unsigned tick;
 
     if (taken || !dev_start_enabled() || !text)
         return;
     taken = true;
-    if (sscanf(text, "%u,%u,%u,%u,%u", &v[0], &v[1], &v[2], &v[3], &v[4]) != 5)
+    if (sscanf(text, "%li,%u", &random, &tick) != 2)
         return;
-    g.random = (uint8_t)v[0] | (uint32_t)(uint8_t)v[1] << 8 | (uint32_t)(uint8_t)v[2] << 16 | (uint32_t)(uint8_t)v[3] << 24;
-    g.frame_tick = (uint8_t)v[4];
-    fprintf(stderr, "rondo: development start's random bytes %u %u %u %u, frame tick %u\n", v[0], v[1], v[2], v[3], v[4]);
+    g.random = (uint32_t)random;
+    g.frame_tick = (uint8_t)tick;
+    fprintf(stderr, "rondo: development start's random state %08X, frame tick %u\n", (unsigned)g.random, tick);
 }
 
 /* RONDO_DEV_SUB_STEP="UPDATE,STEP": the sub-mode's step g.sub_step set to STEP as update UPDATE begins, the request a stage's objects

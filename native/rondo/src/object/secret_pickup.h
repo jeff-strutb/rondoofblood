@@ -16,9 +16,9 @@ typedef OBJECT_OWN_VIEW {
 } SecretPickupPiece;
 OBJECT_OWN_FITS(SecretPickupPiece);
 
-/* One frame of the pickup in `slot`, with the numbers of `overlay` (the secret route's objects' overlay). */
-void secret_pickup(unsigned slot, ObjectOverlay overlay);
-/* One frame of a piece it sent (FlungObject05CB and its copies), with the numbers of `overlay`. */
-void secret_piece(unsigned slot, ObjectOverlay overlay);
+/* One frame of the pickup in `slot`, with the numbers of `stage` (the secret route's objects' overlay). */
+void secret_pickup(unsigned slot, ObjectTablesStage stage);
+/* One frame of a piece it sent (FlungObject05CB and its copies), with the numbers of `stage`. */
+void secret_piece(unsigned slot, ObjectTablesStage stage);
 
 #endif

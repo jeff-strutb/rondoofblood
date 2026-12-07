@@ -31,7 +31,6 @@
 /* The roamer's own state. */
 typedef OBJECT_OWN_VIEW {
     uint8_t angle;
-    uint8_t unused[2];
     uint8_t point;                      /* which of the eight points near the player it turns toward */
     uint8_t frames;                     /* frames before it picks another */
 } Stage8Roamer;
@@ -45,10 +44,16 @@ typedef OBJECT_OWN_VIEW {
 } Stage8RoamerPart;
 OBJECT_OWN_FITS(Stage8RoamerPart);
 
-/* The history a roamer keeps, by its start argument. The original had two 64-byte windows, one for each start argument (0 and 1,
-   the only ones its sender gives: stage8_kind_51). */
-static int16_t *vx_history(uint8_t arg) { return g.roamer_vx_history[arg & 1u]; }
-static int16_t *vy_history(uint8_t arg) { return g.roamer_vy_history[arg & 1u]; }
+/* The history a roamer keeps, by its start argument. The original had two 64-byte windows, one for each start argument: 0 and 1, the
+   only ones the roamer is given (its sender stage8_kind_51 sets 0 or 1, and the stream's kind $4F record has $80, which start_roamer
+   drops to 0). */
+static void check_window(uint8_t arg)
+{
+    if (arg >= 2)
+        stage8_stop("kind $4F (speed history)", "start argument", arg, 2);
+}
+static int16_t *vx_history(uint8_t arg) { check_window(arg); return g.roamer_vx_history[arg]; }
+static int16_t *vy_history(uint8_t arg) { check_window(arg); return g.roamer_vy_history[arg]; }
 
 /*
  * @routine 0D5E:77E StartOrRoamNearPlayer0D5E (state 0)
@@ -165,6 +170,6 @@ void stage8_kind_50(unsigned slot)
         o->state = 0;
         break;
     default:
-        break;
+        stage8_stop("kind $50 (ActByState0D5F_083)", "state", o->state, 3);
     }
 }

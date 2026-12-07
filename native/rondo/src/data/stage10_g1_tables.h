@@ -24,11 +24,11 @@ typedef struct Stage10G1BoxOffset {
 Stage10G1BoxOffset stage10_g1_box_offset(unsigned index);
 
 /* ---- kind $25 (the pieces thrown) ---- */
-/* The speeds (8.8) by the start argument times four, in a byte as the original's index was. */
+/* The speeds (8.8) by the piece number (the start argument). */
 typedef struct Stage10G1Speeds {
     int16_t vx, vy;
 } Stage10G1Speeds;
-Stage10G1Speeds stage10_g1_beat_speeds(uint8_t index);
+Stage10G1Speeds stage10_g1_beat_speeds(unsigned piece);
 
 /* ---- kind $28 (the point it chases) ---- */
 FrameList stage10_g1_chase_list(void);
@@ -39,8 +39,8 @@ typedef struct Stage10G1ChaseOffset {
 Stage10G1ChaseOffset stage10_g1_chase_offset(unsigned pick);
 
 /* ---- kind $2C (the big walker) ---- */
-/* The frame list of row `row` (0, 2, 4 ... $14: the table's index in bytes). */
-FrameList stage10_g1_row_list(uint8_t row);
+/* The frame list of row `row` (0 to 10: the entry of the table at $B88F). */
+FrameList stage10_g1_row_list(unsigned row);
 /* The hit box of the animation frame (the frame less $25 names a row of the tables): the box, and the record's first two bytes. */
 typedef struct Stage10G1FrameBox {
     uint8_t dx, dy, half_w, half_h;
@@ -51,7 +51,7 @@ Stage10G1FrameBox stage10_g1_frame_box(uint8_t frame);
 /* What it takes off its X speed by the facing (the table's word for 0 or 1), 8.8. */
 int16_t stage10_g1_slow_step(unsigned facing);
 /* Its X speed by the table row (the facing eor its piece place, doubled, in a byte), 8.8. */
-int16_t stage10_g1_side_speed(uint8_t entry);
+int16_t stage10_g1_side_speed(unsigned entry);
 /* Its leap's X speed by the player's side (0 or 1), 8.8. */
 int16_t stage10_g1_leap_speed(unsigned side);
 /* The two halves it splits into (kind $2D), by the piece (0 or 1): the start argument, the count, the speeds. */

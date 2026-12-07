@@ -21,14 +21,13 @@ typedef OBJECT_OWN_VIEW {
     uint8_t shown_stock;
     uint8_t blend_running;              /* nonzero while a blend slides one row into another */
     uint8_t blend_step;                 /* the score blend's step, 0 to 5 */
-    uint32_t score_copy;                /* the score when its blend began (kept, never read back here) */
 } HudShown;
 OBJECT_OWN_FITS(HudShown);
 /* Slot 87's own state: the opening sequence and the blends' switches. */
 typedef OBJECT_OWN_VIEW {
     uint8_t sequence_count;             /* the opening sequence's count */
     uint8_t script_shown;               /* the wave script started last */
-    uint8_t sequence_flag;              /* toggled at the end of the sequence */
+    bool sequence_flag;                 /* toggled at the end of the sequence */
     uint8_t stock_timer;                /* frames until the stock's change is shown, counted down */
     uint8_t score_blend_on;             /* set while the score blend is wanted, clear for the others */
 } HudSequence;
@@ -40,7 +39,6 @@ OBJECT_OWN_FITS(HudSequence);
 #define SHOWN_STOCK (HUD_SHOWN->shown_stock)
 #define BLEND_RUNNING (HUD_SHOWN->blend_running)
 #define BLEND_STEP (HUD_SHOWN->blend_step)
-#define SCORE_COPY (HUD_SHOWN->score_copy)
 #define SEQUENCE_COUNT (HUD_SEQUENCE->sequence_count)
 #define SCRIPT_SHOWN (HUD_SEQUENCE->script_shown)
 #define SEQUENCE_FLAG (HUD_SEQUENCE->sequence_flag)

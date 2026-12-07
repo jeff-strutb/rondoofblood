@@ -19,7 +19,7 @@ static void load(unsigned character, uint8_t fill)
    emptied): the table holds the whole speed. */
 static int16_t walk_speed(unsigned i) { return (int16_t)(uint16_t)(stage10_g1_walk_speed_high(i) << 8); }
 static int16_t slow_step(unsigned i) { return stage10_g1_slow_step(i); }
-static int16_t side_speed(unsigned i) { return stage10_g1_side_speed((uint8_t)i); }
+static int16_t side_speed(unsigned i) { return stage10_g1_side_speed((uint8_t)(i << 1)); }
 static int16_t leap_speed(unsigned i) { return stage10_g1_leap_speed(i); }
 
 /* The rows of the big walker's lists the code plays (object/stage10_g1.c): every list_by_row call passes one of ROW_FIRST_LAND 0,
@@ -54,7 +54,7 @@ static void lists(void)
             snprintf(name, sizeof name, "row_list_%02X", row);
             tg_frame_list(name, stage10_g1_row_list((uint8_t)row));
         }
-    for (unsigned i = 0; i < 128u; i++)
+    for (unsigned i = 0; i < 2u; i++)
         if (fish_reached(i)) {
             snprintf(name, sizeof name, "fish_list_%02X", i);
             tg_frame_list(name, stage10_g1_fish_list((uint8_t)i));
@@ -65,22 +65,22 @@ static void emit(void)
 {
     lists();
     tg_print("\nconst Stage10G1Data stage10_g1_data = {\n");
-    tg_i16_array("walk_speeds", 256, walk_speed);
+    tg_i16_array("walk_speeds", 2, walk_speed);
     tg_print("    .walk_list = walk_list,\n    .wait_list = wait_list,\n");
     tg_print("    .box_offsets = {");
-    for (unsigned i = 0; i < 128u; i++) {
+    for (unsigned i = 0; i < 16u; i++) {
         Stage10G1BoxOffset b = stage10_g1_box_offset(i);
 
         tg_print("%s{ 0x%02X, 0x%02X },", i % 8 == 0 ? "\n        " : " ", b.dx, b.dy);
     }
     tg_print("\n    },\n    .beat_speeds = {");
-    for (unsigned i = 0; i < 256u; i++) {
-        Stage10G1Speeds s = stage10_g1_beat_speeds((uint8_t)i);
+    for (unsigned i = 0; i < 8u; i++) {
+        Stage10G1Speeds s = stage10_g1_beat_speeds((uint8_t)(i << 2));
 
         tg_print("%s{ %d, %d },", i % 8 == 0 ? "\n        " : " ", s.vx, s.vy);
     }
     tg_print("\n    },\n    .chase_list = chase_list,\n    .chase_offsets = {");
-    for (unsigned i = 0; i < 64u; i++) {
+    for (unsigned i = 0; i < 8u; i++) {
         Stage10G1ChaseOffset c = stage10_g1_chase_offset(i);
 
         tg_print("%s{ 0x%04X, 0x%04X },", i % 4 == 0 ? "\n        " : " ", c.x, c.y);
@@ -88,9 +88,9 @@ static void emit(void)
     tg_print("\n    },\n    .row_lists = {");
     for (unsigned row = 0; row < 256u; row++)
         if (row_reached(row))
-            tg_print("\n        [0x%02X] = row_list_%02X,", row, row);
+            tg_print("\n        [0x%02X] = row_list_%02X,", row >> 1, row);
     tg_print("\n    },\n    .frame_boxes = {");
-    for (unsigned i = 0; i < 256u; i++) {
+    for (unsigned i = 0; i < 78u; i++) {
         Stage10G1FrameBox b = stage10_g1_frame_box((uint8_t)(i + 0x25u));
 
         tg_print("%s{ 0x%02X, 0x%02X, 0x%02X, 0x%02X, 0x%02X, 0x%02X },", i % 4 == 0 ? "\n        " : " ", b.dx, b.dy, b.half_w,
@@ -98,7 +98,7 @@ static void emit(void)
     }
     tg_print("\n    },\n");
     tg_i16_array("slow_steps", 2, slow_step);
-    tg_i16_array("side_speeds", 256, side_speed);
+    tg_i16_array("side_speeds", 12, side_speed);
     tg_i16_array("leap_speeds", 2, leap_speed);
     tg_print("    .halves = {");
     for (unsigned piece = 0; piece < HALVES; piece++) {
@@ -107,7 +107,7 @@ static void emit(void)
         tg_print("\n        { 0x%02X, 0x%02X, %d, %d },", h.start_arg, h.count, h.vx, h.vy);
     }
     tg_print("\n    },\n    .fish_lists = {");
-    for (unsigned i = 0; i < 128u; i++)
+    for (unsigned i = 0; i < 2u; i++)
         if (fish_reached(i))
             tg_print("\n        [0x%02X] = fish_list_%02X,", i, i);
     tg_print("\n    },\n    .spit_list = spit_list,\n};\n");

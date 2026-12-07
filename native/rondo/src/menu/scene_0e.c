@@ -38,16 +38,15 @@ enum {
     BANDS_B_UPPER_END = 0x27,
     BANDS_B_LOWER_END = 0xC7,
     BANDS_B_HOLD = 0x0170,
-    ANGLE_SHIFT = 3
+    ANGLE_SHIFT = 3,
+    STEPS_STATES = 3                    /* the disc's StepsA ($8271) and StepsB ($82CC) tables: three words each, the third a return */
 };
 
-/* The scene's objects' own state. The two pieces: the frames they have left to swing. The raster bands' object: its hold, two
-   counters (the fine one runs through zero for each count of the coarse one). */
+/* The scene's objects' own state. The two pieces: the frames they have left to swing. The raster bands' object: its hold in
+   frames. */
 typedef OBJECT_OWN_VIEW {
-    union {
-        uint8_t piece_count;
-        uint16_t hold;                  /* the bands' hold in frames (the original's two counters, columns 0 and 1) */
-    };
+    uint8_t piece_count;
+    uint16_t hold;
 } Scene0EObject;
 OBJECT_OWN_FITS(Scene0EObject);
 #define PIECE_COUNT(o) (OBJECT_OWN(Scene0EObject, o)->piece_count)
@@ -72,6 +71,15 @@ static WaitRun begin(void)
  * @routine 1E61:236 Scene0ERiseScroll
  * WHAT IT DOES: Waits a frame, then scrolls: X low up one and Y (16.8) up half a dot a frame until X low wraps.
  */
+/* A scroll moved by `step` (up or down) in its pixel's low byte and fraction alone: the original's chain (the fraction's carry
+   or borrow into the low byte) stops there, so the screen byte is put back. */
+static uint32_t scroll_low_by_fraction(uint32_t pos, uint8_t step, bool up)
+{
+    uint32_t moved = up ? pos + step : pos - step;
+
+    return scroll_with_screen(moved, scroll_screen(pos));
+}
+
 static void rise_scroll(unsigned object)
 {
     Object *o = &g.objects[object];
@@ -82,11 +90,10 @@ static void rise_scroll(unsigned object)
     }
     if (o->state != 1)
         return;
-    /* X low goes up from its start to $FF and the state ends there, so it never wraps: a whole +1 is the same. Y low goes up one
-       every other frame from 0 (nothing writes entry 0's Y before) for at most 255 frames, so it stays below $100 and the fraction's
-       carry into it is the 24-bit add of half a dot. */
-    g.scroll_x[0] = (g.scroll_x[0] + 0x100) & OBJ_POS_MASK;
-    g.scroll_y[0] = (g.scroll_y[0] + HALF_DOT) & OBJ_POS_MASK;
+    /* the original counts the scroll X's low byte up, adds half a dot to the scroll Y's fraction and its carry to the Y low byte
+       (neither goes on into the screen byte), and ends the state when the X low byte has reached $FF */
+    g.scroll_x[0] = scroll_add_px_in_screen(g.scroll_x[0], 1);
+    g.scroll_y[0] = scroll_low_by_fraction(g.scroll_y[0], HALF_DOT, true);
     if (scroll_px_in_screen(g.scroll_x[0]) == 0xFF)
         o->state++;
 }
@@ -102,11 +109,6 @@ static void piece_start(Object *o, unsigned wait)
     o->state++;
 }
 
-/* The two pieces, objects 0 and 1: object 0's X up and object 1's X down a frame. */
-static void pieces_apart(void)
-{
-    object_set_px_x(&g.objects[0], (uint16_t)(object_px_x(&g.objects[0]) + 1));
-}
 
 /*
  * @routine 1E61:280 Scene0EPieceSwingA
@@ -116,20 +118,25 @@ static void pieces_apart(void)
  */
 static void piece_swing(Object *o, unsigned limit, unsigned base, bool gap)
 {
-    if ((uint8_t)(--PIECE_COUNT(o)) == 0xFF) {
+    /* the original counts the count down in a byte and goes on a state when it passes 0 (to $FF) */
+    if (PIECE_COUNT(o) == 0) {
         o->state++;
         return;
     }
+    PIECE_COUNT(o)--;
     if (PIECE_COUNT(o) >= limit) {
-        uint8_t angle = (uint8_t)((uint8_t)(PIECE_COUNT(o) << ANGLE_SHIFT) + PIECE_ANGLE_BASE);
-        uint8_t y = (uint8_t)(base + ((scale_by_sine(angle, PIECE_WAVE_VALUE) >> 8) & 0xFF));
+        uint8_t angle = (uint8_t)(PIECE_COUNT(o) * (1u << ANGLE_SHIFT) + PIECE_ANGLE_BASE);     /* an angle is a byte turn */
+        int offset = (int8_t)step_fraction(scale_by_sine(angle, PIECE_WAVE_VALUE));     /* the product's middle byte, signed */
+        uint8_t y = (uint8_t)(base + offset);
 
-        /* both pieces' places (both scripts of the scene: Y $50, $40 or $68) have Y screen 0 and only this sets their Y: the pixel is the byte */
-        object_set_px_y(&g.objects[0], y);
-        object_set_px_y(&g.objects[1], gap ? (uint8_t)(y + PIECE_GAP_A) : y);
-        pieces_apart();
+        /* the original sets the Y low bytes alone (the second piece's the first's plus $28 for StepsA's piece, level for StepsB's) and
+           takes object 0's X up with the carry on (a 16-bit add) */
+        object_set_px_y_in_screen(&g.objects[0], y);
+        object_set_px_y_in_screen(&g.objects[1], gap ? (uint8_t)(y + PIECE_GAP_A) : y);
+        object_set_px_x(&g.objects[0], (uint16_t)(object_px_x(&g.objects[0]) + 1));
     }
-    g.objects[1].x -= 0x100;        /* object 1 is placed at X $98 (script 0, kind 6; it is placed again at $59 after $40 frames) or $C0 (script 1, kind 8) and moves at most $61 times left from there: its X stays above $37, so no borrow out of the low byte */
+    /* object 1's X low byte one down: a byte DEC with no borrow, as the reference does it after the swing for both pieces */
+    object_add_px_x_in_screen(&g.objects[1], -1);
 }
 
 /*
@@ -144,6 +151,8 @@ static void steps_a(unsigned object)
         piece_start(o, PIECE_WAIT_A);
     else if (o->state == 1)
         piece_swing(o, PIECE_LIMIT_A, PIECE_Y_A, true);
+    else if (o->state != 2)
+        menu_stop("Scene0EStepsA", o->state, STEPS_STATES);     /* state 2: the table's word $82B9, a return */
 }
 
 /*
@@ -158,6 +167,8 @@ static void steps_b(unsigned object)
         piece_start(o, PIECE_WAIT_B);
     else if (o->state == 1)
         piece_swing(o, PIECE_LIMIT_B, PIECE_Y_B, false);
+    else if (o->state != 2)
+        menu_stop("Scene0EStepsB", o->state, STEPS_STATES);     /* state 2: the table's word $8311, a return */
 }
 
 /*
@@ -172,32 +183,32 @@ static void bands(Object *o, unsigned upper_start, unsigned lower_start, unsigne
     switch (o->state) {
     case 0:
         g.raster_effect = RASTER_EFFECT;
-        g.scroll_y[0] += 0x10000;       /* the screen one on (it is 0 or 1 here: no wrap) */
-        /* entries 5 and 6 have no screen (nothing writes their high byte after game_reset): the pixel is the low byte; the fraction stays */
-        g.scroll_y[BANDS_UPPER] = scroll_with_px(g.scroll_y[BANDS_UPPER], (uint16_t)upper_start);
-        g.scroll_y[BANDS_LOWER] = scroll_with_px(g.scroll_y[BANDS_LOWER], (uint16_t)lower_start);
-        g.scroll_x[2] += 0x10000;
+        g.scroll_y[0] = scroll_add_screen(g.scroll_y[0], 1);     /* the original counts the screen byte up */
+        g.scroll_y[BANDS_UPPER] = scroll_with_px_in_screen(g.scroll_y[BANDS_UPPER], (uint8_t)upper_start);    /* the low bytes alone */
+        g.scroll_y[BANDS_LOWER] = scroll_with_px_in_screen(g.scroll_y[BANDS_LOWER], (uint8_t)lower_start);
+        g.scroll_x[2] = scroll_add_screen(g.scroll_x[2], 1);
         HOLD(o) = (uint16_t)hold;
         o->state++;
         break;
     case 1:
-        /* the original's low counter ran through zero for each count of the high one and the state ended when the high one went
-           negative: for the low byte $FF (high 0) and $70 (high 1) that is low + 256 * high frames, the 16-bit count to 0 */
+        /* the reference keeps two counters, low in work_d and high in work_e, started $FF and 0 (BandsA) or $70 and 1 (BandsB):
+           the low one is counted down each frame and, on reaching 0, the high one down, the state ending when the high one goes
+           below 0. The low one reaches 0 after its start's frames the first time and after 256 more for each count of the high
+           one, so the state ends on frame low + 256 * high: 255 and $170, the 16-bit count in `hold` counted down to 0. */
         if (--HOLD(o) != 0)
             break;
         o->state++;
         break;
     case 2:
-        /* the upper band's pixel runs from $47 or $3F down to $2F or $27 and the lower's from $97 or $8F up to $BF or $C7 (the
-           screen byte is 0 throughout), so a byte step with the fraction's borrow or carry is the 24-bit subtract or add of half a dot */
+        /* each band moves by half a dot (the fraction, its carry or borrow into the low byte alone); the upper stops at its end */
         if (scroll_px_in_screen(g.scroll_y[BANDS_UPPER]) != upper_end)
-            g.scroll_y[BANDS_UPPER] = (g.scroll_y[BANDS_UPPER] - HALF_DOT) & OBJ_POS_MASK;
-        g.scroll_y[BANDS_LOWER] = (g.scroll_y[BANDS_LOWER] + HALF_DOT) & OBJ_POS_MASK;
+            g.scroll_y[BANDS_UPPER] = scroll_low_by_fraction(g.scroll_y[BANDS_UPPER], HALF_DOT, false);
+        g.scroll_y[BANDS_LOWER] = scroll_low_by_fraction(g.scroll_y[BANDS_LOWER], HALF_DOT, true);
         if (scroll_px_in_screen(g.scroll_y[BANDS_LOWER]) == lower_end)
             o->state++;
         break;
     default:
-        break;
+        break;                          /* the reference Scene0EBandsA and Scene0EBandsB: after state 2 nothing is done */
     }
 }
 
@@ -227,7 +238,7 @@ static const CutsceneKind KINDS[] = {
     0, 0, play_list_once, slide_for_count, bands_b, bands_a, steps_b, rise_scroll, steps_a
 };
 
-static const CutsceneScene SCENE = { CUTSCENE_0E, KINDS, sizeof KINDS / sizeof KINDS[0], begin, false, 0 };
+static const CutsceneScene SCENE = { CUTSCENE_0E, KINDS, sizeof KINDS / sizeof KINDS[0], begin, false, 0, 17 };
 
 /*
  * @routine 1E61:000 Scene0EStep

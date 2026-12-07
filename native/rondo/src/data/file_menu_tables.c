@@ -31,13 +31,6 @@ static const void *present(const void *entry, const char *what, unsigned index)
     return entry;
 }
 
-const uint8_t *file_menu_glyph_text(const uint8_t *string, MapPlace *map, TileWord *tile)
-{
-    *map = map_place_of((unsigned)(string[0] | string[1] << 8), SCREEN_MAP_COLUMNS);
-    *tile = tile_word_of((unsigned)(string[2] | string[3] << 8));
-    return string + 4;
-}
-
 uint8_t file_menu_cleared_offset(unsigned item)
 {
     return file_menu_data.cleared_offsets[within("cleared offset", item, CLEARED_ITEMS)];
@@ -53,7 +46,7 @@ uint8_t file_menu_cursor_place(unsigned value, unsigned cursor, unsigned axis)
 {
     unsigned index = (uint8_t)((uint8_t)((value << 1) | (cursor & 1)) << 1);
 
-    return file_menu_data.cursor_places[index + (axis & 1)];
+    return file_menu_data.cursor_places[data_index(index + data_index(axis, 2u, __func__), FILE_MENU_CURSOR_PLACE_BYTES, __func__)];
 }
 
 uint8_t file_menu_cursor_frame(unsigned index)
@@ -63,12 +56,16 @@ uint8_t file_menu_cursor_frame(unsigned index)
 
 uint8_t file_menu_cursor_first_item(unsigned menu)
 {
-    return file_menu_data.cursor_first_items[menu & 0xFFu];
+    menu = data_index(menu, 256u, __func__);
+    return menu < FILE_MENU_CURSOR_MENUS ? file_menu_data.cursor_first_items[menu]
+                                         : file_menu_data.cursor_first_items_past[menu - FILE_MENU_CURSOR_MENUS];
 }
 
 uint8_t file_menu_cursor_last_item(unsigned menu)
 {
-    return file_menu_data.cursor_last_items[menu & 0xFFu];
+    menu = data_index(menu, 256u, __func__);
+    return menu < FILE_MENU_CURSOR_MENUS ? file_menu_data.cursor_last_items[menu]
+                                         : file_menu_data.cursor_last_items_past[menu - FILE_MENU_CURSOR_MENUS];
 }
 
 MapPlace file_menu_text_row_place(unsigned row)
@@ -103,12 +100,12 @@ const FileMenuObjectList *file_menu_object_list(unsigned list)
 
 FrameList file_menu_portrait_list(unsigned index)
 {
-    return present(file_menu_data.portrait_lists[index & 0x7Fu], "portrait list", index & 0x7Fu);
+    return present(file_menu_data.portrait_lists[within("portrait list", index, FILE_MENU_PORTRAIT_LISTS)], "portrait list", index);
 }
 
 FrameList file_menu_flash_list(unsigned index)
 {
-    return file_menu_data.flash_lists[index & 1u];
+    return file_menu_data.flash_lists[data_index(index, 2u, __func__)];
 }
 
 const FileMenuGlyphDots *file_menu_glyph_table(FileMenuGlyph which)
@@ -121,9 +118,9 @@ const FileMenuText *file_menu_mark_text(unsigned mark)
     return &file_menu_data.mark_texts[within("mark text", mark, MUSIC_CHOICES)];
 }
 
-uint16_t file_menu_record_score(unsigned entry)
+uint16_t file_menu_record_price(unsigned entry)
 {
-    return file_menu_data.record_scores[within("record score", entry, RECORD_ENTRIES + 1)];
+    return file_menu_data.record_prices[within("record price", entry, RECORD_ENTRIES + 1)];
 }
 
 uint8_t file_menu_entry_offset(unsigned entry)
@@ -178,7 +175,7 @@ uint8_t file_menu_cursor_by_item(unsigned item)
 
 uint8_t file_menu_name_grid(unsigned index)
 {
-    return file_menu_data.name_grid[index & 0xFFu];
+    return file_menu_data.name_grid[within("name grid", index, FILE_MENU_NAME_GRID)];
 }
 
 uint8_t file_menu_name_column_place(unsigned column)

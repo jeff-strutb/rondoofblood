@@ -1,8 +1,7 @@
 /*
  * stage12_walker.c: stage 12's kinds $31 and $37, the two bosses that walk and strike in turn (each starts its companions at slot $11:
- * kind $31 two arms, kind $37 a shield; both are checked each frame for a hit before their state's handler), in the objects' overlay at
- * sector 12D9. Written from the assembly (asm/rondo/object: checked_jump_b.s, hit_checks_b.s, calls_b*.s, leaf_b4.s,
- * stage0c_objects_c.s, dissolve_b.s) and checked against the overlay's bytes on the disc.
+ * kind $31 two arms, kind $37 a shield; both are checked each frame for a hit before their state's handler). Written from the assembly (asm/rondo/object:
+ * checked_jump_b.s, hit_checks_b.s, calls_b*.s, leaf_b4.s, stage0c_objects_c.s, dissolve_b.s).
  */
 #include <stdbool.h>
 #include <stdint.h>
@@ -79,7 +78,7 @@ OBJECT_OWN_FITS(Stage12Walker1);
 #define W1_BIG_END_SLOT 0x30u
 #define W1_SHOT_KIND 0x8Bu
 #define W1_SHOT_SLOT 0x30u
-#define W1_SHOT_VY_HIGH 0xFCu
+#define W1_SHOT_VY (-0x0400)
 #define LEADER_SLOT 0x10u
 
 /* What the walker sets of the objects it starts: a kind $34's mirror (its first own byte) and a kind $35's turn (its sixth), as
@@ -90,10 +89,11 @@ typedef OBJECT_OWN_VIEW {
 OBJECT_OWN_FITS(Stage12SmallPlatform);
 
 typedef OBJECT_OWN_VIEW {
-    uint8_t unused_0_4[OWN_3670];       /* places 0 to 4 */
+    uint8_t unused_0_4[5];       /* places 0 to 4 */
     uint8_t turn;                       /* place 5 (work_i) */
 } Stage12SpinnerStart;
 OBJECT_OWN_FITS(Stage12SpinnerStart);
+OBJECT_OWN_PLACE(Stage12SpinnerStart, turn, 5);
 
 /*
  * @routine 12DD:37F DropAndShake12DD
@@ -152,14 +152,13 @@ static void w1_hit_stop(Object *o)
 static void w1_load(unsigned slot, Object *o)
 {
     (void)object_load_record(slot);
-    /* kind $31 is started only by the rush (kind $27) at its place, Y $58 on screen 0 with no fraction (the arena's place from the
-       stream; neither moves before, and camera mode 0 never scrolls Y): the low-byte write is the whole Y */
-    o->y = (uint32_t)W1_FLOOR_Y << 8;
+    /* the original writes the Y's low byte alone (calls_b12.c:200 LoadWithArmsAndScript12DD) */
+    object_set_px_y_in_screen(o, W1_FLOOR_Y);
     object_clear(COMPANION_SLOT);
     object_start_at_place(W1_ARM_KIND_FIRST, slot, COMPANION_SLOT);
     object_clear(W1_ARM_SLOT_SECOND);
     object_start_at_place(W1_ARM_KIND_SECOND, slot, W1_ARM_SLOT_SECOND);
-    list_channel_start(W1_LIST_CHANNEL, 2, W1_LIST);
+    list_channel_start(W1_LIST_CHANNEL, LIST_KIND_ONCE, W1_LIST);
     script_slot_start(W1_SCRIPT_SLOT, 1, W1_SCRIPT);
     OBJECT_OWN(Stage12Walker1, o)->rest = W1_FIRST_REST;
 }
@@ -175,7 +174,8 @@ static void w1_wait_arms(unsigned slot, Object *o)
     const Object *arm = &g.objects[W1_ARM_SLOT_SECOND];
 
     if (o->substate == 0) {
-        if (object_y_screen(arm) != 0 || object_px_y_in_screen(arm) < W1_ARMS_DROP_Y)
+        /* Y screen 0 and the Y low byte at or past the drop Y: the whole pixel from W1_ARMS_DROP_Y to $00FF */
+        if (object_px_y(arm) < W1_ARMS_DROP_Y || object_px_y(arm) >= 0x0100u)
             return;
         sound_play(W1_ARMS_SOUND);
         o->substate++;
@@ -240,7 +240,7 @@ static void w1_near(unsigned slot, Object *o)
     w1_walk(slot, o);
     w->way = o->facing_left;
     if ((w->frames & FACE_MASK) == 0) {
-        o->facing_left = object_side_of_player(slot) & 0x01u;
+        o->facing_left = object_left_of_player(slot);
         if (object_distance_x(slot).distance < W1_NEAR_X) {
             o->state = W1_STATE_FAR;
             return;
@@ -262,7 +262,7 @@ static void w1_far(unsigned slot, Object *o)
     w1_walk(slot, o);
     w->way = (uint8_t)(o->facing_left ^ 0x01u);
     if ((w->frames & FACE_MASK) == 0) {
-        o->facing_left = object_side_of_player(slot) & 0x01u;
+        o->facing_left = object_left_of_player(slot);
         if (object_distance_x(slot).distance >= W1_FAR_X) {
             o->state = W1_STATE_NEAR;
             return;
@@ -281,7 +281,7 @@ static void w1_next(unsigned slot, Object *o)
 {
     Stage12Walker1 *w = OBJECT_OWN(Stage12Walker1, o);
 
-    o->facing_left = object_side_of_player(slot) & 0x01u;
+    o->facing_left = object_left_of_player(slot);
     restart_animation(o);
     o->substate = stage12_walker1_cycle(w->cycle & 0x07u);
     w->cycle++;
@@ -403,7 +403,7 @@ static void w1_moves(unsigned slot, Object *o)
     case 3: w1_raster(o); break;
     case 4: w1_small(slot, o); break;
     case 5: w1_big(slot, o); break;
-    default: break;
+    default: stage12_stop_unhandled("stage12 walker 1 moves (JumpByPhaseTable12DD534)", "substate", o->substate, 5);
     }
 }
 
@@ -419,7 +419,7 @@ static void w1_shoot(unsigned slot)
         return;
     object_clear(W1_SHOT_SLOT);
     object_start_at_place(W1_SHOT_KIND, slot, W1_SHOT_SLOT);
-    g.objects[W1_SHOT_SLOT].vy = (int16_t)(W1_SHOT_VY_HIGH << 8);     /* the slot was emptied just above: the low byte is 0 */
+    g.objects[W1_SHOT_SLOT].vy = W1_SHOT_VY;
     object_clear(slot);
 }
 
@@ -443,7 +443,7 @@ void stage12_kind_31(unsigned slot)
     case W1_STATE_FAR: w1_far(slot, o); break;
     case W1_STATE_MOVES: w1_moves(slot, o); break;
     case W1_STATE_SHOOT: w1_shoot(slot); break;
-    default: break;
+    default: stage12_stop_unhandled("stage12_kind_31 (CheckedJump12DD358)", "state", o->state, 5);
     }
 }
 
@@ -494,7 +494,7 @@ OBJECT_OWN_FITS(Stage12ShieldStruck);
 #define W2_STRIKE_STEP 4u
 #define W2_STRIKE_SOUND 0x1Au
 #define W2_STRIKE_FRAME 0x75u
-#define W2_LEAP_VY 0xFB20u
+#define W2_LEAP_VY (-0x04E0)
 #define W2_CRASH_PULL 0x0018u
 #define W2_CRASH_SOUNDS_FIRST 0x4Au
 #define W2_CRASH_SOUNDS_SECOND 0x7Du
@@ -556,7 +556,7 @@ static void w2_load(unsigned slot, Object *o)
     (void)object_load_record(slot);
     object_clear(COMPANION_SLOT);
     object_start_at_place(W2_SHIELD_KIND, slot, COMPANION_SLOT);
-    list_channel_start(W2_LIST_CHANNEL, 2, W2_LIST);
+    list_channel_start(W2_LIST_CHANNEL, LIST_KIND_ONCE, W2_LIST);
     script_slot_start(W2_SCRIPT_SLOT, 1, W2_SCRIPT);
     OBJECT_OWN(Stage12Walker2, o)->rest = W2_FIRST_REST;
 }
@@ -574,12 +574,10 @@ static bool w2_fall_to_floor(unsigned slot)
     (void)object_probe_terrain(W2_LAND_REQUEST, slot, W2_LAND_HEIGHT, PROBE_LOOK_PLAIN);
     object_apply_velocity(slot);
     object_apply_gravity(slot);
+    /* the original tests and writes the Y's low byte alone (calls_b15.c:833 FallToFloor93_12DE) */
     if (object_px_y_in_screen(o) < W2_FLOOR_Y)
         return false;
-    /* kind $37 starts at the rush's place, Y $58 on screen 0 (no Y scroll in camera mode 0), falls to $93 and leaps only from there
-       ($FB20 up with $20 a frame back: at most $62 pixels up, to $31): its Y screen is 0 here, so the low-byte write is the whole
-       pixel; the fraction stays */
-    object_set_px_y(o, W2_FLOOR_Y);
+    object_set_px_y_in_screen(o, W2_FLOOR_Y);
     return true;
 }
 
@@ -660,7 +658,7 @@ static void w2_near(unsigned slot, Object *o)
     w2_walk(slot, o);
     w->way = o->facing_left;
     if ((w->frames & FACE_MASK) == 0) {
-        o->facing_left = object_side_of_player(slot) & 0x01u;
+        o->facing_left = object_left_of_player(slot);
         if (object_distance_x(slot).distance < W2_NEAR_X) {
             o->state = W2_STATE_FAR;
             return;
@@ -682,7 +680,7 @@ static void w2_far(unsigned slot, Object *o)
     w2_walk(slot, o);
     w->way = (uint8_t)(o->facing_left ^ 0x01u);
     if ((w->frames & FACE_MASK) == 0) {
-        o->facing_left = object_side_of_player(slot) & 0x01u;
+        o->facing_left = object_left_of_player(slot);
         if (object_distance_x(slot).distance >= W2_FAR_X) {
             o->state = W2_STATE_NEAR;
             return;
@@ -723,7 +721,7 @@ static void w2_chase(unsigned slot, Object *o)
         if (object_play_list(slot, stage12_walker2_chase_list()) != FRAME_CHANGED)
             return;
         w2_move_bounce(slot, o);
-        o->facing_left = object_side_of_player(slot) & 0x01u;
+        o->facing_left = object_left_of_player(slot);
         w->way = o->facing_left;
         if (object_distance_x(slot).distance >= W2_CHASE_NEAR)
             return;
@@ -769,7 +767,7 @@ static void w2_leap(unsigned slot, Object *o)
     if (object_play_list(slot, stage12_walker2_leap_list()) != FRAME_LIST_ENDED)
         return;
     o->vx = 0;
-    o->vy = (int16_t)W2_LEAP_VY;
+    o->vy = W2_LEAP_VY;
     o->substate++;
 }
 
@@ -813,8 +811,7 @@ static void w2_drip(unsigned slot, Object *o)
     if (to < 0)
         return;
     object_start_at_place(W2_DRIP_KIND, slot, (unsigned)to);
-    /* B: the X's low byte alone, as the original. The piece took this walker's place, whose X screen byte moves with the X scroll (loop flags
-       bit 0 clear, scroll free between 0 and 380), so the screen byte and fraction stay the walker's */
+    /* the original writes the X's low byte alone */
     object_set_px_x_in_screen(&g.objects[to], stage12_walker2_drip_place(w->drip_at & W2_DRIP_PLACES_MASK));
     w->drip_at++;
 }
@@ -878,7 +875,7 @@ static void w2_moves(unsigned slot, Object *o)
     case 4: w2_crash(slot, o); break;
     case 5: w2_quake(slot, o); break;
     case 6: w2_shoot(slot, o); break;
-    default: break;
+    default: stage12_stop_unhandled("stage12 walker 2 moves (JumpByPhaseTable12DE3D2)", "substate", o->substate, 6);
     }
 }
 
@@ -954,7 +951,7 @@ static void w2_dying(unsigned slot, Object *o)
     case 0: w2_dead_fall(slot, o); break;
     case 1: w2_dead_dissolve_first(o); break;
     case 2: w2_dead_dissolve_last(slot, o); break;
-    default: break;
+    default: stage12_stop_unhandled("stage12 walker 2 dying (JumpByPhaseTable12DE5E8)", "substate", o->substate, 2);
     }
 }
 
@@ -978,6 +975,6 @@ void stage12_kind_37(unsigned slot)
     case W2_STATE_FAR: w2_far(slot, o); break;
     case W2_STATE_MOVES: w2_moves(slot, o); break;
     case W2_STATE_DYING: w2_dying(slot, o); break;
-    default: break;
+    default: stage12_stop_unhandled("stage12_kind_37 (CheckedJump12DE24C)", "state", o->state, 5);
     }
 }

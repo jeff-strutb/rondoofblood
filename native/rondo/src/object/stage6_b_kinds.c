@@ -4,11 +4,15 @@
  * object that builds the lists of the stage's third section and waits for the scroll) and $49 (the one that bursts into three
  * pieces when hit). The kinds' own bytes are named below.
  */
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "audio/audio.h"
 #include "data/system_tables.h"
 #include "object/object.h"
 #include "object/stage6_b.h"
 #include "system/channels.h"
+#include "system/progress.h"
 
 /* Kind $4D's own state as its light hits count it (stage6.h's Stage6Light is its view while it rises). */
 typedef OBJECT_OWN_VIEW {
@@ -41,13 +45,22 @@ OBJECT_OWN_FITS(BurstPiece);
 #define MARK_ARG 0x0Du
 #define MARK_CHANNEL 4u
 #define MARK_LIST 0x87u
-#define LIST_CHANNEL_KIND 2u
+#define LIST_CHANNEL_KIND LIST_KIND_ONCE
 #define PLAYER_SLOT 0u
 #define PLAYER_STATE_LIGHT_HIT_ARG_0 2u /* the state of the player that counts the light hits of the objects whose start argument is 0 */
 #define HITBOX_HALF_HEIGHT_49 0x0Cu
 #define SPRITE_SET_49 6u
 #define RASTER_STAGE_49 4u
 #define INVULNERABLE_49 0x10u
+
+/* The overlay's table of checks and of handlers by start argument has one entry, for argument 0: any other argument would make the
+   original read the bytes after the table, and stops the game here. The stage's object stream holds one kind $4D (section 1, at
+   position $0648) and its start argument is 0, so the stop is never reached by the game's data. */
+static void no_entry_for_argument(unsigned slot)
+{
+    fprintf(stderr, "rondo: stage 6's kind $4D has no entry for start argument %u\n", (unsigned)g.objects[slot].start_arg);
+    exit(1);
+}
 
 /*
  * @routine 0A9B:379 RunByState0A9B_379
@@ -60,7 +73,7 @@ void stage6_kind_3d(unsigned slot)
     case 0: stage6_load_record_and_event(slot); break;
     case 1: stage6_sound_when_slot_29_low(slot); break;
     case 2: stage6_set_level_y_steps(slot); break;
-    default: break;                             /* the table has three handlers: a later state is never reached */
+    default: stage6_past_the_table("stage6_kind_3d", (unsigned)g.objects[slot].state, 3); break;
     }
 }
 
@@ -87,7 +100,7 @@ void stage6_kind_3e(unsigned slot)
     case 0: stage6_load_frame_by_arg(slot); break;
     case 1: stage6_record_then_speed_by_arg(slot); break;
     case 2: stage6_fall_and_move(slot); break;
-    default: break;                             /* the table has three handlers: a later state is never reached */
+    default: stage6_past_the_table("stage6_kind_3e", (unsigned)g.objects[slot].state, 3); break;
     }
 }
 
@@ -114,7 +127,7 @@ void stage6_kind_45(unsigned slot)
     case 1: stage6_contact_while_player_moves_y(slot); break;
     case 2: stage6_contact_then_count_down(slot); break;
     case 3: stage6_play_list_by_pushed_side(slot); break;
-    default: break;                             /* the table has four handlers: a later state is never reached */
+    default: stage6_past_the_table("stage6_kind_45", (unsigned)g.objects[slot].state, 4); break;
     }
 }
 
@@ -164,7 +177,7 @@ void stage6_kind_4d(unsigned slot)
     case 0: stage6_load_box_and_wait_by_arg(slot); break;
     case 1: stage6_count_light_hits_then_state(slot); break;
     case 2: stage6_run_by_start_arg(slot); break;
-    default: break;                             /* the table has three handlers: a later state is never reached */
+    default: stage6_past_the_table("stage6_kind_4d", (unsigned)g.objects[slot].state, 3); break;
     }
 }
 
@@ -182,7 +195,7 @@ bool stage6_light_hit_check_by_arg(unsigned slot)
     if (o->hit_taken == 0 || o->hit_taken >= DAMAGING_HIT)
         return false;
     if (o->start_arg != 0)
-        return false;                           /* the table has one check: another argument is never given */
+        no_entry_for_argument(slot);
     return g.objects[PLAYER_SLOT].state == PLAYER_STATE_LIGHT_HIT_ARG_0;
 }
 
@@ -214,8 +227,9 @@ void stage6_count_light_hits_then_state(unsigned slot)
  */
 void stage6_run_by_start_arg(unsigned slot)
 {
-    if (g.objects[slot].start_arg == 0)
-        stage6_run_by_substate(slot);
+    if (g.objects[slot].start_arg != 0)
+        no_entry_for_argument(slot);
+    stage6_run_by_substate(slot);
 }
 
 /*
@@ -228,7 +242,7 @@ void stage6_run_by_substate(unsigned slot)
     switch (g.objects[slot].substate) {
     case 0: stage6_frame_and_wait_by_arg(slot); break;
     case 1: stage6_rise_then_become_kind(slot); break;
-    default: break;                             /* the table has two handlers: a later substate is never reached */
+    default: stage6_past_the_table("stage6_run_by_substate", (unsigned)g.objects[slot].substate, 2); break;
     }
 }
 

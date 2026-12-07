@@ -24,7 +24,9 @@ static Voice voices[VOICES];
 static uint8_t main_balance, lfo_freq, lfo_control;
 static uint8_t commands[64];
 static unsigned command_count;
-static uint8_t plays[16][5];
+typedef struct Play { uint16_t start, length; uint8_t rate; } Play;   /* written low byte first, as the file holds them (little-endian host) */
+
+static Play plays[16];
 static unsigned play_count;
 static uint32_t ticks;
 
@@ -94,13 +96,7 @@ void dev_psg_command(uint8_t command)
 void dev_psg_voice(uint16_t start, uint16_t length, uint8_t rate)
 {
     if (play_count < 16) {
-        uint8_t *v = plays[play_count++];
-
-        v[0] = (uint8_t)(start & 0xFFu);
-        v[1] = (uint8_t)(start >> 8);
-        v[2] = (uint8_t)(length & 0xFFu);
-        v[3] = (uint8_t)(length >> 8);
-        v[4] = rate;
+        plays[play_count++] = (Play){ start, length, rate };
     }
 }
 
@@ -120,20 +116,21 @@ static void replay_read(void)
 {
     const char *path = getenv("RONDO_DEV_PSG_REPLAY");
     FILE *f;
-    uint8_t head[9], body[5 + 32];
+    char magic[4];
+    uint32_t tick;
+    uint8_t count, body[5 + 32];
     uint32_t first = 0;
     unsigned cap = 0;
 
     replay_state = 1;
     if (!path || !*path || !(f = fopen(path, "rb")))
         return;
-    while (fread(head, 1, 9, f) == 9 && memcmp(head, "PSGT", 4) == 0) {
-        uint32_t tick = (uint32_t)(head[4] | head[5] << 8 | head[6] << 16 | (uint32_t)head[7] << 24);
+    while (fread(magic, 1, 4, f) == 4 && memcmp(magic, "PSGT", 4) == 0 && fread(&tick, 4, 1, f) == 1 && fread(&count, 1, 1, f) == 1) {
         uint8_t c[256], plays;
 
-        if (fread(c, 1, head[8], f) != head[8] || fread(&plays, 1, 1, f) != 1 || fseek(f, 5L * plays, SEEK_CUR) != 0)
+        if (fread(c, 1, count, f) != count || fread(&plays, 1, 1, f) != 1 || fseek(f, 5L * plays, SEEK_CUR) != 0)
             break;
-        for (unsigned k = 0; k < head[8]; k++) {
+        for (unsigned k = 0; k < count; k++) {
             if (replay_count == cap) {
                 cap = cap ? cap * 2 : 256;
                 replay = realloc(replay, cap * sizeof *replay);
@@ -206,12 +203,18 @@ void dev_psg_tick(void)
     fwrite(commands, 1, count, f);
     count = (uint8_t)play_count;
     fwrite(&count, 1, 1, f);
-    fwrite(plays, 5, count, f);
+    for (unsigned k = 0; k < count; k++) {
+        fwrite(&plays[k].start, 2, 1, f);
+        fwrite(&plays[k].length, 2, 1, f);
+        fwrite(&plays[k].rate, 1, 1, f);
+    }
     for (unsigned k = 0; k < VOICES; k++) {
         const Voice *v = &voices[k];
-        uint8_t b[5] = { v->level, v->balance, (uint8_t)(v->period & 0xFFu), (uint8_t)(v->period >> 8), v->noise };
 
-        fwrite(b, 1, 5, f);
+        fwrite(&v->level, 1, 1, f);
+        fwrite(&v->balance, 1, 1, f);
+        fwrite(&v->period, 2, 1, f);                    /* low byte first (little-endian host) */
+        fwrite(&v->noise, 1, 1, f);
         fwrite(v->wave, 1, 32, f);
     }
     fputc(main_balance, f);

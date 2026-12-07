@@ -11,6 +11,16 @@
 #include "tablegen.h"
 
 #define STAGE 16u
+#define PAIR 2u                         /* STAGE16_PAIR (data/stage16_data.h): a facing, or a slot of the two emitters */
+#define SHIELD_BOXES 4u
+#define GLOW_LIST_NUMBERS 16u
+#define GLOW_BOXES 5u
+#define WAVER_HEADINGS 16u
+#define DART_ANGLES 8u
+#define SPURT_VXS 8u
+#define ORBITERS 4u
+#define BOSS_CHANNELS 14u               /* $B175: the header's fourteen, then code */
+#define BOSS_HIT_TIMES 16u              /* $A27D: sixteen bytes, then code */
 #define BUBBLE_PICKS 0x03u              /* object/stage16_kinds.c: kind $32's start argument is a random 0 to 3 (BUBBLE_PICKS) */
 
 static void load(unsigned character, uint8_t fill)
@@ -34,7 +44,8 @@ static int16_t dart_vx_high(unsigned i) { return (int16_t)(stage16_dart_vx_high(
 static uint8_t dart_angle(unsigned i) { return stage16_dart_angle(i); }
 static int16_t hopper_vx_high(unsigned i) { return (int16_t)(stage16_hopper_vx_high(i) << 8); }
 static int16_t hopper_vx(unsigned i) { return stage16_hopper_vx(i); }
-static int16_t spurt_vx(unsigned i) { return stage16_spurt_vx(i); }
+/* The extraction reader takes the byte place: the entry is the word at twice it. */
+static int16_t spurt_vx(unsigned i) { return stage16_spurt_vx(i * 2u); }
 static uint8_t orbiter_angle(unsigned i) { return stage16_orbiter_angle(i); }
 static uint8_t orbiter_side(unsigned i) { return stage16_orbiter_side(i); }
 
@@ -69,30 +80,30 @@ static void emit(void)
     for (unsigned i = 0; i < S16_LISTS; i++)
         tg_print(" list_%u,", i);
     tg_print(" },\n");
-    box_array("shield_boxes", 64, shield_box);
-    tg_i16_array("emitter_first_vxs", 256, emitter_vx_high);
-    tg_i16_array("emitter_first_vys", 256, emitter_vy_high);
-    tg_i16_array("emitter_vxs", 128, emitter_vx);
-    tg_i16_array("emitter_pulls", 128, emitter_pull);
-    tg_i16_array("scatter_first_vxs", 256, scatter_vx_high);
-    tg_i16_array("flight_second_pulls", 128, flight_second_pull);
-    tg_u8_array("glow_list_numbers", 256, glow_list_number);
-    box_array("glow_boxes", 64, glow_box);
-    tg_u8_array("flicker_delays", 256, flicker_delay);
-    tg_i16_array("waver_first_vxs", 256, waver_vx_high);
-    tg_u8_array("waver_headings", 256, waver_heading);
-    tg_u8_array("waver_aims", 256, waver_aim);
-    tg_i16_array("dart_first_vxs", 256, dart_vx_high);
-    tg_u8_array("dart_angles", 256, dart_angle);
-    tg_i16_array("hopper_first_vxs", 256, hopper_vx_high);
-    tg_i16_array("hopper_vxs", 128, hopper_vx);
-    tg_i16_array("spurt_vxs", 256, spurt_vx);
-    tg_u8_array("orbiter_angles", 256, orbiter_angle);
+    box_array("shield_boxes", SHIELD_BOXES, shield_box);
+    tg_i16_array("emitter_first_vxs", PAIR, emitter_vx_high);
+    tg_i16_array("emitter_first_vys", PAIR, emitter_vy_high);
+    tg_i16_array("emitter_vxs", PAIR, emitter_vx);
+    tg_i16_array("emitter_pulls", PAIR, emitter_pull);
+    tg_i16_array("scatter_first_vxs", PAIR, scatter_vx_high);
+    tg_i16_array("flight_second_pulls", PAIR, flight_second_pull);
+    tg_u8_array("glow_list_numbers", GLOW_LIST_NUMBERS, glow_list_number);
+    box_array("glow_boxes", GLOW_BOXES, glow_box);
+    tg_u8_array("flicker_delays", PAIR, flicker_delay);
+    tg_i16_array("waver_first_vxs", PAIR, waver_vx_high);
+    tg_u8_array("waver_headings", WAVER_HEADINGS, waver_heading);
+    tg_u8_array("waver_aims", PAIR, waver_aim);
+    tg_i16_array("dart_first_vxs", PAIR, dart_vx_high);
+    tg_u8_array("dart_angles", DART_ANGLES, dart_angle);
+    tg_i16_array("hopper_first_vxs", PAIR, hopper_vx_high);
+    tg_i16_array("hopper_vxs", PAIR, hopper_vx);
+    tg_i16_array("spurt_vxs", SPURT_VXS, spurt_vx);
+    tg_u8_array("orbiter_angles", ORBITERS, orbiter_angle);
     tg_print("    .orbiter_places = {");
-    for (unsigned i = 0; i < 128u; i++)
+    for (unsigned i = 0; i < ORBITERS; i++)
         tg_print("%s{ 0x%02X, 0x%02X },", i % 8 == 0 ? "\n        " : " ", stage16_orbiter_x(i), stage16_orbiter_y(i));
     tg_print("\n    },\n");
-    tg_u8_array("orbiter_sides", 256, orbiter_side);
+    tg_u8_array("orbiter_sides", ORBITERS, orbiter_side);
     tg_print("    .bubble_lists = {");
     for (unsigned i = 0; i <= BUBBLE_PICKS; i++)
         tg_print("\n        [%u] = bubble_list_%u,", i, i);
@@ -126,8 +137,8 @@ static void emit_boss(void)
     for (unsigned i = 0; i < S16B_LISTS; i++)
         tg_print(" list_%u,", i);
     tg_print(" },\n");
-    tg_u8_array("channels", 256, boss_channel);
-    tg_u8_array("hit_times", 256, boss_hit_time);
+    tg_u8_array("channels", BOSS_CHANNELS, boss_channel);
+    tg_u8_array("hit_times", BOSS_HIT_TIMES, boss_hit_time);
     tg_u8_array("drop_xs", 8, boss_drop_x);
     tg_u8_array("after_cues", 16, boss_after_cue);
     tg_i16_array("launch_vxs", 2, boss_launch_vx);

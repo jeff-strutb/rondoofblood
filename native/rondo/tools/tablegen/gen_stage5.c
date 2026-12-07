@@ -27,7 +27,19 @@ static void load(unsigned character, uint8_t fill)
 }
 
 /* ---- the sizes of the schema (src/data/stage5_data.h), checked against it by _Static_assert at the end of the text ---- */
-#define TILE_RECORD_BYTES 263u
+#define TILE_RECORDS 3u                 /* STAGE5_TILE_RECORDS: TILE_RECORDS $B3A7 to $B3D6, sixteen bytes each */
+#define TILE_RECORD_BYTES 16u
+#define TILE_SPEED_PAIRS 5u             /* STAGE5_TILE_SPEEDS: a record's bytes 6 to 15 */
+#define TILE_ENTRIES 32u                /* STAGE5_TILE_ENTRIES: $B3B7 to $B3D6 */
+#define WALL_BROKEN_FRAMES 7u           /* STAGE5_WALL_BROKEN_FRAMES: $AF3E to $AF44 */
+#define STONES 6u                       /* STAGE5_STONES: $B208 to $B219, six bytes each of three tables */
+#define B2_FACES_STATES 10u             /* STAGE5_B2_FACES_STATES: $C80D to $C816 */
+#define B2_GRAB_STATES 10u              /* STAGE5_B2_GRAB_STATES: $C842 to $C84B */
+#define B2_BOX_FRAMES 23u               /* STAGE5_B2_BOX_FRAMES: $CF4A to $CF60 */
+#define C_HEAD_STATES 16u               /* STAGE5_C_HEAD_STATES: $CFDA to $CFE9 */
+#define C_BODY_FRAMES 37u               /* STAGE5_C_BODY_FRAMES: $D56F to $D5B8, a pair a frame */
+#define E_SPLASH_FRAMES 4u              /* STAGE5_E_SPLASH_FRAMES: $D925 to $D928 */
+#define E_DRIFT_ENDS 2u                 /* STAGE5_E_DRIFT_ENDS: $DB1E to $DB1F */
 #define BANNERS 2u
 #define GLYPH_PLACES 16u
 #define COLUMN_PLACES 3u               /* the entries the stream's columns reach (column_entries_check) */
@@ -39,19 +51,19 @@ static void load(unsigned character, uint8_t fill)
 #define STREAM_HIGH 0xE000u
 #define WAVE_RUNS 12u
 #define WAVE_PHASES 8u
-#define EXPIRE_PICKS 128u
+#define EXPIRE_PICKS 2u                 /* STAGE5_EXPIRE_PICKS: the two words of EXPIRE_LISTS $BDF8 to $BDFB (the first list starts at $BDFC) */
 #define FACE_FRAMES 5u
 #define TOSS_PHASES 3u
-#define B2_HITBOX_ROWS 64u
+#define B2_HITBOX_ROWS 8u               /* STAGE5_B2_HITBOX_ROWS: $CF61 to $CF80 */
 #define C_CHOICE_ROWS 2u
 #define C_BURST_BOXES 6u
 #define C_FLAME_SPREADS 7u
 #define C_HEAD_BOXES 35u
 #define D_STRIP_PLACES 10u
-#define D_DAGGER_BOXES 64u
+#define D_DAGGER_BOXES 10u              /* STAGE5_D_DAGGER_BOXES: $D71D to $D744 */
 #define D_SHIELD_BOXES 35u
 #define D_ARGUMENTS 8u
-#define E_TRAIL_ROWS 128u
+#define E_TRAIL_ROWS 8u                 /* STAGE5_E_TRAIL_ROWS: $D98C to $D99B */
 #define EXTRA_THROWS 2u
 #define EXTRA_BOXES 20u
 #define SHARED_PHASE_WAITS 12u
@@ -81,18 +93,14 @@ static void size_is(const char *field, unsigned count)
 static int16_t whole(uint8_t high) { return (int16_t)((uint16_t)high << 8); }
 
 /* ---- the readers as functions of one index, for the array helpers ---- */
-static uint8_t a_tile_record(unsigned i) { return i < 256u ? stage5_tile_record((uint8_t)i, 0) : stage5_tile_record(255u, i - 255u); }
-static uint8_t a_tile_entry(unsigned i) { return stage5_tile_entry((uint8_t)i); }
+static uint8_t a_tile_entry(unsigned i) { return stage5_tile_entry((uint8_t)i); }   /* the original's byte index, the row times 16 plus the hit */
 static uint8_t a_wall_broken_frame(unsigned i) { return stage5_wall_broken_frame((uint8_t)i); }
-static uint8_t a_stone_x(unsigned i) { return stage5_stone_x_offset((uint8_t)i); }
+static int8_t a_stone_x(unsigned i) { return (int8_t)stage5_stone_x_offset((uint8_t)i); }
 static uint8_t a_stone_y(unsigned i) { return stage5_stone_y_offset((uint8_t)i); }
 /* the stone's speed byte was the speed's low byte (its fraction) over a high byte of 0: the whole value is the byte */
 static int16_t a_stone_speed(unsigned i) { return (int16_t)stage5_stone_speed((uint8_t)i); }
 static uint8_t a_carry_time(unsigned i) { return stage5_carry_time((uint8_t)i); }
 static int16_t a_spark_speed(unsigned i) { return whole(stage5_spark_speed((uint8_t)(i << 1))); }
-/* the tile pieces' speeds: the record's fields 6 and 7 by the record's offset in a byte */
-static int16_t a_tile_vx(unsigned i) { return whole(stage5_tile_record((uint8_t)i, 6)); }
-static int16_t a_tile_vy(unsigned i) { return whole(stage5_tile_record((uint8_t)i, 7)); }
 static uint8_t a_face_frame(unsigned i) { return stage5_face_frame((uint8_t)i); }
 
 static uint8_t b1_toss_kind(unsigned i) { return stage5_toss_kind((uint8_t)i); }
@@ -120,7 +128,7 @@ static int16_t c_flame_launch_speed(unsigned i) { return whole(stage5_c_flame_la
 static uint8_t c_flame_launch_angle(unsigned i) { return stage5_c_flame_launch_angle(i); }
 static uint8_t c_flame_spread(unsigned i) { return stage5_c_flame_spread((uint8_t)i); }
 static uint8_t c_head_faces_player(unsigned i) { return stage5_c_head_faces_player((uint8_t)i); }
-static int16_t c_body_speed(unsigned i) { return whole(stage5_c_body_speed((uint8_t)i)); }
+static int16_t c_body_speed(unsigned row, unsigned col) { return whole(stage5_c_body_speed((uint8_t)(row * 2u + col))); }
 
 static int16_t d_walk_speed(unsigned i) { return whole(stage5_d_walk_speed((uint8_t)i)); }
 static uint8_t d_next_attack(unsigned i) { return stage5_d_next_attack((uint8_t)i); }
@@ -143,7 +151,16 @@ static uint8_t e_fish_x(unsigned i) { return stage5_fish_x((uint8_t)i); }
 static uint8_t shared_mark_dx(unsigned i) { return stage5_shared_mark_dx(i); }
 static uint8_t shared_phase(unsigned i) { return stage5_shared_phase(i); }
 static uint8_t shared_phase_wait(unsigned i) { return stage5_shared_phase_wait(i); }
-static uint8_t shared_piece_pick(unsigned i) { return stage5_shared_piece_pick(i); }
+/* The piece's pick is the original's byte offset of a word of the step lists (0 or 6, added to twice the phase): the game's reader of
+   the lists takes the entry, so the pick is written as the entry it moves the phase on by (0 or 3). */
+static uint8_t shared_piece_pick(unsigned i)
+{
+    unsigned pick = stage5_shared_piece_pick(i);
+
+    if ((pick & 1u) != 0)
+        tg_fail("stage 5's piece pick %u is %u, not the even byte offset of a word", i, pick);
+    return (uint8_t)(pick / 2u);
+}
 static int16_t shared_throw_speed(unsigned i) { return whole(stage5_shared_throw_speed(i)); }
 static int16_t shared_sideways_speed(unsigned i) { return whole(stage5_shared_sideways_speed(i)); }
 static uint8_t shared_distance_state(unsigned i) { return stage5_shared_distance_state(i); }
@@ -239,9 +256,6 @@ static void list_one(const char *field, const char *name)
 
 /* ---- a ---- */
 
-/* The words of the tile pieces' records, y in a byte plus a field 0 to 7: the fields stage5_a_tile.c names are 0 to 6, and the
-   speeds' second byte is the field after the first (FIELD_RECORD_SPEEDS + 1 = 7). */
-static uint8_t a_record_at(unsigned i) { return a_tile_record(i); }
 
 static TileWord glyph_place(unsigned i) { return stage5_glyph_place((uint8_t)(i << 1)); }
 static TileWord wave_destination(unsigned i) { return stage5_wave_destination((uint8_t)(i << 1)); }
@@ -525,15 +539,26 @@ static void emit(void)
     tg_print("\nconst Stage5Data stage5_data = {\n");
 
     /* ---- a ---- */
-    /* Tile piece records (kind $17): the record offset is the start argument times 16 in a byte, or that plus twice the breaks
-       taken in a byte (stage5_a_tile.c); the fields are 0 to 6 and the speeds' second byte, field 7. So 255 + 7 + 1 bytes. */
-    u8s("a_tile_records", TILE_RECORD_BYTES, a_record_at);
-    i16s("a_tile_vxs", 256, a_tile_vx);
-    i16s("a_tile_vys", 256, a_tile_vy);
-    /* The entries: the row times 16 plus the hit taken, in a byte. */
-    u8s("a_tile_entries", 256, a_tile_entry);
-    /* The broken wall's frame by start argument: a byte. */
-    u8s("a_wall_broken_frames", 256, a_wall_broken_frame);
+    /* Tile piece records (kind $17): TILE_RECORDS $B3A7 to $B3D6, three records of 16 bytes, each as the typed record: the original's byte
+       of record k is stage5_tile_record(16 * k + (f & ~7), f & 7) (the original's offset is the start argument times 16, or that plus
+       twice the breaks taken); the five speed pairs are its bytes 6 to 15 (whole speeds). */
+    tg_print("    .a_tile_records = {");
+    for (unsigned k = 0; k < TILE_RECORDS; k++) {
+        uint8_t b[TILE_RECORD_BYTES];
+
+        for (unsigned f = 0; f < TILE_RECORD_BYTES; f++)
+            b[f] = stage5_tile_record((uint8_t)(k * TILE_RECORD_BYTES + (f & ~7u)), f & 7u);
+        tg_print("\n        { 0x%02X, 0x%02X, 0x%02X, 0x%02X, 0x%02X, 0x%02X, {", b[0], b[1], b[2], b[3], b[4], b[5]);
+        for (unsigned m = 0; m < TILE_SPEED_PAIRS; m++)
+            tg_print(" { %d, %d },", whole(b[6 + 2 * m]), whole(b[7 + 2 * m]));
+        tg_print(" } },");
+    }
+    tg_print("\n    },\n");
+    size_is("a_tile_records", TILE_RECORDS);
+    /* The entries: the row times 16 plus the hit taken ($B3B7 to $B3D6). */
+    u8s("a_tile_entries", TILE_ENTRIES, a_tile_entry);
+    /* The broken wall's frame by start argument ($AF3E to $AF44). */
+    u8s("a_wall_broken_frames", WALL_BROKEN_FRAMES, a_wall_broken_frame);
     tg_print("    .a_banners = {");
     for (unsigned n = 0; n < BANNERS; n++) {
         unsigned count = 0;
@@ -560,10 +585,10 @@ static void emit(void)
     }
     tg_print(" },\n");
     size_is("a_column_places", COLUMN_PLACES);
-    /* The falling stone's offsets and speed by its start argument: a byte. */
-    u8s("a_stone_x_offsets", 256, a_stone_x);
-    u8s("a_stone_y_offsets", 256, a_stone_y);
-    i16s("a_stone_speeds", 256, a_stone_speed);
+    /* The falling stone's offsets and speed by its start argument: six each. */
+    i8s("a_stone_x_offsets", STONES, a_stone_x);
+    u8s("a_stone_y_offsets", STONES, a_stone_y);
+    i16s("a_stone_speeds", STONES, a_stone_speed);
     /* The waving backdrop: twelve runs (WAVE_RUNS in stage5_a.c) and the phase's three low bits. */
     tile_word_array("a_wave_destinations", WAVE_RUNS, wave_destination);
     tg_print("    .a_wave_sources = {");
@@ -602,9 +627,9 @@ static void emit(void)
     list_one("b2_slash_list", "b2_slash_list");
     list_one("b2_land_list", "b2_land_list");
     u16s("b2_hop_speeds", 2, b2_hop_speed);
-    u8s("b2_faces_player", 256, b2_faces_player);        /* by the object's state, a byte */
-    u8s("b2_grabs", 256, b2_grabs);
-    u8s("b2_hitbox_rows", 256, b2_hitbox_row);           /* by the frame less $59, a byte */
+    u8s("b2_faces_player", B2_FACES_STATES, b2_faces_player);        /* by the object's state, a byte */
+    u8s("b2_grabs", B2_GRAB_STATES, b2_grabs);
+    u8s("b2_hitbox_rows", B2_BOX_FRAMES, b2_hitbox_row);           /* by the frame less $59, a byte */
     u8_rows("b2_hitbox_boxes", B2_HITBOX_ROWS, 4, b2_hitbox_byte);
 
     /* ---- c ---- */
@@ -625,9 +650,9 @@ static void emit(void)
     i16s("c_flame_launch_speeds", 2, c_flame_launch_speed);
     u8s("c_flame_launch_angles", 2, c_flame_launch_angle);
     u8s("c_flame_spreads", C_FLAME_SPREADS, c_flame_spread);
-    u8s("c_head_faces_player", 256, c_head_faces_player);        /* by the head's state, a byte */
+    u8s("c_head_faces_player", C_HEAD_STATES, c_head_faces_player);        /* by the head's state, a byte */
     u8_rows("c_head_boxes", C_HEAD_BOXES, 4, c_head_box);
-    i16s("c_body_speeds", 256, c_body_speed);                     /* by an offset in a byte (DriveBodyBelow093F) */
+    i16_rows("c_body_speeds", C_BODY_FRAMES, 2, c_body_speed);                /* by the frame less one (DriveBodyBelow093F) */
 
     /* ---- d ---- */
     i16s("d_walk_speeds", 2, d_walk_speed);
@@ -665,11 +690,11 @@ static void emit(void)
     /* ---- e ---- */
     u8s("e_minion_kinds", 2, e_minion_kind);
     list_one("e_splash_list", "e_splash_list");
-    u8s("e_splash_dx", 256, e_splash_dx);
+    u8s("e_splash_dx", E_SPLASH_FRAMES, e_splash_dx);
     list_one("e_trail_list", "e_trail_list");
     u8_rows("e_trail_offsets", E_TRAIL_ROWS, 2, e_trail_offset);
     list_one("e_drift_list", "e_drift_list");
-    u8s("e_drift_end_frames", 256, e_drift_end_frame);
+    u8s("e_drift_end_frames", E_DRIFT_ENDS, e_drift_end_frame);
     u8s("e_fish_ys", 4, e_fish_y);
     u8s("e_fish_xs", 8, e_fish_x);
     list_one("e_fish_flight_list", "e_fish_flight_list");

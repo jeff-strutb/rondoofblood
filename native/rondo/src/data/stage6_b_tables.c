@@ -26,6 +26,17 @@ static unsigned within(unsigned index, unsigned count, const char *what)
     return index;
 }
 
+/* An index past the end of the table the reader reads: the original read the bytes after the table, which are another table's or code;
+   no object of the game does (the limit is the table's own extent in the original's overlay, STAGE6_B_* in stage6_b_data.h). */
+static unsigned inside(unsigned index, unsigned count, const char *reader)
+{
+    if (index >= count) {
+        fprintf(stderr, "rondo: %s: index %u, the table has %u entries\n", reader, index, count);
+        exit(1);
+    }
+    return index;
+}
+
 /* The side of the scroll speed's sign: 0 right, 1 left. */
 uint16_t stage6_scroll_drift_step(unsigned side)
 {
@@ -34,12 +45,12 @@ uint16_t stage6_scroll_drift_step(unsigned side)
 
 uint8_t stage6_faces_player(uint8_t state)
 {
-    return stage6_b_data.faces_player[state];
+    return stage6_b_data.faces_player[inside(state, STAGE6_B_FACES_PLAYER_STATES, __func__)];
 }
 
 uint8_t stage6_flip_by_state(uint8_t state)
 {
-    return stage6_b_data.flip_by_state[state];
+    return stage6_b_data.flip_by_state[inside(state, STAGE6_B_FLIP_STATES, __func__)];
 }
 
 FrameList stage6_walk_list(unsigned phase)
@@ -121,15 +132,16 @@ int16_t stage6_arrow_speed(unsigned cue, unsigned axis)
 }
 
 /* Four bytes a frame at four times (frame less 1), in a byte. */
+/* The original masks here: object/enemies_stage0a_temp.c:1802 (the row is the byte of the frame difference shifted left twice, so bits 6 and 7 fall off (64 rows)). */
 Stage6Box stage6_partner_box(uint8_t frame)
 {
     return stage6_b_data.partner_boxes[(uint8_t)(frame - PARTNER_FIRST_FRAME) & 0x3Fu];
 }
 
-/* Four bytes an argument, at the argument quadrupled in a byte. */
+/* Four bytes an argument, at the argument quadrupled in the original. */
 Stage6XRange stage6_x_range(uint8_t arg)
 {
-    return stage6_b_data.x_ranges[arg & 0x3Fu];
+    return stage6_b_data.x_ranges[inside(arg, STAGE6_B_X_RANGES, __func__)];
 }
 
 int16_t stage6_walk_way_speed(unsigned way)
@@ -139,7 +151,7 @@ int16_t stage6_walk_way_speed(unsigned way)
 
 uint8_t stage6_attack_wait(unsigned arg, unsigned round)
 {
-    return stage6_b_data.attack_waits[(uint8_t)((uint8_t)(arg << 2) + (round & 0x03u))];
+    return stage6_b_data.attack_waits[inside((uint8_t)((uint8_t)(arg << 2) + (round & 0x03u)), STAGE6_B_ATTACK_WAITS, __func__)];
 }
 
 int16_t stage6_jump_speed(unsigned way)
@@ -155,7 +167,7 @@ Stage6Velocity stage6_facing_speed(unsigned facing, uint8_t step)
 
 uint8_t stage6_hitbox_dx(uint8_t frame)
 {
-    return stage6_b_data.hitbox_dx[(uint8_t)(frame - HITBOX_FIRST_FRAME)];
+    return stage6_b_data.hitbox_dx[inside((uint8_t)(frame - HITBOX_FIRST_FRAME), STAGE6_B_HITBOX_DX, __func__)];
 }
 
 int16_t stage6_throw_speed(unsigned bit)
@@ -180,17 +192,17 @@ uint8_t stage6_drop_wait(unsigned roll)
 
 Stage6Box stage6_hit_box_92(uint8_t frame)
 {
-    return stage6_b_data.hit_boxes_92[(uint8_t)(frame - FIRST_BOX_92) & 0x3Fu];
+    return stage6_b_data.hit_boxes_92[inside((uint8_t)(frame - FIRST_BOX_92), STAGE6_B_HIT_BOXES_92, __func__)];
 }
 
 Stage6Box stage6_hit_box_ad(uint8_t frame)
 {
-    return stage6_b_data.hit_boxes_ad[(uint8_t)(frame - FIRST_BOX_AD) & 0x3Fu];
+    return stage6_b_data.hit_boxes_ad[inside((uint8_t)(frame - FIRST_BOX_AD), STAGE6_B_HIT_BOXES_AD, __func__)];
 }
 
 uint8_t stage6_staggers_in_state(uint8_t state)
 {
-    return stage6_b_data.staggers_in_state[state];
+    return stage6_b_data.staggers_in_state[inside(state, STAGE6_B_STAGGER_STATES, __func__)];
 }
 
 uint8_t stage6_pattern_substate(unsigned step)

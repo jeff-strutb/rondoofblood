@@ -3,6 +3,9 @@
  * stage_pickups.c, 0259:5DA to 0259:6DB, 025A:009): the table at $A56B names one handler for each kind from $83, the stage's
  * flash, its potion, its meat and its 1-up among them; the rest are the common ones (items.c).
  */
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "audio/audio.h"
 #include "data/object_tables.h"
 #include "object/item_views.h"
@@ -156,6 +159,11 @@ void stage1_item_effect(unsigned slot)
         meat(slot);
     else if (index <= EFFECT_CHANGE_LAST)
         item_change_kind_from_table(slot);
-    else if (index == EFFECT_EXTRA_LIFE)
+    else if (index == EFFECT_EXTRA_LIFE) {
         extra_life(slot);
+    } else {
+        /* every overlay's dispatch reaches this with the entries $03 to $13, so the index is 0 to 16 */
+        fprintf(stderr, "rondo: stage1_item_effect: index %u is past the table of 17 ($00 to $10)\n", index);
+        exit(1);
+    }
 }

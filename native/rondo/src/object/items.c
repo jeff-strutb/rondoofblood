@@ -4,6 +4,9 @@
  * lands, is taken or goes. Every stage overlay carries them at the same places in the objects' banks; what differs by stage is
  * the table of effects an item has when it is taken, which the stage's own file holds (stage1_items.c).
  */
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "audio/audio.h"
 #include "data/object_tables.h"
 #include "math/math.h"
@@ -32,6 +35,15 @@ void score_add_blend(void);
 #define PROBE_HEIGHT_CLEAR 2u
 #define FLICKER_BIT 0x02u
 #define HEARTS_MOST 99u
+#define PICKUP_SCORES 128u              /* item_pickup_score has 128 words (data/object_data.h); the original wraps the doubled marker value in a byte (a value of 128 or more wraps to value - 128: explicit branch in item_score_marker) */
+#define THROWN_ROWS 64u                 /* item_thrown_vx/vy have 64 rows; the rows written are 0 to 8 (stage files, grep THROWN_ROW) */
+
+/* A state past the last the handler table has: stops the run with the routine, the state and the limit. */
+static void item_state_stop(const char *routine, unsigned state, unsigned last)
+{
+    fprintf(stderr, "rondo: %s: state %u is past the last handled (%u)\n", routine, state, last);
+    exit(1);
+}
 
 /*
  * @routine 0519:46A EnterHurtStateOnHit
@@ -104,9 +116,8 @@ bool item_init_from_record(unsigned slot)
 static void bounce_from_angle(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint32_t product = scale_by_cosine((uint8_t)(item_angle(o) >> 8), 256u);
 
-    o->vx = (int16_t)(uint16_t)(product >> 8);
+    o->vx = scale_by_cosine((uint8_t)step_whole((int16_t)item_angle(o)), 256u);
     o->vy = 0x0080;
     item_set_angle(o, (uint16_t)(item_angle(o) + 0x0280u));
 }
@@ -151,11 +162,6 @@ static void fall_until_floor(unsigned slot)
         return;
     object_apply_velocity(slot);
     bounce_from_angle(slot);
-}
-
-void item_fall_until_floor(unsigned slot)
-{
-    fall_until_floor(slot);
 }
 
 /*
@@ -383,11 +389,15 @@ void item_collect_score(unsigned slot)
 void item_start_score_pickup(unsigned slot)
 {
     Object *o = &g.objects[slot];
+    unsigned entry;
 
     object_load_record(slot);
     o->facing_left = 0;
     /* the table's word by the timer (the original indexed it at twice the timer, in a byte) */
-    if (score_add_points(item_pickup_score(MARKER_VALUE(o) & 0x7Fu)))
+    /* the original indexes the word table at twice the value in a byte (reference StartScorePickup, `r.y = (uint8_t)(r.third << 1)`),
+       so a value of 128 or more reads the entry 128 less */
+    entry = MARKER_VALUE(o) >= PICKUP_SCORES ? MARKER_VALUE(o) - PICKUP_SCORES : MARKER_VALUE(o);
+    if (score_add_points(item_pickup_score(entry)))
         give_extra_life();
     o->frame = item_pickup_frame(MARKER_VALUE(o));
     MARKER_COUNT(o) = 0x18;
@@ -404,7 +414,7 @@ void item_drop_off_screen(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (object_px_y(o) >= 0x100 && object_px_y(o) < 0x8000) {
+    if (object_px_y_signed(o) >= 0x100) {
         object_clear(slot);
         return;
     }
@@ -429,7 +439,10 @@ void item_start_thrown(unsigned slot)
     }
     object_load_record(slot);
     o->frame = item_thrown_frame(THROWN_NUMBER(o));
-    row = THROWN_ROW(o) & 0x3Fu;            /* the original's row of four bytes, (row << 2) in a byte */
+    /* the original's row of four bytes is `row << 2` in a byte: a row of 64 or more reads the row 64 less */
+    row = THROWN_ROW(o);
+    if (row >= THROWN_ROWS)
+        row -= THROWN_ROWS;
     o->vx = item_thrown_vx(row);
     o->vy = item_thrown_vy(row);
 }
@@ -510,7 +523,7 @@ void item_run_state(unsigned slot, ItemHandler effect, ItemHandler last)
     case 4: item_land_then_clear(slot); break;
     case 5: if (effect) effect(slot); break;
     case 6: if (last) last(slot); break;
-    default: break;
+    default: item_state_stop("item_run_state", g.objects[slot].state, 6); break;
     }
 }
 
@@ -531,7 +544,7 @@ void item_hurt_check_then_jump_by_state(unsigned slot, ItemHandler effect)
     case 3: item_fall_then_wait(slot); break;
     case 4: item_fall_then_clear(slot); break;
     case 5: if (effect) effect(slot); break;
-    default: break;
+    default: item_state_stop("item_hurt_check_then_jump_by_state", g.objects[slot].state, 5); break;
     }
 }
 
@@ -547,6 +560,6 @@ void item_score_marker(unsigned slot)
     case 0: item_start_score_pickup(slot); break;
     case 1: item_fall_then_state(slot); break;
     case 2: item_clear_when_count_ends(slot); break;
-    default: break;
+    default: item_state_stop("item_score_marker", g.objects[slot].state, 2); break;
     }
 }

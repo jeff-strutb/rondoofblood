@@ -98,11 +98,16 @@ typedef struct CopyStep {
 #define SPRITE_ORDER_ENTRIES 0x58       /* the objects a draw order lists */
 
 typedef struct SpritePart {
-    uint8_t flags;                      /* the sprite's size and flip bits, as the sprite table's high byte takes them (bit 0: wide) */
-    uint8_t y;                          /* its Y offset from the object's, a signed byte */
-    uint8_t x;                          /* its X offset, a signed byte (mirrored when the object faces left) */
-    uint8_t pattern;                    /* the low byte of its pattern number */
-    uint8_t attribute;                  /* its attribute: the pattern's high bits in bits 4 to 6, palette and flip in the rest */
+    bool wide;                          /* 32 pixels wide, else 16 */
+    bool flip_x;                        /* mirrored across */
+    bool flip_y;                        /* mirrored down */
+    uint8_t height_code;                /* 0 16 pixels, 1 32, 2 and 3 64 */
+    int8_t y;                           /* its Y offset from the object's */
+    int8_t x;                           /* its X offset (mirrored when the object faces left) */
+    uint16_t cell;                      /* the sprite's cell: the pattern number halved (its bit 0 is not part of the cell), 9 bits */
+    uint8_t pattern_high;               /* bits 8 to 10 of the pattern number: the object's palette add can carry up through them into front */
+    bool front;                         /* in front of the layer */
+    uint8_t palette;                    /* 0 to 15 */
 } SpritePart;
 
 /* How many parts frame `frame` of sprite set `set` has; 0 when the set or the frame has no description. */

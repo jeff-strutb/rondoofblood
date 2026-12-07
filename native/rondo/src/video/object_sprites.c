@@ -4,6 +4,8 @@
  * is one entry of the sprite list (video.h), built from the part's data with its position, size, cell, palette, flips and
  * priority as fields.
  */
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "data/video_tables.h"
@@ -19,60 +21,65 @@
 #define Y_LIMIT 0x130                   /* a part shows with its Y word below this, counted from 0 */
 #define X_LIMIT 0x120
 #define SKIP_ALTERNATE_FRAMES 0x10      /* an object whose attribute has this bit shows on alternate frames */
-#define PART_WIDE 0x01u                 /* a part's flags: 32 pixels wide */
-#define PART_FLIP_X 0x08u               /* mirrored across */
-#define PART_HEIGHT_SHIFT 4             /* its height: 0 16 pixels, 1 32, 2 and 3 64 */
-#define PART_HEIGHT_MASK 0x03u
-#define PART_FLIP_Y 0x80u               /* mirrored down */
-#define ATTRIBUTE_FRONT 0x80u           /* a part's attribute: in front of the layer */
-#define ATTRIBUTE_PALETTE 0x0Fu
-#define ATTRIBUTE_CELL_SHIFT 4          /* the part's attribute holds bits 8 to 10 of its pattern number in bits 4 to 6 */
-#define ATTRIBUTE_CELL_MASK 0x70u
-#define PATTERN_CELL_MASK 0x1FFu        /* the pattern counts 32-word halves of a cell: its bit 0 is not part of the cell */
+
+/* The object a draw-order entry names: the table's entries are slot numbers, so one past the slots stops the run. */
+static const Object *drawn_object(unsigned object)
+{
+    if (object >= OBJECT_SLOTS) {
+        fprintf(stderr, "rondo: object_sprites_write: draw order names slot %u, the limit is %u\n", object, (unsigned)OBJECT_SLOTS);
+        exit(1);
+    }
+    return &g.objects[object];
+}
 
 /* One object's parts; true when the room for sprites ran out. */
 static bool emit_object(unsigned object, int *room)
 {
-    const Object *o = &g.objects[object % OBJECT_SLOTS];
+    const Object *o = drawn_object(object);
     unsigned ypos = (unsigned)(object_px_y(o) + Y_BIAS) & 0xFFFFu;
     unsigned xpos = (unsigned)(object_px_x(o) + X_BIAS) & 0xFFFFu;
     unsigned parts = sprite_frame_parts(o->sprite_set, o->frame);
 
     for (unsigned index = 0; index < parts; index++) {
         SpritePart part = sprite_frame_part(o->sprite_set, o->frame, index);
-        unsigned flags = part.flags, wide = flags & 1u;
-        unsigned y = (unsigned)(ypos + (int8_t)part.y) & 0xFFFFu;
-        int xoff = o->facing_left ? (int8_t)(uint8_t)(sprite_mirror_x(wide) - part.x) : (int8_t)part.x;
+        unsigned wide = part.wide;
+        unsigned y = (unsigned)(ypos + part.y) & 0xFFFFu;
+        int xoff = o->facing_left ? (int8_t)(uint8_t)(sprite_mirror_x(wide) - part.x) : part.x;
         unsigned x = (unsigned)(xpos + xoff) & 0xFFFFu;
-        unsigned attribute, palette = o->sprite_attr & 0x0Fu;
+        unsigned palette = o->sprite_attr & 0x0Fu;
+        unsigned part_palette = part.palette;
+        unsigned high_group = (unsigned)part.front << 3 | part.pattern_high;
+        bool flip_x = part.flip_x, front;
         npce_sprite sprite;
-        unsigned height_code, pattern;
 
         if (y >= Y_LIMIT)
             continue;
         if (x >= X_LIMIT || (x < 0x100 && x < sprite_least_x(wide) && (x >> 8) == 0))
             continue;
         if (o->facing_left)
-            flags ^= 0x08u;
-        if (o->sprite_attr & 0x80u)
-            attribute = (part.attribute & 0x80u) | palette;
-        else if (o->sprite_attr & 0x40u)
-            attribute = (part.attribute + palette) & 0x8Fu;
-        else
-            attribute = part.attribute & 0x8Fu;
-        attribute = (attribute ^ (o->sprite_flip & 0x80u)) & 0xFFu;
-        pattern = part.pattern | ((part.attribute & ATTRIBUTE_CELL_MASK) >> ATTRIBUTE_CELL_SHIFT) << 8;
-        height_code = (flags >> PART_HEIGHT_SHIFT) & PART_HEIGHT_MASK;
+            flip_x = !flip_x;
+        /* The part's attribute byte (front in bit 7, the pattern's bits 8 to 10 in bits 4 to 6, the palette in bits 0 to 3) took the
+           object's palette by an add when the object's attribute bit 6 was set: the palette's carry went up through those bits. */
+        if (o->sprite_attr & 0x80u) {
+            part_palette = palette;
+        } else if (o->sprite_attr & 0x40u) {
+            part_palette += palette;
+            high_group += part_palette >> 4;
+            part_palette &= 0x0Fu;
+        }
+        front = ((high_group >> 3) & 1u) != 0;
+        if (o->sprite_flip & 0x80u)
+            front = !front;
         memset(&sprite, 0, sizeof sprite);
         sprite.x = (int32_t)x - X_BIAS;
         sprite.y = (int32_t)y - Y_BIAS;
-        sprite.width = (flags & PART_WIDE) ? 32 : 16;
-        sprite.height = (uint16_t)(height_code == 0 ? 16 : height_code == 1 ? 32 : 64);
-        sprite.cell = (uint16_t)((pattern >> 1) & PATTERN_CELL_MASK);
-        sprite.palette = (uint8_t)(attribute & ATTRIBUTE_PALETTE);
-        sprite.in_front = (attribute & ATTRIBUTE_FRONT) != 0;
-        sprite.hflip = (flags & PART_FLIP_X) != 0;
-        sprite.vflip = (flags & PART_FLIP_Y) != 0;
+        sprite.width = wide ? 32 : 16;
+        sprite.height = (uint16_t)(part.height_code == 0 ? 16 : part.height_code == 1 ? 32 : 64);
+        sprite.cell = part.cell;
+        sprite.palette = (uint8_t)part_palette;
+        sprite.in_front = front;
+        sprite.hflip = flip_x;
+        sprite.vflip = part.flip_y;
         sprite_put(sprite);
         if (--*room < 0)
             return true;
@@ -108,7 +115,7 @@ void object_sprites_write(void)
         return;
     for (unsigned i = 0; i < SPRITE_ORDER_ENTRIES; i++) {
         unsigned object = list[i];
-        const Object *o = &g.objects[object % OBJECT_SLOTS];
+        const Object *o = drawn_object(object);
         bool shows = o->frame != 0;
 
         if (shows && (o->sprite_attr & SKIP_ALTERNATE_FRAMES))

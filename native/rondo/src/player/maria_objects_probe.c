@@ -10,12 +10,14 @@
 
 #include "player/maria_e2.h"
 #include "player/maria_objects_internal.h"
+#include "video/picture_places.h"
 
 enum {
     SOLID_BITS = 0x11,                                  /* the tile's bit 0 (solid) and bit 4 */
     SOLID_OR_LEDGE_BITS = 0x31,                         /* those and bit 5 */
     SLOPE_BIT = 0x80,
-    POINT_ROW_FIRST = 0x6080, POINT_ROW_GAP = 0x40, POINT_ROW_POINTS = 6, STAGE_STEP_DONE = 1
+    SCREEN_ROWS = 0x100,                                /* the rows of the screen an object lies on */
+    POINT_ROW_POINTS = 6, STAGE_STEP_DONE = 1
 };
 
 /*
@@ -28,13 +30,13 @@ enum {
 static uint8_t probe(unsigned slot, uint16_t across, uint16_t down, uint8_t *depth)
 {
     Object *o = &g.objects[slot];
-    unsigned low = (unsigned)object_px_y_in_screen(o) + (down & 0xFF);
+    unsigned low = (unsigned)object_px_y_in_screen(o) + (down & 0xFF);     /* her place in the screen plus the offset's low byte */
     uint16_t x = (uint16_t)(object_px_x(o) + across);
     TerrainPoint point;
 
     if (depth != NULL)
         *depth = (uint8_t)low;
-    if (low > 0xFF)
+    if (low >= SCREEN_ROWS)                             /* the point lies below the bottom of the screen the object is on */
         return 0;
     /* no carry out of the low byte (checked above), so the pixel's Y plus `down` as one 16-bit add is the original's low-byte add and
        the screen's add without that carry */
@@ -75,18 +77,24 @@ uint8_t maria_object_probe_at_solid(unsigned slot, int8_t across, int8_t down)
     return (uint8_t)(maria_object_probe_at(slot, across, down, NULL) & SOLID_BITS);
 }
 
+/* The read left the processor's negative flag set: for an answer of an ordinary tile the flag is the answer's bit 7, a slope (the
+   reference's maria_tile_read, include/maria_objects.h, `default:` of its switch); a point past the bottom answers 0 either way. */
+static bool answer_leaves_negative(uint8_t answer)
+{
+    return (answer & SLOPE_BIT) != 0;
+}
+
 /*
  * @routine 01E2:431 MariaObjectProbeBelow
  * WHAT IT DOES: Reads the terrain `down` rows (0 to 255, not signed) straight below an object: bits 0 and 4 of the answer, or
- * nothing when the read leaves its negative flag set. Taken here as the answer's bit 7 (a slope): that is what the stage's read
- * leaves in the normal case; a point past the bottom answers 0 either way.
+ * nothing when the read leaves its negative flag set (answer_leaves_negative).
  * WAITS: no.
  */
-uint8_t maria_object_probe_below(unsigned slot, int8_t down)
+uint8_t maria_object_probe_below(unsigned slot, uint8_t down)
 {
-    uint8_t answer = probe(slot, 0, (uint8_t)down, NULL);
+    uint8_t answer = probe(slot, 0, down, NULL);
 
-    if ((answer & SLOPE_BIT) != 0)
+    if (answer_leaves_negative(answer))
         return 0;
     return (uint8_t)(answer & SOLID_BITS);
 }
@@ -97,15 +105,15 @@ uint8_t maria_object_probe_below(unsigned slot, int8_t down)
  * the depth is how far into the tile the point lies.
  * WAITS: no.
  */
-uint8_t maria_object_probe_below_any(unsigned slot, int8_t down, uint8_t *depth)
+uint8_t maria_object_probe_below_any(unsigned slot, uint8_t down, uint8_t *depth)
 {
-    return (uint8_t)(probe(slot, 0, (uint8_t)down, depth) & SOLID_OR_LEDGE_BITS);
+    return (uint8_t)(probe(slot, 0, down, depth) & SOLID_OR_LEDGE_BITS);
 }
 
 /*
  * @routine 01E1:473 MariaStagePointStep
  * @routine 01E1:456 MariaStagePointRow
- * WHAT IT DOES: Gives the stage's clearing of its bit rows (its vector at $8009) six points $40 apart from $6080, each with her
+ * WHAT IT DOES: Gives the stage's clearing of its bit rows (its vector at $8009) six points 4 tiles apart from tile 0x608, each with her
  * dissolve phase as the progress; what the stage leaves of it after the last point is her phase afterwards (the record reloads it from
  * the phase before every point and keeps the last's). Her dissolve clock counts one down; true when it reaches 0.
  * WAITS: no.
@@ -113,13 +121,13 @@ uint8_t maria_object_probe_below_any(unsigned slot, int8_t down, uint8_t *depth)
 static bool point_row(void)
 {
     Object *she = maria();
-    uint16_t address = POINT_ROW_FIRST;
+    TileWord place = { DEATH_POINT_FIRST_TILE, 0 };
     uint8_t progress = OBJECT_DISSOLVE_PHASE(she);
     unsigned count;
 
     for (count = POINT_ROW_POINTS; count != 0; count--) {
-        progress = stage_clear_bit_rows(address, OBJECT_DISSOLVE_PHASE(she));
-        address = (uint16_t)(address + POINT_ROW_GAP);
+        progress = stage_clear_bit_rows_at(place, OBJECT_DISSOLVE_PHASE(she));
+        place.tile += DEATH_POINT_GAP_TILES;
     }
     OBJECT_DISSOLVE_PHASE(she) = progress;
     return --OBJECT_DISSOLVE_CLOCK(she) == 0;

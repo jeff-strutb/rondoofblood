@@ -14,6 +14,7 @@
 #include "object/stage8.h"
 #include "player/player.h"
 
+#define FIRST_SCREEN_END 0x0100u        /* a pixel position from here on is off the first screen */
 #define KIND_EYE 0x26
 #define KIND_WHIP 0x27
 #define KIND_PIECE 0x9C
@@ -25,9 +26,7 @@
 typedef OBJECT_OWN_VIEW {
     uint8_t heading;                    /* the angle it moves at */
     uint8_t wait;                       /* its frames once broken */
-    uint8_t unused[OWN_3618 - OWN_3568];
     uint8_t sway;                       /* the angle of its speed's swing */
-    uint8_t unused2[OWN_36C8 - OWN_3670];
     uint8_t bounces;                    /* its bounces coming in from the side */
 } Nest;
 OBJECT_OWN_FITS(Nest);
@@ -45,6 +44,17 @@ typedef OBJECT_OWN_VIEW {
 } Whip;
 OBJECT_OWN_FITS(Whip);
 
+/* The slot `by` away from `slot`. The reference works these out in a byte and indexes its object arrays with it (stage08_calls_c.c:1137,
+   1451, 1456; leaf_c.c:1422-1427): past the last slot it reads other memory, so a slot out of range stops the run. */
+static unsigned neighbour(const char *routine, unsigned slot, int by)
+{
+    unsigned n = slot + (unsigned)by;
+
+    if (n >= OBJECT_SLOTS)
+        stage8_stop(routine, "slot", n, OBJECT_SLOTS);
+    return n;
+}
+
 static Nest *nest_of(Object *o) { return OBJECT_OWN(Nest, o); }
 static Whip *whip_of(Object *o) { return OBJECT_OWN(Whip, o); }
 
@@ -60,7 +70,7 @@ static Whip *whip_of(Object *o) { return OBJECT_OWN(Whip, o); }
 #define WHIP_FIRST_WAIT 3
 #define WHIP_WAIT_STEP 8
 #define HOME_TURN 1
-#define HOME_ABOVE_PLAYER 0xFFE0u       /* it homes on the point $20 above the player */
+#define HOME_ABOVE_PLAYER (-0x20)       /* it homes on the point $20 above the player */
 #define HOME_SWING 0x00C0u
 #define HOME_SPEED 0x0140u
 #define LEAVE_ARG 1                     /* with this start argument and a chain's head in slot $10, it leaves upward */
@@ -80,14 +90,14 @@ enum { NEST_START, NEST_WAIT_PLAYER, NEST_OPEN, NEST_HOME, NEST_BROKEN, NEST_FRO
  */
 static void break_when_hit(unsigned slot, Object *o)
 {
-    Object *eye = &g.objects[(slot + 1u) % OBJECT_SLOTS];
+    Object *eye = &g.objects[neighbour("BreakUpWhenHit0D5C", slot, 1)];
 
     if ((o->hit_status & 0x80u) == 0 || o->state == NEST_BROKEN)
         return;
     eye->kind = KIND_PIECE;
     eye->state = 0;
     for (unsigned piece = 0; piece < STAGE8_WHIP_PIECES; piece++) {
-        Object *whip = &g.objects[(slot + 2u + piece) % OBJECT_SLOTS];
+        Object *whip = &g.objects[neighbour("BreakUpWhenHit0D5C", slot, 2 + (int)piece)];
 
         whip_of(whip)->burst_wait = stage8_nest_burst_wait(piece);
         whip->hitbox_on = 0;
@@ -105,7 +115,7 @@ static void break_when_hit(unsigned slot, Object *o)
  */
 static void start(unsigned slot, Object *o, Nest *n)
 {
-    unsigned eye = (slot + 1u) % OBJECT_SLOTS;
+    unsigned eye = neighbour("StartWithKind26Partner0D5C", slot, 1);
 
     (void)object_load_record(slot);
     n->wait = NEST_BROKEN_FRAMES;
@@ -131,7 +141,7 @@ static void open(unsigned slot, Object *o)
     o->hitbox_on = OPEN_HITBOX;
     o->health = OPEN_HEALTH;
     for (unsigned piece = 0; piece < STAGE8_WHIP_PIECES; piece++) {
-        unsigned at = (slot + 2u + piece) % OBJECT_SLOTS;
+        unsigned at = neighbour("SpawnSixKind27AfterAnim0D5C", slot, 2 + (int)piece);
         Whip *w;
 
         object_clear(at);
@@ -157,9 +167,9 @@ static void home(unsigned slot, Object *o, Nest *n)
 
     (void)object_play_list(slot, stage8_nest_home_list());
     if (o->start_arg == LEAVE_ARG && g.objects[LEAVE_SLOT].kind == KIND_CHAIN_HEAD) {
-        if (object_y_screen(o) != 0) {
+        if (object_px_y(o) >= FIRST_SCREEN_END) {   /* y_hi not 0: stage08_calls_c.c:1286 */
             for (unsigned k = 0; k < LEAVE_SLOTS; k++)
-                object_clear((slot + k) % OBJECT_SLOTS);
+                object_clear(neighbour("HomeOnPlayerWavering0D5C", slot, (int)k));
             return;
         }
         target = LEAVE_HEADING;
@@ -168,7 +178,7 @@ static void home(unsigned slot, Object *o, Nest *n)
                                       HOME_ABOVE_PLAYER);
     }
     n->heading = turn_angle_toward(n->heading, target, HOME_TURN);
-    swing = (uint16_t)(scale_by_cosine(n->sway, HOME_SWING) >> 8);
+    swing = (uint16_t)scale_by_cosine(n->sway, HOME_SWING);
     n->sway = (uint8_t)(n->sway + 2u);
     object_set_velocity_from_angle(o, n->heading, (uint16_t)(swing + HOME_SPEED));
     object_apply_velocity(slot);
@@ -185,20 +195,20 @@ static void home(unsigned slot, Object *o, Nest *n)
 static void from_side(unsigned slot, Object *o, Nest *n)
 {
     switch (o->substate) {
-    case 0:
-        if (object_x_screen(o) != 0)
+    case 0:                             /* TurnBackPastColumn0D5C: leaf_c.c:1459-1470 */
+        if (object_px_x(o) >= FIRST_SCREEN_END)
             break;
-        if ((uint8_t)object_px_x(o) >= stage8_nest_turn_column(g.objects[PLAYER_SLOT].start_arg)) {
+        if (object_px_x(o) >= stage8_nest_turn_column(g.objects[PLAYER_SLOT].start_arg)) {
             o->vx = SIDE_TURN_SPEED;
             o->substate++;
         }
         break;
-    case 1:
+    case 1:                             /* BounceThreeTimes0D5C: stage08_calls_c.c:1171-1196 */
         object_apply_gravity(slot);
         object_apply_velocity(slot);
-        if (object_y_screen(o) != 0 || (uint8_t)object_px_y(o) < BOUNCE_FLOOR)
+        if (object_px_y(o) >= FIRST_SCREEN_END || object_px_y(o) < BOUNCE_FLOOR)
             break;
-        object_set_px_y(o, BOUNCE_FLOOR);   /* the screen byte is 0 (checked above): the whole pixel, fraction kept */
+        object_set_px_y(o, BOUNCE_FLOOR);   /* its Y pixel, the fraction kept */
         if (n->bounces >= BOUNCES) {
             n->heading = NEST_BOUNCED_HEADING;
             o->state = NEST_OPEN;
@@ -207,8 +217,8 @@ static void from_side(unsigned slot, Object *o, Nest *n)
         o->vy = stage8_nest_bounce(n->bounces);
         n->bounces++;
         break;
-    default:
-        break;
+    default:                            /* the table ActBySubstate0D5C_275Jumps $BA87 holds 2 words, to the routine at $BA8B */
+        stage8_stop("kind $25 (ActBySubstate0D5C_275)", "substate", o->substate, 2);
     }
 }
 
@@ -237,7 +247,8 @@ void stage8_kind_25(unsigned slot)
             object_clear(slot);
         break;
     case NEST_FROM_SIDE: from_side(slot, o, n); break;
-    default: break;
+    default:                            /* the table ActByStateAfterHitCheck0D5CJumps $BA02 to the next routine at $BA0E holds 6 words */
+        stage8_stop("kind $25 (ActByStateAfterHitCheck0D5C)", "state", o->state, 6);
     }
 }
 
@@ -254,13 +265,14 @@ void stage8_kind_26(unsigned slot)
 {
     Object *o = &g.objects[slot];
     const Object *player = &g.objects[PLAYER_SLOT];
-    unsigned nest = (slot + OBJECT_SLOTS - 1u) % OBJECT_SLOTS;
+    unsigned nest;
     uint8_t angle;
 
     if (o->state == 0) {
         (void)object_load_record(slot);
         return;
     }
+    nest = neighbour("FaceTowardPlayer0D5C", slot, -1);
     o->sprite_attr = g.objects[nest].sprite_attr;
     object_copy_place(nest, slot);
     angle = angle_between(object_px_x(o), object_px_y(o), object_px_x(player), object_px_y(player));
@@ -284,8 +296,10 @@ void stage8_kind_26(unsigned slot)
  */
 static void ride_nest(unsigned slot, Object *o, Whip *w)
 {
-    unsigned nest = w->nest % OBJECT_SLOTS;
+    unsigned nest = w->nest;
 
+    if (nest >= OBJECT_SLOTS)           /* the reference's work byte L, read as a slot: RideLeaderThenRelease0D5C stage08_calls_c.c:1346 */
+        stage8_stop("RideLeaderThenRelease0D5C", "nest slot", nest, OBJECT_SLOTS);
     object_copy_place(nest, slot);
     if (g.objects[nest].state < NEST_HOMING)
         return;
@@ -303,9 +317,9 @@ static void ride_nest(unsigned slot, Object *o, Whip *w)
 static void follow_and_move(unsigned slot, Object *o, const Whip *w)
 {
     if (w->number != 0) {
-        object_copy_place((slot + OBJECT_SLOTS - 1u) % OBJECT_SLOTS, slot);
+        object_copy_place(neighbour("FollowAndMoveAtAngle0D5C", slot, -1), slot);
     } else {
-        object_copy_place((slot + OBJECT_SLOTS - 2u) % OBJECT_SLOTS, slot);
+        object_copy_place(neighbour("FollowAndMoveAtAngle0D5C", slot, -2), slot);
         o->y = (o->y + WHIP_BELOW_NEST) & OBJ_POS_MASK;
     }
     object_set_velocity_from_angle(o, (uint8_t)(w->angle >> 8), w->speed);
@@ -320,9 +334,11 @@ static void follow_and_move(unsigned slot, Object *o, const Whip *w)
  */
 static void swing(unsigned slot, Object *o, Whip *w)
 {
-    uint32_t phase;
+    unsigned room;
 
-    o->sprite_attr = g.objects[w->nest % OBJECT_SLOTS].sprite_attr;
+    if (w->nest >= OBJECT_SLOTS)        /* work byte L as a slot: SwingAndSpeedUp0D5C stage08_calls_c.c:1385 */
+        stage8_stop("SwingAndSpeedUp0D5C", "nest slot", w->nest, OBJECT_SLOTS);
+    o->sprite_attr = g.objects[w->nest].sprite_attr;
     follow_and_move(slot, o, w);
     if (w->burst_wait != 0 && --w->burst_wait == 0) {
         sound_play(SOUND_BURST);
@@ -332,10 +348,10 @@ static void swing(unsigned slot, Object *o, Whip *w)
     }
     if (w->speed < WHIP_TOP_SPEED)
         w->speed = (uint16_t)(w->speed + WHIP_SPEED_STEP);
-    w->angle = (uint16_t)(w->angle + (uint16_t)(scale_by_cosine((uint8_t)(w->phase >> 8), WHIP_SWING) >> 8));
-    phase = (uint32_t)w->phase + stage8_whip_phase_step(w->step);
-    w->phase = (uint16_t)phase;
-    if (phase > 0xFFFFu) {
+    w->angle = (uint16_t)(w->angle + scale_by_cosine((uint8_t)(w->phase >> 8), WHIP_SWING));
+    room = 0xFFFFu - w->phase;          /* the reference's add of the step carries (and the angle goes back) when the step is more than this */
+    w->phase = (uint16_t)(w->phase + stage8_whip_phase_step(w->step));
+    if (stage8_whip_phase_step(w->step) > room) {
         w->angle = (uint16_t)(WHIP_ANGLE_START << 8);
         w->step++;
     }
@@ -355,6 +371,7 @@ void stage8_kind_27(unsigned slot)
     case 0: (void)object_load_record(slot); break;
     case 1: ride_nest(slot, o, w); break;
     case 2: swing(slot, o, w); break;
-    default: break;
+    default:                            /* the table ActByState0D5C_3EDJumps $BBFF to the routine at $BC05 holds 3 words */
+        stage8_stop("kind $27 (ActByState0D5C_3ED)", "state", o->state, 3);
     }
 }

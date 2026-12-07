@@ -14,13 +14,21 @@
 #include "object/item_views.h"
 #include "object/stage9.h"
 #include "player/player.h"
+#include <stdio.h>
+#include <stdlib.h>
 
-void start_debris_burst(unsigned slot, unsigned timer);
+/* A state, substate or kind the routine has no case for stops the run with a message (it is not handled silently). */
+static void stop_unhandled(const char *routine, const char *what, unsigned value, unsigned limit)
+{
+    fprintf(stderr, "rondo: %s: %s %u is past the last handled one (%u)\n", routine, what, value, limit);
+    exit(1);
+}
+
 
 #define BELL_SECTION 4u                 /* the section whose lists it expands as it loads (as in stage 4's number) */
 #define RIDER_FACING 0x01u              /* raft_rider bit 0: his facing; bit 1: he rode the raft */
 #define RIDER_RODE 0x02u
-#define BELL_DROP_HIGH 0x03             /* its and his Y speed's high byte as it drops in */
+#define BELL_DROP_VY 0x0300             /* its and his Y speed as it drops in */
 #define PUSH_LINE 0x9Au                 /* the planks' line: it lands at Y low $9A */
 #define DEBRIS_SOUND 0x23
 #define DEBRIS_BELOW 0x08u              /* the debris starts 8 below it */
@@ -59,17 +67,17 @@ void start_debris_burst(unsigned slot, unsigned timer);
 enum BellState { BELL_LOAD, BELL_DROP, BELL_RUN };
 
 /* A push of `push` taken with the scroll (fraction and low byte) reaches the scroll's last screen. */
-static bool push_reaches(uint16_t push, uint32_t scroll, uint8_t screen, uint16_t limit)
+static bool push_reaches(int16_t push, uint32_t scroll, uint8_t screen, uint16_t limit)
 {
-    uint32_t sum = (uint32_t)push + (uint16_t)scroll;      /* the scroll's low byte and fraction are its low 16 bits */
+    uint32_t sum = (uint32_t)(uint16_t)push + (uint16_t)scroll;      /* the scroll's low byte and fraction are its low 16 bits */
 
     return (uint8_t)(screen + (sum > 0xFFFFu ? 1u : 0u)) == (uint8_t)(limit >> 8);
 }
 
 /* The push that takes the scroll back to its screen's start: 0 less its low byte and fraction. */
-static uint16_t push_to_limit(uint32_t scroll)
+static int16_t push_to_limit(uint32_t scroll)
 {
-    return (uint16_t)(0u - (uint16_t)scroll);
+    return (int16_t)(0u - (uint16_t)scroll);
 }
 
 static void zero_pushes(void)
@@ -138,7 +146,7 @@ static void throw_barrels(unsigned slot)
     Stage9Bell *bell = stage9_bell();
     uint8_t screen = g.x_hi_screen[0];
 
-    if ((object_px_x_in_screen(o) & 0x80u) != 0)
+    if (object_px_x_in_screen(o) >= 0x80u)
         return;
     if (object_x_screen(o) != 0)
         return;
@@ -172,7 +180,7 @@ static void throw_barrels(unsigned slot)
  * @routine 0EBB:4D3 BounceUp0EBB
  * WHAT IT DOES: On its plank (substate 0), short of the scroll's last screen down and the path's end: told to bounce it jumps up
  * (substate 1, Y speed -3); else it bobs on its wave. In the air: frame 4, its Y speed and gravity; falling, it lands with debris on
- * the line its X screen gives ($9A plus the screen; any screen from 2, or a carry past $FF, lands it at once); and it carries the
+ * the line its X screen gives ($9A plus the screen; any screen from 2 lands it at once); and it carries the
  * player along Y.
  */
 static void ride_bell(unsigned slot)
@@ -181,7 +189,7 @@ static void ride_bell(unsigned slot)
     Stage9Bell *bell = stage9_bell();
 
     if (o->substate == 0) {
-        if (g.y_hi_screen[0] == (uint8_t)(g.scroll_y_max >> 8))
+        if (g.y_hi_screen[0] == scroll_limit_screen(g.scroll_y_max))
             return;
         if (bell->path == STAGE9_BELL_PATH_END)
             return;
@@ -197,24 +205,23 @@ static void ride_bell(unsigned slot)
     object_apply_velocity_y(slot);
     object_apply_gravity(slot);
     if (o->vy >= 0) {
-        /* the original keeps the X screen in A over its halving: the line is $9A plus the screen, its high byte the screen's half
-           plus the carry */
+        /* The line is $9A plus its X screen. The original adds the screen to $9A (A keeps the screen) and adds the screen's half and the
+           carry into the screen's high byte: that byte is 0 for the screens 0 and 1 and not 0 from screen 2 on (a carry needs screen $66
+           or more, whose half is not 0 either), so from screen 2 on it lands at once. */
         uint8_t screen = object_x_screen(o);
-        uint16_t line = (uint16_t)(screen + LINE_BASE);
-        uint8_t high = (uint8_t)((screen >> 1) + (line > 0xFFu ? 1u : 0u));
 
-        if (high != 0 || object_px_y_in_screen(o) >= (uint8_t)line) {
+        if (screen >= 2 || object_px_y_in_screen(o) >= LINE_BASE + screen) {
             debris_below(slot);
             return;
         }
     }
-    stage9_carry_player_y(slot, (bell->ridden & 0x01u) != 0);
+    stage9_carry_player_y(slot, bell->ridden);
 }
 
 /* @routine 0EBB:533 PushBySpeed0EBB: the player's push its X speed; it stays put in the scroll. */
 static void push_by_speed(Object *o)
 {
-    g.push_x = (uint16_t)o->vx;
+    g.push_x = o->vx;
     o->loop_flags |= LOOP_STAYS_PUT;
 }
 
@@ -231,7 +238,7 @@ static void roll_toward_end(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (g.x_hi_screen[0] == (uint8_t)(g.scroll_x_max >> 8)) {
+    if (g.x_hi_screen[0] == scroll_limit_screen(g.scroll_x_max)) {
         g.player_push &= (uint8_t)~PUSH_RIDING;
         o->vx = 0;
         g.push_x = 0;
@@ -290,8 +297,8 @@ static void path_set_up(void)
     Stage9Bell *bell = stage9_bell();
 
     if (bell->loops >= LOOPS_DONE) {
-        g.stage_vram_buffer[0xBD] = LOOP_TILE_A;
-        g.stage_vram_buffer[0xBE] = LOOP_TILE_B;
+        g.screen_map[0x0B][0x0D] = LOOP_TILE_A;       /* the original's buffer bytes $BD and $BE */
+        g.screen_map[0x0B][0x0E] = LOOP_TILE_B;
         return;
     }
     if (g.x_hi_screen[0] != LOOP_SCREEN)
@@ -334,11 +341,11 @@ static void next_plank_on_screen(unsigned slot)
     if (first_or_last_plank(o, bell))
         return;
     scatter_and_loop(slot);
-    place = (uint16_t)((uint16_t)g.x_hi_screen[0] << 8) + (uint8_t)(object_px_x_in_screen(o) - PLANK_FIRST_FROM) + scroll_px_in_screen(g.scroll_x[0]);
+    /* its X low less $70 stays a byte, as the original's subtraction does (it wraps for an X low under $70) */
+    place = scroll_level_x(0) + (uint8_t)(object_px_x_in_screen(o) - PLANK_FIRST_FROM);
     end = stage9_bell_path_end(bell->path);
-    if ((end >> 8) != (place >> 8))
-        return;
-    if ((uint8_t)place >= (uint8_t)end)
+    /* the original compares the screens for equality, then the low bytes with >=: with equal screens that is place >= end */
+    if ((end >> 8) == (place >> 8) && place >= end)
         bell->path++;
 }
 
@@ -360,9 +367,8 @@ static void next_plank_by_scroll(unsigned slot)
         return;
     scatter_and_loop(slot);
     end = stage9_bell_path_end(bell->path);
-    if ((end >> 8) != g.x_hi_screen[0])
-        return;
-    if (scroll_px_in_screen(g.scroll_x[0]) >= (uint8_t)end)
+    /* the original compares the screen for equality, then the scroll's low byte with >=: with equal screens that is level >= end */
+    if ((end >> 8) == g.x_hi_screen[0] && scroll_level_x(0) >= end)
         bell->path++;
 }
 
@@ -380,13 +386,13 @@ static void follow_slope(unsigned slot)
 
     if ((g.player_push & PUSH_DOWN_SLOPE) != 0)
         return;
-    if (g.y_hi_screen[0] != (uint8_t)(g.scroll_y_max >> 8) && bell->path != STAGE9_BELL_PATH_END) {
+    if (g.y_hi_screen[0] != scroll_limit_screen(g.scroll_y_max) && bell->path != STAGE9_BELL_PATH_END) {
         if (bell_end_after(slot)) {
-            o->y = (o->y + stage9_bell_slope(bell->path)) & 0xFFFFFFu;
+            o->y = (o->y + stage9_bell_slope(bell->path)) & OBJ_POS_MASK;
             zero_pushes();
             return;
         }
-        g.push_y = stage9_bell_slope(bell->path);
+        g.push_y = (int16_t)stage9_bell_slope(bell->path);
         if (push_reaches(g.push_y, g.scroll_y[0], g.y_hi_screen[0], g.scroll_y_max))
             g.push_y = push_to_limit(g.scroll_y[0]);
         return;
@@ -412,8 +418,8 @@ static void bell_load(unsigned slot)
         return;
     }
     player->facing_left = (uint8_t)(g.raft_rider & RIDER_FACING);
-    o->vy = (int16_t)(BELL_DROP_HIGH << 8);         /* state 0 of a bell the stream made: Y speed 0, fraction 0 */
-    object_set_vy_whole(player, BELL_DROP_HIGH);     /* kept, live: the player's Y fraction is his own run-time state */
+    o->vy = BELL_DROP_VY;                           /* state 0 of a bell the stream made: Y speed 0, fraction 0 */
+    object_set_vy_whole(player, BELL_DROP_VY / 256); /* kept, live: the player's Y fraction is his own run-time state */
 }
 
 /*
@@ -450,7 +456,7 @@ static void bell_run(unsigned slot)
     throw_barrels(slot);
     (void)object_play_list(slot, stage9_bell_list());
     pushed = stage9_push_on_when_hit(slot);
-    bell->ridden = (uint8_t)(bell->ridden << 1 | (pushed ? 1u : 0u));
+    bell->ridden = pushed;
     ride_bell(slot);
     o->loop_flags &= (uint8_t)~LOOP_STAYS_PUT;
     roll_toward_end(slot);
@@ -469,7 +475,7 @@ void stage9_kind_22(unsigned slot)
     case BELL_LOAD: bell_load(slot); break;
     case BELL_DROP: bell_drop(slot); break;
     case BELL_RUN: bell_run(slot); break;
-    default: break;
+    default: stop_unhandled("stage9_kind_22", "state", g.objects[slot].state, BELL_RUN); break;
     }
 }
 
@@ -479,17 +485,20 @@ void stage9_kind_22(unsigned slot)
 #define HANG_CHAIN_SLOT 0x14u           /* with the chain (kind $35) under it */
 #define HANG_CHAIN_KIND 0x35
 #define HANG_DROP_FROM_X 0x68u          /* short of the bell's end, on the first screen from X low $68 it drops at 4 */
-#define HANG_DROP_HIGH 0x04
+#define HANG_DROP_VY 0x0400             /* its Y speed as it drops from X low $68 */
 #define HANG_LINE 0x9Au                 /* the rope's line, short of the bell's end */
 #define HANG_ROPE_BACK 0x70u            /* the rope's start: the rolling bell's X less $70 */
 #define HANG_TOP 0xC0                   /* its rope place risen to */
+#define HEIGHT_BELOW_TOP 0x100u         /* the rope's height is its place along the rope less 256 */
+#define HEIGHT_HALF_BELOW 0x80u         /* halved, its place along the rope halved less 128 */
 #define HANG_SWING_DEPTH 0x0C00u        /* its swing: 12 times the sine of its angle about $C0 */
 #define HANG_SWING_STEP 2u
 #define HANG_DOWN_TO 0xFCu
 #define HANG_DOWN_STEP 4u
 #define HANG_DOWN_PLAYER_X 4
 #define HANG_DOWN_PLAYER_Y 2
-#define STEEP_SLOPE 0x04                /* a slope whose word's high byte is 4 */
+#define STEEP_SLOPE_FROM 0x0400u        /* a steep slope is a word from $0400 ... */
+#define STEEP_SLOPE_TO 0x0500u          /* ... to $04FF */
 #define PUSH_KEEP_RIDING 0xF9u
 
 enum HangState { HANG_START, HANG_RISE, HANG_SWING, HANG_DOWN };
@@ -523,7 +532,7 @@ static bool bell_end_below(unsigned slot)
  * @routine 0EBC:011 HalveAbove0EBB
  * @routine 0EBB:783 AboveAll0EBB
  * WHAT IT DOES: The height of the rope at `offset` along it from the rolling bell, over the bell's plank. On scroll screen 3 short of
- * X low $80 it is $FF00 plus the offset. Else: from the offset ($FF00 plus it, halved unless the next plank is steep), down the
+ * X low $80 it is the offset less 256. Else: from the offset (less 256, halved unless the next plank is steep), down the
  * slope by half the way left to the plank's end, or up it where the next plank is steep; at or past the end, no slope.
  */
 static uint16_t plank_height(uint8_t offset)
@@ -532,13 +541,14 @@ static uint16_t plank_height(uint8_t offset)
     unsigned entry = (uint8_t)(stage9_bell()->path - 1u);
     uint16_t level = scroll_level_x(0);
     uint16_t at = (uint16_t)(level + offset - 0x100u + (uint16_t)(object_px_x(bell) - HANG_ROPE_BACK));
-    uint16_t end, height, half;
+    uint16_t end, height, half, slope;
     bool steep;
 
     if (g.x_hi_screen[0] == 0x03 && scroll_px_in_screen(g.scroll_x[0]) < 0x80)
-        return (uint16_t)(0xFF00u | offset);
-    steep = (stage9_bell_slope(entry + 1u) >> 8) == STEEP_SLOPE;
-    height = steep ? (uint16_t)(0xFF00u | offset) : (uint16_t)(0xFF80u | (offset >> 1));
+        return (uint16_t)(offset - HEIGHT_BELOW_TOP);
+    slope = stage9_bell_slope(stage9_bell()->path);
+    steep = slope >= STEEP_SLOPE_FROM && slope < STEEP_SLOPE_TO;
+    height = steep ? (uint16_t)(offset - HEIGHT_BELOW_TOP) : (uint16_t)((offset >> 1) - HEIGHT_HALF_BELOW);
     end = stage9_bell_path_end(entry);
     if (at >= end)
         return height;
@@ -562,11 +572,11 @@ static void hang_by_rope(unsigned slot)
 
     if (!bell_end_below(slot)) {
         if (object_x_screen(o) == 0 && object_px_x_in_screen(o) >= HANG_DROP_FROM_X) {
-            object_set_vy_whole(o, HANG_DROP_HIGH);
+            object_set_vy_whole(o, HANG_DROP_VY / 256);
             object_apply_velocity_y(slot);
             return;
         }
-        base = (uint16_t)((uint16_t)object_y_screen(bell) << 8 | HANG_LINE);
+        base = (uint16_t)(object_y_screen(bell) * 256u + HANG_LINE);
     } else {
         base = object_px_y(bell);
     }
@@ -585,7 +595,7 @@ static void hang_step(unsigned slot)
  * @routine 0EBC:4D1 DropOrNudge0EBC
  * WHAT IT DOES: On the rope: told to bounce, its drop 0 and it jumps up (substate 1, Y speed -3); else it bobs on its wave. In the
  * air: frame 4; its Y speed added into its drop, its drop into its place (the carry into the Y low the original's: the drop's
- * fraction plus the Y fraction twice, the second add's carry), gravity; falling with its drop not negative, it lands with debris.
+ * fraction plus the Y fraction twice, the second add's carry), gravity; falling with bit 7 of the pixel low byte of its drop clear, it lands with debris.
  */
 static void drop_or_nudge(unsigned slot)
 {
@@ -595,6 +605,7 @@ static void drop_or_nudge(unsigned slot)
     uint8_t first, fraction;
     bool carry;
     uint16_t drop;
+    uint8_t drop_low;
 
     if (o->substate == 0) {
         if (h->bounce != 0) {
@@ -617,7 +628,8 @@ static void drop_or_nudge(unsigned slot)
     object_apply_gravity(slot);
     if (o->vy < 0)
         return;
-    if ((drop & 0x0080u) != 0)                  /* bit 7 of the pixels: the original tests its drop word's low byte */
+    drop_low = (uint8_t)drop;                   /* the original tests the sign of the middle byte of its drop (the pixel low byte) */
+    if ((int8_t)drop_low < 0)
         return;
     {
         uint8_t height = object_px_y_in_screen(o);              /* DebrisBelow0EBB from its read of the Y low on */
@@ -654,7 +666,7 @@ static void note_stood_on(unsigned slot)
     Stage9HangingBell *h = hanging_of(slot);
     bool pushed = push_off_when_hit(slot);
 
-    h->ridden = (uint8_t)(h->ridden << 1 | (pushed ? 1u : 0u));
+    h->ridden = pushed;
 }
 
 /*
@@ -719,9 +731,9 @@ static void hang_swing(unsigned slot)
         return;
     }
     before = h->rope_offset;
-    h->rope_offset = (uint8_t)((uint8_t)(scale_by_sine(h->swing, HANG_SWING_DEPTH) >> 16) + HANG_TOP);
-    if ((h->ridden & 0x01u) != 0)     /* B: the player's X screen and fraction are his own run-time state */
-        object_set_px_x_in_screen(player, (uint8_t)(object_px_x_in_screen(player) + (uint8_t)(h->rope_offset - before)));
+    h->rope_offset = (uint8_t)((uint8_t)step_whole(scale_by_sine(h->swing, HANG_SWING_DEPTH)) + HANG_TOP);
+    if (h->ridden)     /* B: the player's X screen and fraction are his own run-time state */
+        object_add_px_x_in_screen(player, h->rope_offset - before);
     h->swing = (uint8_t)(h->swing + HANG_SWING_STEP);
 }
 
@@ -742,7 +754,7 @@ static void hang_down(unsigned slot)
     if (h->rope_offset >= HANG_DOWN_TO)
         return;
     h->rope_offset = (uint8_t)(h->rope_offset + HANG_DOWN_STEP);
-    if ((h->ridden & 0x01u) == 0)
+    if (!h->ridden)
         return;
     /* B: the player's place within his screen moves; his screens and fractions are his own run-time state. */
     object_add_px_x_in_screen(player, HANG_DOWN_PLAYER_X);
@@ -758,10 +770,10 @@ static void hang_down(unsigned slot)
 void stage9_kind_2a(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint8_t high = object_x_screen(o);
+    int8_t high = (int8_t)object_x_screen(o);
 
     if (object_y_screen(o) == 0x01 || object_px_y_in_screen(o) >= 0xE0u
-        || (high != 0 && (high & 0x80u) == 0 && object_px_x_in_screen(o) >= 0x18u)) {
+        || (high > 0 && object_px_x_in_screen(o) >= 0x18u)) {
         object_clear(slot);
         return;
     }
@@ -770,6 +782,6 @@ void stage9_kind_2a(unsigned slot)
     case HANG_RISE: hang_rise(slot); break;
     case HANG_SWING: hang_swing(slot); break;
     case HANG_DOWN: hang_down(slot); break;
-    default: break;
+    default: stop_unhandled("stage9_kind_2a", "state", o->state, HANG_DOWN); break;
     }
 }

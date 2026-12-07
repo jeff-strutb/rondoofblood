@@ -18,6 +18,7 @@
 #include "menu/overlay_tables.h"
 #include "menu/menu_internal.h"
 #include "system/channels.h"
+#include "system/dev_record.h"
 #include "system/dev_state.h"
 #include "system/reset.h"
 #include "system/state.h"
@@ -50,7 +51,7 @@ enum {
     SCRIPT_KIND_1 = 1,
     SCRIPT_KIND_2 = 2,
     SCRIPT_KIND_3 = 3,
-    LIST_CHANNEL_KIND_2 = 2,
+    LIST_CHANNEL_KIND_2 = LIST_KIND_ONCE,
 };
 
 static uint16_t script_at;              /* the script's next command: its place in the script (ending_data.h) */
@@ -114,8 +115,8 @@ static unsigned place_object(const CutsceneStep *c)
  * @routine 010D:157 EndingCommandPlaceTitleObjectA
  * @routine 010D:17E EndingCommandPlaceTitleObjectB
  * WHAT IT DOES: Empties the object, gives it kind 1 and the command's four operands, and its Y place $C8 (the first, object
- * $2E) or $D8 (the second, object $2F). The ending's script has neither command, and kind 1 has no code in this overlay (its
- * table entry is zero), so nothing ever runs these.
+ * $2E) or $D8 (the second, object $2F). The ending's script (gen/ending_data.c) holds the commands 0, 1, 2, 3, 4, 6, 8, 13, 14 and 15 only, so
+ * these two and command 11 are entries of the original's table (010D:806A) that its script does not use.
  */
 static void place_title_object(const CutsceneStep *c, unsigned object, uint8_t y)
 {
@@ -124,7 +125,7 @@ static void place_title_object(const CutsceneStep *c, unsigned object, uint8_t y
     g.objects[object].start_arg = c->title.start_arg;
     GLYPH_STRING(&g.objects[object]) = c->title.string;
     GLYPH_WAIT(&g.objects[object]) = c->title.wait;
-    g.objects[object].y = (uint32_t)y << 8;     /* object_clear above: screen and fraction 0 */
+    object_set_px_y_in_screen(&g.objects[object], y);
 }
 
 /*
@@ -157,8 +158,10 @@ static void place_title_object(const CutsceneStep *c, unsigned object, uint8_t y
  *   15 reads the ADPCM memory into the four pairs of RAM banks from bank base+$10 (EndingCommandLoadBanks 010D:1A5)
  * Returns WAIT_ON while the command waits (the blanking of the screen), and false in `advance` for the end command.
  * WAITS: yes, in command 0 (the screen's blanking waits a frame).
- * The blanking is the game's (screen_clear); the original's block move that zeroes the scroll block after the objects are
- * emptied is the same block the blanking has just zeroed, and nothing between wrote it, so it is not done twice.
+ * The blanking is the game's (screen_clear); the original's block move after the objects are emptied (reference
+ * EndingCommandStartList: block_move_tai of $EE bytes to ScrollXFrac $3E00) fills the block ClearScreenState has just cleared
+ * (include/ram.h: ScrollStateClearEnd $3EEE is "the first byte past what ClearScreenState clears from ScrollXFrac", and
+ * $3E00 + $EE is $3EEE); StartListChannel0Kind2 before it and EndingClearObjects after it do not write the scroll block.
  * Command 15 filled RAM banks from the loaded sound for the VRAM lists; those lists are generated with its bytes, so it does nothing.
  */
 static WaitRun run_command(const CutsceneStep *c, bool *advance)
@@ -206,8 +209,10 @@ static WaitRun run_command(const CutsceneStep *c, bool *advance)
     case COMMAND_PLACE_NEXT:
         object = place_object(c);
         g.objects[object].start_arg = c->place.after[0];
+        LIST_HOLDS(&g.objects[object]) = c->place.list_holds;
         g.objects[object].sprite_set = c->place.after[1];
         g.objects[object].kind = KIND_WAIT_FOR_LIST;
+        dev_record_list_object((unsigned)object, c->place.list_holds, KIND_WAIT_FOR_LIST);
         break;
     case COMMAND_PLACE_TIMED:
         object = place_object(c);
@@ -235,9 +240,9 @@ static WaitRun run_command(const CutsceneStep *c, bool *advance)
                                            those lists are generated with those bytes (tools/tablegen), so nothing is left to do */
         break;
     default:
-        menu_unconverted("a command of the ending's script past the sixteen its table has");
-        *advance = false;
-        break;
+        /* The command table at 010D:806A: 16 words (0x8090 0x80AB 0x8067 0x80CD 0x80F6 0x80C2 0x80B2 0x80BA 0x80C5 0x8157 0x817E
+           0x808A 0x80A4 0x80DC 0x810B 0x81A5), then 0x02A9 0x3185, which are code bytes. */
+        menu_stop("EndingScriptStep", command, 16);
     }
     return WAIT_DONE;
 }
@@ -318,11 +323,14 @@ WaitRun ending_step(void)
     }
 }
 
-/* The tables the palette effects and the list channels read in the ending's bank: kinds 1 and 2 of the effects and the
-   video-memory lists, which the ending's scripts and objects use; the others it does not start (the one list of copies it
-   starts, ending_objects.c start_list_3, has no generated table: gen_ending.c says why). */
+/* The tables the palette effects and the list channels read in the ending's bank: kinds 1 and 2 of the effects, the
+   video-memory lists and the list of copies (kind 3, ending_objects.c start_list_3), which the ending's scripts and objects
+   use; the others it does not start. */
 static const OverlayTables ending_tables = {
-    ending_effect_list, ending_effect_fade_list, 0, 0, 0, 0, 0, ending_vram_list
+    .effect_list = ending_effect_list,
+    .effect_fade_list = ending_effect_fade_list,
+    .copy_list = ending_copy_list,
+    .vram_list = ending_vram_list
 };
 
 /*

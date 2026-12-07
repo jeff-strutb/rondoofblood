@@ -56,7 +56,7 @@ static void lists(void)
     tg_frame_list("shooter_fire_twice_list", stage10_g2_shooter_fire_twice_list());
     tg_frame_list("shooter_fire_end_list", stage10_g2_shooter_fire_end_list());
     tg_frame_list("shooter_fire_frame_list", stage10_g2_shooter_fire_frame_list());
-    for (unsigned i = 0; i < 128u; i++)
+    for (unsigned i = 0; i < 4u; i++)
         if (waver_reached(i)) {
             snprintf(name, sizeof name, "waver_list_%02X", i);
             tg_frame_list(name, stage10_g2_waver_list(i));
@@ -68,49 +68,49 @@ static void emit(void)
     lists();
     tg_print("\nconst Stage10G2Data stage10_g2_data = {\n");
     tg_print("    .shooter_boxes = {");
-    for (unsigned i = 0; i < 256u; i++) {
+    for (unsigned i = 0; i < 40u; i++) {
         Stage10G2Box b = stage10_g2_shooter_box((uint8_t)(i + 0x74u));
 
         tg_print("%s{ 0x%02X, 0x%02X },", i % 8 == 0 ? "\n        " : " ", b.half_w, b.half_h);
     }
     tg_print("\n    },\n    .shooter_walk_list = shooter_walk_list,\n");
-    tg_i16_array("shooter_walk_vxs", 128, shooter_walk_vx);
+    tg_i16_array("shooter_walk_vxs", 2, shooter_walk_vx);
     tg_u8_array("shooter_pick_substates", 8, pick_substate);
     tg_u8_array("shooter_pick_waits", 8, pick_wait);
     tg_print("    .shooter_fire_twice_list = shooter_fire_twice_list,\n    .shooter_fire_end_list = shooter_fire_end_list,\n"
              "    .shooter_fire_frame_list = shooter_fire_frame_list,\n");
-    tg_u8_array("signal_slots", 256, signal_slot);
-    tg_i16_array("shot_start_vxs", 256, shot_start_vx);
-    tg_i16_array("shot_start_vys", 256, shot_start_vy);
-    tg_i16_array("shot_vxs", 128, shot_vx);
-    tg_i16_array("shot_struck_vxs", 128, shot_struck_vx);
-    tg_u8_array("drift_ys", 256, drift_y);
+    tg_u8_array("signal_slots", 14, signal_slot);
+    tg_i16_array("shot_start_vxs", 2, shot_start_vx);
+    tg_i16_array("shot_start_vys", 2, shot_start_vy);
+    tg_i16_array("shot_vxs", 2, shot_vx);
+    tg_i16_array("shot_struck_vxs", 2, shot_struck_vx);
+    tg_u8_array("drift_ys", 8, drift_y);
     tg_i16_array("drift_vxs", 4, drift_vx);
-    tg_u16_array("drift_places", 128, drift_place);
+    tg_u16_array("drift_places", 8, drift_place);
     tg_u8_array("waver_list_numbers", WAVER_PICKS, waver_list_number);
     tg_i16_array("waver_offsets", WAVER_PICKS, waver_offset);
     tg_u16_array("waver_steps", WAVER_PICKS, waver_step);
     tg_print("    .waver_lists = {");
-    for (unsigned i = 0; i < 128u; i++)
+    for (unsigned i = 0; i < 4u; i++)
         if (waver_reached(i))
             tg_print("\n        [0x%02X] = waver_list_%02X,", i, i);
     tg_print("\n    },\n    .segment_boxes = {");
-    for (unsigned i = 0; i < 64u; i++) {
+    for (unsigned i = 0; i < 14u; i++) {
         Stage10G2SegmentBox b = stage10_g2_segment_box((uint8_t)i);
 
         tg_print("%s{ 0x%02X, 0x%02X, 0x%02X, 0x%02X },", i % 4 == 0 ? "\n        " : " ", b.dx, b.dy, b.half_w, b.half_h);
     }
     tg_print("\n    },\n    .signal_points = {");
-    for (unsigned i = 0; i < 64u; i++) {
+    for (unsigned i = 0; i < 8u; i++) {
         Stage10G2Point p = stage10_g2_signal_point(i);
 
         tg_print("%s{ 0x%04X, 0x%04X },", i % 4 == 0 ? "\n        " : " ", p.x, p.y);
     }
     tg_print("\n    },\n");
     tg_u16_array("homing_offsets", 2, homing_offset);
-    tg_i16_array("cross_vxs", 128, cross_vx);
-    tg_u16_array("cross_xs", 128, cross_x);
-    tg_i16_array("cross_steps", 128, cross_step);
+    tg_i16_array("cross_vxs", 2, cross_vx);
+    tg_u16_array("cross_xs", 2, cross_x);
+    tg_i16_array("cross_steps", 2, cross_step);
     tg_print("};\n");
 }
 

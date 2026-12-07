@@ -3,8 +3,6 @@
  * Richter and Maria, the scenes' objects). An object is a slot of g.objects[] (state.h `Object`); a slot is an
  * `unsigned` index. The slots below OBJECT_FIRST_ENEMY belong to the player and what travels with it.
  * Written from src/rondo/object (lifecycle.c, motion.c, spawn.c).
- *
- * Routines of other areas this core calls, or that call it, are listed under "wanted" in their owner's header.
  */
 #ifndef RONDO_OBJECT_H
 #define RONDO_OBJECT_H
@@ -46,12 +44,37 @@ static inline void object_set_px_y_in_screen(Object *o, uint8_t px)
 static inline void object_add_px_x_in_screen(Object *o, int delta) { object_set_px_x_in_screen(o, (uint8_t)(object_px_x_in_screen(o) + delta)); }
 static inline void object_add_px_y_in_screen(Object *o, int delta) { object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(o) + delta)); }
 
-/* Sets the whole part of an object's speed (8.8), keeping its fraction, as the original did where the fraction is live. */
+/* Sets the whole part of an object's speed (8.8), keeping its fraction, as the original did where the fraction is live; or the fraction
+   alone, keeping the whole part. */
 static inline void object_set_vx_whole(Object *o, int8_t whole) { o->vx = (int16_t)(whole * 256 + (o->vx & 0xFF)); }
 static inline void object_set_vy_whole(Object *o, int8_t whole) { o->vy = (int16_t)(whole * 256 + (o->vy & 0xFF)); }
+static inline void object_set_vx_fraction(Object *o, uint8_t fraction) { o->vx = step_with_fraction(o->vx, fraction); }
+static inline void object_set_vy_fraction(Object *o, uint8_t fraction) { o->vy = step_with_fraction(o->vy, fraction); }
 
-/* Writes the screen of an object's X, the pixel's high byte, alone: the low byte and the fraction stay. */
+/* Writes the screen of an object's X (or Y), the pixel's high byte, alone: the low byte and the fraction stay. */
 static inline void object_set_x_screen(Object *o, uint8_t screen) { o->x = (o->x & ~0xFF0000u) | (uint32_t)screen << 16; }
+static inline void object_set_y_screen(Object *o, uint8_t screen) { o->y = (o->y & ~0xFF0000u) | (uint32_t)screen << 16; }
+
+/* The fraction of an object's position (the byte below the pixel), read and written alone: the pixel stays. */
+static inline uint8_t object_x_fraction(const Object *o) { return (uint8_t)o->x; }
+static inline uint8_t object_y_fraction(const Object *o) { return (uint8_t)o->y; }
+static inline void object_set_x_fraction(Object *o, uint8_t fraction) { o->x = (o->x & ~0xFFu) | fraction; }
+static inline void object_set_y_fraction(Object *o, uint8_t fraction) { o->y = (o->y & ~0xFFu) | fraction; }
+
+/* Adds an 8.8 speed to an object's Y within its screen (fraction and pixel as one 16-bit value, the carry going no further): the Y
+   screen stays, as the original's add of the speed's two bytes into the Y fraction and the Y low byte did. */
+static inline void object_move_y_in_screen(Object *o, int16_t speed)
+{
+    uint16_t in_screen = (uint16_t)o->y;
+
+    o->y = (o->y - in_screen) + (uint16_t)(in_screen + (uint16_t)speed);
+}
+
+/* The whole pixel of an object's position as a signed number (negative: left of the map or above it), and whether the object is
+   above the map's first row (the original's bit 7 of the Y high byte). */
+static inline int16_t object_px_x_signed(const Object *o) { return (int16_t)object_px_x(o); }
+static inline int16_t object_px_y_signed(const Object *o) { return (int16_t)object_px_y(o); }
+static inline bool object_above_screen(const Object *o) { return object_px_y_signed(o) < 0; }
 
 /*
  * @routine 093D:016 HalveVelocity093D
@@ -63,11 +86,6 @@ static inline void object_halve_velocity(Object *o)
     o->vx = (int16_t)(o->vx >> 1);
     o->vy = (int16_t)(o->vy >> 1);
 }
-
-/* A 16-bit value from two table bytes, high and low (the tables of the kinds give speeds, places and counts so), and from a table's
-   two bytes, low first. */
-static inline uint16_t object_word(uint8_t high, uint8_t low) { return (uint16_t)(high << 8 | low); }
-static inline uint16_t object_table_word(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
 
 /* An object's Y speed pulled down by `pull` (8.8): at `top` pixels a frame or more going down, the fraction is dropped. */
 static inline void object_pull_down(Object *o, uint16_t pull, int top)
@@ -83,16 +101,19 @@ static inline void object_pull_down(Object *o, uint16_t pull, int top)
    the stage's hit handler then turns into what it made of the strike (1 hit, 2 deflected). A kind that keeps its own state there
    shares those places with them. */
 typedef OBJECT_OWN_VIEW {
-    uint8_t unused[OWN_3828];
+    uint8_t unused[10];
     uint8_t hit_kind;
     uint8_t hit_by_slot;
     uint8_t strike_report;
 } ObjectHitOwn;
 OBJECT_OWN_FITS(ObjectHitOwn);
+OBJECT_OWN_PLACE(ObjectHitOwn, hit_kind, 10);
+OBJECT_OWN_PLACE(ObjectHitOwn, hit_by_slot, 11);
+OBJECT_OWN_PLACE(ObjectHitOwn, strike_report, 12);
+_Static_assert(sizeof(ObjectHitOwn) == OBJECT_OWN_BYTES, "the hit tests' places end the own state");
 static inline ObjectHitOwn *object_hit_own(Object *o) { return OBJECT_OWN(ObjectHitOwn, o); }
 
 /* The fields by their use. */
-#define ANIMATION(o) ((o)->animation)
 #define HIT_KIND(o) (object_hit_own(o)->hit_kind)
 #define HIT_BY_SLOT(o) (object_hit_own(o)->hit_by_slot)
 
@@ -101,9 +122,6 @@ typedef enum FrameStep { FRAME_HELD, FRAME_CHANGED, FRAME_LIST_ENDED } FrameStep
 
 /* @routine 0046:1ED ClearObject, 0046:1E7 ClearObjectInY: empties a slot altogether, every field. */
 void object_clear(unsigned slot);
-/* @routine 0046:20B ClearObjectExceptPlace: empties a slot but leaves where it is (its identity, state, sprite set,
-   frame and position stay; the rest, the facing and the attribute included, is zero). */
-void object_clear_except_place(unsigned slot);
 /* @routine 0046:28D ClearEnemySlots: empties the slots OBJECT_FIRST_ENEMY to OBJECT_END_ENEMY less one. */
 void object_clear_enemies(void);
 
@@ -124,14 +142,16 @@ void object_copy_place(unsigned from, unsigned to);
 /* @routine 0047:15C StartObjectAtPlace: a new object of `kind` in `to`, where `from` is. */
 void object_start_at_place(uint8_t kind, unsigned from, unsigned to);
 
-/* @routine 0047:18A StepObjectFrames: steps the object's animation along `list`, pairs of (frames to hold, frame)
-   ended by a hold of 0; an ended list starts over from nothing. */
-FrameStep object_step_frames(unsigned slot, const uint8_t *list);
-/* The same, over a list as the tables hold it. */
+/* @routine 0047:18A StepObjectFrames: steps the object's animation along `list` (as the tables hold it) one frame: holds while the
+   timer runs, else takes the next pair's frame; says whether it held, changed the frame or reached the list's end. */
 FrameStep object_play_list(unsigned slot, FrameList list);
 
 /* @routine 0045:640 SetVelocityFromAngle: the object's velocity (8.8) along `angle` at `speed`. */
 void object_set_velocity_from_angle(Object *o, uint8_t angle, uint16_t speed);
+
+/* @routine 025A:10B StartDebrisBurst, 01BA:6D0 RichterStartDebrisBurst (debris_burst.c): up to six kind $9A pieces at the object's place,
+   each given `timer`. */
+void start_debris_burst(unsigned slot, unsigned timer);
 
 /* @routine 0047:3C8 FindFreeSlotFrom30, 0047:3DB FindFreeSlotFrom20, 0047:3DF FindFreeSlotFrom50: the first slot in
    [first, end) with no kind, emptied; -1 when there is none. The original's three ranges: 0x30-0x3F, 0x20-0x3F, 0x50-0x53. */
@@ -142,10 +162,6 @@ int object_find_free(unsigned first, unsigned end);
 bool object_load_record(unsigned slot);
 /* The start of most kinds: loads the record when the object has no state yet; true when it did (the object is new). */
 bool object_load_if_new(unsigned slot);
-bool object_load_then_record_event(unsigned slot);
-bool object_load_then_frame_by_kind(unsigned slot);
-void object_handler_nothing(void);
-void stage_step_counters(void);
 
 
 /* ---- the common items (items.c): the objects of the objects' overlay every stage carries ---- */
@@ -155,7 +171,6 @@ void item_set_blink_flash(unsigned slot);               /* @routine 0519:74E */
 void item_animate_kind_88(unsigned slot);               /* @routine 0519:72C */
 bool item_init_from_record(unsigned slot);              /* @routine 0519:482 */
 void item_fall_and_bounce(unsigned slot);               /* @routine 0519:4BD */
-void item_fall_until_floor(unsigned slot);              /* @routine 0519:519 */
 void item_fall_then_wait(unsigned slot);                /* @routine 0519:508 */
 void item_fall_then_clear(unsigned slot);               /* @routine 0519:53A */
 void item_clear_on_landing(unsigned slot);              /* @routine 0519:49E */
@@ -190,8 +205,6 @@ void stage1_item_flash_end(unsigned slot);
 #define PROBE_SPIKES 0x10u              /* answer: deadly ground, which threw the object */
 #define PROBE_WALL_PUSH 0x20u           /* request: push the object out of the wall */
 typedef enum ProbeLook { PROBE_LOOK_PLAIN, PROBE_LOOK_ALT, PROBE_LOOK_FRONT_COLUMN } ProbeLook;
-/* @routine 024F:5AB TerrainLookupB, 024F:60B TerrainLookupAltB: fills g.tile_hit, tile_depth_x and tile_depth_y from probe `probe`. */
-void object_terrain_lookup(unsigned probe, unsigned slot, bool alt);
 /* @routine 0047:1BC ProbeTerrain, 0047:282 ProbeTerrainAlt, 0047:295 ProbeTerrainFrontColumn: the answer's bits; `height` picks the probe. */
 uint8_t object_probe_terrain(uint8_t request, unsigned slot, uint8_t height, ProbeLook look);
 /* @routine 0047:32D MoveAndLand: bit 0 landed, bit 1 against a wall. */
@@ -207,6 +220,7 @@ bool object_bounce_at_walls(unsigned slot, uint8_t height);
 
 /* ---- sensing the player (sense.c) ---- */
 #define OBJECT_FAR_AWAY 0xFFu           /* the distance when either object is outside the first 256 pixels */
+#define OBJECT_FAR_AWAY_CARRIED 0x100u  /* a far distance with the caller's carry set added to it (PlayerDistanceSum's start) */
 typedef struct ObjectDistance {
     uint8_t distance;                   /* |object - player| in pixels, or OBJECT_FAR_AWAY */
     bool far;                           /* either lies outside the first 256 pixels */
@@ -215,12 +229,17 @@ typedef struct ObjectDistance {
 /* @routine 0047:2CB DistanceXToPlayer, 0047:2E3 DistanceYToPlayer */
 ObjectDistance object_distance_x(unsigned slot);
 ObjectDistance object_distance_y(unsigned slot);
-/* @routine 0047:2FB SideOfPlayer: bit 0 set when the object is left of the player, bit 1 when above. */
-uint8_t object_side_of_player(unsigned slot);
+/* @routine 0047:2FB SideOfPlayer: the two halves of its answer (bit 0 and bit 1): whether the object is left of the player, and whether
+   it is above him. */
+bool object_left_of_player(unsigned slot);
+bool object_above_player(unsigned slot);
 /* @routine 072A:235 ContactWithPlayer (contact.c): the object as a block he stands on or is pushed by; true when he stands on its top. */
 bool object_contact_with_player(unsigned slot, uint8_t width, uint8_t height);
-/* @routine 0047:557 PlayerDistanceSum: the drop's roll (see sense.c). */
-uint8_t object_player_distance_sum(unsigned slot, bool carry_in);
+/* @routine 0047:557 PlayerDistanceSum: the drop's roll (see sense.c), for a caller whose carry is clear. */
+uint8_t object_player_distance_sum(unsigned slot);
+/* The same for a caller whose carry the original leaves set or clear by what it did before: a distance that is far starts the sum from
+   `far_distance`, OBJECT_FAR_AWAY (carry clear) or OBJECT_FAR_AWAY_CARRIED (carry set). */
+uint8_t object_player_distance_sum_far_from(unsigned slot, unsigned far_distance);
 
 /* ---- hitboxes and hits (hit.c) ---- */
 /* Where the hit object's hitbox centre lies (low bytes), as the hit test works it out for the handlers. */
@@ -246,14 +265,14 @@ void hit_test_all(HitHandler (*handler_of)(uint8_t kind));
 /* @routine 0047:589 SoundIfOnFirstScreen */
 void object_sound_if_on_first_screen(uint8_t command, unsigned slot);
 /* @routine 0259:186 ObjectHit: the handler every enemy's state runs, with the object overlay's tables. */
-void object_hit(unsigned slot, ObjectOverlay overlay);
+void object_hit(unsigned slot, ObjectTablesStage stage);
 
 /* ---- the loop (loop.c) ---- */
 /* What differs between the original's copies of RunObjects: the overlay's tables and its dispatch by kind. `dispatch`
    runs one slot's code (the stage's kinds); it is called for slots whose kind is 0 after the hit handler cleared them,
    as the original's was, and must do nothing for them. */
 typedef struct ObjectStage {
-    ObjectOverlay overlay;
+    ObjectTablesStage tables;
     void (*dispatch)(unsigned slot);
 } ObjectStage;
 /* @routine 0259:000 RunObjects (and its sixteen copies): runs every slot from OBJECT_FIRST_ENEMY once. */
@@ -316,21 +335,5 @@ void object_stream_section(unsigned section);
 void object_stream_full_walk(void);
 /* @routine 0046:62E StreamScrollStep: each frame, walks the stream at the screen edge the scroll moved toward. */
 void object_stream_scroll_step(void);
-
-/* ---- wanted: owned by system/ (n-kernel's progress and stock files); a stand-in in object/wanted.c names itself once
-   on stderr until the owner implements it there and deletes the stand-in ---- */
-/* @routine 0045:5A4 AddScoreWord: adds points (a number, up to 9999) to the score; true when the score crossed the mark that
-   gives an extra life. */
-bool score_add_word(uint16_t points);
-/* @routine 0519:6EC GiveExtraLife: sound $52 and one more in the stock (decimal, at most 99), shown. */
-void give_extra_life(void);
-/* @routine 0046:319 RecordObjectEvent: when the object is one the save remembers (scroll_band bit 7), marks its event;
-   true when it did. */
-bool record_object_event(unsigned slot);
-/* @routine 0046:323 RecordEvent: marks the event in the saved event flags. */
-void record_event(uint8_t event);
-/* @routine 024E:798 SpawnStageObjectsRows34: the stage start's second pair of rows (3 and 4) put in their slots, the two anchor
-   objects set to move; the core owns it. */
-void stage_spawn_rows_34(void);
 
 #endif

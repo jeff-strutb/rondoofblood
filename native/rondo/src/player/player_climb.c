@@ -9,12 +9,13 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "player/player_air.h"
 #include "player/player_camera.h"
 #include "player/player_internal.h"
 #include "player/player_state.h"
-#include "player/player_place.h"
 
 enum {
     FIRST_CLIMB_STATE = 5, FIRST_HIGH_CLIMB_STATE = 7,
@@ -45,14 +46,14 @@ static void climb_back(uint8_t way)
         return;
     }
     g.climb_turn_count = 0;
-    ANIMATION(o) = player_climb_back_animation(way);
+    o->animation = player_climb_back_animation(way);
     ANIMATION_TIMER(o) = ANIMATION_STOPPED;
     o->frame = player_climb_back_frame(way);
     o->facing_left = player_climb_back_facing(way);
     o->state = player_climb_back_state(way);
     SUBSTATE(o) = 0;
-    o->x &= ~0xFFu;                     /* the fractions of his place cleared */
-    o->y &= ~0xFFu;
+    object_set_x_fraction(o, 0);        /* the fractions of his place cleared */
+    object_set_y_fraction(o, 0);
 }
 
 /*
@@ -65,7 +66,7 @@ static void climb_on(uint8_t way)
 {
     if (g.pad_held & PAD_BUTTONS)
         return;
-    player_animation_set((uint8_t)(((ANIMATION(richter()) + 1) & 1) + player_climb_animation(way)));
+    player_animation_set((uint8_t)(((richter()->animation + 1) & 1) + player_climb_animation(way)));
 }
 
 /*
@@ -240,7 +241,7 @@ static void climb_step1(void)
 
     if (ANIMATION_AT(o) < TURN_UNTIL)
         player_turn_on_pad();
-    ANIMATION(o) = player_crash_frame();
+    o->animation = player_crash_frame();
     if (!player_animation_wait())
         return;
     player_end_item_crash();
@@ -252,8 +253,8 @@ static void reach_end(uint8_t way)
     Object *o = richter();
 
     o->facing_left = player_climb_reach_facing(way);
-    o->x &= ~0xFFu;                     /* the fractions of his place cleared */
-    o->y &= ~0xFFu;
+    object_set_x_fraction(o, 0);        /* the fractions of his place cleared */
+    object_set_y_fraction(o, 0);
     player_stop_x();
 }
 
@@ -274,7 +275,7 @@ static void climb_reach(void)
     }
     if (g.climb_reach != 0) {
         player_animation_tick();
-        if (!(g.climb_reach & 0x80)) {
+        if (g.climb_reach >= 0) {
             o->vx = 0x0100;
             g.climb_reach--;
         } else {
@@ -313,7 +314,7 @@ static void climb_pull_up(void)
     if (--ANIMATION_TIMER(o) != 0)
         return;
     way = (uint8_t)(o->state - FIRST_CLIMB_STATE);
-    player_place_x_add(o, player_climb_pull_step(way));
+    object_add_px_x_in_screen(o, player_climb_pull_step(way));
     if ((g.pad_held & player_climb_pull_pad(way)) == 0) {
         player_end_item_crash();
         return;
@@ -355,9 +356,14 @@ void player_state_climb_low(void)
     case STEP_STEPPING:
         player_count_down_then_stand();
         break;
-    default:
+    case STEP_TIMER:
         climb_stand_timer();
         break;
+    default:
+        /* RichterClimbLowSteps (the disc, sector $1BA offset $75A) has six words, B043 B0C6 B0E5 B151 B1AA B1B3 (steps 0 to 5); the
+           two after them are C020 and ADA4, not handlers. */
+        fprintf(stderr, "player_state_climb_low: step %u, the table has 6 steps (0 to 5)\n", (unsigned)SUBSTATE(richter()));
+        exit(1);
     }
 }
 
@@ -381,8 +387,14 @@ void player_state_climb_high(void)
     case STEP_STEPPING:
         player_count_down_then_stand();
         break;
-    default:
-        climb_stand_timer();    /* steps 3 and 5 */
+    case STEP_PULL:                     /* steps 3 and 5 are both the stand timer */
+    case STEP_TIMER:
+        climb_stand_timer();
         break;
+    default:
+        /* RichterClimbHighSteps (the disc, sector $1BB offset $1BC) has six words, B1C8 B0C6 B0E5 B1B3 B1AA B1B3 (steps 0 to 5); the
+           two after them are 6620 and 20AF, not handlers. */
+        fprintf(stderr, "player_state_climb_high: step %u, the table has 6 steps (0 to 5)\n", (unsigned)SUBSTATE(richter()));
+        exit(1);
     }
 }

@@ -25,7 +25,7 @@ static void load(unsigned character, uint8_t fill)
     X(kind3_edge_screens, POT_KIND3_EDGE_SCREENS, 2) \
     X(kind3_animations, POT_KIND3_ANIMATIONS, 16) \
     X(kind7_frames, POT_KIND7_FRAMES, 13) \
-    X(kind11_wobble_steps, POT_KIND11_WOBBLE_STEPS, 256) \
+    X(kind11_wobble_steps, POT_KIND11_WOBBLE_STEPS, WOBBLE_STEPS) \
     X(kind11_angles, POT_KIND11_ANGLES, 16) \
     X(kind6_angles, POT_KIND6_ANGLES, 16) \
     X(kind8_delays, POT_KIND8_DELAYS, 16) \
@@ -51,12 +51,13 @@ static void load(unsigned character, uint8_t fill)
     X(kind13_reach_b, POT_KIND13_REACH_B, 2) \
     X(kind19_pulls, POT_KIND19_PULLS, 2)
 
-#define WOBBLES 256u                    /* facing (0, 1) plus a wobble step, a byte: the steps table's largest value over its 256 entries (254) plus 2, checked */
+#define WOBBLES 8u                      /* PLAYER_KIND11_WOBBLES: facing (0, 1) plus a wobble step, the steps table's largest value (6) plus 2, checked */
+#define WOBBLE_STEPS 16u                /* PLAYER_KIND11_WOBBLE_STEPS: the speed's high byte 0 to 15 */
 #define COMPANION_BYTES 16u             /* the pairs at ((slot less 1) << 1) plus the by-state table's offset: its largest plus 2 */
 #define PIECE_BYTES 5u                  /* kind $0D's piece: Y word, X word, hitbox byte */
-#define KIND13_LISTS 128u               /* (frame less $6E) & $7F */
+#define KIND13_LISTS 7u                 /* PLAYER_KIND13_LISTS: frame less $6E, 0 to 6 (kind13_frames fails on any other frame the blade shows) */
 
-#define KIND6_TIMERS 128u               /* two bytes by ((slot less 4) << 1 in a byte): 128 pairs */
+#define KIND6_TIMERS 12u                /* PLAYER_KIND6_TIMERS: two bytes by slot less 4, slots 4 to 15 */
 #define COMPANION_PLACES 8u             /* the 16 bytes as eight (across, down) pairs */
 
 #define DEFINE_U8(field, pt, count) static uint8_t u8_##field(unsigned i) { return player_object_table8(pt, i); }
@@ -78,7 +79,7 @@ static uint8_t u8_companion_place_by_state(unsigned i)
 
 /* Values the original held as byte pairs, each held whole here: the original's tables are read through the extraction readers
    (POT_KIND3_DEFLECT_SPEEDS, POT_KIND6_PLACES, POT_KIND14_DROPS). */
-#define KIND6_PLACES 64u                /* the place (slot less 4) << 2 in a byte: 64 places of four bytes (X low, X high, Y low, Y high) */
+#define KIND6_PLACES 12u                /* PLAYER_KIND6_PLACES: the place slot less 4, slots 4 to 15: four bytes (X low, X high, Y low, Y high) */
 #define KIND14_PLACES 16u               /* the drop's place 0 to 15 (RAIN_PLACE is kept to $0F): four bytes (Y low, Y high, X low, X high) */
 /* kind 3's X speed after a deflection: the one table byte written to both bytes of the speed */
 static int16_t word_kind3_deflect_speeds(unsigned i)
@@ -203,8 +204,13 @@ static void kind13_frames(void)
     for (unsigned i = 0; i < KIND13_LISTS; i++)
         kind13_shown[i] = false;
     for (unsigned i = 0; i < n; i++)
-        if (bytes[2u * i] < 0xFEu)
-            kind13_shown[(uint8_t)(bytes[2u * i + 1u] - KIND13_FIRST_FRAME) & 0x7Fu] = true;
+        if (bytes[2u * i] < 0xFEu) {
+            unsigned index = (uint8_t)(bytes[2u * i + 1u] - KIND13_FIRST_FRAME) & 0x7Fu;
+
+            if (index >= KIND13_LISTS)
+                tg_fail("the blade shows frame %u, past the table's %u lists", (unsigned)bytes[2u * i + 1u], KIND13_LISTS);
+            kind13_shown[index] = true;
+        }
 }
 
 /* A list: a count, then each piece's Y word, X word and hitbox byte (kind13_pieces walks it do-while, so a count of 0 is not one). */
@@ -237,7 +243,7 @@ static void check_domains(void)
 
     /* the by-slot tables cover slots 0 to 15: no slot is past it (player_objects.c: slots 1 to 15 only) */
     /* kind $0B's wobble: indexed by facing plus the wobble step, which is a value of the steps table at the speed's high byte */
-    for (unsigned h = 0; h < 256u; h++)
+    for (unsigned h = 0; h < WOBBLE_STEPS; h++)
         if (player_object_table8(POT_KIND11_WOBBLE_STEPS, h) > wobble_max)
             wobble_max = player_object_table8(POT_KIND11_WOBBLE_STEPS, h);
     if (wobble_max + 2u != WOBBLES)
@@ -275,6 +281,11 @@ static void emit(void)
     kind13_frames();
     lists();
     kind13_lists();
+    tg_print("\nstatic const PlayerAnimEntry animations[] = {");
+    for (unsigned a = 0; a < ANIMATIONS_MAX; a++)
+        if (started[a])
+            tg_print("\n    { 0x%02X, { animation_%02X, sizeof animation_%02X / sizeof animation_%02X[0] } },", a, a, a, a);
+    tg_print("\n};\n");
     tg_print("\nconst PlayerObjectData player_object_data = {\n");
 #define EMIT_U8(field, pt, count) tg_u8_array(#field, count, u8_##field);
 #define EMIT_I8(field, pt, count) tg_i8_array(#field, count, i8_##field);
@@ -297,11 +308,7 @@ static void emit(void)
     tg_u16_array("kind6_places_y", KIND6_PLACES, word_kind6_places_y);
     tg_u16_array("kind14_drops_y", KIND14_PLACES, word_kind14_drops_y);
     tg_u16_array("kind14_drops_x", KIND14_PLACES, word_kind14_drops_x);
-    tg_print("    .animations = {");
-    for (unsigned a = 0; a < ANIMATIONS_MAX; a++)
-        if (started[a])
-            tg_print("\n        [0x%02X] = { animation_%02X, sizeof animation_%02X / sizeof animation_%02X[0] },", a, a, a, a);
-    tg_print("\n    },\n    .kind13_lists = {");
+    tg_print("    .animations = animations,\n    .animation_count = sizeof animations / sizeof animations[0],\n    .kind13_lists = {");
     for (unsigned i = 0; i < KIND13_LISTS; i++)
         if (kind13_shown[i])
             tg_print("\n        [0x%02X] = { kind13_list_%02X, sizeof kind13_list_%02X / sizeof kind13_list_%02X[0] },", i, i, i, i);

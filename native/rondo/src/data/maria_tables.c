@@ -67,7 +67,17 @@ READER(int8_t, maria_companion_x_offset, companion_x_offsets)
 READER(MariaSlotPlace, maria_slot_place, slot_places)
 READER(uint8_t, maria_slot_place_start, slot_place_by_state)
 READER(uint8_t, maria_attack_angle, attack_angles)
-READER(uint8_t, maria_object_frame_for, frame_by_player_frame)
+/* Indexes 0 and 1 are the table; 2 to 7 are the six bytes after it on the disc (the next routine's code), which the original
+   reads for those frames; 8 and up ends the run. */
+uint8_t maria_object_frame_for(unsigned index)
+{
+    if (index < COUNT(frame_by_player_frame))
+        return maria_data.frame_by_player_frame[index];
+    if (index - COUNT(frame_by_player_frame) < COUNT(frame_by_player_frame_past))
+        return maria_data.frame_by_player_frame_past[index - COUNT(frame_by_player_frame)];
+    no_element("frame_by_player_frame", index);
+    return 0;
+}
 READER(int16_t, maria_wall_lift, wall_lifts)
 READER(int16_t, maria_walk_speed, walk_speeds)
 READER(int16_t, maria_fall_drift_speed, fall_drift_speeds)

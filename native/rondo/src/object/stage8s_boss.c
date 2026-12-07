@@ -1,6 +1,5 @@
 /*
- * stage8s_boss.c: stage 8's secret route's boss, kind $23 in slot $10 (the record's CheckedJump0E0B040, sector 0E0B), written from the
- * overlay's bytes on the disc ($B040 to $B844). It waits for the scroll's third screen, rises with its hitbox partner (kind $24 in slot
+ * stage8s_boss.c: stage 8's secret route's boss, kind $23 in slot $10 (the record's CheckedJump0E0B040, sector 0E0B). It waits for the scroll's third screen, rises with its hitbox partner (kind $24 in slot
  * $11), roars and lands; then it walks to and from the player between attacks: a lunge, a leap, a throw of swingers (kind $27), a
  * summoning (kind $25 in slot $50) and a quake that rains stones (kind $28). Dead it calls a burster (kind $2A in slot $50), sends
  * fifteen shards (kind $2B in slots $20 to $2E), dissolves and becomes the stage's pickup (kind $21).
@@ -31,7 +30,7 @@
 #define RASTER_EFFECT 0x0B
 #define RASTER_ARG 0xBF
 #define LIST_CHANNEL 5
-#define LIST_KIND 2
+#define LIST_KIND LIST_KIND_ONCE
 #define HIT_ON 2
 #define DEAD_FLAG 0x80u                 /* hit_status bit 7 */
 #define DAMAGING_HIT 5
@@ -41,16 +40,15 @@ enum {
     STATE_START, STATE_WAIT, STATE_RISE, STATE_LAND, STATE_WALK_ON, STATE_WALK_BACK, STATE_ATTACK, STATE_DEAD,
 };
 
-/* at the original's own places: the pickup it becomes reads places 0 and 1 as it leaves them */
+/* The pickup it becomes reads its places 0 and 1 (count, direction) as it leaves them. */
 typedef OBJECT_OWN_VIEW {
-    uint8_t count;                      /* place 0: the wait or count of the step it is in */
-    uint8_t direction;                  /* place 1: its walk's direction (0 right, 1 left) */
-    uint8_t frames;                     /* place 2: counts every frame */
-    uint8_t attacks;                    /* place 3: attacks picked: picks the next */
-    uint8_t walks;                      /* place 4: walk steps before its next attack */
-    uint8_t unused;                     /* place 5 */
-    uint8_t drops;                      /* place 6: stones dropped: picks the next's X */
-    uint8_t dissolve;                   /* place 7: its dissolve's step (0 to $3F) */
+    uint8_t count;                      /* the wait or count of the step it is in */
+    uint8_t direction;                  /* its walk's direction (0 right, 1 left) */
+    uint8_t frames;                     /* counts every frame */
+    uint8_t attacks;                    /* attacks picked: picks the next */
+    uint8_t walks;                      /* walk steps before its next attack */
+    uint8_t drops;                      /* stones dropped: picks the next's X */
+    uint8_t dissolve;                   /* its dissolve's step (0 to $3F) */
 } Stage8sBoss;
 OBJECT_OWN_FITS(Stage8sBoss);
 
@@ -90,7 +88,7 @@ static void raster_off(void)
 
 static uint8_t side_facing(unsigned slot)
 {
-    return object_side_of_player(slot) & 0x01u;
+    return object_left_of_player(slot);
 }
 
 /* ---- every frame ---- */
@@ -177,8 +175,10 @@ static void wait_for_screen(unsigned slot)
     o->substate = 0;
 }
 
-/* @routine 0E0B:16C (its sub-steps 0E0B:184, 0E0B:19A, 0E0B:237): it rises $48 frames; its rise's list, then sound $46 and sprite
-   set 4; its roar's list, then the boss gauge (list $82 on channel 5) and hittable. */
+/* @routine 0E0B:16C JumpByPhaseTable0E0B16C: its three sub-steps, in order:
+   @routine 0E0B:184 FallThenStopForRaster (substate 0): it rises $48 frames, then the raster effect off and its Y speed 0;
+   @routine 0E0B:19A StepListB1BAThenSound (substate 1): its rise's list, then sound $46, sprite set 4 and frame 1;
+   @routine 0E0B:237 StepListB25CThenStartList (substate 2): its roar's list, then the boss gauge (list $82 on channel 5), hittable. */
 static void rise(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -208,8 +208,8 @@ static void rise(unsigned slot)
         o->hitbox_on = HIT_ON;
         o->state++;
         break;
-    default:
-        break;
+    default:                            /* the table JumpByPhaseTable0E0B16C (enemies_l6_tables.c:572) holds 3 words: $B17E to the routine at $B184 */
+        stage8s_stop("kind $23 (JumpByPhaseTable0E0B16C)", "substate", o->substate, 3);
     }
 }
 
@@ -503,7 +503,7 @@ static void quake(unsigned slot)
     g.objects[SUMMON_SLOT].start_arg = 1;
 }
 
-/* @routine 0E0B:389: the attack's sub-step (the table at $B39B). */
+/* @routine 0E0B:389 JumpByPhaseTable0E0B389: the attack's sub-step (jump_tables_b.c:280). */
 static void attack(unsigned slot)
 {
     switch (g.objects[slot].substate) {
@@ -517,7 +517,8 @@ static void attack(unsigned slot)
     case 7: wait_summoned(slot); break;
     case 8: summon_end(slot); break;
     case 9: quake(slot); break;
-    default: break;
+    default:                            /* its table holds 10 words: $B39B to the routine at $B3AF */
+        stage8s_stop("kind $23 (JumpByPhaseTable0E0B389)", "substate", g.objects[slot].substate, 10);
     }
 }
 
@@ -536,14 +537,14 @@ static void send_shards(unsigned slot)
     }
 }
 
-/* @routine 0E0A:235 and 0E0A:260 (the overlay's mask and pattern routines at $AA35 and $AA60), as stage 2 secret's boss's: of each
+/* @routine 0E0A:235 DissolveMask and 0E0A:260 DissolveWords0E0A260 (dissolve_b.c:102,140), as stage 2 secret's boss's: of each
    pattern's 64 words, every fourth from the row the step's high bits name loses the bit its low bits name. The patterns walked are
-   g.stream_count's high byte up to its low byte. */
+   g.dissolve_first up to g.dissolve_end. */
 static void dissolve(uint8_t step)
 {
     unsigned row = step >> 4;
     uint16_t mask = (uint16_t)~(1u << (step & 0x0Fu));
-    uint8_t pattern = (uint8_t)(g.stream_count >> 8);
+    uint8_t pattern = g.dissolve_first;
 
     do {
         for (unsigned n = 0; n < STAGE8S_BOSS_PATTERN_WORDS; n++) {
@@ -557,7 +558,7 @@ static void dissolve(uint8_t step)
             tile_words_put(at.tile, at.word, &word, 1);
         }
         pattern++;
-    } while (pattern < (uint8_t)g.stream_count);
+    } while (pattern < g.dissolve_end);
 }
 
 /* @routine 0E0B:7ED: every other frame a dissolve step, then the step moves on $13 in 64. */
@@ -571,7 +572,7 @@ static void dissolve_step(unsigned slot)
     b->dissolve = (uint8_t)((b->dissolve + 0x13u) & 0x3Fu);
 }
 
-/* @routine 0E0B:6CD: it keeps the player's last point and stands on the floor; then its death's sub-step (the table at $B6E9). */
+/* @routine 0E0B:6CD KeepLastPointLandSubstate0E0B: it keeps the player's last point and stands on the floor; then its death's sub-step (calls_b15.c:969). */
 static void dead(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -633,7 +634,8 @@ static void dead(unsigned slot)
         o->substate++;
         break;
     case 6:                             /* @routine 0E0B:7C6: it dissolves patterns 0 to $11; at the wait's end, still, the pickup */
-        g.stream_count = 0x0012;
+        g.dissolve_first = 0;
+        g.dissolve_end = 18;
         dissolve_step(slot);
         if (--b->count != 0)
             break;
@@ -642,8 +644,8 @@ static void dead(unsigned slot)
         o->kind = KIND_PICKUP;
         o->state = 0;
         break;
-    default:
-        break;
+    default:                            /* its table holds 7 words: $B6E9 to the routine at $B6F7 */
+        stage8s_stop("kind $23 (KeepLastPointLandSubstate0E0B)", "substate", o->substate, 7);
     }
 }
 
@@ -669,6 +671,7 @@ void stage8s_kind_23(unsigned slot)
     case STATE_WALK_BACK: walk_back(slot); break;
     case STATE_ATTACK: attack(slot); break;
     case STATE_DEAD: dead(slot); break;
-    default: break;
+    default:                            /* the table at $B061 holds 8 words, to the routine at $B071 (CheckedJump0E0B040: checked_jump_b.c:84) */
+        stage8s_stop("kind $23 (CheckedJump0E0B040)", "state", g.objects[slot].state, 8);
     }
 }

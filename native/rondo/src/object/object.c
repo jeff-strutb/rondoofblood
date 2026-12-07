@@ -21,21 +21,6 @@ void object_clear(unsigned slot)
 }
 
 /*
- * @routine 0046:20B ClearObjectExceptPlace
- * WHAT IT DOES: Empties a slot but leaves where it is: kind, state, sprite set, frame and the six position bytes stay.
- * The facing, the attribute and the sub-state, and every column from the X velocity up to the saved attribute, are zeroed.
- * WAITS: no.
- */
-void object_clear_except_place(unsigned slot)
-{
-    Object *o = &g.objects[slot];
-    Object kept = { .kind = o->kind, .state = o->state, .sprite_set = o->sprite_set, .frame = o->frame,
-                    .x = o->x, .y = o->y };
-
-    *o = kept;
-}
-
-/*
  * @routine 0046:28D ClearEnemySlots
  * WHAT IT DOES: Empties every object slot from $10 to $53; the player's and what travels with it stay.
  * WAITS: no.
@@ -130,52 +115,30 @@ void object_start_at_place(uint8_t kind, unsigned from, unsigned to)
 
 /*
  * @routine 0047:18A StepObjectFrames
- * WHAT IT DOES: Steps an object's animation list one frame. A list is pairs of frames to hold (0 ends it) and a
- * graphic; the list starts over from nothing after its end. Holds while the timer runs; at zero it reads the pair the
- * object's step names, sets the timer one short for the frame just used, and takes the graphic.
+ * WHAT IT DOES: Steps an object's animation list one frame. A list is pairs of frames to hold (0 ends it) and a graphic; the list
+ * starts over from nothing after its end. Holds while the timer runs; at zero it reads the pair the object's step names, sets the
+ * timer one short for the frame just used, and takes the graphic. The step is counted in a byte as the original's (step << 1) was,
+ * so a step past 127 comes round to the list's start as it did; a step past the end mark that the list has no pair for stops the run.
  * WAITS: no.
- */
-FrameStep object_step_frames(unsigned slot, const uint8_t *list)
-{
-    Object *o = &g.objects[slot];
-    unsigned at;
-
-    if (o->anim_timer != 0) {
-        o->anim_timer--;
-        return FRAME_HELD;
-    }
-    at = (unsigned)(uint8_t)(o->anim_step << 1);
-    if (list[at] == 0) {
-        o->anim_step = 0;
-        o->anim_timer = 0;
-        return FRAME_LIST_ENDED;
-    }
-    o->anim_timer = list[at];
-    o->frame = list[at + 1];
-    o->anim_step++;
-    o->anim_timer--;
-    return FRAME_CHANGED;
-}
-
-/*
- * @routine 0047:18A StepObjectFrames
- * The same step over a list as the tables hold it (data/frame_list.h): the pair the object's step names, the step counted in a
- * byte as the original's (step << 1) was, so a step past 127 comes round to the list's start as it did.
  */
 FrameStep object_play_list(unsigned slot, FrameList list)
 {
     Object *o = &g.objects[slot];
+    unsigned step;
     const FrameHold *at;
 
     if (o->anim_timer != 0) {
         o->anim_timer--;
         return FRAME_HELD;
     }
-    /* A step carried over from a longer list reads on past the list's end mark, as the original's did: a list in the stage's banks
-       holds the 128 pairs it read from its start (tools/tablegen tg_frame_list); a list from an overlay image holds pairs to its
-       mark, and its objects never carry a step over. */
-    at = &list[o->anim_step & 0x7Fu];
-    if (at->hold == 0) {
+    step = o->anim_step & 0x7Fu;
+    if (step > list->count + list->past_count) {
+        fprintf(stderr, "rondo: object kind 0x%02X is at step %u of a frame list of %u pairs\n", (unsigned)o->kind, step,
+                list->count);
+        exit(1);
+    }
+    at = step < list->count ? &list->pairs[step] : step == list->count ? NULL : &list->past[step - list->count - 1u];
+    if (at == NULL || at->hold == 0) {
         o->anim_step = 0;
         o->anim_timer = 0;
         return FRAME_LIST_ENDED;
@@ -249,56 +212,6 @@ bool object_load_if_new(unsigned slot)
         return false;
     object_load_record(slot);
     return true;
-}
-
-/*
- * @routine 09EB:559 LoadRecordThenRecordEvent
- * WHAT IT DOES: Loads the object's record (object_load_record), then marks its event when it is one the save remembers
- * (record_object_event). Returns the record's flag.
- * WAITS: no.
- */
-bool object_load_then_record_event(unsigned slot)
-{
-    bool flag = object_load_record(slot);
-
-    record_object_event(slot);
-    return flag;
-}
-
-/*
- * @routine 0720:4ED LoadRecordThenFrameByKind
- * @routine 12D0:4ED LoadFrameByArg12D0
- * WHAT IT DOES: Loads the object's record, then gives it frame 0 or 1 of a two byte table by bit 0 of its start argument.
- * WAITS: no.
- */
-bool object_load_then_frame_by_kind(unsigned slot)
-{
-    bool flag = object_load_record(slot);
-
-    g.objects[slot].frame = loaded_frame_by_kind(g.objects[slot].start_arg & 1u);
-    return flag;
-}
-
-/*
- * @routine 024D:23B EmptyHandler823B
- * @routine 0720:4FC EmptyHandler9CFC
- * WHAT IT DOES: Nothing: the handler an overlay's table names where an object has nothing to do.
- * WAITS: no.
- */
-void object_handler_nothing(void)
-{
-}
-
-/*
- * @routine 050D:66A StepStageTable9C20
- * WHAT IT DOES: Steps the stage's first counter (g.section_index) and gives its second (g.section_entry) the byte of the
- * stage's table the first now indexes.
- * WAITS: no.
- */
-void stage_step_counters(void)
-{
-    g.section_index++;
-    g.section_entry = stage_step_table_byte(g.section_index);
 }
 
 /*

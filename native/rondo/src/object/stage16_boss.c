@@ -1,7 +1,6 @@
 /*
- * stage16_boss.c: stage 16's boss, kind $24 in slot $10 (the record's ChannelByFrame18DB, handler $B153 of the objects' overlay at
- * sector 18D9, run as its woken kind $A4 too), written from the overlay's bytes on the disc ($B153 to $BA7C) and the assembly of
- * the record's routines 18DB:153 to 18DC:27C. It waits for the scroll to stop at the level's X $100, shows itself (kind $26 at Y $5E,
+ * stage16_boss.c: stage 16's boss, kind $24 in slot $10 (the record's ChannelByFrame18DB, run as its woken kind $A4 too), written from
+ * the reference C (src/rondo/object, each routine under its @routine tag). It waits for the scroll to stop at the level's X $100, shows itself (kind $26 at Y $5E,
  * the music again), stirs (kinds $26, $27, $28 and $29 sent in turn), leaps and rises, swings and arms itself (the three shields, kind
  * $25 in slots $11 to $13, and its hitbox), sinks to the floor and faces the player; then it paces (the table of its turns) and hops,
  * and at the edges of the room walks, throws glows (kind $27), darts (kind $2C) and a hopper (kind $2D). Struck dead in states 5 to
@@ -9,6 +8,8 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage16_boss_tables.h"
@@ -49,11 +50,12 @@
 #define HIT_POINTS 500                  /* the points of its death (the original's packed decimal $0500) */
 #define CHANNEL_LOOK 5u                 /* the list channels and the kind its lists start as */
 #define CHANNEL_CUE 4u
-#define LIST_KIND 2u
+#define LIST_KIND LIST_KIND_ONCE
 #define SCRIPT_KIND 1u
 
 #define FRAME_CUE_FIRST 0x52            /* the frame its cues start at */
 #define STOPPED_AT_SCREEN 1             /* the scroll's stop: level X $100 */
+#define STOPPED_AT_X 0x0100u
 #define STEP_GLOW 7                     /* the list steps it throws at */
 #define STEP_WAVERS 8
 #define HIT_BOX_FIRST_STEP 6            /* its hitbox is on from this list step to the one before the last */
@@ -66,6 +68,33 @@
 #define WALK_FROM 0x40                  /* the walk's range: X $40 to $BF on the first screen */
 #define WALK_TO 0xC0
 #define ROUNDS 3
+
+/* The entries each table has on the disc (the overlay at sector 18D9, base $A000), where the code or the next table begins. */
+#define BOSS_STATES 9u                  /* $B1C0: nine pointers, then code */
+#define ENTER_SUBSTATES 4u              /* $B1FB */
+#define STIR_SUBSTATES 7u               /* $B2B6 */
+#define LEAP_SUBSTATES 7u               /* $B475 */
+#define ARM_SUBSTATES 3u                /* $B5C1 */
+#define WALK_SUBSTATES 8u               /* $B829 */
+#define DYING_SUBSTATES 6u              /* $B9B3: six pointers, the sixth ($BA7C) a bare return */
+#define CUE_CHANNELS 14u                /* $B175: fourteen bytes, then code */
+#define HIT_TIMES 16u                   /* $A27D, which pairs with $A26D sixteen bytes before (hit_handling.c:258-262): one for each hit taken */
+#define FACINGS 2u                      /* $B4AB, $B6F6 and $B6FA: a word for each facing */
+#define CYCLE_MASK 0x0Fu                /* the original takes the cycle count's low four bits (calls_b4.c:475, calls_b11.c:345) */
+#define CHOICE_MASK 0x07u               /* and the choice count's low three (calls_b20.c:622) */
+
+static void stop(const char *where, unsigned value, unsigned limit)
+{
+    fprintf(stderr, "rondo: stage16_boss.c %s: %u is past the %u entries of the table\n", where, value, limit);
+    exit(1);
+}
+
+static unsigned checked(const char *where, unsigned value, unsigned limit)
+{
+    if (value >= limit)
+        stop(where, value, limit);
+    return value;
+}
 
 enum {
     STATE_START, STATE_ENTER, STATE_STIR, STATE_LEAP, STATE_ARM, STATE_PACE, STATE_HOP, STATE_WALK, STATE_DYING
@@ -139,7 +168,7 @@ static void health_by_first_hit(unsigned slot)
         if (hit == 0)
             continue;
         if (hit >= 5)
-            g.objects[slot].hurt_timer = (uint8_t)(stage16_boss_hit_time(hit) >> 1);
+            g.objects[slot].hurt_timer = (uint8_t)(stage16_boss_hit_time(checked("hit time by the hit taken", hit, HIT_TIMES)) >> 1);
         return;
     }
 }
@@ -187,9 +216,10 @@ static void enter_scroll_stop(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (g.x_hi_screen[0] != STOPPED_AT_SCREEN || scroll_px_in_screen(g.scroll_x[0]) != 0)
+    if (scroll_level_x(0) != STOPPED_AT_X)
         return;
-    g.scroll_x_max = (uint16_t)((g.scroll_x_max & 0x00FFu) | STOPPED_AT_SCREEN << 8);
+    /* the limit's high byte alone (leaf_b3.c:581) */
+    g.scroll_x_max = scroll_limit_with_screen(g.scroll_x_max, STOPPED_AT_SCREEN);
     own(slot)->wait = 0x60;
     o->substate++;
 }
@@ -224,9 +254,7 @@ static void enter_look(unsigned slot)
         return;
     start_at(KIND_FLICKER, slot, FLICKER_SLOT);
     sound_play(0x91);
-    /* the boss has not moved since the stream put it at Y $A0 on screen 0 with no fraction (section 1, camera mode 0: no Y scroll),
-       and start_at emptied the slot and copied that place: the low-byte write is the whole Y */
-    g.objects[FLICKER_SLOT].y = (uint32_t)0x5E << 8;
+    object_set_px_y_in_screen(&g.objects[FLICKER_SLOT], 0x5E);        /* the Y low byte alone (calls_b7.c:720-730) */
     o->substate++;
 }
 
@@ -269,7 +297,7 @@ static void enter(unsigned slot)
     case 1: enter_raster(slot); break;
     case 2: enter_look(slot); break;
     case 3: enter_music(slot); break;
-    default: break;
+    default: stop("state 1 substate", g.objects[slot].substate, ENTER_SUBSTATES);
     }
 }
 
@@ -314,11 +342,9 @@ static void stir_drop(unsigned slot)
     b->wait--;
     if (b->wait != 0)
         return;
-    /* state 2 is reached only from the entry and nothing in it moves the boss: it is where the stream put it (level X $180, Y $A0, no
-       fractions) with the scroll held at exactly $100 (the entry waits for it; limits $100 to $100), so X $80 and Y $A0 on screen 0,
-       or the last drop's place: the low-byte writes are the whole place */
-    o->x = (uint32_t)stage16_boss_drop_x(next_random(&g.random)) << 8;
-    o->y = (uint32_t)0x76 << 8;
+    /* the X and Y low bytes alone, the place one of eight by a random (calls_b8.c:282-285; the reader takes its low three bits) */
+    object_set_px_x_in_screen(o, stage16_boss_drop_x(next_random(&g.random)));
+    object_set_px_y_in_screen(o, 0x76);
     start_at(KIND_FLICKER, slot, FLICKER_SLOT);
     b->cycle++;
     o->substate++;
@@ -356,7 +382,7 @@ static void stir_cue(unsigned slot)
     if (b->wait != 0)
         return;
     sound_play(0x91);
-    o->substate = stage16_boss_after_cue(b->cycle);
+    o->substate = stage16_boss_after_cue(b->cycle & CYCLE_MASK);
 }
 
 /*
@@ -479,7 +505,7 @@ static void stir(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    o->facing_left = object_side_of_player(slot) & 0x01u;
+    o->facing_left = object_left_of_player(slot);
     if (count_state_when_hit(o))
         return;
     switch (o->substate) {
@@ -490,7 +516,7 @@ static void stir(unsigned slot)
     case 4: stir_spit(slot); break;
     case 5: stir_restart(slot); break;
     case 6: stir_emit(slot); break;
-    default: break;
+    default: stop("state 2 substate", o->substate, STIR_SUBSTATES);
     }
 }
 
@@ -509,7 +535,7 @@ static void leap_launch(unsigned slot)
     restart_list(o);
     o->frame = 0x11;
     own(slot)->wait = 0x20;
-    o->vx = stage16_boss_launch_vx(o->facing_left);
+    o->vx = stage16_boss_launch_vx(checked("launch speed by its facing", o->facing_left, FACINGS));
     o->substate++;
 }
 
@@ -556,7 +582,7 @@ static void leap_rise(unsigned slot)
 
     object_apply_velocity_y(slot);
     o->vy = (int16_t)(o->vy - 0x0C);
-    if (object_px_y_in_screen(o) >= ARRIVE_Y)
+    if (object_px_y_in_screen(o) >= ARRIVE_Y)       /* the original tests the Y low byte alone (calls_b6.c:287) */
         return;
     o->substate++;
 }
@@ -583,14 +609,14 @@ static void leap_top(unsigned slot)
     o->substate++;
 }
 
-/* The bob of @routine 18DB:53C and @routine 18DB:575: Y speed $00E0 by the cosine of its angle, a move along Y, the angle on by 4;
-   true when its wait has counted out. */
+/* The bob of @routine 18DB:53C and @routine 18DB:575: Y speed $00E0 by the cosine of its angle (the product's high two bytes,
+   calls_b19.c:239-253), a move along Y, the angle on by 4; true when its wait has counted out. */
 static bool leap_swing(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Stage16Boss *b = own(slot);
 
-    o->vy = (int16_t)(uint16_t)(scale_by_cosine(b->swing, 0x00E0) >> 8);
+    o->vy = scale_by_cosine(b->swing, 0x00E0);
     object_apply_velocity_y(slot);
     b->swing = (uint8_t)(b->swing + 4u);
     b->wait--;
@@ -642,7 +668,7 @@ static void leap(unsigned slot)
     case 4: leap_top(slot); break;
     case 5: leap_script(slot); break;
     case 6: leap_channel(slot); break;
-    default: break;
+    default: stop("state 3 substate", g.objects[slot].substate, LEAP_SUBSTATES);
     }
 }
 
@@ -665,8 +691,8 @@ static void arm_raise(unsigned slot)
     o->damage_row = 3;
     o->hit_status = 0;
     o->hitbox_on = HIT_ON;
-    o->hitbox_dx = 0xE8;
-    o->hitbox_dy = 0xF0;
+    o->hitbox_dx = -0x18;
+    o->hitbox_dy = -0x10;
     o->hitbox_half_w = 0x10;
     o->hitbox_half_h = 0x10;
     for (unsigned to = SHIELD_SLOT; to < SHIELD_END; to++) {
@@ -706,15 +732,15 @@ static void arm_sink(unsigned slot)
 
     if (step(slot, S16B_LIST_SINK) == FRAME_LIST_ENDED) {
         g.stage_flags |= BOSS_GAUGE;
-        o->facing_left = object_side_of_player(slot) & 0x01u;
+        o->facing_left = object_left_of_player(slot);
         own(slot)->wait = 0x20;
         to_state(o, STATE_PACE);
         return;
     }
     object_apply_velocity_y(slot);
     o->vy = (int16_t)(o->vy + 0x0C);
-    if (object_y_screen(o) == 0 && object_px_y_in_screen(o) >= FLOOR_Y)
-        object_set_px_y(o, FLOOR_Y);    /* the Y screen is 0 (tested above): the whole pixel is $00 FLOOR_Y */
+    if (object_px_y(o) >= FLOOR_Y && object_px_y(o) < 0x0100u)      /* Y high byte 0 and Y low byte at least $78 (calls_b30.c:179-185) */
+        object_set_px_y_in_screen(o, FLOOR_Y);                      /* the Y low byte alone */
 }
 
 /*
@@ -728,7 +754,7 @@ static void arm(unsigned slot)
     case 0: arm_raise(slot); break;
     case 1: arm_wait(slot); break;
     case 2: arm_sink(slot); break;
-    default: break;
+    default: stop("state 4 substate", g.objects[slot].substate, ARM_SUBSTATES);
     }
 }
 
@@ -752,7 +778,7 @@ static void pace(unsigned slot)
     if (b->wait != 0)
         return;
     restart_list(o);
-    o->state = stage16_boss_cycle_state(b->cycle);
+    o->state = stage16_boss_cycle_state(b->cycle & CYCLE_MASK);
     b->cycle++;
     o->substate = 0;
 }
@@ -774,11 +800,11 @@ static void hop(unsigned slot)
     spawn_at_random(slot);
     health_by_first_hit(slot);
     if (o->substate == 0) {
-        o->facing_left = object_side_of_player(slot) & 0x01u;
+        o->facing_left = object_left_of_player(slot);
         if (step(slot, S16B_LIST_HOP_RISE) != FRAME_LIST_ENDED)
             return;
-        o->vx = stage16_boss_hop_vx(o->facing_left);
-        o->vy = (int16_t)0xFB00;
+        o->vx = stage16_boss_hop_vx(checked("hop speed by its facing", o->facing_left, FACINGS));
+        o->vy = -0x0500;
         o->substate++;
         return;
     }
@@ -793,8 +819,8 @@ static void hop(unsigned slot)
     spawn_in_row(slot);
     o->vy = (int16_t)(o->vy + 0x1D);
     object_apply_velocity(slot);
-    if (object_y_screen(o) == 0 && object_px_y_in_screen(o) >= FLOOR_Y) {
-        object_set_px_y(o, FLOOR_Y);    /* the Y screen is 0 (tested above) */
+    if (object_px_y(o) >= FLOOR_Y && object_px_y(o) < 0x0100u) {    /* Y high byte 0 and Y low byte at least $78 (calls_b35.c:608-614) */
+        object_set_px_y_in_screen(o, FLOOR_Y);                      /* the Y low byte alone */
         o->vx = 0;
         o->vy = 0;
     }
@@ -815,11 +841,11 @@ static void walk_choose(unsigned slot)
     Stage16Boss *b = own(slot);
     uint8_t edge;
 
-    o->facing_left = object_side_of_player(slot) & 0x01u;
+    o->facing_left = object_left_of_player(slot);
     edge = o->facing_left == 0 ? EDGE_LEFT : EDGE_RIGHT;
-    if (object_x_screen(o) == 0 && object_px_x_in_screen(o) < edge) {
+    if (object_px_x(o) < edge) {        /* X high byte 0 and X low byte under the edge (calls_b20.c:614-626) */
         b->rounds = 0;
-        o->substate = stage16_boss_choice(b->choices);
+        o->substate = stage16_boss_choice(b->choices & CHOICE_MASK);
         b->choices++;
         return;
     }
@@ -840,7 +866,7 @@ static void walk_throw_first(unsigned slot)
         return;
     start_facing(KIND_GLOW, slot, FLICKER_SLOT);
     g.objects[FLICKER_SLOT].start_arg = 1;
-    own(slot)->throwing = 1;
+    own(slot)->throwing = true;
     o->substate++;
 }
 
@@ -881,7 +907,7 @@ static void walk_rounds(unsigned slot)
         o->substate = 2;
         return;
     }
-    b->throwing = 0;
+    b->throwing = false;
     to_state(o, STATE_HOP);
 }
 
@@ -895,9 +921,9 @@ static void walk_along(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (object_x_screen(o) == 0 && object_px_x_in_screen(o) < WALK_TO && object_px_x_in_screen(o) >= WALK_FROM) {
+    if (object_px_x(o) >= WALK_FROM && object_px_x(o) < WALK_TO) {  /* X high byte 0 and X low byte $40 to $BF (calls_b19.c:517-520) */
         (void)step(slot, S16B_LIST_PACE);
-        o->vx = stage16_boss_walk_vx(o->facing_left);
+        o->vx = stage16_boss_walk_vx(checked("walk speed by its facing", o->facing_left, FACINGS));
         object_apply_velocity_x(slot);
         return;
     }
@@ -919,7 +945,7 @@ static void walk_throw_second(unsigned slot)
         return;
     sound_play(0x4C);
     start_facing(KIND_GLOW, slot, GLOW_SLOT);
-    own(slot)->throwing = 1;
+    own(slot)->throwing = true;
     g.objects[GLOW_SLOT].start_arg = 2;
     o->substate++;
 }
@@ -953,7 +979,7 @@ static void walk_end(unsigned slot)
     b->wait--;
     if (b->wait != 0)
         return;
-    b->throwing = 0;
+    b->throwing = false;
     to_state(o, STATE_HOP);
 }
 
@@ -975,7 +1001,7 @@ static void walk(unsigned slot)
     case 5: walk_throw_second(slot); break;
     case 6: walk_hopper(slot); break;
     case 7: walk_end(slot); break;
-    default: break;
+    default: stop("state 7 substate", g.objects[slot].substate, WALK_SUBSTATES);
     }
 }
 
@@ -990,7 +1016,7 @@ static void dying_clear(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    own(slot)->throwing = 0;
+    own(slot)->throwing = false;
     sound_play(0x92);
     o->hitbox_on = 0;
     for (unsigned to = SHIELD_SLOT; to < SHIELD_END; to++)
@@ -1051,9 +1077,7 @@ static void dying_outburst(unsigned slot)
     list_channel_start(CHANNEL_CUE, LIST_KIND, 0x8F);
     g.objects[SHADE_SLOT].state++;
     o->frame = 0x11;
-    /* B: the Y's low byte alone, as the original. Dying starts from the pace or hop states; a hop list or the sink list can end in the air
-       and a hop from there rises up to $110 pixels, which the code does not hold on screen 0: the Y screen byte and fraction are the boss's own */
-    object_set_px_y_in_screen(o, 0x76);
+    object_set_px_y_in_screen(o, 0x76);        /* the Y low byte alone (calls_b10.c:414) */
     o->substate++;
 }
 
@@ -1080,7 +1104,7 @@ static void dying_burst(unsigned slot)
 
 /*
  * @routine 18DC:1A1 JumpByPhaseTable18DC1A1
- * WHAT IT DOES: State 8: the handler of its substate (the table at $B9B3, six; the last, $BA7C, is a bare return: nothing more).
+ * WHAT IT DOES: State 8: the handler of its substate (the table at $B9B3, six; the sixth, $BA7C, is a bare return).
  * WAITS: no.
  */
 static void dying(unsigned slot)
@@ -1091,7 +1115,8 @@ static void dying(unsigned slot)
     case 2: dying_hold(slot); break;
     case 3: dying_outburst(slot); break;
     case 4: dying_burst(slot); break;
-    default: break;
+    case 5: break;                      /* the table's sixth entry is a bare return (jump_tables_b.c:2040) */
+    default: stop("state 8 substate", g.objects[slot].substate, DYING_SUBSTATES);
     }
 }
 
@@ -1112,7 +1137,7 @@ static void hit_in_states_5_to_7(unsigned slot)
     if ((o->hit_status & DEAD_FLAG) == 0)
         return;
     to_state(o, STATE_DYING);
-    if (score_add_word(HIT_POINTS))
+    if (score_add_points(HIT_POINTS))
         give_extra_life();
 }
 
@@ -1139,9 +1164,10 @@ void stage16_kind_24(unsigned slot)
     case STATE_HOP: hop(slot); break;
     case STATE_WALK: walk(slot); break;
     case STATE_DYING: dying(slot); break;
-    default: break;
+    default: stop("state", o->state, BOSS_STATES);
     }
-    if (b->throwing != 0 || o->frame < FRAME_CUE_FIRST)
+    if (b->throwing || o->frame < FRAME_CUE_FIRST)
         return;
-    list_channel_start(CHANNEL_CUE, LIST_KIND, stage16_boss_channel((uint8_t)(o->frame - FRAME_CUE_FIRST)));
+    list_channel_start(CHANNEL_CUE, LIST_KIND,
+                       stage16_boss_channel(checked("cue list by its frame", (uint8_t)(o->frame - FRAME_CUE_FIRST), CUE_CHANNELS)));
 }

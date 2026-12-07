@@ -36,8 +36,6 @@ int8_t maria_column_offset(unsigned column);
 
 /* maria_read_columns (the overlay's $A006: reads the five columns $16 below her into g.column_hit, g.column_row and g.column_x),
    maria_wall ($A021) and maria_floor ($A024) are table entries: declared once, in maria.h. */
-/* @routine 01E0:639 MariaReadColumnsHigh: the same read $0B below her. */
-void maria_read_columns_high(void);
 /* @routine 01E0:5D8 MariaFloorOddScreen, 01E0:5DE MariaFloorCheck: after maria_read_columns, is there a floor under her and at
    which column (*column, 0 to 2; may be NULL). Clears the push's floor and lift bits in g.player_push as it goes. */
 bool maria_floor_check(uint8_t *column);
@@ -65,6 +63,9 @@ bool maria_ladder_check(void);
    a high column in front of her give her a ledge to take hold of; none while a push holds her on the floor. The third of her
    three columns counts only with the pad held. Result as player_ledge_check. */
 Ledge maria_ledge_check(void);
+/* @routine 01E0:61B MariaLowColumnsBlocked: reads her three low columns ($12 below her) and gives the first whose answer has bits
+   $24 (0 to 2), or -1 when none does; *point is the last column read (the blocking one when there is one). */
+int maria_low_columns_blocked(TerrainPoint *point);
 
 /* ---- terrain: Maria's own marked-column probes (no copy in Richter's overlay) ----------------------------------------------- */
 
@@ -85,8 +86,6 @@ void maria_object_mark_on(unsigned slot);
 void maria_object_take2fe8(unsigned slot);
 /* @routine 01E1:387 MariaObjectFromPlayer: gives the object her sprite flip, doubled, and her facing. */
 void maria_object_from_player(unsigned slot);
-/* @routine 01E1:703 MariaObjectSlot: the handler of a slot with no object (kind 0), and of a companion of kind 0: nothing. */
-void maria_object_slot(unsigned slot);
 /* @routine 01E1:589 MariaObjectNextState: the object's state counted up. */
 void maria_object_next_state(unsigned slot);
 /* @routine 01E1:4EC MariaObjectAtPlayer: puts the object at her place plus the signed offset (across turned round when the object
@@ -101,8 +100,6 @@ void maria_object_set_animation(unsigned slot, uint8_t animation);
 void maria_object_animation_tick(unsigned slot);
 /* @routine 01E4:58C MariaObjectAnimationRunning: steps the object's animation; true when it has ended (timer $FF). */
 bool maria_object_animation_running(unsigned slot);
-/* The same function under the second name its callers use. */
-bool maria_object_animation_ended_after_tick(unsigned slot);
 /* @routine 01E1:2CB MariaObjectFallCapped: the object's Y speed made larger by its own pull (its fall pull), held at $0700. */
 void maria_object_fall_capped(unsigned slot);
 /* @routine 01E1:328 MariaObjectAgainstScroll: the object moved by the negative of this frame's scroll on both axes. */
@@ -114,8 +111,6 @@ void maria_object_move_by_velocity(unsigned slot);
 void maria_object_move(unsigned slot);
 /* @routine 01E1:369 MariaObjectFacingVelocity: the object's X speed turned round when it faces left. */
 void maria_object_facing_velocity(unsigned slot);
-/* @routine 01E1:677 MariaObjectClear: the object's slot emptied. */
-void maria_object_clear(unsigned slot);
 /* @routine 01E2:080 MariaObjectAccelerate: adds to the object's X speed the step for the way it faces; true when the speed's sign
    changed. */
 bool maria_object_accelerate(unsigned slot);

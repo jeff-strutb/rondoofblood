@@ -6,11 +6,20 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "data/stage9_tables.h"
 #include "math/math.h"
 #include "object/stage9.h"
 #include "player/player.h"
+
+/* A state or substate the routine has no case for stops the run with a message (it is not handled silently). */
+static void stop_unhandled(const char *routine, const char *what, unsigned value, unsigned limit)
+{
+    fprintf(stderr, "rondo: %s: %s %u is past the last handled one (%u)\n", routine, what, value, limit);
+    exit(1);
+}
 
 #define HIT_DEAD 0x80u
 #define HIT_FRAME 0x05
@@ -18,9 +27,8 @@
 /* ---- kind $2B: the spawner ---- */
 
 typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* place 0 (work_d): frames before it starts the next */
-    uint8_t unused_1;
-    uint8_t aim;                        /* place 2 (work_f): from $80 it starts no group */
+    uint8_t wait;                       /* frames before it starts the next */
+    uint8_t aim;                        /* from $80 it starts no group */
 } Stage9Spawner;
 OBJECT_OWN_FITS(Stage9Spawner);
 #define SPAWNER_GATE_SLOT 0x54u         /* while the object at slot $54 shows frame 4 it starts nothing */
@@ -108,18 +116,16 @@ void stage9_kind_2b(unsigned slot)
 /* ---- kind $2C: the walker ---- */
 
 typedef OBJECT_OWN_VIEW {
-    uint8_t unused_0;
-    uint8_t frames;                     /* place 1 (work_e): counted on each frame */
-    uint8_t rider;                      /* place 2 (work_f): the rider's slot */
-    uint8_t near;                       /* place 3 (work_g): 1 once the player came within $30; $80 after its rider is let go */
+    uint8_t frames;                     /* counted on each frame */
+    uint8_t rider;                      /* the rider's slot */
+    bool noted;                         /* the player came within $30 */
+    bool let_go;                        /* its rider was let go (it no longer notes the player) */
 } Stage9Walker;
 OBJECT_OWN_FITS(Stage9Walker);
 #define RIDER_KIND 0x2D
 #define WALKER_NEAR 0x30u
 #define WALKER_MIDDLE_FROM 0x40u        /* with the player between X low $40 and $C0 its side is random */
 #define WALKER_MIDDLE_END 0xC0u
-#define WALKER_NOTED 0x01
-#define WALKER_LET_GO 0x80
 
 enum WalkerState { WALKER_LOAD, WALKER_WALK, WALKER_PAUSE, WALKER_DROP, WALKER_FALL };
 
@@ -143,8 +149,8 @@ static void walker_load(unsigned slot)
         side = player_x >> 7;
     object_set_px_x(o, stage9_walker_side_x(side));
     o->vx = stage9_walker_side_vx(side);
-    object_set_px_y(o, stage9_walker_height(next_random(&g.random)));     /* Y screen 0, the height; the fraction is the stream's 0 */
-    o->facing_left = (uint8_t)(object_side_of_player(slot) & 0x01u);
+    object_set_px_y(o, stage9_walker_height(next_random(&g.random) & 7u));     /* Y screen 0, the height; the fraction is the stream's 0 */
+    o->facing_left = object_left_of_player(slot);
     if (g.objects[partner].kind != 0) {
         object_clear(slot);
         return;
@@ -175,8 +181,8 @@ void stage9_kind_2c(unsigned slot)
     Stage9Walker *w = OBJECT_OWN(Stage9Walker, o);
 
     w->frames++;
-    if ((w->near & 0x80u) == 0 && object_distance_x(slot).distance < WALKER_NEAR)
-        w->near = WALKER_NOTED;
+    if (!w->let_go && object_distance_x(slot).distance < WALKER_NEAR)
+        w->noted = true;
     if (o->state < WALKER_FALL && (o->hit_status & HIT_DEAD) != 0) {
         o->frame = HIT_FRAME;
         o->vy = 0;
@@ -191,11 +197,11 @@ void stage9_kind_2c(unsigned slot)
     case WALKER_WALK:
         object_apply_velocity_x(slot);
         (void)object_play_list(slot, stage9_flyer_spin_list());
-        if (w->near == WALKER_NOTED) {
+        if (w->noted) {
             o->state = WALKER_DROP;
             break;
         }
-        if ((w->near & 0x80u) == 0)
+        if (!w->let_go)
             break;
         if ((next_random(&g.random) & 0x7Fu) != 0)
             break;
@@ -210,13 +216,15 @@ void stage9_kind_2c(unsigned slot)
         if (object_play_list(slot, stage9_walker_end_list()) != FRAME_LIST_ENDED)
             break;
         g.objects[w->rider].start_arg = 0;
-        w->near = WALKER_LET_GO;
+        w->noted = false;
+        w->let_go = true;
         o->state = WALKER_WALK;
         break;
     case WALKER_FALL:
         stage9_fall_and_drop_embers(slot, w->frames);
         break;
-    default:
+    default:                            /* the table at $C443 (checked_jump_b.c:120) has entries for states 0 to 4 only */
+        stop_unhandled("stage9_kind_2c", "state", o->state, WALKER_FALL);
         break;
     }
 }
@@ -224,12 +232,12 @@ void stage9_kind_2c(unsigned slot)
 /* ---- kind $2D: the rider ---- */
 
 typedef OBJECT_OWN_VIEW {
-    uint8_t act;                        /* place 0 (work_d): its hop, 0 to 4, the row of its speeds */
+    uint8_t act;                        /* its hop, 0 to 4, the row of its speeds */
 } Stage9Rider;
 OBJECT_OWN_FITS(Stage9Rider);
 #define RIDER_ATTR 0x8C
 #define RIDER_NEAR 0x60u
-#define RIDER_BELOW_HIGH 0x14           /* it rides 20 below its walker (its Y speed's high byte, one step) */
+#define RIDER_BELOW_SPEED 0x1400        /* it rides 20 below its walker (its Y speed, one step) */
 #define RIDER_WEAK_ACT 0x02             /* a weak hit's hop */
 #define RIDER_FAR_ACT 0x04
 #define RIDER_HEIGHT 0x06
@@ -244,7 +252,7 @@ enum RiderState { RIDER_LOAD, RIDER_WATCH, RIDER_RIDE, RIDER_CHOOSE, RIDER_LEAP,
  */
 static uint8_t choose_by_distance(unsigned slot)
 {
-    uint8_t pick = (uint8_t)(object_player_distance_sum(slot, false) & 0x07u);
+    uint8_t pick = (uint8_t)(object_player_distance_sum(slot) & 0x07u);
 
     if (pick < 0x02)
         return 0x03;
@@ -257,7 +265,7 @@ static uint8_t choose_by_distance(unsigned slot)
 
 static uint8_t choose_by_distance_and_facing(unsigned slot)
 {
-    uint8_t pick = (uint8_t)(object_player_distance_sum(slot, false) & 0x07u);
+    uint8_t pick = (uint8_t)(object_player_distance_sum(slot) & 0x07u);
 
     if (pick == 0)
         return 0x03;
@@ -279,10 +287,13 @@ static uint8_t choose_act(unsigned slot)
 
     if (hit != 0 && hit < 0x05)
         return RIDER_WEAK_ACT;
-    switch (stage9_rider_act(object_distance_x(slot).distance >> 4)) {
+    uint8_t act = stage9_rider_act(object_distance_x(slot).distance >> 4);
+
+    switch (act) {
     case 0: return choose_by_distance(slot);
     case 1: return choose_by_distance_and_facing(slot);
-    default: return RIDER_FAR_ACT;
+    case 2: return RIDER_FAR_ACT;      /* the table at $C8BD names $C901 for act 2 */
+    default: stage9_past_the_table("choose_act", act, 3); return 0;   /* the table at $C8BD has 3 entries */
     }
 }
 
@@ -314,7 +325,7 @@ void stage9_kind_2d(unsigned slot)
         break;
     case RIDER_WATCH:
         (void)object_play_list(slot, stage9_rider_watch_list());
-        o->facing_left = (uint8_t)(object_side_of_player(slot) & 0x01u);
+        o->facing_left = object_left_of_player(slot);
         if (object_distance_x(slot).distance >= RIDER_NEAR)
             break;
         o->state = RIDER_CHOOSE;
@@ -323,7 +334,7 @@ void stage9_kind_2d(unsigned slot)
         source = o->start_arg;
         if (source != 0 && g.objects[source].kind == WALKER_KIND) {
             object_copy_place(source, slot);
-            o->vy = (int16_t)(RIDER_BELOW_HIGH << 8);   /* only reached from the load state, in a slot started emptied: Y speed 0 until here, then only this */
+            o->vy = RIDER_BELOW_SPEED;
             object_apply_velocity_y(slot);
             break;
         }
@@ -332,7 +343,7 @@ void stage9_kind_2d(unsigned slot)
         o->state = RIDER_AIR;
         break;
     case RIDER_CHOOSE:
-        o->facing_left = (uint8_t)(object_side_of_player(slot) & 0x01u);
+        o->facing_left = object_left_of_player(slot);
         r->act = 0;
         r->act = choose_act(slot);
         o->state++;
@@ -343,13 +354,14 @@ void stage9_kind_2d(unsigned slot)
         o->state++;
         break;
     case RIDER_AIR:
-        o->frame = stage9_rider_frame((uint16_t)o->vy >> 15);
+        o->frame = stage9_rider_frame(o->vy < 0);
         if ((object_stop_on_landing(slot, RIDER_HEIGHT, true, false) & 0x01u) == 0)
             break;
         o->state = RIDER_CHOOSE;
         o->substate = 0;
         break;
-    default:
+    default:                            /* the table at $C809 has 6 entries */
+        stage9_past_the_table("stage9_kind_2d", o->state, 6);
         break;
     }
 }

@@ -22,7 +22,7 @@ typedef OBJECT_OWN_VIEW {
     uint8_t way;                        /* its way: 0 anchor, 1 still, 2 second link, 3 end, 4 the tail */
     uint8_t last;                       /* the anchor's: the slot of the last link */
     uint8_t frame;                      /* the end's: its frame count, raised at every sixteenth angle */
-    uint8_t base_y;                     /* from the swing on: its Y low byte kept (state 4 puts it back, less the shake) */
+    uint8_t base_y;                     /* from the swing on: the Y within the screen kept (state 4 puts its place within the screen back, less the shake) */
 } Stage4ChainLink;
 OBJECT_OWN_FITS(Stage4ChainLink);
 #define CHAIN_RADIUS(o) (OBJECT_OWN(Stage4ChainLink, o)->radius)
@@ -33,11 +33,15 @@ OBJECT_OWN_FITS(Stage4ChainLink);
 #define CHAIN_LAST(o) (OBJECT_OWN(Stage4ChainLink, o)->last)
 #define CHAIN_FRAME(o) (OBJECT_OWN(Stage4ChainLink, o)->frame)
 
-/* From the swing on, a link keeps its Y low byte (state 4 puts it back, less the shake). The original kept it in the Y speed's high
-   byte, which nothing else reads: the speed is set whole from an angle (set_velocity_from_angle) or to 0 before it is next used, and
-   the object loop and this kind's other states read no Y speed of it. Here it is the link's own byte. */
+/* From the swing on, a link keeps its Y within the screen (state 4 puts its place within the screen back from it, less the shake). The original kept the
+   Y's low byte in the Y speed's high byte, which nothing else reads: the speed is set whole from an angle (set_velocity_from_angle)
+   or to 0 before it is next used, and the object loop and this kind's other states read no Y speed of it. Here it is the link's own
+   field. */
 static inline uint8_t object_chain_base_y(const Object *o) { return OBJECT_OWN(const Stage4ChainLink, o)->base_y; }
 static inline void object_set_chain_base_y(Object *o, uint8_t y) { OBJECT_OWN(Stage4ChainLink, o)->base_y = y; }
+
+/* A speed of `pixels` whole pixels a frame (8.8). */
+static inline uint16_t whole_pixels_speed(uint8_t pixels) { return (uint16_t)(pixels * 0x100u); }
 
 #define SLOT_BOX 0x2Cu                  /* the chain's slots: $2C, then $2D to $3E, then the nine above the first */
 #define SLOT_FIRST_OF_EIGHTEEN 0x2Du
@@ -120,7 +124,7 @@ void stage4_chain_set_up(unsigned slot)
         link->state = o->state;
         y = (uint16_t)(y - LINK_STEP);
         object_set_px_y(link, y);
-        object_set_px_x_in_screen(link, (uint8_t)(object_px_x_in_screen(link) + 1u));     /* a pixel right: the screen stays */
+        object_add_px_x_in_screen(link, 1);     /* a pixel right: the screen stays */
         link->frame = 0x01;
     }
     other--;
@@ -169,9 +173,9 @@ static void start_ahead_of_slot(unsigned slot)
     const Object *o = &g.objects[slot];
     Object *ahead = new_link(slot, slot - 1u);
 
-    object_set_px_x_in_screen(ahead, (uint8_t)(object_px_x_in_screen(o) - 0x18u));     /* no borrow into the screen: a screen back is taken apart */
-    ahead->x = (ahead->x - 0x10000u) & OBJ_POS_MASK;      /* the screen byte less one, wrapping in its byte */
-    object_set_px_y_in_screen(ahead, (uint8_t)(object_px_y_in_screen(o) - 0x30u));
+    object_add_px_x_in_screen(ahead, -0x18);            /* the place within the screen $18 less, no borrow into the screen */
+    object_set_x_screen(ahead, (uint8_t)(object_x_screen(ahead) - 1u));      /* and the screen one less */
+    object_add_px_y_in_screen(ahead, -0x30);            /* $30 less, no borrow either */
     CHAIN_COUNT(ahead) = 0x00;
     ahead->state = o->state;
     ahead->frame = 0x15;
@@ -250,9 +254,9 @@ void stage4_chain_swing(unsigned slot)
         o->frame = 0;
         if (object_px_x(o) < 0x100)
             o->frame = CHAIN_FRAME(o);
-        angle = (uint8_t)((CHAIN_ANGLE(o) >> 1) | (CHAIN_ANGLE(o) & 0x80u));
+        angle = (uint8_t)((int8_t)CHAIN_ANGLE(o) >> 1);     /* half the angle, its sign kept */
     }
-    object_set_velocity_from_angle(o, angle, (uint16_t)(CHAIN_RADIUS(o) << 8));
+    object_set_velocity_from_angle(o, angle, whole_pixels_speed(CHAIN_RADIUS(o)));
     object_copy_place(CHAIN_PIVOT(o), slot);
     object_apply_velocity(slot);
     object_set_chain_base_y(o, object_px_y_in_screen(o));
@@ -300,9 +304,7 @@ void stage4_chain_shake(unsigned slot)
         return;
     if (--CHAIN_COUNT(o) != 0)
         shake = next_random(&g.random) & 0x07u;
-    /* scroll entry 3's Y: zeroed by the section load and written by nothing else in stage 4 (its camera modes 0, 3, 4 and 5 leave entry 3's
-       Y alone): its screen and fraction are 0, so the shake is its whole value */
-    g.scroll_y[SCROLL_BAND_Y] = (uint32_t)shake << 8;
+    g.scroll_y[SCROLL_BAND_Y] = scroll_with_px_in_screen(g.scroll_y[SCROLL_BAND_Y], shake);     /* the original writes entry 3's Y low byte only */
     object_set_px_y_in_screen(anchor_b, (uint8_t)(object_chain_base_y(anchor_b) - shake));
     object_set_px_y_in_screen(&g.objects[0], (uint8_t)(0xAA - shake));
     object_set_px_y_in_screen(anchor_a, (uint8_t)(object_chain_base_y(anchor_a) - (shake >> 1)));

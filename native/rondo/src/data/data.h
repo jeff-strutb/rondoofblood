@@ -27,14 +27,14 @@ void data_load(void);           /* at init; ends the run with a message when an 
 
 /* ---- the stage tables (StageLoad, src/rondo/system/stage_load.c:176) ----
    A stage is its index (0 to 16; the original's zStage with bit 7 and bit 6 taken off) and whether it is a secret stage
-   (0 to 14). StageLoad loads scene `stage_scene_base + character` and scene `stage_scene_base + 2`. */
+   (0 to 14). StageLoad loads scene `stage_scene` and scene `stage_second_scene`. */
 #define STAGES 17
 #define SECRET_STAGES 15
-#define NO_CD_TRACK 0xFF
 
-uint8_t stage_scene_base(unsigned stage, bool secret);  /* the scene number its two scenes are counted from */
-uint8_t stage_adpcm_base(unsigned stage, bool secret);  /* the ADPCM sound number; the character is added to it */
-uint8_t stage_cd_track(unsigned stage, bool secret);    /* the CD track entry its music is, or NO_CD_TRACK */
+uint8_t stage_scene(unsigned stage, bool secret, unsigned character);   /* the stage's first scene: its table's number plus the character */
+uint8_t stage_second_scene(unsigned stage, bool secret);                /* the stage's second scene: its table's number plus 2 */
+uint8_t stage_adpcm(unsigned stage, bool secret, unsigned character);   /* the ADPCM sound number: its table's number plus the character (as a byte) */
+bool stage_cd_track(unsigned stage, bool secret, unsigned *entry);  /* the CD track entry its music is into *entry; false when the stage names none */
 
 /* ---- the scenes ---- */
 #define SCENES 95
@@ -45,19 +45,15 @@ VramPieceList scene_call(unsigned scene, unsigned character, unsigned call);
 unsigned scene_call_count(unsigned scene);              /* the calls scene `scene`'s load makes */
 
 /* ---- ADPCM (AdpcmLoad, AdpcmLoadFixed, AdpcmPlayFromDisc: src/rondo/system/disc_load.c:370, :442, :492) ---- */
-#define ADPCM_SOUNDS 54         /* the room the table has (the next table follows); records naming no sector are unused */
-#define ADPCM_STREAMS 13
-#define ADPCM_SECTOR_BYTES 2048
-#define ADPCM_FIXED_SECTORS 0x20
+#define ADPCM_SOUNDS 54         /* AdpcmRecords' four-byte records: (AdpcmStreamRecords 0x720D - 0x7135) / 4, ram.h:817-818; records naming no sector are unused */
+#define ADPCM_STREAMS 7         /* AdpcmStreamRecords' five-byte records: (StageAdpcm 0x7230 - 0x720D) / 5, ram.h:818 and :382 */
 #define ADPCM_STREAM_RATE 0x0E  /* the rate code the original gave ad_cplay (disc_load.c CPLAY_MODE) */
 
-/* The sectors of loaded sound `sound` (< ADPCM_SOUNDS), or 0 when its record names none. */
-unsigned adpcm_sound_sectors(unsigned sound);
 uint32_t adpcm_sound_read(unsigned sound, void *out, uint32_t max);
 /* The same for the sounds the original played straight from the disc. */
-unsigned adpcm_stream_sectors(unsigned sound);
+unsigned adpcm_stream_bytes(unsigned sound);        /* the stream's length on the disc in bytes; 0 for a record with no stream */
 uint32_t adpcm_stream_read(unsigned sound, void *out, uint32_t max);
-/* The one sound the game loads from a place it fixes (AdpcmLoadFixed): ADPCM_FIXED_SECTORS sectors. */
+/* The one sound the game loads from a place it fixes (AdpcmLoadFixed). */
 uint32_t adpcm_fixed_read(void *out, uint32_t max);
 
 /* ---- CD audio (CdTrackTable, CdSearchTrack and play_track: disc_load.c:646, :771) ---- */
@@ -72,15 +68,11 @@ typedef struct CdTrack {
 /* Entry `entry` (< CD_TRACKS) of the table into `out`; false when the entry is unused. */
 bool cd_track(unsigned entry, CdTrack *out);
 
-/* ---- the save file (SaveProgress, src/rondo/system/game_mode.c:758; SaveSlotOffsets) ---- */
-/* Where slot `slot` (< 3) lies in the save file: its bytes' offset (state.h's SAVE_* are offsets inside a slot). */
-uint8_t save_slot_offset(unsigned slot);
-
 /* ---- the sine and the arctangent (math/trig.c: ScaleBySine, AngleOfFirstQuadrant) ---- */
 /* The word the sine's table holds for half-wave step `step` (0 to 127): the sine as 8.8; only its low nine bits are
    multiplied (MultiplyBySineWord). */
 uint16_t sine_word(unsigned step);
-/* The angle for the pair of four-bit values (the vector's Y high, its X low): 0 to 255 (the 256 entries). */
-uint8_t arctangent_nibbles(uint8_t y_and_x);
+/* The angle for the vector's four-bit Y and X (each below 16): 0 to 255. */
+uint8_t arctangent(unsigned y, unsigned x);
 
 #endif

@@ -53,8 +53,8 @@ uint8_t stage9s_boss_hittable(unsigned state);
 Stage9sBox stage9s_boss_box(uint8_t frame);
 /* whether a new frame at list step `step` of its turning list turns it */
 uint8_t stage9s_boss_turns_at(uint8_t step);
-/* the point a wall is looked for at, along X: 0 and 2 near (8 right, 8 left), 4 and 6 far (16 right, 16 left) */
-int16_t stage9s_boss_wall_dx(unsigned index);
+/* the point a wall is looked for at, along X, by word number: 0 and 1 near (8 right, 8 left), 2 and 3 far (16 right, 16 left) */
+int16_t stage9s_boss_wall_dx(unsigned word);
 /* its hop's X speed by the player's distance band (0 to 3) */
 int16_t stage9s_boss_hop_vx(unsigned band);
 /* the slowing of its slide by its facing: after a throw ($BE61), a lunge ($C160) and a hurt ($C222) */

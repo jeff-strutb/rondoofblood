@@ -23,13 +23,11 @@ uint8_t stage5_toss_kind(uint8_t count)
     return stage5_data.b1_toss_kinds[count];
 }
 
-uint8_t stage5_scatter_byte(uint8_t piece, unsigned k)
+Stage5Scatter stage5_scatter(uint8_t piece)
 {
     if (piece >= STAGE5_SCATTER_PIECES)
         outside("scatter piece", piece);
-    if (k >= 2u)
-        outside("scatter byte", k);
-    return stage5_data.b1_scatter[piece][k];
+    return stage5_data.b1_scatter[piece];
 }
 
 int16_t stage5_scatter_vx(uint8_t piece)

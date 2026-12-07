@@ -4,6 +4,7 @@
  * frame; its tables and animation lists are the overlay's (data/object_tables.h).
  */
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/object_tables.h"
@@ -24,12 +25,10 @@
 static void swing_by_cosine(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint32_t product;
 
     if (o->state < STATE_ENTERED_WHEN_HIT)
         return;
-    product = scale_by_cosine(BOSS_SWING_ANGLE(o), 0x0040);
-    o->vy = (int16_t)(uint16_t)(product >> 8);
+    o->vy = scale_by_cosine(BOSS_SWING_ANGLE(o), 0x0040);
     object_apply_velocity_y(slot);
     BOSS_SWING_ANGLE(o) = (uint8_t)(BOSS_SWING_ANGLE(o) + 2);
 }
@@ -72,7 +71,7 @@ static void push_player_when_flagged(const Object *o)
     if (BOSS_PUSHES(o) == 0)
         return;
     g.player_push = 0x10;
-    g.push_x = 0xFF60;
+    g.push_x = -0x00A0;
 }
 
 /*
@@ -119,8 +118,10 @@ static void spin_on_circle(unsigned slot)
     if (BOSS_ANGLE(o) == 0) {
         /* The original writes the pixel within the screen ($D5, $2F) and the fractions ($4C, $83); the screens are the piece's own
            (copied from the boss's place by object_start_at_place, moved by the circle only within the screen), so they are kept. */
-        o->x = (uint32_t)object_x_screen(o) << 16 | 0xD54Cu;
-        o->y = (uint32_t)object_y_screen(o) << 16 | 0x2F83u;
+        object_set_px_x_in_screen(o, 0xD5);
+        object_set_x_fraction(o, 0x4C);
+        object_set_px_y_in_screen(o, 0x2F);
+        object_set_y_fraction(o, 0x83);
     }
 }
 
@@ -378,6 +379,7 @@ static void state_10(unsigned slot)
 {
     Object *o = &g.objects[slot];
     uint8_t angle;
+    int dx, dy;
 
     (void)object_play_list(slot, boss_list(BOSS_LIST_SPIN_STEP));
     angle = angle_between(object_px_x(o), object_px_y(o), 0x00E0, 0x0030);
@@ -385,12 +387,16 @@ static void state_10(unsigned slot)
     object_apply_velocity(slot);
     if ((object_px_x(o) | object_px_y(o)) >= 0x100)
         return;
-    if ((uint8_t)((uint8_t)(object_px_x_in_screen(o) - 0xE0) + 4) >= 8 || (uint8_t)((uint8_t)(object_px_y_in_screen(o) - 0x30) + 4) >= 8)
+    /* the original's test is the byte (pixel - target + 4) below 8: the pixel from 4 below the target to 3 above it (both pixels are
+       under $100 here, so the byte does not wrap) */
+    dx = (int)object_px_x(o) - 0xE0;
+    dy = (int)object_px_y(o) - 0x30;
+    if (dx < -4 || dx >= 4 || dy < -4 || dy >= 4)
         return;
     sound_play(0x73);
     BOSS_MODE(o) = 4;
     BOSS_COUNT(o) = 0xB0;
-    list_channel_start(5, 2, 0x83);
+    list_channel_start(5, LIST_KIND_ONCE, 0x83);
     o->anim_step = 0;
     o->anim_timer = 0;
     o->state = STATE_ENTERED_WHEN_HIT;
@@ -403,7 +409,7 @@ static void state_10(unsigned slot)
  * @routine 025B:545 JumpByStateTable025B545
  * WHAT IT DOES: One frame of the boss: counts its clock up, then runs SwingByCosineFromState0B, EnterState0BWhenFlagged,
  * StartRandomScriptWhenFlagged, PushPlayerWhenFlagged and HitSoundThenSpawnPieces, and the code the state's table of twelve names
- * (a state past them would run bytes that are code, and does nothing here).
+ * (the state starts at 0, goes up by one in the states' own code to $0B and stays there: only the table's twelve are reached).
  * WAITS: no.
  */
 void object_kind_27(unsigned slot)
@@ -419,6 +425,9 @@ void object_kind_27(unsigned slot)
     start_random_script_when_flagged(o);
     push_player_when_flagged(o);
     hit_sound_then_spawn_pieces(slot);
-    if (o->state < 12)
-        states[o->state](slot);
+    if (o->state >= 12) {
+        fprintf(stderr, "rondo: object_kind_27 (boss): state %u is past its table of 12\n", (unsigned)(o->state));
+        exit(1);
+    }
+    states[o->state](slot);
 }

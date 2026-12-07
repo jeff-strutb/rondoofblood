@@ -53,7 +53,7 @@ void stage8_kind_56(unsigned slot)
         build_section_2_and_clear(slot);
         return;
     }
-    g.section_index = stage8_section_by_side(object_side_of_player(slot) & 1u);
+    g.section_index = stage8_section_by_side(object_left_of_player(slot));
 }
 
 /*
@@ -66,6 +66,7 @@ void stage8_kind_57(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Stage8Sender *s = OBJECT_OWN(Stage8Sender, o);
+    int free_slot;
     unsigned piece;
     Object *p;
 
@@ -84,16 +85,16 @@ void stage8_kind_57(unsigned slot)
         return;
     }
     s->wait = SEND_FRAMES;
-    for (piece = LEAPER_FIRST_SLOT; g.objects[piece].kind != 0; piece++)
-        if (piece + 1u >= LEAPER_END_SLOT)
-            return;
-    object_clear(piece);
+    free_slot = object_find_free(LEAPER_FIRST_SLOT, LEAPER_END_SLOT);
+    if (free_slot < 0)
+        return;
+    piece = (unsigned)free_slot;
     object_start_at_place(KIND_LEAPER, slot, piece);
     p = &g.objects[piece];
     p->start_arg = 1;
-    p->vx = (int16_t)((unsigned)next_random(&g.random) << 8);   /* object_clear emptied the slot: vx 0 before */
+    object_set_vx_whole(p, (int8_t)next_random(&g.random));     /* the random byte as the whole pixels, signed, as the original's vx_hi */
     object_apply_velocity_x(piece);
-    p->vx = 0;
+    object_set_vx_whole(p, 0);
 }
 
 /*

@@ -5,8 +5,19 @@
 #ifndef RONDO_OBJECT_STAGE8_H
 #define RONDO_OBJECT_STAGE8_H
 
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "object/object.h"
 #include "object/object_own.h"
+
+/* A value outside what a routine's table or switch covers: the run stops with a message naming the routine, the value and the limit
+   (every state, kind and slot a routine takes is below its limit; a value past it is a bug, not a case to skip). */
+static inline _Noreturn void stage8_stop(const char *routine, const char *what, unsigned value, unsigned limit)
+{
+    fprintf(stderr, "rondo: %s: %s %u is not below %u\n", routine, what, value, limit);
+    exit(1);
+}
 
 /* The rider's own state (kind $2E): the object it rides, which its starter sets. */
 typedef OBJECT_OWN_VIEW {
@@ -16,8 +27,6 @@ OBJECT_OWN_FITS(Stage8Rider);
 
 /* The cart's own state (kind $45; the lift room and the lifts set the slot it rides). */
 typedef OBJECT_OWN_VIEW {
-    uint8_t ended[2];                   /* cleared when it rolls off a floor's end */
-    uint8_t end_speed;                  /* its X speed's whole pixels when it did */
     uint8_t shake;                      /* frames it shakes after a hard landing */
     uint8_t owner;                      /* the slot it rides */
 } Stage8Cart;

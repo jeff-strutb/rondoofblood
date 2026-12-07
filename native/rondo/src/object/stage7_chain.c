@@ -8,7 +8,7 @@
 /* Stage 7's chain: the trail at rest at $80, links of kind $41, a shot of kind $C2, sound $B0 when beaten and when it lashes, and
    frame $78 collapsed; its links keep their records' hit boxes; its shot does not look for its head's kind. */
 static const ChainLook stage7_chain = {
-    .overlay = OVERLAY_SECTOR_0BF9,
+    .tables = OBJECT_TABLES_STAGE7,
     .angle_offset = 0x80,
     .link_kind = 0x41,
     .shot_kind = 0xC2,

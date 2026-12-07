@@ -11,28 +11,19 @@
 #include "object/object.h"
 #include "object/stage5.h"
 #include "object/stage5_d.h"
+#include "object/stage5_views.h"
 #include "system/channels.h"
 #include "video/video.h"
+#include "object/stage5_stop.h"
 
 /* Kind $38's own state (kind $3C uses its count alone). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t count;                      /* kinds $38 and $3C: frames of a wait or count down */
-    uint8_t pause;                      /* frames of its pause between attacks */
-    uint8_t walk_direction;             /* 0 walking left, 1 walking right */
-    uint8_t attacks_made;               /* attacks made (its low two bits pick the next pause) */
-    uint8_t attack_order_index;         /* the count the next attack is picked by */
-    uint8_t unused[OWN_3720 - OWN_3670];
-    uint8_t throws_left;                /* repeats of a throw left */
-    uint8_t dissolve_step;              /* the dissolve's step */
-} Stage5Witch;
-OBJECT_OWN_FITS(Stage5Witch);
-#define COUNT(o) (OBJECT_OWN(Stage5Witch, o)->count)
-#define PAUSE(o) (OBJECT_OWN(Stage5Witch, o)->pause)
-#define WALK_DIRECTION(o) (OBJECT_OWN(Stage5Witch, o)->walk_direction)
-#define ATTACKS_MADE(o) (OBJECT_OWN(Stage5Witch, o)->attacks_made)
-#define THROWS_LEFT(o) (OBJECT_OWN(Stage5Witch, o)->throws_left)
-#define DISSOLVE_STEP(o) (OBJECT_OWN(Stage5Witch, o)->dissolve_step)
-#define ATTACK_ORDER_INDEX(o) (OBJECT_OWN(Stage5Witch, o)->attack_order_index)
+#define COUNT(o) (OBJECT_OWN(Stage5Carrier, o)->count)
+#define PAUSE(o) (OBJECT_OWN(Stage5Carrier, o)->pause)
+#define WALK_DIRECTION(o) (OBJECT_OWN(Stage5Carrier, o)->walk_direction)
+#define ATTACKS_MADE(o) (OBJECT_OWN(Stage5Carrier, o)->attacks_made)
+#define THROWS_LEFT(o) (OBJECT_OWN(Stage5Carrier, o)->throws_left)
+#define DISSOLVE_STEP(o) (OBJECT_OWN(Stage5Carrier, o)->dissolve_step)
+#define ATTACK_ORDER_INDEX(o) (OBJECT_OWN(Stage5Carrier, o)->attack_order_index)
 #define PAGE 0x100u                             /* a pixel position of this or more is off the first screen */
 
 enum {
@@ -54,7 +45,7 @@ enum {
 enum {
     LIST_CHANNEL_RIDERS = 5,            /* the channel and the list the carrier's start sets running */
     LIST_RIDERS = 0x84,
-    LIST_KIND = 2,
+    LIST_KIND = LIST_KIND_ONCE,
     RIDERS_PAUSE = 0x50,                /* frames before the carrier first attacks */
 };
 
@@ -116,14 +107,14 @@ enum {
     DISSOLVE_WORDS = 0x40,              /* the words of a strip */
     BURST_SPEED_UP = 5 * 0x100,         /* the burst rises at 5 pixels a frame (8.8) */
     BURST_INVULNERABLE = 0x16,
-    DAGGER_THROW_SPEED_Y = 0x1B,
+    DAGGER_THROW_VY = 0x1B00,           /* the dagger's Y speed when thrown (8.8) */
     DAGGER_FIRST_FRAME = 0x2B,
     HOLD_FRAME_A = 0x86,                /* the frames of the walker's list it does not move on */
     HOLD_FRAME_B = 0x87,
     SHIELD_ROWS_LAST = 0x22,            /* the shield's box rows: one for each holder frame from 1 to $23 */
-    HOP_SPEED_Y = 0xFE,                 /* the hop rises at 2 pixels a frame */
+    HOP_VY = -2 * 0x100,                /* the hop rises at 2 pixels a frame (8.8) */
     LOOP_FLAG_HELD = 0x02,
-    WALK_LEFT_SPEED = 0xFE,             /* the walker's X speed once landed: 2 to the left */
+    WALK_LEFT_VX = -2 * 0x100,          /* the walker's X speed once landed: 2 to the left (8.8) */
     NO_WAIT = 0xFF,                     /* a walker with this wait stays for good */
     MAP_LEFT_END = 0x0720,              /* the carrier turns round at these map X positions */
     MAP_RIGHT_END = 0x07A0,
@@ -410,7 +401,9 @@ void stage5_by_substate_attack(unsigned slot)
     case ATTACK_THRUST: thrust_forward(slot); break;
     case ATTACK_THROW: throw_repeatedly(slot); break;
     case ATTACK_END: end_attack(&g.objects[slot]); break;
-    default: break;                             /* the table has six handlers: a later substate is never set */
+    default:
+        stage5_stop("BySubstate093FD184", "substate", (unsigned)(g.objects[slot].substate), 6u);
+        break;
     }
 }
 
@@ -449,8 +442,8 @@ static void rain_at_counts(unsigned slot)
         return;
     object_start_at_place(KIND_DROP, slot, (unsigned)drop);
     sound_play(SOUND_DROP);
-    g.objects[drop].vx = stage5_d_rain_speed((uint8_t)row, 0);       /* find_free emptied the slot: the fractions are 0 */
-    g.objects[drop].vy = stage5_d_rain_speed((uint8_t)row, 1);
+    g.objects[drop].vx = stage5_d_rain_speed((uint8_t)row).vx;       /* find_free emptied the slot: the fractions are 0 */
+    g.objects[drop].vy = stage5_d_rain_speed((uint8_t)row).vy;
     object_apply_velocity((unsigned)drop);
 }
 
@@ -531,7 +524,9 @@ void stage5_by_substate_rain(unsigned slot)
     case 0: roar_then_wait(o); break;
     case 1: rain_down(slot); break;
     case 2: dissolve_then_burst(o); break;
-    default: break;                             /* the table has three handlers: a later substate is never set */
+    default:
+        stage5_stop("BySubstate093FD344", "substate", (unsigned)(o->substate), 3u);
+        break;
     }
 }
 
@@ -546,16 +541,18 @@ static void fly_dagger(unsigned slot)
 {
     Object *o = &g.objects[slot];
     uint8_t row;
+    Stage5Box box;
 
     if (object_play_list(slot, stage5_d_dagger_list()) == FRAME_LIST_ENDED) {
         object_clear(slot);
         return;
     }
     row = (uint8_t)(o->frame - DAGGER_FIRST_FRAME);
-    o->hitbox_dx = stage5_d_dagger_box(row, 0);
-    o->hitbox_dy = stage5_d_dagger_box(row, 1);
-    o->hitbox_half_w = stage5_d_dagger_box(row, 2);
-    o->hitbox_half_h = stage5_d_dagger_box(row, 3);
+    box = stage5_d_dagger_box(row);
+    o->hitbox_dx = box.dx;
+    o->hitbox_dy = box.dy;
+    o->hitbox_half_w = box.half_w;
+    o->hitbox_half_h = box.half_h;
 }
 
 /*
@@ -574,7 +571,7 @@ void stage5_kind_3b(unsigned slot)
     }
     (void)object_load_record(slot);
     o->vx = stage5_d_dagger_speed(o->facing_left);       /* a started slot: the fractions are 0 */
-    o->vy = (int16_t)(DAGGER_THROW_SPEED_Y << 8);
+    o->vy = DAGGER_THROW_VY;
     object_apply_velocity(slot);
 }
 
@@ -605,7 +602,7 @@ static void hop_from_facing(unsigned slot)
         return;
     }
     o->vx = (int16_t)stage5_d_hop_speed(o->facing_left);
-    o->vy = (int16_t)(HOP_SPEED_Y << 8);       /* nothing wrote this kind's Y speed before its hop (gravity runs after it): the fraction is 0 */
+    o->vy = HOP_VY;       /* nothing wrote this kind's Y speed before its hop (gravity runs after it): the fraction is 0 */
     o->loop_flags = (uint8_t)(o->loop_flags & ~LOOP_FLAG_HELD);
     o->substate++;
 }
@@ -619,9 +616,11 @@ void stage5_kind_39(unsigned slot)
 {
     switch (g.objects[slot].state) {
     case STATE_HOP_LOADED: (void)object_load_record(slot); break;
-    case STATE_HOP_IDLE: break;
+    case STATE_HOP_IDLE: break;       /* the table's second word is $D564, an RTS (ByState093FD526, stage05_objects_d.c:760): nothing */
     case STATE_HOP: hop_from_facing(slot); break;
-    default: break;                             /* the table has three handlers: a later state is never set */
+    default:
+        stage5_stop("ByState093FD526", "state", (unsigned)(g.objects[slot].state), 3u);
+        break;
     }
 }
 
@@ -660,7 +659,7 @@ static void walk_left_on_landing(unsigned slot)
     if ((object_stop_on_landing(slot, PROBE_HEIGHT_WALKER, true, false) & PROBE_FLOOR) == 0)
         return;
     o->state++;
-    o->vx = (int16_t)(WALK_LEFT_SPEED << 8);       /* every write of this kind's X speed is a whole part (negated or not): the fraction is 0 */
+    o->vx = WALK_LEFT_VX;       /* every write of this kind's X speed is a whole part (negated or not): the fraction is 0 */
 }
 
 /*
@@ -723,7 +722,9 @@ void stage5_kind_3c(unsigned slot)
     case STATE_WALKER_LEFT: walk_left_on_landing(slot); break;
     case STATE_WALKER_PAUSE: walk_and_pause(slot); break;
     case STATE_WALKER_SUMMON: stage5_by_substate_summon(slot); break;
-    default: break;                             /* the table has four handlers: a later state is never set */
+    default:
+        stage5_stop("ByState093FD745", "state", (unsigned)(g.objects[slot].state), 4u);
+        break;
     }
 }
 
@@ -740,6 +741,7 @@ void stage5_kind_41(unsigned slot)
     Object *o = &g.objects[slot];
     const Object *holder = &g.objects[slot - SLOT_BELOW];
     uint8_t row;
+    Stage5Box box;
 
     if (o->state == 0) {
         (void)object_load_record(slot);
@@ -753,10 +755,11 @@ void stage5_kind_41(unsigned slot)
     row = (uint8_t)(holder->frame - 1u);
     if (row >= SHIELD_ROWS_LAST)
         row = SHIELD_ROWS_LAST;
-    o->hitbox_dx = stage5_d_shield_box(row, 0);
-    o->hitbox_dy = stage5_d_shield_box(row, 1);
-    o->hitbox_half_w = stage5_d_shield_box(row, 2);
-    o->hitbox_half_h = stage5_d_shield_box(row, 3);
+    box = stage5_d_shield_box(row);
+    o->hitbox_dx = box.dx;
+    o->hitbox_dy = box.dy;
+    o->hitbox_half_w = box.half_w;
+    o->hitbox_half_h = box.half_h;
     o->facing_left = holder->facing_left;
     o->hitbox_on = holder->hitbox_on;
 }

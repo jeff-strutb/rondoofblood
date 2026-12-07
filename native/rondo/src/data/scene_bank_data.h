@@ -13,7 +13,7 @@
 #include "data/vram_list.h"
 
 #define SCENE_BANK_PAIRS 7              /* the pairs whose second scenes are $03, $0B, $0D, $0F, $59, $5B and $5D, in that order */
-#define SCENE_BANK_LISTS 128            /* a list number below $80 */
+#define SCENE_BANK_LISTS 20             /* a list number below $80: the largest disc extent is the video-memory table of pair $0E, $9809 to $9831 = 20 (effect up to 4, fade 2, shade 3 entries) */
 
 /* The lists a pair's scripts and objects start, by list number (NULL for the others). */
 typedef struct SceneBankPair {

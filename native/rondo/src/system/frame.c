@@ -4,6 +4,8 @@
  * update it runs out in goes on with the logic chain from where it stopped.
  */
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "math/math.h"
@@ -31,11 +33,6 @@ WaitRun wait_frames(unsigned frames)
 {
     wait_left = frames ? frames : 1;
     return WAIT_ON;
-}
-
-bool frame_waiting(void)
-{
-    return wait_left != 0;
 }
 
 /*
@@ -92,9 +89,13 @@ static WaitRun frame_logic(void)
             return run;
         logic_at = 3;
         /* fall through */
-    default:
+    case 3:
         object_sprites_write();         /* the frame's last call: the sprite writer's bank is mapped for it, in every scene and stage */
         break;
+    default:
+        /* `logic_at` is this function's own resume point (0 to 3, set above); the original has no table for it */
+        fprintf(stderr, "rondo: frame_logic: resume point %u is past the last, 3\n", (unsigned)logic_at);
+        exit(1);
     }
     logic_at = 0;
     random_done = false;

@@ -22,8 +22,10 @@ typedef struct CutsceneScene {
     unsigned kind_count;
     WaitRun (*begin)(void);             /* sub-mode 0: the scene's start */
     bool wait_for_run;                  /* the scenes after a stage: the end command waits for RUN (sub-mode 2) */
-    /* A command past the shared seventeen (a scene's own): runs it and returns whether it did. */
+    /* A command of the scene's own, or one it does differently from the shared one (only scene_58.c sets this: its table's
+       entry 9 is Scene58CommandPlaceTitleObjectALow, entries 17 and 18 are its own): runs it and returns whether it did. */
     bool (*command)(unsigned command, const CutsceneStep *step);
+    unsigned command_count;             /* the entries of the scene's command table in the disc's overlay: 17, and $58's 19 */
 } CutsceneScene;
 
 /*
@@ -46,9 +48,14 @@ void cutscene_start(unsigned scene, unsigned number);
 void cutscene_play_list_once(unsigned scene, unsigned object);
 /* @routine 25D3:2A9 Scene5CSlideForCount: the speeds the start argument names, then moved for SCENE_TIMER frames. */
 void cutscene_slide_for_count(unsigned scene, unsigned object);
+/* The same two with the tables of another set of scenes (scene_after_stage.c's overlays): the frame list the start argument
+   names, and the speed it names on an axis. */
+void cutscene_list_once_by(unsigned scene, unsigned object, FrameList (*frame_list)(unsigned scene, unsigned list));
+void cutscene_slide_by(unsigned scene, unsigned object, int16_t (*speed)(unsigned scene, unsigned axis, unsigned argument));
 
-/* The overlay of the cutscene scene `scene` (the pairs $0A and $0B, $0C and $0D, ... share one); 0 for a scene that is not
-   one of these or is not converted yet. */
+/* The overlay of the cutscene scene `scene` (the pairs $0A and $0B, $0C and $0D, ... share one); 0 for every other scene: the
+   loader (system/scene.c scene_load) calls this for every scene of the game, and a scene whose code is not the frame's keeps the
+   overlay set. */
 const Overlay *cutscene_overlay(uint8_t scene);
 
 /* Each overlay's one call of the scene (its entry 0). */

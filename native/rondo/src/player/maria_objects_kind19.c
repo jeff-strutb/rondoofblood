@@ -7,11 +7,14 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/maria_kinds_tables.h"
 #include "math/math.h"
 #include "object/object.h"
+#include "player/maria_internal.h"
 #include "player/maria_objects_kind19.h"
 #include "system/state.h"
 
@@ -24,8 +27,8 @@ enum {
     KIND18_FRAME_START = 0x50, KIND18_FRAME_HOLD_A = 0x51, KIND18_FRAME_HOLD_B = 0x52, KIND18_FRAME = 0x2A,
     KIND18_ACROSS = 9, KIND18_DOWN = -15, KIND18_HELD_ACROSS = 7, KIND18_HELD_DOWN = -20,
     KIND19 = 0x13, KIND19_FOLLOWERS = 9, KIND19_HALF_H = 8, KIND19_HALF_W = 5, KIND19_HIT_KIND = 0x0B,
-    KIND19_ACROSS = 2, KIND19_DOWN = -2, KIND19_SOUND = 0x5F, KIND19_FALL_ENTRY = 0x0F, KIND19_FALL = 0xFFC8,
-    KIND19_FALL_FRAMES = 0x20, KIND19_ANIMATION_AT = 2, KIND19_ANIMATION_BACK = 3,
+    KIND19_ACROSS = 2, KIND19_DOWN = -2, KIND19_SOUND = 0x5F, KIND19_FALL_ENTRY = 0x0F, KIND19_FALL = -0x38,
+    KIND19_FALL_FRAMES = 0x20, KIND19_ANIMATION_AT = 2, KIND19_STATES = 6,
     KIND19_LAST_STATE = 4, KIND19_FADE_END = 2, KIND19_TURN_STEP = 8, KIND19_ANGLE_MASK = 0xF8, KIND19_AIM_SPEED = 0x0100
 };
 
@@ -191,6 +194,22 @@ static void kind19_wait(unsigned slot)
     maria_object_next_state(slot);
 }
 
+/* The animation a kind 19 object goes on to once it has fallen: the reference takes its animation number less 3. The animations the
+   objects hold are the table's (MariaKind19Animations $DBC9, read from the disc: 0F 10 0F 10 11 0F 11 10 10 0F), $0F, $10 and $11,
+   which go on to $0C, $0D and $0E. */
+static uint8_t kind19_fall_animation(uint8_t animation)
+{
+    switch (animation) {
+    case 0x0F: return 0x0C;
+    case 0x10: return 0x0D;
+    case 0x11: return 0x0E;
+    default:
+        fprintf(stderr, "rondo: kind19_fall_animation is given animation $%02X, which is not one of kind 19's ($0F to $11)\n",
+                (unsigned)animation);
+        exit(1);
+    }
+}
+
 /*
  * @routine 01E4:32D MariaKind19Fall
  * WHAT IT DOES: Kind 19's state 3: moves and falls; after $20 frames its animation (number) goes back three and is at step 2,
@@ -206,7 +225,7 @@ static void kind19_fall(unsigned slot)
     o->anim_timer++;
     if (o->anim_timer != KIND19_FALL_FRAMES)
         return;
-    ANIMATION(o) = (uint8_t)(ANIMATION(o) - KIND19_ANIMATION_BACK);
+    o->animation = kind19_fall_animation(o->animation);
     ANIMATION_AT(o) = KIND19_ANIMATION_AT;
     maria_object_next_state(slot);
 }
@@ -263,8 +282,8 @@ void maria_kind19(unsigned slot)
         kind19_end(slot);
         break;
     default:
-        /* The original jumped through its table of six words by the state; the end empties the object before a seventh
-           state can be reached, so nothing runs here. */
-        break;
+        /* MariaKind19States ($DA83, read from the disc) has six words, $DA8F, $DAD0, $DB0C, $DB2D, $DB51 and $DB5D; what follows
+           ($D9A6, $05E0) is not entries: a state from 6 on has no routine in the original */
+        maria_stop_past_table("maria_kind19", g.objects[slot].state, KIND19_STATES);
     }
 }

@@ -3,6 +3,9 @@
  * hands over the uploads it comes to (data/video_tables.h); each is a run of map entries or of tile words (video.h). Nothing is
  * written to a port.
  */
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "system/stage.h"
 #include "system/state.h"
 #include "video/video.h"
@@ -31,6 +34,10 @@ void vram_pieces_run(VramPieceList list)
             const npce_map_entry *from = p->entries;
 
             if (kept) {
+                if (p->count > KEPT_WORDS_MAX) {
+                    fprintf(stderr, "rondo: vram_pieces_run: kept piece of %u map entries, the limit is %u\n", (unsigned)p->count, KEPT_WORDS_MAX);
+                    exit(1);
+                }
                 for (unsigned w = 0; w < p->count; w++)
                     entries[w] = map_entry_from_word(kept[w]);
                 from = entries;

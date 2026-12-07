@@ -13,7 +13,6 @@
 extern const ObjectStage stage11_objects;
 
 /* @routine 1179:90B StartDebrisBurst (object/debris_burst.c; the same bytes as the other overlays') */
-void start_debris_burst(unsigned slot, unsigned timer);
 
 /* stage11_misc.c */
 void stage11_kind_20(unsigned slot);

@@ -316,17 +316,17 @@ static char pending_place[256];         /* the index line's fields after the fil
 static bool invincible;
 
 /* Where the game is, for the states' index: the same fields from the same places as pceplay writes for the original's states
-   (the original's addresses in each column's name). */
-#define INDEX_HEADER "file\ttime\tmode_2030\tsub_mode_2031\tsub_step_2038\tstage_2081\tsection_2082\tentry_2083" \
-                     "\tcharacter_209F\thealth_2098\thearts_2094\tx_2B70\ty_2C78\tframe_tick_2032\tcd_track_209C\tinvincible\n"
+   (each column named by what it holds). */
+#define INDEX_HEADER "file\ttime\tmode\tsub_mode\tsub_step\tstage\tsection\tentry" \
+                     "\tcharacter\thealth\thearts\tx\ty\tframe_tick\tcd_track\tinvincible\n"
 
 static void place_line(char *line, size_t size, const char *stamp)
 {
     const Object *player = &g.objects[PLAYER_SLOT];
 
-    snprintf(line, size, "%s\t%02X\t%02X\t%02X\t%02X\t%02X\t%02X\t%02X\t%02X\t%02X\t%04X\t%04X\t%02X\t%02X\t%d", stamp,
+    snprintf(line, size, "%s\t%02X\t%02X\t%02X\t%02X\t%02X\t%02X\t%02X\t%02X\t%02u\t%04X\t%04X\t%02X\t%02X\t%d", stamp,
              g.game_mode, g.game_sub_mode, g.sub_step, g.stage, g.section_index, g.section_entry, g.character, g.player_health,
-             decimal_pair(g.hearts, 0), (unsigned)(player->x >> 8) & 0xFFFFu, (unsigned)(player->y >> 8) & 0xFFFFu, g.frame_tick, g.cd_track,
+             (unsigned)g.hearts, (unsigned)(player->x >> 8) & 0xFFFFu, (unsigned)(player->y >> 8) & 0xFFFFu, g.frame_tick, g.cd_track,
              invincible ? 1 : 0);
 }
 

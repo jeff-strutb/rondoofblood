@@ -7,9 +7,11 @@
  * step 4, takes his facing and place and its speeds from the tables, and starts its flight; the other states are the flight, the
  * landing and the end.
  */
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "audio/audio.h"
 #include "player/player_objects_internal.h"
-#include "player/player_place.h"
 
 enum {
     /* kind 2 */
@@ -19,7 +21,7 @@ enum {
     KIND2_START_ACROSS = 0x14, KIND2_START_DOWN = -24,
     /* kind 3 */
     KIND3_HIT_KIND = 9, KIND3_ANIMATION = 9, KIND3_START_ACROSS = 0x0A, KIND3_START_DOWN = -17,
-    KIND3_SPEED_X = 1, KIND3_SPEED_Y_BACK = 2, KIND3_RISE_BELOW = 0xFFEF, KIND3_RISE_STATE_COUNT = 2,
+    KIND3_SPEED_X = 1, KIND3_SPEED_Y_BACK = 2, KIND3_RISE_BELOW = -17, KIND3_RISE_STATE_COUNT = 2,
     KIND3_OUT_COUNT = 0x30, KIND3_OUT_TIMER = 0x40, KIND3_BACK_TIMER = 0x60, KIND3_BACK_ANIMATION = 0x0A,
     KIND3_ANIMATION_SLOW_COUNT = 0x0B, KIND3_TRAIL_EVERY = 8, KIND3_TRAIL_KIND = 9, KIND3_COUNT_LAST = 0xFF,
     SOUND_KIND3_FAST = 0x07, SOUND_KIND3_SLOW = 0x08,
@@ -41,20 +43,23 @@ enum {
     SLOT_PAIR_NEXT = 1
 };
 
-/* The own state of the thrown items' objects. */
+/* The own state of kind 3, the boomerang. */
+typedef OBJECT_OWN_VIEW {
+    uint8_t unused_0;
+    uint8_t boomerang_count;            /* steps counted; it is emptied at $FF */
+    uint8_t boomerang_trail;            /* frames since its last trail object */
+} BoomerangOwn;
+OBJECT_OWN_FITS(BoomerangOwn);
+/* The own state of kind 4, the flask, and of kind $0A, its flames. */
 typedef OBJECT_OWN_VIEW {
     uint8_t flask_marked;               /* kind 4: 1 once it landed on a marked floor */
-    union {
-        uint8_t boomerang_count;        /* kind 3: steps counted; it is emptied at $FF */
-        uint8_t flask_flames;           /* kind 4 and its flames ($0A): the flames made so far in the line */
-    };
-    uint8_t boomerang_trail;            /* kind 3: frames since its last trail object */
-} ThrownItemOwn;
-OBJECT_OWN_FITS(ThrownItemOwn);
-#define BOOMERANG_COUNT(o) (OBJECT_OWN(ThrownItemOwn, o)->boomerang_count)
-#define BOOMERANG_TRAIL(o) (OBJECT_OWN(ThrownItemOwn, o)->boomerang_trail)
-#define FLASK_MARKED(o) (OBJECT_OWN(ThrownItemOwn, o)->flask_marked)
-#define FLASK_FLAMES(o) (OBJECT_OWN(ThrownItemOwn, o)->flask_flames)
+    uint8_t flask_flames;               /* the flames made so far in the line */
+} FlaskOwn;
+OBJECT_OWN_FITS(FlaskOwn);
+#define BOOMERANG_COUNT(o) (OBJECT_OWN(BoomerangOwn, o)->boomerang_count)
+#define BOOMERANG_TRAIL(o) (OBJECT_OWN(BoomerangOwn, o)->boomerang_trail)
+#define FLASK_MARKED(o) (OBJECT_OWN(FlaskOwn, o)->flask_marked)
+#define FLASK_FLAMES(o) (OBJECT_OWN(FlaskOwn, o)->flask_flames)
 
 /*
  * @routine 01BD:5C9 RichterKind2Fly
@@ -82,6 +87,8 @@ static void kind2_fly(unsigned slot)
     if (player_object_animation_ended_after_tick(slot))
         player_object_animation_set(slot, KIND2_ANIMATION_FLYING);
     player_object_hitbox_by_frame(slot);
+    /* RichterKind2Fly tests the bytes of its place one by one: OBJ_Y_HI is 1 (below the map); OBJ_Y_HI is not $FF and OBJ_Y_LO is $F0
+       or more; OBJ_X_HI is not 0 and OBJ_X_LO is from $10 to $EF. The regions are the original's, and no one bound gives them. */
     if (object_y_screen(o) == 1) {
         object_clear(slot);
         return;
@@ -90,7 +97,7 @@ static void kind2_fly(unsigned slot)
         object_clear(slot);
         return;
     }
-    if (object_px_x(o) >= 0x100 && object_px_x_in_screen(o) >= 0x10 && object_px_x_in_screen(o) < 0xF0) {
+    if (object_x_screen(o) != 0 && object_px_x_in_screen(o) >= 0x10 && object_px_x_in_screen(o) < 0xF0) {
         object_clear(slot);
         return;
     }
@@ -162,13 +169,15 @@ static void kind3_count(unsigned slot)
     Object *o = &g.objects[slot];
     uint8_t count = BOOMERANG_COUNT(o);
 
+    /* RichterKind3Count: the count is a byte, emptied when it reads $FF (before it is counted up), so it never wraps; the table of
+       animations is indexed by its high nibble, 0 to 15 */
     if (count == KIND3_COUNT_LAST) {
         object_clear(slot);
         return;
     }
     BOOMERANG_COUNT(o)++;
-    ANIMATION(o) = player_object_kind3_animation(count >> 4);
-    if (ANIMATION(o) == KIND3_ANIMATION_SLOW_COUNT) {
+    o->animation = player_object_kind3_animation(count >> 4);
+    if (o->animation == KIND3_ANIMATION_SLOW_COUNT) {
         if ((BOOMERANG_COUNT(o) & 0x03) == 0)
             sound_play(SOUND_KIND3_SLOW);
         return;
@@ -234,10 +243,11 @@ static void kind3_back(unsigned slot)
     bool timer_out = o->anim_timer == 0 || --o->anim_timer == 0;
 
     if (timer_out && HIT_RESULT(o) == HIT_DEFLECTED) {
+        /* RichterKind3Back: the bounce's X speed by the facing turned round, as INC and AND #1 of the facing */
         player_object_set_vx(slot, player_object_bounce_speed_x((o->facing_left + 1) & 0x01));
         player_set_velocity_y_from_table(slot, KIND3_SPEED_Y_BACK);
         o->anim_timer = KIND3_BACK_TIMER;
-        ANIMATION(o) = KIND3_BACK_ANIMATION;
+        o->animation = KIND3_BACK_ANIMATION;
         o->hitbox_on = 0;
         sound_play(SOUND_ITEM_DEFLECTED);
         player_object_next_state(slot);
@@ -327,7 +337,11 @@ void player_kind3_frame(unsigned slot)
     case 2: kind3_out(slot); break;
     case 3: kind3_back(slot); break;
     case 4: kind3_drop(slot); break;
-    default: break;                     /* the original's table has five words */
+    default:
+        /* RichterKind3States (0xC653, sector $1BD off $653) has five words, states 0 to 4: C65D C68F C6C0 C729 C786; the words after
+           them (D9A6, A8AD) are not handlers */
+        fprintf(stderr, "player_kind3_frame: state %u, the table has 5 states (0 to 4)\n", g.objects[slot].state);
+        exit(1);
     }
 }
 
@@ -371,7 +385,7 @@ void player_kind5_throw(unsigned slot)
     o->frame = KIND5_FRAME;
 }
 
-/* $C8A6 on: kind 5's Y speed by its place among the three (the words of the table), then the throw. */
+/* Kind 5's Y speed by its place among the three (the words of the table), then the throw. */
 static void kind5_aim(unsigned slot)
 {
     player_object_set_vy(slot, player_object_kind5_speed_y(slot - KIND5_FIRST));
@@ -478,7 +492,11 @@ void player_kind5_frame(unsigned slot)
     case 1: player_kind5_fly(slot); break;
     case 2: player_kind5_stuck(slot); break;
     case 3: player_object_fall38(slot); break;
-    default: break;                     /* the original's table has four words */
+    default:
+        /* RichterKind5States (0xC85E, sector $1BE off $05E) has four words, states 0 to 3: C886 C8DF C952 C960; the words after them
+           (0000, FEC0) are not handlers */
+        fprintf(stderr, "player_kind5_frame: state %u, the table has 4 states (0 to 3)\n", g.objects[slot].state);
+        exit(1);
     }
 }
 
@@ -508,14 +526,18 @@ void player_kind12_frame(unsigned slot)
     case 1: player_kind5_fly(slot); break;
     case 2: player_kind5_stuck(slot); break;
     case 3: player_object_fall38(slot); break;
-    default: break;                     /* the original's table has four words */
+    default:
+        /* RichterKind12States (0xD065, sector $1BF off $065) has four words, states 0 to 3: D06D C8DF C952 C960; the words after them
+           (D9A6, B620) are not handlers */
+        fprintf(stderr, "player_kind12_frame: state %u, the table has 4 states (0 to 3)\n", g.objects[slot].state);
+        exit(1);
     }
 }
 
 /* ---- kind 4, the flask, and kind $0A, its flames ---- */
 
 /*
- * $CC33 on: kind 4 lands: sound 5, set on the floor by the depth of the tile read, stopped, frame $56 for 3 frames, the next
+ * The landing of kind 4: sound 5, set on the floor by the depth of the tile read, stopped, frame $56 for 3 frames, the next
  * state. (Part of RichterKind4LandMarked, which sets FLASK_MARKED first.)
  */
 static void kind4_land(unsigned slot, uint8_t depth)
@@ -523,9 +545,9 @@ static void kind4_land(unsigned slot, uint8_t depth)
     Object *o = &g.objects[slot];
 
     sound_play(SOUND_KIND4_LAND);
-    player_place_y_add(o, -(int)depth);
+    object_add_px_y_in_screen(o, -(int)depth);
     player_object_stop(slot);
-    o->y &= ~0xFFu;                     /* the Y fraction cleared */
+    object_set_y_fraction(o, 0);        /* the Y fraction cleared */
     o->frame = KIND4_LAND_FRAME;
     ANIMATION_TIMER(o) = KIND4_LAND_FRAMES;
     player_object_next_state(slot);
@@ -671,8 +693,10 @@ static void kind4_spawn(unsigned slot)
     FLASK_FLAMES(flame) = (uint8_t)(FLASK_FLAMES(o) + 1);
     flame->sprite_flip = o->sprite_flip;
     flame->facing_left = o->facing_left;
-    /* its place and its angle are both the angle's upper two bytes it kept when it landed, and the fraction of its X now (live: the
-       flask's moving fraction, the original's mix of two sources): the flask's X with its pixel replaced by the angle's upper 16 bits */
+    /* RichterKind4Spawn: the flame's OBJ_X_LO and OBJ_X_HI and its angle's two upper bytes (OBJ_WORK_F, _G) are the flask's angle's two
+       upper bytes, the ones it kept when it landed (RichterKind4Landed); the flame's X fraction and its angle's fraction (OBJ_WORK_H)
+       are the flask's X fraction as it is now. So its place is the flask's X with the pixel replaced by the angle's upper 16 bits, and
+       its angle is that same value. */
     flame->x = o->x;
     object_set_px_x(flame, (uint16_t)(object_angle(o) >> 8));
     object_set_angle(flame, flame->x);
@@ -743,7 +767,7 @@ static void kind4_drop(unsigned slot)
         return;
     }
     player_move_object_up_by_signed(slot, depth);
-    o->y &= ~0xFFu;                     /* the Y fraction cleared */
+    object_set_y_fraction(o, 0);        /* the Y fraction cleared */
     player_object_stop_y(slot);
     o->state--;
 }
@@ -762,7 +786,11 @@ void player_kind4_frame(unsigned slot)
     case 3: kind4_splash(slot); break;
     case 4: kind4_burn(slot); break;
     case 5: kind4_drop(slot); break;
-    default: break;                     /* the original's table has six words */
+    default:
+        /* RichterKind4States (0xCB72, sector $1BE off $372) has six words, states 0 to 5: CB7E CBF1 CC55 CC92 CC9D CD31; the words
+           after them (D9A6, A8AD) are not handlers */
+        fprintf(stderr, "player_kind4_frame: state %u, the table has 6 states (0 to 5)\n", g.objects[slot].state);
+        exit(1);
     }
 }
 
@@ -776,6 +804,10 @@ void player_kind10_frame(unsigned slot)
     switch (g.objects[slot].state) {
     case 0: kind4_burn(slot); break;
     case 1: kind4_drop(slot); break;
-    default: break;                     /* the original's table has two words */
+    default:
+        /* RichterKind10States (0xCE19, sector $1BE off $619) has two words, states 0 and 1: CC9D CD31; the words after them (01A2,
+           03E0) are not handlers */
+        fprintf(stderr, "player_kind10_frame: state %u, the table has 2 states (0 and 1)\n", g.objects[slot].state);
+        exit(1);
     }
 }

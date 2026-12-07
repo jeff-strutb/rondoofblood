@@ -8,8 +8,8 @@
  * that these lie in). The game picks the set by the overlay value the caller passes.
  *
  * Domains:
- *   lob_speed: the offset is (uint8_t)(distance_step << 1), a word each: 128 entries.
- *   lob_fall_list: a pointer table by (uint8_t)(pick << 1): 128 entries, only the picks the game gives (below), NULL the others.
+ *   lob_speed: a word each, the 8 entries the original's table holds (16 bytes before the next routine).
+ *   lob_fall_list: a pointer table by pick: 4 entries (the original's four words), only the picks the game gives (below), NULL the others.
  *
  * The picks a faller has (its own state's `list`, object/lob.h Faller): the faller is started
  *   - by its spawner's burst, with the pick the burst's row gives: stage 4's kind $22 (object/stage4_a_walkers.c, the six rows of
@@ -30,10 +30,11 @@
 #include "data/stage4_s4_tables.h"
 #include "data/stage7_tables.h"
 #include "data/stage8_tables.h"
+#include "object_stages.h"
 #include "tablegen.h"
 
-#define SPEEDS 128u
-#define FALL_LISTS 128u
+#define SPEEDS 8u                       /* src/data/lob_data.h LOB_SPEEDS, LOB_FALL_LISTS */
+#define FALL_LISTS 4u
 #define PIECES 6u                       /* the six pieces every burst starts */
 #define STREAM_SECTIONS_MAX 16u         /* the sections table's entries scanned: entry 15 is no stream in these stages */
 #define STREAM_RECORDS_MAX 1024u
@@ -45,14 +46,13 @@
 typedef struct Route {
     unsigned stage;
     ObjectOverlay overlay;
-    const char *name;                   /* the overlay's enum name's end */
     unsigned faller_kind;               /* the faller's dispatch entry */
 } Route;
 
 static const Route routes[] = {
-    { 4, OVERLAY_SECTOR_07D9, "07D9", 0x24u },
-    { 7, OVERLAY_SECTOR_0BF9, "0BF9", 0x3Au },
-    { 8, OVERLAY_SECTOR_0D59, "0D59", 0x42u },
+    { 4, OVERLAY_SECTOR_07D9, 0x24u },
+    { 7, OVERLAY_SECTOR_0BF9, 0x3Au },
+    { 8, OVERLAY_SECTOR_0D59, 0x42u },
 };
 #define ROUTE_COUNT (sizeof routes / sizeof routes[0])
 
@@ -199,23 +199,28 @@ static void emit_route(const Route *r)
     memset(reached, 0, sizeof reached);
     stream_scan(r, &places_faller);
     tables_checks(r);
-    for (unsigned piece = 0; piece < PIECES; piece++)
-        reached[burst_pick(r, piece) & 0x7Fu] = true;
+    for (unsigned piece = 0; piece < PIECES; piece++) {
+        unsigned pick = burst_pick(r, piece);
+
+        if (pick >= FALL_LISTS)
+            tg_fail("a burst's pick %u is past the table's %u", pick, FALL_LISTS);
+        reached[pick] = true;
+    }
     if (places_faller)
         reached[0] = true;
-    snprintf(name, sizeof name, "list_%s", r->name);
+    snprintf(name, sizeof name, "list_%s", object_stage_name(r->overlay)->stem);
     tg_frame_list(name, lob_list(r->overlay));
     for (unsigned pick = 0; pick < FALL_LISTS; pick++)
         if (reached[pick]) {
-            snprintf(name, sizeof name, "fall_list_%s_%02X", r->name, pick);
+            snprintf(name, sizeof name, "fall_list_%s_%02X", object_stage_name(r->overlay)->stem, pick);
             tg_frame_list(name, lob_fall_list(r->overlay, pick));
         }
-    tg_print("static const LobTables tables_%s = {\n", r->name);
+    tg_print("static const LobTables tables_%s = {\n", object_stage_name(r->overlay)->stem);
     tg_i16_array("speeds", SPEEDS, speed);
-    tg_print("    .list = list_%s,\n    .fall_lists = {", r->name);
+    tg_print("    .list = list_%s,\n    .fall_lists = {", object_stage_name(r->overlay)->stem);
     for (unsigned pick = 0; pick < FALL_LISTS; pick++)
         if (reached[pick])
-            tg_print("\n        [0x%02X] = fall_list_%s_%02X,", pick, r->name, pick);
+            tg_print("\n        [0x%02X] = fall_list_%s_%02X,", pick, object_stage_name(r->overlay)->stem, pick);
     tg_print("\n    },\n};\n\n");
 }
 
@@ -223,9 +228,9 @@ static void emit(void)
 {
     for (unsigned n = 0; n < ROUTE_COUNT; n++)
         emit_route(&routes[n]);
-    tg_print("const LobTables *const lob_tables[OBJECT_OVERLAYS] = {");
+    tg_print("const LobTables *const lob_tables[OBJECT_TABLES_STAGES] = {");
     for (unsigned n = 0; n < ROUTE_COUNT; n++)
-        tg_print("\n    [OVERLAY_SECTOR_%s] = &tables_%s,", routes[n].name, routes[n].name);
+        tg_print("\n    [%s] = &tables_%s,", object_stage_name(routes[n].overlay)->key, object_stage_name(routes[n].overlay)->stem);
     tg_print("\n};\n");
 }
 

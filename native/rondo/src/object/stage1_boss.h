@@ -60,12 +60,13 @@ OBJECT_OWN_FITS(Stage1BossPiece);
    its step in the scroll's table, and whether the boss's arrival has begun. */
 typedef OBJECT_OWN_VIEW {
     uint8_t timer;
-    uint8_t fall;
+    int8_t fall;
     uint8_t step;
-    uint8_t unused[OWN_3670 - OWN_35C0];
+    uint8_t unused[2];
     uint8_t arrived;
 } Stage1Sequence;
 OBJECT_OWN_FITS(Stage1Sequence);
+OBJECT_OWN_PLACE(Stage1Sequence, arrived, 5);
 #define SEQUENCE_TIMER(o) (OBJECT_OWN(Stage1Sequence, o)->timer)
 #define SEQUENCE_FALL(o) (OBJECT_OWN(Stage1Sequence, o)->fall)
 #define SEQUENCE_STEP(o) (OBJECT_OWN(Stage1Sequence, o)->step)

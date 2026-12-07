@@ -4,12 +4,16 @@
  * and enemies_l8_st27.c). Its state picks the handler (table $AF0E, read from the disc: ten entries). It is the object in slot
  * $10 the stage's other objects watch. The scroll bytes it moves are the second entry of the scroll's columns.
  */
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "audio/audio.h"
 #include "data/object_tables.h"
 #include "math/math.h"
 #include "object/object.h"
 #include "object/stage1_boss.h"
 #include "system/channels.h"
+#include "system/stage.h"
 
 #define SCROLL_B 1u                     /* the second scroll entry (the record's ScrollXLo+1 and the like) */
 #define SCROLL_TIMER 5u                 /* the sixth: the byte the piece spawns are masked by */
@@ -82,7 +86,7 @@ static void step_vertical_scroll_table(Object *o)
     {
         int16_t step = sequence_scroll_step(index);
 
-        SEQUENCE_FALL(o) = (uint8_t)step;   /* the original's fall takes the word's low byte: $FF, 0 or 1 for the steps -1, 0, 1 */
+        SEQUENCE_FALL(o) = (int8_t)step;    /* the original's fall takes the word's low byte; the steps are -1, 0 and 1 */
         g.scroll_y[SCROLL_B] = scroll_with_px(g.scroll_y[SCROLL_B], (uint16_t)(scroll_px(g.scroll_y[SCROLL_B]) - (uint16_t)step));
     }
     SEQUENCE_STEP(o)++;
@@ -109,7 +113,7 @@ static void state_0(unsigned slot)
         g.scroll_x[SCROLL_B] = scroll_with_px(g.scroll_x[SCROLL_B], (uint16_t)(scroll_px(g.scroll_x[SCROLL_B]) + 0x100u));    /* one screen on: the pixel's high byte up one wraps in the 16 bits as the byte did */
         return;
     }
-    list_channel_start(0, 2, 0x84);
+    list_channel_start(0, LIST_KIND_ONCE, 0x84);
     script_slot_start(5, 1, 0x8E);
     object_clear_enemies();
     g.objects[0x56].frame = 0;
@@ -184,12 +188,12 @@ static void state_3(unsigned slot)
 
     set_boss_fixed_fields();
     step_vertical_scroll_table(o);
-    g.step_x[SCROLL_B] = (int16_t)(g.step_x[SCROLL_B] & 0x00FF);     /* the whole part dropped, the fraction kept */
+    g.step_x[SCROLL_B] = step_with_whole(g.step_x[SCROLL_B], 0);     /* the whole part dropped, the fraction kept */
     if (scroll_px(g.scroll_x[SCROLL_B]) == 0xFF80) {
         set_timer_then_next_state(o, 0x80);
         return;
     }
-    g.step_x[SCROLL_B] = (int16_t)(g.step_x[SCROLL_B] - 0x0200);    /* two pixels a frame less: the whole part was just made 0, so 0 - 2 is $FE as the byte write gave */
+    g.step_x[SCROLL_B] = step_with_whole(g.step_x[SCROLL_B], -2);   /* two pixels a frame less: the whole part was just made 0, so it is -2 (the original's two decrements of the byte) */
 }
 
 /*
@@ -206,9 +210,9 @@ static void state_4(unsigned slot)
 
     set_boss_fixed_fields();
     step_vertical_scroll_table(o);
-    g.step_x[SCROLL_B] = (int16_t)(g.step_x[SCROLL_B] & 0x00FF);     /* the whole part dropped, the fraction kept */
+    g.step_x[SCROLL_B] = step_with_whole(g.step_x[SCROLL_B], 0);     /* the whole part dropped, the fraction kept */
     if (scroll_px(g.scroll_x[SCROLL_B]) != 0) {
-        g.step_x[SCROLL_B] = (int16_t)(g.step_x[SCROLL_B] + 0x0100);   /* a pixel a frame: the whole part was just made 0, so it is 1 */
+        g.step_x[SCROLL_B] = step_with_whole(g.step_x[SCROLL_B], 1);   /* a pixel a frame: the whole part was just made 0, so it is 1 */
         return;
     }
     g.game_sub_mode = SUB_MODE_BOSS_WAIT;
@@ -231,7 +235,7 @@ static void state_5(unsigned slot)
 
     if (SEQUENCE_ARRIVED(o) == 0 && g.game_sub_mode != SUB_MODE_BOSS_WAIT) {
         SEQUENCE_ARRIVED(o)++;
-        list_channel_start(5, 2, 0x81);
+        list_channel_start(5, LIST_KIND_ONCE, 0x81);
     }
     set_boss_fixed_fields();
     step_vertical_scroll_table(o);
@@ -289,7 +293,7 @@ static void state_8(unsigned slot)
         target->frame = player->frame;
         target->facing_left = player->facing_left;
         player->frame = 0;
-        if ((uint8_t)(scroll_screen(g.scroll_x[SCROLL_B]) + 2) == 0)
+        if (scroll_px(g.scroll_x[SCROLL_B]) >= 0xFE00 && scroll_px(g.scroll_x[SCROLL_B]) < 0xFF00)   /* the screen is $FE */
             set_timer_then_next_state(o, 0x40);
         return;
     }
@@ -303,7 +307,7 @@ static void state_8(unsigned slot)
     PLAYER_PAD_FRAMES(player) = 0x10;
     g.start_pose = 2;
     PLAYER_PAD(player) = 0;
-    music_fade(0x0C);
+    music_fade(MUSIC_FADE_CD_SHORT);
 }
 
 /*
@@ -334,8 +338,9 @@ static void state_9(unsigned slot)
 
 /*
  * @routine 025A:6FC ByState025AAEFC
- * WHAT IT DOES: Goes to the state's handler (the overlay's table of ten); a state past them would run bytes that are code, and
- * does nothing here.
+ * WHAT IT DOES: Goes to the state's handler (the overlay's table of ten). The state is 0 at the start and rises by one only: the
+ * handlers 0 to 4, 6 and 8 raise it themselves; 5 and 7 are left only by the boss's raise (stage1_boss.c state_4, once) and by the
+ * end of its death (stage1_boss_death.c sub_11, once), so the state never passes 9, which does not raise it.
  * WAITS: no.
  */
 void object_kind_20(unsigned slot)
@@ -343,8 +348,9 @@ void object_kind_20(unsigned slot)
     static void (*const handlers[10])(unsigned) = {
         state_0, state_1, state_2, state_3, state_4, state_5, state_6, state_7, state_8, state_9
     };
-    unsigned state = g.objects[slot].state;
-
-    if (state < 10)
-        handlers[state](slot);
+    if (g.objects[slot].state >= 10) {
+        fprintf(stderr, "rondo: object_kind_20 (sequence): state %u is past its table of 10\n", (unsigned)(g.objects[slot].state));
+        exit(1);
+    }
+    handlers[g.objects[slot].state](slot);
 }

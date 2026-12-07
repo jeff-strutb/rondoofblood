@@ -23,6 +23,17 @@ static unsigned within(unsigned index, unsigned count, const char *what)
     return index;
 }
 
+/* An index past the end of the table the reader reads: the original read the bytes after the table, which are another table's or code;
+   no object of the game does (the limit is the table's own extent in the original's overlay, STAGE6_A_* in stage6_a_data.h). */
+static unsigned inside(unsigned index, unsigned count, const char *reader)
+{
+    if (index >= count) {
+        fprintf(stderr, "rondo: %s: index %u, the table has %u entries\n", reader, index, count);
+        exit(1);
+    }
+    return index;
+}
+
 /* A list a pick reaches that the tables have none for. */
 static FrameList present(FrameList list, const char *what, unsigned index)
 {
@@ -60,12 +71,17 @@ FrameList stage6_alternate_list(unsigned round)
     return stage6_a_data.alternate_lists[within(round, 2, "round")];
 }
 
-/* The list the word at twice the pick plus the set, in a byte, names. */
+/* The list the word at twice the pick plus the set, in a byte, names: the words are at the offsets 0, 2, ... 10, so the offset halved
+   indexes them; an odd offset names no word. */
 FrameList stage6_throw_list(uint8_t pick, uint8_t set)
 {
     unsigned at = (uint8_t)((pick << 1) + set);
 
-    return present(stage6_a_data.throw_lists[within(at, STAGE6_A_THROW_LIST_BYTES, "throw list offset")], "throw", at);
+    if (at & 1u) {
+        fprintf(stderr, "rondo: %s: word offset %u is odd, the table's words are at the even offsets\n", __func__, at);
+        exit(1);
+    }
+    return present(stage6_a_data.throw_lists[inside(at >> 1, STAGE6_A_THROW_LISTS, __func__)], "throw", at);
 }
 
 FrameList stage6_group_list(unsigned round)
@@ -94,7 +110,8 @@ uint8_t stage6_last_part_pick(unsigned pick)
 }
 
 /* The speed of a direction: the original's index is the direction doubled in a byte (X at it, Y at the next byte), so bit 7 of the
-   direction is not read. */
+   direction is not read (reference object/stage06_calls_c.c:475 `index = (uint8_t)(direction << 1)`; the callers pass the whole direction
+   and test its bit 7 themselves). The tables are 128 entries: the high bytes $B0D8 to $B1D7 and the low bytes from $B1D8 are 256 bytes each. */
 int16_t stage6_direction_speed_x(uint8_t direction)
 {
     return stage6_a_data.direction_speeds_x[direction & 0x7Fu];
@@ -122,49 +139,49 @@ uint16_t stage6_level_y_step(unsigned step)
 
 int16_t stage6_start_speed(uint8_t arg)
 {
-    return stage6_a_data.start_speeds[arg];
+    return stage6_a_data.start_speeds[inside(arg, STAGE6_A_START_SPEEDS, __func__)];
 }
 
 uint8_t stage6_light_frame(uint8_t arg)
 {
-    return stage6_a_data.light_frames[arg];
+    return stage6_a_data.light_frames[inside(arg, STAGE6_A_LIGHT_FRAMES, __func__)];
 }
 
 uint8_t stage6_light_frame_wait(uint8_t arg)
 {
-    return stage6_a_data.light_frame_waits[arg];
+    return stage6_a_data.light_frame_waits[inside(arg, STAGE6_A_LIGHT_FRAME_WAITS, __func__)];
 }
 
 uint8_t stage6_light_wait(uint8_t arg)
 {
-    return stage6_a_data.light_waits[arg];
+    return stage6_a_data.light_waits[inside(arg, STAGE6_A_LIGHT_WAITS, __func__)];
 }
 
 uint8_t stage6_light_become_kind(uint8_t arg)
 {
-    return stage6_a_data.light_become_kinds[arg];
+    return stage6_a_data.light_become_kinds[inside(arg, STAGE6_A_LIGHT_KINDS, __func__)];
 }
 
-/* Four bytes at twice the argument, in a byte. */
+/* Four bytes at twice the argument in the original: the one box. */
 Stage6HitBox stage6_light_box(uint8_t arg)
 {
-    return stage6_a_data.light_boxes[arg & 0x7Fu];
+    return stage6_a_data.light_boxes[inside(arg, STAGE6_A_LIGHT_BOXES, __func__)];
 }
 
 uint8_t stage6_arc_frame(uint8_t pick)
 {
-    return stage6_a_data.arc_frames[pick];
+    return stage6_a_data.arc_frames[inside(pick, STAGE6_A_ARC_FRAMES, __func__)];
 }
 
-/* A word at the pick doubled, in a byte. */
+/* A word at the pick doubled in the original. */
 int16_t stage6_arc_speed_x(uint8_t pick)
 {
-    return stage6_a_data.arc_speeds_x[pick & 0x7Fu];
+    return stage6_a_data.arc_speeds_x[inside(pick, STAGE6_A_ARC_SPEEDS, __func__)];
 }
 
 int16_t stage6_arc_speed_y(uint8_t pick)
 {
-    return stage6_a_data.arc_speeds_y[pick & 0x7Fu];
+    return stage6_a_data.arc_speeds_y[inside(pick, STAGE6_A_ARC_SPEEDS, __func__)];
 }
 
 Stage6Point stage6_steer_point(unsigned point)
@@ -240,17 +257,17 @@ int16_t stage6_shot_speed(unsigned facing)
 
 int8_t stage6_carry_offset_x(uint8_t frame)
 {
-    return stage6_a_data.carry_offsets_x[(uint8_t)(frame - CARRY_FIRST_FRAME) & 0x7Fu];
+    return stage6_a_data.carry_offsets_x[inside((uint8_t)(frame - CARRY_FIRST_FRAME), STAGE6_A_CARRY_OFFSETS, __func__)];
 }
 
 int8_t stage6_carry_offset_y(uint8_t frame)
 {
-    return stage6_a_data.carry_offsets_y[(uint8_t)(frame - CARRY_FIRST_FRAME) & 0x7Fu];
+    return stage6_a_data.carry_offsets_y[inside((uint8_t)(frame - CARRY_FIRST_FRAME), STAGE6_A_CARRY_OFFSETS, __func__)];
 }
 
 uint8_t stage6_drop_kind(uint8_t item)
 {
-    return stage6_a_data.drop_kinds[item];
+    return stage6_a_data.drop_kinds[inside(item, STAGE6_A_DROP_KINDS, __func__)];
 }
 
 /* Two bytes a facing and four bytes a row, in a byte. */
@@ -271,7 +288,7 @@ int16_t stage6_jump_speed_y(unsigned pick)
 
 uint8_t stage6_faces_player_in_state(uint8_t state)
 {
-    return stage6_a_data.faces_player_in_state[state];
+    return stage6_a_data.faces_player_in_state[inside(state, STAGE6_A_FACES_PLAYER_STATES, __func__)];
 }
 
 int16_t stage6_bounce_speed(unsigned side)
@@ -299,21 +316,21 @@ int16_t stage6_hop_speed(unsigned band)
     return stage6_a_data.hop_speeds[within(band, 8, "hop band")];
 }
 
-/* Four bytes a frame at four times (frame less $AD), in a byte. */
+/* Four bytes a frame at four times (frame less $AD) in the original. */
 Stage6HitBox stage6_follow_box(uint8_t frame)
 {
-    return stage6_a_data.follow_boxes[(uint8_t)(frame - FOLLOW_FIRST_FRAME) & 0x3Fu];
+    return stage6_a_data.follow_boxes[inside((uint8_t)(frame - FOLLOW_FIRST_FRAME), STAGE6_A_FOLLOW_BOXES, __func__)];
 }
 
-/* Two bytes a frame at twice (frame less $AD), in a byte. */
+/* Two bytes a frame at twice (frame less $AD) in the original. */
 int16_t stage6_hand_offset_x(uint8_t frame)
 {
-    return stage6_a_data.hand_offsets_x[(uint8_t)(frame - FOLLOW_FIRST_FRAME) & 0x7Fu];
+    return stage6_a_data.hand_offsets_x[inside((uint8_t)(frame - FOLLOW_FIRST_FRAME), STAGE6_A_HAND_OFFSETS, __func__)];
 }
 
 int16_t stage6_hand_offset_y(uint8_t frame)
 {
-    return stage6_a_data.hand_offsets_y[(uint8_t)(frame - FOLLOW_FIRST_FRAME) & 0x7Fu];
+    return stage6_a_data.hand_offsets_y[inside((uint8_t)(frame - FOLLOW_FIRST_FRAME), STAGE6_A_HAND_OFFSETS, __func__)];
 }
 
 int16_t stage6_bounce_rest_speed(unsigned bounce)

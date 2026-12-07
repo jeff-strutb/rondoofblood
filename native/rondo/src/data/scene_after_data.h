@@ -21,8 +21,9 @@
 #define AFTER_CYCLE_SLOTS 6
 #define AFTER_TEXT_PLACES 6             /* a spawn cycle's phases */
 #define AFTER_LAYERS 5                  /* the scrolling layers' numbers (1 to 4 are used) */
-#define AFTER_TEXT_LINES 128            /* a line's number is the byte a cycle step gives, its low seven bits */
-#define AFTER_TEXT_CODES 256
+#define AFTER_LISTS 15                  /* the frame lists' word table: scene $58 $8722 to $8740 = 15 ($5A: $863D to $8659 = 14) */
+#define AFTER_TEXT_LINES 80             /* the lines' word table: $89E2 to the first line at $8A82 in scene $58, $88F4 to $8994 in $5A (80 words each); the cycles' steps reach $00 to $49, the rest stay NULL and stop loudly */
+#define AFTER_TEXT_CODES 32             /* the pattern codes: $80 bytes each from $B000 to the end of the pattern bank at $C000 = 32 */
 #define AFTER_BLANK_GLYPH_BYTES 32
 #define AFTER_QUAKE_STEPS 16
 
@@ -47,7 +48,7 @@ typedef struct AfterTextCode {
 typedef struct AfterSceneData {
     const CutsceneStep *script;
     const CutsceneStep *branch;         /* $58 only */
-    FrameList lists[128];               /* by the low seven bits; only the lists the scripts play */
+    FrameList lists[AFTER_LISTS];       /* by the low seven bits; only the lists the scripts play */
     int16_t slide_speeds[2][AFTER_SLIDE_ARGUMENTS];     /* X speed, Y speed (8.8), by start argument */
     uint8_t shake[2][4];
     AfterCycleData cycles[AFTER_CYCLES];                /* the cycles the script's kinds start; the others have no steps */

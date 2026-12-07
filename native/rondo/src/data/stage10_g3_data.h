@@ -13,16 +13,16 @@
 
 typedef struct Stage10G3Data {
     FrameList shoot_list;
-    int16_t fire_speeds[256];                   /* whole X speeds (the original byte is the high byte, the low byte 0) */
+    int16_t fire_speeds[2];                    /* whole X speeds (the original byte is the high byte, the low byte 0) */
     FrameList door_list;
     FrameList orbit_list;
     FrameList away_list;
     FrameList swallow_list;
-    int16_t away_speeds[256];                   /* words by the side, in a byte, doubled */
-    int16_t pull_steps[256];
+    int16_t away_speeds[2];                     /* words by the side ($C5B9) */
+    int16_t pull_steps[2];                       /* words by the side ($C5EC) */
     FrameList fall_list;
-    int16_t start_moves[256][2];                /* by the byte offset the slot's index gives, then the axis */
-    int16_t start_speeds[256][2];
+    int16_t start_moves[9][2];                  /* by the slot less $10 (slots $10 to $18, four bytes each, $C739 to $C75D), then the axis */
+    int16_t start_speeds[9][2];                 /* the same ($C75D to $C781) */
 } Stage10G3Data;
 
 extern const Stage10G3Data stage10_g3_data;

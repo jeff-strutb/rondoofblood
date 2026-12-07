@@ -5,10 +5,8 @@
  * program), bank $19 and bank $0C. All of them are loaded by the three scenes StageLoad loads, which the core checks by reading
  * with two fills.
  *
- * The domain of each table is every index its reader can give: the reader's own index in a byte, as the original indexed it
- * (so a table of words at `x << 1` in a byte has 128 entries), and for an index with no bound of its own the values its callers
- * can pass, said at the table. A table of list addresses has only the entries the game reaches; the others are NULL and the
- * reader stops on them.
+ * Each table has the entries the disc has between its start and where the next table or the code begins (the count printed at
+ * each table in emit; the notes of the stage 8 tables in src/data/stage8_data.h). A table of list addresses has all its words.
  */
 #include <stdlib.h>
 
@@ -19,6 +17,7 @@
 #define STAGE 8u
 #define STAGE8_MASK_RECORDS 0x12u        /* src/data/stage8_data.h */
 #define STAGE8_BLOCKS 11u                /* src/data/stage8_data.h */
+#define BREATH_LISTS 6u                  /* the six words $D49F to $D4AA the pillar's breath and variant reach: offsets 0 to 10 */
 
 static void load(unsigned character, uint8_t fill)
 {
@@ -71,7 +70,8 @@ static uint16_t pillar_wait(unsigned i) { return stage8_pillar_wait(i); }
 static uint16_t pillar_turn_wait(unsigned i) { return stage8_pillar_turn_wait(i); }
 static uint8_t pillar_breath(unsigned i) { return stage8_pillar_breath(i); }
 static uint8_t pillar_repeat(unsigned i) { return stage8_pillar_repeats((uint8_t)i); }
-static uint8_t pillar_variant(unsigned i) { return stage8_pillar_variant(i); }
+/* The reference holds the variant as the byte offset it adds to the breath list table (0 or 6: three words on); the table holds the entry number (0 or 3). */
+static uint8_t pillar_variant(unsigned i) { return (uint8_t)(stage8_pillar_variant(i) / 2u); }
 static uint8_t pillar_breath_kind(unsigned i) { return stage8_pillar_breath_kind((uint8_t)i); }
 static int16_t burner_step(unsigned i) { return (int16_t)((unsigned)stage8_burner_step(i) << 8); }
 static uint8_t lobber_first_wait(unsigned i) { return stage8_lobber_first_wait((uint8_t)i); }
@@ -142,50 +142,11 @@ static unsigned dispatch_kind(unsigned kind)
     return kind == 0 ? 0 : ((kind - 1u) & 0x7Fu) + 1u;
 }
 
-/* The breaths the bone pillar picks (the table of sixteen) and the kind each starts: object/stage8_pillar.c start_breath. */
-static bool breath_has_kind(unsigned breath, unsigned kind)
-{
-    return dispatch_kind(stage8_pillar_breath_kind((uint8_t)breath)) == kind;
-}
-
-static bool breath_picked(unsigned breath)
-{
-    for (unsigned pick = 0; pick < 16u; pick++)
-        if (stage8_pillar_breath((uint8_t)pick) == breath)
-            return true;
-    return false;
-}
-
-/* The picks a flier (kind $53) has: 0 (one started from the stage's list, or by a code with its own state cleared) and the
-   breath the pillar started it with: a pillar sets the new object's pick to its breath whatever the kind (object/stage8_pillar.c
-   breathe), and the breaths it picks are the sixteen of its table. */
-static bool flier_pick(unsigned pick)
-{
-    return pick == 0 || (breath_picked(pick) && breath_has_kind(pick, KIND_FLIER));
-}
-
-/* The picks a flame (kind $55) has: 0 (the flier starts it and leaves its pick cleared, stage8_burners.c), 1 (the burner sets
-   it), and the breath a pillar started it with if a breath's kind is $55. */
-static bool follower_pick(unsigned pick)
-{
-    return pick == 0 || pick == 1 || (breath_picked(pick) && breath_has_kind(pick, KIND_FLAME));
-}
-
-/* The byte offsets of the breath lists a breath and variant reach: twice the breath plus the variant, in a byte (object/stage8_pillar.c
-   breathing). The breath is one of the table's sixteen and the variant one of its two (pick_breath). */
-static bool breath_list_reached(unsigned at)
-{
-    for (unsigned pick = 0; pick < 16u; pick++)
-        for (unsigned bit = 0; bit < 2u; bit++)
-            if ((uint8_t)((uint8_t)(stage8_pillar_breath((uint8_t)pick) << 1) + stage8_pillar_variant(bit)) == at)
-                return true;
-    return false;
-}
-
-/* The low four bits of the start argument of every kind $3E the stage's object streams place (object/stream.c: the records of
-   handlers 0 and 5 place an object with the record's kind and start argument; nothing else in stage 8's code starts a kind $3E).
-   The kind $3E fall and rise-again lists are tables of addresses by those bits, and only the first of each is a list. */
-static bool bones_arg_nibbles[16];
+/* The kind $3E fall and rise-again lists, the walk speeds and the first frames are tables of the start argument's low four bits; the
+   disc has two entries of each, so every kind $3E the stage's object streams place (object/stream.c: the records of handlers 0
+   and 5 place an object with the record's kind and start argument; nothing else in stage 8's code starts a kind $3E) must have
+   its low four bits 0 or 1 (scan_streams checks it). */
+#define BONES_ARGS 2u
 
 /* The start arguments of the falling blocks (kind $5D) the streams place, the block's number: nothing in stage 8's code starts a
    kind $5D, the number counts down from the start argument as it lands (object/stage8_lift.c kind_5d), and its three tables are
@@ -215,8 +176,9 @@ static void scan_streams(void)
                 break;
             if (n == STREAM_RECORDS_MAX)
                 tg_fail("stage 8's stream section %u has no end within %u records", section - 1u, STREAM_RECORDS_MAX);
-            if ((r.handler == STREAM_PLACE_HANDLER || r.handler == STREAM_PLACE_IF_OTHER_HANDLER) && dispatch_kind(r.kind) == KIND_BONES)
-                bones_arg_nibbles[r.start_arg & 0x0Fu] = true;
+            if ((r.handler == STREAM_PLACE_HANDLER || r.handler == STREAM_PLACE_IF_OTHER_HANDLER) && dispatch_kind(r.kind) == KIND_BONES &&
+                (r.start_arg & 0x0Fu) >= BONES_ARGS)
+                tg_fail("stage 8 places a bone pile with start argument %u, past the tables' %u", r.start_arg & 0x0Fu, BONES_ARGS);
             if ((r.handler == STREAM_PLACE_HANDLER || r.handler == STREAM_PLACE_IF_OTHER_HANDLER) && dispatch_kind(r.kind) == KIND_BLOCK) {
                 block_args_seen = true;
                 if (r.start_arg > block_args_max)
@@ -246,19 +208,17 @@ static void lists(void)
         snprintf(name, sizeof name, "bones_rise_list_%u", i);
         tg_frame_list(name, stage8_bones_rise_list(i != 0));
     }
-    for (unsigned i = 0; i < 16u; i++)
-        if (bones_arg_nibbles[i]) {
-            snprintf(name, sizeof name, "bones_fall_list_%u", i);
-            tg_frame_list(name, stage8_bones_fall_list((uint8_t)i));
-            snprintf(name, sizeof name, "bones_rise_again_list_%u", i);
-            tg_frame_list(name, stage8_bones_rise_again_list((uint8_t)i));
-        }
+    for (unsigned i = 0; i < BONES_ARGS; i++) {
+        snprintf(name, sizeof name, "bones_fall_list_%u", i);
+        tg_frame_list(name, stage8_bones_fall_list((uint8_t)i));
+        snprintf(name, sizeof name, "bones_rise_again_list_%u", i);
+        tg_frame_list(name, stage8_bones_rise_again_list((uint8_t)i));
+    }
     tg_frame_list("bones_walk_list", stage8_bones_walk_list());
-    for (unsigned pick = 0; pick < 128u; pick++)
-        if (follower_pick(pick)) {
-            snprintf(name, sizeof name, "follower_list_%u", pick);
-            tg_frame_list(name, stage8_follower_list((uint8_t)pick));
-        }
+    for (unsigned pick = 0; pick < 2u; pick++) {
+        snprintf(name, sizeof name, "follower_list_%u", pick);
+        tg_frame_list(name, stage8_follower_list((uint8_t)pick));
+    }
     for (unsigned i = 0; i < 4u; i++) {
         snprintf(name, sizeof name, "carrier_list_%u", i);
         tg_frame_list(name, stage8_carrier_list(i));
@@ -270,16 +230,14 @@ static void lists(void)
         snprintf(name, sizeof name, "pillar_dying_list_%u", i);
         tg_frame_list(name, stage8_pillar_dying_list(i));
     }
-    for (unsigned at = 0; at < 256u; at++)
-        if (breath_list_reached(at)) {
-            snprintf(name, sizeof name, "pillar_breath_list_%02X", at);
-            tg_frame_list(name, stage8_pillar_breath_list((uint8_t)at));
-        }
-    for (unsigned pick = 0; pick < 128u; pick++)
-        if (flier_pick(pick)) {
-            snprintf(name, sizeof name, "flier_list_%u", pick);
-            tg_frame_list(name, stage8_flier_list((uint8_t)pick));
-        }
+    for (unsigned word = 0; word < BREATH_LISTS; word++) {
+        snprintf(name, sizeof name, "pillar_breath_list_%02X", word * 2u);
+        tg_frame_list(name, stage8_pillar_breath_list((uint8_t)(word * 2u)));
+    }
+    for (unsigned pick = 0; pick < 2u; pick++) {
+        snprintf(name, sizeof name, "flier_list_%u", pick);
+        tg_frame_list(name, stage8_flier_list((uint8_t)pick));
+    }
     tg_frame_list("burner_list", stage8_burner_list());
     for (unsigned i = 0; i < 4u; i++) {
         snprintf(name, sizeof name, "lobber_list_%u", i);
@@ -299,11 +257,6 @@ static void list_refs(const char *field, const char *prefix, unsigned count)
 
 #define BLOCK_LIST_FIRST 6u
 #define BLOCK_LISTS 6u                  /* SCENE_LISTS: the lists 0 to 5 */
-
-static bool block_list_drawn(unsigned list)
-{
-    return list <= BLOCK_LIST_FIRST;
-}
 
 static unsigned block_cells[BLOCK_LIST_FIRST + 1u];
 
@@ -355,86 +308,77 @@ static void emit(void)
     tg_u8_array("leaper_frames", 2, leaper_frame);
 
     /* the nest and its whip */
-    tg_u8_array("nest_turn_columns", 128, nest_turn_column);
-    tg_i16_array("nest_bounces", 128, nest_bounce);
+    tg_u8_array("nest_turn_columns", 4, nest_turn_column);
+    tg_i16_array("nest_bounces", 4, nest_bounce);
     tg_print("    .nest_open_list = nest_open_list,\n    .nest_home_list = nest_home_list,\n");
     tg_u8_array("nest_burst_waits", STAGE8_WHIP_PIECES, nest_burst_wait);
-    tg_u8_array("whip_frames", 256, whip_frame);
+    tg_u8_array("whip_frames", STAGE8_WHIP_PIECES, whip_frame);
     tg_u16_array("whip_phase_steps", 4, whip_phase_step);
 
     tg_print("    .decoration_list = decoration_list,\n    .grower_list = grower_list,\n");
-    tg_u8_array("grower_half_heights", 256, grower_half_height);
+    tg_u8_array("grower_half_heights", 8, grower_half_height);
     tg_print("    .rider_list = rider_list,\n");
 
     /* the thrower, its axe and its part */
     list_refs("thrower_lists", "thrower_list", STAGE8_THROWER_LISTS);
-    tg_u8_array("thrower_faces_in_state", 256, thrower_faces);
-    tg_i16_array("thrower_walk_speeds", 128, thrower_walk_speed);
-    tg_i16_array("thrower_stride_speeds", 128, thrower_stride_speed);
-    tg_u8_array("thrower_waits", 256, thrower_wait);
-    tg_u8_array("thrower_moves", 256, thrower_move);
-    kick_array("thrower_part_kicks", 128, part_kick);
-    tg_i16_array("thrower_bounces", 128, thrower_bounce);
+    tg_u8_array("thrower_faces_in_state", 6, thrower_faces);
+    tg_i16_array("thrower_walk_speeds", 2, thrower_walk_speed);
+    tg_i16_array("thrower_stride_speeds", 2, thrower_stride_speed);
+    tg_u8_array("thrower_waits", 24, thrower_wait);
+    tg_u8_array("thrower_moves", 48, thrower_move);
+    kick_array("thrower_part_kicks", 23, part_kick);
+    tg_i16_array("thrower_bounces", 7, thrower_bounce);
     tg_u8_array("thrower_piece_counts", STAGE8_DYING_PIECES, thrower_piece_count);
     kick_array("thrower_piece_kicks", STAGE8_DYING_PIECES, piece_kick);
-    kick_array("axe_first_kicks", 128, axe_first_kick);
-    tg_i16_array("axe_speeds", 128, axe_speed);
-    tg_i16_array("axe_lob_speeds", 128, axe_lob_speed);
+    kick_array("axe_first_kicks", 3, axe_first_kick);
+    tg_i16_array("axe_speeds", 2, axe_speed);
+    tg_i16_array("axe_lob_speeds", 8, axe_lob_speed);
     tg_print("    .axe_returns = {");
-    for (unsigned i = 0; i < 64u; i++) {
+    for (unsigned i = 0; i < 2u; i++) {
         Stage8Ease e = stage8_axe_return(i);
 
         tg_print("%s{ %d, %d },", i % 8 == 0 ? "\n        " : " ", e.step, e.target);
     }
     tg_print("\n    },\n");
-    tg_i16_array("part_leap_speeds", 256, part_leap_speed);
+    tg_i16_array("part_leap_speeds", 2, part_leap_speed);
 
     /* the bone pile: the fall and rise-again lists are by the start argument's low four bits of the kind $3E records of the stage's
        streams */
     tg_u8_array("bones_first_frames", 2, bones_first_frame);
     list_refs("bones_rise_lists", "bones_rise_list", 2);
-    tg_i16_array("bones_walk_speeds", 128, bones_walk_speed);
-    tg_print("    .bones_fall_lists = {");
-    for (unsigned i = 0; i < 16u; i++)
-        if (bones_arg_nibbles[i])
-            tg_print("\n        [%u] = bones_fall_list_%u,", i, i);
-    tg_print("\n    },\n    .bones_rise_again_lists = {");
-    for (unsigned i = 0; i < 16u; i++)
-        if (bones_arg_nibbles[i])
-            tg_print("\n        [%u] = bones_rise_again_list_%u,", i, i);
-    tg_print("\n    },\n    .bones_walk_list = bones_walk_list,\n");
-    box_array("bones_boxes", 64, bones_box);
+    tg_i16_array("bones_walk_speeds", 4, bones_walk_speed);
+    list_refs("bones_fall_lists", "bones_fall_list", BONES_ARGS);
+    list_refs("bones_rise_again_lists", "bones_rise_again_list", BONES_ARGS);
+    tg_print("    .bones_walk_list = bones_walk_list,\n");
+    box_array("bones_boxes", 7, bones_box);
 
     tg_u8_array("sections_by_side", 2, section_by_side);
 
     /* the senders, the follower and the roamer */
-    tg_u16_array("spawner_waits", 128, spawner_wait);
-    tg_u16_array("spawner_retries", 128, spawner_retry);
-    tg_print("    .follower_lists = {");
-    for (unsigned pick = 0; pick < 128u; pick++)
-        if (follower_pick(pick))
-            tg_print("\n        [%u] = follower_list_%u,", pick, pick);
-    tg_print("\n    },\n");
-    tg_u8_array("sender_min_xs", 256, sender_min_x);
-    tg_u8_array("sender_min_ys", 256, sender_min_y);
+    tg_u16_array("spawner_waits", 2, spawner_wait);
+    tg_u16_array("spawner_retries", 2, spawner_retry);
+    list_refs("follower_lists", "follower_list", 2);
+    tg_u8_array("sender_min_xs", 2, sender_min_x);
+    tg_u8_array("sender_min_ys", 2, sender_min_y);
     tg_print("    .sender_places = {");
-    for (unsigned i = 0; i < 256u; i++) {
+    for (unsigned i = 0; i < 65u; i++) {
         Stage8SendPlace p = stage8_sender_place((uint8_t)i);
 
-        tg_print("%s{ 0x%02X, 0x%04X, 0x%02X },", i % 4 == 0 ? "\n        " : " ", p.x_low, (unsigned)(p.y_screen << 8 | p.y_low), p.arg);
+        tg_print("%s{ 0x%02X, %s, %d, 0x%02X },", i % 4 == 0 ? "\n        " : " ", p.x_low, (p.y_low & 0x80u) == 0 ? "true" : "false",
+                 (int)(int16_t)(p.y_screen << 8 | p.y_low), p.arg);
     }
     tg_print("\n    },\n    .roamer_offsets = {");
-    for (unsigned i = 0; i < 64u; i++) {
+    for (unsigned i = 0; i < 8u; i++) {
         Stage8Offset o = stage8_roamer_offset(i);
 
         tg_print("%s{ 0x%04X, 0x%04X },", i % 4 == 0 ? "\n        " : " ", o.x, o.y);
     }
     tg_print("\n    },\n");
-    tg_u8_array("roamer_part_delays", 256, roamer_part_delay);
+    tg_u8_array("roamer_part_delays", STAGE8_ROAMER_PARTS, roamer_part_delay);
 
     /* the lift's program */
     tg_print("    .own_records = {");
-    for (unsigned i = 0; i < 128u; i++)
+    for (unsigned i = 0; i < 96u; i++)
         if (own_record_kind(i)) {
             Stage8OwnRecord r = stage8_own_record((uint8_t)(i + 1u));
 
@@ -445,16 +389,22 @@ static void emit(void)
     tg_print("\n    },\n");
     list_refs("carrier_lists", "carrier_list", 4);
     tg_print("    .carrier_boxes = {");
-    for (unsigned i = 0; i < 256u; i++) {
+    for (unsigned i = 0; i < 15u; i++) {
         Stage8CarrierBox b = stage8_carrier_box((uint8_t)(i + 0x43u));
 
         tg_print("%s{ 0x%02X, 0x%02X, 0x%02X, 0x%02X },", i % 4 == 0 ? "\n        " : " ", b.dx, b.dy, b.touch_hit, b.touch_value);
     }
     tg_print("\n    },\n    .lift_speeds = {");
-    for (unsigned i = 0; i < 256u; i++) {
+    for (unsigned i = 0; i < 3u; i++) {
         Stage8LiftSpeed s = stage8_lift_speed((uint8_t)i);
 
         tg_print("%s{ %d, %d },", i % 4 == 0 ? "\n        " : " ", (int)s.vx_low, (int)(int16_t)(uint16_t)(s.vy_high << 8 | s.vy_low));
+    }
+    /* state 3: the byte after each three-byte table (the next table's first), which the lift's state 3 reads */
+    {
+        Stage8LiftSpeed s = stage8_lift_speed(3);
+
+        tg_print("\n    },\n    .lift_speeds_past = {\n        { %d, %d },", (int)s.vx_low, (int)(int16_t)(uint16_t)(s.vy_high << 8 | s.vy_low));
     }
     tg_print("\n    },\n    .lift_list = lift_list,\n    .lift_room_pieces = {");
     for (unsigned i = 0; i < 16u; i++) {
@@ -474,25 +424,24 @@ static void emit(void)
     tg_print("\n    },\n");
 
     /* the stage's bank $19 */
-    tg_u8_array("chain_waits", 256, chain_wait);
-    tg_u16_array("chain_follow_speeds", 256, chain_follow_speed);
-    tg_u16_array("chain_swings", 128, chain_swing);
-    tg_i16_array("chain_drops", 256, chain_drop);
+    tg_u8_array("chain_waits", 24, chain_wait);
+    tg_u16_array("chain_follow_speeds", 8, chain_follow_speed);
+    tg_u16_array("chain_swings", 3, chain_swing);
+    tg_i16_array("chain_drops", 7, chain_drop);
     tg_print("    .hidden_records = {");
-    for (unsigned i = 0; i < 256u; i++) {
+    for (unsigned i = 0; i < 20u; i++) {
         Stage8HiddenRecord r = stage8_hidden_record((uint8_t)i);
 
         tg_print("%s{ 0x%02X, 0x%02X, 0x%02X, 0x%02X, 0x%02X, 0x%02X, 0x%02X, 0x%02X, %s },", i % 2 == 0 ? "\n        " : " ", r.half_w, r.half_h,
                  r.dx, r.dy, r.wait, r.kind, r.frame, r.rise, r.kneel ? "true" : "false");
     }
     tg_print("\n    },\n");
-    tg_u8_array("hidden_keys_by_item", 256, hidden_key_of_item);
+    tg_u8_array("hidden_keys_by_item", 9, hidden_key_of_item);
 
     /* the stage's bank $0C */
     tg_print("    .block_lists = {");
-    for (unsigned list = 0; list < 128u; list++)
-        if (block_list_drawn(list))
-            tg_print("\n        [%u] = { block_cells_%u, %u },", list, list, block_cells[list]);
+    for (unsigned list = 0; list <= BLOCK_LIST_FIRST; list++)
+        tg_print("\n        { block_cells_%u, %u },", list, block_cells[list]);
     tg_print("\n    },\n    .tile_masks = {");
     /* The records are the rows of the wall kind $5B eats away: its row starts at 0 (state 2) and counts up while under ROWS ($12)
        (object/stage8_bank0c.c kind_5b, the only writer of the row), and a record is 5 bytes at the row times 5 in a byte. The table
@@ -514,7 +463,7 @@ static void emit(void)
     tg_i16_array("scene_debris_steps", 16, scene_debris_step);
     speed_pairs("scene_piece_speeds", 4, scene_piece_speed);
     tg_print("    .scene_piece_steps = {");
-    for (unsigned i = 0; i < 128u; i++) {
+    for (unsigned i = 0; i < 18u; i++) {
         Stage8Step s = stage8_scene_piece_step((uint8_t)i);
 
         tg_print("%s{ %d, %d },", i % 8 == 0 ? "\n        " : " ", (int)(int8_t)s.x * 256, (int)(int8_t)s.y * 256);
@@ -522,45 +471,41 @@ static void emit(void)
     tg_print("\n    },\n");
 
     /* the cart */
-    tg_u8_array("cart_wall_pushes", 256, cart_wall_push);
+    tg_u8_array("cart_wall_pushes", 8, cart_wall_push);
     tg_u8_array("cart_heights", 16, cart_height);
 
     /* the bone pillar */
-    tg_u8_array("pillar_hit_dx", 256, pillar_hit_dx);
+    tg_u8_array("pillar_hit_dx", 6, pillar_hit_dx);
+    tg_print("    .pillar_hit_dx_before_first = 0x%02X,\n", stage8_pillar_hit_dx(0));   /* the byte frame 0 reads past the table */
     tg_i16_array("pillar_shifts", 2, pillar_shift);
     tg_u16_array("pillar_waits", 4, pillar_wait);
     tg_u16_array("pillar_turn_waits", 4, pillar_turn_wait);
     list_refs("pillar_turn_lists", "pillar_turn_list", 2);
     tg_u8_array("pillar_breaths", 16, pillar_breath);
-    tg_u8_array("pillar_repeats", 256, pillar_repeat);
+    tg_u8_array("pillar_repeats", 12, pillar_repeat);
     tg_u8_array("pillar_variants", 2, pillar_variant);
-    tg_u8_array("pillar_breath_kinds", 256, pillar_breath_kind);
+    tg_u8_array("pillar_breath_kinds", 3, pillar_breath_kind);
     tg_print("    .pillar_breath_lists = {");
-    for (unsigned at = 0; at < 256u; at++)
-        if (breath_list_reached(at))
-            tg_print("\n        [0x%02X] = pillar_breath_list_%02X,", at, at);
+    for (unsigned word = 0; word < BREATH_LISTS; word++)
+        tg_print("\n        pillar_breath_list_%02X,", word * 2u);
     tg_print("\n    },\n");
     list_refs("pillar_dying_lists", "pillar_dying_list", 2);
 
     /* the flier and the burner */
-    speed_pairs("flier_speeds", 64, flier_speed);
-    tg_print("    .flier_lists = {");
-    for (unsigned pick = 0; pick < 128u; pick++)
-        if (flier_pick(pick))
-            tg_print("\n        [%u] = flier_list_%u,", pick, pick);
-    tg_print("\n    },\n");
-    tg_i16_array("burner_steps", 256, burner_step);
+    speed_pairs("flier_speeds", 4, flier_speed);
+    list_refs("flier_lists", "flier_list", 2);
+    tg_i16_array("burner_steps", 2, burner_step);
     tg_print("    .burner_list = burner_list,\n");
-    box_array("burner_boxes", 64, burner_box);
+    box_array("burner_boxes", 7, burner_box);
 
     /* the lobber */
-    tg_u8_array("lobber_first_waits", 256, lobber_first_wait);
-    tg_i16_array("lobber_step_speeds", 256, lobber_step_speed);
+    tg_u8_array("lobber_first_waits", 2, lobber_first_wait);
+    tg_i16_array("lobber_step_speeds", 2, lobber_step_speed);
     list_refs("lobber_lists", "lobber_list", 4);
     tg_u8_array("lobber_rests", 4, lobber_rest);
-    tg_i16_array("lobber_leap_speeds", 128, lobber_leap_speed);
+    tg_i16_array("lobber_leap_speeds", 2, lobber_leap_speed);
     tg_print("    .lobber_pieces = {");
-    for (unsigned i = 0; i < 32u; i++) {
+    for (unsigned i = 0; i < STAGE8_LOBBER_PIECES; i++) {
         Stage8LobberPiece p = stage8_lobber_piece(i);
 
         tg_print("%s{ 0x%02X, 0x%02X, %d, %d },", i % 2 == 0 ? "\n        " : " ", p.list, p.wait, p.vx, p.vy);

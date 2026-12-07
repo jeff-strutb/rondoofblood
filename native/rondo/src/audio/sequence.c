@@ -10,7 +10,6 @@
 #include "audio/driver.h"
 
 #define NOTES_END 0x60
-#define NOTE_REUSE_LENGTH 0x80
 #define COMMANDS_FIRST 0xE2
 #define COMMAND_REST 0xE0
 #define COMMAND_LENGTH 0xE1
@@ -33,10 +32,8 @@ uint8_t sequence_read_command(Driver *d, unsigned channel, SongPos *pos)
     uint8_t command = c->op;
 
     *pos = c->next;
-    if ((command & 0x7F) < NOTES_END && command >= NOTE_REUSE_LENGTH) {
-        command &= 0x7F;
+    if (c->reuse_length)
         d->args[0] = d->ch[channel].last_length;
-    }
     /* the arguments the command read (tools/tablegen gen_audio.c counts them as the original did); the rest keep theirs */
     for (unsigned i = 0; i < c->kept; i++)
         d->args[i] = c->args[i];
@@ -47,14 +44,14 @@ uint8_t sequence_read_command(Driver *d, unsigned channel, SongPos *pos)
 
 /* A slide's start by a step toward a target, down when the target is below the value now (SoundCommandPanSlide and
    SoundCommandVolumeSlide). */
-static void slide_start(uint16_t *step, uint8_t *target, uint8_t aim, uint8_t from, uint8_t by)
+static void slide_start(int16_t *step, uint8_t *target, uint8_t aim, uint8_t from, uint8_t by)
 {
     *step = by;
     *target = aim;
     if (aim < from)
         /* the original writes the step's low byte 0 - by and its high byte 0 - 1 = $FF (the high byte was just written 0): as one
            value that is -by for a step of 1 to 255, and $FF00 = -256 for a step of 0 */
-        *step = (uint16_t)(by != 0 ? -(int)by : -0x100);
+        *step = (int16_t)(by != 0 ? -(int)by : -0x100);
 }
 
 /* A loop's end: after its passes, on with what it added cleared; otherwise the volume and the detune moved by the
@@ -68,8 +65,9 @@ static void loop_end(const uint8_t *args, Loop *loop, SongPos *pos)
         loop->detune = 0;
         return;
     }
-    loop->volume_add = (uint8_t)(loop->volume_add + args[1]);
-    loop->detune = (uint16_t)(loop->detune + (int16_t)((int16_t)(int8_t)args[2] * 16));
+    /* the arguments are signed bytes (the volume step and the detune's sixteenths); the sums wrap in the original's 8 and 16 bits */
+    loop->volume_add = (int8_t)(loop->volume_add + (int8_t)args[1]);
+    loop->detune = (int16_t)(loop->detune + (int8_t)args[2] * 16);
     *pos = loop->start;
 }
 
@@ -102,6 +100,8 @@ static void repeat(Channel *c, SongPos *pos)
         *pos = c->repeat_return;
         break;
     default:
+        /* a state past 2: the original's own default does nothing (sound_driver.c SoundCommandRepeat, its last branch);
+           the state is written only 0, 1 and 2 here */
         break;
     }
 }
@@ -113,12 +113,14 @@ static void repeat(Channel *c, SongPos *pos)
  */
 static void envelope(Channel *c, const uint8_t *args)
 {
-    uint8_t preset = (uint8_t)(args[0] << 1);
+    /* the original indexes the presets by the argument doubled in a byte; the generator refuses an argument past 15
+       (gen_audio.c check_domains), so the preset is the argument */
+    AttackPreset preset = attack_preset(args[0]);
     uint8_t rate = args[1];
     uint8_t tens = 0;
 
-    c->attack_rate = attack_preset_byte(preset);
-    c->attack_level = attack_preset_byte((uint8_t)(preset + 1));
+    c->attack_rate = preset.rate;
+    c->attack_level = preset.level;
     while (rate >= RATE_TENS) {
         rate = (uint8_t)(rate - RATE_TENS);
         tens++;
@@ -232,7 +234,7 @@ static bool run_command(Driver *d, unsigned channel, uint8_t command, SongPos at
         c->tempo_target = a[1];
         break;
     case 0xEC:                                  /* SoundCommandTranspose */
-        c->transpose = a[0];
+        c->transpose = (int8_t)a[0];                /* a signed byte */
         break;
     case 0xED:                                  /* SoundCommandTremolo: delay, speed, depth */
         c->tremolo_delay = a[0];
@@ -257,7 +259,7 @@ static bool run_command(Driver *d, unsigned channel, uint8_t command, SongPos at
         c->glide_offset = (uint16_t)(a[2] << 8);
         break;
     case 0xF2:                                  /* SoundCommandFineTune */
-        c->fine_tune = a[0];
+        c->fine_tune = (int8_t)a[0];                /* a signed byte */
         break;
     case 0xF6:                                  /* SoundCommandRepeatMark: the start of a section to be played twice */
         c->repeat_mark = *pos;

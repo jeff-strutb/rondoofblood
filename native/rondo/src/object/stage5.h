@@ -25,6 +25,5 @@ void stage5_float_to_line(uint8_t line, unsigned slot);
 /* @routine 093B:0CF ExitWhenDoorHit093A (stage5_a.c): the exit door: state 0 loads, then a hit takes the player out. */
 void stage5_exit_when_door_hit(unsigned slot);
 /* @routine 025A:10B StartDebrisBurst (n-object, object/debris_burst): the burst of debris at the object in `slot`. */
-void start_debris_burst(unsigned slot, unsigned timer);
 
 #endif

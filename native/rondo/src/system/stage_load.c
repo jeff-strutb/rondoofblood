@@ -15,6 +15,7 @@
 #include "system/scene.h"
 #include "system/stage.h"
 #include "system/state.h"
+#include "video/picture_places.h"
 #include "video/video.h"
 
 #define SCENE_MENU_A 4
@@ -25,8 +26,7 @@
 #define ROUTE_SECOND 0x05               /* g.exit_route: the second route from here on */
 #define STAGE_KEEPS_VRAM_A 0x10
 #define STAGE_KEEPS_VRAM_B 0x0C
-#define KEPT_WORDS 0x200u               /* $400 bytes */
-#define KEPT_FIRST_TILE (63u * 512u / 16u)  /* the tile words kept: the last 512 of the sprite cells' range, from this tile */
+#define KEPT_WORDS 0x200u               /* 512 words (32 tiles), from tile KEPT_FIRST_TILE (video/picture_places.h) */
 
 static uint16_t kept[KEPT_WORDS];
 STATE_KEEP(kept);
@@ -103,7 +103,7 @@ WaitRun stage_load(void)
     STATE_KEEP_LOCAL(at);
     unsigned index = g.stage & STAGE_INDEX_MASK;
     bool secret = (g.stage & STAGE_SECRET_BIT) != 0;
-    uint8_t base = stage_scene_base(index, secret);
+    unsigned track;
     WaitRun run;
 
     if (at == 0) {
@@ -124,22 +124,22 @@ WaitRun stage_load(void)
         at = 2;
     }
     if (at == 2) {
-        run = scene_load((uint8_t)(base + g.character));
+        run = scene_load(stage_scene(index, secret, g.character));
         if (run == WAIT_ON)
             return run;
         at = 3;
     }
     if (at == 3) {
-        run = scene_load((uint8_t)(base + 2));
+        run = scene_load(stage_second_scene(index, secret));
         if (run == WAIT_ON)
             return run;
         if (secret || g.stage == STAGE_KEEPS_VRAM_A || g.stage == STAGE_KEEPS_VRAM_B)
             save_vram();
-        adpcm_load((uint8_t)(stage_adpcm_base(index, secret) + g.character));
-        music_track_select(stage_cd_track(index, secret));
+        adpcm_load(stage_adpcm(index, secret, g.character));
+        if (stage_cd_track(index, secret, &track))
+            music_track_select(track);
         overlay_set(stage_overlay());               /* from here the frame is the stage's */
         objects_stage_bind(index, secret);              /* the object core binds its tables to the stage's banks */
-        layers_select(g.stage);                         /* the camera's tables are those of this stage's overlay */
         at = 0;
     }
     return WAIT_DONE;
@@ -165,7 +165,6 @@ WaitRun stage_enter(void)
         g.section_index = 0;
         g.pieces_broken = 0;
         g.extra_life_taken = 0;
-        g.spare_2091 = 0;
         g.boss_beaten = 0;
         g.health_shown = 0;
         g.hearts_shown = 5;

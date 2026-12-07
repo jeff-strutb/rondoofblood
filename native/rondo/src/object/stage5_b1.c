@@ -12,6 +12,7 @@
 #include "object/stage5_b1.h"
 #include "object/stage5_b2.h"
 #include "object/stage5_views.h"
+#include "object/stage5_stop.h"
 
 #define MARK_WIDTH 0x14u                /* the contact box kind $26 tests the player against, as ContactWithPlayer takes it */
 #define MARK_HEIGHT 0x20u
@@ -112,7 +113,9 @@ static void by_substate_state_3(unsigned slot)
     case 1: toss_object_by_count(slot); break;
     case 2: stage5_animate_then_next_step(slot); break;
     case 3: stage5_phase_timer_to_state_1(slot); break;
-    default: break;                             /* the table has four handlers: a later substate is never reached */
+    default:
+        stage5_stop("BySubstate093CBA73", "substate", (unsigned)(g.objects[slot].substate), 4u);
+        break;
     }
 }
 
@@ -141,7 +144,9 @@ void stage5_kind_26(unsigned slot)
     case 2: stage5_animate_then_state_1(slot); break;
     case 3: by_substate_state_3(slot); break;
     case 4: stage5_animate_then_number_group_and_leave(slot); break;
-    default: break;                             /* the table has five handlers: a later state is never reached */
+    default:
+        stage5_stop("ItemMarkThenByState093C", "state", (unsigned)(o->state), 5u);
+        break;
     }
 }
 
@@ -157,10 +162,12 @@ void stage5_kind_26(unsigned slot)
 void stage5_kind_28(unsigned slot)
 {
     switch (g.objects[slot].state) {
-    case 0: stage5_start_sideways_and_spawn_29b(slot); break;
+    case 0: stage5_start_sideways_and_spawn_shot(slot); break;
     case 1: stage5_countdown_sound_then_next_state(slot); break;
     case 2: stage5_animate_hitbox_then_expire(slot); break;
-    default: break;                             /* the table has three handlers: a later state is never reached */
+    default:
+        stage5_stop("JumpByStateTable093C4E5", "state", (unsigned)(g.objects[slot].state), 3u);
+        break;
     }
     stage5_follow_parent_y_and_leave(slot);
 }
@@ -185,8 +192,8 @@ static void scatter_six(unsigned slot)
             return;
         to = &g.objects[found];
         object_start_at_place(PIECE_KIND, slot, (unsigned)found);
-        ORBIT_WAIT(to) = stage5_scatter_byte(piece, 0);
-        ORBIT_COUNT(to) = stage5_scatter_byte(piece, 1);
+        ORBIT_WAIT(to) = stage5_scatter(piece).wait;
+        ORBIT_COUNT(to) = stage5_scatter(piece).pick;
         to->vx = stage5_scatter_vx(piece);       /* find_free emptied the slot: the fractions are 0 */
         to->vy = stage5_scatter_vy(piece);
     }
@@ -222,7 +229,7 @@ static void spring_away(unsigned slot)
     Object *o = &g.objects[slot];
 
     COUNTER_FACING(o) = o->facing_left;
-    COUNTER_ROW(o) = (uint8_t)(object_player_distance_sum(slot, false) & 0x0Fu);
+    COUNTER_ROW(o) = (uint8_t)(object_player_distance_sum(slot) & 0x0Fu);
     stage5_pick_speed_and_turn_c(slot);
     object_negate_velocity_x(slot);
     object_negate_velocity_y(slot);
@@ -245,7 +252,9 @@ static void by_substate_state_4(unsigned slot)
     case 1: stage5_animate_move_then_set_up_at_random(slot); break;
     case 2: stage5_chase_and_rise(slot); break;
     case 3: stage5_hover_near_top(slot); break;
-    default: break;                             /* the table has four handlers: a later substate is never reached */
+    default:
+        stage5_stop("BySubstate093CBF67", "substate", (unsigned)(g.objects[slot].substate), 4u);
+        break;
     }
 }
 
@@ -270,6 +279,8 @@ void stage5_kind_2a(unsigned slot)
     case 4: by_substate_state_4(slot); break;
     case 5: stage5_wait_then_state_2b(slot); break;
     case 6: stage5_become_type_9c_at_list_end(slot); break;
-    default: break;                             /* the table has seven handlers: a later state is never reached */
+    default:
+        stage5_stop("CountHitThenByState093C", "state", (unsigned)(o->state), 7u);
+        break;
     }
 }

@@ -30,7 +30,6 @@ enum {
     SUB_END_COUNT = 4,
     SUB_BLINK = 5,
     ATTRACT_HOLD = 0x80,
-    FADE_TYPE = 0x0C,                   /* the CD fade a start press begins */
     END_HOLD_SCRIPT = 7,
     TITLE_OBJECT_A = 0x2E,
     TITLE_OBJECT_B = 0x2F,
@@ -153,7 +152,7 @@ static WaitRun script_command(uint8_t command, bool *advance)
     switch (command) {
     case 0:
         if (command_at == 0) {
-            list_channel_start(0, 2, operand);
+            list_channel_start(0, LIST_KIND_ONCE, operand);
             command_at = 1;
         }
         if (screen_clear() == WAIT_ON)
@@ -204,7 +203,7 @@ static WaitRun script_command(uint8_t command, bool *advance)
         g.game_sub_mode = SUB_START;
         break;
     case 12:
-        list_channel_start(0, 2, operand);
+        list_channel_start(0, LIST_KIND_ONCE, operand);
         break;
     case 13:
         o = place_object(place);
@@ -220,9 +219,13 @@ static WaitRun script_command(uint8_t command, bool *advance)
         SCENE_TIMER(o) = place->after[3];
         o->kind = 3;
         break;
-    default:
+    case 15:
         sound_play(operand);
         break;
+    default:
+        /* the original's table of handlers (00C2:8827) holds 16 words, commands 0 to 15; the two after it (0x01A9, 0x838D) are not
+           code of the routine */
+        menu_stop("attract script_command", command, 16);
     }
     return WAIT_DONE;
 }
@@ -307,7 +310,7 @@ static WaitRun attract_wait_start(void)
     script_at = menu_script_start(SCRIPT_RESTART);
     g.scene_counter = 0xFFFFu;
     g.game_sub_mode++;
-    music_fade(FADE_TYPE);
+    music_fade(MUSIC_FADE_CD_SHORT);
     return WAIT_DONE;
 }
 
@@ -338,7 +341,7 @@ static WaitRun attract_start_check(void)
 /*
  * @routine 00C1:72E AttractRestart
  * WHAT IT DOES: The attract mode's sub-mode 3: the game state is wiped, the script goes back to its restart place,
- * its frame counter to $FFFF, and the mode steps back to sub-mode 2. No script or routine found sets sub-mode 3.
+ * its frame counter to $FFFF, and the mode steps back to sub-mode 2.
  * WAITS: yes, through the game's reset: one frame.
  */
 static WaitRun attract_restart(void)
@@ -421,7 +424,7 @@ WaitRun attract_frame(void)
         attract_blink();
         return WAIT_DONE;
     default:
-        menu_unconverted("an attract sub-mode past the table");
-        return WAIT_DONE;
+        /* the original's table (00C1:870E) holds 6 words, sub-modes 0 to 5; the next two (0x0620, 0xA940) are not code of the routine */
+        menu_stop("attract_frame", g.game_sub_mode, 6);
     }
 }

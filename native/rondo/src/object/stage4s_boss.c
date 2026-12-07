@@ -7,6 +7,8 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "audio/audio.h"
@@ -32,6 +34,9 @@
 #define LAND_HEIGHT 4
 #define STRUCK_SOUND 0x54
 #define LAND_SOUND 0x02
+#define LIST_CHANNEL_FRAME 5            /* the list channel and kind its frame's list is started on */
+#define LIST_KIND_FRAME LIST_KIND_ONCE
+#define LIST_FRAME_ONE 0x85             /* the list the boss's frame 1 starts; frame n starts this plus n less 1 */
 
 typedef OBJECT_OWN_VIEW {
     uint8_t wait;                       /* frames to its next move */
@@ -187,7 +192,7 @@ static void back_in(unsigned slot, bool from_bottom)
     if (from_bottom)
         o->vy = (int16_t)0xF800;
     own(slot)->count = 2;
-    o->vx = stage4s_boss_return_vx(object_px_x_in_screen(o) >> 7);
+    o->vx = stage4s_boss_return_vx(object_px_x_in_screen(o) >= 0x80 ? 1u : 0u);
     object_apply_velocity(slot);
 }
 
@@ -202,6 +207,7 @@ static void bounce(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Stage4sBoss *b = own(slot);
+    uint8_t pick;
 
     if (object_y_screen(o) != 0 || object_px_y_in_screen(o) < 0x10) {
         object_set_px_y(o, 0x0010);     /* the whole pixel: screen 0, low byte $10; the fraction stays */
@@ -229,7 +235,8 @@ static void bounce(unsigned slot)
         back_in(slot, true);
         return;
     }
-    switch (stage4s_boss_bounce_pick(next_random(&g.random) & 0x0Fu)) {
+    pick = stage4s_boss_bounce_pick(next_random(&g.random) & 0x0Fu);
+    switch (pick) {
     case 0:
         o->state = 9;
         object_negate_velocity_x(slot);
@@ -252,8 +259,11 @@ static void bounce(unsigned slot)
     case 4:
         back_in(slot, false);
         break;
+    /* The original's table has 5 entries (0 to 4), each named by a case above; a bounce choice past them indexes code bytes there, so the
+     * original has no handler for it. */
     default:
-        break;
+        fprintf(stderr, "rondo: bounce: bounce choice %u is past its table of 5 entries\n", (unsigned)pick);
+        exit(1);
     }
 }
 
@@ -324,25 +334,26 @@ static void send_numbered(unsigned slot, uint8_t kind, unsigned first, unsigned 
 
 /* @routine 088C:472 (BC72): a step of eating its graphics away: random masks (0 for the last row), and for each of eight rows two
    entries of the table the step picks, four words each sixteen apart, ANDed with the row's mask.
+   @routine 088C:4B0 FourMaskedRows088C (the four words, sixteen apart, from one table entry's address; none when the entry has no address)
    @routine 088C:4DB AndVramWithMask088C */
 static void erase(uint8_t step)
 {
-    uint8_t *mask = g.stage_mask_buffer;  /* the original kept the eight masks at $3B40 */
+    uint8_t *mask = g.stage_mask_buffer;  /* the eight masks of this step, in the stage's mask scratch */
     uint8_t base = (uint8_t)(step + 9u);
     unsigned table = (base >> 7) & 1u;
 
     for (unsigned x = 7; x >= 1; x--)
     {
-        uint8_t stepped = next_random(&g.random);      /* the step first, then the state's third byte as it is after it */
+        uint8_t stepped = next_random(&g.random);      /* the step first, then the generator's third byte as it is after it */
 
-        mask[x] = (uint8_t)(stepped | (uint8_t)(g.random >> 16));
+        mask[x] = (uint8_t)(stepped | random_third_byte(g.random));
     }
     mask[0] = 0;
     for (int x = 7; x >= 0; x--) {
         uint8_t place = (uint8_t)(base + (unsigned)x);
-        unsigned entry = (place >> 2) & 0x1Cu;
+        unsigned entry = (place >> 3) & 0x0Eu;      /* the entry's number (the original's offset is twice it) */
 
-        for (unsigned e = 0; e < 2; e++, entry += 2) {
+        for (unsigned e = 0; e < 2; e++, entry++) {
             for (unsigned k = 0; k < 4; k++) {
                 bool present;
                 TileWord at = stage4s_boss_erase_word(table, entry, (place & 0x0Fu) + 0x10u * k, &present);
@@ -350,7 +361,7 @@ static void erase(uint8_t step)
 
                 if (!present)
                     break;
-                word = (uint16_t)(tile_word(at.tile, at.word) & (uint16_t)(mask[x] << 8 | mask[x]));
+                word = (uint16_t)(tile_word(at.tile, at.word) & (uint16_t)(mask[x] * 0x0101u));
                 tile_words_put(at.tile, at.word, &word, 1);
             }
         }
@@ -489,8 +500,11 @@ static void run_state(unsigned slot)
             restart_list(o);
             o->state = 2;
             break;
+        /* The original's table has 3 entries (0 to 2), each named by a case above; a substate past them indexes code bytes there, so the
+         * original has no handler for it. */
         default:
-            break;
+            fprintf(stderr, "rondo: stage4s_kind_20 (state 8): substate %u is past its table of 3 entries\n", (unsigned)(o->substate));
+            exit(1);
         }
         break;
     case 9:                             /* @routine 088B:0D3: a random flight with its echoes following */
@@ -566,7 +580,7 @@ static void run_state(unsigned slot)
         break;
     case 0x0E:                          /* @routine 088B:396: a dash at the player, slowing to a stop */
         if (o->substate == 0) {
-            o->facing_left = object_side_of_player(slot) & 0x01u;
+            o->facing_left = object_left_of_player(slot);
             o->vx = stage4s_boss_dash_vx(o->facing_left);
             o->substate++;
             break;
@@ -596,7 +610,7 @@ static void run_state(unsigned slot)
 
             object_set_velocity_from_angle(o, clamp_swoop_angle(angle), 0x0700);
         }
-        o->facing_left = object_side_of_player(slot) & 0x01u;
+        o->facing_left = object_left_of_player(slot);
         sound_play(0x2D);
         o->substate++;
         break;
@@ -644,8 +658,11 @@ static void run_state(unsigned slot)
             o->state = STATE_FALLEN;
             o->substate = 0;
             break;
+        /* The original's table has 5 entries (0 to 4), each named by a case above; a substate past them indexes code bytes there, so the
+         * original has no handler for it. */
         default:
-            break;
+            fprintf(stderr, "rondo: stage4s_kind_20 (state $10): substate %u is past its table of 5 entries\n", (unsigned)(o->substate));
+            exit(1);
         }
         break;
     case STATE_STRUCK:                  /* @routine 088B:584: sound $9B, thrown back from the player */
@@ -654,7 +671,7 @@ static void run_state(unsigned slot)
             break;
         }
         sound_play(0x9B);
-        o->vx = stage4s_boss_struck_vx(object_side_of_player(slot) & 0x01u);
+        o->vx = stage4s_boss_struck_vx(object_left_of_player(slot));
         o->vy = (int16_t)0xFE00;
         o->frame = 7;
         o->substate++;
@@ -704,12 +721,18 @@ static void run_state(unsigned slot)
             object_start_at_place(KIND_PICKUP, slot, PICKUP_SLOT);
             object_clear(slot);
             break;
+        /* The original's table has 5 entries (0 to 4), each named by a case above; a substate past them indexes code bytes there, so the
+         * original has no handler for it. */
         default:
-            break;
+            fprintf(stderr, "rondo: stage4s_kind_20 (state $12): substate %u is past its table of 5 entries\n", (unsigned)(o->substate));
+            exit(1);
         }
         break;
+    /* The original's table (088A:661, at $AE73) has 19 entries (0 to $12), each named by a case above; a state past them indexes code
+     * bytes there, so the original has no handler for it. */
     default:
-        break;
+        fprintf(stderr, "rondo: stage4s_kind_20: state %u is past its table of 19 entries\n", (unsigned)o->state);
+        exit(1);
     }
 }
 
@@ -728,7 +751,7 @@ void stage4s_kind_20(unsigned slot)
 
     b->frames++;
     if (stage4s_boss_faces_player(o->state))                                    /* @routine 088A:5AF */
-        o->facing_left = object_side_of_player(slot) & 0x01u;
+        o->facing_left = object_left_of_player(slot);
     if (stage4s_boss_stunnable(o->state) && o->hit_taken >= 5) {               /* @routine 088A:5D8 */
         echoes_mode(STAGE4S_ECHO_HIDDEN);
         sound_play(STRUCK_SOUND);
@@ -754,5 +777,5 @@ void stage4s_kind_20(unsigned slot)
     g.trail_x_history[0] = object_px_x_in_screen(o);
     g.trail_y_history[0] = object_px_y_in_screen(o);
     if (b->quiet == 0)
-        list_channel_start(5, 2, (uint8_t)(o->frame - 1u + 0x85u));
+        list_channel_start(LIST_CHANNEL_FRAME, LIST_KIND_FRAME, (uint8_t)(o->frame - 1u + LIST_FRAME_ONE));
 }

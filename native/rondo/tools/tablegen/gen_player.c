@@ -61,18 +61,18 @@ static void load(unsigned character, uint8_t fill)
     X(item_use_scripts, PT_ITEM_USE_SCRIPTS, 9) \
     X(item_attacks, PT_ITEM_ATTACKS, 9) \
     X(wall_push_bits, PT_WALL_PUSH_BITS, 2) \
-    X(animation_sounds, PT_ANIMATION_SOUNDS, 256) \
-    X(animation_hitbox_index, PT_ANIMATION_HITBOX_INDEX, 256) \
+    X(animation_sounds, PT_ANIMATION_SOUNDS, 122) \
+    X(animation_hitbox_index, PT_ANIMATION_HITBOX_INDEX, 124) \
     X(whip_animations, PT_WHIP_ANIMATIONS, 13) \
-    X(flash_flags, PT_FLASH_FLAGS, 256) \
-    X(frame_hitboxes, PT_FRAME_HITBOXES, 256)
+    X(flash_flags, PT_FLASH_FLAGS, 12) \
+    X(frame_hitboxes, PT_FRAME_HITBOXES, 146)
 
 /* signed bytes: pixel offsets and steps (the original's byte holds them as two's complement) */
 #define I8_TABLES(X) \
     X(ledge_nudge, PT_LEDGE_NUDGE, 2) \
     X(ledge_nudge_b, PT_LEDGE_NUDGE_B, 2) \
-    X(climb_land_steps_right, PT_CLIMB_LAND_STEPS_RIGHT, 256) \
-    X(climb_land_steps_left, PT_CLIMB_LAND_STEPS_LEFT, 256) \
+    X(climb_land_steps_right, PT_CLIMB_LAND_STEPS_RIGHT, 8) \
+    X(climb_land_steps_left, PT_CLIMB_LAND_STEPS_LEFT, 8) \
     X(climb_pull_steps, PT_CLIMB_PULL_STEPS, 2) \
     X(column_offsets, PT_COLUMN_OFFSETS, 10) \
     X(wall_reach, PT_WALL_REACH, 2) \
@@ -119,7 +119,8 @@ static int16_t i16_climb_step_speeds(unsigned i) { return (int16_t)((int8_t)play
 #define ATTACK_KINDS 4u                 /* 0 (the whip) and the item attack table's values 0 to 3 */
 #define PROBE_BYTES 8u                  /* the offsets 0, 2, 4 and 6, each a pair (player_read_at_offset reads offset and offset + 1) */
 #define PROBES 4u                       /* those four pairs, held as four records */
-#define HITBOXES 64u                    /* a hitbox number times four in a byte: 64 records of four bytes */
+#define ANIMATION_HITBOXES 12u          /* PLAYER_ANIMATION_HITBOXES: the numbers the animation hitbox index table gives, 0 to 11 */
+#define OBJECT_HITBOXES 31u             /* PLAYER_OBJECT_HITBOXES: the numbers the frame hitbox table gives, 0 to 30 */
 #define ITEMS 9u                        /* item_in_hand 0 to 8 */
 #define CLIMB_FIRST_STATE 5u            /* the climb's states are 5 to 8 */
 #define CLIMB_LAST_STATE 8u
@@ -287,6 +288,19 @@ static void check_domains(void)
         tg_fail("the probe offsets reach byte %u, the header says %u bytes", probe_max + 1u, PROBE_BYTES);
 }
 
+/* The hitbox tables' own entries are those the game reads (player_data.h): the animation hitbox index table gives numbers 0 to 11 and the
+   frame hitbox table 0 to 30 (the kind $0D pieces' own hitbox numbers, 17 to 20, are inside it). */
+static void check_hitboxes(void)
+{
+    for (unsigned i = 0; i < 124u; i++)
+        if (player_table8(PT_ANIMATION_HITBOX_INDEX, i) >= ANIMATION_HITBOXES)
+            tg_fail("the animation hitbox index %u gives hitbox %u, past the table's %u", i, (unsigned)player_table8(PT_ANIMATION_HITBOX_INDEX, i),
+                    ANIMATION_HITBOXES);
+    for (unsigned i = 0; i < 146u; i++)
+        if (player_table8(PT_FRAME_HITBOXES, i) >= OBJECT_HITBOXES)
+            tg_fail("the frame hitbox %u gives hitbox %u, past the table's %u", i, (unsigned)player_table8(PT_FRAME_HITBOXES, i), OBJECT_HITBOXES);
+}
+
 static void check_length(const char *field, unsigned count)
 {
     tg_print("_Static_assert(sizeof player_data.%s / sizeof player_data.%s[0] == %u, \"%s\");\n", field, field, count, field);
@@ -302,10 +316,10 @@ static void emit_probes(void)
 }
 
 /* A table of hitboxes: four bytes each, the centre's X and Y offsets (signed) and the half width and half height */
-static void emit_hitboxes(const char *field, PlayerTable table)
+static void emit_hitboxes(const char *field, PlayerTable table, unsigned count)
 {
     tg_print("    .%s = {", field);
-    for (unsigned r = 0; r < HITBOXES; r++)
+    for (unsigned r = 0; r < count; r++)
         tg_print("\n        { %d, %d, %u, %u },", (int)(int8_t)player_table8(table, 4u * r), (int)(int8_t)player_table8(table, 4u * r + 1u),
                  (unsigned)player_table8(table, 4u * r + 2u), (unsigned)player_table8(table, 4u * r + 3u));
     tg_print("\n    },\n");
@@ -316,8 +330,14 @@ static void emit(void)
     for (unsigned i = 0; i < PLAYER_ANIMATIONS_MAX; i++)
         started[i] = false;
     check_domains();
+    check_hitboxes();
     started_animations();
     lists();
+    tg_print("\nstatic const PlayerAnimEntry animations[] = {");
+    for (unsigned a = 0; a < PLAYER_ANIMATIONS_MAX; a++)
+        if (started[a])
+            tg_print("\n    { 0x%02X, { animation_%02X, sizeof animation_%02X / sizeof animation_%02X[0] } },", a, a, a, a);
+    tg_print("\n};\n");
     tg_print("\nconst PlayerData player_data = {\n");
 #define EMIT_U8(field, pt, count) tg_u8_array(#field, count, u8_##field);
 #define EMIT_I8(field, pt, count) tg_i8_array(#field, count, i8_##field);
@@ -327,20 +347,15 @@ static void emit(void)
     I8_TABLES(EMIT_I8)
     I16_TABLES(EMIT_I16)
     tg_u8_array("charge_pads", 2, u8_charge_pads);
-    tg_u8_array("charge_colours", 242, u8_charge_colours);
+    tg_u8_array("charge_colours", 12, u8_charge_colours);
     tg_u8_array("climb_low_probes", 2, u8_climb_low_probes);
     tg_i16_array("climb_step_speeds", 8, i16_climb_step_speeds);
     tg_i16_array("wall_lifts", 6, i16_wall_lifts);
     tg_i16_array("death_piece_y_speed", 16, i16_death_piece_y_speed);
     emit_probes();
-    emit_hitboxes("animation_hitbox", PT_ANIMATION_HITBOX);
-    emit_hitboxes("object_hitboxes", PT_OBJECT_HITBOXES);
-    tg_print("    .animations = {");
-    for (unsigned a = 0; a < PLAYER_ANIMATIONS_MAX; a++) {
-        if (started[a])
-            tg_print("\n        [0x%02X] = { animation_%02X, sizeof animation_%02X / sizeof animation_%02X[0] },", a, a, a, a);
-    }
-    tg_print("\n    },\n};\n");
+    emit_hitboxes("animation_hitbox", PT_ANIMATION_HITBOX, ANIMATION_HITBOXES);
+    emit_hitboxes("object_hitboxes", PT_OBJECT_HITBOXES, OBJECT_HITBOXES);
+    tg_print("    .animations = animations,\n    .animation_count = sizeof animations / sizeof animations[0],\n};\n");
     /* the header's lengths are these */
 #define CHECK(field, pt, count) check_length(#field, count);
     U8_TABLES(CHECK)
@@ -348,14 +363,14 @@ static void emit(void)
     I8_TABLES(CHECK)
     I16_TABLES(CHECK)
     check_length("charge_pads", 2);
-    check_length("charge_colours", 242);
+    check_length("charge_colours", 12);
     check_length("climb_low_probes", 2);
     check_length("climb_step_speeds", 8);
     check_length("wall_lifts", 6);
     check_length("death_piece_y_speed", 16);
     check_length("probe_offsets", PROBES);
-    check_length("animation_hitbox", HITBOXES);
-    check_length("object_hitboxes", HITBOXES);
+    check_length("animation_hitbox", ANIMATION_HITBOXES);
+    check_length("object_hitboxes", OBJECT_HITBOXES);
 }
 
 TG_UNIT(tg_player, "player_data", "data/player_data.h", load, emit, false);

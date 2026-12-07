@@ -9,6 +9,7 @@
 #include "data/stage6_a_tables.h"
 #include "math/math.h"
 #include "object/object.h"
+#include "object/stage5_level.h"
 #include "object/stage6.h"
 
 #define SOUND_BURST 0x19u
@@ -25,15 +26,13 @@
 #define STEER_TURN 0x10u
 #define STEER_NEAR 0x20u                /* within this of the angle to the point: it speeds up */
 #define STEER_SPEED_STEP 0x0020u
-#define STEER_SPEED_TOP_HIGH 0x04u
-#define STEER_SPEED_TOP_LOW 0x10u
 #define STEER_SPEED_TOP 0x0410u
 #define STEER_SPEED_BOTTOM 0x0050u
 #define FIFTH_HIT 5u
 #define SPAWN_INVULNERABLE 0x10u
 #define SPAWN_ARG 2u
 #define FRAME_BROKEN 0x0Du
-#define HITBOX_DY_BREAK ((uint8_t)0xD0u)
+#define HITBOX_DY_BREAK (-0x30)
 #define STEPS_SOUND_FIRST 2u
 #define STEPS_SOUND_SECOND 6u
 #define TURN_WAIT 0x20u
@@ -80,6 +79,12 @@ static uint16_t map_x(const Object *o)
     return (uint16_t)(object_px_x(o) + scroll_level_x(0));
 }
 
+/* The angle the flier bobs on: the whole part of its 8.8 phase (256 angles to the turn). */
+static uint8_t flier_angle(Object *o)
+{
+    return (uint8_t)(object_flier_phase(o) >> 8);
+}
+
 /* A turn of one object's angle toward another point's: the place of the object `o` and the point, 16 bits each. */
 static uint8_t angle_to_point(const Object *o, uint16_t x, uint16_t y)
 {
@@ -111,7 +116,7 @@ void stage6_kind_4b(unsigned slot)
     }
     stage6_wait_for_slot_then_find(slot);
     (void)object_play_list(slot, stage6_a_list(STAGE6_A_LIST_STEER));
-    o->facing_left = object_side_of_player(slot) & 0x01u;
+    o->facing_left = object_left_of_player(slot);
     if (STEER_WAIT(o) == 0) {
         STEER_WAIT(o) = (uint8_t)((next_random(&g.random) & 0x0Fu) + STEER_WAIT_BASE);
         STEER_POINT(o) = next_random(&g.random) & 0x07u;
@@ -131,14 +136,17 @@ void stage6_kind_4b(unsigned slot)
 
     speed = object_steer_speed(o);
     if ((uint8_t)((uint8_t)(heading - target) + STEER_TURN) < STEER_NEAR) {
-        /* near the point: up to $0410 (the original compares the two bytes each on their own) */
-        if ((speed >> 8) >= STEER_SPEED_TOP_HIGH && (speed & 0xFFu) >= STEER_SPEED_TOP_LOW)
+        /* Near the point: up to $0410. The original tests the speed's high byte for 4 or more and its low byte for $10 or more, each on
+           its own. The speed starts 0 (stream.c empties the slot, and this routine is the only writer of the place) and this routine
+           changes it only by $20 steps up (or to $0410 when the test holds) and $20 steps down: it never holds a high byte over 4, and
+           with a high byte of 4 its low byte is $00 (the one value under $10), $10 or $20: the one compare agrees with the two. */
+        if (speed >= STEER_SPEED_TOP)
             object_set_steer_speed(o, STEER_SPEED_TOP);
         else
             object_set_steer_speed(o, (uint16_t)(speed + STEER_SPEED_STEP));
         return;
     }
-    if ((speed >> 8) == 0 && (speed & 0xFFu) < (STEER_SPEED_BOTTOM & 0xFFu))
+    if (speed < STEER_SPEED_BOTTOM)
         return;
     object_set_steer_speed(o, (uint16_t)(speed - STEER_SPEED_STEP));
 }
@@ -157,7 +165,7 @@ void stage6_kind_21(unsigned slot)
         (void)object_load_record(slot);
         return;
     }
-    g.objects[0].sprite_flip = stage6_flip_by_side((object_side_of_player(slot) ^ o->start_arg) & 0x01u);
+    g.objects[0].sprite_flip = stage6_flip_by_side((object_left_of_player(slot) ^ o->start_arg) & 0x01u);
 }
 
 /*
@@ -173,16 +181,8 @@ void stage6_kind_23(unsigned slot)
         return;
     }
     (void)object_load_record(slot);
-    g.scroll_x_max = (uint16_t)((g.scroll_x_max & 0x00FFu) | (uint16_t)(g.scroll_x_min_screen + 1u) << 8);
-}
-
-/*
- * @routine 0A9C:1CD JustReturn0A9C
- * WHAT IT DOES: Returns at once.
- * WAITS: no.
- */
-void stage6_just_return_0a9c(void)
-{
+    /* the limit's high byte alone, the start screen plus one (LoadAndLockScroll0A9C, stage06_calls_c.c:1182) */
+    g.scroll_x_max = scroll_limit_with_screen(g.scroll_x_max, (uint8_t)(g.scroll_x_min_screen + 1u));
 }
 
 /*
@@ -380,15 +380,6 @@ void stage6_sound_once(unsigned slot)
 }
 
 /*
- * @routine 0A9C:474 ReturnAfterSound0A9C
- * WHAT IT DOES: Returns: the end of the routine that marks the object and plays sound $AB.
- * WAITS: no.
- */
-void stage6_return_after_sound(void)
-{
-}
-
-/*
  * @routine 0A9C:522 RandomMinusTwoToTwo0A9C
  * WHAT IT DOES: Gives a random step of -2 to 2.
  * WAITS: no.
@@ -426,7 +417,7 @@ void stage6_kind_27(unsigned slot)
     }
     object_set_px_x(o, FLIER_EDGE_RIGHT);               /* at the right edge, moving left */
     o->vx = -FLIER_SPEED;
-    if ((object_player_distance_sum(slot, false) & FLIER_VARIANT_PICK) == 0) {
+    if ((object_player_distance_sum(slot) & FLIER_VARIANT_PICK) == 0) {
         o->touch_hit = FLIER_VARIANT_RECORD;
         FLIER_VARIANT(o) = 1;
         o->sprite_attr = FLIER_VARIANT_ATTR;
@@ -446,7 +437,7 @@ void stage6_bob_along_cosine(unsigned slot)
     if (object_play_list(slot, stage6_a_list(STAGE6_A_LIST_BOB)) == FRAME_CHANGED && o->vy < 0)
         o->frame = (uint8_t)(o->frame + FLIER_STAGGER_FRAME_STEP);
     object_apply_velocity_x(slot);
-    o->vy = (int16_t)(scale_by_cosine((uint8_t)(object_flier_phase(o) >> 8), FLIER_BOB_SIZE) >> 8);
+    o->vy = scale_by_cosine(flier_angle(o), FLIER_BOB_SIZE);
     object_apply_velocity_y(slot);
     object_set_flier_phase(o, (uint16_t)(object_flier_phase(o) + FLIER_PHASE_STEP));
 }
@@ -467,7 +458,7 @@ void stage6_kind_29(unsigned slot)
     case LEAPER_STATE_CHOOSE: stage6_face_player_then_choose(slot); break;
     case LEAPER_STATE_SPEED: stage6_set_speed_by_facing_and_step(slot); break;
     case LEAPER_STATE_FALL: stage6_fall_frame_then_land(slot); break;
-    default: break;                             /* the table has six handlers */
+    default: stage6_past_the_table("stage6_kind_29", (unsigned)g.objects[slot].state, 6); break;
     }
 }
 
@@ -504,7 +495,7 @@ void stage6_play_face_until_near(unsigned slot)
     Object *o = &g.objects[slot];
 
     (void)object_play_list(slot, stage6_a_list(STAGE6_A_LIST_FACE_UNTIL_NEAR));
-    o->facing_left = object_side_of_player(slot) & 0x01u;
+    o->facing_left = object_left_of_player(slot);
     if (object_distance_x(slot).distance < LEAPER_NEAR)
         o->state = LEAPER_STATE_CHOOSE;
 }
@@ -521,9 +512,9 @@ void stage6_move_until_far_and_past(unsigned slot)
 
     object_apply_velocity(slot);
     if (object_distance_x(slot).distance >= LEAPER_FAR) {
-        if ((map_x(o) >> 8) < LEAPER_LINE_SCREEN)
+        if (level_screen(map_x(o)) < LEAPER_LINE_SCREEN)
             return;
-        if ((map_x(o) & 0xFFu) < LEAPER_LINE_LOW)
+        if (level_in_screen(map_x(o)) < LEAPER_LINE_LOW)
             return;
     }
     o->state++;
@@ -543,11 +534,13 @@ void stage6_choose_by_player_distance(unsigned slot)
         stage6_pick_action_2(slot);
         return;
     }
-    switch (stage6_action_by_distance(object_distance_x(slot).distance >> LEAPER_ACTION_BAND_SHIFT)) {
+    unsigned choice = stage6_action_by_distance(object_distance_x(slot).distance >> LEAPER_ACTION_BAND_SHIFT);
+
+    switch (choice) {
     case LEAPER_CHOICE_BY_CHANCE: stage6_pick_action_by_chance(slot); break;
     case LEAPER_CHOICE_BY_FACING: stage6_pick_action_by_chance_and_facing(slot); break;
     case LEAPER_CHOICE_LAST: stage6_set_work_d4(slot); break;
-    default: break;                             /* the table holds only these three */
+    default: stage6_past_the_table("stage6_choose_by_player_distance", choice, 3); break;      /* the table holds only these three */
     }
 }
 

@@ -1,12 +1,14 @@
 /*
  * stage11_flyer.c: stage 11's flyer (kind $25: it starts at a random place off the screen, swoops on a cosine, weaves, dives, lands,
  * walks, hops and spits kind $27, throws itself up and falls flashing when hit). The objects' overlay at sector 1179, its check at
- * $B99B ($BA19 to $BE09 its states). Written from the assembly (asm/rondo/object: checked_jump_b.s, enemies_stage0b_temp.s,
- * calls_b34.s, calls_b19.s, calls_b31.s, calls_b3.s, calls_b8.s, stage0b_objects_c.s). Stage 9's swooper (kind $3D) is a twin in
+ * $B99B ($BA19 to $BE09 its states). Written from the reference's typed C (src/rondo/object: checked_jump_b.c, stage0b_objects_c.c,
+ * calls_b34.c, calls_b19.c, calls_b31.c, calls_b3.c, calls_b8.c). Stage 9's swooper (kind $3D) is a twin in
  * spirit only: this one is another object with its own states.
  */
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage11_more_tables.h"
@@ -40,9 +42,9 @@ enum FlyerState { FLYER_START, FLYER_SWOOP, FLYER_WEAVE, FLYER_LAND, FLYER_TURN,
 #define SWOOP_LOW_END 0xE0u             /* it goes on to weave when its Y is above this */
 #define DIVE_FROM 0x38u                 /* it dives when the player is this far or more away along X */
 #define DIVE_SOUND 0xE3u
-#define DIVE_VY ((int16_t)0xF680)
+#define DIVE_VY (-0x0980)
 #define DIVE_FADE 0x40u
-#define START_VY ((int16_t)0xFF40)
+#define START_VY (-0x00C0)
 #define LAND_HEIGHT 0x08u
 #define LAND_ROW 0xD0u
 #define LAND_SOUND 0x23u
@@ -54,16 +56,23 @@ enum FlyerState { FLYER_START, FLYER_SWOOP, FLYER_WEAVE, FLYER_LAND, FLYER_TURN,
 #define SPIT_KIND 0x27u
 #define SPIT_FIRST_SLOT 0x30u
 #define SPIT_END_SLOT 0x40u
-#define KNOCK_VY ((int16_t)0xFEFE)
+#define KNOCK_VY (-0x0102)
 #define KNOCK_SPRITE_SET 0x03u
 #define HIT_DEAD 0x80u
-#define THROW_VY ((int16_t)0xFC00)
-#define LEAP_VY ((int16_t)0xFE00)
-#define SLIDE_END_VY ((int16_t)0xFD00)
+#define THROW_VY (-0x0400)
+#define LEAP_VY (-0x0200)
+#define SLIDE_END_VY (-0x0300)
 #define FALLING_FRAME 0x1Bu
 #define CLEAR_FAR_RIGHT 0x40u           /* when it stops off the screen: to the right from this X low byte on... */
 #define CLEAR_FAR_LEFT 0xC0u            /* ...or to the left below this one, it is gone */
 #define TERRAIN_REQUEST (PROBE_FLOOR | PROBE_WALL | PROBE_FLOOR_PUSH | PROBE_WALL_PUSH)
+
+/* A state the routine has no handler for stops the run with a message. */
+static void stop_unhandled(const char *routine, const char *what, unsigned value, unsigned limit)
+{
+    fprintf(stderr, "rondo: %s: %s %u has no handler (the table has entries up to %u)\n", routine, what, value, limit);
+    exit(1);
+}
 
 static Stage11Flyer *flyer_of(Object *o)
 {
@@ -134,9 +143,9 @@ static void place_at_random_on_edge(Object *o)
     unsigned row = 1u;                  /* the scroll still (the original's row at byte $10) */
 
     if (g.speed_x[0] != 0)
-        row = (g.speed_x[0] & 0x80u) != 0 ? 0u : 2u;
-    object_set_px_x(o, stage11_flyer_edge_x(row, next_random(&g.random)));
-    object_set_px_y(o, stage11_flyer_edge_y(next_random(&g.random)));
+        row = g.speed_x[0] < 0 ? 0u : 2u;
+    object_set_px_x(o, stage11_flyer_edge_x(row, next_random(&g.random) & 7u));
+    object_set_px_y(o, stage11_flyer_edge_y(next_random(&g.random) & 3u));
 }
 
 /*
@@ -154,14 +163,14 @@ static void start_at_random(unsigned slot, Object *o)
     place_at_random_on_edge(o);
     f->angle = next_random(&g.random);
     f->weave = stage11_flyer_wait(next_random(&g.random));
-    o->facing_left = object_side_of_player(slot) & 0x01u;
+    o->facing_left = object_left_of_player(slot);
     o->vy = START_VY;
 }
 
 /* The X speed its sweep's angle gives (the original's cosine of the angle, scaled by $00A0). */
 static int16_t sweep_speed(uint8_t angle)
 {
-    return (int16_t)(uint16_t)(scale_by_cosine(angle, SWEEP_SPEED) >> 8);
+    return scale_by_cosine(angle, SWEEP_SPEED);
 }
 
 /*
@@ -190,7 +199,7 @@ static void swoop_on_cosine(unsigned slot, Object *o)
  * @routine 117C:2F6 WeaveThenDive117C
  * WHAT IT DOES: State 2. It steps the list at $BB83; its Y speed is $0080 scaled by the sine of its weave angle and it moves along Y;
  * its X speed is $00A0 scaled by the cosine of its sweep angle and it moves along X; both angles turn on by 1 and its weaving count
- * goes down. With the count left and the player $38 or more away along X it dives: Y speed -$0A80, fade $40, a wait (16 bits) from
+ * goes down. With the count left and the player $38 or more away along X it dives: Y speed -$0980, fade $40, a wait (16 bits) from
  * the pairs at $BB73 by a random byte (bits 1 to 3), sound $E3, state 3.
  * WAITS: no.
  */
@@ -200,7 +209,7 @@ static void weave_then_dive(unsigned slot, Object *o)
     unsigned pick;
 
     (void)object_play_list(slot, stage11_flyer_weave_list());
-    o->vy = (int16_t)(uint16_t)(scale_by_sine(f->phase, WEAVE_SPEED) >> 8);
+    o->vy = scale_by_sine(f->phase, WEAVE_SPEED);
     object_apply_velocity_y(slot);
     o->vx = sweep_speed(f->angle);
     object_apply_velocity_x(slot);
@@ -284,15 +293,15 @@ static void stop_offscreen_then_turn(unsigned slot, Object *o)
     Stage11Flyer *f = flyer_of(o);
 
     if (o->substate == 0) {
-        uint8_t screen = object_x_screen(o);
+        uint16_t x = object_px_x(o);
 
         restart_animation(o);
         o->vx = 0;
         f->walk = TURN_WAIT;
         o->substate++;
-        if (screen == 0)
+        if (x < 0x0100u)                /* on its X screen 0 */
             return;
-        if ((screen & 0x80u) != 0) {
+        if ((int16_t)x < 0) {           /* on a screen before it */
             if (object_px_x_in_screen(o) < CLEAR_FAR_LEFT)
                 object_clear(slot);
             return;
@@ -303,7 +312,7 @@ static void stop_offscreen_then_turn(unsigned slot, Object *o)
     }
     (void)object_play_list(slot, stage11_flyer_walk_list());
     if (--f->walk == 0) {
-        o->facing_left = object_side_of_player(slot) & 0x01u;
+        o->facing_left = object_left_of_player(slot);
         f->walk = WALK_WAIT;
         o->state++;
         o->substate = 0;
@@ -317,41 +326,41 @@ static void set_x_speed_from_facing(Object *o)
     o->vx = stage11_flyer_facing_speed(o->facing_left);
 }
 
-enum FlyerChoice { CHOICE_SPIT, CHOICE_TURN, CHOICE_HOP };
+enum FlyerChoice { CHOICE_SPIT, CHOICE_TURN };
 
 /*
  * @routine 117C:49A PickNextMoveByRandom117C
  * @routine 117C:4ED SetXSpeedFromFacing
  * WHAT IT DOES: It faces the player and stops along X, then picks from the table at $BCFF by the high nibble of a random byte: 0
- * enters state 6; 1 enters state 4, substate 0; 2 hops: Y speed -$0200, hit box $16 by 8, frame $16, no bounces, state 7, substate 0,
- * and the X speed the table at $BD0F gives by its facing.
+ * enters state 6; 1 enters state 4, substate 0; anything else (the table holds 2, four times) hops: Y speed -$0200, hit box $16 by 8,
+ * frame $16, no bounces, state 7, substate 0, and the X speed the table at $BD0F gives by its facing.
  * WAITS: no.
  */
 static void pick_next_move(unsigned slot, Object *o)
 {
     Stage11Flyer *f = flyer_of(o);
+    unsigned choice;
 
-    o->facing_left = object_side_of_player(slot) & 0x01u;
+    o->facing_left = object_left_of_player(slot);
     o->vx = 0;
-    switch (stage11_flyer_choice(next_random(&g.random) >> 4)) {
-    case CHOICE_SPIT:
+    choice = stage11_flyer_choice(next_random(&g.random) >> 4);
+    if (choice == CHOICE_SPIT) {
         o->state = FLYER_SPIT;
         return;
-    case CHOICE_TURN:
+    }
+    if (choice == CHOICE_TURN) {
         o->state = FLYER_TURN;
         o->substate = 0;
         return;
-    default:
-        o->vy = LEAP_VY;
-        o->hitbox_half_w = 0x16;
-        o->hitbox_half_h = 0x08;
-        o->frame = 0x16;
-        f->bounces = 0;
-        o->state = FLYER_BOUNCE;
-        o->substate = 0;
-        set_x_speed_from_facing(o);
-        return;
     }
+    o->vy = LEAP_VY;
+    o->hitbox_half_w = 0x16;
+    o->hitbox_half_h = 0x08;
+    o->frame = 0x16;
+    f->bounces = 0;
+    o->state = FLYER_BOUNCE;
+    o->substate = 0;
+    set_x_speed_from_facing(o);
 }
 
 /*
@@ -512,6 +521,8 @@ void stage11_kind_25(unsigned slot)
     case FLYER_BOUNCE: bounce_twice_on_landing(slot, o); break;
     case FLYER_THROW: throw_then_land_row(slot, o); break;
     case FLYER_FALL: stage11_flash_fall_then_remove(slot); break;
-    default: break;
+    default:
+        /* CheckedJump117C19B's table at $B9B3 on the disc (sector $1179): ten words ($BA19 .. $BE09), then the check's code */
+        stop_unhandled("stage11_kind_25", "state", o->state, FLYER_FALL);
     }
 }

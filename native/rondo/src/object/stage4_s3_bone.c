@@ -2,6 +2,9 @@
  * stage4_s3_bone.c: stage 4's bat (kind $2E, its first and last states; the middle two are slice 4's) and the bone the ghoul throws
  * (kind $2F); the record's src/rondo/object/stage04_objects_g.c, 07DE:758 to 07DE:7E2.
  */
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "data/stage4_s3_tables.h"
 #include "math/math.h"
 #include "object/stage4_s3.h"
@@ -33,7 +36,7 @@ void stage4_kind_2f(unsigned slot)
     }
     object_sound_if_on_first_screen(SOUND_BONE, slot);
     (void)object_load_record(slot);
-    o->vy = (int16_t)BONE_RISE;         /* whole: started in a slot object_find_free emptied (stage4_s3_ghost.c), the fraction is 0 */
+    o->vy = (int16_t)BONE_RISE;         /* whole: started in a slot object_find_free emptied, the fraction is 0 */
     object_apply_velocity_y(slot);
     speed = stage4_s3_bone_speed(o->facing_left);
     o->vx = (int16_t)speed;
@@ -87,7 +90,7 @@ static void enter_at_random_edge(unsigned slot)
        record's loop flags keep it put: its place is Y $00E4 and both fractions 0. So the bat's Y screen and fractions are 0 here. */
     o->x = (uint32_t)place << 8;
     o->y = (uint32_t)stage4_s3_edge_row(next_random(&g.random) & 0x03u) << 8;
-    o->facing_left = object_side_of_player(slot) & 0x01u;
+    o->facing_left = object_left_of_player(slot);
 }
 
 /*
@@ -104,6 +107,10 @@ void stage4_kind_2e(unsigned slot)
     case BAT_STATE_SWOOP: stage4_bat_swoop(slot); break;
     case BAT_STATE_FALL: stage4_fall_burst_at_line(slot); break;
     case BAT_STATE_SINK: stage4_sink_pale_and_clear(slot); break;
-    default: break;
+    /* The original's table has 4 entries (0 to 3), each named by a case above; a state past them indexes code bytes there, so the
+     * original has no handler for it. */
+    default:
+        fprintf(stderr, "rondo: stage4_kind_2e: state %u is past its table of 4 entries\n", (unsigned)(g.objects[slot].state));
+        exit(1);
     }
 }

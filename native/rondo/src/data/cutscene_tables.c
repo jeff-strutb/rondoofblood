@@ -45,10 +45,15 @@ const CutsceneStep *cutscene_script(unsigned scene, unsigned index)
 /* The word at twice the list number in a byte: the lists the scripts play are the only ones there. */
 FrameList cutscene_frame_list(unsigned scene, unsigned list)
 {
-    FrameList l = scene_of(scene)->lists[list & 0x7Fu];
+    FrameList l;
 
+    if (list >= CUTSCENE_LISTS) {
+        fprintf(stderr, "rondo: scene %02X has no frame list %u (past its %u)\n", scene, list, CUTSCENE_LISTS);
+        exit(1);
+    }
+    l = scene_of(scene)->lists[list];
     if (!l) {
-        fprintf(stderr, "rondo: scene %02X has no frame list %u\n", scene, list & 0x7Fu);
+        fprintf(stderr, "rondo: scene %02X has no frame list %u\n", scene, list);
         exit(1);
     }
     return l;

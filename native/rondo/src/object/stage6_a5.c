@@ -10,6 +10,7 @@
 #include "math/math.h"
 #include "object/contact.h"
 #include "object/object.h"
+#include "object/stage5_level.h"
 #include "object/stage6.h"
 #include "video/video.h"
 
@@ -44,16 +45,14 @@
 #define KIND_HOLDER 0x36u
 #define FRAME_BOUNCE 0xD6u
 #define BOUNCES_LAST 6u
-#define HOP_LIFT 0xD0u
-#define HOP_SPEED_Y_HIGH 0xFCu
+#define HOP_LIFT (-0x3000)              /* 8.8: the Y speed that lifts kind $38 $30 pixels at its start */
+#define HOP_SPEED_Y (-0x0400)           /* 8.8 */
 #define HOP_BAND_SHIFT 5u
 #define CHASE_SPEED_FIRST 0x0180u
 #define CHASE_SPEED_STEP 4u
-#define CHASE_SPEED_TOP_HIGH 0x01u
-#define CHASE_SPEED_TOP_LOW 0x80u
+#define CHASE_SPEED_TOP 0x0180u
 #define CHASE_BACK_FRAMES 0x14u
 #define CHASE_TURN 1u
-#define SIDE_LEFT 0x01u
 #define TILE_WORDS_PER_TILE TILE_WORDS
 
 /* The position of the object on the stage's map: its pixel plus the scroll, one 16-bit sum. (The original added the low bytes and then the
@@ -94,7 +93,7 @@ void stage6_wait_fall_land(unsigned slot)
         return;
     }
     (void)object_play_list(slot, stage6_a_list(STAGE6_A_LIST_WAIT_FALL));
-    if ((map_x(o) >> 8) >= STOP_SCREEN && (map_x(o) & 0xFFu) >= STOP_LOW)
+    if (level_screen(map_x(o)) >= STOP_SCREEN && level_in_screen(map_x(o)) >= STOP_LOW)
         o->vx = 0;
     if ((object_stop_on_landing(slot, PROBE_HEIGHT_BOSS, true, false) & PROBE_FLOOR) == 0)
         return;
@@ -185,15 +184,15 @@ void stage6_kind_38(unsigned slot)
     Object *o = &g.objects[slot];
 
     if (o->state != 0) {
-        stage6_fly_list_with_gravity_0aa0(slot);
+        stage6_kind_38_fly_list_with_gravity(slot);
         return;
     }
     (void)object_load_record(slot);
     o->vx = stage6_hop_first_speed(o->facing_left);     /* a fresh slot: the fractions are 0 (the X speed is replaced below) */
-    o->vy = (int16_t)(HOP_LIFT << 8);
+    o->vy = HOP_LIFT;
     object_apply_velocity(slot);
     o->vx = stage6_hop_speed(object_distance_x(slot).distance >> HOP_BAND_SHIFT);
-    o->vy = (int16_t)(HOP_SPEED_Y_HIGH << 8);       /* the whole part just written with fraction 0 */
+    o->vy = HOP_SPEED_Y;                            /* the whole part just written with fraction 0 */
     if (o->facing_left != 0)
         object_negate_velocity_x(slot);
 }
@@ -203,7 +202,7 @@ void stage6_kind_38(unsigned slot)
  * WHAT IT DOES: Plays its list and moves with gravity.
  * WAITS: no.
  */
-void stage6_fly_list_with_gravity_0aa0(unsigned slot)
+void stage6_kind_38_fly_list_with_gravity(unsigned slot)
 {
     (void)object_play_list(slot, stage6_a_list(STAGE6_A_LIST_HOP_FLY));
     object_apply_gravity_unlimited(slot);
@@ -392,7 +391,7 @@ void stage6_kind_3b(unsigned slot)
     case 2: stage6_play_list_then_arm(slot); break;
     case 3: stage6_turn_toward_player_speed_up(slot); break;
     case 4: stage6_back_away_from_player(slot); break;
-    default: break;                             /* the table has five handlers */
+    default: stage6_past_the_table("stage6_kind_3b", (unsigned)g.objects[slot].state, 5); break;
     }
 }
 
@@ -424,10 +423,13 @@ void stage6_turn_toward_player_speed_up(unsigned slot)
     uint16_t speed;
 
     (void)object_play_list(slot, stage6_a_list(STAGE6_A_LIST_TURN_CHASE));
-    o->facing_left = object_side_of_player(slot) & SIDE_LEFT;
+    o->facing_left = object_left_of_player(slot);
     CHASE_ANGLE(o) = turn_angle_toward(CHASE_ANGLE(o), angle_to_player(o), CHASE_TURN);
     speed = object_chase_speed(o);
-    if ((speed >> 8) < CHASE_SPEED_TOP_HIGH || (speed & 0xFFu) < CHASE_SPEED_TOP_LOW) {     /* the original tests each byte on its own */
+    /* The original tests the speed's high byte for under 1 or its low byte for under $80, each on its own. The speed is 0 whenever this
+       state is entered (the stream empties the slot; state 4 leaves it 0 as it goes to state 3) and grows here by 4: it reaches $0180
+       exactly and stops, so it never holds a value over $0180 and the one compare against $0180 agrees with the two. */
+    if (speed < CHASE_SPEED_TOP) {
         speed = (uint16_t)(speed + CHASE_SPEED_STEP);
         object_set_chase_speed(o, speed);
     }

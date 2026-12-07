@@ -1,8 +1,8 @@
 /*
  * stage12s.c: zStage 12's secret route's object overlay (the record's sector 13F9 set): the dispatch by kind of its table at
  * $ABAF, which names the same common objects as the other stages' (the candle, the things an enemy drops, the debris, the
- * thrown item, the score marker, the gate and the tile piece) and the stage's own kinds. A kind not converted yet prints its
- * number once on stderr and does nothing.
+ * thrown item, the score marker, the gate and the tile piece) and the stage's own kinds. A kind past the table's last entry ($44)
+ * stops the run with a message.
  *
  * The stage's own kinds (kind, the handler's address in the overlay, the record's routine where the record names it):
  *   $20  $C444  StartFrameByArgSet6_13FD
@@ -20,6 +20,7 @@
  *   $44  $B084  FlungObject13FB
  */
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "object/gate.h"
 #include "object/object.h"
@@ -29,21 +30,10 @@
 #include "object/stage12s.h"
 #include "system/dev_state.h"
 
-#define KINDS 256u
-
-static void unconverted(unsigned slot)
-{
-    static uint8_t said[KINDS];
-    uint8_t kind = g.objects[slot].kind;
-
-    if (!said[kind]) {
-        said[kind] = 1;
-        fprintf(stderr, "rondo: object kind $%02X is not converted yet (zStage 12 secret's dispatch): a stand-in does nothing\n", kind);
-    }
-}
+#define LAST_ENTRY 0x44u   /* the table at $ABAF holds 68 words, kinds $01 to $44; the next words are $0060 and $0100, not code */
 
 /*
- * @routine 13F9:313 DispatchByKind13F9 (the table is at $ABAF; kind 0 does nothing)
+ * @routine 13F9:313 DispatchByKind13F9 (kind 0 does nothing)
  * @routine 13FA:01D TilePieceObject13FA
  * WHAT IT DOES: Sends an object to the code its kind names (the overlay's table holds one address per kind, kind 1 first).
  * WAITS: no.
@@ -91,7 +81,7 @@ static void dispatch(unsigned slot)
     case 0x30: case 0x31: case 0x32: case 0x33: case 0x34: case 0x35: case 0x36: case 0x37:
     case 0x38: case 0x39: case 0x3A: case 0x3B:
         break;
-    case 0x20: stage2s_kind_20(slot); break;   /* @routine 13FD:444 StartFrameByArgSet6_13FD: stage 2 secret's $20, byte for byte */
+    case 0x20: stage2s_kind_20(slot); break;   /* @routine 13FD:444 StartFrameByArgSet6_13FD */
     case 0x21: stage12s_kind_21(slot); break;
     case 0x22: stage12s_kind_22(slot); break;
     case 0x24: stage12s_kind_24(slot); break;
@@ -102,11 +92,14 @@ static void dispatch(unsigned slot)
     case 0x40: stage12s_kind_40(slot); break;
     case 0x41: stage12s_kind_41(slot); break;
     case 0x42: stage12s_kind_42(slot); break;
-    case 0x43: secret_pickup(slot, OVERLAY_SECTOR_13F9); break;
-    case 0x44: secret_piece(slot, OVERLAY_SECTOR_13F9); break;
-    default: unconverted(slot); break;
+    case 0x43: secret_pickup(slot, OBJECT_TABLES_STAGE12S); break;
+    case 0x44: secret_piece(slot, OBJECT_TABLES_STAGE12S); break;
+    default:
+        /* entry $45 and up: the table (kinds $01 to $44) ends at kind $44, and the words after it are not code */
+        fprintf(stderr, "rondo: stage 12 secret dispatch: kind $%02X (table entry $%02X) is past the table's last entry $%02X\n", kind, entry, LAST_ENTRY);
+        exit(1);
     }
 }
 
-const ObjectStage stage12s_objects = { OVERLAY_SECTOR_13F9, dispatch };
+const ObjectStage stage12s_objects = { OBJECT_TABLES_STAGE12S, dispatch };
 STATE_TARGET(stage12s_objects);

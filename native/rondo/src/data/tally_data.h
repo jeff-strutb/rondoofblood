@@ -11,7 +11,8 @@
 #include "data/data.h"
 #include "data/tally_tables.h"
 
-#define TALLY_STAGES 17u                /* data.h STAGES; the secret stages, 15, in the same rows */
+#define TALLY_STAGES 17u                /* data.h STAGES */
+#define TALLY_SECRET_STAGES 15u         /* data.h SECRET_STAGES */
 #define TALLY_GLYPHS 64u
 
 typedef struct TallyGlyphs {
@@ -24,8 +25,10 @@ typedef struct TallyData {
 } TallyData;
 
 extern const TallyData tally_data;
-/* By g.stage's secret bit and index: the stage StageLoad loaded has the tally (its overlay is the long build). */
-extern const uint8_t tally_present_by_stage[2][TALLY_STAGES];
+/* By g.stage's index, the main stages (17) and the secret stages (15): the stage StageLoad loaded has the tally (its overlay is the
+   long build). */
+extern const uint8_t tally_present_stages[TALLY_STAGES];
+extern const uint8_t tally_present_secret_stages[TALLY_SECRET_STAGES];
 /* The glyph pictures each scene that writes them leaves; NULL for one that does not (data/tally_tables.c). */
 extern const TallyGlyphs *const tally_glyphs_by_scene[SCENES];
 

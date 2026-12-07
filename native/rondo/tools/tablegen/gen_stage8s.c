@@ -81,30 +81,30 @@ static void emit(void)
     for (unsigned i = 0; i < S8_LISTS; i++)
         tg_print(" list_%u,", i);
     tg_print(" },\n");
-    tg_i16_array("swing_steps", 256, swing_step);
-    tg_i16_array("swing_vx", 256, swing_vx);
-    tg_u16_array("swing_ys", 128, swing_y);
+    tg_i16_array("swing_steps", 2, swing_step);
+    tg_i16_array("swing_vx", 2, swing_vx);
+    tg_u16_array("swing_ys", 6, swing_y);
     tg_u8_array("rain_frames", 4, rain_frame);
     tg_u8_array("rain_sizes", 4, rain_size);
     tg_i16_array("rain_vx", 16, rain_vx);
-    box_array("boss_boxes", 256, boss_box);
-    tg_u8_array("bat_angles", 256, bat_angle);
+    box_array("boss_boxes", 78, boss_box);
+    tg_u8_array("bat_angles", 7, bat_angle);
     tg_print("    .shard_steps = {");
-    for (unsigned i = 0; i < 128u; i++)
+    for (unsigned i = 0; i < 15u; i++)
         tg_print("%s{ %d, %d },", i % 8 == 0 ? "\n        " : " ", (int)(int8_t)stage8s_shard_step_x(i) * 256, (int)(int8_t)stage8s_shard_step_y(i) * 256);
     tg_print("\n    },\n");
-    speed_array("shard_speeds", 64, shard_speed);
-    tg_i16_array("shard_bounces", 128, shard_bounce);
+    speed_array("shard_speeds", 15, shard_speed);
+    tg_i16_array("shard_bounces", 3, shard_bounce);
 
-    tg_u8_array("boss_faces", 256, boss_faces_in);
-    box_array("boss_own_boxes", 128, boss_own_box);
-    tg_i16_array("boss_walk_vx", 128, boss_walk_vx);
-    tg_u8_array("boss_walk_turns", 256, boss_walk_turn);
+    tg_u8_array("boss_faces", 16, boss_faces_in);
+    box_array("boss_own_boxes", 78, boss_own_box);
+    tg_i16_array("boss_walk_vx", 2, boss_walk_vx);
+    tg_u8_array("boss_walk_turns", 2, boss_walk_turn);
     tg_u8_array("boss_walk_waits", 4, boss_walk_wait);
-    tg_u8_array("boss_attack_picks", 256, boss_attack_pick);
-    tg_u8_array("boss_attack_steps", 256, boss_attack_step);
-    tg_i16_array("boss_lunge_vx", 256, boss_lunge_vx);
-    speed_array("boss_leaps", 64, boss_leap);
+    tg_u8_array("boss_attack_picks", 48, boss_attack_pick);
+    tg_u8_array("boss_attack_steps", 6, boss_attack_step);
+    tg_i16_array("boss_lunge_vx", 2, boss_lunge_vx);
+    speed_array("boss_leaps", 8, boss_leap);
     tg_u8_array("boss_throw_counts", THROW_COUNTS, boss_throw_count);
     tg_u8_array("boss_drop_xs", 16, boss_drop_x);
     tg_u16_array("boss_quake_ys", 8, boss_quake_y);

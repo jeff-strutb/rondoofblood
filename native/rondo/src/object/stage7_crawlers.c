@@ -41,7 +41,7 @@ static bool scroll_not_at_right_end(void)
 
     if (g.section_index != 0)
         return true;
-    left = (uint8_t)((g.scroll_x_max >> 8) - g.x_hi_screen[0]);
+    left = (uint8_t)(scroll_limit_screen(g.scroll_x_max) - g.x_hi_screen[0]);
     if (left >= 2)
         return true;
     if (left == 0)
@@ -87,7 +87,7 @@ static void start_from_screen_edge(unsigned slot, Object *o)
 static void swing_on_cosine(unsigned slot, Object *o)
 {
     (void)object_play_list(slot, stage7_list(STAGE7_LIST_SWING));
-    o->vy = (int16_t)(uint16_t)(scale_by_cosine(flier(o)->swing, 0x0100) >> 8);
+    o->vy = scale_by_cosine(flier(o)->swing, 0x0100);
     object_apply_velocity(slot);
     flier(o)->swing = (uint8_t)(flier(o)->swing + SWING_STEP);
 }
@@ -103,7 +103,7 @@ void stage7_kind_34(unsigned slot)
     switch (o->state) {
     case 0: start_from_screen_edge(slot, o); break;
     case 1: swing_on_cosine(slot, o); break;
-    default: break;
+    default: stage7_past_the_table("stage7_kind_34", o->state, 2); break;   /* the table at $B93D has 2 entries */
     }
 }
 
@@ -143,7 +143,7 @@ void stage7_kind_35(unsigned slot)
     if (crawler < 0)
         return;
     object_start_at_place(KIND_CRAWLER, slot, (unsigned)crawler);
-    s->wait = stage7_thrower_wait(object_player_distance_sum(slot, true));
+    s->wait = stage7_thrower_wait(object_player_distance_sum_far_from(slot, OBJECT_FAR_AWAY_CARRIED));
 }
 
 /* ---- kind $36: the crawler, and kind $37: its pieces ---- */
@@ -178,7 +178,6 @@ static void break_when_beaten(unsigned slot, Object *o)
     for (unsigned piece = 0; piece < CRAWLER_PIECES; piece++) {
         int to;
 
-        g.hit_slot = (uint8_t)piece;
         to = object_find_free(PIECE_FIRST_SLOT, PIECE_END_SLOT);
         if (to < 0)
             break;
@@ -212,14 +211,14 @@ static void start_toward_player(unsigned slot, Object *o)
 {
     bool flag = object_load_record(slot);
 
-    o->vx = stage7_crawler_lunge(object_player_distance_sum(slot, flag));   /* an empty slot: vx 0 before this */
+    o->vx = stage7_crawler_lunge(object_player_distance_sum_far_from(slot, flag ? OBJECT_FAR_AWAY_CARRIED : OBJECT_FAR_AWAY));   /* an empty slot: vx 0 before this */
     object_apply_velocity_x(slot);
     if (object_distance_x(slot).distance < CRAWLER_TOO_NEAR) {
         object_clear(slot);
         return;
     }
-    o->vx = stage7_crawler_walk_speed(object_player_distance_sum(slot, true));
-    o->facing_left = object_side_of_player(slot) & 1u;
+    o->vx = stage7_crawler_walk_speed(object_player_distance_sum_far_from(slot, OBJECT_FAR_AWAY_CARRIED));
+    o->facing_left = object_left_of_player(slot);
     if (o->facing_left)
         object_negate_velocity_x(slot);
 }
@@ -277,6 +276,7 @@ void stage7_kind_36(unsigned slot)
         o->state = 0;
         break;
     default:
+        stage7_past_the_table("stage7_kind_36", o->state, 5);   /* the table at $BA72 has 5 entries (states 0 to 4) */
         break;
     }
 }

@@ -9,9 +9,9 @@
 #include <stddef.h>
 
 #include "data/maria_kind_tables.h"
+#include "player/maria_internal.h"
 #include "player/maria_kinds.h"
 #include "player/player_internal.h"
-#include "player/player_place.h"
 
 /* Maria's object columns by the use kind 2 makes of them. */
 #define WALL_TURNS(o) (MARIA_OBJECT_OWN(o)->wall_turns)        /* the turns it has left at walls */
@@ -19,12 +19,12 @@
 enum {
     HALF_H = 5, HALF_W = 0x0C, FALL = 0x24, HIT_KIND_GIVEN = 0x0C, TURNS = 3, START_FRAME = 0x0B, TURN_FRAME = 0x0C,
     STATE_START = 0, STATE_WALKING = 1, STATE_LANDED = 2, STATE_LEAP = 3, STATE_TURNED = 4, STATE_STEP = 5, STATE_FALL_WALK = 6,
-    BELOW_SCREEN = 1,                           /* Y high 1: past the bottom of the first screen down */
-    ABOVE_SCREEN = 0xFF,                        /* Y high $FF: above the top */
+    ABOVE_FIRST = -0x100,                       /* the reference's Y speed high byte $FF: a speed from -$100 to -1 */
+    KIND2_STATES = 7,                              /* MariaKind2States ($C951): seven words */
     ROWS = 8,                                   /* how far below its feet it reads the ground */
-    TILE_BIT1 = 0x02, TILE_STEP_UP = 0x08, TILE_STEP = 0x10, TILE_MARKED = 0x20, TILE_RAISED = 0x80,
+    TILE_STEP_UP = 0x08, TILE_STEP = 0x10, TILE_MARKED = 0x20, TILE_RAISED = 0x80,
     EDGE_RIGHT = 0xF0, EDGE_LEFT = 0x10,        /* X low bounds of the middle of a later screen */
-    CAMERA_SPECIAL = 0x17, SCREEN_LAST = 0x0E, SPECIAL_X = 0x58,
+    CAMERA_SPECIAL = 0x17, SPECIAL_X = 0x58, LEVEL_FIRST_SCREEN_END = 0x100, LEVEL_LAST_FIRST = 0xE00, LEVEL_LAST_END = 0xF00,
     START_ACROSS = 2, START_DOWN = -2,
     SPEED_X_WALK = 1, SPEED_X_TURN = 2, SPEED_X_LEAP = 0x0A, SPEED_X_STEP = 6, SPEED_X_DROP = 7,
     SPEED_Y_FALL = 0, SPEED_Y_LEAP = 3, SPEED_Y_TURN = 3, SPEED_Y_DROP = 3, SPEED_Y_RAISED = 0x0E,
@@ -98,9 +98,9 @@ static void kind2_land(unsigned slot)
     uint8_t depth;
 
     (void)maria_object_probe_below_any(slot, ROWS, &depth);
-    player_place_y_add(o, -(int)depth);
+    object_add_px_y_in_screen(o, -(int)depth);
     maria_object_stop_y(slot);
-    o->y &= ~0xFFu;
+    maria_whole_pixel_y(o);
     maria_object_start_animation(slot, ANIMATION_AIR);
     o->state = STATE_LANDED;
 }
@@ -115,8 +115,8 @@ static void kind2_step(unsigned slot, uint8_t depth)
 {
     Object *o = &g.objects[slot];
 
-    player_place_y_add(o, -(int)depth);
-    player_place_y_add(o, (int)STEP_DOWN);
+    object_add_px_y_in_screen(o, -(int)depth);
+    object_add_px_y_in_screen(o, (int)STEP_DOWN);
     maria_object_stop_y(slot);
     maria_set_velocity_x_from_table(slot, SPEED_X_STEP);
     maria_object_facing_velocity(slot);
@@ -132,7 +132,8 @@ static void kind2_step(unsigned slot, uint8_t depth)
  */
 static void kind2_edge(unsigned slot)
 {
-    if ((uint8_t)(g.objects[slot].vy >> 8) != ABOVE_SCREEN)     /* the Y speed's whole part, as a byte */
+    /* the reference (maria_objects_kind2.c:251) tests the Y speed's high byte against $FF: a speed from -$100 to -1 */
+    if (g.objects[slot].vy < ABOVE_FIRST || g.objects[slot].vy >= 0)
         return;
     if (maria_object_probe_below_any(slot, ROWS, NULL) & TILE_MARKED) {
         kind2_leap(slot);
@@ -152,9 +153,11 @@ static void kind2_special(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (g.x_hi_screen[0] == 0)
+    uint16_t level = scroll_level_x(0);
+
+    if (level < LEVEL_FIRST_SCREEN_END)
         return;
-    if (g.x_hi_screen[0] == SCREEN_LAST && object_px_x_in_screen(o) >= SPECIAL_X) {
+    if (level >= LEVEL_LAST_FIRST && level < LEVEL_LAST_END && object_px_x_in_screen(o) >= SPECIAL_X) {
         o->vy = SPECIAL_SPEED_FAST;
         return;
     }
@@ -206,13 +209,13 @@ static void kind2_walk(unsigned slot)
     }
     maria_object_move(slot);
     maria_object_fall_capped(slot);
-    if (ANIMATION(o) != 0)
+    if (o->animation != 0)
         maria_object_animation_tick(slot);
-    if (object_y_screen(o) == BELOW_SCREEN) {
+    if (maria_y_below_screen(o)) {
         object_clear(slot);
         return;
     }
-    if (object_y_screen(o) != ABOVE_SCREEN && o->vy >= 0) {
+    if (!maria_y_above_screen(o) && o->vy >= 0) {
         answer = maria_object_probe_below_any(slot, ROWS, NULL);
         if (answer != 0) {
             if (answer & TILE_MARKED) {
@@ -238,8 +241,9 @@ static void kind2_walk(unsigned slot)
         kind2_edge(slot);
         return;
     }
-    /* A wall ahead: one turn the fewer; kind2_turn takes state 3 while turns are left in the count, else state 4 (the original
-       ran the same two steps by hand, which a count that wrapped from 0 to $FF also takes to state 3). */
+    /* A wall ahead: one turn the fewer (maria_objects_kind2.c:194, DEC8 of the byte); kind2_turn takes state 3 while turns are
+       left in the count, else state 4. The count wraps from 0 to $FF in the original and a walking object with 0 left reaches it
+       (state 4 leaps to state 6, which walks): $FF is not 0, so it also takes state 3, as the reference's turn does. */
     WALL_TURNS(o)--;
     kind2_turn(slot);
 }
@@ -264,7 +268,7 @@ static void kind2_walk2(unsigned slot)
     maria_object_move(slot);
     answer = maria_object_probe_at(slot, 0, ROWS, &depth);          /* the record's MariaObjectProbe with (0, 8) */
     if (answer & TILE_RAISED) {
-        player_place_y_add(o, -(int)depth);
+        object_add_px_y_in_screen(o, -(int)depth);
         return;
     }
     if (maria_object_probe_at_solid(slot, maria_kind2_floor_ahead(o->facing_left), ROWS) == 0) {
@@ -309,11 +313,11 @@ static void kind2_air(unsigned slot)
 
     maria_object_move(slot);
     maria_object_fall_capped(slot);
-    if (object_y_screen(o) == BELOW_SCREEN) {
+    if (maria_y_below_screen(o)) {
         object_clear(slot);
         return;
     }
-    if (object_y_screen(o) == ABOVE_SCREEN || o->state == STATE_TURNED || o->vy < 0) {
+    if (maria_y_above_screen(o) || o->state == STATE_TURNED || o->vy < 0) {
         kind2_edge(slot);
         return;
     }
@@ -366,7 +370,7 @@ static void kind2_state5(unsigned slot)
     maria_object_move(slot);
     if (maria_object_probe_at_bit1(slot, maria_kind2_step_ahead(o->facing_left), 2) == 0)
         return;
-    player_place_y_add(o, (int)(uint8_t)STEP_DROP);
+    object_add_px_y_in_screen(o, STEP_DROP);
     kind2_drop(slot);
     maria_set_velocity_x_from_table(slot, SPEED_X_DROP);
     maria_object_facing_velocity(slot);
@@ -378,7 +382,6 @@ static void kind2_state5(unsigned slot)
  * WHAT IT DOES: The handler of kind 2: its state's routine (start, walk, the edge of the screen, in the air twice, the step,
  * walk again).
  * WAITS: no.
- * Only states 0 to 6 occur: nothing sets another (the record picked the routine from a table of seven words by the state).
  */
 void maria_kind2(unsigned slot)
 {
@@ -401,6 +404,7 @@ void maria_kind2(unsigned slot)
         kind2_state5(slot);
         break;
     default:
-        break;
+        /* MariaKind2States ($C951) has seven words (C95F C9A4 CA6F CB07 CB07 CB89 C9A4); the two after it are $D9A6 $8720 */
+        maria_stop_past_table("maria_kind2", g.objects[slot].state, KIND2_STATES);
     }
 }

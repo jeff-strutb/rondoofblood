@@ -5,6 +5,8 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage14_tables.h"
@@ -14,6 +16,16 @@
 
 #define FIRST_SLOT_30 0x30u
 #define END_SLOT_30 0x40u
+#define CRAWLER_STATES 7u               /* $B7B8: $B7D3 $B7E2 $B7ED $B8DA $B8F6 $B934 $B99E, then code */
+#define LEAP_SUBSTATES 3u               /* $B946: $B94C $B97D $B988, then code */
+#define THROW_WAITS 4u                  /* $B930: four bytes, then the next table */
+#define LEAP_HALF 0x80u                 /* the half of the screen by bit 7 of its X low byte (calls_b16.c:863) */
+
+static void stop(const char *where, unsigned value, unsigned limit)
+{
+    fprintf(stderr, "rondo: stage14_crawler.c %s: %u is past the %u entries of the table\n", where, value, limit);
+    exit(1);
+}
 
 /* Kind $37's own state: the piece of the crawler that falls. */
 typedef OBJECT_OWN_VIEW {
@@ -41,13 +53,13 @@ OBJECT_OWN_FITS(Stage14CrawlerOwn);
 #define CRAWLER_PROBE_HEIGHT 0x04
 #define THROWN_FRAME 0x21
 #define THROWN_KIND 0x36
-#define LEAP_ACROSS_VY_HIGH 0xFD
+#define LEAP_ACROSS_VY (-0x0300)
 #define PIECE_KIND 0x37
 #define PIECES 6
 #define FACE_LIST_DRIFT 0
-#define FACE_LIST_THROW 2
-#define FACE_LIST_LEAP 4
-#define FACE_LIST_LAND 6
+#define FACE_LIST_THROW 1
+#define FACE_LIST_LEAP 2
+#define FACE_LIST_LAND 3
 
 /*
  * @routine 161C:01C FaceAndAnimate161C
@@ -56,14 +68,14 @@ OBJECT_OWN_FITS(Stage14CrawlerOwn);
  */
 static FrameStep crawler_face_and_animate(unsigned slot, unsigned list)
 {
-    g.objects[slot].facing_left = object_side_of_player(slot) & 1u;
+    g.objects[slot].facing_left = object_left_of_player(slot);
     return object_play_list(slot, stage14_face_list(list));
 }
 
 /*
  * @routine 161C:007 AnimateThenDrift161C
- * WHAT IT DOES: Faces the player and steps its first list; on a new frame its X speed's high byte is $FB or $05 by its place 1 and it
- * moves along X.
+ * WHAT IT DOES: Faces the player and steps its first list; on a new frame its X speed's whole part is the table's at $B81A by its
+ * place 1 (the side) and it moves along X.
  * WAITS: no.
  */
 static void crawler_animate_then_drift(unsigned slot)
@@ -72,9 +84,8 @@ static void crawler_animate_then_drift(unsigned slot)
 
     if (crawler_face_and_animate(slot, FACE_LIST_DRIFT) != FRAME_CHANGED)
         return;
-    /* The crawler's X speed is written only whole (here and in the leap, the latter with a low byte 0) from an emptied slot: its low
-       byte is 0, so the whole speed is the table's. */
-    o->vx = stage14_drift_speed(OBJECT_OWN(Stage14CrawlerOwn, o)->side);
+    /* The reference writes the X speed's high byte alone (calls_b15.c:225-228). */
+    object_set_vx_whole(o, (int8_t)(stage14_drift_speed(OBJECT_OWN(Stage14CrawlerOwn, o)->side) >> 8));
     object_apply_velocity_x(slot);
 }
 
@@ -121,7 +132,7 @@ static void crawler_drift_toward(unsigned slot)
     Object *o = &g.objects[slot];
 
     crawler_animate_then_drift(slot);
-    OBJECT_OWN(Stage14CrawlerOwn, o)->side = object_side_of_player(slot) & 1u;
+    OBJECT_OWN(Stage14CrawlerOwn, o)->side = object_left_of_player(slot);
     if (object_distance_x(slot).distance < CRAWLER_NEAR)
         o->state = CRAWLER_STATE_NEAR;
     crawler_check_ground_ahead(slot);
@@ -138,7 +149,7 @@ static void crawler_drift_away(unsigned slot)
     Object *o = &g.objects[slot];
 
     crawler_animate_then_drift(slot);
-    OBJECT_OWN(Stage14CrawlerOwn, o)->side = (uint8_t)((object_side_of_player(slot) & 1u) ^ 1u);
+    OBJECT_OWN(Stage14CrawlerOwn, o)->side = (uint8_t)(object_left_of_player(slot) ^ 1u);
     if (object_distance_x(slot).distance >= CRAWLER_FAR)
         o->state = CRAWLER_STATE_FAR;
     crawler_check_ground_ahead(slot);
@@ -156,7 +167,7 @@ static void crawler_throw_then_wait(unsigned slot)
     Object *o = &g.objects[slot];
     Stage14CrawlerOwn *own = OBJECT_OWN(Stage14CrawlerOwn, o);
 
-    if (object_y_screen(o) == 0) {
+    if (object_px_y(o) < 0x0100u) {         /* y_hi == 0 (calls_b19.c:628) */
         FrameStep step = crawler_face_and_animate(slot, FACE_LIST_THROW);
 
         if (step != FRAME_LIST_ENDED) {
@@ -176,7 +187,7 @@ static void crawler_throw_then_wait(unsigned slot)
     o->anim_step = 0;
     o->anim_timer = 0;
     o->state = CRAWLER_STATE_NEAR;
-    own->throws++;
+    own->throws = (uint8_t)((own->throws + 1u) % THROW_WAITS);      /* the reference counts on and reads its low two bits (calls_b19.c:646-648) */
     own->wait = stage14_throw_wait(own->throws);
 }
 
@@ -199,8 +210,8 @@ static void crawler_leap_across(unsigned slot)
     case 0:
         if (crawler_face_and_animate(slot, FACE_LIST_LEAP) != FRAME_LIST_ENDED)
             return;
-        o->vx = stage14_leap_across_speed((uint8_t)((object_px_x_in_screen(o) >> 7) ^ 1u));
-        o->vy = (int16_t)((uint16_t)LEAP_ACROSS_VY_HIGH << 8);
+        o->vx = stage14_leap_across_speed(object_px_x_in_screen(o) < LEAP_HALF ? 1u : 0u);
+        o->vy = LEAP_ACROSS_VY;
         o->anim_step = 0;
         o->anim_timer = 0;
         o->substate++;
@@ -218,7 +229,7 @@ static void crawler_leap_across(unsigned slot)
         o->substate = 0;
         break;
     default:
-        break;
+        stop("kind $35 leap substate", o->substate, LEAP_SUBSTATES);
     }
 }
 
@@ -284,13 +295,12 @@ void stage14_kind_35(unsigned slot)
     case 4: crawler_throw_then_wait(slot); break;
     case 5: crawler_leap_across(slot); break;
     case 6: crawler_break_into_six(slot); break;
-    default: break;
+    default: stop("kind $35 state", o->state, CRAWLER_STATES);
     }
 }
 
-#define LEAP_STEP_UP_HIGH 0xF0
-#define LEAP_RISE_HIGH 0xFB
-#define LEAP_RISE_LOW 0x80
+#define LEAP_STEP_UP_WHOLE (-0x10)
+#define LEAP_RISE_VY (-0x0480)
 #define LEAP_FALL 0x24u
 
 /*
@@ -311,11 +321,11 @@ void stage14_kind_36(unsigned slot)
         return;
     }
     (void)object_load_record(slot);
-    o->vy = (int16_t)(LEAP_STEP_UP_HIGH << 8);   /* started in a slot object_find_free emptied: the low byte is 0 */
+    object_set_vy_whole(o, LEAP_STEP_UP_WHOLE);     /* the high byte alone (calls_b39.c:84) */
     object_apply_velocity_y(slot);
     o->vx = stage14_leap_vx(object_distance_x(slot).distance >> 5);
-    o->vy = (int16_t)((uint16_t)LEAP_RISE_HIGH << 8 | LEAP_RISE_LOW);
-    if ((object_side_of_player(slot) & 1u) != 0)
+    o->vy = LEAP_RISE_VY;
+    if (object_left_of_player(slot) != 0)
         object_negate_velocity_x(slot);
 }
 
@@ -334,7 +344,7 @@ void stage14_kind_37(unsigned slot)
 
     if (o->state == 0) {
         (void)object_load_record(slot);
-        if ((object_side_of_player(slot) & 1u) != 0)
+        if (object_left_of_player(slot) != 0)
             object_negate_velocity_x(slot);
         return;
     }

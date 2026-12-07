@@ -6,7 +6,7 @@
 #include "object/object.h"
 #include "object/stage2.h"
 
-#define RECORD_FLAG 0x80u               /* added to the hit box byte after the record is loaded */
+#define RECORD_FLAG 0x80u               /* set in the hit box byte after the record is loaded */
 #define NUMBER_MASK_A 0x0Fu
 #define NUMBER_MASK_B 0x1Fu
 #define TWO_BITS 0x03u
@@ -27,12 +27,16 @@ static void load_trigger(unsigned slot, uint8_t number_mask, bool takes_count)
 {
     Object *o = &g.objects[slot];
     object_load_record(slot);
-    o->hitbox_on = (uint8_t)(RECORD_FLAG + (unsigned)o->hitbox_on);
+    /* The original added $80 to the byte; the records of kinds $27 and $28 (the stage's object records 39 and 40) have the byte $01,
+       bit 7 clear, so the add sets bit 7 and has no carry. */
+    o->hitbox_on |= RECORD_FLAG;
     TRIGGER_NUMBER(o) = (uint8_t)(o->start_arg & number_mask);
     /* The original rotates the start argument left through the carry (the hit box add's, in) three times and takes the low two bits,
-       then twice more and takes them again. A rotation through the carry is a 9-bit ring; the carry in only reaches bit 2 of the first
-       result and bit 4 of the second, above the two bits taken, so the angle is the argument's bits 7 and 6 and the count its bits 5
-       and 4 (checked over every argument and both carries). */
+       then twice more and takes them again. With the argument's bits b7..b0 and the carry in c, each rotation shifts the byte left,
+       puts the carry in at bit 0 and takes the old bit 7 as the new carry: after three rotations the byte is b4 b3 b2 b1 b0 c b7 b6
+       (carry now b5), so its low two bits are b7 b6 (the angle); two more give b2 b1 b0 c b7 b6 b5 b4 (the carry b4 having gone in
+       at bit 0 of the fifth), so the low two bits are b5 b4 (the count). The carry in sits at bit 2 after three rotations and at
+       bit 4 after five, above the bits taken: the angle is the argument's bits 7 and 6 and the count its bits 5 and 4. */
     TRIGGER_ANGLE(o) = (uint8_t)((o->start_arg >> 6) & TWO_BITS);
     if (!takes_count)
         return;
@@ -98,7 +102,7 @@ void stage2_kind_28(unsigned slot)
         o->hit_taken = 0;
         return;
     }
-    if ((uint8_t)(g.may_leave_top - 1u) == 0)
+    if (g.may_leave_top == 1)
         return;
     if (!hit_to_start(o))
         return;

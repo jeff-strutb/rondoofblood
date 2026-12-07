@@ -12,6 +12,7 @@
 #ifndef RONDO_EFFECT_LISTS_H
 #define RONDO_EFFECT_LISTS_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 /* A packed palette: `count` blocks of eight colours (nine-bit words, the ninth bit put back) from colour `first`. */
@@ -24,7 +25,8 @@ typedef struct PackedPalette {
 /* Kind 1's list of packed palettes, one a step. */
 typedef struct EffectPaletteList {
     uint8_t hold;
-    uint8_t rounds;                     /* the rounds byte: bit 7 forever, else the rounds to play */
+    bool forever;                       /* the rounds byte's bit 7: the list plays without end */
+    uint8_t rounds;                     /* the rounds to play when it does not (the rounds byte's low seven bits) */
     uint8_t count;                      /* the entries before the end mark */
     const PackedPalette *palettes;
 } EffectPaletteList;

@@ -20,7 +20,7 @@ enum {
     SLOT_A = 5, SLOT_B = 8, SLOT_C = 11,
     ITEM_CHANNEL = 6,                   /* the sound list channel and the script slot of an item's start */
     ITEM_SCRIPT_SLOT = 6,
-    LIST_KIND = 2, SCRIPT_KIND = 1,
+    LIST_KIND = LIST_KIND_ONCE, SCRIPT_KIND = 1,
     ITEM_THROWN_FIRST = 2, ITEM_THROWN_LAST = 5, ITEM_SIX = 6, ITEM_SEVEN = 7, ITEM_EIGHT = 8,
     ITEM_SIX_LIST = 0x54, ITEM_SIX_SCRIPT = 7,
     ITEM_EIGHT_LIST = 0x53, ITEM_EIGHT_SCRIPT = 0x15
@@ -188,8 +188,8 @@ static void use_item_eight(void)
 /*
  * @routine 01BC:134 RichterUseItemPaid
  * WHAT IT DOES: The use of the item in hand from the hearts on: with the hearts the item costs, the item's own way of being
- * used (thrown, or items 6, 7 and 8); too few hearts, or an item that is the whip (0 and 1, and anything past 8), and he
- * attacks with the whip. In every case he attacks: g.attack_kind says with what.
+ * used (thrown, or items 6, 7 and 8); too few hearts, or an item that is the whip (0 and 1), and he attacks with the whip
+ * (an item past 8 stops the run in player_item_use_cost). In every case he attacks: g.attack_kind says with what.
  * WAITS: no.
  */
 void player_use_item_paid(void)

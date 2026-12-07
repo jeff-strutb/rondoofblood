@@ -34,19 +34,6 @@
 #include "object/stage9s.h"
 #include "system/dev_state.h"
 
-#define KINDS 256u
-
-static void unconverted(unsigned slot)
-{
-    static uint8_t said[KINDS];
-    uint8_t kind = g.objects[slot].kind;
-
-    if (!said[kind]) {
-        said[kind] = 1;
-        fprintf(stderr, "rondo: object kind $%02X is not converted yet (zStage 9 secret's dispatch): a stand-in does nothing\n", kind);
-    }
-}
-
 /*
  * @routine 0F69:313 DispatchByKind0F69 (the table is at $AA35; kind 0 does nothing)
  * @routine 0F6A:01D TilePieceObject0F6A
@@ -93,8 +80,8 @@ static void dispatch(unsigned slot)
     /* the overlay's empty handlers */
     case 0x14: case 0x15: case 0x16: case 0x18:
         break;
-    case 0x22: secret_pickup(slot, OVERLAY_SECTOR_0F69); break;
-    case 0x23: secret_piece(slot, OVERLAY_SECTOR_0F69); break;
+    case 0x22: secret_pickup(slot, OBJECT_TABLES_STAGE9S); break;
+    case 0x23: secret_piece(slot, OBJECT_TABLES_STAGE9S); break;
     case 0x20: stage2s_kind_20(slot); break;   /* @routine 0F6B:1DF StartFrameByArgSet6_0F6B: stage 2 secret's $20, byte for byte */
     case 0x21: stage9s_kind_21(slot); break;
     case 0x24: stage9s_kind_24(slot); break;
@@ -111,9 +98,9 @@ static void dispatch(unsigned slot)
     case 0x2E: stage9s_kind_2e(slot); break;
     case 0x2F: stage9s_kind_2f(slot); break;
     case 0x30: stage9s_kind_30(slot); break;
-    default: unconverted(slot); break;
+    default: stage9s_past_the_table("stage9s dispatch (kind entry)", entry, 0x31); break;   /* the table at $AA35 holds 49 words, kinds $01 to $31; the next word is data, not an address */
     }
 }
 
-const ObjectStage stage9s_objects = { OVERLAY_SECTOR_0F69, dispatch };
+const ObjectStage stage9s_objects = { OBJECT_TABLES_STAGE9S, dispatch };
 STATE_TARGET(stage9s_objects);

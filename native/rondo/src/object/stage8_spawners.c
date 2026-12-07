@@ -20,21 +20,23 @@
 #define KIND_RIDER 0x2E
 #define FIXED_X 0x90                    /* with a start argument the one sent is put here, on the first screen */
 #define FIXED_Y 0x08
+#define FIRST_SCREEN_END 0x0100u        /* a pixel position from here on is off the first screen */
 #define BELOW_TOP 0x40                  /* a table Y with bit 7 clear: this far below the scroll's top */
 
-/* Whether a kind $C5 on the first screen across lies above the screen, or has not yet reached the X and Y given. */
+/* @routine 0D60:4FB SpawnKindC5WhenClear0D60 (kind_c5_short, stage08_calls_c.c:4468-4492): whether a kind $C5 on the first screen across
+   lies above the screen (Y negative), or on the first screen down has not yet reached the X and Y given. */
 static bool sent_one_short(uint8_t min_x, uint8_t min_y)
 {
-    for (unsigned other = 0x10; other < 0x58; other++) {
+    for (unsigned other = OBJECT_FIRST_ENEMY; other < OBJECT_END; other++) {
         const Object *p = &g.objects[other];
 
-        if (p->kind != KIND_SENT || object_x_screen(p) != 0)
+        if (p->kind != KIND_SENT || object_px_x(p) >= FIRST_SCREEN_END)
             continue;
-        if (object_y_screen(p) & 0x80u)
+        if (object_above_screen(p))
             return true;
-        if (object_y_screen(p) != 0)
+        if (object_px_y(p) >= FIRST_SCREEN_END)
             continue;
-        if (object_px_x_in_screen(p) < min_x || object_px_y_in_screen(p) < min_y)
+        if (object_px_x(p) < min_x || object_px_y(p) < min_y)
             return true;
     }
     return false;
@@ -47,10 +49,10 @@ static void place_by_scroll(Object *sent)
     Stage8SendPlace place = stage8_sender_place((uint8_t)(scroll >> 3));
 
     object_set_px_x_in_screen(sent, place.x_in_screen);
-    if ((place.y & 0x80u) == 0)
+    if (place.below_scroll_top)
         object_set_px_y(sent, (uint16_t)(BELOW_TOP - scroll));
     else
-        object_set_px_y(sent, place.y);
+        object_set_px_y(sent, (uint16_t)place.y);
     sent->start_arg = place.arg;
 }
 
@@ -90,12 +92,11 @@ void stage8_kind_46(unsigned slot)
         if ((next_random(&g.random) & 0x03u) == 0)
             return;
     }
-    g.hit_slot = (uint8_t)to;
     rider = object_find_free(FREE_FIRST_SLOT, FREE_END_SLOT);
     if (rider < 0)
         return;
     object_start_at_place(KIND_RIDER, slot, (unsigned)rider);
-    OBJECT_OWN(Stage8Rider, &g.objects[rider])->owner = g.hit_slot;
+    OBJECT_OWN(Stage8Rider, &g.objects[rider])->owner = (uint8_t)to;
 }
 
 /* ---- kind $51: the sender of kind $4F ---- */
@@ -187,7 +188,7 @@ void stage8_kind_55(unsigned slot)
 
 #define RISE_SPRITE_SET 6
 #define RISE_FRAME 0x0C
-#define RISE_HITBOX_DY 0xF0
+#define RISE_HITBOX_DY (-0x10)
 #define HITS_TO_RISE 5
 #define RISE_SOUND 0x3A
 #define RISE_TO_Y 0x58
@@ -227,7 +228,5 @@ void stage8_kind_5e(unsigned slot)
         o->substate = 0;
         return;
     }
-    /* kind $DE is placed by stage 8's stream at Y $5E (across $35E in mode-0 sections at camera Y $300: no Y scroll) and rises to $58:
-       the pixel never wraps, so the low-byte step is the whole position one pixel up */
-    o->y = (o->y - 0x100u) & OBJ_POS_MASK;
+    object_add_px_y_in_screen(o, -1);   /* DEC8 of the Y low byte alone: RiseToY58AfterHits0D5D stage08_calls_c.c:2432 */
 }

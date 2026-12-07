@@ -8,6 +8,7 @@
 
 #include "data/stage5_data.h"
 #include "data/stage5_shared_tables.h"
+#include "data/data_internal.h"
 
 /* An index the tables have no entry for: one no caller of the game passes. */
 static unsigned inside(unsigned index, unsigned count, const char *what)
@@ -38,13 +39,13 @@ uint8_t stage5_shared_mark_dx(unsigned index)
 /* By bit 0 of the lists count. */
 FrameList stage5_shared_group_list(unsigned side)
 {
-    return stage5_data.shared_group_lists[side & 1u];
+    return stage5_data.shared_group_lists[data_index(side, 2u, __func__)];
 }
 
 /* By a random nibble. */
 uint8_t stage5_shared_phase(unsigned index)
 {
-    return stage5_data.shared_phases[index & (STAGE5_PHASE_PICKS - 1u)];
+    return stage5_data.shared_phases[data_index(index, STAGE5_PHASE_PICKS, __func__)];
 }
 
 /* By four times the phase plus two random bits: the phase table's values are 0 to 2. */
@@ -55,7 +56,7 @@ uint8_t stage5_shared_phase_wait(unsigned index)
 
 uint8_t stage5_shared_piece_pick(unsigned bit)
 {
-    return stage5_data.shared_piece_picks[bit & 1u];
+    return stage5_data.shared_piece_picks[data_index(bit, 2u, __func__)];
 }
 
 /* The word index twice the phase plus the side pick, halved: only those the phase and piece pick tables reach have a list. */
@@ -66,7 +67,7 @@ FrameList stage5_shared_step_list(unsigned entry)
 
 FrameList stage5_shared_number_list(unsigned side)
 {
-    return stage5_data.shared_number_lists[side & 1u];
+    return stage5_data.shared_number_lists[data_index(side, 2u, __func__)];
 }
 
 FrameList stage5_shared_expire_list(void)
@@ -75,30 +76,30 @@ FrameList stage5_shared_expire_list(void)
 }
 
 /* The rows of the hit box AnimateHitboxThenExpire's frames show: 0 to 6. */
-uint8_t stage5_shared_expire_box(unsigned row, unsigned k)
+Stage5Box stage5_shared_expire_box(unsigned row)
 {
-    return stage5_data.shared_expire_boxes[inside(row, STAGE5_EXPIRE_BOX_FRAMES, "expire box")][k & 3u];
+    return stage5_data.shared_expire_boxes[inside(row, STAGE5_EXPIRE_BOX_FRAMES, "expire box")];
 }
 
 int16_t stage5_shared_throw_speed(unsigned bit)
 {
-    return stage5_data.shared_throw_speeds[bit & 1u];
+    return stage5_data.shared_throw_speeds[data_index(bit, 2u, __func__)];
 }
 
 /* The pair is picked by two random bits. */
 uint16_t stage5_shared_timer(unsigned pair)
 {
-    return stage5_data.shared_timers[pair & 3u];
+    return stage5_data.shared_timers[data_index(pair, 4u, __func__)];
 }
 
 uint16_t stage5_shared_angle(unsigned pair)
 {
-    return stage5_data.shared_angles[pair & 3u];
+    return stage5_data.shared_angles[data_index(pair, 4u, __func__)];
 }
 
 int16_t stage5_shared_sideways_speed(unsigned facing)
 {
-    return stage5_data.shared_sideways_speeds[facing & 1u];
+    return stage5_data.shared_sideways_speeds[data_index(facing, 2u, __func__)];
 }
 
 /* The entries the callers name: 0, 1, 2 and 4 (tools/tablegen gen_stage5.c facing_entry_reached). */
@@ -110,29 +111,29 @@ FrameList stage5_shared_facing_list(unsigned entry)
 /* By the low nibble of the player's distance sum. */
 uint8_t stage5_shared_distance_state(unsigned index)
 {
-    return stage5_data.shared_distance_states[index & (STAGE5_DISTANCE_STATES - 1u)];
+    return stage5_data.shared_distance_states[data_index(index, STAGE5_DISTANCE_STATES, __func__)];
 }
 
 /* The row is a nibble (the walker's row byte masked by the caller). */
 int16_t stage5_shared_speed_x(unsigned row)
 {
-    return stage5_data.shared_speed_xs[row & 15u];
+    return stage5_data.shared_speed_xs[data_index(row, 16u, __func__)];
 }
 
 int16_t stage5_shared_speed_y(unsigned row)
 {
-    return stage5_data.shared_speed_ys[row & 15u];
+    return stage5_data.shared_speed_ys[data_index(row, 16u, __func__)];
 }
 
 int16_t stage5_shared_beat_speed(unsigned side)
 {
-    return stage5_data.shared_beat_speeds[side & 1u];
+    return stage5_data.shared_beat_speeds[data_index(side, 2u, __func__)];
 }
 
 /* By three random bits. */
 uint8_t stage5_shared_beat_wait(unsigned index)
 {
-    return stage5_data.shared_beat_waits[index & 7u];
+    return stage5_data.shared_beat_waits[data_index(index, 8u, __func__)];
 }
 
 /* By the state, 0 to 7 (stage5_shared.c guards the call). */
@@ -149,17 +150,17 @@ FrameList stage5_shared_walk_list(unsigned entry)
 
 int8_t stage5_shared_walk_speed(unsigned number)
 {
-    return stage5_data.shared_walk_speeds[number & 1u];
+    return stage5_data.shared_walk_speeds[data_index(number, 2u, __func__)];
 }
 
 int16_t stage5_shared_hop_speed(unsigned number)
 {
-    return stage5_data.shared_hop_speeds[number & 1u];
+    return stage5_data.shared_hop_speeds[data_index(number, 2u, __func__)];
 }
 
 uint8_t stage5_shared_phase_timer(unsigned index)
 {
-    return stage5_data.shared_phase_timers[index & 3u];
+    return stage5_data.shared_phase_timers[data_index(index, 4u, __func__)];
 }
 
 /* By the player's distance in 32 pixel steps: the distance is a byte, so 0 to 7. */
@@ -174,9 +175,9 @@ FrameList stage5_shared_next_step_list_b(void)
 }
 
 /* A frame pick and a life a piece, and its whole speeds, for the eight pieces the burst starts. */
-uint8_t stage5_shared_burst_byte(unsigned piece, unsigned k)
+Stage5BurstPiece stage5_shared_burst_piece(unsigned piece)
 {
-    return stage5_data.shared_burst[inside(piece, STAGE5_BURST_PIECES, "burst piece")][inside(k, 2u, "burst byte")];
+    return stage5_data.shared_burst[inside(piece, STAGE5_BURST_PIECES, "burst piece")];
 }
 
 int16_t stage5_shared_burst_vx(unsigned piece)
@@ -196,7 +197,7 @@ uint8_t stage5_shared_box_row(unsigned index)
 }
 
 /* The rows the row-number table names: 0 to 6. */
-uint8_t stage5_shared_box_byte(unsigned row, unsigned k)
+Stage5Box stage5_shared_box(unsigned row)
 {
-    return stage5_data.shared_boxes[inside(row, STAGE5_SHARED_BOXES, "box row")][k & 3u];
+    return stage5_data.shared_boxes[inside(row, STAGE5_SHARED_BOXES, "box row")];
 }

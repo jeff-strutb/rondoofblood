@@ -7,22 +7,25 @@
 
 #include "data/stage2_b_tables.h"
 #include "data/stage2_data.h"
+#include "data/data_internal.h"
 
-/* A list a start argument reaches that the tables have none for: an argument no object of stage 2 has (tools/tablegen
-   gen_stage2.c names the arguments each list is written for). */
-static FrameList present(FrameList list, const char *what, unsigned index)
+#define ENTRIES(table) (sizeof(table) / sizeof((table)[0]))
+
+/* An index past the table's entries: the tables hold the original's own entries (tools/tablegen gen_stage2.c says where each ends
+   and what the game passes), so a bigger index is a fault of the caller. */
+static unsigned checked(const char *reader, unsigned index, unsigned entries)
 {
-    if (!list) {
-        fprintf(stderr, "rondo: stage 2 has no %s list %u\n", what, index);
+    if (index >= entries) {
+        fprintf(stderr, "rondo: %s: index %u is past the table's %u entries\n", reader, index, entries);
         exit(1);
     }
-    return list;
+    return index;
 }
 
-/* The word at the argument doubled, in a byte. */
+/* The word at the argument doubled, in a byte: the table has two words (the arguments 0 and 1). */
 FrameList rubble_list(uint8_t start_arg)
 {
-    return present(stage2_data.b_rubble_lists[start_arg & 0x7Fu], "rubble", start_arg & 0x7Fu);
+    return stage2_data.b_rubble_lists[checked("rubble_list", start_arg, ENTRIES(stage2_data.b_rubble_lists))];
 }
 
 FrameList puff_list(void)
@@ -30,19 +33,21 @@ FrameList puff_list(void)
     return stage2_data.b_puff_list;
 }
 
+/* The argument is the entry of the table, which has three words (the stream holds it as the entry: tools/tablegen/gen_object.c). */
 FrameList picture_list(uint8_t start_arg)
 {
-    return present(stage2_data.b_picture_lists[start_arg], "picture", start_arg);
+    return stage2_data.b_picture_lists[checked("picture_list", start_arg, ENTRIES(stage2_data.b_picture_lists))];
 }
 
 uint8_t flicker_script(unsigned row)
 {
-    return stage2_data.b_flicker_scripts[row & 0x0Fu];
+    return stage2_data.b_flicker_scripts[data_index(row, 16u, __func__)];
 }
 
-uint8_t door_script(uint8_t row)
+uint8_t door_script(uint8_t part, unsigned character)
 {
-    return stage2_data.b_door_scripts[row];
+    (void)checked("door_script (character)", character, 2u);
+    return stage2_data.b_door_scripts[checked("door_script", (unsigned)part * 2u + character, ENTRIES(stage2_data.b_door_scripts))];
 }
 
 /* The wave place is 0 to 15 (its caller's (level >> 1) & $0F xor $0F); the moving row is the row's low three bits. */

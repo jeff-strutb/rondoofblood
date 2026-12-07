@@ -9,7 +9,7 @@
    $C3 when it lashes (AimChainAfterWait0D5B), frame $06 collapsed; its links' hit box is $82 (StartWithHitBox82_0D5B); its shot
    breaks unless its head is kind $22 (BreakUnlessLeaderAlive0D5C). */
 static const ChainLook stage8_chain = {
-    .overlay = OVERLAY_SECTOR_0D59,
+    .tables = OBJECT_TABLES_STAGE8,
     .angle_offset = 0x70,
     .link_kind = 0x23,
     .shot_kind = 0xA4,

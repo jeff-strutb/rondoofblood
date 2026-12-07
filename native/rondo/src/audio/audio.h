@@ -62,14 +62,19 @@ void sound_reset(void);
 void music_track(unsigned entry, bool repeat);
 /* @routine 0048:74B CdPlayAgain: plays the last track asked for again, repeating. */
 void music_track_again(void);
-/* @routine 0048:79E CdSearchTrack: makes `entry` the track asked for, so that music_track_again plays it; NO_CD_TRACK
-   does nothing. There is no seek: a play starts at once. */
+/* @routine 0048:79E CdSearchTrack: makes `entry` the track asked for, so that music_track_again plays it.
+   There is no seek: a play starts at once. */
 void music_track_select(unsigned entry);
 /* The drive's pause (cd_pause): the track holds where it is. A play goes on from the start of its track. */
 void music_pause(void);
-/* The fader (cd_fade): `kind` as the fade port took it. 0 cancels a fade (the volume full again);
-   bit 3 starts one, bit 2 short (2.5 s) or long (6 s), bit 1 for the ADPCM, else for the CD audio. */
-void music_fade(uint8_t kind);
+/* The fader (cd_fade), as the fade port took it in bits: bit 3 started a fade (clear: cancel one, the volume full again), bit 2 made it
+   short (2.5 s) or long (6 s), bit 1 chose the ADPCM's, else the CD audio's. The game asks for two: a cancel and the CD's short fade out. */
+typedef struct MusicFade {
+    bool start, short_time, adpcm;
+} MusicFade;
+#define MUSIC_FADE_CANCEL ((MusicFade){ false, false, false })
+#define MUSIC_FADE_CD_SHORT ((MusicFade){ true, true, false })
+void music_fade(MusicFade fade);
 
 /* ---- ADPCM ---- */
 

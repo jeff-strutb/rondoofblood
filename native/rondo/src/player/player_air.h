@@ -1,6 +1,6 @@
 /*
  * player_air.h: Richter in the air and on the climb, and what the item button does (player_air.c, player_climb.c,
- * player_items.c). What these files call that other areas of player/ own is declared at the end, under "wanted".
+ * player_items.c). What these files call that other areas of player/ own is declared in its owner's header.
  */
 #ifndef RONDO_PLAYER_AIR_H
 #define RONDO_PLAYER_AIR_H
@@ -67,6 +67,6 @@ void player_latch_buttons(void);
 
 /* The routines of other areas that these files call are declared in their owners' headers: player_state.h (state: stops, speeds,
    changes of state; also the stage's entry points), player_hurt.h (hurt and the helpers), player_terrain.h (terrain),
-   player_camera.h (player_stop_x) and player_internal.h (the object system's routines, wanted). */
+   player_camera.h (player_stop_x) and player_internal.h (the object system's routines). */
 
 #endif

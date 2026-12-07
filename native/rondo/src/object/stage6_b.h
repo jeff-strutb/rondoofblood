@@ -31,7 +31,6 @@ void stage6_kind_49(unsigned slot);     /* @routine 0A9B:71C StartWithTwoKindCB0
 void stage6_kind_4d(unsigned slot);     /* @routine 0A9B:560 RunByState0A9B_560 */
 
 /* ---- 0A99 and 0A9A: the chain of parts, the tile piece, the bounce ---- */
-void stage6_become_kind_in_a(unsigned slot, uint8_t kind);      /* @routine 0A99:6BD */
 void stage6_drift_with_scroll_speed(unsigned slot);             /* @routine 0A9A:794 */
 void stage6_count_down_then_state(unsigned slot);               /* @routine 0A9A:7F9 */
 
@@ -89,7 +88,7 @@ void stage6_walk_by_way(unsigned slot);                      /* @routine 0A9E:15
 void stage6_stop_at_ledge_or_wall(unsigned slot);               /* @routine 0A9E:1E9 */
 void stage6_back_away_until_far(unsigned slot);                 /* @routine 0A9E:22C */
 void stage6_attack_list_spawn_2d(unsigned slot);                /* @routine 0A9E:248 */
-void stage6_run_by_substate_297(unsigned slot);                 /* @routine 0A9E:297 */
+void stage6_kind_2c_run_by_substate(unsigned slot);                 /* @routine 0A9E:297 */
 void stage6_jump_after_list(unsigned slot);                     /* @routine 0A9E:2AF */
 void stage6_list_then_state_3(unsigned slot);                   /* @routine 0A9E:304 */
 void stage6_hop_and_settle(unsigned slot);                      /* @routine 0A9E:4C3 */
@@ -101,21 +100,21 @@ void stage6_pick_angle_at_random(unsigned slot);                /* @routine 0A9E
 void stage6_count_both_waits(unsigned slot);                    /* @routine 0A9E:5EE */
 void stage6_count_down_then_advance(unsigned slot);             /* @routine 0A9E:5F5 */
 void stage6_count_down_angle_then_advance(unsigned slot);       /* @routine 0A9E:61E */
-void stage6_run_by_substate_684(unsigned slot);                 /* @routine 0A9E:684 */
+void stage6_kind_30_run_by_substate(unsigned slot);                 /* @routine 0A9E:684 */
 void stage6_repeat_or_stand(unsigned slot);                     /* @routine 0A9E:785 */
 
 /* ---- 0A9F and 0AA0 ---- */
-void stage6_run_by_state_0f6(unsigned slot);                    /* @routine 0A9F:0F6 */
+void stage6_kind_32_run_by_state(unsigned slot);                    /* @routine 0A9F:0F6 */
 void stage6_count_then_arm(unsigned slot);                      /* @routine 0A9F:145 */
-void stage6_hit_box_by_frame_197(unsigned slot);                /* @routine 0A9F:197 */
+void stage6_hit_box_from_frame_92(unsigned slot);                /* @routine 0A9F:197 */
 void stage6_light_hit_drop_then_state_4(unsigned slot);         /* @routine 0A9F:2D0 */
-void stage6_run_by_substate_49a(unsigned slot);                 /* @routine 0A9F:49A */
+void stage6_kind_34_run_by_substate(unsigned slot);                 /* @routine 0A9F:49A */
 void stage6_stagger_when_hit(unsigned slot);                    /* @routine 0A9F:5A7 */
-void stage6_hit_box_by_frame_5f4(unsigned slot);                /* @routine 0A9F:5F4 */
+void stage6_kind_36_hit_box_by_frame(unsigned slot);                /* @routine 0A9F:5F4 */
 void stage6_advance_until_close(unsigned slot);                 /* @routine 0A9F:693 */
 void stage6_count_to_state_6(unsigned slot);                    /* @routine 0A9F:6D9 */
 void stage6_back_off_until_far(unsigned slot);                  /* @routine 0A9F:6EB */
-void stage6_run_by_substate_706(unsigned slot);                 /* @routine 0A9F:706 */
+void stage6_kind_36_run_by_substate(unsigned slot);                 /* @routine 0A9F:706 */
 void stage6_next_pattern_step(unsigned slot);                   /* @routine 0A9F:726 */
 void stage6_lunge_on_frames_b7(unsigned slot);                  /* @routine 0A9F:7BA */
 void stage6_state_4_when_hit_twice(unsigned slot);              /* @routine 0AA0:4DC */
@@ -123,7 +122,6 @@ void stage6_state_on_at_column(unsigned slot);                  /* @routine 0AA0
 
 /* ---- part A's routines (stage6_calls_c.c) that these call; part A defines them under these names ---- */
 /* @routine 025A:10B StartDebrisBurst (the core's): the burst of debris at the object in `slot`. */
-void start_debris_burst(unsigned slot, unsigned timer);
 /* part A */
 void stage6_load_and_arm_last_part(unsigned slot);              /* @routine 0A9A:7D1 */
 void stage6_follow_prev_then_move(unsigned slot);               /* @routine 0A9B:04A */
@@ -162,14 +160,14 @@ void stage6_land_then_state_on(unsigned slot);                  /* @routine 0A9F
 void stage6_play_face_then_walk(unsigned slot);                 /* @routine 0A9F:342 */
 void stage6_jump_at_random_then_land(unsigned slot);            /* @routine 0A9F:3C3 */
 void stage6_walk_right_counted(unsigned slot);                  /* @routine 0A9F:436 */
-void stage6_play_list_then_rise_4b2(unsigned slot);             /* @routine 0A9F:4B2 */
+void stage6_kind_34_play_list_then_rise(unsigned slot);             /* @routine 0A9F:4B2 */
 void stage6_fly_list_then_spawn_kind_35(unsigned slot);         /* @routine 0A9F:4D7 */
 void stage6_play_list_move_y_clear(unsigned slot);              /* @routine 0A9F:506 */
 void stage6_face_player_every_16(unsigned slot);                /* @routine 0A9F:57F */
 void stage6_state_8_when_hit(unsigned slot);                    /* @routine 0A9F:5D2 */
 void stage6_start_parts_hold_doors(unsigned slot);              /* @routine 0A9F:621 */
 void stage6_state_on_when_near_60(unsigned slot);               /* @routine 0A9F:647 */
-void stage6_play_list_then_rise_652(unsigned slot);             /* @routine 0A9F:652 */
+void stage6_kind_36_play_list_then_rise(unsigned slot);             /* @routine 0A9F:652 */
 void stage6_land_sound_arm(unsigned slot);                      /* @routine 0A9F:67E */
 void stage6_bounce_by_list_step(unsigned slot);                 /* @routine 0A9F:6AC */
 void stage6_throw_kind_38_at_frame_c3(unsigned slot);           /* @routine 0A9F:750 */
@@ -182,5 +180,8 @@ void stage6_quarter_work_e_then_state_5(unsigned slot);         /* @routine 0AA0
 void stage6_land_then_wipe(unsigned slot);                      /* @routine 0AA0:0ED */
 void stage6_follow_two_back_or_hand_off(unsigned slot);         /* @routine 0AA0:2B4 */
 void stage6_bounce_to_rest(unsigned slot);                      /* @routine 0AA0:357 */
+
+/* A state, substate or kind past its table: prints the routine, the value and the table's entry count to stderr and exits. */
+void stage6_past_the_table(const char *routine, unsigned value, unsigned limit);
 
 #endif

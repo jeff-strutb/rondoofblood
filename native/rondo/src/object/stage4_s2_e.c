@@ -6,6 +6,9 @@
  * The kinds' own bytes are named by use below (a segment's, kind $35's, SEGMENT_PARENT, SEGMENT_NUMBER and SEGMENT_DELAY, are in
  * stage4.h; its attack power is HIT_KIND).
  */
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "audio/audio.h"
 #include "data/stage4_s2_tables.h"
 #include "math/math.h"
@@ -23,12 +26,14 @@ typedef OBJECT_OWN_VIEW {
     uint8_t angle;                      /* the part: the angle whose cosine it bobs on; the rider: the angle it bobs on, then the angle
                                            it homes along (starts at $F0) */
     uint8_t wait;                       /* the rider: frames to its end (state 4) */
-    uint8_t unused[OWN_3618 - OWN_3568];
+    uint8_t unused[2];
     uint8_t pulse;                      /* the rider: the angle of the cosine its homing speed pulses on, up by 2 a frame */
     uint8_t unused2;
     uint8_t bounces;                    /* the rider: the bounces it has taken, 0 to 3 */
 } Rider;
 OBJECT_OWN_FITS(Rider);
+OBJECT_OWN_PLACE(Rider, pulse, 4);
+OBJECT_OWN_PLACE(Rider, bounces, 6);
 #define ENTER_ANGLE(o) (OBJECT_OWN(Rider, o)->angle)
 #define RIDER_ANGLE(o) (OBJECT_OWN(Rider, o)->angle)
 #define RIDER_WAIT(o) (OBJECT_OWN(Rider, o)->wait)
@@ -107,7 +112,7 @@ static void place_right_walking_left(Object *o)
 /* @routine 07DD:619 ScrollShortOfRightEnd07DD: true when the camera is two screens or more short of the right end, or one short with its low byte under $E0. */
 static bool scroll_short_of_right_end(void)
 {
-    uint8_t diff = (uint8_t)((g.scroll_x_max >> 8) - g.x_hi_screen[0]);
+    uint8_t diff = (uint8_t)(scroll_limit_screen(g.scroll_x_max) - g.x_hi_screen[0]);
 
     if (diff >= 2)
         return true;
@@ -162,9 +167,8 @@ static void enter_by_side_or_float(unsigned slot)
 static void bob_on_cosine(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint32_t product = scale_by_cosine(ENTER_ANGLE(o), 0x0100);
 
-    o->vy = (int16_t)(uint16_t)(product >> 8);
+    o->vy = scale_by_cosine(ENTER_ANGLE(o), 0x0100);
     object_apply_velocity(slot);
     ENTER_ANGLE(o) = (uint8_t)(ENTER_ANGLE(o) + 2u);
 }
@@ -182,7 +186,11 @@ void stage4_kind_31(unsigned slot)
     switch (g.objects[slot].state) {
     case 0: enter_by_side_or_float(slot); break;
     case 1: bob_on_cosine(slot); break;
-    default: break;
+    /* The original's table has 2 entries (0 to 1), each named by a case above; a state past them indexes code bytes there, so the
+     * original has no handler for it. */
+    default:
+        fprintf(stderr, "rondo: stage4_kind_31: state %u is past its table of 2 entries\n", (unsigned)(g.objects[slot].state));
+        exit(1);
     }
 }
 
@@ -196,10 +204,9 @@ void stage4_kind_31(unsigned slot)
 static void bob_slowly_on_cosine(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint32_t product = scale_by_cosine(RIDER_ANGLE(o), 0x0020);
     unsigned angle = RIDER_ANGLE(o);
 
-    o->vy = (int16_t)(uint16_t)(product >> 8);
+    o->vy = scale_by_cosine(RIDER_ANGLE(o), 0x0020);
     object_apply_velocity_y(slot);
     RIDER_ANGLE(o) = (uint8_t)(angle + 2u);
     if (angle + 2u <= 0xFFu)
@@ -331,17 +338,15 @@ static void homing_on_player(unsigned slot)
 {
     Object *o = &g.objects[slot];
     const Object *player = &g.objects[PLAYER_SLOT];
-    uint32_t pulse;
     AngleVelocity velocity;
     uint8_t aim;
     uint16_t speed;
 
     (void)object_play_list(slot, stage4_homing_list());
-    aim = angle_between_offset(object_px_x(o), object_px_y(o), object_px_x(player), object_px_y(player), 0x0000, 0xFFE0);
+    aim = angle_between_offset(object_px_x(o), object_px_y(o), object_px_x(player), object_px_y(player), 0x0000, -0x20);
     RIDER_ANGLE(o) = turn_angle_toward(RIDER_ANGLE(o), aim, 0x01);
-    pulse = scale_by_cosine(RIDER_PULSE(o), 0x00C0);
+    speed = (uint16_t)(scale_by_cosine(RIDER_PULSE(o), 0x00C0) + 0x0140u);     /* $0140 and the pulse */
     RIDER_PULSE(o) = (uint8_t)(RIDER_PULSE(o) + 2u);
-    speed = (uint16_t)((pulse >> 8) + 0x0140u);     /* $0140 and the pulse's product's two middle bytes */
     velocity = velocity_from_angle(RIDER_ANGLE(o), speed);
     o->vx = (int16_t)velocity.x;
     o->vy = (int16_t)velocity.y;
@@ -361,8 +366,10 @@ static void stop_at_place_of_rider(unsigned slot)
 
     if (object_px_x(o) >= 0x100)
         return;
-    arg = (uint8_t)(g.objects[(uint8_t)(o->substate << 1)].start_arg & 0x7Fu);
-    if (object_px_x_in_screen(o) >= stage4_rider_place(arg))
+    /* only substate 0 calls this, and the original's Y register, which its dispatch leaves as the substate doubled, is then 0: it
+       reads the start argument of slot 0 (Richter's object) */
+    arg = (uint8_t)(g.objects[PLAYER_SLOT].start_arg & 0x7Fu);
+    if (object_px_x(o) >= stage4_rider_place(arg))
         return;
     o->vx = 0x0020;
     o->substate++;
@@ -387,7 +394,7 @@ static void bounce_to_rest(unsigned slot)
         o->state = 0x02;                        /* @routine 07DD:7DD StartState2_07DD */
         return;
     }
-    speed = stage4_bounce_speed((uint8_t)(RIDER_BOUNCES(o) << 1));
+    speed = stage4_bounce_speed(RIDER_BOUNCES(o));
     o->vy = (int16_t)speed;
     RIDER_BOUNCES(o)++;
 }
@@ -422,7 +429,11 @@ static void by_substate(unsigned slot)
     case 0: stop_at_place_of_rider(slot); break;
     case 1: bounce_to_rest(slot); break;
     case 2: drift_away_when_far(slot); break;
-    default: break;
+    /* The original's table has 3 entries (0 to 2), each named by a case above; a substate past them indexes code bytes there, so the
+     * original has no handler for it. */
+    default:
+        fprintf(stderr, "rondo: by_substate: substate %u is past its table of 3 entries\n", (unsigned)(g.objects[slot].substate));
+        exit(1);
     }
 }
 
@@ -448,6 +459,10 @@ void stage4_kind_33(unsigned slot)
             object_clear(slot);
         break;
     case 5: by_substate(slot); break;
-    default: break;
+    /* The original's table has 6 entries (0 to 5), each named by a case above; a state past them indexes code bytes there, so the
+     * original has no handler for it. */
+    default:
+        fprintf(stderr, "rondo: stage4_kind_33: state %u is past its table of 6 entries\n", (unsigned)(o->state));
+        exit(1);
     }
 }

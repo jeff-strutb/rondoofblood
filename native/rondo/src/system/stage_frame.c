@@ -2,6 +2,9 @@
  * stage_frame.c: the frame of a stage (src/rondo/system/stage_main.c RunStageFrame, stage_frame.c StepScrollAndRunObjects):
  * the tick, the player and the camera, the objects, the ending effect.
  */
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "object/object.h"
 #include "player/player_internal.h"
 #include "data/tally_tables.h"
@@ -73,11 +76,15 @@ static WaitRun run_stage_frame(void)
             return run;
         at = 6;
         /* fall through */
-    default:
+    case 6:
         run = stage_ending_step();
         if (run == WAIT_ON)
             return run;
         break;
+    default:
+        /* `at` is this function's own resume point (0 to 6, set above); the original has no table for it */
+        fprintf(stderr, "rondo: run_stage_frame: resume point %u is past the last, 6\n", (unsigned)at);
+        exit(1);
     }
     at = 0;
     if (g.stage_flags & DONE_BIT) {
@@ -96,7 +103,7 @@ static WaitRun run_stage_frame(void)
 /*
  * The stage overlay's entry 0: the stage's frame, by the sub-mode (the overlay's own jump table at its start, by g.game_sub_mode:
  * 0 the stage start, 1 the play step, 2 the entrance, 3 the cleared stage, 4 the death, 5 the stage's frame, 6 the
- * tally after the boss, system/stage_tally.c). Each is a routine that can wait; the sub-modes not converted yet print once and do nothing.
+ * tally after the boss, system/stage_tally.c). Each is a routine that can wait.
  */
 WaitRun stage_sub_start(void);          /* @routine 024D:02D StageStart */
 WaitRun stage_sub_play(void);           /* @routine 024D:1BA StageSubStepPlay */
@@ -120,11 +127,14 @@ static WaitRun stage_dispatch(void)
     case 5:
         return run_stage_frame();
     case 6:
-        /* the table's seventh word, $933F: the tally in the long build (12CF:33F); in the first build SaveAndMapStageBanks
-           (024F:33F), whose bank mapping is the data layer's in the port and which nothing there reaches */
+        /* the table's seventh word, $933F: the tally in the long build (12CF:33F), SaveAndMapStageBanks in the first build (024F:33F);
+           tally_present() says which stages have the tally */
         return tally_present() ? stage_sub_tally() : WAIT_DONE;
     default:
-        return WAIT_DONE;
+        /* the overlay's table at $801F (sector 0x24D offset 0x1F) has 7 words, $802D $81BA $82E5 $8400 $87A1 $8851 $933F; the words
+           after it ($0620, $2040) are not routines */
+        fprintf(stderr, "rondo: stage_dispatch: game sub-mode %u is past the table's 7 sub-modes\n", (unsigned)g.game_sub_mode);
+        exit(1);
     }
 }
 

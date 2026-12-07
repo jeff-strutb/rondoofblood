@@ -7,15 +7,16 @@
  * Item 7's part (kind 7) follows the attack's object. Item 8 is eight objects (kind 8, slots 5 to 12), each circling out
  * along its own angle while it scales its fall by the cosine. Kind 9 is four pieces in slots 5 to 8.
  *
- * Each kind's handler runs the routine its state names (a state past a kind's last does nothing: the original would have run
- * on through the bytes after its table, which no object reaches).
+ * Each kind's handler runs the routine its state names. Item 3's states are a table of three words: a state past them stops the
+ * run with a message (the original would have run on through the bytes after the table). Item 6's and the pieces' states are
+ * chains of compares in the original, whose last branch every remaining state takes.
  */
 #include "audio/audio.h"
 #include "data/maria_d4_tables.h"
 #include "math/math.h"
 #include "object/object.h"
 #include "player/maria_d4.h"
-#include "player/player_place.h"
+#include "player/maria_internal.h"
 
 /* Maria is object 0. */
 #define MARIA (&g.objects[0])
@@ -27,7 +28,7 @@
 
 enum {
     SLOT_ITEM = 5,                          /* the slot item objects are made in (item 3, 6, 8 may also use 8) */
-    BELOW_SCREEN = 1, ABOVE = 0xFF,         /* Y high bytes */
+    ITEM3_STATES = 3,                       /* the words of MariaItem3States ($CF41) */
 
     /* item 7's part, kind 7 */
     PART_SPRITE_SET = 3, PART_FRAME = 0x13, PART_DOWN = 7, PART_HITBOX_DY = 6, PART_HALF = 8, PART_HIT_KIND = 0x0C,
@@ -52,7 +53,7 @@ enum {
     I6_HIT_KIND = 0x0C, I6_SPRITE_SET = 1, I6_FRAME = 0x2D, I6_LAND_ANIMATION = 0x0B, I6_LAND_SPEED_Y = 0x0E,
     I6_LAND_BIT = 0x10, I6_PROBE_DOWN = 8, I6_LAST_PIECE_SLOT = 0x0B, KIND_I6_PIECE = 0x14, I6_BROKEN_FRAME = 0x30,
     I6_BROKEN_TIMER = 0x20,
-    P6_FIRST_SLOT = 6, P6_FALL = 0xFFD0, P6_HALF_H = 4, P6_HALF_W = 6, P6_DX = 0xFC, P6_HIT_KIND = 5,
+    P6_FIRST_SLOT = 6, P6_FALL = -0x30, P6_HALF_H = 4, P6_HALF_W = 6, P6_DX = -4, P6_HIT_KIND = 5,
 
     /* item 8, kind 8 */
     KIND8 = 8, I8_LAST_SLOT = 12, I8_SOUND = 0x0A, I8_ACROSS = 2, I8_DOWN = -2, I8_HALF_H = 8, I8_HALF_W = 5, I8_HIT_KIND = 6,
@@ -181,7 +182,7 @@ void maria_item4_object(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (object_y_screen(MARIA) == BELOW_SCREEN) {
+    if (maria_y_below_screen(MARIA)) {
         object_clear(slot);
         return;
     }
@@ -230,9 +231,9 @@ static void item3_fly(unsigned slot)
     Object *o = &g.objects[slot];
 
     maria_object_move(slot);
-    if (maria_object_animation_ended_after_tick(slot)) {
+    if (maria_object_animation_running(slot)) {
         HIT_KIND(o) = I3_HIT_KIND_LATE;
-        maria_object_set_animation(slot, (uint8_t)(ANIMATION(o) + 1));
+        maria_object_set_animation(slot, (uint8_t)(o->animation + 1));
         maria_object_next_state(slot);
         return;
     }
@@ -272,7 +273,9 @@ void maria_item3(unsigned slot)
     case 0: item3_start(slot); break;
     case 1: item3_fly(slot); break;
     case 2: item3_rush(slot); break;
-    default: break;
+    default:
+        /* MariaItem3States ($CF41) has three words (CF47 CF8F CFCA); the two after it are $D9A6 $8720, not code */
+        maria_stop_past_table("maria_item3", g.objects[slot].state, ITEM3_STATES);
     }
 }
 
@@ -307,7 +310,7 @@ static void item6_piece_fly(unsigned slot)
     maria_object_animation_tick(slot);
     maria_object_move(slot);
     maria_object_fall_capped(slot);
-    if (object_y_screen(&g.objects[slot]) == ABOVE)
+    if (maria_y_above_screen(&g.objects[slot]))
         object_clear(slot);
 }
 
@@ -373,17 +376,17 @@ void maria_item6(unsigned slot)
     case 1:
         maria_object_move(slot);
         maria_object_fall_capped(slot);
-        if (object_y_screen(o) == BELOW_SCREEN) {
+        if (maria_y_below_screen(o)) {
             object_clear(slot);             /* the record goes through MariaKind2Clear, which is only ClearObject */
             return;
         }
-        if (object_y_screen(o) != ABOVE && o->vy >= 0) {
+        if (!maria_y_above_screen(o) && o->vy >= 0) {
             found = maria_object_probe_below_any(slot, I6_PROBE_DOWN, &depth);
             if (found != 0 && maria_object_probe_below(slot, 0) == 0) {
                 found = maria_object_probe_below_any(slot, I6_PROBE_DOWN, &depth);
-                player_place_y_add(o, -(int)depth);
+                object_add_px_y_in_screen(o, -(int)depth);
                 maria_object_stop(slot);
-                o->y &= ~0xFFu;
+                maria_whole_pixel_y(o);
                 if (found & I6_LAND_BIT)
                     maria_set_velocity_y_from_table(slot, I6_LAND_SPEED_Y);
                 maria_object_start_animation(slot, I6_LAND_ANIMATION);
@@ -395,7 +398,7 @@ void maria_item6(unsigned slot)
         return;
     case 2:
         maria_object_move(slot);
-        if (!maria_object_animation_ended_after_tick(slot))
+        if (!maria_object_animation_running(slot))
             return;
         for (piece = slot + 1;; piece++) {
             Object *p = &g.objects[piece];
@@ -413,6 +416,8 @@ void maria_item6(unsigned slot)
         maria_object_next_state(slot);
         return;
     default:
+        /* the reference (maria_objects_items2.c:222-317) is a chain of compares for states 0, 1 and 2: this is its last branch, which
+           every other state takes */
         maria_object_move(slot);
         if (--ANIMATION_TIMER(o) == 0)
             object_clear(slot);
@@ -467,17 +472,21 @@ void maria_item8(unsigned slot)
         maria_object_against_scroll(slot);
         return;
     }
-    vy = (uint16_t)(scale_by_cosine(OBJECT_FLY_ANGLE(o), I8_SPEED) >> 8);
+    vy = (uint16_t)scale_by_cosine(OBJECT_FLY_ANGLE(o), I8_SPEED);
     OBJECT_FLY_ANGLE(o) = (uint8_t)(OBJECT_FLY_ANGLE(o) + I8_TURN);
     o->vy = (int16_t)vy;
     maria_object_move(slot);
+    /* the reference reads the hitbox column at hit_by_slot, a byte the hit test stored (maria_objects_items2.c:474-475); the column
+       is OBJECT_SLOTS long, so a larger value stops the run */
+    if (HIT_BY_SLOT(o) >= OBJECT_SLOTS)
+        maria_stop_past_table("maria_item8 hit_by_slot", HIT_BY_SLOT(o), OBJECT_SLOTS);
     if (g.objects[HIT_BY_SLOT(o)].hitbox_on == STRUCK && (HIT_RESULT(o) == 1 || HIT_RESULT(o) == 2)) {
         ANIMATION_TIMER(o) = 1;
         HIT_RESULT(o) = 0;
         o->hitbox_on = 0;
         return;
     }
-    if (!maria_object_animation_ended_after_tick(slot))
+    if (!maria_object_animation_running(slot))
         return;
     g.item_first_use = 1;
     object_clear(slot);

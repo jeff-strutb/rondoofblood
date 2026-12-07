@@ -7,6 +7,7 @@
 #include "data/object_tables.h"
 #include "math/math.h"
 #include "object/object.h"
+#include "system/progress.h"
 
 #define HIT_TEST_LAST_SLOT 0x57u        /* the objects the hit test runs on, from here down to OBJECT_FIRST_ENEMY */
 #define HITBOX_FIRST_SIDE_BIT 0x80u     /* hitbox_on bit 7: tests the first other-side slot only, else the last */
@@ -14,11 +15,13 @@
 #define DROP_MIN_HIT 5u                 /* a hit of this much or more can drop an item */
 #define FIRST_FREE_FOR_DROP 0x30u
 #define END_FREE_FOR_DROP 0x40u
+#define HURT_FLASH_ATTRIBUTE 0x86u     /* the sprite attribute (palette and priority bits, the engine's form) the hurt flash shows */
 
-/* An 8-bit offset turned round when the object faces left (the two's complement of the byte). */
-static uint8_t faced_offset(const Object *o)
+/* The X offset turned round when the object faces left: the byte's two's complement (hitbox_position.c: `~a + 1` on the byte, then
+   the sign extended), so an offset of -128 stays -128. */
+static int8_t faced_offset(const Object *o)
 {
-    return o->facing_left ? (uint8_t)(0u - o->hitbox_dx) : o->hitbox_dx;
+    return o->facing_left ? (int8_t)(0u - (uint8_t)o->hitbox_dx) : o->hitbox_dx;
 }
 
 /*
@@ -38,8 +41,8 @@ void hitboxes_compute(void)
 
         if (o->hitbox_on == 0)
             continue;
-        x = (uint16_t)(object_px_x(o) + (int8_t)faced_offset(o));
-        y = (uint16_t)(object_px_y(o) + (int8_t)o->hitbox_dy);
+        x = (uint16_t)(object_px_x(o) + faced_offset(o));
+        y = (uint16_t)(object_px_y(o) + o->hitbox_dy);
         g.hitbox_pos.x[slot] = x;
         g.hitbox_pos.y[slot] = y;
     }
@@ -81,10 +84,10 @@ void hit_report_handler(unsigned object, unsigned hit, const HitSpot *spot)
     g.objects[object].hit_taken = HIT_KIND(&g.objects[hit]);
 }
 
-/* |a - b| as the byte the original compares (a borrow takes the two's complement of the difference). */
+/* |a - b| of two bytes (the original takes the two's complement of the difference after a borrow: the same value). */
 static uint8_t byte_distance(uint8_t a, uint8_t b)
 {
-    return a >= b ? (uint8_t)(a - b) : (uint8_t)(0u - (uint8_t)(a - b));
+    return a >= b ? (uint8_t)(a - b) : (uint8_t)(b - a);
 }
 
 /*
@@ -105,23 +108,27 @@ void hit_test_object(unsigned slot, HitHandler (*handler_of)(uint8_t kind))
     HitSpot spot;
     uint16_t x, y;
     uint8_t kind;
-    int other;
+    unsigned start, other = 0;
+    bool found = false;
 
     o->hit_taken = 0;
     if (o->hitbox_on == 0 || (o->hitbox_half_w | o->hitbox_half_h) == 0)
         return;
-    x = (uint16_t)(object_px_x(o) + (int8_t)faced_offset(o));
+    x = (uint16_t)(object_px_x(o) + faced_offset(o));
     spot.x_in_screen = (uint8_t)x;
     if (x >= 0x100)
         return;
-    y = (uint16_t)(object_px_y(o) + (int8_t)o->hitbox_dy);
+    y = (uint16_t)(object_px_y(o) + o->hitbox_dy);
     spot.y_in_screen = (uint8_t)y;
     if (y >= 0x100)
         return;
-    for (other = (o->hitbox_on & HITBOX_FIRST_SIDE_BIT) ? 0 : (int)OTHER_SIDE_LAST_SLOT; other >= 0; other--) {
-        const Object *t = &g.objects[other];
+    start = (o->hitbox_on & HITBOX_FIRST_SIDE_BIT) ? 0 : OTHER_SIDE_LAST_SLOT;
+    for (unsigned n = 0; n <= start && !found; n++) {
+        const Object *t;
         uint8_t wide, tall;
 
+        other = start - n;
+        t = &g.objects[other];
         if (t->hitbox_on == 0 || (g.hitbox_pos.x[other] | g.hitbox_pos.y[other]) >= 0x100)
             continue;
         wide = (uint8_t)(o->hitbox_half_w + t->hitbox_half_w);
@@ -130,9 +137,9 @@ void hit_test_object(unsigned slot, HitHandler (*handler_of)(uint8_t kind))
             continue;
         if (byte_distance(spot.y_in_screen, (uint8_t)g.hitbox_pos.y[other]) >= tall)
             continue;
-        break;
+        found = true;
     }
-    if (other < 0)
+    if (!found)
         return;
     HIT_BY_SLOT(&g.objects[other]) = (uint8_t)slot;
     g.hit_slot = (uint8_t)other;
@@ -141,7 +148,7 @@ void hit_test_object(unsigned slot, HitHandler (*handler_of)(uint8_t kind))
         HitHandler handler = handler_of(kind);
 
         if (handler)
-            handler(slot, (unsigned)other, &spot);
+            handler(slot, other, &spot);
     }
 }
 
@@ -207,11 +214,11 @@ void object_sound_if_on_first_screen(uint8_t command, unsigned slot)
  * gets an extra life.
  * WAITS: no.
  */
-static void score_for_kind(unsigned slot, ObjectOverlay overlay)
+static void score_for_kind(unsigned slot, ObjectTablesStage stage)
 {
     if (g.hit_attack_flags & 0x01)
         return;
-    if (score_add_word(kind_score(overlay, g.objects[slot].kind)))
+    if (score_add_points(kind_score(stage, g.objects[slot].kind)))
         give_extra_life();
 }
 
@@ -256,7 +263,7 @@ static void score_for_kind(unsigned slot, ObjectOverlay overlay)
  * starts in a free slot from $30 at the object's place.
  * WAITS: no.
  */
-static void drop_item_when_hit(unsigned slot, ObjectOverlay overlay)
+static void drop_item_when_hit(unsigned slot, ObjectTablesStage stage)
 {
     const Object *o = &g.objects[slot];
     uint8_t bits, row, item;
@@ -268,9 +275,9 @@ static void drop_item_when_hit(unsigned slot, ObjectOverlay overlay)
     if (bits == 0)
         return;
     row = (uint8_t)(bits - 1);
-    if (next_random(&g.random) >= drop_chance_limit(overlay, row))
+    if (next_random(&g.random) >= drop_chance_limit(stage, row))
         return;
-    item = drop_item_kind(overlay, (uint8_t)((object_player_distance_sum(slot, false) & 0x0Fu) + (uint8_t)(row << 4)));
+    item = drop_item_kind(stage, (uint8_t)((object_player_distance_sum(slot) & 0x0Fu) + (uint8_t)(row << 4)));
     free_slot = object_find_free(FIRST_FREE_FOR_DROP, END_FREE_FOR_DROP);
     if (free_slot >= 0)
         object_start_at_place(item, slot, (unsigned)free_slot);
@@ -295,12 +302,12 @@ static void drop_item_when_hit(unsigned slot, ObjectOverlay overlay)
  * object is on the first screen: the overlay's table of sounds, indexed by those bits less one.
  * WAITS: no.
  */
-static void play_hit_sound(unsigned slot, ObjectOverlay overlay)
+static void play_hit_sound(unsigned slot, ObjectTablesStage stage)
 {
     uint8_t bits = (uint8_t)((g.objects[slot].hit_reaction >> 5) & 7);
 
     if (bits != 0)
-        object_sound_if_on_first_screen(hit_play_sound_command(overlay, (uint8_t)(bits - 1)), slot);
+        object_sound_if_on_first_screen(hit_play_sound_command(stage, (uint8_t)(bits - 1)), slot);
 }
 
 /*
@@ -313,7 +320,7 @@ static void play_hit_sound(unsigned slot, ObjectOverlay overlay)
  * that number is 7), or, with no number, is marked dead and its hit state cleared.
  * WAITS: no.
  */
-void object_hit(unsigned slot, ObjectOverlay overlay)
+void object_hit(unsigned slot, ObjectTablesStage stage)
 {
     Object *o = &g.objects[slot];
     bool kill_now = false;
@@ -338,29 +345,29 @@ void object_hit(unsigned slot, ObjectOverlay overlay)
     if (!kill_now) {
         bool alive;
 
-        if (o->health & 0x80)
+        if (object_health_none(o))
             return;
         if (o->hit_taken == 0)
             return;
-        damage = hit_damage(overlay, o->damage_row, o->hit_taken);
+        damage = hit_damage(stage, o->damage_row, o->hit_taken);
         if (damage == 0)
             return;
-        o->invuln_timer = hit_invulnerable_frames(overlay, o->hit_taken);
-        o->hurt_timer = hit_hurt_frames(overlay, o->hit_taken);
+        o->invuln_timer = hit_invulnerable_frames(stage, o->hit_taken);
+        o->hurt_timer = hit_hurt_frames(stage, o->hit_taken);
         o->saved_attr = o->sprite_attr;
-        o->sprite_attr = 0x86;
+        o->sprite_attr = HURT_FLASH_ATTRIBUTE;
         o->hit_reaction |= 0x03;
         alive = o->health >= damage;
         o->health = (uint8_t)(o->health - damage);
         if (alive) {
-            object_sound_if_on_first_screen(hit_sound_command(overlay, (uint8_t)((o->hit_status >> 3) & 0x03)), slot);
+            object_sound_if_on_first_screen(hit_sound_command(stage, (uint8_t)((o->hit_status >> 3) & 0x03)), slot);
             return;
         }
     }
     (void)record_object_event(slot);
-    score_for_kind(slot, overlay);
-    drop_item_when_hit(slot, overlay);
-    play_hit_sound(slot, overlay);
+    score_for_kind(slot, stage);
+    drop_item_when_hit(slot, stage);
+    play_hit_sound(slot, stage);
     number = o->hit_status & 0x07;
     if (number == 0) {
         o->loop_flags &= 0xFB;

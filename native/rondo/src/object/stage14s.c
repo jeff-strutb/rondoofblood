@@ -1,25 +1,25 @@
 /*
- * stage14s.c: zStage 14's secret route's object overlay (the record's sector 16C9 set): the dispatch by kind of its table at
- * $AB0D, which names the same common objects as the other stages' (the candle, the things an enemy drops, the debris, the
- * thrown item, the score marker, the gate and the tile piece) and the stage's own kinds. A kind not converted yet prints its
- * number once on stderr and does nothing.
+ * stage14s.c: zStage 14's secret route's object overlay: the dispatch by kind, which names the same common objects as the other stages' (the candle, the things an enemy drops, the debris, the
+ * thrown item, the score marker, the gate and the tile piece) and the stage's own kinds. A kind past the table's last
+ * entry ($2C) stops the run with a message.
  *
- * The stage's own kinds (kind, the handler's address in the overlay, the record's routine where the record names it):
- *   $20  $BD95  StartFrameByArgSet6_16CC
- *   $21  $B14B  CountHitsThenState16CB
- *   $22  $B6EC  LoadThenScatterAlongList
- *   $23  $B86E  JumpByStateTable16CC06E
- *   $24  $BA3C  StateWhileOwner16CC
- *   $25  $BA97  FollowSlot16ThenHold16CC
- *   $26  $BB6D  JumpByStateTable16CC36D
- *   $27  $B76A  JumpByStateTable16CB76A
- *   $28  $BBF4  JumpByStateTable16CC3F4
- *   $29  $AEFC  SubStepPickup16CA6FC
- *   $2A  $B092  FlungObject16CB
- *   $2B  $BCA5  DropThenScatter16CC
- *   $2C  $BCF5  LoadByArgTables16CC
+ * The stage's own kinds (kind, the record's routine where the record names it):
+ *   $20  StartFrameByArgSet6_16CC
+ *   $21  CountHitsThenState16CB
+ *   $22  LoadThenScatterAlongList
+ *   $23  JumpByStateTable16CC06E
+ *   $24  StateWhileOwner16CC
+ *   $25  FollowSlot16ThenHold16CC
+ *   $26  JumpByStateTable16CC36D
+ *   $27  JumpByStateTable16CB76A
+ *   $28  JumpByStateTable16CC3F4
+ *   $29  SubStepPickup16CA6FC
+ *   $2A  FlungObject16CB
+ *   $2B  DropThenScatter16CC
+ *   $2C  LoadByArgTables16CC
  */
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "object/gate.h"
 #include "object/object.h"
@@ -29,28 +29,18 @@
 #include "object/stage14s.h"
 #include "system/dev_state.h"
 
-#define KINDS 256u
-
-static void unconverted(unsigned slot)
-{
-    static uint8_t said[KINDS];
-    uint8_t kind = g.objects[slot].kind;
-
-    if (!said[kind]) {
-        said[kind] = 1;
-        fprintf(stderr, "rondo: object kind $%02X is not converted yet (zStage 14 secret's dispatch): a stand-in does nothing\n", kind);
-    }
-}
+#define LAST_ENTRY 0x2Cu   /* the table holds 44 words, kinds $01 to $2C; the next words are $0060 and $0100, not code */
 
 /*
- * @routine 16C9:313 DispatchByKind16C9 (the table is at $AB0D; kind 0 does nothing)
+ * @routine 16C9:000 RunObjects16C9 (kind 0 does nothing)
  * @routine 16CA:01D TilePieceObject16CA
  * WHAT IT DOES: Sends an object to the code its kind names (the overlay's table holds one address per kind, kind 1 first).
  * WAITS: no.
  */
 static void dispatch(unsigned slot)
 {
-    /* the table is indexed by the kind less one, doubled in a byte: a kind from $81 on goes round to the table's start again */
+    /* the original indexes its table by the kind less one, doubled in a byte (object_loop.c RunObjects16C9: the dispatch by kind is this
+       overlay's own code): a kind from $81 on goes round to the table's start again */
     unsigned kind = g.objects[slot].kind;
     unsigned entry = kind == 0 ? 0 : ((kind - 1u) & 0x7Fu) + 1u;
 
@@ -88,7 +78,7 @@ static void dispatch(unsigned slot)
     /* the overlay's empty handlers */
     case 0x14: case 0x15: case 0x16: case 0x18:
         break;
-    case 0x20: stage2s_kind_20(slot); break;   /* @routine 16CC:595 StartFrameByArgSet6_16CC: stage 2 secret's $20, byte for byte */
+    case 0x20: stage2s_kind_20(slot); break;   /* @routine 16CC:595 StartFrameByArgSet6_16CC */
     case 0x21: stage14s_kind_21(slot); break;
     case 0x22: stage14s_kind_22(slot); break;
     case 0x23: stage14s_kind_23(slot); break;
@@ -99,11 +89,14 @@ static void dispatch(unsigned slot)
     case 0x28: stage14s_kind_28(slot); break;
     case 0x2B: stage14s_kind_2b(slot); break;
     case 0x2C: stage14s_kind_2c(slot); break;
-    case 0x29: secret_pickup(slot, OVERLAY_SECTOR_16C9); break;
-    case 0x2A: secret_piece(slot, OVERLAY_SECTOR_16C9); break;
-    default: unconverted(slot); break;
+    case 0x29: secret_pickup(slot, OBJECT_TABLES_STAGE14S); break;
+    case 0x2A: secret_piece(slot, OBJECT_TABLES_STAGE14S); break;
+    default:
+        /* entry $2D and up: the table (kinds $01 to $2C) ends at kind $2C, and the words after it are not code */
+        fprintf(stderr, "rondo: stage 14 secret dispatch: kind $%02X (table entry $%02X) is past the table's last entry $%02X\n", kind, entry, LAST_ENTRY);
+        exit(1);
     }
 }
 
-const ObjectStage stage14s_objects = { OVERLAY_SECTOR_16C9, dispatch };
+const ObjectStage stage14s_objects = { OBJECT_TABLES_STAGE14S, dispatch };
 STATE_TARGET(stage14s_objects);

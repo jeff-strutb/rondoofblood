@@ -53,6 +53,9 @@
 #define CYCLE_SLOTS 6u
 #define TEXT_PLACES 6u                  /* AFTER_TEXT_PLACES: the cycle's phases */
 #define LAYERS 5u                       /* AFTER_LAYERS */
+#define LISTS_MAX 15u                   /* AFTER_LISTS (src/data/scene_after_data.h) */
+#define LINES_MAX 80u                   /* AFTER_TEXT_LINES: the word table's 80 entries ($89E2 to $8A82; $88F4 to $8994) */
+#define CODES_MAX 32u                   /* AFTER_TEXT_CODES */
 #define LINE_MAX 128u
 #define LAYER_FIRST 1u                  /* scene_after_stage.c LAYER_FIRST */
 #define CYCLE_STEPS_MAX 128u            /* a step is counted in a byte, doubled */
@@ -109,9 +112,12 @@ static void step(const uint8_t *s, unsigned length, const Scene *c)
             tg_fail("scene %02X: command %u has length %u, not %u", c->scene, command, length, 8u + used);
         tg_print("    { .command = %u, .time = 0x%04X, .place = { %u, 0x%04X, 0x%04X, {", command, time, s[3],
                  (unsigned)(s[4] | s[5] << 8), (unsigned)(s[6] | s[7] << 8));
+        /* a list number's bit 7 is not part of the number: it is the flag the list's end reads (cutscene_tables.h list_holds) */
+        bool list_flag = command == COMMAND_PLACE_NEXT || command == COMMAND_PLACE_WORKED;
+
         for (unsigned i = 0; i < used; i++)
-            tg_print(" 0x%02X,", s[8 + i]);
-        tg_print(" } } },\n");
+            tg_print(" 0x%02X,", i == 0 && list_flag ? s[8] & 0x7Fu : s[8 + i]);
+        tg_print(" }, %s } },\n", list_flag && (s[8] & 0x80u) ? "true" : "false");
         if (command == COMMAND_PLACE_NEXT)
             list_reached[s[8] & 0x7Fu] = true;
         else if (command == COMMAND_PLACE_TIMED) {
@@ -322,8 +328,22 @@ static int slide(const Scene *c, unsigned axis, unsigned a)
     return (int16_t)(scene_after_slide_speed(c->scene, 2 * axis, a) | scene_after_slide_speed(c->scene, 2 * axis + 1, a) << 8);
 }
 
+static void check_limits(const Scene *c)
+{
+    for (unsigned i = LISTS_MAX; i < 128u; i++)
+        if (list_reached[i])
+            tg_fail("scene %02X plays list %u, past the %u lists", c->scene, i, LISTS_MAX);
+    for (unsigned i = LINES_MAX; i < LINE_MAX; i++)
+        if (line_reached[i])
+            tg_fail("scene %02X has text line %u, past the %u lines", c->scene, i, LINES_MAX);
+    for (unsigned i = CODES_MAX; i < 256u; i++)
+        if (code_reached[i])
+            tg_fail("scene %02X has pattern code %u, past the %u codes", c->scene, i, CODES_MAX);
+}
+
 static void scene_struct(const Scene *c)
 {
+    check_limits(c);
     tg_print("    {\n        .script = %s_script,\n", c->tag);
     if (c->has_branch)
         tg_print("        .branch = %s_branch,\n", c->tag);

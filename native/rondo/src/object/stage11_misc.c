@@ -106,7 +106,7 @@ void stage11_kind_2d(unsigned slot)
     if (o->state == 0) {
         (void)object_load_record(slot);
         o->frame = stage11_fall_frame(f->picture);
-        if ((object_side_of_player(slot) & 0x01u) != 0)
+        if (object_left_of_player(slot) != 0)
             object_negate_velocity_x(slot);
         return;
     }
@@ -147,7 +147,7 @@ void stage11_kind_2e(unsigned slot)
         o->frame = f->picture;
 }
 
-#define SPIN_VY_HIGH 0x1B
+#define SPIN_VY_WHOLE 0x1B              /* its Y speed's whole part (the reference stores the high byte only) */
 #define SPIN_FIRST_FRAME 0x2C
 
 /*
@@ -165,8 +165,8 @@ void stage11_kind_36(unsigned slot)
 
     if (o->state == 0) {
         (void)object_load_record(slot);
-        o->vx = stage11_spin_speed(o->facing_left);        /* state 0 of a slot started emptied: both speeds were 0 */
-        o->vy = (int16_t)(SPIN_VY_HIGH << 8);
+        object_set_vx_whole(o, (int8_t)(stage11_spin_speed(o->facing_left) >> 8));   /* the reference stores the high byte only: the fraction stays */
+        object_set_vy_whole(o, SPIN_VY_WHOLE);
         object_apply_velocity(slot);
         return;
     }
@@ -220,23 +220,24 @@ void stage11_kind_37(unsigned slot)
     o->hitbox_on = lead->hitbox_on;
 }
 
-#define COPY_AT 0x10u                   /* the stage lists' buffer's byte (the original's $7D10) */
+#define COPY_PAGE 0u                    /* the terrain attribute page the original's $7D00 is */
+#define COPY_FIRST 0x10u                /* and its index (the original's $7D10) */
 
 /*
  * @routine 117B:3C0 CopyRowsThenClear117B
- * WHAT IT DOES: Kind $39. Copies $F0 bytes of the table at $B3EC into the stage lists' buffer from its byte $10 (the original's $7D10)
+ * WHAT IT DOES: Kind $39. Copies $F0 bytes of the table at $B3EC into the terrain attributes of page 0 from index $10 (the original's $7D10)
  * and goes.
  * WAITS: no.
  */
 void stage11_kind_39(unsigned slot)
 {
     for (unsigned i = 0; i < STAGE11_COPY_BYTES; i++)
-        stage_lists_fill(COPY_AT + i, 1, stage11_copy_byte(i));
+        stage_terrain_attribute_set(COPY_PAGE, (uint8_t)(COPY_FIRST + i), stage11_copy_byte(i));
     object_clear(slot);
 }
 
 #define SCRIPT_CHANNEL 4u
-#define SCRIPT_CHANNEL_KIND 3
+#define SCRIPT_CHANNEL_KIND LIST_KIND_COPIES
 
 /*
  * @routine 117B:3AA ScriptByScroll117B
@@ -252,7 +253,7 @@ void stage11_kind_3b(unsigned slot)
         (void)object_load_record(slot);
         return;
     }
-    list_channel_start(SCRIPT_CHANNEL, SCRIPT_CHANNEL_KIND, (uint8_t)(((uint8_t)(g.scroll_x[0] >> 8) >> 1) & 0x07u));
+    list_channel_start(SCRIPT_CHANNEL, SCRIPT_CHANNEL_KIND, (uint8_t)((scroll_px_in_screen(g.scroll_x[0]) >> 1) & 0x07u));
 }
 
 #define DOOR_HALF_W 0x0C
@@ -287,9 +288,7 @@ void stage11_kind_3f(unsigned slot)
 }
 
 #define RASTER_BELOW 0x1D
-#define RASTER_SCREEN_FROM 0x03u
-#define RASTER_SCREEN_END 0x04u
-#define RASTER_LOW_END 0xA0u
+#define RASTER_FROM_X 0x03A0u           /* the level's X from which the effect is off: screen 3 and $A0 */
 
 /*
  * @routine 117A:6FC RasterByLevelX117A
@@ -300,18 +299,11 @@ void stage11_kind_3f(unsigned slot)
 void stage11_kind_40(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint8_t screen;
 
     if (o->state == 0) {
         (void)object_load_record(slot);
         return;
     }
-    screen = g.x_hi_screen[0];
-    if (screen >= RASTER_SCREEN_FROM) {
-        if (screen >= RASTER_SCREEN_END || (uint8_t)(g.scroll_x[0] >> 8) >= RASTER_LOW_END) {
-            g.raster_effect = 0;
-            return;
-        }
-    }
-    g.raster_effect = RASTER_BELOW;
+    /* the reference's tests: the scroll's screen 3 or more and (4 or more, or the X low byte $A0 or more): the level's X from $03A0 */
+    g.raster_effect = scroll_level_x(0) >= RASTER_FROM_X ? 0 : RASTER_BELOW;
 }

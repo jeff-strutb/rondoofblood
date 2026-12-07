@@ -192,13 +192,9 @@ static void run_unit(const TgUnit *u, const char *gen_dir)
             tg_fail("%s (character %u) reads a byte no load of its context wrote", u->name, c);
         free(other);
     }
-    if (!u->by_character) {
-        if (strcmp(by_char[0], by_char[1]) != 0)
-            tg_fail("%s differs by character", u->name);
-        write_file(gen_dir, u->name, u->header, by_char[0]);
-    } else {
-        tg_fail("%s: a unit by character is not written yet", u->name);
-    }
+    if (strcmp(by_char[0], by_char[1]) != 0)
+        tg_fail("%s differs by character", u->name);
+    write_file(gen_dir, u->name, u->header, by_char[0]);
     free(by_char[0]);
     free(by_char[1]);
 }
@@ -297,56 +293,98 @@ void tg_i16_array(const char *field, unsigned count, int16_t (*at)(unsigned i))
     array_close();
 }
 
-#define LIST_PAIRS_MAX 128              /* a list's step indexes it by (step << 1) in a byte (StepObjectFrames) */
-#define OBJECT_BANK_LOW 8u              /* the objects' overlay: bank 8 at $A000, bank 9 at $C000 (object_tables.c overlay_bytes) */
+#define LIST_PAIRS_MAX 128              /* the most pairs a list can have: its step is read at twice the step, in a byte (StepObjectFrames) */
 
-/* A frame list. StepObjectFrames read the pair at (step << 1) in a byte from the list's start, whatever its end mark says: a step
-   carried over from a longer list (one changed without the step set back) reads on past the mark. So a list in the loaded banks is
-   printed as the 128 pairs from its start, the bytes the original read at every step: the core's two fills prove the context wrote
-   them all. The banks are one array, bank after bank, so 256 bytes from a list near a bank's end run on into the next bank's: what the
-   original read only where the next window maps the next bank, which is the objects' overlay's two banks (8 then 9); a list that
-   runs past any other bank's end fails.
-   A list outside the banks (an overlay image a unit reads from the disc: the cutscenes', the after-stage scenes', the ending's, the
-   file menu's) is printed to its end mark: their objects each play one list from a cleared object, from step 0, so no step carries
-   over (menu/cutscene.c, scene_after_stage.c, ending_objects.c, file_map.c, file_menu.c). */
-void tg_frame_list(const char *name, const uint8_t *bytes)
+/* The pairs of a list from its start to its end mark, the mark not counted. */
+static unsigned list_pairs(const char *name, const uint8_t *bytes)
 {
-    const uint8_t *banks = loaded_bank(0);
-    ptrdiff_t place = bytes - banks;
     unsigned pairs = 0;
 
-    if (getenv("TABLEGEN_TRACE"))
-        fprintf(stderr, "tablegen: list %s\n", name);
     while (pairs < LIST_PAIRS_MAX && bytes[2u * pairs] != 0)
         pairs++;
     if (pairs == LIST_PAIRS_MAX)
-        tg_fail("frame list %s has no end within %u pairs", name, LIST_PAIRS_MAX);
-    tg_print("static const FrameHold %s[] = {", name);
-    if (place >= 0 && place < (ptrdiff_t)(DATA_BANKS * BANK_BYTES)) {
-        unsigned bank = (unsigned)(place / BANK_BYTES);
-
-        if ((unsigned)(place % BANK_BYTES) + 2u * LIST_PAIRS_MAX > BANK_BYTES && bank != OBJECT_BANK_LOW)
-            tg_fail("frame list %s's 128 pairs run past the end of bank %u, whose next window is not the next bank", name, bank);
-        for (unsigned i = 0; i < LIST_PAIRS_MAX; i++)
-            tg_print("%s{ %u, 0x%02X },", i % 8 == 0 ? "\n    " : " ", bytes[2u * i], bytes[2u * i + 1u]);
-        tg_print("\n};\n");
-        return;
-    }
-    for (unsigned i = 0; i < pairs; i++)
-        tg_print("%s{ %u, 0x%02X },", i % 8 == 0 ? "\n    " : " ", bytes[2u * i], bytes[2u * i + 1u]);
-    tg_print("%s{ 0, 0 }\n};\n", pairs % 8 == 0 ? "\n    " : " ");
+        tg_fail("frame list %s has no end mark within %u pairs", name, LIST_PAIRS_MAX);
+    return pairs;
 }
 
-void tg_frame_list_first(const char *name, const uint8_t *bytes, unsigned pairs)
+/* Prints `count` pairs from `bytes` as `name`_pairs (none: no array), then `name` as the FrameList of them: a one-element array of
+   FrameListData (the pairs, the count, no pairs past the mark), so `name` stands wherever a FrameList's initializer does. */
+static void print_list(const char *name, const uint8_t *bytes, unsigned count)
 {
-    unsigned end = 0;
+    if (count != 0) {
+        tg_print("static const FrameHold %s_pairs[] = {", name);
+        for (unsigned i = 0; i < count; i++)
+            tg_print("%s{ %u, 0x%02X },", i % 8 == 0 ? "\n    " : " ", bytes[2u * i], bytes[2u * i + 1u]);
+        tg_print("\n};\n");
+    }
+    if (count != 0)
+        tg_print("static const FrameListData %s[1] = { { %s_pairs, %uu, NULL, 0u } };\n", name, name, count);
+    else
+        tg_print("static const FrameListData %s[1] = { { NULL, 0u, NULL, 0u } };\n", name);
+}
 
-    while (end < LIST_PAIRS_MAX && bytes[2u * end] != 0)
-        end++;
-    if (pairs > LIST_PAIRS_MAX || end >= pairs)
-        tg_fail("frame list %s: %u pairs do not hold its end mark at %u", name, pairs, end);
-    tg_print("static const FrameHold %s[] = {", name);
-    for (unsigned i = 0; i < pairs; i++)
-        tg_print("%s{ %u, 0x%02X },", i % 8 == 0 ? "\n    " : " ", bytes[2u * i], bytes[2u * i + 1u]);
+/* A frame list: its pairs up to its end mark, which is not printed (the list's count says where it lies). */
+/* The pairs `from` to `from + count` of a list's bytes (any pair, however its hold reads) as `name`_past, or NULL for none. */
+static void print_past(const char *name, const uint8_t *bytes, unsigned first, unsigned count)
+{
+    if (count == 0)
+        return;
+    tg_print("static const FrameHold %s_past[] = {", name);
+    for (unsigned i = 0; i < count; i++)
+        tg_print("%s{ %u, 0x%02X },", i % 8 == 0 ? "\n    " : " ", bytes[2u * (first + i)], bytes[2u * (first + i) + 1u]);
+    tg_print("\n};\n");
+}
+
+/* A frame list whose `count` pairs before the end mark are followed, after the mark, by `past` more pairs the original reads on a
+   carried step: the pairs from step count + 1 on. */
+void tg_frame_list_past(const char *name, const uint8_t *bytes, unsigned count, unsigned past)
+{
+    if (count != 0) {
+        tg_print("static const FrameHold %s_pairs[] = {", name);
+        for (unsigned i = 0; i < count; i++)
+            tg_print("%s{ %u, 0x%02X },", i % 8 == 0 ? "\n    " : " ", bytes[2u * i], bytes[2u * i + 1u]);
+        tg_print("\n};\n");
+    }
+    print_past(name, bytes, count + 1u, past);
+    tg_print("static const FrameListData %s[1] = { { ", name);
+    if (count != 0)
+        tg_print("%s_pairs, ", name);
+    else
+        tg_print("NULL, ");
+    tg_print("%uu, ", count);
+    if (past != 0)
+        tg_print("%s_past, ", name);
+    else
+        tg_print("NULL, ");
+    tg_print("%uu } };\n", past);
+}
+
+void tg_frame_list(const char *name, const uint8_t *bytes)
+{
+    if (getenv("TABLEGEN_TRACE"))
+        fprintf(stderr, "tablegen: list %s\n", name);
+    print_list(name, bytes, list_pairs(name, bytes));
+}
+
+void tg_glyph_sources(const char *name, const uint16_t *codes, unsigned count)
+{
+    tg_print("static const FileMenuGlyph %s_sources[] = {", name);
+    for (unsigned i = 0; i < count; i++) {
+        const char *source = "GLYPH_FONT";
+
+        if (i % 2 == 0) {
+            if (codes[i] >> 8 == 0x9Cu)
+                source = "GLYPH_FIRST";
+        } else if (codes[i] == 0x9CC9u) {
+            source = "GLYPH_C9";
+        } else if (codes[i] == 0x9C72u) {
+            source = "GLYPH_72";
+        } else if (codes[i] == 0xE081u) {
+            source = "GLYPH_E081";
+        }
+        tg_print("%s%s,", i % 4 == 0 ? "\n    " : " ", source);
+    }
+    if (count == 0)
+        tg_print(" GLYPH_FONT");
     tg_print("\n};\n");
 }

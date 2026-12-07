@@ -98,8 +98,9 @@ void maria_object_place_by_state(unsigned slot)
 
 /*
  * @routine 01E1:706 MariaClaimKind3Slot
+ * @routine 01C0:045 RichterClaimKind3Slot (the same bytes at his address: the reference's claim_kind3_slot serves both)
  * WHAT IT DOES: Makes sure a companion of kind 3 is out: slot 1 when it is empty; nothing when slot 1 holds kind 3; else slot 2
- * when it is empty. (The same as Richter's RichterClaimKind3Slot.)
+ * when it is empty.
  * WAITS: no.
  */
 void maria_claim_kind3_slot(void)
@@ -158,7 +159,8 @@ bool maria_object_hit_by_checked(unsigned slot)
  * WHAT IT DOES: Puts an object's Y ten rows above hers, and three more unless her frame is $42.
  * WAITS: no.
  * UNCLEAR: the second step takes the high byte of the result from HER Y high byte again (the record, and the bytes at $CE30, load
- * her $2C78 and not the object's), so a borrow out of the first step is lost when her Y low byte is below 10. Kept as it is.
+ * her $2C78 and not the object's): the object's Y becomes the start of her screen plus its own low byte less 3 (the screen less a
+ * borrow of this subtraction alone), so the first step's borrow, when her Y low byte is below 10, is lost. Kept as it is.
  */
 void maria_object_above_player(unsigned slot)
 {
@@ -169,9 +171,7 @@ void maria_object_above_player(unsigned slot)
     if (maria()->frame == FRAME_HIGHER)
         return;
     low = object_px_y_in_screen(o);
-    /* the screen is hers less the borrow of this step alone: her screen over the object's low byte (the quirk of the original), less
-       ABOVE_HER_MORE as one 16-bit subtraction, whose borrow from the low byte into the screen is that step's borrow */
-    object_set_px_y(o, (uint16_t)((object_y_screen(maria()) << 8) + low - ABOVE_HER_MORE));
+    object_set_px_y(o, (uint16_t)(object_px_y(maria()) - object_px_y_in_screen(maria()) + low - ABOVE_HER_MORE));
 }
 
 /*

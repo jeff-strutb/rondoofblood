@@ -37,10 +37,11 @@
    those kinds use are ThrownItemOwn (player_items_objects.c: columns 0 to 2; kind 4 and $0A use the first two, the third is kind 3's)
    and ObjectHitOwn (columns $3828 to $38D8): nothing of them is at $3670. */
 typedef OBJECT_OWN_VIEW {
-    uint8_t unused[OWN_3568];
+    uint8_t unused[2];
     uint32_t angle;                     /* 24 bits: bits 8 to 23 the whole part, bits 0 to 7 the fraction */
 } PlayerObjectAngle;
 OBJECT_OWN_FITS(PlayerObjectAngle);
+OBJECT_OWN_PLACE(PlayerObjectAngle, angle, 2);
 
 static inline uint32_t object_angle(Object *o)
 {
@@ -103,7 +104,7 @@ void player_check_item_hearts(void);
 /* @routine 01BB:7DD RichterNoteItemPress: notes that the item button was pressed. */
 void player_note_item_press(void);
 
-/* ---- wanted from n-object (object/object.h, not in this tree yet): declared here once, for every file of player/ ---- */
+/* ---- from the object system (object/object.h): declared here once, for every file of player/ ---- */
 /* ClearObject: the slot emptied. */
 void object_clear(unsigned slot);
 /* @routine ObjectApplyVelocityX / Y: the object moved by its X (Y) speed. */
@@ -115,9 +116,8 @@ void object_negate_velocity_y(unsigned slot);
 /* The first empty slot from `first` up to (not including) `end`: its number, or -1 when none is free. */
 int object_find_free(unsigned first, unsigned end);
 /* StartDebrisBurst (and Richter's copy RichterStartDebrisBurst): the burst of debris at the object in `slot`. */
-void start_debris_burst(unsigned slot, unsigned timer);
 
-/* Hearts less a cost, in BCD (the processor's decimal subtract). */
+/* Hearts less a cost (both numbers; player_input.c). */
 uint8_t player_hearts_subtract(uint8_t hearts, uint8_t cost);
 
 #endif

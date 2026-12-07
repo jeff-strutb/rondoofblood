@@ -9,14 +9,14 @@
  * g.crash_meeting is the meeting of the crash and its object: the object sets it to 1 when it reaches her; her crash phase sets
  * it to 2; at 2 the object goes on.
  *
- * Each kind's handler runs the routine its state names (the states are numbered 0 up; a state past the table's last does
- * nothing: the original would have jumped through the bytes after the table, which no object reaches).
+ * Each kind's handler runs the routine its state names (the states are numbered 0 up; a state past the table's last stops the run
+ * with a message: the original would have jumped through the bytes after the table).
  */
 #include "audio/audio.h"
 #include "data/maria_d4_tables.h"
 #include "object/object.h"
 #include "player/maria_d4.h"
-#include "player/player_place.h"
+#include "player/maria_internal.h"
 
 /* Maria is object 0. */
 #define MARIA (&g.objects[0])
@@ -24,13 +24,9 @@
 /* Object columns by their use on these objects. */
 #define PIECE_NEXT(o) (MARIA_OBJECT_OWN(o)->piece_next)    /* crash kind 0: its next piece's slot less 6, 0 to 8 */
 #define PIECE_PLACE(o) (MARIA_OBJECT_OWN(o)->piece_place)  /* crash kind 0: its next piece's place in the places table, 0 to 15 */
-#define KEPT_Y(o) (MARIA_OBJECT_OWN(o)->kept_y)            /* crash kind 1: her Y when it started (kept, not read again) */
-#define KEPT_X(o) (MARIA_OBJECT_OWN(o)->kept_x)            /* crash kind 1: her X when it started (kept, not read again) */
 
 enum {
-    STATE_HIT = 9,                          /* Maria's state while she is hit */
-    BELOW_SCREEN = 1,                       /* a Y high byte: one screen down */
-    ABOVE = 0xFF,                           /* a Y high byte: above the top of the map */
+    CRASH0_STATES = 5, CRASH1_STATES = 5,   /* the words of MariaCrash0States ($D3D9) and MariaCrash1States ($D279) */
     CRASH_FRAME_HELD = 0x52,                /* her frame at which her crash's objects start */
     MET = 1, RELEASED = 2,                  /* g.crash_meeting: the object has met her / her crash lets it go on */
 
@@ -51,10 +47,10 @@ enum {
     K14_MIRROR = 0x68, K14_SCRIPT = 0
 };
 
-/* Her hit, or her Y's high byte 1 (below the screen): the tests the starts and the comings clear by. */
+/* Her hit, or her Y from $100 to $1FF (the reference's Y high byte 1, below the screen): the tests the starts and the comings clear by. */
 static bool maria_gone(void)
 {
-    return MARIA->state == STATE_HIT || object_y_screen(MARIA) == BELOW_SCREEN;
+    return MARIA->state == MARIA_STATE_HURT || maria_y_below_screen(MARIA);
 }
 
 /* ---- kind 13, crash kind 0's object ---- */
@@ -88,9 +84,8 @@ static void crash0_start(unsigned slot)
     o->hitbox_on = 1;
     HIT_KIND(o) = K13_HIT_KIND;
     maria_object_from_player(slot);
-    /* crash_start emptied slot 5 before giving it this kind, state 0 does not move it and the object loop does not scroll slots under
-       $10: its place is 0, so taking her X low byte is the whole X */
-    o->x = (uint32_t)object_px_x_in_screen(MARIA) << 8;
+    /* the reference (maria_objects_crash0.c:136-137) writes the slot's X low byte alone */
+    object_set_px_x_in_screen(o, object_px_x_in_screen(MARIA));
     o->sprite_set = K13_SPRITE_SET;
     o->frame = K13_FRAME;
     maria_set_velocity_y_from_table(slot, K13_RISE_SPEED);
@@ -124,7 +119,8 @@ static void crash0_rise(unsigned slot)
             return;
         }
     }
-    if (object_y_screen(o) == BELOW_SCREEN && object_px_y_in_screen(o) < K13_LOW_Y)
+    /* Y high byte 1 and Y low byte under $C0 (maria_objects_crash0.c:186): Y from $100 to $1BF */
+    if (object_px_y(o) >= 0x100 && object_px_y(o) < 0x100 + K13_LOW_Y)
         object_clear(slot);
 }
 
@@ -139,7 +135,7 @@ static void crash0_hover(unsigned slot)
     Object *o = &g.objects[slot];
 
     maria_object_move_by_velocity(slot);
-    if (object_y_screen(o) == ABOVE)
+    if (maria_y_above_screen(o))
         object_set_px_y(o, 0);
     if (--o->anim_timer != 0)
         return;
@@ -223,7 +219,7 @@ static void crash0_rain(unsigned slot)
 static void crash0_leave(unsigned slot)
 {
     maria_object_move(slot);
-    if (object_y_screen(&g.objects[slot]) != ABOVE)
+    if (!maria_y_above_screen(&g.objects[slot]))
         return;
     g.raster_stage = g.kept_raster_stage;
     object_clear(slot);
@@ -242,7 +238,9 @@ void maria_crash0_object(unsigned slot)
     case 2: crash0_hover(slot); break;
     case 3: crash0_rain(slot); break;
     case 4: crash0_leave(slot); break;
-    default: break;
+    default:
+        /* MariaCrash0States ($D3D9) has five words (D3E6 D442 D498 D4C0 D4EC); the two after it are $544C $A640, not code */
+        maria_stop_past_table("maria_crash0_object", g.objects[slot].state, CRASH0_STATES);
     }
 }
 
@@ -263,7 +261,7 @@ void maria_crash0_piece(unsigned slot)
     o->hitbox_dy = P21_DY;
     o->frame = maria_crash0_piece_frame(((slot & 1) ^ g.wave_counter) & 3);
     maria_object_move(slot);
-    if (object_y_screen(o) == BELOW_SCREEN) {
+    if (maria_y_below_screen(o)) {
         object_clear(slot);
         return;
     }
@@ -296,7 +294,7 @@ static void crash1_enter(unsigned slot)
     maria_object_next_state(slot);
     maria_set_velocity_x_from_table(slot, K14_SPEED_X);
     maria_object_facing_velocity(slot);
-    sound_play(maria_crash1_sound((uint16_t)o->vx >> 15));
+    sound_play(maria_crash1_sound(o->vx < 0 ? 1 : 0));    /* the way it moves: its X speed's sign (maria_objects_crash.c:176-177) */
 }
 
 /*
@@ -306,7 +304,7 @@ static void crash1_enter(unsigned slot)
  * WHAT IT DOES: State 0 of crash kind 1's object: when she is hit or below the screen it is cleared (MariaCrash1Clear is that
  * clear alone); it waits for her crash's frame $52 (MariaCrash1Wait is that wait: nothing more this frame), then starts
  * script 0 in script slot 3, takes a hitbox $20 by $10 high and wide (half sizes), live, hit kind $0D, her facing and flip, her Y
- * low byte (kept in KEPT_Y) and X low byte (kept in KEPT_X), sprite set 1, frame $25, and enters from the side.
+ * low byte as its own, sprite set 1, frame $25, and enters from the side.
  * WAITS: no.
  */
 static void crash1_start(unsigned slot)
@@ -327,10 +325,9 @@ static void crash1_start(unsigned slot)
     o->hitbox_on = 1;
     HIT_KIND(o) = K14_HIT_KIND;
     maria_object_from_player(slot);
-    /* as crash 0's (crash0_start): the slot was emptied and has not moved, so taking her Y low byte is the whole Y */
-    o->y = (uint32_t)object_px_y_in_screen(MARIA) << 8;
-    KEPT_Y(o) = object_px_y_in_screen(MARIA);
-    KEPT_X(o) = object_px_x_in_screen(MARIA);
+    /* the reference (maria_objects_crash.c:138-139) writes the slot's Y low byte alone; it also copies her Y and X low bytes into two
+       columns nothing reads (work_d, work_e), which are not kept here */
+    object_set_px_y_in_screen(o, object_px_y_in_screen(MARIA));
     o->sprite_set = K14_SPRITE_SET;
     o->frame = K14_FRAME;
     crash1_enter(slot);
@@ -386,7 +383,8 @@ static void crash1_cross(unsigned slot)
     maria_object_move(slot);
     if (!maria_object_far_off_screen(slot))
         return;
-    player_place_y_add(o, 2 * K14_MIRROR - 2 * (int)object_px_y_in_screen(o));     /* the low byte becomes K14_MIRROR - low + K14_MIRROR */
+    /* maria_objects_crash.c:267-268: Y low becomes K14_MIRROR - low + K14_MIRROR in a byte, Y high as it was */
+    object_set_px_y_in_screen(o, (uint8_t)(2 * K14_MIRROR - object_px_y_in_screen(o)));
     o->facing_left = (uint8_t)(o->facing_left ^ 1);
     crash1_enter(slot);
 }
@@ -430,6 +428,8 @@ void maria_crash1_object(unsigned slot)
     case 2:
     case 3: crash1_cross(slot); break;
     case 4: crash1_go(slot); break;
-    default: break;
+    default:
+        /* MariaCrash1States ($D279) has five words (D286 D307 D367 D367 D39A); the two after it are $544C $A640, not code */
+        maria_stop_past_table("maria_crash1_object", g.objects[slot].state, CRASH1_STATES);
     }
 }

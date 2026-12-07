@@ -80,8 +80,8 @@ uint8_t maria_object_probe_at_bit1(unsigned slot, int8_t across, int8_t down);
 uint8_t maria_object_probe_at_solid(unsigned slot, int8_t across, int8_t down);
 /* @routine 01E2:431 MariaObjectProbeBelow: straight below by `down` rows (0 to 255: not signed), the answer's bits 0 and 4, or 0 when
    the answer has bit 7 (a slope). */
-uint8_t maria_object_probe_below(unsigned slot, int8_t down);
+uint8_t maria_object_probe_below(unsigned slot, uint8_t down);
 /* @routine 01E2:443 MariaObjectProbeBelowAny: straight below by `down` rows (0 to 255), the answer's bits 0, 4 and 5. */
-uint8_t maria_object_probe_below_any(unsigned slot, int8_t down, uint8_t *depth);
+uint8_t maria_object_probe_below_any(unsigned slot, uint8_t down, uint8_t *depth);
 
 #endif

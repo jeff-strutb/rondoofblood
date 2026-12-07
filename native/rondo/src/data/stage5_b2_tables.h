@@ -9,6 +9,7 @@
 #include <stdint.h>
 
 #include "data/frame_list.h"
+#include "data/stage5_record.h"
 
 uint16_t stage5_b2_pull(unsigned side);                 /* $C0BC (ChaseAndRise093D): the X speed it gains by side, a word */
 int8_t stage5_b2_slash_speed(uint8_t number);           /* $C50A (SlashAlongList093D): the X speed's whole part by byte E */
@@ -18,6 +19,6 @@ uint16_t stage5_b2_hop_speed(unsigned side);            /* $C602 (HopAtPlayer093
 uint8_t stage5_b2_faces_player(uint8_t state);          /* $C80D (FacePlayerInSomeStates093D): whether the state faces the player */
 uint8_t stage5_b2_grabs(uint8_t state);                 /* $C842 (GrabWhenStruckOrIdle093E): whether the state grabs */
 uint8_t stage5_b2_hitbox_row(uint8_t index);            /* $CF4A (SetHitBoxByFrame093E): the box's row by the frame less $59 */
-uint8_t stage5_b2_hitbox_byte(uint8_t offset, unsigned k);  /* $CF61: the row's four bytes (X, Y offset, half width, half height); offset is row*4 */
+Stage5Box stage5_b2_hitbox(uint8_t row);                 /* $CF61: the row's hit box (X, Y offset, half width, half height) */
 
 #endif

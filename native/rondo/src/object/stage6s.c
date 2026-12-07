@@ -1,8 +1,8 @@
 /*
  * stage6s.c: zStage 6's secret route's object overlay (the record's sector 0B49 set): the dispatch by kind of its table at
  * $AA35, which names the same common objects as the other stages' (the candle, the things an enemy drops, the debris, the
- * thrown item, the score marker, the gate and the tile piece) and the stage's own kinds. A kind not converted yet prints its
- * number once on stderr and does nothing.
+ * thrown item, the score marker, the gate and the tile piece) and the stage's own kinds. The table has $31 entries; a kind whose
+ * entry lies past them stops the game with a message (the original would jump into the bytes that follow the table).
  *
  * The stage's own kinds (kind, the handler's address in the overlay, the record's routine where the record names it):
  *   $20  $AB8B  StartFrameByArgSet6_0B4A
@@ -25,6 +25,7 @@
  *   $31  $AE79  BlinkThenWakeOther0B4A
  */
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "object/gate.h"
 #include "object/object.h"
@@ -34,17 +35,20 @@
 #include "object/stage6s.h"
 #include "system/dev_state.h"
 
-#define KINDS 256u
+#define LAST_ENTRY 0x31u
 
-static void unconverted(unsigned slot)
+/* A kind whose table entry lies past the table's last: the original jumps into the bytes that follow the table. */
+static void past_the_table(unsigned slot)
 {
-    static uint8_t said[KINDS];
-    uint8_t kind = g.objects[slot].kind;
+    fprintf(stderr, "rondo: Stage 6 secret's dispatch table has no entry for object kind $%02X\n", (unsigned)g.objects[slot].kind);
+    exit(1);
+}
 
-    if (!said[kind]) {
-        said[kind] = 1;
-        fprintf(stderr, "rondo: object kind $%02X is not converted yet (zStage 6 secret's dispatch): a stand-in does nothing\n", kind);
-    }
+/* A state or substate past its jump table's last entry: the original jumps into the bytes that follow the table. */
+void stage6s_past_the_table(const char *routine, unsigned value, unsigned limit)
+{
+    fprintf(stderr, "rondo: %s: value %u is past the jump table's %u entries\n", routine, value, limit);
+    exit(1);
 }
 
 /*
@@ -59,6 +63,10 @@ static void dispatch(unsigned slot)
     unsigned kind = g.objects[slot].kind;
     unsigned entry = kind == 0 ? 0 : ((kind - 1u) & 0x7Fu) + 1u;
 
+    if (entry > LAST_ENTRY) {
+        past_the_table(slot);
+        return;
+    }
     switch (entry) {
     case 0x00: break;
     /* the objects every overlay has, with this overlay's tables */
@@ -93,8 +101,8 @@ static void dispatch(unsigned slot)
     /* the overlay's empty handlers */
     case 0x14: case 0x15: case 0x16: case 0x18:
         break;
-    case 0x21: secret_pickup(slot, OVERLAY_SECTOR_0B49); break;
-    case 0x22: secret_piece(slot, OVERLAY_SECTOR_0B49); break;
+    case 0x21: secret_pickup(slot, OBJECT_TABLES_STAGE6S); break;
+    case 0x22: secret_piece(slot, OBJECT_TABLES_STAGE6S); break;
     case 0x20: stage2s_kind_20(slot); break;   /* @routine 0B4A:38B StartFrameByArgSet6_0B4A: stage 2 secret's $20, byte for byte */
     case 0x23: stage6s_kind_23(slot); break;
     case 0x24: stage6s_kind_24(slot); break;
@@ -111,9 +119,8 @@ static void dispatch(unsigned slot)
     case 0x2F: if (g.objects[slot].state == 0) (void)object_load_record(slot); break;   /* @routine 0B4B:01E LoadRecordInStateZero */
     case 0x30: stage6s_kind_30(slot); break;
     case 0x31: stage6s_kind_31(slot); break;
-    default: unconverted(slot); break;
     }
 }
 
-const ObjectStage stage6s_objects = { OVERLAY_SECTOR_0B49, dispatch };
+const ObjectStage stage6s_objects = { OBJECT_TABLES_STAGE6S, dispatch };
 STATE_TARGET(stage6s_objects);

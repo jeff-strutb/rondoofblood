@@ -124,8 +124,8 @@ OBJECT_OWN_FITS(Stage8Carrier);
 
 #define CARRIER_SPEED 0x0800            /* nothing else writes its vx: the fraction is 0 */
 #define CARRIER_BACK ((int16_t)0xF800)
-#define CART_PLACE_X 0xAC               /* where it takes a cart: X, and above this line on the level's first screen */
-#define CART_PLACE_ABOVE 0x62
+#define CART_PLACE_X 0xAC               /* where it takes a cart: the X pixel within its screen (the original compares x_lo alone), and above the level Y below */
+#define CART_PLACE_ABOVE 0x0062          /* the level Y (screen 0, line $62) it takes a cart above */
 #define TAKE_FRAME 0x50
 #define SET_DOWN_FRAME 0x4B
 
@@ -191,14 +191,14 @@ void stage8_kind_3f(unsigned slot)
         carrier_walk(slot, o, 0);
         break;
     case 2:
-        for (unsigned other = 0x10; other < 0x58; other++) {
+        for (unsigned other = OBJECT_FIRST_ENEMY; other < OBJECT_END; other++) {
             const Object *p = &g.objects[other];
             uint16_t y;
 
             if (p->kind != KIND_CART || p->state != CART_RIDING)
                 continue;
             y = level_y(p);
-            if ((y >> 8) == 0 && object_px_x_in_screen(p) == CART_PLACE_X && (uint8_t)y < CART_PLACE_ABOVE) {
+            if (y < CART_PLACE_ABOVE && object_px_x_in_screen(p) == CART_PLACE_X) {
                 c->cart = (uint8_t)other;
                 o->state++;
                 return;
@@ -216,7 +216,7 @@ void stage8_kind_3f(unsigned slot)
             break;
         object_clear(c->cart);
         c->load = 0;
-        for (unsigned other = 0x10; other < 0x58; other++) {
+        for (unsigned other = OBJECT_FIRST_ENEMY; other < OBJECT_END; other++) {
             Object *p = &g.objects[other];
 
             if (p->kind != KIND_RIDER || OBJECT_OWN(Stage8Rider, p)->owner != c->cart)
@@ -245,7 +245,7 @@ void stage8_kind_3f(unsigned slot)
         start_high_cart(slot, c->load != 0);
         break;
     default:
-        break;
+        stage8_stop("kind $3F (CarrierByState0D52)", "state", o->state, 6);
     }
 }
 
@@ -260,17 +260,19 @@ typedef OBJECT_OWN_VIEW {
 OBJECT_OWN_FITS(Stage8Lift);
 
 #define LIFT_FRAME 0x39
-#define LIFT_TOP_LINE 0x4C              /* on the level's first screen it starts its swing here */
-#define LIFT_CALL_SCREEN 3              /* on the fourth screen down it calls a waiting cart at this line */
-#define LIFT_CALL_LINE 0xB1
+/* The level Y's (the object's Y plus the scroll's, as one value: screen * $100 + line) its states test. */
+#define LIFT_FIRST_SCREEN_END 0x0100    /* the level's first screen ends here */
+#define LIFT_TOP_Y 0x004C               /* on the level's first screen it starts its swing at line $4C */
+#define LIFT_CALL_Y 0x03B1              /* on the fourth screen down it calls a waiting cart at line $B1 */
 #define CART_WAITING_FROM_X 0xA0
 #define LIFT_SWING_ANGLE 0xD8
 #define LIFT_SWING_SPEED 0x00C0
 #define LIFT_SWING_END_X 0xD4
-#define LIFT_BOTTOM_SCREEN 4            /* it is back at the bottom at this line of the fifth screen */
-#define LIFT_BOTTOM_LINE 0x38
+#define LIFT_BOTTOM_SCREEN_Y 0x0400     /* the fifth screen down starts here (the fourth ends) and ends at the next line */
+#define LIFT_BOTTOM_SCREEN_END 0x0500
+#define LIFT_BOTTOM_Y 0x0438            /* it is back at the bottom at line $38 of the fifth screen */
 #define LIFT_START_X 0xAC
-#define LIFT_SEND_LINE 0x6C             /* on its way down, an odd lift sends a cart past this line of the fourth screen */
+#define LIFT_SEND_Y 0x036C              /* on its way down, an odd lift sends a cart past line $6C of the fourth screen */
 #define LIFT_WIDTH 0x18
 #define LIFT_HEIGHT 0x08
 
@@ -290,8 +292,8 @@ static void lift_carry_player(unsigned slot, const Object *o)
     if (!object_contact_with_player(slot, LIFT_WIDTH, LIFT_HEIGHT))
         return;
     g.player_push |= PUSHED_ON_TOP;
-    g.push_x = (uint16_t)o->vx;
-    g.push_y = (uint16_t)o->vy;
+    g.push_x = o->vx;
+    g.push_y = o->vy;
 }
 
 /*
@@ -324,23 +326,23 @@ void stage8_kind_47(unsigned slot)
     case 1:
         object_apply_velocity(slot);
         lift_carry_player(slot, o);
-        if ((o->y & 0xFFu) != 0)
+        if (object_y_fraction(o) != 0)
             break;
         y = level_y(o);
-        if ((y >> 8) == 0) {
-            if ((uint8_t)y == LIFT_TOP_LINE) {
+        if (y < LIFT_FIRST_SCREEN_END) {
+            if (y == LIFT_TOP_Y) {
                 o->state++;
                 l->angle = LIFT_SWING_ANGLE;
                 lift_speeds(o);
             }
             break;
         }
-        if ((y >> 8) != LIFT_CALL_SCREEN || (uint8_t)y != LIFT_CALL_LINE)
+        if (y != LIFT_CALL_Y)
             break;
-        for (unsigned other = 0x10; other < 0x58; other++) {
+        for (unsigned other = OBJECT_FIRST_ENEMY; other < OBJECT_END; other++) {
             Object *p = &g.objects[other];
 
-            if (p->kind == KIND_CART && p->state != CART_RIDING && object_x_screen(p) == 0 && object_px_x_in_screen(p) >= CART_WAITING_FROM_X) {
+            if (p->kind == KIND_CART && p->state != CART_RIDING && object_px_x(p) >= CART_WAITING_FROM_X && object_px_x(p) < LIFT_FIRST_SCREEN_END) {
                 OBJECT_OWN(Stage8Cart, p)->owner = (uint8_t)slot;
                 p->state = CART_RIDING;
                 break;
@@ -349,12 +351,12 @@ void stage8_kind_47(unsigned slot)
         break;
     case 2:
         l->angle++;
-        o->vy = (int16_t)(uint16_t)(scale_by_sine(l->angle, LIFT_SWING_SPEED) >> 8);
+        o->vy = scale_by_sine(l->angle, LIFT_SWING_SPEED);
         object_apply_velocity(slot);
         lift_carry_player(slot, o);
         if (object_px_x_in_screen(o) != LIFT_SWING_END_X)
             break;
-        o->y &= ~0xFFu;
+        object_set_y_fraction(o, 0);
         o->state++;
         l->playing++;
         lift_speeds(o);
@@ -364,29 +366,27 @@ void stage8_kind_47(unsigned slot)
         lift_carry_player(slot, o);
         if (l->playing != 0 && object_play_list(slot, stage8_lift_list()) == FRAME_LIST_ENDED)
             l->playing = 0;
-        if ((o->y & 0xFFu) != 0)
+        if (object_y_fraction(o) != 0)
             break;
         y = level_y(o);
-        if ((y >> 8) == LIFT_BOTTOM_SCREEN) {
-            if ((uint8_t)y != LIFT_BOTTOM_LINE)
+        if (y >= LIFT_BOTTOM_SCREEN_Y && y < LIFT_BOTTOM_SCREEN_END) {
+            if (y != LIFT_BOTTOM_Y)
                 break;
-            /* the lifts live in sections 1 and 6 (camera mode 1, which never moves X; the scroll sits at $500, its limits): the lift's X
-               is moved only by its own speed, from $AC or $D4 on screen 0 with no fraction (the room emptied the slot), $80 a frame
-               in state 2 until the whole pixel $D4: here it is $D4 on screen 0 with no fraction, so the low-byte write is the whole X */
-            o->x = (uint32_t)LIFT_START_X << 8;
+            /* PlatformReturn0D53 writes the X's pixel byte alone (x_lo = $AC): its screen and fraction stay */
+            object_set_px_x_in_screen(o, LIFT_START_X);
             o->state = 1;
             l->playing = 0;
             l->sent = 0;
             lift_speeds(o);
             break;
         }
-        if ((y >> 8) != LIFT_CALL_SCREEN || l->sent != 0 || (uint8_t)y < LIFT_SEND_LINE || (slot & 1u) == 0)
+        if (y < LIFT_SEND_Y || y >= LIFT_BOTTOM_SCREEN_Y || l->sent != 0 || (slot & 1u) == 0)
             break;
         l->sent++;
         start_low_cart(slot);
         break;
     default:
-        break;
+        stage8_stop("kind $47 (PlatformByState0D53)", "state", o->state, 4);
     }
 }
 
@@ -451,7 +451,8 @@ OBJECT_OWN_FITS(Stage8Block);
 #define BLOCK_TOP 0xFFF0                /* it rises above the screen for the next fall */
 #define BLOCK_TILE_A 0x01CF             /* the two map words it draws where it lands */
 #define BLOCK_TILE_B 0x017E
-#define BLOCK_DONE_BUFFER 0x34u         /* the stage's VRAM copy buffer byte it sets when its last row is down */
+#define BLOCK_DONE_ROW 3u               /* the stage's screen map entry it sets when its last row is down (the original's buffer byte $34) */
+#define BLOCK_DONE_COLUMN 4u
 #define BLOCK_DONE_VALUE 8
 
 /* @routine 0D53:358 BlockDrawTiles0D53: its two tiles drawn at the map place its number names. */
@@ -501,13 +502,13 @@ void stage8_kind_5d(unsigned slot)
         object_apply_velocity_y(slot);
         object_apply_gravity(slot);
         number = o->start_arg;
-        if (object_y_screen(o) != 0 || object_px_y_in_screen(o) < stage8_block_line(number))
+        if (object_px_y(o) < stage8_block_line(number) || object_px_y(o) >= LIFT_FIRST_SCREEN_END)
             break;
         o->y = (uint32_t)stage8_block_line(number) << 8;   /* its Y screen is 0 here (tested above); the fraction is cleared */
         sound_play(THUD);
         draw_block_tiles(number);
-        if (--o->start_arg & 0x80u) {
-            g.stage_vram_buffer[BLOCK_DONE_BUFFER] = BLOCK_DONE_VALUE;
+        if ((int8_t)--o->start_arg < 0) {
+            g.screen_map[BLOCK_DONE_ROW][BLOCK_DONE_COLUMN] = BLOCK_DONE_VALUE;
             (void)record_object_event(slot);
             object_clear(slot);
             break;
@@ -517,7 +518,9 @@ void stage8_kind_5d(unsigned slot)
         object_apply_velocity_x(slot);
         object_set_px_y(o, BLOCK_TOP);
         break;
-    default:
+    case 3:                             /* BlockDone0D53: nothing */
         break;
+    default:
+        stage8_stop("kind $5D (BlockByState0D53)", "state", o->state, 4);
     }
 }

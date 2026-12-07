@@ -143,10 +143,10 @@ TerrainPoint stage_tile_read(uint16_t x, uint16_t y)
 
     point.across = (uint8_t)(sx & 7u);
     point.down = (uint8_t)(sy & 7u);
-    page = stage_tile_block_page((entry.tile >> 8) & 7u);
+    page = stage_terrain_block_page((entry.tile >> 8) & 7u);
     if (page & NO_PAGE)
         return point;
-    attribute = stage_tile_attribute(page, (uint8_t)entry.tile);
+    attribute = stage_terrain_attribute(page, (uint8_t)entry.tile);
     if (attribute < FIRST_HANDLED || attribute >= END_HANDLED) {
         point.answer = attribute;
         return point;

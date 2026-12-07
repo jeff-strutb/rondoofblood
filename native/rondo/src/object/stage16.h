@@ -1,6 +1,5 @@
 /*
- * stage16.h: stage 16's object kinds, one function for each handler its table (the objects' overlay at sector 18D9, the table at
- * $AAD5) names that the stage owns. stage16.c is the dispatch; a kind is added here and as a case there.
+ * stage16.h: stage 16's object kinds, one function for each handler its dispatch table names that the stage owns. stage16.c is the dispatch; a kind is added here and as a case there.
  */
 #ifndef RONDO_OBJECT_STAGE16_H
 #define RONDO_OBJECT_STAGE16_H

@@ -12,6 +12,7 @@
 #include "data/file_menu_tables.h"
 #include "menu/file_menu.h"
 #include "menu/menu_internal.h"
+#include "system/pad.h"
 #include "system/state.h"
 #include "video/video.h"
 
@@ -31,16 +32,19 @@
 #define END_KEY_RIGHT 0xA0
 #define CURSOR_START_PLACE 0x80
 #define CURSOR_SPRITE_SET 4
-#define BUTTON_I 0x01
-#define BUTTON_II 0x02
-#define MENU_PAD_LEFT 0x80
-#define MENU_PAD_DOWN 0x40
-#define MENU_PAD_RIGHT 0x20
-#define MENU_PAD_UP 0x10
+#define PAD_DIRECTIONS (PAD_UP | PAD_RIGHT | PAD_DOWN | PAD_LEFT)
 #define TYPE_SOUND 0x3B
 #define ITEM_NEW_FILE_ONLY 5            /* the page row that does not mark the slot as begun */
 #define CHEAT_FLAGS_SIZE 4
 #define HIDDEN_ATTRIBUTE_CLEAR 0
+
+/* The name buffer's place the length names: the buffer is NAME_LENGTH long, so a length of 8 has no place. */
+static unsigned name_place(const char *routine, unsigned length)
+{
+    if (length >= NAME_LENGTH)
+        menu_stop(routine, length, NAME_LENGTH);
+    return length;
+}
 
 static const uint8_t cheat_fill[CHEAT_FLAGS_SIZE] = { 0xC5, 0xFF, 0x7F, 0x45 };
 
@@ -57,8 +61,10 @@ static void name_tile_put(unsigned place, unsigned tile)
  */
 static void show_name_cursor(void)
 {
-    name_tile_put(g.menu_name_length, TILE_CURSOR);
-    g.menu_name[g.menu_name_length & 7] = NAME_SPACE;
+    unsigned place = name_place("ShowNameCursor", g.menu_name_length);
+
+    name_tile_put(place, TILE_CURSOR);
+    g.menu_name[place] = NAME_SPACE;
 }
 
 /*
@@ -69,8 +75,10 @@ static void show_name_cursor(void)
 static void name_backspace(void)
 {
     name_tile_put(g.menu_name_length, TILE_ERASED);
+    if (g.menu_name_length == 0)
+        menu_stop("NameBackspace", g.menu_name_length, 1);
     g.menu_name_length--;
-    g.menu_name[g.menu_name_length & 7] = NAME_SPACE;
+    g.menu_name[g.menu_name_length] = NAME_SPACE;
     show_name_cursor();
 }
 
@@ -83,11 +91,17 @@ static void name_type_character(void)
 {
     const Object *cursor = &g.objects[NAME_OBJECT];
     unsigned row = CURSOR_ROW(cursor);
-    unsigned index = (uint8_t)(row << 3) + CURSOR_VALUE(cursor) + ((row & 0x20) ? 1u : 0u);
-    uint8_t character = file_menu_name_grid(index & 0xFF);
+    unsigned place = name_place("NameTypeCharacter", g.menu_name_length);
+    uint8_t character;
 
-    name_tile_put(g.menu_name_length, TILE_TYPED | character);
-    g.menu_name[g.menu_name_length & 7] = character;
+    /* the grid is GRID_COLUMNS wide; its characters are the disc's first 32 bytes of the table (rows 0 to 3), the last row being
+       the end key, which accepts the name instead of typing */
+    if (row >= LAST_ROW)
+        menu_stop("NameTypeCharacter", row, LAST_ROW);
+    character = file_menu_name_grid(row * GRID_COLUMNS + CURSOR_VALUE(cursor));
+
+    name_tile_put(place, TILE_TYPED | character);
+    g.menu_name[place] = character;
     g.menu_name_length++;
     if (g.menu_name_length != NAME_LENGTH)
         show_name_cursor();
@@ -130,9 +144,8 @@ WaitRun name_entry_start(void)
     object_clear(NAME_OBJECT);
     for (unsigned object = NAME_OBJECT; object <= NAME_OBJECT + 1; object++) {
         g.objects[object].sprite_set = CURSOR_SPRITE_SET;
-        /* object_clear emptied both slots just above: the screens and fractions are 0, so the whole position is the place */
-        g.objects[object].x = (uint32_t)CURSOR_START_PLACE << 8;
-        g.objects[object].y = (uint32_t)CURSOR_START_PLACE << 8;
+        object_set_px_x_in_screen(&g.objects[object], CURSOR_START_PLACE);
+        object_set_px_y_in_screen(&g.objects[object], CURSOR_START_PLACE);
     }
     name_cursor_target(NAME_OBJECT);
     menu_pad_repeat_reset();
@@ -154,7 +167,7 @@ static void name_use_default(void)
         g.menu_name[i] = file_menu_default_name((unsigned)(g.menu_selected_slot - 1), i);
 }
 
-/* The end of the name page ($97C1): the cursor objects' attributes cleared, the grid cursor gone, and page $0A. */
+/* The end of the name page (an untagged tail of NameEntryType in the reference, the static name_leave): the cursor objects' attributes cleared, the grid cursor gone, and page $0A. */
 static void name_leave(void)
 {
     g.objects[0].sprite_attr = HIDDEN_ATTRIBUTE_CLEAR;
@@ -165,8 +178,8 @@ static void name_leave(void)
 }
 
 /*
- * The name accepted ($9763): the default name when nothing was typed, the name put in the slot's bytes ($15 on), a byte at 1
- * set unless the page row is 5; a name equal to the cheat code fills the slot's bytes 1 to 5 with $C5, $FF, $7F, $45 and 1;
+ * The name accepted (an untagged tail of NameEntryType in the reference, the static name_accept): the default name when
+ * nothing was typed, the name put in the slot's name, its first flag byte set to 1 unless the page row is 5; a name equal to the cheat code fills the slot's bytes 1 to 5 with $C5, $FF, $7F, $45 and 1;
  * the slot's event is set and the rows drawn.
  */
 static void name_accept(void)
@@ -208,28 +221,30 @@ WaitRun name_entry_type(void)
     uint8_t trigger;
 
     menu_pad_repeat_update();
-    bits = (uint8_t)(menu_pad_repeat_bits() & 0xF0);
+    bits = (uint8_t)(menu_pad_repeat_bits() & PAD_DIRECTIONS);
     if (bits != 0) {
-        if ((bits & MENU_PAD_LEFT) && CURSOR_ROW(cursor) != LAST_ROW)
-            CURSOR_VALUE(cursor) = (uint8_t)((CURSOR_VALUE(cursor) - 1) & (GRID_COLUMNS - 1));
-        if (bits & MENU_PAD_DOWN) {
+        if ((bits & PAD_LEFT) && CURSOR_ROW(cursor) != LAST_ROW)
+            CURSOR_VALUE(cursor) = (uint8_t)((CURSOR_VALUE(cursor) + GRID_COLUMNS - 1) % GRID_COLUMNS);
+        if (bits & PAD_DOWN) {
             CURSOR_ROW(cursor)++;
             if (CURSOR_ROW(cursor) == GRID_ROWS)
                 CURSOR_ROW(cursor) = 0;
         }
-        if ((bits & MENU_PAD_RIGHT) && CURSOR_ROW(cursor) != LAST_ROW)
-            CURSOR_VALUE(cursor) = (uint8_t)((CURSOR_VALUE(cursor) + 1) & (GRID_COLUMNS - 1));
-        if (bits & MENU_PAD_UP) {
-            CURSOR_ROW(cursor)--;
-            if (CURSOR_ROW(cursor) & 0x80)
+        if ((bits & PAD_RIGHT) && CURSOR_ROW(cursor) != LAST_ROW)
+            CURSOR_VALUE(cursor) = (uint8_t)((CURSOR_VALUE(cursor) + 1) % GRID_COLUMNS);
+        if (bits & PAD_UP) {
+            /* the original counts the row down in a byte and takes a set bit 7 for the wrap past 0; the row is 0 to 4 */
+            if (CURSOR_ROW(cursor) == 0)
                 CURSOR_ROW(cursor) = LAST_ROW;
+            else
+                CURSOR_ROW(cursor)--;
         }
         name_cursor_target(NAME_OBJECT);
     }
     menu_cursor_glide_name();
     menu_cursor_jitter();
     trigger = menu_trigger();
-    if (trigger & BUTTON_I) {
+    if (trigger & PAD_I) {
         if (CURSOR_ROW(cursor) == LAST_ROW) {
             name_accept();
             return WAIT_DONE;
@@ -245,7 +260,7 @@ WaitRun name_entry_type(void)
         menu_step_advance();
         return WAIT_DONE;
     }
-    if ((trigger & BUTTON_II) == 0 || CURSOR_ROW(cursor) == LAST_ROW)
+    if ((trigger & PAD_II) == 0 || CURSOR_ROW(cursor) == LAST_ROW)
         return WAIT_DONE;
     if (g.menu_name_length == 0) {
         name_leave();
@@ -269,9 +284,9 @@ WaitRun name_entry_end(void)
     menu_cursor_glide_name();
     menu_cursor_jitter();
     trigger = menu_trigger();
-    if ((trigger & (BUTTON_I | BUTTON_II)) == 0)
+    if ((trigger & (PAD_I | PAD_II)) == 0)
         return WAIT_DONE;
-    if (trigger & BUTTON_I) {
+    if (trigger & PAD_I) {
         name_accept();
         return WAIT_DONE;
     }

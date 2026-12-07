@@ -144,7 +144,7 @@ void maria_climb_pad(void)
     if (goes_on) {
         if (g.pad_held & PAD_BUTTONS)
             return;
-        maria_animation_set(ANIMATION(o));
+        maria_animation_set(o->animation);
         return;
     }
     turns = held == maria_climb_turn_pad_a(way) || held == maria_climb_turn_pad_b(way)
@@ -156,14 +156,14 @@ void maria_climb_pad(void)
         return;
     }
     g.climb_turn_count = 0;
-    ANIMATION(o) = maria_climb_turn_animation(way);
+    o->animation = maria_climb_turn_animation(way);
     ANIMATION_TIMER(o) = HOLD_STOPPED;
     o->frame = maria_climb_turn_frame(way);
     o->facing_left = maria_climb_turn_facing(way);
     o->state = maria_climb_turn_state(way);
     SUBSTATE(o) = 0;
-    o->x &= ~0xFFu;
-    o->y &= ~0xFFu;
+    maria_whole_pixel_x(o);
+    maria_whole_pixel_y(o);
 }
 
 /*
@@ -230,7 +230,7 @@ void maria_climb_low_frame(void)
         SUBSTATE(o) = STEP_UP;
         maria_set_animation_zero();
         maria_speed_walk();
-        ANIMATION(o) = ANIM_HOLD_UP;
+        o->animation = ANIM_HOLD_UP;
         return;
     }
     if (maria_try_item_crash()) {
@@ -300,8 +300,8 @@ static void across_face(unsigned way)
     Object *o = maria();
 
     o->facing_left = maria_climb_facing(way);
-    o->x &= ~0xFFu;
-    o->y &= ~0xFFu;
+    maria_whole_pixel_x(o);
+    maria_whole_pixel_y(o);
     maria_stop_x();
 }
 
@@ -322,7 +322,7 @@ void maria_climb_across(void)
     }
     if (g.climb_reach != 0) {
         maria_animation_tick();
-        if (g.climb_reach & 0x80) {
+        if (g.climb_reach < 0) {
             o->vx = -0x100;
             g.climb_reach++;
         } else {
@@ -403,9 +403,13 @@ void maria_state_climb_low(void)
     case 4:
         maria_climb_up();
         break;
-    default:
+    case 5:
         maria_crash_frame();
         break;
+    default:
+        /* MariaClimbLowSteps ($AD20, read from the disc) has six words, $AE08, $AE71, $AE77, $AEE2, $AF31 and $A4E7 (the item
+           crash, step 5); what follows ($6720, $ADA8) is not entries: a step from 6 on has no routine in the original */
+        maria_stop_past_table("maria_state_climb_low", SUBSTATE(maria()), 6);
     }
 }
 
@@ -429,8 +433,12 @@ void maria_state_climb_high(void)
     case 2:
         maria_climb_across();
         break;
-    default:
+    case 5:
         maria_crash_frame();
         break;
+    default:
+        /* MariaClimbHighSteps ($AF40, read from the disc) has six words, $AF4C, $AE71, $AE77, $AE71, $AE71 and $A4E7 (the item
+           crash, step 5); what follows ($2C20, $20AD) is not entries: a step from 6 on has no routine in the original */
+        maria_stop_past_table("maria_state_climb_high", SUBSTATE(maria()), 6);
     }
 }

@@ -1,5 +1,5 @@
 /*
- * gate.h: the stage overlay's gate (kind $19), in stage 1's and stage 2's overlays alike (the code lies at $99BB in both).
+ * gate.h: the stage overlay's gate (kind $19), bound by the stages whose object tables name it.
  */
 #ifndef RONDO_GATE_H
 #define RONDO_GATE_H

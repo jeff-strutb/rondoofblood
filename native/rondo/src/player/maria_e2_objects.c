@@ -5,8 +5,8 @@
  *
  * Maria is object 0 of g.objects. An object is a slot of g.objects, named by an `unsigned` index. An animation of her objects is a
  * list of steps (frames to show, frame) (data/maria_tables.h, maria_object_animation_list); a step's first byte is $FF to stop the
- * animation and $FE to start the list over. The object keeps the animation in play (ANIMATION), the step in its list (scroll_band),
- * and the frames left on the step (hurt_timer), as the player does (player_internal.h's ANIMATION macros).
+ * animation and $FE to start the list over. The object keeps the animation in play (animation), the step in its list (scroll_band),
+ * and the frames left on the step (hurt_timer), as the player does (player_internal.h's ANIMATION_AT and ANIMATION_TIMER).
  */
 #include <stdbool.h>
 #include <stdint.h>
@@ -63,17 +63,6 @@ void maria_object_from_player(unsigned slot)
 }
 
 /*
- * @routine 01E1:703 MariaObjectSlot
- * WHAT IT DOES: The handler of a slot with no object (kind 0), and of the companions' kind 0: nothing. (The original reads the
- * slot being run into a register, which its callers pass on as the result of the run; native runs need no result.)
- * WAITS: no.
- */
-void maria_object_slot(unsigned slot)
-{
-    (void)slot;
-}
-
-/*
  * @routine 01E1:589 MariaObjectNextState
  * WHAT IT DOES: Moves an object on to its next state.
  * WAITS: no.
@@ -116,7 +105,7 @@ void maria_object_add_x(unsigned slot, uint16_t amount)
 static bool read_entry(Object *o)
 {
     for (;;) {
-        MariaAnimationStep step = maria_animation_step(maria_object_animation_list(ANIMATION(o)), ANIMATION_AT(o));
+        MariaAnimationStep step = maria_animation_step(maria_object_animation_list(o->animation), ANIMATION_AT(o));
         uint8_t time = step.frames;
 
         ANIMATION_TIMER(o) = time;
@@ -141,7 +130,7 @@ void maria_object_set_animation(unsigned slot, uint8_t animation)
 {
     Object *o = &g.objects[slot];
 
-    ANIMATION(o) = animation;
+    o->animation = animation;
     ANIMATION_AT(o) = 0;
     read_entry(o);
 }
@@ -155,7 +144,7 @@ static bool step_animation(Object *o)
         ANIMATION_AT(o)++;
         return read_entry(o);
     }
-    o->frame = maria_animation_step(maria_object_animation_list(ANIMATION(o)), ANIMATION_AT(o)).frame;
+    o->frame = maria_animation_step(maria_object_animation_list(o->animation), ANIMATION_AT(o)).frame;
     return true;
 }
 
@@ -181,12 +170,6 @@ bool maria_object_animation_running(unsigned slot)
 
     step_animation(o);
     return ANIMATION_TIMER(o) == ANIMATION_STOPPED;
-}
-
-/* The same function under the name the kind 2/10/23 files of area D2 use (the Richter twin's name): UNIFY with the above. */
-bool maria_object_animation_ended_after_tick(unsigned slot)
-{
-    return maria_object_animation_running(slot);
 }
 
 /* ---- the movement of her objects -------------------------------------------------------------------------------------- */
@@ -263,16 +246,6 @@ void maria_object_facing_velocity(unsigned slot)
 {
     if (g.objects[slot].facing_left != 0)
         object_negate_velocity_x(slot);
-}
-
-/*
- * @routine 01E1:677 MariaObjectClear
- * WHAT IT DOES: Empties an object's slot: the end her object handlers go to when an object is done.
- * WAITS: no.
- */
-void maria_object_clear(unsigned slot)
-{
-    object_clear(slot);
 }
 
 /*

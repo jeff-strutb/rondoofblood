@@ -8,6 +8,8 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "audio/audio.h"
@@ -21,6 +23,13 @@
 #include "system/progress.h"
 
 #define HIT_DEAD 0x80u                  /* hit_status bit 7 */
+
+/* A state, substate or index the routine has no handler for stops the run with a message. */
+static void stop_unhandled(const char *routine, const char *what, unsigned value, unsigned limit)
+{
+    fprintf(stderr, "rondo: %s: %s %u is past the last handled one (%u)\n", routine, what, value, limit);
+    exit(1);
+}
 #define FREE_FIRST 0x30u                /* FindFreeSlotFrom30's range */
 #define FREE_END 0x40u
 
@@ -35,7 +44,7 @@
 #define ROW_FIRST_SLOT 0x11u
 #define ROW_END_SLOT 0x19u
 #define GONE_KIND 0x9C
-#define TRAIL_BYTES 0x80u
+#define TRAIL_BYTES 0x1Du               /* the longest lag a piece reads at is $1C (piece 14, the lag table: 0, 2 .. $1C) */
 #define TRAIL_START_ANGLE 0x40u
 
 #define LEAD_STATE_START 0
@@ -60,49 +69,43 @@
 #define LEAD_BOB_STEP 0x0B              /* the step of its bob list from which it bobs */
 #define LEAD_TURN_SOUND 0x1A
 #define LEAD_ANGLE_MASK 0xF8u
-#define LEAD_MODE_FOLLOW 1              /* work_m: the pieces follow the trail */
+#define LEAD_MODE_FOLLOW 1              /* the pieces follow the trail */
 #define LEAD_MODE_LAUNCH 2              /* the pieces fly off on their own angles */
 
 /* The lead's own state (kind $41). */
 typedef OBJECT_OWN_VIEW {
-    uint8_t angle;                      /* place 0 (work_d): the angle it points; the trail's source */
-    uint16_t bob;                       /* places 1 and 2 (work_e, work_f): its bob, 8.8; the whole part joins the angle in the trail */
-    uint8_t bob_phase;                  /* place 3 (work_g): the angle its bob's cosine is taken of */
-    uint8_t frames;                     /* place 4 (work_h): counted on each frame */
-    uint8_t way;                        /* place 5 (work_i): which of the two walk speeds */
-    uint8_t cycle_mark;                 /* place 6 (work_j): $80 at the end of each bob cycle; nothing of this kind reads it */
-    uint8_t count;                      /* place 7 (work_k): frames to the next state 4; halved by a hard hit */
-    uint8_t unused_8;                   /* place 8 (work_l) */
-    uint8_t mode;                       /* place 9 (work_m): what the pieces do (LEAD_MODE_*; 0 they orbit) */
-    uint8_t turns;                      /* place 10 (work_n): turns made; its low bit picks the aim's offset */
-    uint8_t unused_11;                  /* place 11 (work_o) */
-    uint8_t cleared;                    /* place 12 (work_p): cleared when state 4 starts; nothing reads it */
+    uint8_t angle;                      /* the angle it points; the trail's source */
+    uint16_t bob;                       /* its bob, 8.8; the whole part joins the angle in the trail */
+    uint8_t bob_phase;                  /* the angle its bob's cosine is taken of */
+    uint8_t frames;                     /* counted on each frame */
+    uint8_t way;                        /* which of the two walk speeds */
+    uint8_t count;                      /* frames to the next state 4; halved by a hard hit */
+    uint8_t mode;                       /* what the pieces do (LEAD_MODE_*; 0 they orbit) */
+    uint8_t turns;                      /* turns made; its low bit picks the aim's offset */
 } G4Lead;
 OBJECT_OWN_FITS(G4Lead);
 
 /* A piece's own state (kind $42). */
 typedef OBJECT_OWN_VIEW {
-    uint8_t index;                      /* place 0 (work_d): its number from 0, its lag in the trail and its frame */
-    uint8_t angle;                      /* place 1 (work_e): the angle it flies along */
-    uint8_t unused_2_4[3];              /* places 2 to 4 (work_f to work_h) */
-    uint8_t speed;                      /* place 5 (work_i): its whole speed in pixels a frame */
-    uint8_t landed;                     /* place 6 (work_j): 1 once piece $E has asked the ground */
+    uint8_t index;                      /* its number from 0, its lag in the trail and its frame */
+    uint8_t angle;                      /* the angle it flies along */
+    uint16_t speed;                     /* its speed, 8.8 */
+    uint8_t landed;                     /* 1 once piece $E has asked the ground */
 } G4Piece;
 OBJECT_OWN_FITS(G4Piece);
 
 #define PIECE_TAIL_INDEX 0x0E           /* the piece that is hit-tested and that asks the ground */
-#define PIECE_SPEED 5
+#define PIECE_SPEED 0x0500              /* 5 pixels a frame, 8.8 */
 #define PIECE_ATTR 0x10
 #define PIECE_ORBIT_SOUND 0x19
 #define PIECE_PROBE_REQUEST 0x03u       /* floor and wall asked */
 #define SPARK_KIND 0x9A
 #define SPARKS 6u
 
-/* The trail of angles the lead leaves, newest first, which the pieces read at their lags. It lived in the overlay's RAM at $C7FC. */
+/* The trail of angles the lead leaves, newest first, which the pieces read at their lags. */
 static uint8_t trail[TRAIL_BYTES];
 
-/* The trail as the overlay's load leaves it: its 128 bytes at $C7FC are zeros on the disc (sectors 101D:7FC to 101E:07B), and the
-   stage's scene reads the overlay afresh for each stage 10 start. */
+/* The trail empty (zeros) for a stage 10 start. */
 void stage10_trail_clear(void)
 {
     memset(trail, 0, sizeof trail);
@@ -199,21 +202,19 @@ static void lead_walk(unsigned slot)
 static void lead_steer(unsigned slot)
 {
     G4Lead *l = lead_of(slot);
-    uint8_t phase;
+    unsigned phase;
 
     l->angle = turn_angle_toward(l->angle, LEAD_STEER_TARGET, LEAD_STEER_STEP);
-    l->bob = (uint16_t)(l->bob + (uint16_t)(scale_by_cosine(l->bob_phase, LEAD_BOB_SPEED) >> 8));
-    phase = (uint8_t)(l->bob_phase + LEAD_BOB_PHASE_STEP);
-    if (phase < l->bob_phase) {
+    l->bob = (uint16_t)(l->bob + scale_by_cosine(l->bob_phase, LEAD_BOB_SPEED));
+    phase = (unsigned)l->bob_phase + LEAD_BOB_PHASE_STEP;
+    if (phase > 0xFFu)          /* the phase (an angle of 256 steps) comes round: a new bob cycle */
         l->bob = 0;
-        l->cycle_mark = 0x80;
-    }
-    l->bob_phase = phase;
+    l->bob_phase = (uint8_t)phase;
 }
 
 /*
  * @routine 101E:1EB CountToState4_101E
- * WHAT IT DOES: Counts its count down; at 0 the count is $C0 again, its cleared byte 0, and the lead is in state 4 (substate 0): true.
+ * WHAT IT DOES: Counts its count down; at 0 the count is $C0 again and the lead is in state 4 (substate 0): true.
  * WAITS: no.
  */
 static bool lead_count_to_turn(unsigned slot)
@@ -222,7 +223,6 @@ static bool lead_count_to_turn(unsigned slot)
     G4Lead *l = lead_of(slot);
 
     if (l->count == 0) {
-        l->cleared = 0;
         l->count = LEAD_COUNT_AGAIN;
         o->state = LEAD_STATE_TURN;
         o->substate = 0;
@@ -248,7 +248,7 @@ static void lead_stalk(unsigned slot)
     lead_steer(slot);
     l->way = o->facing_left;
     if ((l->frames & 0x03u) == 0)
-        o->facing_left = object_side_of_player(slot) & 0x01u;
+        o->facing_left = object_left_of_player(slot);
     if (lead_count_to_turn(slot))
         return;
     if (object_distance_x(slot).distance >= LEAD_STALK_NEAR)
@@ -271,7 +271,7 @@ static void lead_retreat(unsigned slot)
     lead_steer(slot);
     l->way = (uint8_t)(o->facing_left ^ 0x01u);
     if ((l->frames & 0x03u) == 0)
-        o->facing_left = object_side_of_player(slot) & 0x01u;
+        o->facing_left = object_left_of_player(slot);
     if (lead_count_to_turn(slot))
         return;
     if (object_distance_x(slot).distance < LEAD_RETREAT_FAR)
@@ -281,7 +281,7 @@ static void lead_retreat(unsigned slot)
 
 /*
  * @routine 101E:24E RestartAndCountWorkN101E
- * WHAT IT DOES: State 4, substate 0. Its animation starts over, its cleared byte is 0, the substate and its turn count go on and the
+ * WHAT IT DOES: State 4, substate 0. Its animation starts over, the substate and its turn count go on and the
  * pieces follow the trail.
  * WAITS: no.
  */
@@ -291,7 +291,6 @@ static void lead_turn_begin(unsigned slot)
     G4Lead *l = lead_of(slot);
 
     restart_animation(o);
-    l->cleared = 0;
     o->substate++;
     l->turns++;
     l->mode = LEAD_MODE_FOLLOW;
@@ -357,7 +356,9 @@ static void lead_turn_states(unsigned slot)
     case 0: lead_turn_begin(slot); break;
     case 1: lead_turn(slot); break;
     case 2: lead_bob(slot); break;
-    default: break;
+    default:
+        /* JumpByPhaseTable101E236's table at $CA48 on the disc: three words (substates 0 to 2), then $089E, which is no handler of this kind */
+        stop_unhandled("lead_turn_states", "state 4 substate", g.objects[slot].substate, 2);
     }
 }
 
@@ -392,7 +393,9 @@ static void lead_states(unsigned slot)
     case LEAD_STATE_RETREAT: lead_retreat(slot); break;
     case LEAD_STATE_TURN: lead_turn_states(slot); break;
     case LEAD_STATE_ROW: lead_row(slot); break;
-    default: break;
+    default:
+        /* JumpByStateTable101E094's table at $C8A6: six words (states 0 to 5), then $D220, which is no handler of this kind */
+        stop_unhandled("lead_states", "state", g.objects[slot].state, LEAD_STATE_ROW);
     }
 }
 
@@ -417,7 +420,7 @@ void stage10_kind_41(unsigned slot)
         o->state = LEAD_STATE_ROW;
     lead_states(slot);
     memmove(&trail[1], &trail[0], sizeof trail - 1u);
-    trail[0] = (uint8_t)((l->bob >> 8) + l->angle);
+    trail[0] = (uint8_t)((uint8_t)step_whole((int16_t)l->bob) + l->angle);
 }
 
 /*
@@ -481,22 +484,21 @@ static void piece_follow(unsigned slot)
         return;
     move = g4_piece_first_move(lead->frame);
     /* B: piece 0's speeds carry the fractions its angle-velocity (piece_lead, last frame) left; the table gives whole parts only (low byte 0) */
-    object_set_vx_whole(o, (int8_t)(move.vx >> 8));
-    object_set_vy_whole(o, (int8_t)(move.vy >> 8));
+    object_set_vx_whole(o, step_whole(move.vx));
+    object_set_vy_whole(o, step_whole(move.vy));
     if (lead->facing_left != 0)
         object_negate_velocity_x(slot);
     object_apply_velocity(slot);
 }
 
-static uint16_t piece_speed(const G4Piece *p)
-{
-    return (uint16_t)(p->speed << 8);
-}
-
-/* The angle the trail holds at a piece's lag. */
+/* The angle the trail holds at a piece's lag (0, 2 .. $1C by the piece's number, all inside the trail). */
 static uint8_t piece_trail_angle(const G4Piece *p)
 {
-    return trail[g4_piece_lag(p->index) & (TRAIL_BYTES - 1u)];
+    unsigned lag = g4_piece_lag(p->index);
+
+    if (lag >= TRAIL_BYTES)
+        stop_unhandled("piece_trail_angle", "lag", lag, TRAIL_BYTES - 1u);
+    return trail[lag];
 }
 
 /*
@@ -512,7 +514,7 @@ static void piece_orbit(unsigned slot)
 
     piece_follow(slot);
     p->angle = piece_trail_angle(p);
-    object_set_velocity_from_angle(o, p->angle, piece_speed(p));
+    object_set_velocity_from_angle(o, p->angle, p->speed);
     object_apply_velocity(slot);
     if (lead_of(LEAD_SLOT)->mode == 0)
         return;
@@ -537,7 +539,7 @@ static void piece_lead(unsigned slot)
         p->landed = 0;
     else
         p->angle = piece_trail_angle(p);
-    object_set_velocity_from_angle(o, p->angle, piece_speed(p));
+    object_set_velocity_from_angle(o, p->angle, p->speed);
     o->vy = (int16_t)(o->vy >> 1);
     object_apply_velocity(slot);
     if (!follows)
@@ -567,7 +569,7 @@ static void piece_loop(unsigned slot)
             piece_start_sparks(slot);
         }
     }
-    object_set_velocity_from_angle(o, p->angle, piece_speed(p));
+    object_set_velocity_from_angle(o, p->angle, p->speed);
     object_apply_velocity(slot);
     if (lead_of(LEAD_SLOT)->mode != 0)
         return;
@@ -594,7 +596,9 @@ void stage10_kind_42(unsigned slot)
     case 1: piece_orbit(slot); break;
     case 2: piece_lead(slot); break;
     case 3: piece_loop(slot); break;
-    default: break;
+    default:
+        /* ByStateWhileSlot10IsC1_101E's table at $CBA7: four words (states 0 to 3), then $D220, which is no handler of this kind */
+        stop_unhandled("stage10_kind_42", "state", o->state, 3);
     }
 }
 
@@ -667,7 +671,7 @@ void stage10_kind_43(unsigned slot)
 #define SPAWN_KIND 0x45
 #define SPAWN_FIRST_SLOT 0x20u
 #define SPAWN_END_SLOT 0x23u
-#define SPAWN_SCROLL_LOW 0xC0u          /* the spawner waits for the scroll to pass this on the first screen */
+#define SPAWN_SCROLL_X 0x00C0u          /* the spawner waits for the level scroll to pass this */
 #define SPAWN_WAIT_FAILED_BASE 0x40u
 #define SPAWN_WAIT_MASK 0x3Fu
 #define SPAWN_WAIT_STARTED_BASE 0x100u
@@ -695,7 +699,7 @@ void stage10_kind_44(unsigned slot)
         (void)object_load_record(slot);
         return;
     }
-    if (g.x_hi_screen[0] == 0 && scroll_px_in_screen(g.scroll_x[0]) < SPAWN_SCROLL_LOW)
+    if (scroll_level_x(0) < SPAWN_SCROLL_X)
         return;
     if (s->wait != 0) {
         s->wait--;
@@ -709,7 +713,7 @@ void stage10_kind_44(unsigned slot)
         }
     }
     object_start_at_place(SPAWN_KIND, slot, to);
-    s->wait = (uint16_t)(SPAWN_WAIT_STARTED_BASE | (next_random(&g.random) & SPAWN_WAIT_MASK));
+    s->wait = (uint16_t)(SPAWN_WAIT_STARTED_BASE + (next_random(&g.random) & SPAWN_WAIT_MASK));
 }
 
 #define FALLER_FRAME_HIT 0x21
@@ -720,8 +724,7 @@ void stage10_kind_44(unsigned slot)
 #define FALLER_SPEED_STEP_UP 0x0018u
 #define FALLER_SPEED_STEP_DOWN 0x0010u
 #define FALLER_SPEED_TOP 0x01C0u
-#define FALLER_SPEED_LOW_HIGH_PART 0xC0u
-#define FALLER_SPEED_FLOOR_LOW 0xE0u
+#define FALLER_SPEED_FLOOR 0x00E0u
 #define FALLER_WAIT_BASE 0x30u
 #define FALLER_WAIT_MASK 0x3Fu
 #define FALLER_POINT_MASK 0x07u
@@ -734,12 +737,11 @@ void stage10_kind_44(unsigned slot)
 
 /* The faller's own state (kind $45). */
 typedef OBJECT_OWN_VIEW {
-    uint8_t unused_0;                   /* place 0 (work_d) */
-    uint8_t frames;                     /* place 1 (work_e): counted on each frame */
-    uint8_t angle;                      /* place 2 (work_f): the angle it flies along, in even values */
-    uint16_t speed;                     /* places 3 and 4 (work_g, work_h): its speed, 8.8 */
-    uint8_t point;                      /* place 5 (work_i): which of the eight points about the player it makes for */
-    uint8_t timer;                      /* place 6 (work_j): frames left before it picks a point again */
+    uint8_t frames;                     /* counted on each frame */
+    uint8_t angle;                      /* the angle it flies along, in even values */
+    uint16_t speed;                     /* its speed, 8.8 */
+    uint8_t point;                      /* which of the eight points about the player it makes for */
+    uint8_t timer;                      /* frames left before it picks a point again */
 } G4Faller;
 OBJECT_OWN_FITS(G4Faller);
 
@@ -786,9 +788,9 @@ static void faller_circle(unsigned slot)
     G4Faller *f = OBJECT_OWN(G4Faller, o);
     const Object *player = &g.objects[PLAYER_SLOT];
     G4Point point;
-    uint8_t aim, high, low;
+    uint8_t aim;
 
-    o->facing_left = object_side_of_player(slot) & 0x01u;
+    o->facing_left = object_left_of_player(slot);
     (void)object_play_list(slot, g4_circle_list());
     if (f->timer == 0) {
         f->timer = (uint8_t)((next_random(&g.random) & FALLER_WAIT_MASK) + FALLER_WAIT_BASE);
@@ -801,17 +803,22 @@ static void faller_circle(unsigned slot)
     aim = angle_between(object_px_x(o), object_px_y(o), (uint16_t)(object_px_x(player) + point.x),
                         (uint16_t)(object_px_y(player) + point.y));
     f->angle = (uint8_t)(turn_angle_toward(f->angle, aim, FALLER_TURN) & FALLER_RETURN_ANGLE_MASK);
-    high = (uint8_t)(f->speed >> 8);
-    low = (uint8_t)f->speed;
+    /*
+     * The reference (101E:6D0 CircleNearPlayer101E) tests the 8.8 speed's whole part and fraction: at the top when the whole part is at
+     * least 1 and the fraction at least $C0, under the floor when the whole part is 0 and the fraction under $E0. The speed starts 0
+     * (a slot is empty only after object_clear, which zeroes it all) and only this routine writes it: it is set to $E0 or $01C0, gains $18 only while it
+     * is under $01C0 (the whole-value test below) and loses $10 only from $E0 or more, so it never exceeds $01D7 and never goes under
+     * $D0. Within $0000 to $01FF the two tests are exactly `speed >= $01C0` and `speed < $00E0`.
+     */
     if ((uint8_t)(f->angle - aim + FALLER_POINTS_CLOSE) < FALLER_POINTS_WIDTH) {
-        if (high >= 1 && low >= FALLER_SPEED_LOW_HIGH_PART)
+        if (f->speed >= FALLER_SPEED_TOP)
             f->speed = FALLER_SPEED_TOP;
         else
             f->speed = (uint16_t)(f->speed + FALLER_SPEED_STEP_UP);
         return;
     }
-    if (high == 0 && low < FALLER_SPEED_FLOOR_LOW)
-        f->speed = FALLER_SPEED_FLOOR_LOW;
+    if (f->speed < FALLER_SPEED_FLOOR)
+        f->speed = FALLER_SPEED_FLOOR;
     else
         f->speed = (uint16_t)(f->speed - FALLER_SPEED_STEP_DOWN);
 }
@@ -857,7 +864,9 @@ void stage10_kind_45(unsigned slot)
     case 0: faller_load(slot); break;
     case 1: faller_circle(slot); break;
     case 2: faller_fall(slot); break;
-    default: break;
+    default:
+        /* CheckedJump101E671's table at $CE89: three words (states 0 to 2), then $A8BD, which is no handler of this kind */
+        stop_unhandled("stage10_kind_45", "state", o->state, 2);
     }
 }
 
@@ -875,11 +884,11 @@ void stage10_kind_45(unsigned slot)
 #define SPILL_VY_MASK 0x3Fu
 #define SPILL_VY_BASE 0x20
 #define SPILL_VX_MASK 0x0Fu
-#define SPILL_VX_BASE 0xE8
+#define SPILL_VX_BASE (-0x18)
 
 /* The spill's own state (kind $48). */
 typedef OBJECT_OWN_VIEW {
-    uint8_t count;                      /* place 0 (work_d): frames of spilling left */
+    uint8_t count;                      /* frames of spilling left */
 } G4Spill;
 OBJECT_OWN_FITS(G4Spill);
 
@@ -932,8 +941,8 @@ static void spill_pour(unsigned slot)
             return;
         piece = &g.objects[to];
         object_start_at_place(SPILL_KIND, slot, (unsigned)to);
-        piece->vy = (int16_t)(uint16_t)((uint16_t)(uint8_t)((next_random(&g.random) & SPILL_VY_MASK) - SPILL_VY_BASE) << 8);   /* object_find_free emptied the slot */
-        piece->vx = (int16_t)(uint16_t)((uint16_t)(uint8_t)((next_random(&g.random) & SPILL_VX_MASK) + SPILL_VX_BASE) << 8);
+        piece->vy = (int16_t)(((int)(next_random(&g.random) & SPILL_VY_MASK) - SPILL_VY_BASE) * 256);   /* object_find_free emptied the slot */
+        piece->vx = (int16_t)(((int)(next_random(&g.random) & SPILL_VX_MASK) + SPILL_VX_BASE) * 256);
         object_apply_velocity_y((unsigned)to);
         object_apply_velocity_x((unsigned)to);
         return;
@@ -959,7 +968,9 @@ void stage10_kind_48(unsigned slot)
     case 1: spill_wait(o); break;
     case 2: spill_wake(slot); break;
     case 3: spill_pour(slot); break;
-    default: break;
+    default:
+        /* JumpByStateTable101F675's table at $D687: four words (states 0 to 3), then $6EAD, which is no handler of this kind */
+        stop_unhandled("stage10_kind_48", "state", o->state, 3);
     }
 }
 
@@ -986,10 +997,10 @@ void stage10_kind_48(unsigned slot)
 #define SCOUT_LAND_COUNT 6
 #define SCOUT_WAIT_ARG 0x18             /* with this start argument it waits for the event below */
 #define SCOUT_WAIT_EVENT 0x2A
-#define SCOUT_FLY_VX ((int16_t)0xFF00)
-#define SCOUT_FLY_VY ((int16_t)0xFE00)
-#define SCOUT_HOP_VX ((int16_t)0xFE40)
-#define SCOUT_HOP_VY ((int16_t)0xFA00)
+#define SCOUT_FLY_VX (-0x0100)
+#define SCOUT_FLY_VY (-0x0200)
+#define SCOUT_HOP_VX (-0x01C0)
+#define SCOUT_HOP_VY (-0x0600)
 #define SCOUT_SPAWN_KIND 0x30
 #define SCOUT_SPAWN_SOUND 0x06
 #define SCOUT_ROW_KIND 0x25
@@ -999,20 +1010,17 @@ void stage10_kind_48(unsigned slot)
 
 /* The hopper's own state (kind $49). */
 typedef OBJECT_OWN_VIEW {
-    uint8_t frames;                     /* place 0 (work_d): counted on each frame */
-    uint8_t unused_1;                   /* place 1 (work_e) */
-    uint8_t count;                      /* place 2 (work_f): frames of a wait left */
-    uint8_t unused_3;                   /* place 3 (work_g) */
-    uint8_t cycle;                      /* place 4 (work_h): its turns made; picks the next by its low three bits */
-    uint8_t unused_5_7[3];              /* places 5 to 7 (work_i to work_k) */
-    uint8_t kept;                       /* place 8 (work_l): the start argument's bit 7, then 1 once its first wait is over */
+    uint8_t frames;                     /* counted on each frame */
+    uint8_t count;                      /* frames of a wait left */
+    uint8_t cycle;                      /* its turns made; picks the next by its low three bits */
+    bool kept;                          /* the start argument's bit 7, then true once its first wait is over */
 } G4Scout;
 OBJECT_OWN_FITS(G4Scout);
 
-/* The kind $25 objects it starts keep $8C in the place of work_e. */
+/* The kind $25 objects it starts keep $8C where kind $25 reads its frame base (G1Piece in stage10_g1.c). */
 typedef OBJECT_OWN_VIEW {
-    uint8_t unused_0;                   /* place 0 (work_d) */
-    uint8_t count;                      /* place 1 (work_e) */
+    uint8_t unused_0;
+    uint8_t count;
 } G4ScoutRow;
 OBJECT_OWN_FITS(G4ScoutRow);
 
@@ -1073,12 +1081,12 @@ static void scout_load(unsigned slot)
 {
     Object *o = &g.objects[slot];
     G4Scout *s = scout_of(slot);
-    unsigned carry;
 
     (void)object_load_record(slot);
     s->count = SCOUT_COUNT_START;
-    carry = (o->start_arg >> 7) & 0x01u;
-    s->kept = (uint8_t)((s->kept << 1) | carry);
+    /* the reference (LoadThenTakeBit7_101C) shifts bit 7 of the start argument into work_l (ROL); the stream empties the slot before it
+       starts the object (stream.c, object_clear), so work_l is 0 and the result is the bit alone */
+    s->kept = (o->start_arg & 0x80u) != 0;
     o->start_arg &= 0x7Fu;
     if (slot == SCOUT_LAST_SLOT)
         o->facing_left = 1;
@@ -1110,7 +1118,7 @@ static void scout_face_near(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    o->facing_left = object_side_of_player(slot) & 0x01u;
+    o->facing_left = object_left_of_player(slot);
     if (object_distance_x(slot).distance >= SCOUT_NEAR) {
         scout_count_to_act(slot);
         return;
@@ -1133,14 +1141,19 @@ static void scout_wait_event(Object *o)
 /*
  * @routine 101C:6C0 FlyOffWhenSourceGone101C
  * WHAT IT DOES: State 1, substate 1. Once the slot its start argument names is empty it flies off at X speed -1 and Y speed -2 (turned
- * round when it faces left), frame $81, and the substate goes on. A start argument beyond the slot table never finds the slot empty.
+ * round when it faces left), frame $81, and the substate goes on. The reference reads the kind column at any start argument; a start
+ * argument past the last slot has no slot here, and stops the run with a message. Kind $49 is started only by the stage's object
+ * stream, which has three such records (gen/object_1019_data.c:202, :204, :205) with start arguments $18, $80 and $1A; scout_load
+ * clears bit 7, so the arguments here are 24, 0 and 26, all below 88: the stop is not reachable from the disc's data.
  * WAITS: no.
  */
 static void scout_fly_off(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (o->start_arg >= OBJECT_SLOTS || g.objects[o->start_arg].kind != 0)
+    if (o->start_arg >= OBJECT_SLOTS)
+        stop_unhandled("scout_fly_off", "start argument (a slot)", o->start_arg, OBJECT_SLOTS - 1u);
+    if (g.objects[o->start_arg].kind != 0)
         return;
     o->vy = SCOUT_FLY_VY;
     o->vx = SCOUT_FLY_VX;
@@ -1178,7 +1191,7 @@ static void scout_count_timer(unsigned slot)
 
     if (--o->anim_timer != 0)
         return;
-    scout_of(slot)->kept = 1;
+    scout_of(slot)->kept = true;
     o->state++;
     o->substate = 0;
     restart_animation(o);
@@ -1194,7 +1207,7 @@ static void scout_wait(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (scout_of(slot)->kept != 0) {
+    if (scout_of(slot)->kept) {
         scout_face_near(slot);
         return;
     }
@@ -1203,7 +1216,9 @@ static void scout_wait(unsigned slot)
     case 1: scout_fly_off(slot); break;
     case 2: scout_land(slot); break;
     case 3: scout_count_timer(slot); break;
-    default: break;
+    default:
+        /* BySubstateUnlessWorkL101C's table at $BEA0: four words (substates 0 to 3), then $40BC, which is no handler of this kind */
+        stop_unhandled("scout_wait", "state 1 substate", o->substate, 3);
     }
 }
 
@@ -1256,7 +1271,7 @@ static void scout_hop(unsigned slot)
     }
     x = object_px_x_in_screen(o);
     if (x < SCOUT_WALK_RIGHT && x >= SCOUT_WALK_LEFT) {
-        o->facing_left = object_side_of_player(slot) & 0x01u;
+        o->facing_left = object_left_of_player(slot);
         scout_walk(slot);
         return;
     }
@@ -1382,7 +1397,9 @@ static void scout_act(unsigned slot)
     case 1: scout_twice(slot); break;
     case 2: scout_end(slot); break;
     case 3: scout_frame_list(slot); break;
-    default: break;
+    default:
+        /* JumpByPhaseTable101C381's table at $BB93: four words (substates 0 to 3), then $089E, which is no handler of this kind */
+        stop_unhandled("scout_act", "state 3 substate", g.objects[slot].substate, 3);
     }
 }
 
@@ -1430,14 +1447,16 @@ void stage10_kind_49(unsigned slot)
     case SCOUT_STATE_WALK: scout_hop(slot); break;
     case SCOUT_STATE_ACT: scout_act(slot); break;
     case SCOUT_STATE_ROW: scout_row(slot); break;
-    default: break;
+    default:
+        /* CheckedJump101C64B's table at $BE66: five words (states 0 to 4), then $0720, which is no handler of this kind */
+        stop_unhandled("stage10_kind_49", "state", o->state, SCOUT_STATE_ROW);
     }
 }
 
 /* ---- kind $4A: the arena's limits ---- */
 
 #define ARENA_SCREEN 6u
-#define ARENA_FREE_SCREEN 8u
+#define ARENA_FREE_SCREEN 8u            /* the scroll limit's screen along X once the arena is clear */
 #define ARENA_WATCH_A 0x18u             /* the slots that must empty */
 #define ARENA_WATCH_B 0x1Au
 #define ARENA_WATCH_C 0x1Cu
@@ -1461,7 +1480,7 @@ void stage10_kind_4a(unsigned slot)
     }
     if ((g.objects[ARENA_WATCH_A].kind | g.objects[ARENA_WATCH_B].kind | g.objects[ARENA_WATCH_C].kind) != 0)
         return;
-    g.scroll_x_max = (uint16_t)(ARENA_FREE_SCREEN << 8);     /* the limit's low byte is 0: every entry load writes it whole, nothing in this stage writes it */
+    g.scroll_x_max = scroll_limit_with_screen(g.scroll_x_max, ARENA_FREE_SCREEN);     /* the limit's high byte alone (ArenaLimits101C, calls_b9.c:356) */
     (void)record_object_event(slot);
     object_clear(slot);
 }

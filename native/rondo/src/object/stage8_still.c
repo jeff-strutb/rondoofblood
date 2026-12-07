@@ -62,7 +62,9 @@ static Plank *plank_of(Object *o) { return OBJECT_OWN(Plank, o); }
 /* The block the plank holds (its start argument names it): the event block, kind $35, which lets go once its event is marked. */
 static Object *held_block(const Object *o)
 {
-    return &g.objects[o->start_arg % OBJECT_SLOTS];
+    if (o->start_arg >= OBJECT_SLOTS)
+        stage8_stop("kind $3D/$33 (held block)", "start argument (slot)", o->start_arg, OBJECT_SLOTS);   /* the stream's records name slots $42 to $4D */
+    return &g.objects[o->start_arg];
 }
 
 /*
@@ -105,8 +107,8 @@ void stage8_kind_3d(unsigned slot)
         o->vy = 0;
         p->sag = 0;
         sag = 0;
-    } else if (p->count & 0x80u) {
-        sag = (uint8_t)((p->count ^ 0xFFu) >> 2);
+    } else if (p->count >= 0x80u) {
+        sag = (uint8_t)((0xFFu - p->count) >> 2);
     } else if (p->count < PLANK_SAG_START) {
         sag = 0;
     } else {
@@ -148,7 +150,7 @@ void stage8_kind_33(unsigned slot)
         return;
     }
     p->count++;
-    swing = (uint8_t)(scale_by_sine((uint8_t)(p->count << 1), SWAY_SCALE) >> 16);
+    swing = (uint8_t)step_whole(scale_by_sine((uint8_t)(p->count << 1), SWAY_SCALE));
     show_sag(o, (uint8_t)((swing + SWAY_MIDDLE) & PLANK_SAG_MOST));
 }
 

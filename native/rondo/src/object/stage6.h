@@ -26,11 +26,13 @@ typedef OBJECT_OWN_VIEW {
     uint8_t phase;                      /* how far along the ring its swing is (the parts' are four apart) */
     uint8_t unused;
     uint8_t direction;                  /* the direction it moves along: its top four bits pick the frame, bit 7 reverses it */
-    uint8_t unused2[OWN_3670 - OWN_35C0];
+    uint8_t unused2[2];
     uint8_t number;                     /* its place in the ring, 0 to 5; the last (5) turns on the player and drops */
     uint8_t last_pick;                  /* the last part's pick at random */
 } Stage6RingPart;
 OBJECT_OWN_FITS(Stage6RingPart);
+OBJECT_OWN_PLACE(Stage6RingPart, number, 5);
+OBJECT_OWN_PLACE(Stage6RingPart, last_pick, 6);
 #define RING_PHASE(o) (OBJECT_OWN(Stage6RingPart, o)->phase)
 #define RING_DIRECTION(o) (OBJECT_OWN(Stage6RingPart, o)->direction)
 #define RING_NUMBER(o) (OBJECT_OWN(Stage6RingPart, o)->number)
@@ -105,10 +107,11 @@ static inline void object_set_flier_phase(Object *o, uint16_t phase) { OBJECT_OW
 
 /* Kinds that sound once (kind $3F, the pair that sinks, and its neighbours). */
 typedef OBJECT_OWN_VIEW {
-    uint8_t unused[OWN_3568];
+    uint8_t unused[2];
     uint8_t sound_made;                 /* 1 once the sound has been made */
 } Stage6SoundsOnce;
 OBJECT_OWN_FITS(Stage6SoundsOnce);
+OBJECT_OWN_PLACE(Stage6SoundsOnce, sound_made, 2);
 #define SOUND_MADE(o) (OBJECT_OWN(Stage6SoundsOnce, o)->sound_made)
 
 /* Kind $29, the leaper. */
@@ -127,7 +130,7 @@ OBJECT_OWN_FITS(Stage6ShardOwn);
 
 /* Kind $30, the thrower of knives; its last slot stands at the hit tests' hit-kind place, which it shares with them. */
 typedef OBJECT_OWN_VIEW {
-    uint8_t unused[OWN_3618];
+    uint8_t unused[4];
     uint8_t round;                      /* throws begun: its bit 0 picks the list of its walk */
     uint8_t pick;                       /* what it throws: its list and the kind thrown */
     uint8_t set;                        /* 0, or 6 when it throws reversed: the offset of the lists it plays */
@@ -137,6 +140,12 @@ typedef OBJECT_OWN_VIEW {
     uint8_t last;                       /* the last slot of its pack */
 } Stage6Thrower;
 OBJECT_OWN_FITS(Stage6Thrower);
+OBJECT_OWN_PLACE(Stage6Thrower, round, 4);
+OBJECT_OWN_PLACE(Stage6Thrower, pick, 5);
+OBJECT_OWN_PLACE(Stage6Thrower, set, 6);
+OBJECT_OWN_PLACE(Stage6Thrower, repeats, 7);
+OBJECT_OWN_PLACE(Stage6Thrower, first, 9);
+OBJECT_OWN_PLACE(Stage6Thrower, last, 10);
 #define THROWER_ROUND(o) (OBJECT_OWN(Stage6Thrower, o)->round)
 #define THROWER_PICK(o) (OBJECT_OWN(Stage6Thrower, o)->pick)
 #define THROWER_SET(o) (OBJECT_OWN(Stage6Thrower, o)->set)
@@ -180,8 +189,9 @@ typedef OBJECT_OWN_VIEW {
     uint8_t bounce_side;                /* the side of its bounce: picks its X speed */
     uint8_t round;                      /* rounds begun */
     uint8_t unused;
-    uint8_t beat;                       /* frames: it faces the player every sixteen */
+    uint8_t beat;                       /* frames: it faces the player every sixteen (it turns to the player when the low four bits are 0) */
     uint8_t wipe_step;                  /* the step of the wipe, counted on a frame */
+    uint8_t pattern_step;               /* the step of its eight-step pattern, counted up */
 } Stage6Boss;
 OBJECT_OWN_FITS(Stage6Boss);
 #define BOSS_WAIT(o) (OBJECT_OWN(Stage6Boss, o)->wait)
@@ -190,6 +200,7 @@ OBJECT_OWN_FITS(Stage6Boss);
 #define BOSS_BEAT(o) (OBJECT_OWN(Stage6Boss, o)->beat)
 #define BOSS_WIPE_STEP(o) (OBJECT_OWN(Stage6Boss, o)->wipe_step)
 #define BOSS_BOUNCE_SIDE(o) (OBJECT_OWN(Stage6Boss, o)->bounce_side)
+#define BOSS_PATTERN_STEP(o) (OBJECT_OWN(Stage6Boss, o)->pattern_step)
 
 /* Kind $39, the boss's hand. */
 typedef OBJECT_OWN_VIEW {
@@ -256,7 +267,6 @@ void stage6_load_box_and_wait_by_arg(unsigned slot);            /* @routine 0A9B
 void stage6_frame_and_wait_by_arg(unsigned slot);               /* @routine 0A9B:5EB FrameAndWaitByArg0A9B */
 void stage6_rise_then_become_kind(unsigned slot);               /* @routine 0A9B:603 RiseThenBecomeKind0A9B */
 void stage6_play_fixed_list(unsigned slot);                     /* @routine 0A9B:738 PlayFixedList0A9B */
-int stage6_free_slot_from_38(void);                             /* @routine 0A9B:7A5 FreeSlotFrom38_0A9B: the slot, emptied; -1 when none is */
 
 /* 0A9C and 0A9D: the spawner of kind $23, the leaper's states. */
 void stage6_wait_for_fifth_hit(unsigned slot);                  /* @routine 0A9C:1CE WaitForFifthHit0A9C */
@@ -269,7 +279,6 @@ int stage6_random_minus_one_to_one(void);                       /* @routine 0A9C
 void stage6_sound_once(unsigned slot);                          /* @routine 0A9C:467 SoundOnce0A9C */
 void stage6_return_after_sound(void);                           /* @routine 0A9C:474 ReturnAfterSound0A9C */
 int stage6_random_minus_two_to_two(void);                       /* @routine 0A9C:522 RandomMinusTwoToTwo0A9C: -2 to 2 */
-void stage6_just_return_0a9c(void);                             /* @routine 0A9C:1CD JustReturn0A9C */
 void stage6_bob_along_cosine(unsigned slot);                    /* @routine 0A9D:69F BobAlongCosine0A9D */
 void stage6_load_then_state_by_arg(unsigned slot);              /* @routine 0A9D:76D LoadThenStateByArg0A9D */
 void stage6_play_face_until_near(unsigned slot);                /* @routine 0A9D:79E PlayFaceUntilNear0A9D */
@@ -285,11 +294,11 @@ void stage6_pick_action_2(unsigned slot);                       /* @routine 0A9E
 void stage6_pick_action_3(unsigned slot);                       /* @routine 0A9E:072 SetWorkD3_0A9E */
 void stage6_fall_frame_then_land(unsigned slot);                /* @routine 0A9E:0D5 FallFrameThenLand0A9E */
 void stage6_state_6_when_hit_bit_7(unsigned slot);              /* @routine 0A9E:118 State6WhenHitBit7_0A9E */
-void stage6_land_then_state_on_0a9e(unsigned slot);             /* @routine 0A9E:134 LandThenStateOn0A9E */
+void stage6_kind_2c_land_then_state_on(unsigned slot);             /* @routine 0A9E:134 LandThenStateOn0A9E */
 FrameStep stage6_face_player_play_list(unsigned slot, unsigned list);   /* @routine 0A9E:16E FacePlayerPlayList0A9E: `list` 0 to 3 (the original passed it doubled) */
 void stage6_land_then_substate_on(unsigned slot);               /* @routine 0A9E:2F9 LandThenSubstateOn0A9E */
 void stage6_burst_into_six_kind_2e(unsigned slot);              /* @routine 0A9E:31A BurstIntoSixKind2E0A9E */
-void stage6_fly_list_with_gravity_0a9e(unsigned slot);          /* @routine 0A9E:3E0 FlyListWithGravity0A9E */
+void stage6_kind_2d_fly_list_with_gravity(unsigned slot);          /* @routine 0A9E:3E0 FlyListWithGravity0A9E */
 bool stage6_contact_box_14_by_20(unsigned slot);                /* @routine 0A9E:46E ContactBox14By20_0A9E */
 void stage6_state_4_when_hit_bit_7(unsigned slot);              /* @routine 0A9E:479 State4WhenHitBit7_0A9E */
 bool stage6_skip_frame_when_slowed(unsigned slot);              /* @routine 0A9E:493 SkipFrameWhenSlowed0A9E: true when time slowed skips this frame */
@@ -316,7 +325,7 @@ void stage6_walk_until_edge(unsigned slot);                     /* @routine 0A9F
 void stage6_jump_at_random_then_land(unsigned slot);            /* @routine 0A9F:3C3 JumpAtRandomThenLand0A9F */
 void stage6_play_list_until_landed(unsigned slot);              /* @routine 0A9F:40A PlayListUntilLanded0A9F */
 void stage6_walk_right_counted(unsigned slot);                  /* @routine 0A9F:436 WalkRightCounted0A9F */
-void stage6_play_list_then_rise_4b2(unsigned slot);             /* @routine 0A9F:4B2 PlayListThenRise0A9F_4B2 */
+void stage6_kind_34_play_list_then_rise(unsigned slot);             /* @routine 0A9F:4B2 PlayListThenRise0A9F_4B2 */
 void stage6_fly_list_then_spawn_kind_35(unsigned slot);         /* @routine 0A9F:4D7 FlyListThenSpawnKind35_0A9F */
 void stage6_play_list_move_y_clear(unsigned slot);              /* @routine 0A9F:506 PlayListMoveYClear0A9F */
 void stage6_move_y_clear_at_fe(unsigned slot);                  /* @routine 0A9F:511 MoveYClearAtFE0A9F */
@@ -324,11 +333,10 @@ void stage6_face_player_every_16(unsigned slot);                /* @routine 0A9F
 void stage6_state_8_when_hit(unsigned slot);                    /* @routine 0A9F:5D2 State8WhenHit0A9F */
 void stage6_start_parts_hold_doors(unsigned slot);              /* @routine 0A9F:621 StartPartsHoldDoors0A9F */
 void stage6_state_on_when_near_60(unsigned slot);               /* @routine 0A9F:647 StateOnWhenNear60_0A9F */
-void stage6_play_list_then_rise_652(unsigned slot);             /* @routine 0A9F:652 PlayListThenRise0A9F_652 */
+void stage6_kind_36_play_list_then_rise(unsigned slot);             /* @routine 0A9F:652 PlayListThenRise0A9F_652 */
 void stage6_land_sound_arm(unsigned slot);                      /* @routine 0A9F:67E LandSoundArm0A9F */
 void stage6_bounce_by_list_step(unsigned slot);                 /* @routine 0A9F:6AC BounceByListStep0A9F */
 void stage6_bounce_at_walls_height_f(unsigned slot);            /* @routine 0A9F:6C2 BounceAtWallsHeightF0A9F */
-void stage6_just_return_0a9f(void);                             /* @routine 0A9F:6C9 JustReturn0A9F */
 void stage6_throw_kind_38_at_frame_c3(unsigned slot);           /* @routine 0A9F:750 ThrowKind38AtFrameC3_0A9F */
 void stage6_next_round_to_state_4(unsigned slot);               /* @routine 0A9F:78D NextRoundToState4_0A9F */
 void stage6_sound_a5_then_substate_on(unsigned slot);           /* @routine 0A9F:7B1 SoundA5ThenSubstateOn0A9F */
@@ -340,7 +348,7 @@ void stage6_play_list_then_next_round(unsigned slot);           /* @routine 0AA0
 void stage6_quarter_work_e_then_state_5(unsigned slot);           /* @routine 0AA0:0BB QuarterWorkEThenState5_0AA0 */
 void stage6_land_then_wipe(unsigned slot);                      /* @routine 0AA0:0ED LandThenWipe0AA0 */
 void stage6_wipe_step_then_open_doors(unsigned slot);           /* @routine 0AA0:126 WipeStepThenOpenDoors0AA0 */
-void stage6_fly_list_with_gravity_0aa0(unsigned slot);          /* @routine 0AA0:191 FlyListWithGravity0AA0 */
+void stage6_kind_38_fly_list_with_gravity(unsigned slot);          /* @routine 0AA0:191 FlyListWithGravity0AA0 */
 void stage6_follow_two_back_or_hand_off(unsigned slot);         /* @routine 0AA0:2B4 FollowTwoBackOrHandOff0AA0 */
 void stage6_bounce_to_rest(unsigned slot);                      /* @routine 0AA0:357 BounceToRest0AA0 */
 void stage6_wipe_vram_blocks(uint8_t step);                     /* @routine 0AA0:394 WipeVramBlocks0AA0 */
@@ -349,7 +357,6 @@ void stage6_turn_toward_player_speed_up(unsigned slot);         /* @routine 0AA0
 void stage6_back_away_from_player(unsigned slot);               /* @routine 0AA0:592 BackAwayFromPlayer0AA0 */
 
 /* ---- common routines of other overlays this part calls ---- */
-void start_debris_burst(unsigned slot, unsigned timer);         /* @routine 025A:10B StartDebrisBurst */
 
 /* ---- part B: the routines of the overlay's other record files (stage06_more_c.c, enemies_stage0a_temp.c, leaf_c.c, ...) this part calls ---- */
 void stage6_hop_and_settle(unsigned slot);                      /* @routine 0A9E:4C3 HopAndSettle */
@@ -357,7 +364,7 @@ void stage6_set_hitbox_by_frame(unsigned slot);                 /* @routine 0A9E
 void stage6_drift_with_scroll_speed(unsigned slot);             /* @routine 0A9A:794 DriftWithScrollSpeed0A9A */
 void stage6_mark_and_sound_ab(unsigned slot);                   /* @routine 0A9C:46C MarkAndSoundAB0A9C */
 void stage6_flip_below_row_50_at_right(unsigned slot);          /* @routine 0A9D:737 FlipBelowRow50AtRight0A9D */
-void stage6_hit_box_by_frame_197(unsigned slot);                /* @routine 0A9F:197 HitBoxByFrame0A9F_197 */
+void stage6_hit_box_from_frame_92(unsigned slot);                /* @routine 0A9F:197 HitBoxByFrame0A9F_197 */
 void stage6_state_4_when_hit_twice(unsigned slot);              /* @routine 0AA0:4DC State4WhenHitTwice0AA0 */
 void stage6_wait_for_slot_then_find(unsigned slot);             /* @routine 0A9C:118 WaitForSlotThenFind0A9C */
 void stage6_face_player_then_choose(unsigned slot);             /* @routine 0A9D:7EC FacePlayerThenChoose0A9D */
@@ -367,10 +374,13 @@ void stage6_load_wait_and_clear_work(unsigned slot);            /* @routine 0A9E
 void stage6_approach_until_near(unsigned slot);                 /* @routine 0A9E:13F ApproachUntilNear0A9E */
 void stage6_back_away_until_far(unsigned slot);                 /* @routine 0A9E:22C BackAwayUntilFar0A9E */
 void stage6_attack_list_spawn_2d(unsigned slot);                /* @routine 0A9E:248 AttackListSpawn2D0A9E */
-void stage6_run_by_substate_297(unsigned slot);                 /* @routine 0A9E:297 RunBySubstate0A9E_297 */
+void stage6_kind_2c_run_by_substate(unsigned slot);                 /* @routine 0A9E:297 RunBySubstate0A9E_297 */
 void stage6_start_knife_thrower(unsigned slot);                 /* @routine 0A9E:53F StartKnifeThrower */
 void stage6_count_both_waits(unsigned slot);                    /* @routine 0A9E:5EE CountBothWaits */
-void stage6_run_by_substate_684(unsigned slot);                 /* @routine 0A9E:684 RunBySubstate0A9E_684 */
+void stage6_kind_30_run_by_substate(unsigned slot);                 /* @routine 0A9E:684 RunBySubstate0A9E_684 */
 void stage6_state_on_at_column(unsigned slot);                  /* @routine 0AA0:4F3 StateOnAtColumn0AA0 */
+
+/* A state, substate or kind past its table: prints the routine, the value and the table's entry count to stderr and exits. */
+void stage6_past_the_table(const char *routine, unsigned value, unsigned limit);
 
 #endif

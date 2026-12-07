@@ -1,12 +1,13 @@
 /*
  * stage11_more_boss.c: stage 11's two large enemies: the guard (kind $2F: it patrols, rushes, lunges, stomps, strikes and, once it is dead, sheds
  * pieces and goes; the kind $30 shield in the slot after it is converted in stage11_things.c) and the keeper (kind $31: it holds the kind $33 object in the
- * slot before it, walks, casts the kind $32 objects, hops and throws pieces when it is hit). The objects' overlay at sector 1179. Written from the assembly
- * (asm/rondo/object: stage0b_objects_c.s, calls_b2.s, calls_b8.s, calls_b10.s, calls_b12.s, calls_b16.s, calls_b22.s, calls_b24.s, calls_b28.s,
- * calls_b34.s, calls_b37.s, calls_b38.s, calls_b40.s, calls_b4.s, calls_b7.s, calls_b9.s, calls_b18.s, calls_b.s, jump_tables_b.s).
+ * slot before it, walks, casts the kind $32 objects, hops and throws pieces when it is hit). The objects' overlay at sector 1179. Written from the reference's
+ * typed C (src/rondo/object: stage0b_objects_c.c, the calls_b*.c files the routine tags name, jump_tables_b.c).
  */
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage11_more_tables.h"
@@ -21,6 +22,13 @@
 #define FREE_END 0x40u
 #define PIECE_KIND 0x9Cu
 #define PIECE_SOUND 0x15u
+
+/* A state or substate the routine has no handler for stops the run with a message. */
+static void stop_unhandled(const char *routine, const char *what, unsigned value, unsigned limit)
+{
+    fprintf(stderr, "rondo: %s: %s %u has no handler (the table has entries up to %u)\n", routine, what, value, limit);
+    exit(1);
+}
 
 /*
  * @routine 117E:5CB StartKind9CByIndex117E
@@ -39,8 +47,8 @@ static void start_piece_by_index(unsigned slot, Stage11Speed speed)
     object_start_at_place(PIECE_KIND, slot, (unsigned)to);
     sound_play(PIECE_SOUND);
     piece = &g.objects[to];
-    piece->vx = speed.vx;       /* object_find_free emptied the slot: both fractions 0 */
-    piece->vy = speed.vy;
+    object_set_vx_whole(piece, step_whole(speed.vx));     /* the reference stores the high bytes only (shed_piece, stage0b_objects_c.c:233) */
+    object_set_vy_whole(piece, step_whole(speed.vy));
     object_apply_velocity((unsigned)to);
 }
 
@@ -121,8 +129,8 @@ static void slow_to_player(unsigned slot, Object *o)
 
     if (distance >= GUARD_SLOW_BELOW)
         return;
-    o->vx = (int16_t)(distance << 8);
-    OBJECT_OWN(Stage11Guard, o)->heading = (uint8_t)((object_side_of_player(slot) & 0x01u) ^ 0x01u);
+    o->vx = step_with_whole(0, (int8_t)distance);
+    OBJECT_OWN(Stage11Guard, o)->heading = (uint8_t)(object_left_of_player(slot) ^ 0x01u);
 }
 
 /*
@@ -183,10 +191,12 @@ static void patrol(unsigned slot, Object *o, unsigned row)
     g11->heading ^= 0x01u;
 }
 
-/* The carry the original's PlayerDistanceSum leaves: its last step takes the player's hurt timer off with the carry set, so it is set when no borrow was needed. */
-static bool distance_sum_carry(uint8_t sum)
+/* The far distance a distance sum started by the carry the original's PlayerDistanceSum leaves takes: its last step takes the
+   player's hurt timer off with the carry set, so the carry is set when no borrow was needed (reference camera.c:134,
+   `add_bytes(sum.value, ~hurt_timer, true)`: value + 256 - hurt_timer passes $FF when the sum before it was not under the timer). */
+static unsigned far_distance_after(uint8_t sum)
 {
-    return (unsigned)sum + g.objects[PLAYER_SLOT].hurt_timer < 0x100u;
+    return (unsigned)sum + g.objects[PLAYER_SLOT].hurt_timer < 0x100u ? OBJECT_FAR_AWAY_CARRIED : OBJECT_FAR_AWAY;
 }
 
 /*
@@ -201,25 +211,25 @@ static void choose_state(unsigned slot, Object *o)
 {
     Stage11Guard *c = OBJECT_OWN(Stage11Guard, o);
     uint8_t player_substate = g.objects[PLAYER_SLOT].substate;
-    bool carry = player_substate > GUARD_PLAYER_SUBSTATE;
+    unsigned far_distance = player_substate > GUARD_PLAYER_SUBSTATE ? OBJECT_FAR_AWAY_CARRIED : OBJECT_FAR_AWAY;
     uint8_t sum;
 
     if (player_substate == GUARD_PLAYER_SUBSTATE) {
-        carry = false;
+        far_distance = OBJECT_FAR_AWAY;
         if (object_distance_x(slot).distance >= GUARD_RUSH_FAR) {
-            sum = object_player_distance_sum(slot, true);
+            sum = object_player_distance_sum_far_from(slot, OBJECT_FAR_AWAY_CARRIED);
             if ((sum & 0x01u) == 0) {
                 restart_animation(o);
                 o->state = GUARD_PACE;
                 return;
             }
-            carry = distance_sum_carry(sum);
+            far_distance = far_distance_after(sum);
         }
     }
     if (--c->wait != 0)
         return;
     restart_animation(o);
-    sum = object_player_distance_sum(slot, carry);
+    sum = object_player_distance_sum_far_from(slot, far_distance);
     c->wait = stage11_guard_wait(sum);
     o->state = stage11_guard_next_state(c->picks);
     c->picks++;
@@ -286,7 +296,7 @@ static void list_strike_then_state_4(unsigned slot, Object *o)
     sound_play(GUARD_LUNGE_SOUND);
     /* B: the guard's X speed carries the fraction its last write left (its walks are $FC80 or $FB00, a strike's word and the
        landing's 0 differ): only the whole part is set (the table's lunge is a whole speed, low byte 0) */
-    object_set_vx_whole(o, (int8_t)(stage11_guard_lunge(o->facing_left) >> 8));
+    object_set_vx_whole(o, step_whole(stage11_guard_lunge(o->facing_left)));
     bounce_at_walls_16(slot);
 }
 
@@ -302,7 +312,7 @@ static void state_8_when_wait_ends(unsigned slot, Object *o)
     if (--c->wait != 0)
         return;
     restart_animation(o);
-    c->stomp = (uint8_t)(object_side_of_player(slot) >> 1);
+    c->stomp = object_above_player(slot);
     o->state = GUARD_STOMP;
 }
 
@@ -338,7 +348,7 @@ static void list_by_stomp(unsigned slot, Object *o)
         if (o->start_arg != 0)
             return;
         o->state = GUARD_TURN;
-        c->wait = stage11_guard_stomp_wait(object_player_distance_sum(slot, false));
+        c->wait = stage11_guard_stomp_wait(object_player_distance_sum(slot));
         return;
     }
     if (step == FRAME_CHANGED && (o->frame == GUARD_STOMP_FRAME_A || o->frame == GUARD_STOMP_FRAME_B))
@@ -433,7 +443,7 @@ static void load_and_start_shield(unsigned slot, Object *o)
     object_start_at_place(GUARD_SHIELD_KIND, slot, slot + 1u);
     if (o->start_arg == 0)
         return;
-    c->stomp = (uint8_t)(object_side_of_player(slot) >> 1);
+    c->stomp = object_above_player(slot);
     o->state = GUARD_STOMP;
 }
 
@@ -458,7 +468,7 @@ static void stop_on_landing_then_state_2(unsigned slot, Object *o)
 static void face_player_in_states(unsigned slot, Object *o)
 {
     if (stage11_guard_faces(o->state) != 0)
-        o->facing_left = object_side_of_player(slot) & 0x01u;
+        o->facing_left = object_left_of_player(slot);
 }
 
 /*
@@ -505,7 +515,9 @@ void stage11_kind_2f(unsigned slot)
     case GUARD_PACE: list_keeping_pace(slot, o); break;
     case GUARD_STRIKE: strike_by_frame(slot, o); break;
     case GUARD_END: shed_then_clear(slot, o); break;
-    default: break;
+    default:
+        /* JumpByState117E's table at $CA09 on the disc (sector $1179): twelve words ($CA21 .. $CD95), then code */
+        stop_unhandled("stage11_kind_2f", "state", o->state, GUARD_END);
     }
 }
 
@@ -547,7 +559,7 @@ enum CastStep { CAST_PICK, CAST_FIRST, CAST_SECOND, CAST_THIRD, CAST_STEP };
 #define KEEPER_HALF_W 0x08u
 #define KEEPER_HALF_W_WIDE 0x13u
 #define KEEPER_WIDE_FRAME 0x53u
-#define KEEPER_KNOCK_VY ((int16_t)0xFE40)
+#define KEEPER_KNOCK_VY (-0x01C0)
 #define KEEPER_HOLD_FRAME 0x42u         /* the offsets it holds the held object at are by its frame from this */
 #define KEEPER_HOLD_STATES 2u           /* it holds the object while its state is below this */
 #define KEEPER_HOPS 6u
@@ -569,7 +581,7 @@ enum CastStep { CAST_PICK, CAST_FIRST, CAST_SECOND, CAST_THIRD, CAST_STEP };
 static void keeper_face_player(unsigned slot, Object *o)
 {
     if (stage11_keeper_faces(o->state) != 0)
-        o->facing_left = object_side_of_player(slot) & 0x01u;
+        o->facing_left = object_left_of_player(slot);
 }
 
 /*
@@ -610,7 +622,7 @@ static void hit_box_width_by_frame(Object *o)
 static void load_facing_with_previous(unsigned slot, Object *o)
 {
     (void)object_load_record(slot);
-    o->facing_left = object_side_of_player(slot) & 0x01u;
+    o->facing_left = object_left_of_player(slot);
     OBJECT_OWN(Stage11Keeper, o)->wait = KEEPER_FIRST_WAIT;
     object_clear(slot - 1u);
     object_start_at_place(KEEPER_HELD_KIND, slot, slot - 1u);
@@ -818,10 +830,15 @@ static void hold_previous(unsigned slot, Object *o)
     object_copy_place(slot, slot - 1u);
     offset = stage11_keeper_hold_offset((uint8_t)(o->frame - KEEPER_HOLD_FRAME));
     held->facing_left = o->facing_left;
-    /* the held kind $33 is in state 0 or 1 here and only ever got whole speeds from this hold (its low bytes are 0), so the whole speeds are
-       the offsets as speeds, the X one negated when it faces left */
-    held->vx = o->facing_left != 0 ? (int16_t)(0u - (uint16_t)offset.vx) : offset.vx;
-    held->vy = offset.vy;
+    /* the reference stores the high bytes only, and when it faces left negates the X speed's high byte alone ((hi ^ $FF) + 1: stage0b_objects_c.c:1139) */
+    {
+        int8_t whole = step_whole(offset.vx);
+
+        if (o->facing_left != 0)
+            whole = (int8_t)(-whole);
+        object_set_vx_whole(held, whole);
+    }
+    object_set_vy_whole(held, step_whole(offset.vy));
     object_apply_velocity(slot - 1u);
 }
 
@@ -857,11 +874,15 @@ void stage11_kind_31(unsigned slot)
         case CAST_SECOND: play_and_cast(slot, o, 1); break;
         case CAST_THIRD: play_and_cast(slot, o, 2); break;
         case CAST_STEP: play_moving_along_x(slot, o); break;
-        default: break;
+        default:
+            /* JumpByPhaseTable117D5E3's table at $C5F5 on the disc (sector $1179): five words ($C5FF $C668 $C6B5 $C6D3 $C6F5), then code */
+            stop_unhandled("stage11_kind_31", "cast substate", o->substate, CAST_STEP);
         }
         break;
     case KEEPER_FALL: throw_and_rise(slot, o); break;
-    default: break;
+    default:
+        /* JumpByStateTable117D4F7's table at $C509 on the disc (sector $1179): six words ($C515 $C53D $C548 $C5C6 $C5E3 $C742), then code */
+        stop_unhandled("stage11_kind_31", "state", o->state, KEEPER_FALL);
     }
     hold_previous(slot, o);
 }
@@ -896,15 +917,17 @@ enum EndStep { END_SOUND, END_SHED, END_RAISE };
 #define BOSS_HOLD_PACE_KEEP 0xFCu
 #define BOSS_DEAD_STATE_BELOW 0x05u
 #define BOSS_WALK_HEIGHT 0x12u
-#define BOSS_DASH_VX_HIGH 0xFBu
+#define BOSS_DASH_VX (-0x0500)
 #define BOSS_DASH_END_X 0xC0u           /* the dash ends with its X low byte under this on the first screen */
 #define BOSS_SCROLL_SCREEN 0x03u        /* the screen it locks the scroll's start at */
+#define BOSS_SCROLL_FROM_X 0x0300u      /* the level's X while the scroll is on that screen: from here... */
+#define BOSS_SCROLL_END_X 0x0400u       /* ...to before here */
 #define BOSS_LOCK_WAIT 0x60u
 #define BOSS_LOCK_ATTACKS 0x02u
 #define BOSS_HOLD_FORCE_FRAMES 0x10u
 #define BOSS_START_POSE 0x02u
 #define BOSS_DROP_CHANNEL 5u
-#define BOSS_DROP_CHANNEL_KIND 2u
+#define BOSS_DROP_CHANNEL_KIND LIST_KIND_ONCE
 #define BOSS_DROP_LIST 0x83u
 #define BOSS_DROP_SLOT 3u               /* the object it starts is this many slots on */
 #define BOSS_DROP_X 0xFFE0u
@@ -960,7 +983,7 @@ static void boss_hit_box_by_frame_row(Object *o)
 static void boss_face_player(unsigned slot, Object *o)
 {
     if (stage11_boss_faces(o->state) != 0)
-        o->facing_left = object_side_of_player(slot) & 0x01u;
+        o->facing_left = object_left_of_player(slot);
 }
 
 /*
@@ -1003,7 +1026,7 @@ static void load_with_arms(unsigned slot, Object *o)
  */
 static void lock_scroll_at_screen_3(Object *o)
 {
-    if (g.x_hi_screen[0] != BOSS_SCROLL_SCREEN)
+    if (scroll_level_x(0) < BOSS_SCROLL_FROM_X || scroll_level_x(0) >= BOSS_SCROLL_END_X)
         return;
     g.scroll_x_min_screen = BOSS_SCROLL_SCREEN;
     boss_of(o)->wait = BOSS_LOCK_WAIT;
@@ -1046,7 +1069,7 @@ static void list_then_probe(unsigned slot, Object *o)
 {
     if (object_play_list(slot, stage11_boss_walk_list()) != FRAME_CHANGED)
         return;
-    o->vx = stage11_boss_dash_speed(boss_of(o)->heading);     /* the boss's X speed is only ever set from these whole-part tables, in a slot the stream emptied: the fraction is 0 */
+    object_set_vx_whole(o, step_whole(stage11_boss_dash_speed(boss_of(o)->heading)));     /* the reference writes only vx_hi (calls_b5.c ListThenProbe117F), so the fraction stays what it was */
     (void)object_bounce_at_walls(slot, BOSS_WALK_HEIGHT);
 }
 
@@ -1060,7 +1083,7 @@ static void list_dash_then_state(unsigned slot, Object *o)
 {
     if (object_play_list(slot, stage11_boss_walk_list()) != FRAME_CHANGED)
         return;
-    o->vx = (int16_t)(uint16_t)(BOSS_DASH_VX_HIGH << 8);      /* as above: the X fraction is 0 */
+    object_set_vx_whole(o, step_whole(BOSS_DASH_VX));      /* the reference writes only vx_hi $FB (calls_b8.c ListDashThenState117F), so the fraction stays what it was */
     object_apply_velocity_x(slot);
     if (object_x_screen(o) != 0 || object_px_x_in_screen(o) >= BOSS_DASH_END_X)
         return;
@@ -1169,7 +1192,7 @@ static void charge_until_list_ends(unsigned slot, Object *o)
         sound_play(BOSS_CHARGE_SOUND_A);
         sound_play(BOSS_CHARGE_SOUND_B);
     }
-    o->vx = stage11_boss_charge_speed(o->facing_left);        /* as above */
+    object_set_vx_whole(o, step_whole(stage11_boss_charge_speed(o->facing_left)));   /* the reference stores the high byte only */
     (void)object_bounce_at_walls(slot, BOSS_WALK_HEIGHT);
 }
 
@@ -1182,7 +1205,7 @@ static void charge_until_list_ends(unsigned slot, Object *o)
 static void list_speed_then_count(unsigned slot, Object *o)
 {
     if (object_play_list(slot, stage11_boss_run_list()) == FRAME_CHANGED) {
-        o->vx = stage11_boss_run_speed(o->facing_left);       /* as above */
+        object_set_vx_whole(o, step_whole(stage11_boss_run_speed(o->facing_left)));   /* the reference stores the high byte only */
         (void)object_bounce_at_walls(slot, BOSS_WALK_HEIGHT);
     }
     if (--boss_of(o)->wait == 0)
@@ -1210,7 +1233,7 @@ static void charge_list(unsigned slot, Object *o)
         sound_play(BOSS_CHARGE_SOUND_A);
         sound_play(BOSS_RAM_SOUND);
     }
-    o->vx = stage11_boss_ram_speed(o->facing_left);           /* as above */
+    object_set_vx_whole(o, step_whole(stage11_boss_ram_speed(o->facing_left)));   /* the reference stores the high byte only */
     (void)object_bounce_at_walls(slot, BOSS_WALK_HEIGHT);
 }
 
@@ -1262,7 +1285,9 @@ static void boss_move(unsigned slot, Object *o)
     case MOVE_RAM: charge_list(slot, o); break;
     case MOVE_THROW: list_throw(slot, o); break;
     case MOVE_REST: next_wait_to_state_3(o); break;
-    default: break;
+    default:
+        /* JumpByPhaseTable117F4BC's table at $D4CE on the disc (sector $1179): six words ($D4DA $D500 $D553 $D584 $D600 $D65D), then code */
+        stop_unhandled("stage11_kind_34", "move substate", o->substate, MOVE_REST);
     }
 }
 
@@ -1297,8 +1322,8 @@ static void start_kind_9e_on_count(unsigned slot, Object *o)
                 return;
             object_start_at_place(BOSS_PIECE_KIND, slot, (unsigned)to);
             sound_play(BOSS_PIECE_SOUND);
-            g.objects[to].vx = speed.vx;        /* object_find_free emptied the slot: both fractions 0 */
-            g.objects[to].vy = speed.vy;
+            object_set_vx_whole(&g.objects[to], step_whole(speed.vx));     /* the reference stores the high bytes only (shed_piece, stage0b_objects_c.c:233) */
+            object_set_vy_whole(&g.objects[to], step_whole(speed.vy));
             object_apply_velocity((unsigned)to);
             return;
         }
@@ -1361,7 +1386,9 @@ static void boss_end(unsigned slot, Object *o)
     case END_SOUND: sound_and_clear_next(slot, o); break;
     case END_SHED: play_and_shed(slot, o); break;
     case END_RAISE: raise_slot_67(slot, o); break;
-    default: break;
+    default:
+        /* JumpByPhaseTable117F67C's table at $D68E on the disc (sector $1179): three words ($D694 $D6AB $D72F), then code */
+        stop_unhandled("stage11_kind_34", "end substate", o->substate, END_RAISE);
     }
 }
 
@@ -1389,8 +1416,8 @@ static void hold_previous_while_health(unsigned slot, Object *o)
     held->facing_left = o->facing_left;
     held->sprite_attr = o->sprite_attr;
     offset = stage11_boss_hold_offset((uint8_t)(o->frame - 2u));
-    held->vx = offset.vx;       /* the held kind $33 got only whole speeds from this hold: its low bytes are 0 */
-    held->vy = offset.vy;
+    object_set_vx_whole(held, step_whole(offset.vx));     /* the reference stores the high bytes only, then negates the X speed as a word (NegateVelocityX) */
+    object_set_vy_whole(held, step_whole(offset.vy));
     if (held->facing_left != 0)
         object_negate_velocity_x(slot - 1u);
     object_apply_velocity(slot - 1u);
@@ -1419,14 +1446,18 @@ void stage11_kind_34(unsigned slot)
         case ENTER_LOCK: lock_scroll_at_screen_3(o); break;
         case ENTER_DROP: hold_then_drop(slot, o); break;
         case ENTER_DASH: list_dash_then_state(slot, o); break;
-        default: break;
+        default:
+            /* JumpByPhaseTable117F3A6's table at $D3B8 on the disc (sector $1179): three words ($D3BE $D3D8 $D416), then code */
+            stop_unhandled("stage11_kind_34", "enter substate", o->substate, ENTER_DASH);
         }
         break;
     case BOSS_ADVANCE: turn_to_attack_boss(slot, o); break;
     case BOSS_RETREAT: turn_to_back_off(slot, o); break;
     case BOSS_MOVE: boss_move(slot, o); break;
     case BOSS_END: boss_end(slot, o); break;
-    default: break;
+    default:
+        /* JumpByStateTable117F278's table at $D28A on the disc (sector $1179): six words ($D379 $D3A6 $D43E $D49F $D4BC $D67C), then code */
+        stop_unhandled("stage11_kind_34", "state", o->state, BOSS_END);
     }
     hold_previous_while_health(slot, o);
 }

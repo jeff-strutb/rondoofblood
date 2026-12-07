@@ -121,8 +121,8 @@ void player_pad_overrides_off(void);
 /* @routine 01B9:2D7 RichterStartHitScript: starts a script in the player's slot. */
 void player_start_hit_script(uint8_t script);
 
-/* ---- wanted from the system (core) ---- */
-/* wanted (core, system): FadeAndStopSound 0045:587: the music fades out unless the stage's track goes on, and the sound stops. */
+/* ---- from the system ---- */
+/* FadeAndStopSound 0045:587: the music fades out unless the stage's track goes on, and the sound stops. */
 void fade_and_stop_sound(void);
 
 #endif

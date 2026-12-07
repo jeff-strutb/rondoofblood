@@ -21,10 +21,12 @@
 
 enum {
     LIST_CHANNEL_PLAYER = 7,            /* the list channel of the player's animation sounds */
-    LIST_KIND_2 = 2,
+    LIST_KIND_2 = LIST_KIND_ONCE,
     START_NEW_RUN = 0,                  /* g.stage_start: a new run: the item and the hearts too */
     START_HEALTH = 1,                   /* the health too */
     START_STAND = 2,                    /* only the stand */
+    START_CLEAR = 3,                    /* the clear (her work and object cleared), then the stand */
+    START_COUNT = 4,                    /* the words of MariaStartHandlers */
     START_HEARTS = 10,                  /* the hearts a new run starts with */
     START_HEALTH_FULL = 0x5C,
     ANIMATION_STAND = 1,
@@ -67,26 +69,33 @@ enum {
  * hearts), 1 the health ($5C), 3 the clear (her work and object cleared, kept where she is, live, hit timer 1), 2 the stand (the
  * item not yet used, standing), and each ends in the sound of the first frame.
  * WAITS: no.
- * Note: the original picks the start by a table of four words indexed by g.stage_start; a value past 3 would read code as a word.
- * It is never set (the stage's flow sets 0 to 3), so, as Richter's native does, any other value is taken as 3, the clear.
+ * Note: the original picks the start by a table of four words indexed by g.stage_start (MariaStartHandlers $A131, read from the
+ * disc: $A139, $A13F, $A158, $A143 by 0 to 3, then $9364 and $10A9, which name no routine); a value from 4 on has no routine there.
  */
 void maria_start(void)
 {
     Object *o = maria();
     uint8_t how = g.stage_start;
 
-    if (how == START_NEW_RUN) {
+    switch (how) {
+    case START_NEW_RUN:
         ITEM_IN_HAND = 0;
         HEARTS = START_HEARTS;
-    }
-    if (how == START_NEW_RUN || how == START_HEALTH)
+        /* fall through: MariaStartNew goes on into MariaStartHealth */
+    case START_HEALTH:
         g.player_health = START_HEALTH_FULL;
-    if (how != START_STAND) {
+        /* fall through: MariaStartHealth goes on into MariaStartClear */
+    case START_CLEAR:
         maria_clear_work();
         maria_clear_keep_place();
         o->hitbox_on = 1;
         HIT_KIND(o) = 1;
         HIT_TIMER(o) = 1;
+        /* fall through: MariaStartClear goes on into MariaStartStand */
+    case START_STAND:
+        break;
+    default:
+        maria_stop_past_table("maria_start", how, START_COUNT);
     }
     g.item_first_use = 1;
     maria_stand();

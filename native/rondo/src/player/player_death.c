@@ -7,8 +7,14 @@
  * DEATH_PROGRESS is the progress the stage's rows keep. Each piece has states 0 (waits its turn, then flies up from him), 1 (flies
  * until its animation ends), 2 (falls) and 3 (the last piece ends it).
  */
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "player/player_objects_internal.h"
-#include "player/player_place.h"
+#include "video/picture_places.h"
+
+static const TileWord death_points_first = { DEATH_POINT_FIRST_TILE, 0 };   /* the first row's first point */
+static const TileWord death_points_end = { DEATH_POINT_END_TILE, 0 };       /* the end's row */
 
 /* His own state while he dies (PlayerOwn): */
 #define DEATH_COUNT(o) (OBJECT_OWN(PlayerOwn, o)->death_count)          /* the death's steps */
@@ -21,9 +27,6 @@ enum {
     DEATH_STEPS = 0x60,                 /* DEATH_COUNT when the pieces come out */
     DEATH_ROWS_BEGIN = 0x41,            /* DEATH_COUNT counts down to this before the first row of points */
     DEATH_POINTS = 6,                   /* points in a row */
-    DEATH_POINT_FIRST = 0x6080,         /* the first row's first point in the stage's video memory */
-    DEATH_POINT_END = 0x6C00,           /* the end's row */
-    DEATH_POINT_GAP = 0x40,
     DEATH_END_STEPS = 0x40,             /* DEATH_COUNT when the last piece starts the end's row */
     PIECE_LAST = 0x0F,
     PIECE_ANIMATION = 0x14,
@@ -32,33 +35,33 @@ enum {
 
 /*
  * @routine 01BD:11C RichterDeathPointStep
- * WHAT IT DOES: Gives the stage overlay's clearing of its bit rows (its vector at $8009) the point `address`, then moves the
- * point $40 on. Here for `count` points in a row, each given the same `progress`: what the stage leaves of it after the last
+ * WHAT IT DOES: Gives the stage overlay's clearing of its bit rows (its vector at $8009) the point at `place`, then moves the
+ * point 4 tiles on. Here for `count` points in a row, each given the same `progress`: what the stage leaves of it after the last
  * point is the progress to keep (the original reloads it from DEATH_PROGRESS for every point, and keeps the last's).
  * WAITS: no.
  */
-uint8_t player_death_points(uint16_t address, unsigned count, uint8_t progress)
+uint8_t player_death_points(TileWord place, unsigned count, uint8_t progress)
 {
     uint8_t kept = progress;
 
     while (count-- != 0) {
-        kept = stage_clear_bit_rows(address, progress);
-        address = (uint16_t)(address + DEATH_POINT_GAP);
+        kept = stage_clear_bit_rows_at(place, progress);
+        place.tile += DEATH_POINT_GAP_TILES;
     }
     return kept;
 }
 
 /*
  * @routine 01BD:100 RichterDeathPointRow
- * WHAT IT DOES: Gives the stage a row of `count` points `address` on, with DEATH_PROGRESS as the progress (what the stage leaves is
+ * WHAT IT DOES: Gives the stage a row of `count` points from `place` on, with DEATH_PROGRESS as the progress (what the stage leaves is
  * DEATH_PROGRESS after); DEATH_COUNT counts down, and at 0 his frame and kind go.
  * WAITS: no.
  */
-static void death_point_row(uint16_t address, unsigned count)
+static void death_point_row(TileWord place, unsigned count)
 {
     Object *him = richter();
 
-    DEATH_PROGRESS(him) = player_death_points(address, count, DEATH_PROGRESS(him));
+    DEATH_PROGRESS(him) = player_death_points(place, count, DEATH_PROGRESS(him));
     if (--DEATH_COUNT(him) != 0)
         return;
     him->frame = 0;
@@ -89,7 +92,7 @@ static void death_frame(void)
             DEATH_COUNT(him)--;
             return;
         }
-        death_point_row(DEATH_POINT_FIRST, DEATH_POINTS);
+        death_point_row(death_points_first, DEATH_POINTS);
         return;
     }
     player_object_scroll_and_move(PLAYER_SLOT);
@@ -184,7 +187,7 @@ static void piece_end(unsigned slot)
     piece_move(slot);
     if (slot != PIECE_LAST)
         return;
-    death_point_row(DEATH_POINT_END, DEATH_POINTS);
+    death_point_row(death_points_end, DEATH_POINTS);
     if (DEATH_COUNT(richter()) != 0)
         return;
     for (other = FIRST_OWN_SLOT; other != END_OWN_SLOT; other++)
@@ -201,13 +204,16 @@ static void piece_frame(unsigned slot)
 {
     if (g.objects[slot].kind == 0)
         return;
-    g.richter_object = (uint8_t)slot;
     switch (g.objects[slot].state) {
     case 0: piece_start(slot); break;
     case 1: piece_fly(slot); break;
     case 2: piece_fall(slot); break;
     case 3: piece_end(slot); break;
-    default: break;                     /* the original's table has four words */
+    default:
+        /* RichterDeathPieceStates (the disc, sector $1BD offset $13D, richter_objects.c RichterDeathPieceFrame) has four words, C145
+           C187 C190 C1A5 (states 0 to 3); the two after them are D9A6 and 60DE, not handlers. */
+        fprintf(stderr, "piece_frame: slot %u state %u, the table has 4 states (0 to 3)\n", slot, (unsigned)g.objects[slot].state);
+        exit(1);
     }
 }
 

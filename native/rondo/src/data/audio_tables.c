@@ -9,6 +9,7 @@
 
 #include "data/audio_data.h"
 #include "data/audio_tables.h"
+#include "data/data_internal.h"
 
 static void outside(const char *what, unsigned index)
 {
@@ -39,19 +40,23 @@ uint16_t modulation_word(unsigned step)
 
 uint8_t vibrato_offset_scale(unsigned entry)
 {
-    return audio_data.offset_scales[entry % AUDIO_OFFSET_SCALES];
+    return audio_data.offset_scales[data_index(entry, AUDIO_OFFSET_SCALES, __func__)];
 }
 
 uint8_t pan_balance(bool second, unsigned pan)
 {
-    return audio_data.balances[(second ? BALANCES_PER_SET : 0u) + (pan & 0xFFu)];
+    unsigned index = (second ? BALANCES_PER_SET : 0u) + pan;
+
+    if (index >= AUDIO_BALANCE_BYTES)
+        outside("balance", index);
+    return audio_data.balances[index];
 }
 
-uint8_t attack_preset_byte(unsigned index)
+AttackPreset attack_preset(unsigned preset)
 {
-    const AttackPreset *p = &audio_data.attack_presets[(index & 0xFFu) >> 1];
-
-    return (index & 1u) ? p->level : p->rate;
+    if (preset >= AUDIO_ATTACK_PRESETS)
+        outside("attack preset", preset);
+    return audio_data.attack_presets[preset];
 }
 
 uint8_t decay_rate_preset(unsigned index)
@@ -63,6 +68,8 @@ uint8_t decay_rate_preset(unsigned index)
 
 void wave_steps(uint8_t wave, uint8_t steps[32])
 {
+    if (wave >= AUDIO_WAVES)
+        outside("waveform", wave);
     memcpy(steps, audio_data.waves[wave], 32);
 }
 

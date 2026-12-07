@@ -11,6 +11,7 @@
 #include "math/math.h"
 #include "object/stage9s.h"
 #include "player/player_terrain.h"
+#include "system/progress.h"
 
 #define KIND_SPARK 0x9B
 #define KIND_BREAK_PIECE 0xA4
@@ -111,7 +112,7 @@ void stage9s_kind_24(unsigned slot)
     if (o->state == 0) {
         (void)object_load_record(slot);
         o->frame = o->start_arg;
-        if ((object_side_of_player(slot) & 0x01u) != 0) {
+        if (object_left_of_player(slot) != 0) {
             o->facing_left = 1;
             o->vx = (int16_t)~o->vx;
         }
@@ -165,7 +166,7 @@ void stage9s_kind_26(unsigned slot)
         p->start_x = (uint16_t)(object_px_x(o));
         return;
     }
-    x = (uint16_t)(p->start_x + (((g.x_hi_screen[0] & 1u) << 8 | scroll_px_in_screen(g.scroll_x[0])) >> 3));
+    x = (uint16_t)(p->start_x + ((scroll & 0x1FFu) >> 3));
     x = (uint16_t)(x - scroll);
     object_set_px_x(o, x);              /* the whole pixel, the fraction kept */
 }
@@ -262,9 +263,9 @@ void stage9s_kind_2b(unsigned slot)
                 continue;
             object_clear(to);
             s = spark_at(slot, to);
-            s->vx = (int16_t)(uint16_t)((uint16_t)(uint8_t)((next_random(&g.random) & 0x0Fu) - 7u) << 8);       /* object_clear just emptied the slot: fractions 0 */
+            s->vx = (int16_t)(((next_random(&g.random) & 0x0F) - 7) * 256);       /* object_clear just emptied the slot: fractions 0 */
             object_apply_velocity_x(to);
-            s->vy = (int16_t)(uint16_t)((uint16_t)(uint8_t)((next_random(&g.random) & 0x0Fu) - 0x0Fu) << 8);
+            s->vy = (int16_t)(((next_random(&g.random) & 0x0F) - 0x0F) * 256);
             object_apply_velocity_y(to);
             break;
         }
@@ -373,7 +374,6 @@ void stage9s_kind_31(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Stage9sSpeed speed;
-    int8_t vy_high;
 
     if (o->state == 0) {
         (void)object_load_record(slot);
@@ -388,15 +388,11 @@ void stage9s_kind_31(unsigned slot)
         o->vy = speed.vy;
         return;
     }
-    vy_high = (int8_t)(o->vy >> 8);
-    if (vy_high >= 1)
+    if (o->vy >= 0x0100)
         shard_spark(slot);
     object_apply_velocity_x(slot);
     object_apply_velocity_y(slot);
-    o->vy = (int16_t)(o->vy + 0x10);
-    vy_high = (int8_t)(o->vy >> 8);
-    if (vy_high >= 3)
-        o->vy = (int16_t)((o->vy >> 8) * 0x100);      /* the fall held to its whole part */
+    object_pull_down(o, 0x10, 3);       /* its fall held under 3 pixels a frame: at 3 or more, its whole part */
 }
 
 typedef OBJECT_OWN_VIEW {
@@ -433,7 +429,7 @@ void stage9s_kind_30(unsigned slot)
         o->state++;
         return;
     }
-    o->vx = (int16_t)(uint16_t)(scale_by_cosine((uint8_t)(s->angle >> 8), 0x0100) >> 8);
+    o->vx = scale_by_cosine((uint8_t)(s->angle >> 8), 0x0100);
     o->vy = 0x0080;
     s->angle = (uint16_t)(s->angle + 0x0280u);
     object_apply_velocity_x(slot);
@@ -481,7 +477,7 @@ void stage9s_kind_2e(unsigned slot)
         speed = stage9s_piece_speed(o->start_arg);
         o->vx = speed.vx;
         o->vy = speed.vy;
-        if ((object_side_of_player(slot) & 0x01u) != 0)
+        if (object_left_of_player(slot) != 0)
             object_negate_velocity_x(slot);
         return;
     }
@@ -527,7 +523,7 @@ void stage9s_kind_2f(unsigned slot)
     object_apply_velocity_x(slot);
     object_apply_velocity_y(slot);
     object_apply_gravity(slot);
-    if ((int8_t)(o->vy >> 8) <= 0)
+    if (o->vy < 0x0100)
         return;
     o->kind = 0x83;
     o->state = 0;

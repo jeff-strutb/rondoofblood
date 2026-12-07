@@ -2,17 +2,16 @@
  * maria_kind10.c: Maria's objects of kind 12, the second object of her item 4 (it follows her and is then held above her), and
  * of kind 10, the object of her sequence (her state $11).
  */
+#include "player/maria_internal.h"
 #include "player/maria_kinds.h"
 #include "player/player_internal.h"
-#include "player/player_place.h"
 
 /* Maria's object columns by the use these kinds make of them. */
 #define HELD_X_OFFSET(o) (MARIA_OBJECT_OWN(o)->held_x_offset)  /* kind 12: her X less its own when it was caught above her */
 #define SEQUENCE_TIMER(o) ((o)->hurt_timer)     /* kind 10 in flight: frames it has left (the animation timer's byte) */
 
 enum {
-    STATE_ITEM4 = 0x10, STATE_SEQUENCE = 0x11,  /* Maria's states these objects belong to */
-    BELOW_SCREEN = 1,                           /* Y high 1: past the bottom of the first screen down */
+    ITEM4_EXTRA_STATES = 3, SEQUENCE_STATES = 4,    /* the words of MariaItem4ExtraStates ($CDB6) and MariaSequenceObjectStates ($CE77) */
     ITEM4_STEP_THROWN = 1,                      /* her step of item 4 at which kind 12 is let go */
     PLAYER_FRAME_HELD = 0x42,                   /* her frame in which kind 12 does not animate */
     /* kind 10 */
@@ -34,15 +33,14 @@ static void item4_extra_start(unsigned slot)
     Object *o = &g.objects[slot];
     const Object *her = maria_kind_player();
 
-    if (her->state != STATE_ITEM4 || object_y_screen(her) == BELOW_SCREEN) {
+    if (her->state != MARIA_STATE_ITEM4 || maria_y_below_screen(her)) {
         object_clear(slot);
         return;
     }
     if (her->substate != ITEM4_STEP_THROWN)
         return;
-    /* the attack emptied slot 9 before giving it kind $0C, and state 0 does not move it (slots under $10 are not scrolled): its place
-       is 0, so taking her X low byte is the whole X */
-    o->x = (uint32_t)object_px_x_in_screen(her) << 8;
+    /* the reference (maria_objects_kind10.c:103) writes the slot's X low byte alone: the screen number and fraction stay */
+    object_set_px_x_in_screen(o, object_px_x_in_screen(her));
     maria_object_fall_start7(slot);
 }
 
@@ -66,11 +64,11 @@ static void item4_extra_follow(unsigned slot)
        into it), so it is kept, not written */
     object_set_px_x_in_screen(o, object_px_x_in_screen(her));
     maria_object_fall_capped(slot);
-    if (object_y_screen(o) == BELOW_SCREEN) {
+    if (maria_y_below_screen(o)) {
         object_clear(slot);
         return;
     }
-    if (her->state != STATE_ITEM4)
+    if (her->state != MARIA_STATE_ITEM4)
         return;
     if (!maria_object_near_player(slot))
         return;
@@ -96,7 +94,7 @@ static void item4_extra_held(unsigned slot)
     maria_object_above_player(slot);
     /* as in the follow state: the low byte only, the slot's screen number and fraction kept */
     object_set_px_x_in_screen(o, (uint8_t)(object_px_x_in_screen(her) - HELD_X_OFFSET(o)));
-    if (her->state != STATE_ITEM4 || object_y_screen(her) == BELOW_SCREEN)
+    if (her->state != MARIA_STATE_ITEM4 || maria_y_below_screen(her))
         object_clear(slot);
 }
 
@@ -104,7 +102,6 @@ static void item4_extra_held(unsigned slot)
  * @routine 01E2:5B0 MariaItem4Extra
  * WHAT IT DOES: The handler of kind 12, item 4's second object: its state's routine (wait, follow, held above her).
  * WAITS: no.
- * Only states 0 to 2 occur: the record picked the routine from a table of three words by the state, and nothing sets another.
  */
 void maria_item4_extra(unsigned slot)
 {
@@ -119,7 +116,8 @@ void maria_item4_extra(unsigned slot)
         item4_extra_held(slot);
         break;
     default:
-        break;
+        /* MariaItem4ExtraStates ($CDB6) has three words (CDBC CDDF CE41); the two after it are $D9A6 $A8AD, not code */
+        maria_stop_past_table("maria_item4_extra", g.objects[slot].state, ITEM4_EXTRA_STATES);
     }
 }
 
@@ -159,7 +157,7 @@ static void sequence_object_rise(unsigned slot)
 {
     const Object *her = maria_kind_player();
 
-    if (her->state != STATE_SEQUENCE) {
+    if (her->state != MARIA_STATE_SEQUENCE) {
         object_clear(slot);
         return;
     }
@@ -183,7 +181,7 @@ static void sequence_object_turn(unsigned slot)
     Object *o = &g.objects[slot];
     const Object *her = maria_kind_player();
 
-    if (her->state != STATE_SEQUENCE) {
+    if (her->state != MARIA_STATE_SEQUENCE) {
         object_clear(slot);
         return;
     }
@@ -224,8 +222,6 @@ static void sequence_object_fall(unsigned slot)
  * @routine 01E2:671 MariaSequenceObject
  * WHAT IT DOES: The handler of kind 10, the object of her pad sequence's move: its state's routine (start, rise, turn, fall).
  * WAITS: no.
- * Only states 0 to 3 occur: the record picked the routine from a table of four words by the state, and nothing sets another
- * (the fall empties the object when its timer ends).
  */
 void maria_sequence_object(unsigned slot)
 {
@@ -243,6 +239,7 @@ void maria_sequence_object(unsigned slot)
         sequence_object_fall(slot);
         break;
     default:
-        break;
+        /* MariaSequenceObjectStates ($CE77) has four words (CE7F CEB7 CEEA CF22); the two after it are $D9A6 $8720, not code */
+        maria_stop_past_table("maria_sequence_object", g.objects[slot].state, SEQUENCE_STATES);
     }
 }

@@ -15,7 +15,7 @@ typedef OBJECT_OWN_VIEW {
 } Faller;
 OBJECT_OWN_FITS(Faller);
 
-void object_lob(unsigned slot, ObjectOverlay overlay);
-void object_faller(unsigned slot, ObjectOverlay overlay);
+void object_lob(unsigned slot, ObjectTablesStage stage);
+void object_faller(unsigned slot, ObjectTablesStage stage);
 
 #endif

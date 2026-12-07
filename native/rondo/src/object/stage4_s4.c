@@ -5,6 +5,9 @@
  *
  * The kinds' own bytes are named by use below.
  */
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "audio/audio.h"
 #include "data/stage4_s4_tables.h"
 #include "math/math.h"
@@ -12,6 +15,7 @@
 #include "object/stage4_s3.h"
 #include "object/stage4_s4.h"
 #include "system/channels.h"
+#include "system/progress.h"
 
 /* Kind $3A, the breakable; kind $3D, the falling spike trap; kind $40, the exit door: their own state. */
 typedef OBJECT_OWN_VIEW {
@@ -71,12 +75,10 @@ static bool right_of_rider_within(const Object *o, uint8_t limit)
 void stage4_bat_swoop(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint32_t product;
     Stage4Dive dive;
 
     (void)object_play_list(slot, stage4_s4_list(S4S4_LIST_BAT));
-    product = scale_by_cosine(BAT_PHASE(o), 0x0040);
-    o->vy = (int16_t)(uint16_t)(product >> 8);
+    o->vy = scale_by_cosine(BAT_PHASE(o), 0x0040);
     object_apply_velocity_y(slot);
     BAT_PHASE(o)++;
     object_apply_velocity_x(slot);
@@ -264,9 +266,7 @@ static void rise_then_become(unsigned slot)
 
     if (stage4_break_become_kind(o->start_arg) == 0x88)
         (void)object_play_list(slot, stage4_s4_list(S4S4_LIST_RISE));
-    /* the breakable is stage 4's one stream record of kind $BA (section 0, camera mode 3, whose scroll Y ends every frame at pixel 0, so
-       nothing scrolls it along Y): placed at Y $00C8, fraction 0, and only this rise moves it. The Y is a pixel of 0 to $FF, written whole. */
-    o->y = (uint32_t)(uint8_t)(object_px_y(o) - 1u) << 8;
+    object_add_px_y_in_screen(o, -1);   /* the original takes one off Y's low byte: the screen and the fraction stay */
     if (--BREAK_WAIT(o) != 0)
         return;
     (void)record_object_event(slot);
@@ -289,7 +289,11 @@ static void by_argument(unsigned slot)
     switch (g.objects[slot].substate) {
     case 0: start_breaking(slot); break;
     case 1: rise_then_become(slot); break;
-    default: break;
+    /* The original's table has 2 entries (0 to 1), each named by a case above; a substate past them indexes code bytes there, so the
+     * original has no handler for it. */
+    default:
+        fprintf(stderr, "rondo: by_argument: substate %u is past its table of 2 entries\n", (unsigned)(g.objects[slot].substate));
+        exit(1);
     }
 }
 
@@ -304,7 +308,11 @@ void stage4_kind_3a(unsigned slot)
     case 0: load_breakable(slot); break;
     case 1: count_while_hit(slot); break;
     case 2: by_argument(slot); break;
-    default: break;
+    /* The original's table has 3 entries (0 to 2), each named by a case above; a state past them indexes code bytes there, so the
+     * original has no handler for it. */
+    default:
+        fprintf(stderr, "rondo: stage4_kind_3a: state %u is past its table of 3 entries\n", (unsigned)(g.objects[slot].state));
+        exit(1);
     }
 }
 
@@ -322,7 +330,11 @@ void stage4_kind_39(unsigned slot)
     case 2: stage4_chain_set_up(slot); break;
     case 3: stage4_chain_swing(slot); break;
     case 4: stage4_chain_shake(slot); break;
-    default: break;
+    /* The original's table has 5 entries (0 to 4), each named by a case above; a state past them indexes code bytes there, so the
+     * original has no handler for it. */
+    default:
+        fprintf(stderr, "rondo: stage4_kind_39: state %u is past its table of 5 entries\n", (unsigned)(g.objects[slot].state));
+        exit(1);
     }
 }
 
@@ -336,30 +348,30 @@ void stage4_kind_3d(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    switch (o->state) {
-    case 0:
+    if (o->state == 0) {
         (void)object_load_record(slot);
         return;
-    case 1:
+    }
+    if (o->state == 1) {
         if (object_px_x_in_screen(o) != 0)
             return;
         SPIKE_COUNT(o) = (uint8_t)((g.wave_counter & 0x1Fu) + 0x20u);
         o->state++;
         return;
-    case 2:
+    }
+    if (o->state == 2) {
         if (--SPIKE_COUNT(o) != 0)
             return;
         script_slot_start(o->start_arg, SCRIPT_KIND_ONE, SCRIPT_SPIKES);
         SPIKE_COUNT(o) = 0x10;
         o->state++;
         return;
-    default:
-        if (--SPIKE_COUNT(o) != 0)
-            return;
-        o->state = 0x01;
-        sound_play(SOUND_SPIKE);
-        return;
     }
+    /* every state from 3 on, as the original's last branch */
+    if (--SPIKE_COUNT(o) != 0)
+        return;
+    o->state = 0x01;
+    sound_play(SOUND_SPIKE);
 }
 
 /*
@@ -403,11 +415,9 @@ void stage4_kind_4b(unsigned slot)
             o->state++;
         return;
     }
-    /* rises 2 a frame. Kind $CB is placed by one stream record (across $160) in stage 4's mode-0 sections whose camera Y stays at pixel
-       $100: Y $0060, fraction 0, never scrolled along Y; only this rise moves it. Its Y is a pixel of 0 to $FF, written whole. */
-    o->y = (uint32_t)(uint8_t)(object_px_y(o) - 2u) << 8;
-    if ((object_px_y_in_screen(o) & 0x80u) == 0)
-        return;
+    object_add_px_y_in_screen(o, -2);   /* rises 2 a frame: the original takes two off Y's low byte, the screen and the fraction stay */
+    if (object_px_y_in_screen(o) < 0x80u)
+        return;                         /* cleared once the low byte has wrapped below 0 */
     object_clear(slot);
 }
 
@@ -508,7 +518,7 @@ static void set_exit_when_flag_cleared(unsigned slot)
 /*
  * @routine 07E0:129 ByState07E0D929
  * WHAT IT DOES: Goes to the exit door's state handler: 0 loads the record, 1 waits for a hit, 2 for the stage's part 2, 3 for the waits, 4 sets
- * the exit (the table has five).
+ * the exit, 5 does nothing (the table has six).
  * WAITS: no.
  */
 void stage4_kind_40(unsigned slot)
@@ -519,6 +529,11 @@ void stage4_kind_40(unsigned slot)
     case 2: next_when_part_2(slot); break;
     case 3: flag_after_four_waits(slot); break;
     case 4: set_exit_when_flag_cleared(slot); break;
-    default: break;
+    case 5: break;                      /* the table's sixth entry is the routine at 07E0:1DD, a bare RTS (stage04_objects_h.c: ByState07E0D929, table $D93B) */
+    /* The original's table has 6 entries (0 to 5), each named by a case above; a state past them indexes code bytes there, so the
+     * original has no handler for it. */
+    default:
+        fprintf(stderr, "rondo: stage4_kind_40: state %u is past its table of 6 entries\n", (unsigned)(g.objects[slot].state));
+        exit(1);
     }
 }

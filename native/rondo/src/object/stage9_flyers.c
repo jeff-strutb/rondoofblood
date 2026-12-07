@@ -13,6 +13,15 @@
 #include "math/math.h"
 #include "object/stage9.h"
 #include "player/player.h"
+#include <stdio.h>
+#include <stdlib.h>
+
+/* A state, substate or kind the routine has no case for stops the run with a message (it is not handled silently). */
+static void stop_unhandled(const char *routine, const char *what, unsigned value, unsigned limit)
+{
+    fprintf(stderr, "rondo: %s: %s %u is past the last handled one (%u)\n", routine, what, value, limit);
+    exit(1);
+}
 
 /* ---- kind $3E: the spark ---- */
 
@@ -76,6 +85,7 @@ void stage9_kind_3e(unsigned slot)
         o->state = 0;
         break;
     default:
+        stop_unhandled("stage9_kind_3e", "state", o->state, SPARK_GONE_STATE);
         break;
     }
 }
@@ -83,13 +93,12 @@ void stage9_kind_3e(unsigned slot)
 /* ---- kind $3D: the swooper ---- */
 
 typedef OBJECT_OWN_VIEW {
-    uint8_t count;                      /* place 0 (work_d): frames of its current run */
-    uint8_t courses;                    /* place 1 (work_e): counted on with each new course */
-    uint8_t unused_2_3[2];
-    uint8_t frames;                     /* place 4 (work_h): counted on each frame */
-    uint8_t row;                        /* place 5 (work_i): its course's row of speeds */
-    uint8_t climb_to;                   /* place 6 (work_j): the Y it climbs to */
-    uint8_t facing_kept;                /* place 7 (work_k): its facing as it turned back */
+    uint8_t count;                      /* frames of its current run */
+    uint8_t courses;                    /* counted on with each new course */
+    uint8_t frames;                     /* counted on each frame */
+    uint8_t row;                        /* its course's row of speeds */
+    uint8_t climb_to;                   /* the Y it climbs to */
+    uint8_t facing_kept;                /* its facing as it turned back */
 } Stage9Swooper;
 OBJECT_OWN_FITS(Stage9Swooper);
 
@@ -99,22 +108,23 @@ OBJECT_OWN_FITS(Stage9Swooper);
 #define SWOOPER_WING_SOUND 0x22
 #define SPARKS 6u
 #define SWOOPER_NEAR 0x60u
-#define DIVE_VY_HIGH 0x03
+#define DIVE_VY 0x0300                  /* its dive's Y speed */
 #define SCROLL_BAND_KEEP 0x80u
 #define CLIMB_BASE 0x44u
 #define COURSE_CLIMB_BASE 0x18u
 #define TURN_RUN 0x0C
-#define SWOOP_SINK 0x0010u
+#define SWOOP_SINK 0x0010
 #define SWOOP_TURN_FRAME 0x4F
 #define VX_MOST 0x0200                  /* $D373: its X speed is kept within -2 and 2 */
-#define VX_LEAST ((int16_t)0xFE00)
-#define VY_CLIMB ((int16_t)0xFD00)      /* $D398: a climb of more than 2 is held at 3 */
+#define VX_LEAST (-0x0200)
+#define VY_CLIMB_MOST (-0x0200)         /* $D398: a climb of more than 2 is held at 3 */
+#define VY_CLIMB (-0x0300)
 #define LEVEL_TOP 0x10u
 #define WAIT_FRAMES 0x1C
 #define GONE_KIND 0x9C
 
 /* The frame lists FaceAndAnimate0EBF picks. */
-enum SwooperList { LIST_WATCH, LIST_FLY, LIST_RUN, LIST_PICK_3, LIST_GONE };
+enum SwooperList { LIST_WATCH, LIST_FLY, LIST_RUN, LIST_GONE = 4 };
 
 enum SwooperState { SW_LOAD, SW_WATCH, SW_CHOOSE, SW_AWAY, SW_COURSE, SW_WAIT, SW_GONE };
 
@@ -132,8 +142,15 @@ static void restart_animation(Object *o)
 /* @routine 0EBF:19C FaceAndAnimate0EBF: it faces the player and steps the frame list `list` picks. */
 static FrameStep face_and_animate(unsigned slot, enum SwooperList list)
 {
-    g.objects[slot].facing_left = (uint8_t)(object_side_of_player(slot) & 0x01u);
+    g.objects[slot].facing_left = object_left_of_player(slot);
     return object_play_list(slot, stage9_swooper_list(list));
+}
+
+/* The whole pixels of a tabled speed: the original's table holds the speeds' high bytes only, and its code writes only that byte of
+   the object's speed (the low byte stays), which object_set_vx_whole and object_set_vy_whole do. */
+static int8_t whole_pixels(int16_t speed)
+{
+    return (int8_t)(speed / 256);
 }
 
 /*
@@ -156,8 +173,8 @@ static void start_six(unsigned slot)
         s = OBJECT_OWN(Stage9Spark3E, p);
         s->wait = spark.wait;
         s->life = spark.life;
-        p->vx = spark.vx;       /* the slot was emptied by object_find_free: both fractions are 0 */
-        p->vy = spark.vy;
+        object_set_vx_whole(p, whole_pixels(spark.vx));
+        object_set_vy_whole(p, whole_pixels(spark.vy));
     }
 }
 
@@ -173,7 +190,7 @@ static void speed_row(unsigned slot)
     o->vx = stage9_swooper_row_vx(w->row);
     o->vy = stage9_swooper_row_vy(w->row);
     w->courses++;
-    if ((object_side_of_player(slot) & 0x01u) != 0)
+    if (object_left_of_player(slot) != 0)
         object_negate_velocity_x(slot);
 }
 
@@ -194,7 +211,7 @@ static void wing_sound(unsigned slot)
 
 /*
  * @routine 0EBF:15E DiveWhenNear0EBF
- * WHAT IT DOES: It faces the player with its watching list; on the first screen within $60 of him it dives (Y speed's high byte 3,
+ * WHAT IT DOES: It faces the player with its watching list; on the first screen within $60 of him it dives (Y speed's whole part 3,
  * only its scroll band's bit 7 kept) to climb back to a random Y of $44 to $C3 (state 4, its swoop).
  */
 static void swooper_watch(unsigned slot)
@@ -208,7 +225,7 @@ static void swooper_watch(unsigned slot)
         return;
     restart_animation(o);
     o->scroll_band &= SCROLL_BAND_KEEP;
-    o->vy = (int16_t)(DIVE_VY_HIGH << 8);      /* in the watching state the swooper has not moved by speed: it was born emptied, Y speed 0 */
+    object_set_vy_whole(o, DIVE_VY / 256);
     swooper_of(slot)->climb_to = (uint8_t)((next_random(&g.random) & 0x7Fu) + CLIMB_BASE);
     o->state = SW_COURSE;
     o->substate = 0x02;
@@ -232,7 +249,7 @@ static void swooper_choose(unsigned slot)
         o->state = SW_COURSE;
         return;
     }
-    o->state = stage9_swooper_state(object_player_distance_sum(slot, false));
+    o->state = stage9_swooper_state(object_player_distance_sum(slot));
 }
 
 /*
@@ -256,8 +273,8 @@ static void swooper_away(unsigned slot)
         o->substate = 0;
         return;
     }
-    o->vx = stage9_swooper_away(object_side_of_player(slot));
-    w->count = stage9_swooper_delay(next_random(&g.random));
+    o->vx = stage9_swooper_away(object_left_of_player(slot));
+    w->count = stage9_swooper_delay(next_random(&g.random) & 7u);
     restart_animation(o);
     w->courses++;
     o->substate++;
@@ -275,22 +292,22 @@ static void swoop_and_climb(unsigned slot)
     unsigned side;
 
     object_apply_velocity(slot);
-    side = object_side_of_player(slot) & 0x01u;
-    o->vx = (int16_t)((uint16_t)o->vx + (uint16_t)stage9_swooper_pull(side));
+    side = object_left_of_player(slot);
+    o->vx = (int16_t)(o->vx + stage9_swooper_pull(side));
     if (o->vx >= 0) {
         if (o->vx >= VX_MOST)
             o->vx = VX_MOST;
-    } else if ((uint8_t)((uint16_t)o->vx >> 8) < 0xFEu) {
+    } else if (o->vx < VX_LEAST) {
         o->vx = VX_LEAST;
     }
-    o->vy = (int16_t)((uint16_t)o->vy - SWOOP_SINK);
+    o->vy = (int16_t)(o->vy - SWOOP_SINK);
     if (o->vy >= 0) {
         (void)face_and_animate(slot, LIST_RUN);
-        if ((((uint16_t)o->vx >> 15) ^ side) != 0)
+        if (((o->vx < 0 ? 1u : 0u) ^ side) != 0)
             o->frame = SWOOP_TURN_FRAME;
         return;
     }
-    if ((uint8_t)((uint16_t)o->vy >> 8) < 0xFEu)
+    if (o->vy < VY_CLIMB_MOST)
         o->vy = VY_CLIMB;
     (void)face_and_animate(slot, LIST_RUN);
     wing_sound(slot);
@@ -319,7 +336,7 @@ static void swooper_course(unsigned slot)
     switch (o->substate) {
     case 0:
         w->facing_kept = o->facing_left;
-        w->row = (uint8_t)(object_player_distance_sum(slot, false) & 0x0Fu);
+        w->row = (uint8_t)(object_player_distance_sum(slot) & 0x0Fu);
         speed_row(slot);
         object_negate_velocity_x(slot);
         object_negate_velocity_y(slot);
@@ -359,6 +376,7 @@ static void swooper_course(unsigned slot)
         o->substate = 0;
         break;
     default:
+        stop_unhandled("swooper_course", "substate", o->substate, 3);
         break;
     }
 }
@@ -420,6 +438,7 @@ void stage9_kind_3d(unsigned slot)
         o->state = 0;
         break;
     default:
+        stop_unhandled("stage9_kind_3d", "state", o->state, SW_GONE);
         break;
     }
 }

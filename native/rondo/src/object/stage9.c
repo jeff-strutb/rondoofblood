@@ -1,10 +1,11 @@
 /*
  * stage9.c: stage 9's object overlay (the record's sector 0EB9 set, loaded by scene $3C): the dispatch by kind of its table at
  * $AB77, which names the same common objects as the other stages (the candle, the things an enemy drops, the debris, the thrown
- * item, the score marker, the tile piece), the gate, the stage objects that wait for a hit, and the stage's own kinds. A kind not
- * converted yet prints its number once on stderr and does nothing. The stage's own kinds are added in stage9_*.c, one case each.
+ * item, the score marker, the tile piece), the gate, the stage objects that wait for a hit, and the stage's own kinds. The stage's
+ * own kinds are in stage9_*.c, one case each.
  */
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "object/gate.h"
 #include "object/object.h"
@@ -12,19 +13,6 @@
 #include "object/stage2s.h"
 #include "object/stage9.h"
 #include "system/dev_state.h"
-
-#define KINDS 256u
-
-static void unconverted(unsigned slot)
-{
-    static uint8_t said[KINDS];
-    uint8_t kind = g.objects[slot].kind;
-
-    if (!said[kind]) {
-        said[kind] = 1;
-        fprintf(stderr, "rondo: object kind $%02X is not converted yet (stage 9's dispatch): a stand-in does nothing\n", kind);
-    }
-}
 
 /*
  * @routine 0EB9:313 DispatchByKind0EB9 (the table is at $AB77; kind 0 does nothing)
@@ -103,9 +91,12 @@ static void dispatch(unsigned slot)
     case 0x4E: stage9_kind_4e(slot); break;
     case 0x4F: stage9_kind_4f(slot); break;
     case 0x50: stage9_kind_50(slot); break;
-    default: unconverted(slot); break;
+    default:
+        /* the original's table has no entry past $51 within its 128 words: those run on past it */
+        fprintf(stderr, "rondo: stage 9 dispatch: kind $%02X (table entry $%02X) has no handler (last $50)\n", kind, entry);
+        exit(1);
     }
 }
 
-const ObjectStage stage9_objects = { OVERLAY_SECTOR_0EB9, dispatch };
+const ObjectStage stage9_objects = { OBJECT_TABLES_STAGE9, dispatch };
 STATE_TARGET(stage9_objects);

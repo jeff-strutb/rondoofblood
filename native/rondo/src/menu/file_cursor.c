@@ -17,8 +17,6 @@
 #define REPEAT_BUTTONS 8
 #define REPEAT_FIRST 24                 /* frames a button is held before it repeats, and then between repeats */
 #define REPEAT_NEXT 12
-#define BUTTON_UP 0x10
-#define BUTTON_DOWN 0x40
 #define FRAME_FIRST 1
 #define FRAMES_TURNING 8                /* the eight pictures a cursor turns through, each for four ticks */
 #define SHAKE_MASK 0x0F
@@ -133,9 +131,9 @@ void menu_cursor_place_objects(uint8_t value)
         object_clear(object);
         g.objects[object].sprite_set = 4;
         VALUE_OF(object) = value;
-        /* object_clear above: screens and fractions 0 */
-        g.objects[object].x = (uint32_t)file_menu_cursor_place(value, object & 1, 0) << 8;
-        g.objects[object].y = (uint32_t)file_menu_cursor_place(value, object & 1, 1) << 8;
+        /* object_clear above left the pixel's high byte (the screen) and the fractions 0 */
+        object_set_px_x_in_screen(&g.objects[object], file_menu_cursor_place(value, object & 1, 0));
+        object_set_px_y_in_screen(&g.objects[object], file_menu_cursor_place(value, object & 1, 1));
     }
 }
 
@@ -158,17 +156,16 @@ void menu_halve_velocity(unsigned object)
     object_halve_velocity(&g.objects[object]);
 }
 
-/* A speed (8.8) of half the distance to `aim` from `place` (a 9-bit difference rotated down, its sign flipped): the
-   difference's bits 1 to 7 and the sign below the fraction's top bit, which is its bit 0. */
-static int16_t speed_toward(uint8_t aim, uint8_t place)
+/* A speed (8.8) of half the distance from `place` to `aim`: the original rotates the byte difference d = aim - place right
+   through the carry (set when aim >= place), and flips the top bit. That is d * 128 for aim >= place, and (d - 256) * 128
+   for aim < place: (aim - place) * 128 as a signed 16-bit value in both cases (the product is within -0x7F80..0x7F80). */
+static int16_t speed_toward(int aim, int place)
 {
-    /* for aim >= place the byte difference shifted left 7, for aim < place the same with bit 15 set: as a signed 16-bit value
-       (aim - place) * 128 in both cases */
-    return (int16_t)(((int)aim - (int)place) * 0x80);
+    return (int16_t)((aim - place) * 0x80);
 }
 
 /* A cursor object one frame towards (aim_x, aim_y), a quarter of the way: its speed set, halved again and applied. */
-static void move_toward(unsigned object, uint8_t aim_x, uint8_t aim_y)
+static void move_toward(unsigned object, int aim_x, int aim_y)
 {
     Object *o = &g.objects[object];
 
@@ -204,7 +201,7 @@ static void glide_cursor(unsigned object)
         o->frame = file_menu_cursor_frame(index);
         stop_on_target(object);
     }
-    if ((uint8_t)(o->frame - FRAME_FIRST) < FRAMES_TURNING)
+    if (o->frame >= FRAME_FIRST && o->frame < FRAME_FIRST + FRAMES_TURNING)
         menu_object_frame_from_tick(object);
 }
 
@@ -223,8 +220,10 @@ void menu_cursor_glide_name(void)
 static void jitter_cursor(unsigned object)
 {
     if (MOVING(object) != 0) {
-        uint8_t aim_x = (uint8_t)((next_random(&g.random) & SHAKE_MASK) - SHAKE_CENTRE + TARGET_X(object));
-        uint8_t aim_y = (uint8_t)((next_random(&g.random) & SHAKE_MASK) - SHAKE_CENTRE + TARGET_Y(object));
+        /* the original stores each aim in a byte; the targets in the disc's cursor places run from $10 to $F0, so the aim
+           (target - 8 .. target + 7) stays within $08..$F7 and never wraps */
+        int aim_x = (int)(next_random(&g.random) & SHAKE_MASK) - SHAKE_CENTRE + TARGET_X(object);
+        int aim_y = (int)(next_random(&g.random) & SHAKE_MASK) - SHAKE_CENTRE + TARGET_Y(object);
 
         move_toward(object, aim_x, aim_y);
         stop_on_target(object);
@@ -244,21 +243,25 @@ void menu_cursor_jitter(void)
  * and over the items that cannot be picked: item $14 when the file has no data (bit 0 of its first byte clear), item $15
  * when the slot is full.
  * HOW: Up or down takes one from or adds one to the cursor value; at the first item's edge it wraps to the last (tables by
- * menu). An item that cannot be picked repeats the move. The table index a pass after the first reads the first and last
- * items by is the index of the cursor places the move left (the original's registers carried it), reproduced here.
+ * menu). An item that cannot be picked repeats the move.
+ * wrong: the reference CursorMoveByPad sets y = SetCursorValue's returned index (the byte offset into the cursor places,
+ * 4 * value + 2 for the cursor 1) and reads CURSOR_FIRST_ITEMS + y and CURSOR_LAST_ITEMS + y with it on the next pass, not
+ * the menu number; so after an item that cannot be picked the first and last items come from the wrong table entries
+ * (bytes beyond the six menus' entries, on into the disc's code bytes). The index is a byte, so the 256-entry tables from
+ * the disc hold it; the original's behaviour is kept.
  */
 void menu_cursor_move_by_pad(unsigned menu)
 {
     unsigned index = menu;
 
     for (;;) {
-        uint8_t pressed = pad_pressed(0) & (BUTTON_UP | BUTTON_DOWN);
+        uint8_t pressed = pad_pressed(0) & (PAD_UP | PAD_DOWN);
         uint8_t value;
 
         if (pressed == 0)
             return;
         value = VALUE_OF(0);
-        if ((pressed & BUTTON_DOWN) == 0) {
+        if ((pressed & PAD_DOWN) == 0) {
             value--;
             if (value == file_menu_cursor_first_item(index))
                 value = (uint8_t)(file_menu_cursor_last_item(index) - 1);
@@ -268,7 +271,7 @@ void menu_cursor_move_by_pad(unsigned menu)
                 value = (uint8_t)(file_menu_cursor_first_item(index) + 1);
         }
         menu_cursor_set_value(value);
-        index = (uint8_t)((uint8_t)((value << 1) | 1) << 1);
+        index = (uint8_t)(((value << 1) | 1) << 1);  /* SetCursorValue's index byte */
         if (VALUE_OF(0) == ITEM_NEEDS_DATA && (slot_data(g.save_slot)->character_bits & 1) == 0)
             continue;
         if (VALUE_OF(0) == ITEM_NEEDS_ROOM && slot_not_full)
@@ -286,12 +289,13 @@ void menu_cursor_move_by_pad(unsigned menu)
  */
 void menu_objects_shift_by_scroll(void)
 {
-    uint16_t kept = g.menu_scroll_kept;
-    uint16_t now = scroll_px(g.scroll_x[0]);
-    uint16_t shift = (uint16_t)(kept - now);
+    int16_t kept = g.menu_scroll_kept;
+    int16_t now = (int16_t)scroll_px(g.scroll_x[0]);
+    int16_t shift = (int16_t)(kept - now);
 
     g.menu_scroll_kept = shift;
     for (unsigned object = SHIFT_FIRST_OBJECT; object < SHIFT_END_OBJECT; object++) {
+        /* a 16-bit add of the signed shift to the object's pixel word */
         object_set_px_x(&g.objects[object], (uint16_t)(object_px_x(&g.objects[object]) + shift));
     }
 }

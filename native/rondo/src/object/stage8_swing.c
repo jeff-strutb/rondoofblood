@@ -130,7 +130,7 @@ static void start(unsigned slot, Object *o)
         (void)object_load_record(slot);
         state_by_start_arg(slot, o);
         return;
-    default:
+    default:                            /* every other role builds the chain: BuildChainOfKindBA0D5C stage08_calls_c.c:1706-1721 */
         break;
     }
     (void)object_load_record(slot);
@@ -151,8 +151,9 @@ static void start(unsigned slot, Object *o)
     link_of(&g.objects[link - 1u])->role = ROLE_LONG_END;
     link_of(&g.objects[(uint8_t)(link - count)])->from = (uint8_t)slot;
     for (; link != CLEARED_TO_SLOT; link++) {
-        if (link < OBJECT_SLOTS)
-            object_clear(link);
+        if (link >= OBJECT_SLOTS)
+            stage8_stop("kind $2B (BuildChainOfKindBA0D5C)", "slot cleared", link, OBJECT_SLOTS);   /* the stream's anchors are in slot $20: the loop ends at $2C */
+        object_clear(link);
     }
 }
 
@@ -166,7 +167,7 @@ static void swing(unsigned slot, Object *o)
 {
     SwingLink *l = link_of(o);
     uint8_t length;
-    uint16_t was_x, was_y;
+    uint32_t was_x, was_y;
 
     if (l->role == ROLE_ANCHOR)
         return;
@@ -179,15 +180,17 @@ static void swing(unsigned slot, Object *o)
 
         o->vx = (int16_t)((half >> 1) + half);
     }
-    was_x = (uint16_t)o->x;
-    was_y = (uint16_t)o->y;
-    object_copy_place(l->from % OBJECT_SLOTS, slot);
+    was_x = o->x;
+    was_y = o->y;
+    if (l->from >= OBJECT_SLOTS)
+        stage8_stop("kind $3A (SwingAtAngle0D5C)", "hung-from slot", l->from, OBJECT_SLOTS);
+    object_copy_place(l->from, slot);
     object_apply_velocity(slot);
-    o->vx = (int16_t)(uint16_t)((uint16_t)o->x - was_x);
-    o->vy = (int16_t)(uint16_t)((uint16_t)o->y - was_y);
+    o->vx = (int16_t)((int32_t)o->x - (int32_t)was_x);   /* the speed is the move's low 16 bits: the reference subtracts the (low pixel byte, fraction) pairs, stage_unreached_c.c:1161-1172 */
+    o->vy = (int16_t)((int32_t)o->y - (int32_t)was_y);
     if (l->role == ROLE_SHORT_END && object_contact_with_player(slot, CARRY_WIDTH, CARRY_HEIGHT)) {
         g.player_push |= PUSH_RIDING;
-        g.push_x = (uint16_t)o->vx;
+        g.push_x = o->vx;
     }
 }
 
@@ -252,7 +255,7 @@ void stage8_kind_2b(unsigned slot)
         }
         break;
     default:
-        return;
+        stage8_stop("kind $2B (ActByState0D5C_542)", "state", o->state, 7);
     }
     swing(slot, o);
 }

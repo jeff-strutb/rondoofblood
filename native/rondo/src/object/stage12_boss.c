@@ -1,8 +1,7 @@
 /*
  * stage12_boss.c: stage 12's kind $28 (the first boss, which flickers in, orbits, dives and throws; slot $10 holds it, and kind $29's
- * bits read its kind and state) and kind $2A (the debris its death spreads), in the objects' overlay at sector 12D9. Written from the
- * assembly (asm/rondo/object: checked_jump_b.s, hit_checks_b.s, jump_tables_b.s, calls_b*.s, leaf_b*.s, stage0c_objects_c.s) and
- * checked against the overlay's bytes on the disc.
+ * bits read its kind and state) and kind $2A (the debris its death spreads). Written from the
+ * assembly (asm/rondo/object: checked_jump_b.s, hit_checks_b.s, jump_tables_b.s, calls_b*.s, leaf_b*.s, stage0c_objects_c.s).
  */
 #include <stdbool.h>
 #include <stdint.h>
@@ -257,6 +256,12 @@ static void moves_widen(unsigned slot, Object *o)
  * above $30 it flies at $0300 toward the point at the player's X, Y $78, and on a substate.
  * WAITS: no.
  */
+/* The object's Y pixel is on the first screen (Y screen 0) and at or below `from`: the original's Y screen byte 0 and Y low byte >= from. */
+static bool on_first_screen_from(const Object *o, unsigned from)
+{
+    return object_px_y(o) >= from && object_px_y(o) < 0x0100u;
+}
+
 static void moves_rise(unsigned slot, Object *o)
 {
     const Object *player = &g.objects[PLAYER_SLOT];
@@ -264,7 +269,7 @@ static void moves_rise(unsigned slot, Object *o)
     (void)object_play_list(slot, stage12_boss_move_list());
     object_apply_velocity(slot);
     o->vy = (int16_t)(o->vy - RISE_PULL);
-    if (object_y_screen(o) == 0 && object_px_y_in_screen(o) >= RISE_TOP_Y)
+    if (on_first_screen_from(o, RISE_TOP_Y))
         return;
     object_set_velocity_from_angle(o, angle_between(object_px_x(o), object_px_y(o), object_px_x(player), AIM_RISE_Y), AIM_RISE_SPEED);
     o->substate++;
@@ -277,7 +282,7 @@ static void moves_rise(unsigned slot, Object *o)
  */
 static void raster_when_low(const Object *o)
 {
-    if (object_y_screen(o) == 0 && object_px_y_in_screen(o) >= RASTER_FROM_Y) {
+    if (on_first_screen_from(o, RASTER_FROM_Y)) {
         g.raster_effect = RASTER_EFFECT;
         g.raster_arg = RASTER_LINE;
         return;
@@ -297,7 +302,7 @@ static void drip_when_low(unsigned slot, Object *o)
     const Stage12Boss *b = OBJECT_OWN(Stage12Boss, o);
     int to;
 
-    if (object_y_screen(o) != 0 || object_px_y_in_screen(o) < DRIP_FROM_Y)
+    if (!on_first_screen_from(o, DRIP_FROM_Y))
         return;
     if ((b->frames & DRIP_COUNT_MASK) != 0)
         return;
@@ -306,7 +311,7 @@ static void drip_when_low(unsigned slot, Object *o)
         return;
     sound_play(DRIP_SOUND);
     object_start_at_place(KIND_PIECE, slot, (unsigned)to);
-    object_set_px_y(&g.objects[to], DRIP_PIECE_Y);      /* the boss's Y screen is 0 (drip_when_low's test), which the piece took */
+    object_set_px_y_in_screen(&g.objects[to], DRIP_PIECE_Y);   /* the original writes the Y's low byte alone (calls_b11.c) */
     OBJECT_OWN(Stage12DripPiece, &g.objects[to])->number = (uint8_t)(next_random(&g.random) & DRIP_NUMBER_MASK);
 }
 
@@ -323,9 +328,9 @@ static void moves_sink(unsigned slot, Object *o)
     raster_when_low(o);
     drip_when_low(slot, o);
     o->vy = (int16_t)(o->vy + RISE_PULL);
-    if (object_y_screen(o) != 0 || object_px_y_in_screen(o) < SINK_FLOOR_Y)
+    if (!on_first_screen_from(o, SINK_FLOOR_Y))
         return;
-    object_set_px_y(o, SINK_FLOOR_Y);                   /* the Y screen is 0 (tested above) */
+    object_set_px_y_in_screen(o, SINK_FLOOR_Y);         /* the original writes the Y's low byte alone (calls_b20.c) */
     OBJECT_OWN(Stage12Boss, o)->timer = SINK_WAIT;
     o->substate++;
 }
@@ -360,11 +365,10 @@ static void moves_top(unsigned slot, Object *o)
     raster_when_low(o);
     drip_when_low(slot, o);
     o->vy = (int16_t)(o->vy - RISE_PULL);
+    /* the original tests and writes the Y's low byte alone, whatever the screen byte (calls_b19.c: y_lo >= $40, then y_lo = $40) */
     if (object_px_y_in_screen(o) >= TOP_Y)
         return;
-    /* substate 8 always follows 6 and 7: it starts at Y $B0 on screen 0 (set by the sink) and only rises, a few pixels a frame, so
-       it is still on screen 0 when its pixel first falls under $40: the low-byte write is the whole pixel; the fraction stays */
-    object_set_px_y(o, TOP_Y);
+    object_set_px_y_in_screen(o, TOP_Y);
     restart_animation(o);
     o->substate++;
 }
@@ -401,7 +405,7 @@ static void boss_moves(unsigned slot, Object *o)
     case 7: moves_drip(slot, o); break;
     case 8: moves_top(slot, o); break;
     case 9: moves_end(slot, o); break;
-    default: break;
+    default: stage12_stop_unhandled("stage12 boss moves (JumpByPhaseTable12DB533)", "substate", o->substate, 9);
     }
 }
 
@@ -427,7 +431,6 @@ static void death_throw(unsigned slot, Object *o)
     if (to < 0)
         return;
     object_start_at_place(KIND_THROWN, slot, (unsigned)to);
-    /* The thrown object's slot was emptied by object_find_free: its speeds' low bytes are 0, so each speed is the table's whole speed. */
     g.objects[to].vx = stage12_boss_throw_vx(entry);
     g.objects[to].vy = stage12_boss_throw_vy(entry);
     object_apply_velocity((unsigned)to);
@@ -497,7 +500,7 @@ static void boss_death(unsigned slot, Object *o)
     switch (o->substate) {
     case 0: death_stop(o); break;
     case 1: death_fall(slot, o); break;
-    default: break;
+    default: stage12_stop_unhandled("stage12 boss death (JumpByPhaseTable12DB772)", "substate", o->substate, 1);
     }
 }
 
@@ -519,7 +522,7 @@ void stage12_kind_28(unsigned slot)
     case STATE_ORBIT: boss_orbit(slot, o); break;
     case STATE_MOVES: boss_moves(slot, o); break;
     case STATE_DEATH: boss_death(slot, o); break;
-    default: break;
+    default: stage12_stop_unhandled("stage12_kind_28 (CheckedJump12DB418)", "state", o->state, 4);
     }
 }
 
@@ -545,7 +548,6 @@ static void debris_load(unsigned slot, Object *o)
 
     (void)object_load_record(slot);
     OBJECT_OWN(Stage12Debris, o)->wait = stage12_debris_wait(number);
-    /* Each piece's slot was emptied by death_spread (object_clear) before it started: its speeds' low bytes are 0. */
     o->vx = stage12_debris_step_x(number);
     o->vy = stage12_debris_step_y(number);
     object_apply_velocity(slot);
@@ -565,12 +567,11 @@ static void debris_fall(unsigned slot, Object *o)
 {
     Stage12Debris *d = OBJECT_OWN(Stage12Debris, o);
     unsigned number = (uint8_t)(slot - DEBRIS_FIRST_SLOT);
-    uint8_t screen;
     int to;
 
     (void)object_play_list(slot, stage12_debris_list());
-    screen = object_y_screen(o);
-    if (--d->wait != 0 && (screen & 0x80u) == 0 && (screen != 0 || object_px_y_in_screen(o) >= DEBRIS_TOP_Y)) {
+    /* continues while the signed whole Y is at or below $18 (calls_b27.c: a negative Y screen, or screen 0 with the low byte under $18, grounds it) */
+    if (--d->wait != 0 && object_px_y_signed(o) >= (int16_t)DEBRIS_TOP_Y) {
         if ((d->age & 0x01u) != 0)
             return;
         object_apply_velocity(slot);
@@ -583,7 +584,8 @@ static void debris_fall(unsigned slot, Object *o)
     to = object_find_free(FREE_FIRST, FREE_END);
     if (to < 0)
         return;
-    if (object_y_screen(o) != 0 || object_px_y_in_screen(o) < DEBRIS_TOP_Y)
+    /* the original writes both the Y screen byte (0) and the low byte here (calls_b27.c:DebrisFallThenGround12DC), so the whole pixel */
+    if (!on_first_screen_from(o, DEBRIS_TOP_Y))
         object_set_px_y(o, DEBRIS_TOP_Y);
     object_start_at_place(KIND_FLASH, slot, (unsigned)to);
 }
@@ -601,6 +603,6 @@ void stage12_kind_2a(unsigned slot)
     switch (o->state) {
     case 0: debris_load(slot, o); break;
     case 1: debris_fall(slot, o); break;
-    default: break;
+    default: stage12_stop_unhandled("stage12_kind_2a (CheckedJump12DC0C8)", "state", o->state, 1);
     }
 }

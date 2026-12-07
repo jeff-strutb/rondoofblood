@@ -1,10 +1,11 @@
 /*
  * stage11.c: stage 11's object overlay (the record's sector 1179 set): the dispatch by kind of its table at $AB77 (kinds $01 to $40),
  * which names the same common objects as stages 9 and 10 (the same bytes but for the per-overlay table operands, which the overlay's
- * places give), the gate, the stage objects that wait for a hit, and the stage's own kinds. A kind not converted yet prints its number
- * once on stderr and does nothing.
+ * places give), the gate, the stage objects that wait for a hit, and the stage's own kinds. A kind past the table's last entry stops
+ * the run with a message.
  */
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "object/gate.h"
 #include "object/object.h"
@@ -14,18 +15,7 @@
 #include "object/stage4_a.h"
 #include "system/dev_state.h"
 
-#define KINDS 256u
-
-static void unconverted(unsigned slot)
-{
-    static uint8_t said[KINDS];
-    uint8_t kind = g.objects[slot].kind;
-
-    if (!said[kind]) {
-        said[kind] = 1;
-        fprintf(stderr, "rondo: object kind $%02X is not converted yet (stage 11's dispatch): a stand-in does nothing\n", kind);
-    }
-}
+#define STAGE11_LAST_KIND 0x40u            /* the table at $AB77 has 64 entries, kinds $01 to $40 */
 
 /*
  * @routine 1179:313 DispatchByKind1179 (the table is at $AB77: kinds $01 to $40; kind 0 does nothing; the same code as 1019:313)
@@ -37,6 +27,14 @@ static void dispatch(unsigned slot)
     /* the table is indexed by the kind less one, doubled in a byte: a kind from $81 on goes round to the table's start again */
     unsigned kind = g.objects[slot].kind;
     unsigned entry = kind == 0 ? 0 : ((kind - 1u) & 0x7Fu) + 1u;
+
+    /* The table has the entries for kinds $01 to $40 (64 words on the disc, sector $1179 at $AB77: $A329 .. $AEFC); it ends at $ABF7, where
+       the overlay's empty handler (an RTS) begins, and the words past it ($A960, $1804) are that code's bytes, not handlers. */
+    if (entry > STAGE11_LAST_KIND) {
+        fprintf(stderr, "rondo: stage11 dispatch: object kind $%02X reads table entry %u, past the last (%u)\n", kind, entry,
+                (unsigned)STAGE11_LAST_KIND);
+        exit(1);
+    }
 
     switch (entry) {
     case 0x00: break;
@@ -56,7 +54,7 @@ static void dispatch(unsigned slot)
     /* the stage objects that wait for a hit: the stage overlay's code at $8AA4 and $8AFC, stage 2's bytes */
     case 0x21: stage2_kind_27(slot); break;
     case 0x22: stage2_kind_28(slot); break;
-    /* the overlay's empty handler (the table names $ABF7, an RTS) */
+    /* the overlay's empty handler */
     case 0x14: case 0x15: case 0x16: case 0x18:
         break;
     /* the stage's own kinds */
@@ -64,8 +62,8 @@ static void dispatch(unsigned slot)
     case 0x23: stage11_kind_23(slot); break;
     case 0x24: stage11_kind_24(slot); break;
     case 0x25: stage11_kind_25(slot); break;
-    case 0x26: stage11_kind_26(slot); break;   /* its code is in stage bank 4 (1173:24D) */
-    case 0x28: stage11_kind_28(slot); break;   /* its code is in stage bank 4 (1173:110) */
+    case 0x26: stage11_kind_26(slot); break;
+    case 0x28: stage11_kind_28(slot); break;
     case 0x29: stage11_kind_29(slot); break;
     case 0x2B: stage11_kind_2b(slot); break;
     case 0x2F: stage11_kind_2f(slot); break;
@@ -91,9 +89,8 @@ static void dispatch(unsigned slot)
     case 0x3D: stage11_kind_3d(slot); break;
     case 0x3F: stage11_kind_3f(slot); break;
     case 0x40: stage11_kind_40(slot); break;
-    default: unconverted(slot); break;
     }
 }
 
-const ObjectStage stage11_objects = { OVERLAY_SECTOR_1179, dispatch };
+const ObjectStage stage11_objects = { OBJECT_TABLES_STAGE11, dispatch };
 STATE_TARGET(stage11_objects);

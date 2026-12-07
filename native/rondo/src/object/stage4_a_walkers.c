@@ -2,6 +2,9 @@
  * stage4_a_walkers.c: stage 4's kinds $20 (the bat that charges: the record's CountCheckThenByState07DB, 07DB:2EB, and what its seven
  * states and their substates call), $21 (the piece it throws, 07DB:6FC) and $22 (the walker that shoots and bursts, 07DB:78E).
  */
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "audio/audio.h"
 #include "data/stage4_a_tables.h"
 #include "math/math.h"
@@ -23,13 +26,14 @@
 typedef OBJECT_OWN_VIEW {
     uint8_t wait;                       /* frames it waits or hovers */
     uint8_t beats;                      /* the speeds it has taken (counted up; nothing reads it) */
-    uint8_t unused[OWN_3618 - OWN_3568];
+    uint8_t unused[2];
     uint8_t ticks;                      /* frames it has run, counted up always; its low bits time the sound */
     uint8_t speed_row;                  /* the row of the table its speeds come from (the distance sum's low nibble) */
-    uint8_t rise_to;                    /* the low byte of Y where it stops rising */
+    uint8_t rise_to;                    /* the Y, in whole pixels, where it stops rising */
     uint8_t facing_kept;                /* its facing when it sprang away */
 } ChargingBat;
 OBJECT_OWN_FITS(ChargingBat);
+OBJECT_OWN_PLACE(ChargingBat, ticks, 4);
 #define BAT_WAIT(o) (OBJECT_OWN(ChargingBat, o)->wait)
 #define BAT_BEATS(o) (OBJECT_OWN(ChargingBat, o)->beats)
 #define BAT_TICKS(o) (OBJECT_OWN(ChargingBat, o)->ticks)
@@ -58,21 +62,21 @@ static void reset_animation(Object *o)
     o->anim_timer = 0;
 }
 
-/* The list a step takes, by its number: the word table's entry (the number is the byte offset the original used, twice the index).
+/* The list a step takes, by its number: the word table's entry (the number is the entry of the table: the original used its byte offset, twice the entry).
    @routine 07DB:3ED StepFramesFacingPlayer */
 static FrameStep step_facing_player(unsigned slot, unsigned number)
 {
     Object *o = &g.objects[slot];
 
     if (o->state >= 2)
-        o->facing_left = object_side_of_player(slot) & 0x01;
+        o->facing_left = object_left_of_player(slot);
     return object_play_list(slot, stage4_a_facing_list(number));
 }
 
 /* @routine 07DC:017 StepFramesFacingPlayerAlways: as step_facing_player without the state test and with the other table. */
 static FrameStep step_facing_player_always(unsigned slot, unsigned number)
 {
-    g.objects[slot].facing_left = object_side_of_player(slot) & 0x01;
+    g.objects[slot].facing_left = object_left_of_player(slot);
     return object_play_list(slot, stage4_a_always_list(number));
 }
 
@@ -89,7 +93,7 @@ static void pick_speed_and_turn(unsigned slot, Object *o)
     o->vx = speed.vx;
     o->vy = speed.vy;
     BAT_BEATS(o)++;
-    if (object_side_of_player(slot) & 0x01u)
+    if (object_left_of_player(slot))
         object_negate_velocity_x(slot);
 }
 
@@ -151,7 +155,7 @@ static void pick_state_by_distance(unsigned slot, Object *o)
         o->state = 4;
         return;
     }
-    o->state = stage4_a_state_by_distance(object_player_distance_sum(slot, false) & 0x0Fu);
+    o->state = stage4_a_state_by_distance(object_player_distance_sum(slot) & 0x0Fu);
 }
 
 /*
@@ -173,7 +177,7 @@ static void charge_when_player_near(unsigned slot, Object *o)
        state 0 does not touch the speeds: its X speed is 0, fraction too, here. */
     o->vx = stage4_a_charge_x(o->facing_left);
     o->vy = stage4_a_charge_y(o->start_arg);
-    BAT_RISE_TO(o) = (uint8_t)((object_player_distance_sum(slot, false) & 0x1Fu) + 0x48u);
+    BAT_RISE_TO(o) = (uint8_t)((object_player_distance_sum(slot) & 0x1Fu) + 0x48u);
     o->state = 4;
     o->substate = 2;
 }
@@ -216,7 +220,7 @@ static void clamp_speed_x_to_two(Object *o)
 static void spring_away(unsigned slot, Object *o)
 {
     BAT_FACING_KEPT(o) = o->facing_left;
-    BAT_SPEED_ROW(o) = (uint8_t)(object_player_distance_sum(slot, false) & 0x0Fu);
+    BAT_SPEED_ROW(o) = (uint8_t)(object_player_distance_sum(slot) & 0x0Fu);
     pick_speed_and_turn(slot, o);
     object_negate_velocity_x(slot);
     object_negate_velocity_y(slot);
@@ -235,13 +239,13 @@ static void spring_away(unsigned slot, Object *o)
  */
 static void animate_move_then_set_up(unsigned slot, Object *o)
 {
-    step_facing_player(slot, 4);
+    step_facing_player(slot, 2);
     object_apply_velocity(slot);
     if (--BAT_WAIT(o) != 0)
         return;
     object_sound_if_on_first_screen(SOUND_BURST, slot);
     pick_speed_and_turn(slot, o);
-    BAT_RISE_TO(o) = (uint8_t)((object_player_distance_sum(slot, false) & 0x3Fu) + 0x58u);
+    BAT_RISE_TO(o) = (uint8_t)((object_player_distance_sum(slot) & 0x3Fu) + 0x58u);
     reset_animation(o);
     o->substate++;
 }
@@ -258,20 +262,22 @@ static void chase_and_rise(unsigned slot, Object *o)
     unsigned side;
 
     object_apply_velocity(slot);
-    side = object_side_of_player(slot) & 0x01u;
+    side = object_left_of_player(slot);
     o->vx = (int16_t)(o->vx + stage4_a_pull(side));
     clamp_speed_x_to_two(o);
     o->vy = (int16_t)(o->vy - 0x10);
     if (o->vy >= 0) {
-        step_facing_player(slot, 4);
+        step_facing_player(slot, 2);
         if ((((unsigned)(o->vx < 0) ^ side) & 0x01u) != 0)
             o->frame = 0x4A;
         return;
     }
     throw_upward(o);
-    step_facing_player(slot, 4);
+    step_facing_player(slot, 2);
     sound_every_fourth_frame(slot, o);
-    if (object_px_y(o) >= 0x100 || object_px_y_in_screen(o) >= BAT_RISE_TO(o))
+    if (object_px_y(o) >= 0x100)
+        return;
+    if (object_px_y_in_screen(o) >= BAT_RISE_TO(o))
         return;
     o->substate++;
 }
@@ -284,7 +290,7 @@ static void chase_and_rise(unsigned slot, Object *o)
  */
 static void hover_near_top(unsigned slot, Object *o)
 {
-    step_facing_player(slot, 4);
+    step_facing_player(slot, 2);
     sound_every_fourth_frame(slot, o);
     object_apply_velocity(slot);
     if (object_px_y(o) >= 0x100)
@@ -311,14 +317,14 @@ static void hover_near_top(unsigned slot, Object *o)
 static void walk_on_random_beat(unsigned slot, Object *o)
 {
     if (o->substate == 0) {
-        o->vx = stage4_a_walk_speed(object_side_of_player(slot) & 0x01u);
+        o->vx = stage4_a_walk_speed(object_left_of_player(slot));
         BAT_WAIT(o) = stage4_a_walk_timer(next_random(&g.random) & 0x07u);
         reset_animation(o);
         BAT_BEATS(o)++;
         o->substate++;
         return;
     }
-    step_facing_player(slot, 2);
+    step_facing_player(slot, 1);
     if (--BAT_WAIT(o) != 0) {
         object_apply_velocity_x(slot);
         return;
@@ -340,7 +346,7 @@ static void wait_then_state_2(unsigned slot, Object *o)
         o->substate++;
         return;
     }
-    step_facing_player(slot, 2);
+    step_facing_player(slot, 1);
     if (--BAT_WAIT(o) == 0)
         o->state = 2;
 }
@@ -348,7 +354,7 @@ static void wait_then_state_2(unsigned slot, Object *o)
 /* @routine 07DB:6EC BecomeType9CWhenAnimationEnds: animates (list 8, facing the player); when the list has ended it becomes kind $9C. */
 static void become_9c_when_animation_ends(unsigned slot, Object *o)
 {
-    if (step_facing_player(slot, 8) != FRAME_LIST_ENDED)
+    if (step_facing_player(slot, 4) != FRAME_LIST_ENDED)
         return;
     o->kind = 0x9C;
     o->state = 0;
@@ -385,12 +391,20 @@ void stage4_kind_20(unsigned slot)
         case 1: animate_move_then_set_up(slot, o); break;
         case 2: chase_and_rise(slot, o); break;
         case 3: hover_near_top(slot, o); break;
-        default: break;
+        /* The original's table has 4 entries (0 to 3), each named by a case above; a substate past them indexes code bytes there, so the
+         * original has no handler for it. */
+        default:
+            fprintf(stderr, "rondo: stage4_kind_20: substate %u is past its table of 4 entries\n", (unsigned)(o->substate));
+            exit(1);
         }
         break;
     case 5: wait_then_state_2(slot, o); break;
     case 6: become_9c_when_animation_ends(slot, o); break;
-    default: break;
+    /* The original's table has 7 entries (0 to 6), each named by a case above; a state past them indexes code bytes there, so the
+     * original has no handler for it. */
+    default:
+        fprintf(stderr, "rondo: stage4_kind_20: state %u is past its table of 7 entries\n", (unsigned)(o->state));
+        exit(1);
     }
 }
 
@@ -445,7 +459,11 @@ void stage4_kind_21(unsigned slot)
         o->kind = 0x9B;
         o->state = 0;
         break;
-    default: break;
+    /* The original's table has 5 entries (0 to 4), each named by a case above; a state past them indexes code bytes there, so the
+     * original has no handler for it. */
+    default:
+        fprintf(stderr, "rondo: stage4_kind_21: state %u is past its table of 5 entries\n", (unsigned)(o->state));
+        exit(1);
     }
 }
 
@@ -539,7 +557,7 @@ void stage4_kind_22(unsigned slot)
         check_ground_ahead(slot, o);
         break;
     case 4:
-        switch (step_facing_player_always(slot, 2)) {
+        switch (step_facing_player_always(slot, 1)) {
         case FRAME_LIST_ENDED:
             reset_animation(o);
             o->state = 3;
@@ -553,13 +571,14 @@ void stage4_kind_22(unsigned slot)
             if (found >= 0)
                 object_start_at_place(0x23, slot, (unsigned)found);
             break;
-        default: break;
+        case FRAME_HELD:
+            break;
         }
         break;
     case 5:
         switch (o->substate) {
         case 0:
-            if (step_facing_player_always(slot, 4) != FRAME_LIST_ENDED)
+            if (step_facing_player_always(slot, 2) != FRAME_LIST_ENDED)
                 break;
             o->vx = stage4_a_hop_speed(WALKER_WAY(o));
             o->vy = (int16_t)0xFD00;
@@ -571,13 +590,17 @@ void stage4_kind_22(unsigned slot)
                 o->substate++;
             break;
         case 2:
-            if (step_facing_player_always(slot, 6) != FRAME_LIST_ENDED)
+            if (step_facing_player_always(slot, 3) != FRAME_LIST_ENDED)
                 break;
             o->state = 3;
             reset_animation(o);
             o->substate = 0;
             break;
-        default: break;
+        /* The original's table has 3 entries (0 to 2), each named by a case above; a substate past them indexes code bytes there, so the
+         * original has no handler for it. */
+        default:
+            fprintf(stderr, "rondo: stage4_kind_22: substate %u is past its table of 3 entries\n", (unsigned)(o->substate));
+            exit(1);
         }
         break;
     case 6:
@@ -598,6 +621,10 @@ void stage4_kind_22(unsigned slot)
         }
         object_clear(slot);
         break;
-    default: break;
+    /* The original's table has 7 entries (0 to 6), each named by a case above; a state past them indexes code bytes there, so the
+     * original has no handler for it. */
+    default:
+        fprintf(stderr, "rondo: stage4_kind_22: state %u is past its table of 7 entries\n", (unsigned)(o->state));
+        exit(1);
     }
 }

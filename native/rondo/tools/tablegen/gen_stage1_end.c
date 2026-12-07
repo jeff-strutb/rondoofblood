@@ -7,6 +7,7 @@
 #include "tablegen.h"
 
 #define STAGE 0u
+#define STAGE1_FIGURES 5u               /* the figures: $B44E to $B46C, five bytes apart (src/data/stage1_end_tables.h STAGE1_FIGURES) */
 
 static void load(unsigned character, uint8_t fill)
 {
@@ -32,11 +33,11 @@ static void emit(void)
         tg_frame_list(name, stage1_flyer_list((Stage1FlyerList)i));
     }
     tg_print("\nconst Stage1EndData stage1_end_data = {\n");
-    tg_u16_array("figure_xs", 256, figure_x);
-    tg_u16_array("figure_ys", 256, figure_y);
-    tg_i16_array("figure_vxs", 256, figure_vx);
-    tg_i16_array("figure_vys", 256, figure_vy);
-    tg_u8_array("figure_waits", 256, figure_wait);
+    tg_u16_array("figure_xs", STAGE1_FIGURES, figure_x);
+    tg_u16_array("figure_ys", STAGE1_FIGURES, figure_y);
+    tg_i16_array("figure_vxs", STAGE1_FIGURES, figure_vx);
+    tg_i16_array("figure_vys", STAGE1_FIGURES, figure_vy);
+    tg_u8_array("figure_waits", STAGE1_FIGURES, figure_wait);
     tg_print("    .flyer_lists = {");
     for (unsigned i = 0; i < S1F_LISTS; i++)
         tg_print(" flyer_list_%u,", i);

@@ -31,7 +31,7 @@ uint8_t stage4_s3_ghost_lives(unsigned pick);           /* its lives, by two ran
 uint8_t stage4_s3_ghost_place_x(unsigned pick);         /* where it starts: X low byte by three random bits */
 uint8_t stage4_s3_ghost_place_y(unsigned pick);         /* and Y low byte by two */
 uint16_t stage4_s3_scroll_shift(unsigned direction);    /* the X shift word by the camera's direction (the speed's bit 7) */
-uint16_t stage4_s3_ghost_leap(unsigned row);            /* the leap's speed word by a random row, doubled: 0 to 14 */
+uint16_t stage4_s3_ghost_leap(unsigned pick);           /* the leap's speed word by a random pick: 0 to 7 */
 
 /* The ghoul (kind $2E) and the bone (kind $2F), by facing (0 or 1) unless said. */
 uint16_t stage4_s3_walk_speed(unsigned facing_left);

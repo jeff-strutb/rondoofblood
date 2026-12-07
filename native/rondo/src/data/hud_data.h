@@ -16,6 +16,7 @@
 #define HUD_ROUTES 24
 #define HUD_TILE_STEP_PAIRS 6           /* tile steps 0 to 10 in pairs (a step's word is by the step rounded down to even) */
 #define HUD_TILE_ROWS 16                /* a row is a nibble */
+#define HUD_ITEM_FRAMES 9               /* by the item in hand, 0 to 8 (system/state.h item_in_hand); the byte after the table is code */
 #define HUD_WALK_STOPS 8
 #define HUD_ROUTE_COUNT 2               /* a walk's route: 0 or 1 */
 
@@ -25,7 +26,7 @@ typedef struct HudSequence {
 
 typedef struct HudData {
     uint8_t wave_scripts[WAVE_SCRIPTS];
-    uint8_t frames_for_state[256];
+    uint8_t frames_for_state[HUD_ITEM_FRAMES];
     HudSequence sequence[SEQUENCE_STEPS];
     TileWord tile_step_words[HUD_TILE_STEP_PAIRS];  /* by the step / 2 */
     uint8_t tile_rows[HUD_TILE_ROWS][TILE_ROW_ENTRIES];

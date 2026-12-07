@@ -10,7 +10,7 @@
 #include "object/object.h"
 
 #define KIND_DEBRIS 0x9B
-#define LOB_LIFT_HIGH 0xF0              /* it first rises 16 pixels */
+#define LOB_LIFT (-0x10)                /* it first rises 16 pixels: the whole part of its Y speed */
 #define LOB_RISE ((int16_t)0xFB80)
 #define LOB_PULL 0x24
 
@@ -19,11 +19,11 @@
  * @routine 0D5E:3FD StepLobArcB
  * WHAT IT DOES: In the air: plays its list, gains $24 of Y speed and moves.
  */
-static void step_lob_arc(unsigned slot, ObjectOverlay overlay)
+static void step_lob_arc(unsigned slot, ObjectTablesStage stage)
 {
     Object *o = &g.objects[slot];
 
-    (void)object_play_list(slot, lob_list(overlay));
+    (void)object_play_list(slot, lob_list(stage));
     o->vy = (int16_t)(o->vy + LOB_PULL);
     object_apply_velocity(slot);
 }
@@ -34,20 +34,20 @@ static void step_lob_arc(unsigned slot, ObjectOverlay overlay)
  * WHAT IT DOES: In state 0 loads its record, rises 16 pixels and throws itself on an arc toward the player: its X speed by his
  * distance in steps of 32 pixels, its Y speed -$480, turned round in X when he is on its left. Later it is in the air.
  */
-void object_lob(unsigned slot, ObjectOverlay overlay)
+void object_lob(unsigned slot, ObjectTablesStage stage)
 {
     Object *o = &g.objects[slot];
 
     if (o->state != 0) {
-        step_lob_arc(slot, overlay);
+        step_lob_arc(slot, stage);
         return;
     }
     (void)object_load_record(slot);
-    o->vy = (int16_t)(LOB_LIFT_HIGH << 8);      /* every creator emptied the slot first (object_clear in place_object / object_find_free): vy low byte 0 */
+    object_set_vy_whole(o, LOB_LIFT);           /* the reference writes the speed's high byte alone */
     object_apply_velocity_y(slot);
-    o->vx = lob_speed(overlay, object_distance_x(slot).distance >> 5);
+    o->vx = lob_speed(stage, object_distance_x(slot).distance >> 5);
     o->vy = LOB_RISE;
-    if (object_side_of_player(slot) & 0x01u)
+    if (object_left_of_player(slot))
         object_negate_velocity_x(slot);
 }
 
@@ -57,14 +57,14 @@ void object_lob(unsigned slot, ObjectOverlay overlay)
  * WHAT IT DOES: In state 0 loads its record, its X speed turned round when the player is on its left. Later counts its wait down
  * and at 0 becomes debris (kind $9B); until then plays the list its pick names and falls.
  */
-void object_faller(unsigned slot, ObjectOverlay overlay)
+void object_faller(unsigned slot, ObjectTablesStage stage)
 {
     Object *o = &g.objects[slot];
     Faller *f = OBJECT_OWN(Faller, o);
 
     if (o->state == 0) {
         (void)object_load_record(slot);
-        if (object_side_of_player(slot) & 0x01u)
+        if (object_left_of_player(slot))
             object_negate_velocity_x(slot);
         return;
     }
@@ -73,7 +73,7 @@ void object_faller(unsigned slot, ObjectOverlay overlay)
         o->state = 0;
         return;
     }
-    (void)object_play_list(slot, lob_fall_list(overlay, f->list));
+    (void)object_play_list(slot, lob_fall_list(stage, f->list));
     object_apply_gravity_unlimited(slot);
     object_apply_velocity(slot);
 }

@@ -8,12 +8,24 @@
 
 #include "data/stage5_c_tables.h"
 #include "data/stage5_data.h"
+#include "data/data_internal.h"
 
 /* An index the tables have no entry for: one no caller of the game passes (tools/tablegen gen_stage5.c). */
 static void outside(const char *what, unsigned index)
 {
     fprintf(stderr, "rondo: stage 5 has no %s %u\n", what, index);
     exit(1);
+}
+
+/* An index past the end of the table the reader reads: the original read the bytes after the table, which are another table's or
+   code; no object of the game does (the limit is the table's own extent in the original's overlay, STAGE5_* in stage5_data.h). */
+static unsigned inside(unsigned index, unsigned count, const char *reader)
+{
+    if (index >= count) {
+        fprintf(stderr, "rondo: %s: index %u, the table has %u entries\n", reader, index, count);
+        exit(1);
+    }
+    return index;
 }
 
 FrameList stage5_c_list(Stage5CList list)
@@ -63,17 +75,17 @@ uint16_t stage5_c_drift_speed(unsigned side)
 
 uint16_t stage5_c_dash_speed(unsigned facing)
 {
-    return stage5_data.c_dash_speeds[facing & 1u];
+    return stage5_data.c_dash_speeds[data_index(facing, 2u, __func__)];
 }
 
 uint16_t stage5_c_beside_offset(unsigned facing)
 {
-    return stage5_data.c_beside_offsets[facing & 1u];
+    return stage5_data.c_beside_offsets[data_index(facing, 2u, __func__)];
 }
 
 uint8_t stage5_c_edge_aim_x(unsigned facing)
 {
-    return stage5_data.c_edge_aim_xs[facing & 1u];
+    return stage5_data.c_edge_aim_xs[data_index(facing, 2u, __func__)];
 }
 
 uint8_t stage5_c_lunge_turn(unsigned pick)
@@ -90,21 +102,21 @@ uint8_t stage5_c_spark_time(uint8_t row)
 }
 
 /* The burst's rows are 0 to 5 (the frame less $70, the last row kept). */
-uint8_t stage5_c_flame_burst_box(uint8_t index, unsigned k)
+Stage5Box stage5_c_flame_burst_box(uint8_t index)
 {
     if (index >= STAGE5_C_BURST_BOXES)
         outside("flame burst box", index);
-    return stage5_data.c_flame_burst_boxes[index][k & 3u];
+    return stage5_data.c_flame_burst_boxes[index];
 }
 
 int16_t stage5_c_flame_launch_speed(unsigned facing)
 {
-    return stage5_data.c_flame_launch_speeds[facing & 1u];
+    return stage5_data.c_flame_launch_speeds[data_index(facing, 2u, __func__)];
 }
 
 uint8_t stage5_c_flame_launch_angle(unsigned facing)
 {
-    return stage5_data.c_flame_launch_angles[facing & 1u];
+    return stage5_data.c_flame_launch_angles[data_index(facing, 2u, __func__)];
 }
 
 /* The flame's number in the volley, 0 to 6. */
@@ -118,19 +130,19 @@ uint8_t stage5_c_flame_spread(uint8_t number)
 /* By the head's state, a byte. */
 uint8_t stage5_c_head_faces_player(uint8_t state)
 {
-    return stage5_data.c_head_faces_player[state];
+    return stage5_data.c_head_faces_player[inside(state, STAGE5_C_HEAD_STATES, __func__)];
 }
 
 /* The head's rows are 0 to $22 (the frame less 1, the last row kept). */
-uint8_t stage5_c_head_box(uint8_t index, unsigned k)
+Stage5Box stage5_c_head_box(uint8_t index)
 {
     if (index >= STAGE5_C_HEAD_BOXES)
         outside("head box", index);
-    return stage5_data.c_head_boxes[index][k & 3u];
+    return stage5_data.c_head_boxes[index];
 }
 
-/* By an offset in a byte: a pair a frame, doubled, and the pair's second byte. */
-int16_t stage5_c_body_speed(uint8_t offset)
+/* A pair (X, Y) a frame, by the frame less one. */
+Stage5Velocity stage5_c_body_speed(uint8_t frame_less_1)
 {
-    return stage5_data.c_body_speeds[offset];
+    return stage5_data.c_body_speeds[inside(frame_less_1, STAGE5_C_BODY_FRAMES, __func__)];
 }

@@ -38,4 +38,10 @@ WaitRun stage_load_frame(void);
 WaitRun effects_frame(void);
 WaitRun list_channels_frame(void);
 
+/* The private glyph buffers of the menus' text routines, read only, for the development record (system/dev_record.c): the bytes the
+   original keeps at $3B40 and how many. */
+const uint8_t *menu_title_glyph_buffer(unsigned *bytes);    /* glyph_objects.c: the title's glyph objects */
+const uint8_t *menu_file_glyph_buffer(unsigned *bytes);     /* file_text.c: the file menu's text */
+const uint8_t *menu_scene_glyph_buffer(unsigned *bytes);    /* scene_after_text.c: the cutscenes' text */
+
 #endif

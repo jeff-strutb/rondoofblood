@@ -25,7 +25,9 @@ enum {
     SECOND_OBJECT = 1,
     SECOND_STOP = 0x50,
     BOB_VALUE = 15,
-    BOB_BASE = 0x50
+    BOB_BASE = 0x50,
+    STEPS_A_STATES = 3,                 /* the disc's StepsA table at $8238: three words, the last two the same return */
+    STEPS_B_STATES = 5                  /* StepsB's at $8286: five words, the last a return ($82A4) */
 };
 
 /*
@@ -82,8 +84,16 @@ static void steps_a(unsigned object)
 {
     Object *o = &g.objects[object];
 
-    if (o->state == 0)
+    switch (o->state) {
+    case 0:
         descend(o);
+        break;
+    case 1:
+    case 2:
+        break;                          /* the table's words $8273: a return */
+    default:
+        menu_stop("Scene02StepsA", o->state, STEPS_A_STATES);
+    }
 }
 
 /*
@@ -102,15 +112,14 @@ static void steps_b(unsigned object)
 
     switch (o->state) {
     case 0:
-        /* scene 02's script has no scroll command (command 16) and nothing else writes the scroll's Y high byte, so it is 0: the
-           pixel is the low byte alone */
-        g.scroll_y[0] = scroll_with_px(g.scroll_y[0], SCROLL_START);
+        /* the original stores the scroll Y's low byte alone */
+        g.scroll_y[0] = scroll_with_px_in_screen(g.scroll_y[0], SCROLL_START);
         o->state++;
         break;
     case 1:
-        /* from $FC down by SCROLL_STEP the pixel is only the low byte (high byte 0), and the step ends at 0 before any wrap */
-        g.scroll_y[0] = scroll_with_px(g.scroll_y[0], (uint16_t)(scroll_px(g.scroll_y[0]) - SCROLL_STEP));
-        if (scroll_px(g.scroll_y[0]) == 0)
+        /* the original takes SCROLL_STEP off the scroll Y's low byte alone, and goes on a state at 0 */
+        g.scroll_y[0] = scroll_add_px_in_screen(g.scroll_y[0], -SCROLL_STEP);
+        if (scroll_px_in_screen(g.scroll_y[0]) == 0)
             o->state++;
         break;
     case 2:
@@ -119,18 +128,16 @@ static void steps_b(unsigned object)
             o->state++;
         break;
     case 3: {
-        uint32_t product;
-        unsigned total;
-
         BOB_PHASE(o)++;
-        product = scale_by_sine((uint8_t)(BOB_PHASE(o) << 1), BOB_VALUE);
-        total = BOB_BASE + ((product >> 8) & 0xFF);
-        /* the sum's low byte is the pixel's low byte, its carry goes on to the high byte, which is the product's third byte */
-        object_set_px_y(second, (uint16_t)((((product >> 16) & 0xFF) << 8) + total));
+        /* the product's two upper bytes are the offset (signed 16 bits); the original adds BOB_BASE to the middle byte and the
+           carry to the upper one */
+        object_set_px_y(second, (uint16_t)(BOB_BASE + scale_by_sine((uint8_t)(BOB_PHASE(o) << 1), BOB_VALUE)));
         break;
     }
+    case 4:
+        break;                          /* the table's word $82A4: a return */
     default:
-        break;
+        menu_stop("Scene02StepsB", o->state, STEPS_B_STATES);
     }
 }
 
@@ -146,7 +153,7 @@ static void slide_for_count(unsigned object)
 
 static const CutsceneKind KINDS[] = { 0, 0, play_list_once, slide_for_count, steps_b, steps_a };
 
-static const CutsceneScene SCENE = { CUTSCENE_02, KINDS, sizeof KINDS / sizeof KINDS[0], begin, false, 0 };
+static const CutsceneScene SCENE = { CUTSCENE_02, KINDS, sizeof KINDS / sizeof KINDS[0], begin, false, 0, 17 };
 
 /*
  * @routine 224B:000 Scene02Step

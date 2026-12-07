@@ -1,8 +1,8 @@
 /*
  * video_data.h: the resident kernel's screen timing and raster effect tables as the game holds them: the schema of
  * gen/video_data.c, which tools/tablegen writes (gen_video.c). Each table holds the entries its effect's code can index
- * (src/video/raster.c, raster_more.c): the steps (band, Y add, line) of each effect (from 1, entry 0 what the original's tables
- * start with), the word tables by word.
+ * (src/video/raster.c, raster_more.c): the steps (band, Y add, line) of each effect (the original's steps 1 to n; its entry 0
+ * is no entry of the table, a byte of the table before it), the word tables by word.
  */
 #ifndef RONDO_VIDEO_DATA_H
 #define RONDO_VIDEO_DATA_H
@@ -12,13 +12,14 @@
 #include "data/video_tables.h"
 
 
-/* An effect's table: entry 0 (what the original's table starts with, never read) and its steps 1 to n. */
-#define RASTER_TABLE_6 6
-#define RASTER_TABLE_8 3
-#define RASTER_TABLE_12 4
-#define RASTER_TABLE_13 5
-#define RASTER_TABLE_16 5
-#define RASTER_TABLE_30 4
+/* An effect's table: its steps 1 to n, held at 0 to n - 1 (config/rondo/tables.csv: Effect6 index 1 to 5, Effect8 1 to 2, Effect12 1 to 3,
+   Effect13, Effect16 and Effect17 1 to 4). */
+#define RASTER_TABLE_6 5
+#define RASTER_TABLE_8 2
+#define RASTER_TABLE_12 3
+#define RASTER_TABLE_13 4
+#define RASTER_TABLE_16 4
+#define RASTER_TABLE_30 3
 
 typedef struct VideoData {
     ScreenSetup screens[SCREEN_MODES];

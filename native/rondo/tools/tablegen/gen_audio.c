@@ -46,10 +46,11 @@
 #define AUDIO_PERIODS 129u              /* the note 0 to 127, and note 128 that the step of note 127 reads */
 #define AUDIO_MODULATION_WORDS 256u     /* a word at each whole step of the phase, 0 to 255 */
 #define AUDIO_OFFSET_SCALES 64u
-#define AUDIO_BALANCE_BYTES 272u        /* the second set's 16 plus a pan byte */
-#define AUDIO_ATTACK_PRESETS 128u       /* the preset doubled in a byte */
-#define AUDIO_DECAY_RATES 26u           /* the tens of a byte's rate, 0 to 25, and its units */
-#define AUDIO_WAVES 256u
+#define AUDIO_BALANCE_BYTES 32u         /* src/data/audio_data.h: two sets of 16 */
+#define AUDIO_ATTACK_PRESETS 16u        /* 0x8D31 to 0x8D51, a pair each */
+#define AUDIO_DECAY_RATES 10u           /* ten rates (ram.h:737) */
+#define AUDIO_WAVES 90u                 /* $BD11 to $C850, 32 bytes each: the disc holds $FF after it to the end of the block ($DFFF) */
+#define WAVE_NOISE 0xFFu                /* a channel's waveform $FF is noise: none is loaded (audio/channel.c) */
 
 static void load(unsigned character, uint8_t fill)
 {
@@ -181,12 +182,36 @@ static uint16_t modulation(unsigned i) { return (uint16_t)(modulation_byte(i) | 
 /* A balance by (second set) x 16 + pan, the pan a byte: the table read on past its two sets as the driver read it. */
 static uint8_t balance(unsigned i) { return pan_balance(false, i); }
 
+/* The domains of the three tables cut to their own entries (audio/sequence.c, channel.c), proved over every command the driver reaches:
+   a pan (the $E3 argument 0 or 1 to 15; the $F8 slide's target, its second argument) names one of a set's 16 balances, so the
+   second set's offset plus the pan lies in the 32; the $FA envelope's preset (its first argument, doubled to a byte offset and
+   its next) names a pair of the 16, and its rate (the second argument, counted down by 10) has tens and units below 10, so the
+   rate is below 100. */
+static void check_domains(void)
+{
+    for (unsigned i = 0; i < place_count; i++) {
+        Decoded c = decode(places[i]);
+
+        if (c.op == 0xE3u && c.args[0] >= BALANCES_PER_SET)
+            tg_fail("the pan at %04X is %u, past the balance set of %u", places[i], c.args[0], BALANCES_PER_SET);
+        if (c.op == 0xF8u && c.args[1] >= BALANCES_PER_SET)
+            tg_fail("the pan slide at %04X aims at %u, past the balance set of %u", places[i], c.args[1], BALANCES_PER_SET);
+        if (c.op == 0xE2u && c.args[0] != WAVE_NOISE && c.args[0] >= AUDIO_WAVES)
+            tg_fail("the waveform at %04X is %u, past the %u the disc holds", places[i], c.args[0], AUDIO_WAVES);
+        if (c.op == 0xFAu && c.args[0] >= AUDIO_ATTACK_PRESETS)
+            tg_fail("the envelope at %04X names attack preset %u of %u", places[i], c.args[0], AUDIO_ATTACK_PRESETS);
+        if (c.op == 0xFAu && c.args[1] >= 10u * AUDIO_DECAY_RATES)
+            tg_fail("the envelope at %04X has rate %u, its tens past the %u decay rates", places[i], c.args[1], AUDIO_DECAY_RATES);
+    }
+}
+
 static void emit(void)
 {
     reach_all();
+    check_domains();
 
     tg_print("static const SongCommand song_commands[] = {\n");
-    tg_print("    { 0x00, 1, { 0x00, 0x00, 0x00 }, 0, 0 },\n");
+    tg_print("    { 0x00, false, 1, { 0x00, 0x00, 0x00 }, 0, 0 },\n");
     for (unsigned i = 0; i < place_count; i++) {
         uint16_t at = places[i];
         Decoded c = decode(at);
@@ -195,8 +220,11 @@ static void emit(void)
 
         if (c.op != COMMAND_RETURN && c.op != COMMAND_JUMP && next == 0)
             tg_fail("the command after %04X was not reached", at);
-        tg_print("    { 0x%02X, %u, { 0x%02X, 0x%02X, 0x%02X }, %u, %u },\n", c.op, c.kept, c.args[0], c.args[1], c.args[2],
-                 next, target);
+        bool note = (c.op & 0x7Fu) < NOTES_END;
+        bool reuse = note && c.op >= NOTE_REUSE_LENGTH;
+
+        tg_print("    { 0x%02X, %s, %u, { 0x%02X, 0x%02X, 0x%02X }, %u, %u },\n", note ? c.op & 0x7Fu : c.op, reuse ? "true" : "false",
+                 c.kept, c.args[0], c.args[1], c.args[2], next, target);
     }
     tg_print("};\n\nconst AudioData audio_data = {\n");
     tg_print("    .song_commands = song_commands,\n    .song_command_count = %u,\n", place_count + 1u);

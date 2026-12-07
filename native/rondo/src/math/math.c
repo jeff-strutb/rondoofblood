@@ -23,22 +23,23 @@ uint32_t multiply_by_sine_word(uint16_t value, uint16_t word)
 /*
  * @routine 0045:660 ScaleBySine
  * WHAT IT DOES: scales the value by the sine of the angle: the angle doubled (bit 7 out) indexes the half wave's word;
- * the product is negated, in 24 bits, when bit 7 was set.
+ * the product is negated, in 24 bits, when bit 7 was set. The result is the product's top two bytes (the 8.8 value; the
+ * product's low byte, which no caller reads, is dropped).
  */
-uint32_t scale_by_sine(uint8_t angle, uint16_t value)
+int16_t scale_by_sine(uint8_t angle, uint16_t value)
 {
     uint32_t product = multiply_by_sine_word(value, sine_word(angle & 0x7Fu));
 
     if (angle & ANGLE_NEGATIVE)
         product = (0u - product) & PRODUCT_MASK;
-    return product;
+    return (int16_t)(uint16_t)(product >> 8);
 }
 
 /*
  * @routine 0045:65D ScaleByCosine
  * WHAT IT DOES: the sine of the angle a quarter turn on.
  */
-uint32_t scale_by_cosine(uint8_t angle, uint16_t value)
+int16_t scale_by_cosine(uint8_t angle, uint16_t value)
 {
     return scale_by_sine((uint8_t)(angle + QUARTER_TURN), value);
 }
@@ -52,8 +53,8 @@ AngleVelocity velocity_from_angle(uint8_t angle, uint16_t speed)
 {
     AngleVelocity v;
 
-    v.x = (uint16_t)(scale_by_cosine(angle, speed) >> 8);
-    v.y = (uint16_t)(scale_by_sine(angle, speed) >> 8);
+    v.x = (uint16_t)scale_by_cosine(angle, speed);
+    v.y = (uint16_t)scale_by_sine(angle, speed);
     return v;
 }
 
@@ -84,7 +85,7 @@ uint8_t angle_of_first_quadrant(uint16_t across, uint16_t up)
         y >>= 1;
         low_bits >>= 1;
     }
-    return arctangent_nibbles((uint8_t)((y << 4) | x));
+    return arctangent(y, x);
 }
 
 /*
@@ -102,11 +103,11 @@ uint8_t angle_from_delta(int16_t across, int16_t up)
         if ((x & 0x8000u) == 0)
             return angle_of_first_quadrant(x, y);
         angle = angle_of_first_quadrant((uint16_t)(0u - x), y);
-        return (uint8_t)((uint8_t)((uint8_t)(angle - HALF_TURN) ^ 0xFFu) + 2u);
+        return (uint8_t)(0x81u - angle);         /* $81 less the angle, in a byte (the original: complement of angle - $80, plus 2) */
     }
     if ((x & 0x8000u) == 0) {
         angle = angle_of_first_quadrant(x, (uint16_t)(0u - y));
-        return (uint8_t)((uint8_t)(angle ^ 0xFFu) + 2u);
+        return (uint8_t)(1u - angle);            /* 1 less the angle, in a byte (the original: complement of the angle, plus 2) */
     }
     angle = angle_of_first_quadrant((uint16_t)(0u - x), (uint16_t)(0u - y));
     return (uint8_t)(angle + HALF_TURN);
@@ -127,8 +128,8 @@ uint8_t angle_between(uint16_t from_x, uint16_t from_y, uint16_t to_x, uint16_t 
  * @routine 0045:7EF AngleToPlayerOffset
  * WHAT IT DOES: as angle_between, with an offset added to the difference before the angle is taken.
  */
-uint8_t angle_between_offset(uint16_t from_x, uint16_t from_y, uint16_t to_x, uint16_t to_y, uint16_t offset_x,
-                             uint16_t offset_y)
+uint8_t angle_between_offset(uint16_t from_x, uint16_t from_y, uint16_t to_x, uint16_t to_y, int16_t offset_x,
+                             int16_t offset_y)
 {
     return angle_from_delta((int16_t)(uint16_t)(to_x - from_x + offset_x),
                             (int16_t)(uint16_t)(to_y - from_y + offset_y));
@@ -161,24 +162,24 @@ uint8_t turn_angle_toward(uint8_t now, uint8_t target, uint8_t step)
  */
 uint8_t next_random(uint32_t *state)
 {
-    bool carry;
-
-    return next_random_carry(state, &carry);
+    *state = *state * 0x01010101u + 1u;
+    return (uint8_t)(*state >> 24);
 }
 
-/* The state is one 32-bit number, as the original's four bytes read low byte first. The original's byte adds, carries running between
-   some of them, come to state * $01010101 (mod 2^32) and then one added: proved equal to the byte code for every one of the 2^32 states
-   (state, returned byte and carry). The carry out of its last add is kept apart because the byte code dropped the carries of the first
-   two adds of the top byte: the top byte's sum a+b+c+(carry of b+c) wraps first, then adds d and the carry out of the third byte. */
-uint8_t next_random_carry(uint32_t *state, bool *carry_out)
+/* The state is one 32-bit number, as the original's four bytes read low byte first. The reference (math/trig.c NextRandom, lines 592-641) steps
+   it as state * $01010101 + 1 (its own HOW line) and leaves the carry of its last add (the top byte plus the low byte with the carry of the
+   add before) as the routine's result. That carry is the original's observable, kept as the reference's chain of byte adds gives it: the
+   adds of b+c, c+d and the third byte's carry run into the top byte's, which wraps first and then takes d and the third byte's carry.
+   No whole-value form of that chain is given by the reference, so it is read through its bytes here. */
+bool next_random_carries(uint32_t state)
 {
-    uint32_t x = *state;
-    uint32_t a = x >> 24, b = (x >> 16) & 0xFFu, c = (x >> 8) & 0xFFu, d = x & 0xFFu;
+    uint32_t a = state >> 24, b = (state >> 16) & 0xFFu, c = (state >> 8) & 0xFFu, d = state & 0xFFu;
     uint32_t carry_bc = (b + c) >> 8;
     uint32_t carry_cd = (c + d) >> 8;
     uint32_t carry_third = (((b + c) & 0xFFu) + d + carry_cd) >> 8;
 
-    *carry_out = (((a + b + c + carry_bc) & 0xFFu) + d + carry_third) > 0xFFu;
-    *state = x * 0x01010101u + 1u;
-    return (uint8_t)(*state >> 24);
+    return (((a + b + c + carry_bc) & 0xFFu) + d + carry_third) > 0xFFu;
 }
+
+uint8_t random_second_byte(uint32_t state) { return (uint8_t)(state >> 8); }
+uint8_t random_third_byte(uint32_t state) { return (uint8_t)(state >> 16); }

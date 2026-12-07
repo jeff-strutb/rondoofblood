@@ -6,6 +6,8 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage11_tables.h"
@@ -14,11 +16,11 @@
 #include "player/player.h"
 
 #define LAUNCH_SOUND 0x25
-#define LAUNCH_VY_HIGH 0xF5
+#define LAUNCH_VY_WHOLE (-0x0B)         /* its Y speed's whole part (the reference stores the high byte only) */
 
 /*
  * @routine 117C:15D LaunchWithSoundThenDrift
- * WHAT IT DOES: Kind $27. State 0: sound $25, its record, its Y speed's high byte $F5, one move along Y, and its X speed from the two
+ * WHAT IT DOES: Kind $27. State 0: sound $25, its record, its Y speed's high byte $F5 (-$0B), one move along Y, and its X speed from the two
  * words of the table at $B992 by its facing. After that it steps the frame list at $B996 and moves along X.
  * WAITS: no.
  */
@@ -33,7 +35,7 @@ void stage11_kind_27(unsigned slot)
     }
     sound_play(LAUNCH_SOUND);
     (void)object_load_record(slot);
-    o->vy = (int16_t)(uint16_t)(LAUNCH_VY_HIGH << 8);      /* state 0 of a slot started emptied: Y speed 0 */
+    object_set_vy_whole(o, LAUNCH_VY_WHOLE);                /* state 0 of a slot started emptied: Y speed 0 */
     object_apply_velocity_y(slot);
     o->vx = stage11_launch_speed(o->facing_left);
 }
@@ -85,7 +87,7 @@ static void swing_on_cosine(unsigned slot, Object *o)
 {
     Stage11Passer *p = OBJECT_OWN(Stage11Passer, o);
 
-    o->vy = (int16_t)(uint16_t)(scale_by_cosine(p->swing, SWING_SPEED) >> 8);
+    o->vy = scale_by_cosine(p->swing, SWING_SPEED);
     object_apply_velocity(slot);
     p->swing = (uint8_t)(p->swing + SWING_STEP);
 }
@@ -105,7 +107,10 @@ void stage11_kind_2a(unsigned slot)
     switch (o->state) {
     case 0: start_from_screen_edge(slot, o); break;
     case 1: swing_on_cosine(slot, o); break;
-    default: break;
+    default:
+        /* CheckThenJump117D39D's table at $C3B2 on the disc (sector $1179): two words ($C3CB $C41F), then the check's code at $C3B6 */
+        fprintf(stderr, "rondo: stage11_kind_2a: state %u has no handler (the table has entries up to 1)\n", o->state);
+        exit(1);
     }
 }
 

@@ -20,6 +20,8 @@
 typedef struct MariaHurtData {
     MariaHurtReaction reactions[MARIA_HURT_STATES];
     MariaHurtStepKind step_kinds[MARIA_HURT_STEPS];
+    /* [0..16]: MariaHurtThrowKinds $B4B3 to MariaThrowSpeedsX $B4C4, 17 bytes; [17]: the byte after the table, read for state 17
+       (reference maria_hurt.c hurt_kind_three: STATE_BEFORE_HIT 17 indexes MariaHurtThrowKinds+17) */
     uint8_t throw_kinds[MARIA_HURT_STATES];
     uint16_t knock_speeds[2];
     uint16_t throw_speeds_x[2];

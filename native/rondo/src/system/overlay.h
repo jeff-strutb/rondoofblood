@@ -26,8 +26,8 @@ WaitRun overlay_entry(unsigned entry);
 /* Runs the frame's call number `call` (0 to 2) of the overlay now mapped. */
 WaitRun overlay_per_frame(unsigned call);
 
-/* ---- wanted, from the area that owns each (a stand-in in system/standins.c prints its name once) ---- */
-/* wanted from menu/ (n-front): the overlay of scene `scene`'s code, NULL where the scene's code is not converted yet. */
+/* ---- from menu/ ---- */
+/* The overlay of scene `scene`'s code (defined in menu/overlay.c). */
 const Overlay *scene_overlay_entries(uint8_t scene);
 
 #endif

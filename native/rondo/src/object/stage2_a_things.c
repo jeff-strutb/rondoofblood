@@ -3,6 +3,9 @@
  * drops), $45 and $46 (the one that flies in and its spawner) and $48 (the scene's timers): the record's stage02_objects_a.c
  * (051C:071 on), stage02_objects_b.c and enemies_l6_stage04.c.
  */
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "audio/audio.h"
 #include "data/stage2_a_tables.h"
 #include "math/math.h"
@@ -54,18 +57,18 @@ static void set_hitbox_by_frame(Object *o)
         return;
     }
     if (o->frame == 0x05) {
-        o->hitbox_dx = 0xD4;
-        o->hitbox_dy = 0xF8;
+        o->hitbox_dx = -0x2C;
+        o->hitbox_dy = -0x08;
         o->hitbox_half_w = 0x3C;
         o->hitbox_half_h = 0x10;
     } else if (o->frame == 0x06) {
-        o->hitbox_dx = 0xC8;
-        o->hitbox_dy = 0xF8;
+        o->hitbox_dx = -0x38;
+        o->hitbox_dy = -0x08;
         o->hitbox_half_w = 0x48;
         o->hitbox_half_h = 0x10;
     } else {
-        o->hitbox_dx = 0xF4;
-        o->hitbox_dy = 0xF0;
+        o->hitbox_dx = -0x0C;
+        o->hitbox_dy = -0x10;
         o->hitbox_half_w = 0x1C;
         o->hitbox_half_h = 0x28;
     }
@@ -114,7 +117,8 @@ static void sway(unsigned slot, Object *o)
  * WHAT IT DOES: State 2 (the attacks): substate 0 takes the next substate from the eight ATTACK_NEXT counts through (0 means state 1);
  * 1 goes to substate 3 half the time when the player is within $70, else the next; 2 steps its list and at step $0F plays
  * sound $25 and starts up to three kind $43 objects in free slots from $51, numbered 0 to 2 (the list's end is state 1); 3 plays sound $1F on the
- * first screen and goes on; 4 steps its list (the end is state 1) with sound $1A at step 9.
+ * first screen and goes on; 4 steps its list (the end is state 1) with sound $1A at step 9. The substate is 0 to 4: case 0 sets 0 or 1
+ * (the order table holds only 0 and 1), cases 1 and 3 raise it, and cases 2 and 4 leave by the state change.
  * WAITS: no.
  */
 static void attacks(unsigned slot, Object *o)
@@ -175,7 +179,9 @@ static void attacks(unsigned slot, Object *o)
             break;
         sound_play(0x1A);
         break;
-    default: break;
+    default:
+        fprintf(stderr, "rondo: attacks (kind $24): sub-state %u is outside 0 to 4\n", (unsigned)(o->substate));
+        exit(1);
     }
 }
 
@@ -244,7 +250,8 @@ static void sinking(unsigned slot, Object *o)
  * @routine 051C:071 CountBoxHitByState051B871
  * @routine 051C:0FE LoadThenPartTwoSlotsOn051B
  * WHAT IT DOES: Counts THING_CLOCK up, sets the hit box by the frame, sends a hit object to state 3, and runs the handler of its state:
- * 0 loads the record and starts a kind $25 object in the slot two on (cleared first), 1 sways, 2 attacks, 3 sinks.
+ * 0 loads the record and starts a kind $25 object in the slot two on (cleared first), 1 sways, 2 attacks, 3 sinks. The state is 0 to 3:
+ * the record's load makes 0 into 1, and 3 is the last (the hit sends it there, and nothing raises it).
  * WAITS: no.
  */
 void stage2_kind_24(unsigned slot)
@@ -263,7 +270,9 @@ void stage2_kind_24(unsigned slot)
     case 1: sway(slot, o); break;
     case 2: attacks(slot, o); break;
     case 3: sinking(slot, o); break;
-    default: break;
+    default:
+        fprintf(stderr, "rondo: stage2_kind_24: state %u is outside 0 to 3\n", (unsigned)(o->state));
+        exit(1);
     }
 }
 
@@ -275,9 +284,9 @@ void stage2_kind_24(unsigned slot)
  */
 static void water_level_by_distance(unsigned slot, Object *o)
 {
-    unsigned row = (uint8_t)(((object_distance_x(slot).distance >> 2) & 0xF0u) + ((THING_CLOCK(o) & 0x07u) << 1));
+    unsigned entry = ((object_distance_x(slot).distance >> 3) & 0x78u) + (THING_CLOCK(o) & 0x07u);
 
-    g.level_y_word = stage2_a_water_level((uint8_t)row);
+    g.level_y_word = stage2_a_water_level(entry);
 }
 
 /*
@@ -287,7 +296,8 @@ static void water_level_by_distance(unsigned slot, Object *o)
  * @routine 051C:378 RiseAndExpire051B
  * WHAT IT DOES: By state: 0 loads the record with a count of $40 and a hit box offset of -4, $20; 1 takes the place of the object
  * two slots down and steps its list; 2 takes the hit box away, sets the water level, draws with attribute bit 4 and clears the
- * object when its count runs out.
+ * object when its count runs out. The state is 0 to 2: the record's load makes 0 into 1, kind $24's sinking raises 1 to 2 once, and
+ * 2 ends in clearing the object.
  * WAITS: no.
  */
 void stage2_kind_25(unsigned slot)
@@ -298,7 +308,7 @@ void stage2_kind_25(unsigned slot)
     case 0:
         object_load_record(slot);
         HANGING_COUNT(o) = 0x40;
-        o->hitbox_dx = 0xFC;
+        o->hitbox_dx = -0x04;
         o->hitbox_dy = 0x20;
         break;
     case 1:
@@ -312,7 +322,9 @@ void stage2_kind_25(unsigned slot)
         if (--HANGING_COUNT(o) == 0)
             object_clear(slot);
         break;
-    default: break;
+    default:
+        fprintf(stderr, "rondo: stage2_kind_25: state %u is outside 0 to 2\n", (unsigned)(o->state));
+        exit(1);
     }
 }
 
@@ -323,7 +335,8 @@ void stage2_kind_25(unsigned slot)
  * @routine 051C:475 StepThenClear051BBC75
  * WHAT IT DOES: By state: 0 loads the record, moves one step by speed high bytes $F4, $DA, then sets its velocity along the angle
  * its start argument picks, at $0200; 1 steps its list and moves, and on terrain (floor or wall) stops, rises at -1, takes sprite
- * set 3 and the next state; 2 steps its list and clears the object when it ends.
+ * set 3 and the next state; 2 steps its list and clears the object when it ends. The state is 0 to 2 (the load makes 0 into 1, case 1
+ * raises it once).
  * WAITS: no.
  */
 void stage2_kind_43(unsigned slot)
@@ -355,7 +368,9 @@ void stage2_kind_43(unsigned slot)
         if (object_play_list(slot, stage2_a_list(S2A_LIST_CLEAR)) == FRAME_LIST_ENDED)
             object_clear(slot);
         break;
-    default: break;
+    default:
+        fprintf(stderr, "rondo: stage2_kind_43: state %u is outside 0 to 2\n", (unsigned)(o->state));
+        exit(1);
     }
 }
 
@@ -392,7 +407,7 @@ void stage2_kind_45(unsigned slot)
 /* @routine 051C:507 ScrollShortOfRightEnd051B: true when the camera is two screens or more short of the right end, or one short with its low byte under $E0. */
 static bool scroll_short_of_right_end(void)
 {
-    uint8_t diff = (uint8_t)((g.scroll_x_max >> 8) - g.x_hi_screen[0]);
+    uint8_t diff = (uint8_t)(scroll_limit_screen(g.scroll_x_max) - g.x_hi_screen[0]);
 
     if (diff >= 2)
         return true;
@@ -442,7 +457,6 @@ static void enter_from_edge(unsigned slot, Object *o)
 void stage2_kind_46(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint32_t product;
 
     object_play_list(slot, stage2_a_list(S2A_LIST_STEP_46));
     if (o->state == 0) {
@@ -451,8 +465,7 @@ void stage2_kind_46(unsigned slot)
     }
     if (o->state != 1)
         return;
-    product = scale_by_cosine(BOB_ANGLE(o), 256u);
-    o->vy = (int16_t)(product >> 8);
+    o->vy = scale_by_cosine(BOB_ANGLE(o), 256u);
     object_apply_velocity(slot);
     BOB_ANGLE(o) = (uint8_t)(BOB_ANGLE(o) + 2u);
 }
@@ -465,6 +478,7 @@ void stage2_kind_46(unsigned slot)
  * WHAT IT DOES: The scene's timers, by state: 0 loads the record; 1, once the camera is three screens along, clears slot $41, the
  * wave counter, sets SCENE_COUNT to $5B, bit 1 of the attack flags and the fade on, and goes on; 2 clears the wave counter and gives the
  * player the pose and timers of the start of play and, when SCENE_COUNT counts out, the stage's route byte, step 3 and no attack flags.
+ * The state is 0 to 2 (the load makes 0 into 1, case 1 raises it once, and case 2 does not raise it).
  * WAITS: no.
  */
 void stage2_kind_48(unsigned slot)
@@ -496,6 +510,8 @@ void stage2_kind_48(unsigned slot)
         g.sub_step = 3;
         g.hit_attack_flags = 0;
         break;
-    default: break;
+    default:
+        fprintf(stderr, "rondo: stage2_kind_48: state %u is outside 0 to 2\n", (unsigned)(o->state));
+        exit(1);
     }
 }

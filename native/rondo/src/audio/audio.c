@@ -6,6 +6,7 @@
  * unit became is counted here, in updates, from the length and rate of each play.
  */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "audio/audio.h"
@@ -18,13 +19,11 @@
 #define MUSIC_QUEUE_BYTES 4096          /* room for the messages of the updates the audio thread has not yet taken */
 #define TRACK_FRAMES_PER_DISC_FRAME 588 /* the file's 44,100 Hz frames in one of the disc's 75ths of a second */
 #define VOLUME_FULL 255
-#define FADE_BIT 0x08                   /* the fade port: bit 3 starts a fade */
-#define FADE_SHORT_BIT 0x04             /* bit 2: the short time */
-#define FADE_ADPCM_BIT 0x02             /* bit 1: the ADPCM's, else the CD audio's */
-#define FADE_BITS 0x0F
-#define FADE_SHORT_MS 2500              /* Hudson's manual's two times (docs/hardware-rules.md A-7, OPEN) */
+#define FADE_SHORT_MS 2500              /* the fade's short time, milliseconds */
 #define FADE_LONG_MS 6000
-#define STREAM_BYTES_MAX 0xA0000u       /* the longest stream the disc plays, rounded up (653,312 bytes) */
+/* The buffer a stream is read into: the longest stream is 319 sectors (adpcm_stream_bytes) of 2,048 bytes,
+   653,312 bytes, and this is that rounded up; stream_sample stops the run with a message for a stream over it. */
+#define STREAM_BYTES_MAX 0xA0000u
 #define CODES_PER_BYTE 2
 
 /* ---- the driver ---- */
@@ -182,11 +181,12 @@ void sound_play(uint8_t command)
     m.stage = g.stage;
     m.character = g.character & 1;
     send(&m);
-    if (command >= 0x62 && command < 0xFC) {
+    if (command >= VOICE_COMMANDS_FIRST && command < VOICE_COMMANDS_END) {
         VoicePlay play;
 
         if (voice_request(&unit_mirror, npce_updates() < unit_over, command, m.stage, m.character, &play) == VOICE_PLAY) {
-            unit_mirror.flags = 0;
+            unit_mirror.second_set = false;
+            unit_mirror.waiting = false;
             unit_ends = npce_updates() + play_updates(play.length, adpcm_rate_mhz(play.rate), AUDIO_UPDATE_HZ);
             unit_over = npce_updates() + voice_frames(play.length, adpcm_rate_mhz(play.rate));
         }
@@ -312,7 +312,7 @@ void music_track(unsigned entry, bool repeat)
     track_game_held = false;            /* a play cancels the drive's pause */
     if (track_run_held)
         npce_track_pause(1);            /* played while the game is paused: held until it goes on (DEPARTURES.md, entry 6) */
-    music_fade(0);
+    music_fade(MUSIC_FADE_CANCEL);
 }
 
 /*
@@ -326,13 +326,11 @@ void music_track_again(void)
 
 /*
  * @routine 0048:79E CdSearchTrack
- * WHAT IT DOES: Makes a track the one asked for (the original seeked to it so that its play would start at once); $FF
- * does nothing.
+ * WHAT IT DOES: Makes a track the one asked for (the original seeked to it so that its play would start at once).
  */
 void music_track_select(unsigned entry)
 {
-    if (entry != NO_CD_TRACK)
-        g.cd_track = (uint8_t)entry;
+    g.cd_track = (uint8_t)entry;
 }
 
 void music_pause(void)
@@ -341,10 +339,9 @@ void music_pause(void)
     npce_track_pause(1);
 }
 
-void music_fade(uint8_t kind)
+void music_fade(MusicFade fade)
 {
-    kind &= FADE_BITS;
-    if (!(kind & FADE_BIT)) {
+    if (!fade.start) {
         AudioMessage m = { 0 };
 
         m.kind = MSG_VOICE_RESTORE;
@@ -353,9 +350,9 @@ void music_fade(uint8_t kind)
         return;
     }
     {
-        uint32_t ms = (kind & FADE_SHORT_BIT) ? FADE_SHORT_MS : FADE_LONG_MS;
+        uint32_t ms = fade.short_time ? FADE_SHORT_MS : FADE_LONG_MS;
 
-        if (kind & FADE_ADPCM_BIT) {
+        if (fade.adpcm) {
             AudioMessage m = { 0 };
 
             m.kind = MSG_VOICE_FADE;
@@ -375,47 +372,53 @@ void music_fade(uint8_t kind)
 
 /* ---- ADPCM ---- */
 
-#define SOUND_NONE 0xFFu                /* sound_loaded: nothing loaded yet */
-#define SOUND_FIXED ADPCM_SOUNDS        /* sound_loaded: the fixed sound (AdpcmLoadFixed), after the numbered ones */
-
-static uint8_t sound_loaded = SOUND_NONE;             /* the sound the voices play: a number, SOUND_FIXED, or none */
-static npce_sample sounds[ADPCM_SOUNDS + 1];          /* each sound's sample, made the first time it is loaded */
+/* The sound the voices play: whether one is loaded yet, and then whether it is the fixed one (AdpcmLoadFixed) or a numbered one. */
+static bool sound_is_loaded;
+static bool sound_is_fixed;
+static uint8_t sound_number;
+/* each sound's sample, made the first time it is loaded: the numbered ones, then the fixed one at index ADPCM_SOUNDS */
+static npce_sample sounds[ADPCM_SOUNDS + 1];
 static uint8_t sound_bytes[SOUND_BYTES];              /* a sound's bytes while its sample is made */
 static uint8_t stream_bytes[STREAM_BYTES_MAX];        /* a stream's bytes while its sample is made */
 static npce_sample streams[ADPCM_STREAMS];            /* each stream's sample, made the first time it plays */
-STATE_KEEP(sound_loaded);
+STATE_KEEP(sound_is_loaded);
+STATE_KEEP(sound_is_fixed);
+STATE_KEEP(sound_number);
 
 /* A sound's file into `out`: a numbered one, or the fixed one; the bytes read (0: none packaged). */
-static uint32_t sound_read(uint8_t sound, void *out, uint32_t max)
+static uint32_t sound_read(bool fixed, uint8_t number, void *out, uint32_t max)
 {
-    return sound == SOUND_FIXED ? adpcm_fixed_read(out, max) : adpcm_sound_read(sound, out, max);
+    return fixed ? adpcm_fixed_read(out, max) : adpcm_sound_read(number, out, max);
 }
 
 /* A sound's sample, made the first time it is wanted; id 0 when none is packaged. */
-static npce_sample sound_sample(uint8_t sound)
+static npce_sample sound_sample(bool fixed, uint8_t number)
 {
     npce_sample none = { 0 };
+    unsigned index = fixed ? ADPCM_SOUNDS : number;
 
-    if (sound > SOUND_FIXED)
+    if (index > ADPCM_SOUNDS)               /* a number past the sounds the disc holds: no file, as adpcm_sound_read gives none */
         return none;
-    if (sounds[sound].id == 0) {
-        uint32_t bytes = sound_read(sound, sound_bytes, sizeof sound_bytes);
+    if (sounds[index].id == 0) {
+        uint32_t bytes = sound_read(fixed, number, sound_bytes, sizeof sound_bytes);
 
         if (bytes != 0)
-            sounds[sound] = npce_sample_load(sound_bytes, bytes, NPCE_SAMPLE_ADPCM);
+            sounds[index] = npce_sample_load(sound_bytes, bytes, NPCE_SAMPLE_ADPCM);
     }
-    return sounds[sound];
+    return sounds[index];
 }
 
 /* The sound the voices play from now on, handed to the driver. A sound with no file leaves the one there. */
-static void sound_load(uint8_t sound)
+static void sound_load(bool fixed, uint8_t number)
 {
     AudioMessage m = { 0 };
-    npce_sample s = sound_sample(sound);
+    npce_sample s = sound_sample(fixed, number);
 
     if (s.id == 0)
         return;
-    sound_loaded = sound;
+    sound_is_loaded = true;
+    sound_is_fixed = fixed;
+    sound_number = number;
     m.kind = MSG_SOUND_LOADED;
     m.sample = s.id;
     send(&m);
@@ -446,7 +449,7 @@ void adpcm_load(uint8_t sound)
         return;
     g.music_wanted = sound;
     adpcm_stop();
-    sound_load(sound);
+    sound_load(false, sound);
 }
 
 /*
@@ -455,19 +458,26 @@ void adpcm_load(uint8_t sound)
  */
 void adpcm_load_fixed(void)
 {
-    sound_load(SOUND_FIXED);
+    sound_load(true, 0);
 }
 
 /* A stream's sample, made the first time it is wanted; its bytes. */
 static uint32_t stream_sample(uint8_t sound)
 {
     if (streams[sound].id == 0) {
-        uint32_t bytes = adpcm_stream_read(sound, stream_bytes, sizeof stream_bytes);
+        uint32_t bytes;
+
+        if (adpcm_stream_bytes(sound) > sizeof stream_bytes) {
+            fprintf(stderr, "rondo: stream_sample: stream %u is %u bytes, over the buffer's %u\n", (unsigned)sound,
+                    (unsigned)adpcm_stream_bytes(sound), (unsigned)sizeof stream_bytes);
+            exit(1);
+        }
+        bytes = adpcm_stream_read(sound, stream_bytes, sizeof stream_bytes);
 
         streams[sound] = npce_sample_load(stream_bytes, bytes, NPCE_SAMPLE_ADPCM);
         return bytes;
     }
-    return adpcm_stream_sectors(sound) * ADPCM_SECTOR_BYTES;
+    return adpcm_stream_bytes(sound);
 }
 
 /*
@@ -483,7 +493,7 @@ void voice_play(uint8_t sound)
 
     dev_record_event(DEV_RECORD_VOICE, sound);
 
-    if (sound >= ADPCM_STREAMS || adpcm_stream_sectors(sound) == 0)
+    if (sound >= ADPCM_STREAMS || adpcm_stream_bytes(sound) == 0)
         return;
     bytes = stream_sample(sound);
     if (streams[sound].id == 0)
@@ -570,7 +580,7 @@ uint32_t audio_state_save(uint8_t *out, uint32_t max)
                 asked.voice_from = VOICE_FROM_STREAM;
                 asked.voice_stream = (uint8_t)n;
                 if (v->length == 0)
-                    v->length = adpcm_stream_sectors((uint8_t)n) * ADPCM_SECTOR_BYTES * CODES_PER_BYTE;
+                    v->length = adpcm_stream_bytes(n) * CODES_PER_BYTE;
             }
     }
     memcpy(out, &asked, sizeof asked);
@@ -590,7 +600,7 @@ bool audio_state_load(const uint8_t *in, uint32_t bytes)
     if (st.bytes != sizeof st)
         return false;
     v = &st.shared.voice;
-    st.shared.driver.sound = sound_sample(sound_loaded);
+    st.shared.driver.sound = sound_is_loaded ? sound_sample(sound_is_fixed, sound_number) : (npce_sample){ 0 };
     if (st.voice_from == VOICE_FROM_MEMORY) {
         v->sample = st.shared.driver.sound.id;
     } else if (st.voice_from == VOICE_FROM_STREAM && st.voice_stream < ADPCM_STREAMS) {

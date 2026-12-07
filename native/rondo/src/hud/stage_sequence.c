@@ -13,7 +13,7 @@
 #define SECOND_SLOT 0x0B
 #define SCRIPT_KIND 4
 #define LIST_CHANNEL 2
-#define LIST_KIND 2
+#define LIST_KIND LIST_KIND_ONCE
 #define LIST_ADDS_FLAG 0x80             /* a list with this bit is the base list plus the sequence's flag */
 #define LIST_BASE 0x64
 #define PAUSED_GAME_BIT 0x01
@@ -33,8 +33,8 @@ WaitRun stage_sequence_step(void)
     if (count == SEQUENCE_LAST) {
         g.paused &= (uint8_t)~PAUSED_SEQUENCE;
         SEQUENCE_COUNT = 0;
-        SEQUENCE_FLAG ^= 1;
-        if (SEQUENCE_FLAG != 0)
+        SEQUENCE_FLAG = !SEQUENCE_FLAG;
+        if (SEQUENCE_FLAG)
             g.paused &= (uint8_t)~PAUSED_GAME_BIT;
         return WAIT_DONE;
     }
@@ -42,7 +42,7 @@ WaitRun stage_sequence_step(void)
     if (count & 1) {
         if (count != SEQUENCE_ENDING)
             return WAIT_DONE;
-        if (SEQUENCE_FLAG == 0) {
+        if (!SEQUENCE_FLAG) {
             SCORE_BLEND_ON = 1;
             stage_score_state_clear();
             score_blend();
@@ -64,7 +64,7 @@ WaitRun stage_sequence_step(void)
         if (list == 0)
             return WAIT_DONE;
         if (list & LIST_ADDS_FLAG)
-            list = (uint8_t)(LIST_BASE + SEQUENCE_FLAG);
+            list = (uint8_t)(LIST_BASE + (SEQUENCE_FLAG ? 1u : 0u));
         list_channel_start(LIST_CHANNEL, LIST_KIND, list);
     }
     return WAIT_DONE;

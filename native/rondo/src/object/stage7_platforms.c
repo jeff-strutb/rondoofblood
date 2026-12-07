@@ -52,12 +52,12 @@ static void sink_while_stood_on(Object *o)
 {
     top(o)->stood_on = 1;
     g.player_push |= PUSH_RIDING;
-    g.push_x = (uint16_t)-g.objects[PLAYER_SLOT].vx;
+    g.push_x = (int16_t)-g.objects[PLAYER_SLOT].vx;
     if (top(o)->frames < SINK_TABLE_FRAMES) {
         top(o)->height = (uint8_t)(top(o)->height - stage7_sink_first_drop(top(o)->frames));
         top(o)->frames++;
     } else if ((g.wave_counter & 1) == 0) {
-        g.push_x = (uint16_t)((int16_t)g.push_x >> 1);
+        g.push_x = (int16_t)(g.push_x >> 1);
         top(o)->height--;
     }
 }

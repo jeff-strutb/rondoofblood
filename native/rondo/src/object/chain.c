@@ -7,6 +7,8 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/chain_tables.h"
@@ -71,18 +73,55 @@ static ChainLink *link_of(Object *o) { return OBJECT_OWN(ChainLink, o); }
 #define LINK_LASH_EASE 1
 #define LINK_LAND_HEIGHT 0
 #define LINK_FLICKER_FRAMES 0x20
-#define LINK_RISE_HIGH 0xFC
+#define LINK_RISE (-4)                  /* the whole part of a link's Y speed as it takes off (0xFC as a byte) */
 #define LINK_STILL_SPEED (-1)
 #define PACE_KEPT 0x87u                 /* the pace without bits 3 to 6 */
 
-/* The head's trail of its angles, newest first, which the links take theirs from (the overlay's 128 bytes: stage 7's at $C5F7,
-   stage 8's at $B3A3). One chain is in play at a time. */
+/* The head's trail of its angles, newest first, which the links take theirs from (128 bytes in the overlay). One chain is in play at a time. */
 static uint8_t trail[TRAIL_BYTES];
+
+/* A place in the trail, stopped when it is past it. */
+static unsigned trail_place(unsigned place)
+{
+    if (place >= TRAIL_BYTES) {
+        fprintf(stderr, "rondo: chain follow_trail: trail place %u is past the trail (%u bytes)\n", place, TRAIL_BYTES);
+        exit(1);
+    }
+    return place;
+}
+
+/* The whole part of an 8.8 value, and an 8.8 value of a whole part with no fraction. */
+static uint8_t whole(uint16_t value)
+{
+    return (uint8_t)(value >> 8);
+}
+
+static uint16_t from_whole(uint8_t part)
+{
+    return (uint16_t)(part << 8);
+}
+
+/* A slot of the object table, stopped when it is not one: `slot` is the head or a link of it (the head's slot plus 1 to 9). */
+static unsigned checked_slot(unsigned slot, const char *routine)
+{
+    if (slot >= OBJECT_SLOTS) {
+        fprintf(stderr, "rondo: chain %s: slot %u is past the object table (%u slots)\n", routine, slot, OBJECT_SLOTS);
+        exit(1);
+    }
+    return slot;
+}
+
+/* A state or substate past the last the routine handles: stops the run. */
+static void state_stop(const char *routine, unsigned value, unsigned last)
+{
+    fprintf(stderr, "rondo: chain %s: value %u is past the last handled (%u)\n", routine, value, last);
+    exit(1);
+}
 
 /* The head's heading: the whole part of its angle. */
 static uint8_t heading(const ChainHead *h)
 {
-    return (uint8_t)(h->angle >> 8);
+    return whole(h->angle);
 }
 
 static void set_heading(ChainHead *h, uint8_t angle)
@@ -104,14 +143,14 @@ static uint8_t angle_to_player(const Object *o)
  */
 static uint16_t eased(uint16_t speed, uint8_t ease, const ChainLook *look)
 {
-    uint16_t target = (uint16_t)(chain_speed_target(look->overlay, ease) << 8);
-    uint16_t step = chain_speed_step(look->overlay, ease);
+    uint16_t target = from_whole(chain_speed_target(look->tables, ease));
+    uint16_t step = chain_speed_step(look->tables, ease);
 
     if (speed == target)
         return speed;
-    if ((speed >> 8) < (target >> 8)) {
+    if (whole(speed) < whole(target)) {
         speed = (uint16_t)(speed + step);
-        return (speed >> 8) == (target >> 8) ? target : speed;
+        return whole(speed) == whole(target) ? target : speed;
     }
     speed = (uint16_t)(speed - step);
     return speed < target ? target : speed;
@@ -131,7 +170,7 @@ static void start_links(unsigned slot, ChainHead *h, const ChainLook *look)
     for (unsigned i = 0; i < TRAIL_BYTES; i++)
         trail[i] = look->angle_offset;
     for (unsigned n = 0; n < LINKS; n++) {
-        unsigned link = (slot + 1u + n) % OBJECT_SLOTS;
+        unsigned link = checked_slot(slot + 1u + n, "start_links");
 
         object_clear(link);
         object_start_at_place(look->link_kind, slot, link);
@@ -151,8 +190,8 @@ static void next_state_on_timer(Object *o, ChainHead *h, const ChainLook *look)
         h->wait--;
         return;
     }
-    h->wait = chain_wait(look->overlay, next_random(&g.random));
-    o->state = chain_next_state(look->overlay, h->step);
+    h->wait = chain_wait(look->tables, next_random(&g.random));
+    o->state = chain_next_state(look->tables, h->step);
     o->substate = 0;
     h->step++;
 }
@@ -166,12 +205,12 @@ static void next_state_on_timer(Object *o, ChainHead *h, const ChainLook *look)
 static void drag_chain_and_move(unsigned slot, Object *o, const ChainHead *h, const ChainLook *look)
 {
     for (unsigned n = LINKS - 1u; n >= 1u; n--) {
-        unsigned link = (slot + n) % OBJECT_SLOTS;
+        unsigned link = checked_slot(slot + n, "drag_chain_and_move");
 
-        object_copy_place((link + 1u) % OBJECT_SLOTS, link);
+        object_copy_place(checked_slot(link + 1u, "drag_chain_and_move"), link);
         object_apply_velocity(link);
     }
-    object_copy_place((slot + 1u) % OBJECT_SLOTS, slot);
+    object_copy_place(checked_slot(slot + 1u, "drag_chain_and_move"), slot);
     object_set_vx_whole(o, DRAG_SPEED_HIGH);
     object_apply_velocity_x(slot);
     object_set_velocity_from_angle(o, (uint8_t)(heading(h) + look->angle_offset), h->speed);
@@ -189,16 +228,16 @@ static void drag_chain_and_move(unsigned slot, Object *o, const ChainHead *h, co
 static void sway(unsigned slot, Object *o, ChainHead *h, const ChainLook *look)
 {
     ChainSwayRow row;
-    uint32_t phase;
+    uint16_t phase;
 
     next_state_on_timer(o, h, look);
     drag_chain_and_move(slot, o, h, look);
     h->speed = eased(h->speed, h->ease, look);
-    row = chain_sway_row(look->overlay, h->row);
-    h->angle = (uint16_t)(h->angle + (uint16_t)(scale_by_cosine((uint8_t)(h->phase >> 8), row.scale) >> 8));
-    phase = (uint32_t)h->phase + row.phase_step;
-    h->phase = (uint16_t)phase;
-    if (phase <= 0xFFFFu)
+    row = chain_sway_row(look->tables, h->row);
+    h->angle = (uint16_t)(h->angle + scale_by_cosine(whole(h->phase), row.scale));
+    phase = h->phase;
+    h->phase = (uint16_t)(phase + row.phase_step);
+    if (h->phase >= phase)                      /* the phase did not wrap */
         return;
     h->row = next_random(&g.random) & 3u;
     h->angle = 0;
@@ -216,7 +255,7 @@ static void sway(unsigned slot, Object *o, ChainHead *h, const ChainLook *look)
 static void links_to_state(unsigned slot, uint8_t state)
 {
     for (unsigned n = 1; n <= LINKS; n++) {
-        Object *link = &g.objects[(slot + n) % OBJECT_SLOTS];
+        Object *link = &g.objects[checked_slot(slot + n, "links_to_state")];
 
         link->state = state;
         link->substate = 0;
@@ -237,7 +276,7 @@ static void links_to_state(unsigned slot, uint8_t state)
  */
 static void aim_links_at_player(unsigned slot)
 {
-    uint8_t angle = angle_to_player(&g.objects[(slot + LINKS) % OBJECT_SLOTS]);
+    uint8_t angle = angle_to_player(&g.objects[checked_slot(slot + LINKS, "chain")]);
 
     if (angle < AIM_LOW)
         angle = AIM_LOW;
@@ -246,7 +285,7 @@ static void aim_links_at_player(unsigned slot)
     angle &= AIM_ROUNDING;
     head_of(&g.objects[slot])->aim = angle;
     for (unsigned n = 1; n <= LINKS; n++)
-        link_of(&g.objects[(slot + n) % OBJECT_SLOTS])->aim = angle;
+        link_of(&g.objects[checked_slot(slot + n, "chain")])->aim = angle;
 }
 
 /*
@@ -274,7 +313,7 @@ static void lash(unsigned slot, Object *o, ChainHead *h, const ChainLook *look)
     h->speed = eased(h->speed, h->ease, look);
     switch (o->substate) {
     case 0:
-        angle = angle_to_player(&g.objects[(slot + LINKS) % OBJECT_SLOTS]);
+        angle = angle_to_player(&g.objects[checked_slot(slot + LINKS, "chain")]);
         if (angle >= AIM_LOW && angle < AIM_HIGH) {
             links_to_state(slot, 2);
             h->timer = AIM_WAIT;
@@ -311,8 +350,7 @@ static void lash(unsigned slot, Object *o, ChainHead *h, const ChainLook *look)
         h->angle = 0;
         h->phase = 0;
         break;
-    default:
-        break;
+    default: state_stop("lash", o->substate, 4); break;
     }
 }
 
@@ -343,7 +381,7 @@ static void collapse(unsigned slot, Object *o, ChainHead *h, const ChainLook *lo
     for (unsigned index = 0; index < CHAIN_PIECE_COUNTS; index++) {
         int piece;
 
-        if ((h->wait & PIECE_COUNT_MASK) != chain_piece_count(look->overlay, index))
+        if ((h->wait & PIECE_COUNT_MASK) != chain_piece_count(look->tables, index))
             continue;
         piece = object_find_free(PIECE_FIRST_SLOT, PIECE_END_SLOT);
         if (piece >= 0) {
@@ -388,7 +426,7 @@ void chain_head(unsigned slot, const ChainLook *look)
 
         h->ease = mark;
         for (unsigned n = 1; n <= LINKS; n++)
-            link_of(&g.objects[(slot + n) % OBJECT_SLOTS])->ease = mark;
+            link_of(&g.objects[checked_slot(slot + n, "chain")])->ease = mark;
         if (o->hit_taken >= HITS_THAT_HALVE)
             h->wait >>= 1;
     }
@@ -407,7 +445,7 @@ void chain_head(unsigned slot, const ChainLook *look)
     }
     case 3: lash(slot, o, h, look); break;
     case STATE_BEATEN: collapse(slot, o, h, look); break;
-    default: break;
+    default: state_stop("chain_head", o->state, 4); break;
     }
     for (unsigned i = TRAIL_BYTES - 1u; i != 0; i--)
         trail[i] = trail[i - 1u];
@@ -426,7 +464,7 @@ static void follow_trail(Object *o, ChainLink *l, const ChainLook *look)
 {
     if (l->number == LINK_LAST)
         return;
-    l->angle = trail[chain_link_trail_place(look->overlay, l->number) % TRAIL_BYTES];
+    l->angle = trail[trail_place(chain_link_trail_place(look->tables, l->number))];
     l->speed = eased(l->speed, l->ease, look);
     object_set_velocity_from_angle(o, l->angle, l->speed);
 }
@@ -452,11 +490,11 @@ static void lash_link(Object *o, ChainLink *l, const ChainLook *look)
     object_set_velocity_from_angle(o, l->angle, l->speed);
     switch (o->substate) {
     case 0:
-        l->timer = chain_link_turn_frames(look->overlay, l->number);
+        l->timer = chain_link_turn_frames(look->tables, l->number);
         o->substate++;
         break;
     case 1: {
-        uint8_t target = chain_link_turn_target(look->overlay, l->number);
+        uint8_t target = chain_link_turn_target(look->tables, l->number);
 
         l->timer--;
         l->angle = turn_angle_toward(l->angle, target, TURN_SLOW) & 0xFEu;
@@ -476,12 +514,11 @@ static void lash_link(Object *o, ChainLink *l, const ChainLook *look)
         if (--l->timer != 0)
             break;
         l->ease = 0;
-        l->speed = (uint16_t)((l->speed >> 8) << 8);    /* the speed's whole part kept, its fraction (what the easing steps left, run-time) cleared */
+        l->speed = from_whole(whole(l->speed));    /* the speed's whole part kept, its fraction (what the easing steps left, run-time) cleared */
         o->state = 1;
         o->substate = 0;
         break;
-    default:
-        break;
+    default: state_stop("lash_link", o->substate, 3); break;
     }
 }
 
@@ -504,7 +541,7 @@ static void launch_and_land(unsigned slot, Object *o, ChainLink *l, const ChainL
 
     switch (o->substate) {
     case 0:
-        launch = chain_link_launch(look->overlay, l->number);
+        launch = chain_link_launch(look->tables, l->number);
         o->vx = launch.vx;
         o->vy = launch.vy;
         o->hitbox_on = 0;
@@ -523,17 +560,16 @@ static void launch_and_land(unsigned slot, Object *o, ChainLink *l, const ChainL
         break;
     case 2:
         if (--l->flicker != 0) {
-            o->frame = chain_link_flicker_frame(look->overlay, l->flicker);
+            o->frame = chain_link_flicker_frame(look->tables, l->flicker);
             break;
         }
-        o->vy = (int16_t)(LINK_RISE_HIGH << 8);      /* it landed (object_stop_on_landing zeroed vy) and the flicker leaves vy alone: low byte 0 */
+        object_set_vy_whole(o, LINK_RISE);
         object_apply_velocity_y(slot);
         o->vy = LINK_STILL_SPEED;
         o->kind = l->becomes;
         o->state = 0;
         break;
-    default:
-        break;
+    default: state_stop("launch_and_land", o->substate, 2); break;
     }
 }
 
@@ -575,7 +611,7 @@ void chain_shot(unsigned slot, const ChainLook *look)
     Object *o = &g.objects[slot];
     ChainShot *s = OBJECT_OWN(ChainShot, o);
     const Object *player = &g.objects[PLAYER_SLOT];
-    unsigned owner = s->owner % OBJECT_SLOTS;
+    unsigned owner = checked_slot(s->owner, "chain_shot");
     uint8_t angle;
 
     if (look->head_kind != 0 && (g.objects[owner].kind != look->head_kind || g.objects[owner].state == STATE_BEATEN)) {
@@ -594,7 +630,7 @@ void chain_shot(unsigned slot, const ChainLook *look)
             object_clear(slot);
             break;
         }
-        object_copy_place((owner + s->link) % OBJECT_SLOTS, slot);
+        object_copy_place(checked_slot(owner + s->link, "chain_shot"), slot);
         if (--s->ticks != 0)
             break;
         s->ticks = SHOT_FRAMES_A_LINK;
@@ -602,13 +638,13 @@ void chain_shot(unsigned slot, const ChainLook *look)
             o->state++;
         break;
     case 2:
-        (void)object_play_list(slot, chain_shot_list(look->overlay));
+        (void)object_play_list(slot, chain_shot_list(look->tables));
         if (g.objects[owner].state == STATE_BEATEN) {
             object_clear(slot);
             break;
         }
         object_copy_place(owner, slot);
-        if (object_play_list(owner, chain_firing_list(look->overlay)) != FRAME_LIST_ENDED)
+        if (object_play_list(owner, chain_firing_list(look->tables)) != FRAME_LIST_ENDED)
             break;
         angle = angle_between(object_px_x(o), object_px_y(o), object_px_x(player), object_px_y(player));
         if (angle < SHOT_LOW_ANGLE || angle >= SHOT_HIGH_ANGLE) {
@@ -624,7 +660,7 @@ void chain_shot(unsigned slot, const ChainLook *look)
             object_clear(slot);
             break;
         }
-        (void)object_play_list(slot, chain_shot_list(look->overlay));
+        (void)object_play_list(slot, chain_shot_list(look->tables));
         object_apply_velocity(slot);
         break;
     case 4:
@@ -633,8 +669,7 @@ void chain_shot(unsigned slot, const ChainLook *look)
         o->kind = s->becomes;
         o->state = 0;
         break;
-    default:
-        break;
+    default: state_stop("chain_shot", o->state, 4); break;
     }
 }
 
@@ -659,6 +694,6 @@ void chain_link(unsigned slot, const ChainLook *look)
     case 1: follow_trail(o, l, look); break;
     case 2: lash_link(o, l, look); break;
     case 3: launch_and_land(slot, o, l, look); break;
-    default: break;
+    default: state_stop("chain_link", o->state, 3); break;
     }
 }

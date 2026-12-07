@@ -105,13 +105,14 @@ uint16_t stage8_spawner_retry(uint8_t arg);
 /* Kind $55's list by its pick (AnimateFollowingYForCount0D5F). */
 FrameList stage8_follower_list(uint8_t pick);
 /* Kind $46, which sends kind $C5 (SpawnKindC5WhenClear0D60): the X and Y every kind $C5 on the first screen must have reached
-   first, by its start argument; and the new one's X, Y (a byte with bit 7 clear: $40 below the scroll's top) and start argument by
-   the scroll's Y over 8. */
+   first, by its start argument; and the new one's X, Y (a Y with bit 7 of its low byte clear is `below_scroll_top`: $40 below the
+   scroll's top, and the Y is then not used) and start argument by the scroll's Y over 8. */
 uint8_t stage8_sender_min_x(uint8_t arg);
 uint8_t stage8_sender_min_y(uint8_t arg);
 typedef struct Stage8SendPlace {
     uint8_t x_in_screen;
-    uint16_t y;                         /* the new one's Y pixel (bit 7 of its low byte clear: $40 below the scroll's top) */
+    bool below_scroll_top;              /* the original's Y byte had bit 7 clear: the new one is $40 below the scroll's top */
+    int16_t y;                          /* otherwise the new one's Y pixel, signed */
     uint8_t arg;
 } Stage8SendPlace;
 Stage8SendPlace stage8_sender_place(uint8_t row);
@@ -236,7 +237,7 @@ uint8_t stage8_pillar_breath(unsigned pick);
 uint8_t stage8_pillar_repeats(uint8_t index);
 uint8_t stage8_pillar_variant(unsigned bit);
 uint8_t stage8_pillar_breath_kind(uint8_t breath);
-FrameList stage8_pillar_breath_list(uint8_t offset);
+FrameList stage8_pillar_breath_list(unsigned entry);
 FrameList stage8_pillar_dying_list(unsigned bit);
 
 /* Kind $53, the flier: its speeds (8.8) by its pick and its facing (StartWithKind55AndSpeed0D5F) and its list by its pick

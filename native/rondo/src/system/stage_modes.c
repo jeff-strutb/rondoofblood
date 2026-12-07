@@ -1,8 +1,11 @@
 /*
  * stage_modes.c: the game modes of play and after (src/rondo/system/game_mode.c): the stage's load (mode 4), the stage's
  * frame (5), the stage cleared (6), back to the title. The modes of death, game over, the screens and the ending are
- * stage 7's (mode.c's stand-ins).
+ * in mode_screens.c.
  */
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "audio/audio.h"
 #include "data/data.h"
 #include "data/system_tables.h"
@@ -61,8 +64,13 @@ static void mark_stage(uint8_t *table)
     uint8_t bit;
 
     stage_clear_bit(&byte, &bit);
-    if (byte < SAVE_STAGE_BYTES)
-        table[byte] |= bit;
+    /* byte is ((stage >> 2) & 7) + 5 for the second character: the game's stages are 0 to $10 (STAGES 17), so byte is at most 4 + 5 = 9, inside the
+       10 bytes of the table; a stage number $14 or more would write past it, and stops the run */
+    if (byte >= SAVE_STAGE_BYTES) {
+        fprintf(stderr, "rondo: mark_stage: stage %02X marks byte %u, past the table's %u bytes\n", (unsigned)g.stage, byte, (unsigned)SAVE_STAGE_BYTES);
+        exit(1);
+    }
+    table[byte] |= bit;
 }
 
 /*
@@ -84,7 +92,7 @@ WaitRun mode_stage_load(void)
         at = 6;
     }
     if (at == 6) {
-        run = game_reset();                         /* the stand-in file menu's own blank */
+        run = game_reset();                         /* the file menu's own blank */
         if (run == WAIT_ON)
             return run;
         at = 4;
@@ -158,9 +166,13 @@ static WaitRun stage_done(void)
         }
         mark_stage(g.stages_visited);
         sound_stop_all();
-        if (!(g.save_slot & 0x80)) {
+        if (g.save_slot >= 0) {
             (void)save_progress();
-            if (g.save_file.slots[g.save_slot % SAVE_SLOTS].bonus_seen != 0) {
+            if (g.save_slot >= SAVE_SLOTS) {         /* the slot is not "none" here: the original's file has those three slots and no wrap */
+                fprintf(stderr, "rondo: stage_done: save slot %d is past the %u slots\n", (int)g.save_slot, (unsigned)SAVE_SLOTS);
+                exit(1);
+            }
+            if (g.save_file.slots[g.save_slot].bonus_seen != 0) {
                 (void)mode_next();
                 return WAIT_DONE;
             }
@@ -238,7 +250,7 @@ WaitRun mode_stage(void)
         } else if (g.mode_events & EVENT_CLEAR) {
             g.mode_events &= (uint8_t)~EVENT_CLEAR;
             mark_stage(g.stages_visited);
-            if (!(g.save_slot & 0x80))
+            if (g.save_slot >= 0)
                 (void)save_score();
             at = 6;
         } else {
@@ -321,7 +333,7 @@ WaitRun mode_stage_cleared(void)
         return WAIT_DONE;
     }
     mark_stage(g.stages_reached);
-    if (!(g.save_slot & 0x80))
+    if (g.save_slot >= 0)
         (void)save_progress();
     mode_set(MODE_STAGE);
     return WAIT_DONE;

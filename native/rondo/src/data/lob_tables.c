@@ -8,33 +8,42 @@
 #include "data/lob_data.h"
 #include "data/lob_tables.h"
 
-static const LobTables *tables(ObjectOverlay overlay)
+static const LobTables *tables(ObjectTablesStage stage)
 {
-    if ((unsigned)overlay >= OBJECT_OVERLAYS || !lob_tables[overlay]) {
-        fprintf(stderr, "rondo: overlay %u has no lob tables\n", (unsigned)overlay);
+    if ((unsigned)stage >= OBJECT_TABLES_STAGES || !lob_tables[stage]) {
+        fprintf(stderr, "rondo: %s has no lob tables\n", object_tables_stage_name(stage));
         exit(1);
     }
-    return lob_tables[overlay];
+    return lob_tables[stage];
 }
 
-/* A word at twice the distance step in a byte. */
-int16_t lob_speed(ObjectOverlay overlay, unsigned distance_step)
+/* A word by distance step (the distance in steps of 32 pixels). */
+int16_t lob_speed(ObjectTablesStage stage, unsigned distance_step)
 {
-    return tables(overlay)->speeds[distance_step & 0x7Fu];
+    if (distance_step >= LOB_SPEEDS) {
+        fprintf(stderr, "rondo: lob_speed: step %u, the table has %u\n", distance_step, (unsigned)LOB_SPEEDS);
+        exit(1);
+    }
+    return tables(stage)->speeds[distance_step];
 }
 
-FrameList lob_list(ObjectOverlay overlay)
+FrameList lob_list(ObjectTablesStage stage)
 {
-    return tables(overlay)->list;
+    return tables(stage)->list;
 }
 
-/* A list's address, a word at twice the pick in a byte: only the picks the game gives have a list (tools/tablegen/gen_lob.c). */
-FrameList lob_fall_list(ObjectOverlay overlay, unsigned pick)
+/* A list's address, a word by pick: only the picks the game gives have a list (tools/tablegen/gen_lob.c). */
+FrameList lob_fall_list(ObjectTablesStage stage, unsigned pick)
 {
-    FrameList list = tables(overlay)->fall_lists[pick & 0x7Fu];
+    FrameList list;
 
+    if (pick >= LOB_FALL_LISTS) {
+        fprintf(stderr, "rondo: lob_fall_list: pick %u, the table has %u\n", pick, (unsigned)LOB_FALL_LISTS);
+        exit(1);
+    }
+    list = tables(stage)->fall_lists[pick];
     if (!list) {
-        fprintf(stderr, "rondo: overlay %u has no faller list %u\n", (unsigned)overlay, pick & 0x7Fu);
+        fprintf(stderr, "rondo: %s has no faller list %u\n", object_tables_stage_name(stage), pick);
         exit(1);
     }
     return list;

@@ -1,7 +1,7 @@
 /*
  * stage12_more.c: stage 12's kinds $23 (the arena's start), $25 (the thrower), $27 (the boss rush's sequencer), $34 (the platforms
- * that rise and carry the player) and $35 (the spinning shots), in the objects' overlay at sector 12D9. Written from the assembly
- * (asm/rondo/object: jump_tables_b.s, calls_b*.s, stage0c_objects_c.s) and checked against the overlay's bytes on the disc.
+ * that rise and carry the player) and $35 (the spinning shots). Written from the assembly
+ * (asm/rondo/object: jump_tables_b.s, calls_b*.s, stage0c_objects_c.s).
  */
 #include <stdbool.h>
 #include <stdint.h>
@@ -13,6 +13,7 @@
 #include "object/stage12_more.h"
 #include "player/player.h"
 #include "system/channels.h"
+#include "system/progress.h"
 #include "system/save.h"
 #include "system/tile_script.h"
 
@@ -48,7 +49,7 @@ OBJECT_OWN_FITS(Stage12Arena);
 #define ARENA_SCRIPT_SLOT 5u
 #define ARENA_SCRIPT 0x86u
 #define ARENA_SOUND 0x72u
-#define ARENA_RISE_VY 0xFF80u
+#define ARENA_RISE_VY (-0x0080)
 
 /*
  * @routine 12DB:13C WaitForScreen3_12DB
@@ -132,7 +133,7 @@ static void arena_fire(unsigned slot, Object *o)
     object_clear(ARENA_SPAWN_SLOT);
     object_start_at_place(ARENA_SPAWN_KIND, slot, ARENA_SPAWN_SLOT);
     sound_play(ARENA_SOUND);
-    o->vy = (int16_t)ARENA_RISE_VY;
+    o->vy = ARENA_RISE_VY;
     o->state++;
 }
 
@@ -153,7 +154,7 @@ void stage12_kind_23(unsigned slot)
     case 2: arena_shoot(slot, o); break;
     case 3: arena_fire(slot, o); break;
     case 4: object_apply_velocity_y(slot); break;
-    default: break;
+    default: stage12_stop_unhandled("stage12_kind_23 (JumpByStateTable12DB120)", "state", o->state, 4);
     }
 }
 
@@ -166,7 +167,7 @@ typedef OBJECT_OWN_VIEW {
 OBJECT_OWN_FITS(Stage12Thrower);
 
 #define THROWER_SCRIPT 0x8Au
-#define THROWER_RISE_VY_HIGH 0xE0u
+#define THROWER_RISE_VY (-0x2000)         /* a step up of $20 whole pixels */
 #define THROWER_FIRST_WAIT 0x20u
 #define THROWER_SOUND 0x73u
 #define THROWER_ANGLE_TOP 0x8Eu
@@ -182,16 +183,14 @@ OBJECT_OWN_FITS(Stage12Thrower);
 
 /*
  * @routine 12DB:2C6 LoadRiseAndScript12DB
- * WHAT IT DOES: State 0. Its record, a step up of $E0 whole pixels (the Y speed's high byte, moved by), then no speed in either axis
- * (the fractions stay), script $8A in slot 5 and a wait of $20.
+ * WHAT IT DOES: State 0. Its record, a step up of $20 whole pixels (the Y speed $E000 as 8.8, moved by), then no speed in either axis,
+ * script $8A in slot 5 and a wait of $20.
  * WAITS: no.
  */
 static void thrower_load(unsigned slot, Object *o)
 {
     (void)object_load_record(slot);
-    /* Kind $25 is placed by the stream into an emptied slot and nothing wrote its speeds before this state 0: the low bytes are 0, so the
-       speeds are their high bytes alone, and the two last writes leave no speed at all. */
-    o->vy = (int16_t)(THROWER_RISE_VY_HIGH << 8);
+    o->vy = THROWER_RISE_VY;
     object_apply_velocity_y(slot);
     o->vx = 0;
     o->vy = 0;
@@ -227,7 +226,7 @@ static void thrower_spiral(unsigned slot, Object *o)
     object_set_velocity_from_angle(o, t->angle, THROWER_SPEED);
     o->vy = (int16_t)(o->vy >> 1);
     object_apply_velocity(slot);
-    if (object_x_screen(o) != 0 || object_px_x_in_screen(o) >= THROWER_LEFT_EDGE)
+    if (object_px_x(o) >= THROWER_LEFT_EDGE)
         return;
     o->frame = 0;
     /* B: the original wrote the Y's low byte alone. The Y screen byte is the thrower's run-time one: its flight (sine table, angle opening
@@ -267,7 +266,6 @@ static void thrower_throw(unsigned slot, Object *o)
         return;
     object_start_at_place(KIND_THROWN_PIECE, slot, (unsigned)to);
     sound_play(THROWN_SOUND);
-    /* The piece's slot was emptied by object_find_free: its speeds' low bytes are 0, so each speed is the table's whole speed. */
     g.objects[to].vx = stage12_toss_vx(entry);
     g.objects[to].vy = stage12_toss_vy(entry);
     object_apply_velocity((unsigned)to);
@@ -287,7 +285,7 @@ void stage12_kind_25(unsigned slot)
     case 1: thrower_count(o); break;
     case 2: thrower_spiral(slot, o); break;
     case 3: thrower_throw(slot, o); break;
-    default: break;
+    default: stage12_stop_unhandled("stage12_kind_25 (JumpByStateTable12DB2AC)", "state", o->state, 3);
     }
 }
 
@@ -417,7 +415,7 @@ static void rush_next(Object *o)
     if (--r->wait != 0)
         return;
     script_slot_start(5, 1, RUSH_NEXT_SCRIPT);
-    list_channel_start(RUSH_NEXT_CHANNEL, 2, RUSH_NEXT_LIST);
+    list_channel_start(RUSH_NEXT_CHANNEL, LIST_KIND_ONCE, RUSH_NEXT_LIST);
     r->wait = RUSH_NEXT_WAIT;
     o->state = 1;
 }
@@ -453,7 +451,7 @@ void stage12_kind_27(unsigned slot)
     case 3: rush_mark(o); break;
     case 4: rush_next(o); break;
     case 5: rush_end(slot); break;
-    default: break;
+    default: stage12_stop_unhandled("stage12_kind_27 (JumpByStateTable12DA793)", "state", o->state, 5);
     }
 }
 
@@ -475,7 +473,7 @@ OBJECT_OWN_FITS(Stage12Carrier);
 #define CARRIER_WALL_REQUEST 0x02u
 #define CARRIER_ARRIVED_STATE 3u
 #define CARRIER_TOUCH_AFTER_WALL 2u
-#define CARRIER_RISE_VY 0xFC00u
+#define CARRIER_RISE_VY (-0x0400)
 #define CARRIER_RISE_WAIT 0x24u
 #define CARRIER_SOUND_AT 0x0Cu
 #define CARRIER_SOUND 0x46u
@@ -494,7 +492,7 @@ static void carrier_carry(unsigned slot, Object *o)
 
     if (object_contact_with_player(slot, CARRIER_WIDTH, CARRIER_HEIGHT)) {
         g.player_push |= CARRIER_PUSH_RIDING | CARRIER_PUSH_BARRED;
-        g.push_x = (uint16_t)o->vx;
+        g.push_x = o->vx;
         c->carried = CARRIER_PAUSE;
         save_rush_marks_set(0);             /* the save file's bytes $2C to $33 are cleared while he stands on it */
         return;
@@ -506,7 +504,7 @@ static void carrier_carry(unsigned slot, Object *o)
     if (o->hit_taken == 0)
         return;
     g.player_push |= CARRIER_PUSH_RIDING;
-    g.push_x = (uint16_t)(o->vx - g.objects[PLAYER_SLOT].vx);
+    g.push_x = (int16_t)(o->vx - g.objects[PLAYER_SLOT].vx);
     if (o->state < CARRIER_ARRIVED_STATE)
         return;
     if ((object_probe_terrain(CARRIER_WALL_REQUEST, slot, CARRIER_WALL_HEIGHT, PROBE_LOOK_PLAIN) & PROBE_WALL) == 0)
@@ -526,17 +524,17 @@ static void carrier_load(unsigned slot, Object *o)
 
     (void)object_load_record(slot);
     o->hitbox_on |= 0x80u;
-    o->vy = (int16_t)CARRIER_RISE_VY;
+    o->vy = CARRIER_RISE_VY;
     c->wait = CARRIER_RISE_WAIT;
     {
         uint16_t x = stage12_carrier_x(o->start_arg);
 
-        /* The original negated the X's low byte alone (the screen byte stayed). The only creator is w1_start_small (stage12_walker.c): start
-           arguments 0 to 2, whose places are X $00B0, $00D0, $00F0 (screen 0, low byte not 0), so the negated low byte is the whole
-           $0100 less the X: $50, $30, $10. */
-        if (c->mirrored != 0)
-            x = (uint16_t)(0x0100u - x);
         object_set_px_x(o, x);
+        /* The original negates the X's low byte alone, the screen byte stays (calls_b21.c:788-790: x_lo = (x_lo ^ 0xFF) + 1). A byte
+           negate of a table value has no whole-value form that holds for every table entry (a low byte 0 stays 0), so it is the named
+           in-screen reader and setter. */
+        if (c->mirrored != 0)
+            object_set_px_x_in_screen(o, (uint8_t)(0u - object_px_x_in_screen(o)));
     }
     object_set_px_y(o, stage12_carrier_y(o->start_arg));
 }
@@ -595,7 +593,7 @@ void stage12_kind_34(unsigned slot)
     case 1: carrier_rise(slot, o); break;
     case 2: carrier_wait(slot, o); break;
     case 3: object_apply_velocity_x(slot); break;
-    default: break;
+    default: stage12_stop_unhandled("stage12_kind_34 (CarryThenByState12DD)", "state", o->state, 3);
     }
 }
 
@@ -612,7 +610,7 @@ OBJECT_OWN_FITS(Stage12Spinner);
 
 #define SPINNER_LIST_MASK 0x70u
 #define SPINNER_LIST_SHIFT 5u
-#define SPINNER_LOAD_VY_HIGH 0xF0u
+#define SPINNER_LOAD_VY (-0x1000)         /* a step up of $10 whole pixels */
 #define SPINNER_HALF_TURN 0x80u
 #define SPINNER_FIRST_RATE 1u
 #define SPINNER_HOME_RATE 2u
@@ -629,7 +627,7 @@ static void spinner_load(unsigned slot, Object *o)
     unsigned arg;
 
     (void)object_load_record(slot);
-    o->vy = (int16_t)(SPINNER_LOAD_VY_HIGH << 8);     /* the spinner's slot was emptied by w1_start_big (object_clear): the low byte is 0 */
+    o->vy = SPINNER_LOAD_VY;
     object_apply_velocity_y(slot);
     arg = o->start_arg;
     s->wait = stage12_spinner_wait(arg);
@@ -668,7 +666,7 @@ static void spinner_drift(unsigned slot, Object *o)
     object_apply_velocity_x(slot);
     if (--s->wait != 0)
         return;
-    s->target = stage12_spinner_turn((object_side_of_player(slot) >> 1) & 0x01u);
+    s->target = stage12_spinner_turn(object_above_player(slot));
     o->state++;
 }
 
@@ -697,13 +695,13 @@ static void spinner_home(unsigned slot, Object *o)
  */
 static void spinner_leave(unsigned slot, Object *o)
 {
-    uint8_t screen;
+    int16_t y;          /* the whole pixel Y, signed: the original's Y screen byte is its sign */
 
     object_apply_velocity_y(slot);
-    screen = object_y_screen(o);
-    if (screen == 0)
+    y = object_px_y_signed(o);
+    if (y >= 0 && y < 0x100)            /* Y screen 0: stays (calls_b4.c:139) */
         return;
-    if ((screen & 0x80u) == 0 && o->vy < 0)
+    if (y >= 0x100 && o->vy < 0)        /* Y screen positive and the Y speed negative: stays (calls_b4.c:146) */
         return;
     object_clear(slot);
 }
@@ -727,6 +725,6 @@ void stage12_kind_35(unsigned slot)
     case 2: spinner_drift(slot, o); break;
     case 3: spinner_home(slot, o); break;
     case 4: spinner_leave(slot, o); break;
-    default: break;
+    default: stage12_stop_unhandled("stage12_kind_35 (AnimateByWorkDThenState12DE)", "state", o->state, 4);
     }
 }

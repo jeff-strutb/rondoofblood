@@ -8,80 +8,102 @@
 
 #include "data/chain_data.h"
 #include "data/chain_tables.h"
+#include "data/data_internal.h"
 
-static const ChainTables *tables(ObjectOverlay overlay)
+static const ChainTables *tables(ObjectTablesStage stage)
 {
-    if ((unsigned)overlay >= OBJECT_OVERLAYS || !chain_tables[overlay]) {
-        fprintf(stderr, "rondo: overlay %u has no chain tables\n", (unsigned)overlay);
+    if ((unsigned)stage >= OBJECT_TABLES_STAGES || !chain_tables[stage]) {
+        fprintf(stderr, "rondo: %s has no chain tables\n", object_tables_stage_name(stage));
         exit(1);
     }
-    return chain_tables[overlay];
+    return chain_tables[stage];
 }
 
-FrameList chain_shot_list(ObjectOverlay overlay)
+/* An index past the table's own entries: the original read code there. */
+static void past(const char *reader, unsigned index, unsigned count)
 {
-    return tables(overlay)->shot_list;
+    fprintf(stderr, "rondo: %s: index %u, the table has %u\n", reader, index, count);
+    exit(1);
 }
 
-FrameList chain_firing_list(ObjectOverlay overlay)
+FrameList chain_shot_list(ObjectTablesStage stage)
 {
-    return tables(overlay)->firing_list;
+    return tables(stage)->shot_list;
 }
 
-/* Four bytes a row, at four times the row in a byte. */
-ChainSwayRow chain_sway_row(ObjectOverlay overlay, unsigned row)
+FrameList chain_firing_list(ObjectTablesStage stage)
 {
-    return tables(overlay)->sway_rows[row & 0x3Fu];
+    return tables(stage)->firing_list;
 }
 
-uint8_t chain_wait(ObjectOverlay overlay, unsigned pick)
+/* Four bytes a row. */
+ChainSwayRow chain_sway_row(ObjectTablesStage stage, unsigned row)
 {
-    return tables(overlay)->waits[pick & 3u];
+    if (row >= CHAIN_SWAY_ROWS)
+        past("chain_sway_row", row, CHAIN_SWAY_ROWS);
+    return tables(stage)->sway_rows[row];
 }
 
-uint8_t chain_next_state(ObjectOverlay overlay, unsigned step)
+uint8_t chain_wait(ObjectTablesStage stage, unsigned pick)
 {
-    return tables(overlay)->next_states[step & 0x0Fu];
+    return tables(stage)->waits[pick & 3u];
 }
 
-/* A byte, and a word, at twice the ease in a byte. */
-uint8_t chain_speed_target(ObjectOverlay overlay, unsigned ease)
+uint8_t chain_next_state(ObjectTablesStage stage, unsigned step)
 {
-    return tables(overlay)->speed_targets[ease & 0x7Fu];
+    return tables(stage)->next_states[step & 0x0Fu];
 }
 
-uint16_t chain_speed_step(ObjectOverlay overlay, unsigned ease)
+/* A byte, and a word, by ease. */
+uint8_t chain_speed_target(ObjectTablesStage stage, unsigned ease)
 {
-    return tables(overlay)->speed_steps[ease & 0x7Fu];
+    if (ease >= CHAIN_EASES)
+        past("chain_speed_target", ease, CHAIN_EASES);
+    return tables(stage)->speed_targets[ease];
 }
 
-uint8_t chain_link_trail_place(ObjectOverlay overlay, unsigned link)
+uint16_t chain_speed_step(ObjectTablesStage stage, unsigned ease)
 {
-    return tables(overlay)->trail_places[link & 0xFFu];
+    if (ease >= CHAIN_EASES)
+        past("chain_speed_step", ease, CHAIN_EASES);
+    return tables(stage)->speed_steps[ease];
 }
 
-uint8_t chain_link_turn_frames(ObjectOverlay overlay, unsigned link)
+uint8_t chain_link_trail_place(ObjectTablesStage stage, unsigned link)
 {
-    return tables(overlay)->turn_frames[link & 0xFFu];
+    if (link >= CHAIN_TRAIL_PLACES)
+        past("chain_link_trail_place", link, CHAIN_TRAIL_PLACES);
+    return tables(stage)->trail_places[link];
 }
 
-uint8_t chain_link_turn_target(ObjectOverlay overlay, unsigned link)
+uint8_t chain_link_turn_frames(ObjectTablesStage stage, unsigned link)
 {
-    return tables(overlay)->turn_targets[link & 0xFFu];
+    if (link >= CHAIN_TURNS)
+        past("chain_link_turn_frames", link, CHAIN_TURNS);
+    return tables(stage)->turn_frames[link];
 }
 
-/* Four bytes a link, at four times the link in a byte. */
-ChainLaunch chain_link_launch(ObjectOverlay overlay, unsigned link)
+uint8_t chain_link_turn_target(ObjectTablesStage stage, unsigned link)
 {
-    return tables(overlay)->launches[link & 0x3Fu];
+    if (link >= CHAIN_TURNS)
+        past("chain_link_turn_target", link, CHAIN_TURNS);
+    return tables(stage)->turn_targets[link];
 }
 
-uint8_t chain_link_flicker_frame(ObjectOverlay overlay, unsigned bit)
+/* Four bytes a launch, by link. */
+ChainLaunch chain_link_launch(ObjectTablesStage stage, unsigned link)
 {
-    return tables(overlay)->flicker_frames[bit & 1u];
+    if (link >= CHAIN_LAUNCHES)
+        past("chain_link_launch", link, CHAIN_LAUNCHES);
+    return tables(stage)->launches[link];
 }
 
-uint8_t chain_piece_count(ObjectOverlay overlay, unsigned index)
+uint8_t chain_link_flicker_frame(ObjectTablesStage stage, unsigned bit)
 {
-    return tables(overlay)->piece_counts[index % CHAIN_PIECE_COUNTS];
+    return tables(stage)->flicker_frames[bit & 1u];
+}
+
+uint8_t chain_piece_count(ObjectTablesStage stage, unsigned index)
+{
+    return tables(stage)->piece_counts[data_index(index, CHAIN_PIECE_COUNTS, __func__)];
 }

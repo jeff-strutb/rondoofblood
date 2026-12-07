@@ -1,8 +1,8 @@
 /*
  * object_tables.h: the stage overlays' tables the object system reads (src/rondo/object), as the game holds them
  * (data/object_data.h, written by tools/tablegen from the disc). The tables are those of the stage's objects' overlay, chosen by
- * object_tables_overlay (a reader that takes an `overlay` answers for that one). Each reader says which copy of the original's
- * overlay it is the table of: `overlay` is an OVERLAY_* below. The tables of stage 1's own kinds (kinds $21 to $30) and the
+ * object_tables_select (a reader that takes an `overlay` answers for that one). Each reader says which stage's copy of the
+ * tables it is the table of: `overlay` is an OBJECT_TABLES_STAGE* below. The tables of stage 1's own kinds (kinds $21 to $30) and the
  * kernel's wall table do not depend on the overlay.
  */
 #ifndef RONDO_OBJECT_TABLES_H
@@ -13,37 +13,40 @@
 
 #include "data/frame_list.h"
 
-/* The copies of the object overlay (the original had one per group of stages, its sector number in the record). */
-typedef enum ObjectOverlay {
-    OVERLAY_SECTOR_0259 = 0,        /* stage 1's */
-    OVERLAY_SECTOR_0519,            /* stage 2's */
-    OVERLAY_SECTOR_07D9,            /* stage 4's */
-    OVERLAY_SECTOR_0D59,            /* stage 8's */
-    OVERLAY_SECTOR_0BF9,            /* stage 7's */
-    OVERLAY_SECTOR_0A99,            /* stage 6's */
-    OVERLAY_SECTOR_0939,            /* zStage 5's */
-    OVERLAY_SECTOR_0EB9,            /* zStage 9's (a main stage: before the secret routes', which gate_tables_place counts from) */
-    OVERLAY_SECTOR_1019,            /* zStage 10's (a main stage) */
-    OVERLAY_SECTOR_1179,            /* zStage 11's (a main stage) */
-    OVERLAY_SECTOR_12D9,            /* zStage 12's (a main stage) */
-    OVERLAY_SECTOR_1619,            /* zStage 14's (a main stage) */
-    OVERLAY_SECTOR_18D9,            /* zStage 16's (a main stage) */
-    OVERLAY_SECTOR_05C9,     /* zStage 2 secret's */
-    OVERLAY_SECTOR_0729,     /* zStage 3 secret's */
-    OVERLAY_SECTOR_0889,     /* zStage 4 secret's */
-    OVERLAY_SECTOR_09E9,     /* zStage 5 secret's */
-    OVERLAY_SECTOR_0B49,     /* zStage 6 secret's */
-    OVERLAY_SECTOR_0CA9,     /* zStage 7 secret's */
-    OVERLAY_SECTOR_0E09,     /* zStage 8 secret's */
-    OVERLAY_SECTOR_0F69,     /* zStage 9 secret's */
-    OVERLAY_SECTOR_10C9,     /* zStage 10 secret's */
-    OVERLAY_SECTOR_13F9,     /* zStage 12 secret's */
-    OVERLAY_SECTOR_16C9,     /* zStage 14 secret's */
-    OBJECT_OVERLAYS
-} ObjectOverlay;
+/* The stage whose copy of the object tables is meant: one for each stage that has objects, a secret route's own (suffix S). Stage 1's
+   two routes share one copy. */
+typedef enum ObjectTablesStage {
+    OBJECT_TABLES_STAGE1 = 0,        /* stage 1's */
+    OBJECT_TABLES_STAGE2,            /* stage 2's */
+    OBJECT_TABLES_STAGE4,            /* stage 4's */
+    OBJECT_TABLES_STAGE8,            /* stage 8's */
+    OBJECT_TABLES_STAGE7,            /* stage 7's */
+    OBJECT_TABLES_STAGE6,            /* stage 6's */
+    OBJECT_TABLES_STAGE5,            /* zStage 5's */
+    OBJECT_TABLES_STAGE9,            /* zStage 9's (a main stage) */
+    OBJECT_TABLES_STAGE10,            /* zStage 10's (a main stage) */
+    OBJECT_TABLES_STAGE11,            /* zStage 11's (a main stage) */
+    OBJECT_TABLES_STAGE12,            /* zStage 12's (a main stage) */
+    OBJECT_TABLES_STAGE14,            /* zStage 14's (a main stage) */
+    OBJECT_TABLES_STAGE16,            /* zStage 16's (a main stage) */
+    OBJECT_TABLES_STAGE2S,     /* zStage 2 secret's */
+    OBJECT_TABLES_STAGE3S,     /* zStage 3 secret's */
+    OBJECT_TABLES_STAGE4S,     /* zStage 4 secret's */
+    OBJECT_TABLES_STAGE5S,     /* zStage 5 secret's */
+    OBJECT_TABLES_STAGE6S,     /* zStage 6 secret's */
+    OBJECT_TABLES_STAGE7S,     /* zStage 7 secret's */
+    OBJECT_TABLES_STAGE8S,     /* zStage 8 secret's */
+    OBJECT_TABLES_STAGE9S,     /* zStage 9 secret's */
+    OBJECT_TABLES_STAGE10S,     /* zStage 10 secret's */
+    OBJECT_TABLES_STAGE12S,     /* zStage 12 secret's */
+    OBJECT_TABLES_STAGE14S,     /* zStage 14 secret's */
+    OBJECT_TABLES_STAGES
+} ObjectTablesStage;
 
-/* Chooses the copy of the overlay the readers without an `overlay` answer for (the stream, the records, the tile and item tables). */
-void object_tables_overlay(ObjectOverlay overlay);
+/* Chooses the copy of the overlay the readers without an `stage` answer for (the stream, the records, the tile and item tables). */
+void object_tables_select(ObjectTablesStage stage);
+/* The stage's name for a message ("stage 2", "stage 2 secret"). */
+const char *object_tables_stage_name(ObjectTablesStage stage);
 
 /* ---- the object records (LoadObjectRecord, src/rondo/object/spawn.c:0047:0E6) ---- */
 /* The twelve bytes the stage overlay holds for an object of `kind` (from 1), as the loader unpacked them. The overlay's table has a
@@ -68,21 +71,21 @@ ObjectRecord object_record(unsigned kind);
 
 /* ---- what a hit does (HitDamage, ObjectHit, ScoreForKind: src/rondo/object/hit_handling.c) ---- */
 /* HitDamage: the damage the hit `hit` (the object's hit_taken) does to an object whose record nibble is `row`. */
-uint8_t hit_damage(ObjectOverlay overlay, uint8_t row, uint8_t hit);
+uint8_t hit_damage(ObjectTablesStage stage, uint8_t row, uint8_t hit);
 /* ObjectHit's tables by the hit (hit_taken): the frames the object cannot be hit again, and its hurt frames. */
-uint8_t hit_invulnerable_frames(ObjectOverlay overlay, uint8_t hit);
-uint8_t hit_hurt_frames(ObjectOverlay overlay, uint8_t hit);
+uint8_t hit_invulnerable_frames(ObjectTablesStage stage, uint8_t hit);
+uint8_t hit_hurt_frames(ObjectTablesStage stage, uint8_t hit);
 /* ObjectHit's sound command by the death-sound bits (hit_status bits 3 and 4). */
-uint8_t hit_sound_command(ObjectOverlay overlay, uint8_t bits);
+uint8_t hit_sound_command(ObjectTablesStage stage, uint8_t bits);
 /* ScoreForKind: the points (a number) for an object of `kind` (from $20), by the overlay's table; the kinds past it never score. */
-uint16_t kind_score(ObjectOverlay overlay, uint8_t kind);
+uint16_t kind_score(ObjectTablesStage stage, uint8_t kind);
 
 /* PlayHitSound's command by the object's hit-sound bits less one (hit_reaction bits 5 to 7). */
-uint8_t hit_play_sound_command(ObjectOverlay overlay, uint8_t index);
+uint8_t hit_play_sound_command(ObjectTablesStage stage, uint8_t index);
 /* DropItemWhenHit (0259:2C5): the random limit for the drop bits less one, and the item for the index
    (player-distance nibble plus 16 times those bits less one). */
-uint8_t drop_chance_limit(ObjectOverlay overlay, uint8_t index);
-uint8_t drop_item_kind(ObjectOverlay overlay, uint8_t index);
+uint8_t drop_chance_limit(ObjectTablesStage stage, uint8_t index);
+uint8_t drop_item_kind(ObjectTablesStage stage, uint8_t index);
 
 /* ---- the stage overlay's hit handlers (HitTestObject) ---- */
 typedef enum HitHandlerKind {
@@ -107,23 +110,10 @@ FrameList kind22_list(unsigned entry);
 FrameList kind23_list(unsigned start_arg);
 FrameList kind25_list(bool slow);
 
-/* ---- the stage overlay's spawn rows (SpawnStageObject, 024F:3B0) ---- */
-typedef struct StageSpawnRow {
-    uint8_t slot;                       /* the object slot to empty and fill */
-    uint8_t frame;
-    uint8_t sprite_set;
-    uint8_t x_in_screen;
-    uint8_t y_in_screen;
-} StageSpawnRow;
-/* Row `row` (0 to 7) of the stage overlay's five spawn tables. */
-StageSpawnRow stage_spawn_row(unsigned row);
-
 /* ---- stage 1's sequence object (kind $20): StepVerticalScrollTable's steps by index 1 to 9 (025B:0F0) ---- */
 int16_t sequence_scroll_step(unsigned index);
 
 /* ---- the stage overlays' small tables the hand-over's routines read (050D, 0720) ---- */
-uint8_t stage_step_table_byte(uint8_t index);   /* the table the stage's two counters step through */
-uint8_t loaded_frame_by_kind(unsigned bit);     /* the frame an object takes by bit 0 of its start argument */
 
 /* ---- stage 1's boss (kind $27) ---- */
 typedef enum BossList {
@@ -195,7 +185,7 @@ int8_t tile_row_d(uint8_t index);               /* new rows for tile $85 by row 
 int8_t tile_row_e(uint8_t index);               /* new rows for tile $90 by row and column */
 int8_t tile_row_offset(uint8_t index);          /* offsets by column for the tiles $91 to $93 */
 
-/* ---- the death debris, kinds $9B to $9E (0519:36D StepFallingItem): the Y speed and animation list by the index (kind less $9B, doubled) ---- */
+/* ---- the death debris, kinds $9B to $9E (0519:36D StepFallingItem): the Y speed and animation list by the index (kind less $9B) ---- */
 uint16_t debris_speed(uint8_t index);
 FrameList debris_list(uint8_t index);
 
@@ -234,14 +224,13 @@ typedef struct StreamRecord {
     uint16_t across;                    /* handlers 0 and 5: the object's place across the level's axis */
     uint8_t number;                     /* handlers 1 to 3: the script or list started; 4: the object slot emptied */
     uint8_t target;                     /* handler 1: the script slot; 2 and 3: the list channel */
-    uint16_t address;                   /* handler 6: the original's address of the code it calls (named by `call`) */
     uint8_t slot, kind, start_arg, flags, event;
     StreamCall call;                    /* handler 6: the code it calls */
 } StreamRecord;
 /* The stage overlay's record for a stage section (SetUpObjectsBody): its stream's records, the axis the level runs along (1
    vertical, 2 horizontal with a fixed height) and whether the events' flags are cleared. The records are those of the stream up to
    and including the record that ends it (position $FFFF, the end mark): `count` is how many, the end mark's the last. A section is
-   walked by the index of its record. The stream's sections are those the overlay's table gives up to its end; a section past them
+   walked by the index of its record. The stream's sections are those the stage's table gives up to its end; a section past them
    has no stream (the reader stops with a message). */
 typedef struct StreamSection {
     const StreamRecord *records;
@@ -253,8 +242,8 @@ StreamSection stream_section(unsigned section);
 
 /* ---- the object loop (RunObjects, src/rondo/object/object_loop.c) ---- */
 /* The script the loop starts every fourth wave tick, by the cue index (0 to 9). */
-uint8_t loop_cue_script(ObjectOverlay overlay, uint8_t index);
+uint8_t loop_cue_script(ObjectTablesStage stage, uint8_t index);
 /* The skip table of the time-slowing mode `mode` (1 or 2): non-zero skips the object this frame. */
-uint8_t loop_slow_skip(ObjectOverlay overlay, unsigned mode, uint8_t index);
+uint8_t loop_slow_skip(ObjectTablesStage stage, unsigned mode, uint8_t index);
 
 #endif

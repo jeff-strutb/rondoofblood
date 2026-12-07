@@ -41,6 +41,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "data/continue_tables.h"
 #include "data/data.h"
 #include "data/data_internal.h"
 #include "data/hud_tables.h"
@@ -356,7 +357,7 @@ static void print_effect_list(const char *name, uint8_t number)
     if (room < 2)
         tg_fail("effect list %02X runs past its bank", number);
     count = print_palettes(name, list, room, 2, PALETTES_MAX);
-    tg_print("static const EffectPaletteList %s = { 0x%02X, 0x%02X, %u, %s };\n\n", name, list[0], list[1], count,
+    tg_print("static const EffectPaletteList %s = { 0x%02X, %s, 0x%02X, %u, %s };\n\n", name, list[0], (list[1] & 0x80u) != 0 ? "true" : "false", list[1] & 0x7Fu, count,
              count ? pal : "NULL");
 }
 
@@ -510,6 +511,17 @@ static void common_numbers(const Route *r, unsigned ch)
     /* system/stage_play.c stage_sub_play: SLOW_TIMER_SCRIPT 9 (kind 1); system/stage_tally.c tally_board: BOARD_SCRIPT $16 (kind 1) */
     effect1(9);
     effect1(0x16);
+    /* menu/continue_screen.c (mode 7, entered from the death of any stage; the stage overlay's effect step and list channel run its slots,
+       as the original's ModeDead left the stage overlay mapped: reference menu/continue_screen.c): MESSAGE_SCRIPT $0D (kind 1, in
+       start_richter and start_maria), then MENU_SCRIPT $0E (kind 1) and $0E plus the choice for the choice 0 to 2 (the menu's three rows,
+       CONTINUE_CURSOR_ROWS; continue_menu adds the choice to MENU_SCRIPT), the cursor's blink scripts (kind 4: continue_blink_script of
+       the steps 0 to CONTINUE_BLINK_STEPS - 1), and MENU_LIST $6C (list channel 0, kind 2) */
+    effect1(0x0D);
+    for (unsigned choice = 0; choice < 3u; choice++)
+        effect1(0x0Eu + choice);
+    for (unsigned step = 0; step < CONTINUE_BLINK_STEPS; step++)
+        effect4(continue_blink_script(step));
+    vram(0x6C);
     /* system/stage_start.c stage_lists_start: the section's list (kind 2) and script (kind 1, for the character), for each section */
     for (unsigned s = 0; s < sections; s++) {
         vram(stage_section_list(stage, s));
@@ -1252,11 +1264,11 @@ static unsigned vram_record(Buf *b, unsigned n, unsigned section, const uint8_t 
             value = p[y++];
             if (value == 0xFFu) {
                 if (stores == 0)
-                    bprint(b, "    { 0, 0 },\n");
+                    bprint(b, "    { 0, 0, 0 },\n");
                 bprint(b, "};\n");
                 return stores;
             }
-            bprint(b, "    { 0x%02X, 0x%02X },\n", x & 0xFFu, value & 0x7Fu);
+            bprint(b, "    { %u, %u, 0x%02X },\n", (x & 0xFFu) >> 4, x & 0x0Fu, value & 0x7Fu);
             stores++;
             x++;
             last = (value & 0x80u) != 0;
@@ -1290,12 +1302,16 @@ static const struct { unsigned stage; bool secret; unsigned entry; } entry_const
 };
 
 /* The section records of route `n` (stage byte `stage`), printed into `b`. */
-static void emit_sections(Buf *b, unsigned n, const Route *r)
+typedef struct Counts {
+    unsigned lists, vram, entries, sections;
+} Counts;
+
+/* The stage's counts of lists, VRAM runs, entries and sections (the first three of the overlay's tables, as the notes in the body say). */
+static Counts count_stage(unsigned n, const Route *r)
 {
     uint8_t stage = (uint8_t)(r->stage | (r->secret ? 0x80u : 0u));
     StageTables t = stage_tables(stage);
-    unsigned lists, vram, entries, sections, streams = 0, room;
-    const uint8_t *p;
+    unsigned lists, vram, entries, sections;
 
     if (t.lists >= t.scripts || t.scripts >= t.order || t.order >= t.records || t.records >= t.vram_runs || t.vram_runs >= t.entries)
         tg_fail("the stage overlay's tables of route %u are not in order", n);
@@ -1333,6 +1349,27 @@ static void emit_sections(Buf *b, unsigned n, const Route *r)
             if (entry_constants[i].entry >= 255u)
                 tg_fail("an entry number past the table");
         }
+    return (Counts){ lists, vram, entries, sections };
+}
+
+/* The entries of a stage's overlay: the object stream's table holds a section for every one of them (gen_object.c). */
+unsigned tg_system_entry_count(unsigned stage, bool secret)
+{
+    for (unsigned n = 0; n < ROUTES; n++)
+        if (routes[n].stage == stage && routes[n].secret == secret)
+            return count_stage(n, &routes[n]).entries;
+    tg_fail("tg_system_entry_count: no route for stage %u", stage);
+    return 0;
+}
+
+static void emit_sections(Buf *b, unsigned n, const Route *r)
+{
+    uint8_t stage = (uint8_t)(r->stage | (r->secret ? 0x80u : 0u));
+    StageTables t = stage_tables(stage);
+    Counts c = count_stage(n, r);
+    unsigned lists = c.lists, vram = c.vram, entries = c.entries, sections = c.sections, streams = 0, room;
+    const uint8_t *p;
+
     /* Every section has both records; a record of the stage lists past the sections is one the game's code asks for by number:
        stage 9's bell expands section 4's (object/stage9_bell.c BELL_SECTION), which has no VRAM runs. */
     if (lists < sections || vram < sections || vram > lists)
@@ -1392,13 +1429,14 @@ static void emit_sections(Buf *b, unsigned n, const Route *r)
     for (unsigned e = 0; e < entries; e++) {
         p = record_of(t.entries, e, &room);
         if (!p) {
-            bprint(b, "    { false, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },\n");
+            bprint(b, "    { false, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },\n");
             continue;
         }
         if (room < ENTRY_BYTES)
             tg_fail("an entry record of route %u runs past the overlay", n);
-        bprint(b, "    { true,");
-        for (unsigned i = 0; i < ENTRY_BYTES; i++)
+        /* the record's bytes: the camera's screen X and Y, then its pixel in the screen X and Y (joined here into the two positions), then the rest */
+        bprint(b, "    { true, 0x%04X, 0x%04X,", p[0] << 8 | p[2], p[1] << 8 | p[3]);
+        for (unsigned i = 4; i < ENTRY_BYTES; i++)
             bprint(b, " 0x%02X%s", p[i], i + 1u < ENTRY_BYTES ? "," : "");
         bprint(b, " },\n");
     }

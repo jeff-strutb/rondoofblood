@@ -10,6 +10,10 @@
 #define STAGE 10u
 #define RISE_CUES 0x16u                 /* object/stage10s_boss.c rise_cues: n = 0 to $15 */
 #define ROAR_CUES 8u                    /* roar_cues: n = 0 to 7 */
+#define LIST_SLOTS 2u                   /* the risers' list words ($C4C1 to $C4C5): stage10s_data.h STAGE10S_LIST_SLOTS */
+#define BOSS_CUES 169u                  /* the boss's cue bytes ($B1A9 to $B252): STAGE10S_BOSS_CUES */
+#define BOSS_CUES_PAST 4u               /* the four bytes after them its frames $AA to $AD index: STAGE10S_BOSS_CUES_PAST */
+#define BOSS_BOXES 26u                  /* frames $94 to $AD ($B958 to $B9C0): STAGE10S_BOSS_BOXES */
 #define BOSS_PATTERNS 14u               /* g.stream_count is set to $000E (object/stage10s_boss.c): patterns 0 to 13 */
 
 static void load(unsigned character, uint8_t fill)
@@ -31,6 +35,7 @@ static uint8_t riser_list_number(unsigned i) { return stage10s_riser_list_number
 static int16_t riser_dx(unsigned i) { return stage10s_riser_dx(i); }
 static uint16_t riser_turn(unsigned i) { return stage10s_riser_turn(i); }
 static uint8_t boss_cue(unsigned i) { return stage10s_boss_cue((uint8_t)i); }
+static uint8_t boss_cue_past(unsigned i) { return stage10s_boss_cue((uint8_t)(BOSS_CUES + i)); }
 static uint8_t boss_rise_cue(unsigned i) { return stage10s_boss_rise_cue(i); }
 static uint8_t boss_roar_cue(unsigned i) { return stage10s_boss_roar_cue(i); }
 static uint16_t boss_target_x(unsigned i) { return stage10s_boss_target_x(i); }
@@ -57,14 +62,14 @@ static Stage10sBox boss_box(unsigned i) { return stage10s_boss_box((uint8_t)i); 
 /* The risers' list numbers: a riser (kind $24) takes its list number from the numbers table by its pick, masked to 0 to 7
    (object/stage10s_kinds.c stage10s_kind_24: pick = r->pick & 7), and steps only that list: the lists reached are the numbers
    the table gives for the eight picks, read here from the table. */
-static bool riser_reached[128];
+static bool riser_reached[LIST_SLOTS];
 
 static void risers_reached(void)
 {
     for (unsigned pick = 0; pick < 8u; pick++) {
         unsigned n = stage10s_riser_list_number(pick);
 
-        if (n >= 128u)
+        if (n >= LIST_SLOTS)
             tg_fail("stage 10's secret route's riser names list %u", n);
         riser_reached[n] = true;
     }
@@ -79,7 +84,7 @@ static void lists(void)
         tg_frame_list(name, stage10s_list((Stage10sList)i));
     }
     risers_reached();
-    for (unsigned n = 0; n < 128u; n++)
+    for (unsigned n = 0; n < LIST_SLOTS; n++)
         if (riser_reached[n]) {
             snprintf(name, sizeof name, "riser_list_%u", n);
             tg_frame_list(name, stage10s_riser_list(n));
@@ -103,9 +108,9 @@ static void emit(void)
     lists();
     tg_print("\nconst Stage10sData stage10s_data = {\n");
     list_refs("lists", "list", S10_LISTS);
-    tg_i16_array("hopper_vx", 128, hopper_vx);
-    box_array("arm_boxes", 64, arm_box);
-    tg_i16_array("chip_step_x", 256, chip_step_x);
+    tg_i16_array("hopper_vx", 2, hopper_vx);
+    box_array("arm_boxes", 8, arm_box);
+    tg_i16_array("chip_step_x", 2, chip_step_x);
     tg_u8_array("chip_angle_base", 2, chip_angle_base);
     tg_u8_array("bat_angle_base", 2, bat_angle_base);
     tg_u8_array("bat_counts", 4, bat_count);
@@ -113,7 +118,7 @@ static void emit(void)
     tg_u16_array("bat_speeds", 4, bat_speed);
     tg_u16_array("spore_speeds", 4, spore_speed);
     tg_print("    .seekers = {");
-    for (unsigned i = 0; i < 64u; i++)
+    for (unsigned i = 0; i < 6u; i++)
         tg_print("%s{ %d, %d, 0x%02X },", i % 4 == 0 ? "\n        " : " ", (int)(int16_t)(uint16_t)(stage10s_seeker_step_x(i) << 8),
                  (int)(int16_t)(uint16_t)(stage10s_seeker_step_y(i) << 8), stage10s_seeker_angle(i));
     tg_print("\n    },\n");
@@ -121,22 +126,23 @@ static void emit(void)
     tg_i16_array("riser_dx", 8, riser_dx);
     tg_u16_array("riser_turns", 8, riser_turn);
     tg_print("    .riser_lists = {");
-    for (unsigned n = 0; n < 128u; n++)
+    for (unsigned n = 0; n < LIST_SLOTS; n++)
         if (riser_reached[n])
             tg_print("\n        [%u] = riser_list_%u,", n, n);
     tg_print("\n    },\n");
 
     list_refs("boss_lists", "boss_list", S10B_LISTS);
-    tg_u8_array("boss_cues", 256, boss_cue);
+    tg_u8_array("boss_cues", BOSS_CUES, boss_cue);
+    tg_u8_array("boss_cues_past", BOSS_CUES_PAST, boss_cue_past);
     tg_u8_array("boss_rise_cues", RISE_CUES, boss_rise_cue);
     tg_u8_array("boss_roar_cues", ROAR_CUES, boss_roar_cue);
     tg_u16_array("boss_target_x", 8, boss_target_x);
     tg_u16_array("boss_target_y", 8, boss_target_y);
     tg_u8_array("boss_landing_x", 2, boss_landing_x);
-    box_array("boss_boxes", 64, boss_box);
-    tg_i16_array("boss_walk_vx", 128, boss_walk_vx);
-    tg_i16_array("boss_leap_vx", 128, boss_leap_vx);
-    tg_i16_array("boss_stomp_vx", 128, boss_stomp_vx);
+    box_array("boss_boxes", BOSS_BOXES, boss_box);
+    tg_i16_array("boss_walk_vx", 4, boss_walk_vx);
+    tg_i16_array("boss_leap_vx", 2, boss_leap_vx);
+    tg_i16_array("boss_stomp_vx", 2, boss_stomp_vx);
     tg_print("    .boss_patterns = {");
     for (unsigned p = 0; p < BOSS_PATTERNS; p++) {
         tg_print("\n        {");

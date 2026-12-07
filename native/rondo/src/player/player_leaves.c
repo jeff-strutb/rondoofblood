@@ -34,6 +34,8 @@ uint8_t player_read_at_probe(unsigned probe)
 {
     Object *o = richter();
     PlayerProbeOffset at = player_probe_offset(probe);
+    /* His X pixel byte plus the pair's byte, added in a byte as the reference does (RichterReadAtOffset, player_leaves.c: `add_bytes(OBJ_X_LO,
+       offset)` into the read's X); the read takes that byte. */
     uint8_t x = (uint8_t)(object_px_x_in_screen(o) + at.across);
 
     return player_read_on_screen(x, at.down).answer;
@@ -73,19 +75,9 @@ void player_count_down_then_stand(void)
 }
 
 /*
- * @routine 01BC:7B4 RichterStateDoubled
- * WHAT IT DOES: Twice the state of the object whose code is running (g.richter_object), for a table of words.
- * WAITS: no.
- */
-uint8_t player_state_doubled(void)
-{
-    return (uint8_t)(g.objects[g.richter_object].state << 1);
-}
-
-/*
  * @routine 01BD:01B RichterFlagsAgainstFour
- * WHAT IT DOES: Says whether his animation is at step 4 (the original compared the step with 4 and its callers branched on
- * equal; the caller reads the object in play from g.richter_object).
+ * WHAT IT DOES: Says whether his animation is at step 4 (the original compared the step of object 0 with 4 and its callers branched on
+ * equal; it also loaded zRichterObject into X, which the native callers, taking the slot they run, do not need).
  * WAITS: no.
  */
 bool player_flags_against_four(void)
@@ -134,6 +126,7 @@ void player_clear_object_if_off_range(unsigned slot)
 {
     const Object *o = &g.objects[slot];
 
+    /* The reference (richter: ClearObjectIfOffRange): Y high zero, else cleared; X high zero keeps it; else X low in $40 to $BF clears it. */
     if (object_px_y(o) < 0x100) {
         if (object_px_x(o) < 0x100)
             return;
@@ -159,8 +152,8 @@ void player_clear_object_in_y_and_copy_place(unsigned source, unsigned target)
 /*
  * @routine 01BE:567 MoveObjectUpBySigned
  * WHAT IT DOES: Moves the object up the screen by the signed amount: its Y position less the amount, the amount sign
- * extended into the high byte. (The original took the amount in a scratch byte; its negative case no script ran, and was
- * written from the disc's bytes.)
+ * extended into the high byte. (The original took the amount in a scratch byte; the reference writes its negative arm from the
+ * disc's bytes: the Y low less the amount, the high byte less $FF and the borrow.)
  * WAITS: no.
  */
 void player_move_object_up_by_signed(unsigned slot, int8_t up)
@@ -181,6 +174,9 @@ bool player_object_touches_player_box(unsigned slot)
 {
     const Object *o = &g.objects[slot];
     const Object *him = richter();
+    /* The reference (richter, ObjectTouchesPlayerBox) works these in bytes: his Y low plus OBJ_HITBOX_DY, then the object's X low less his,
+       plus 8, under $10, and its Y low less that centre, plus $14, under $28. A difference of 248 to 255 passes the first window as
+       -8 to -1 does there; the bytes are the original's, kept. */
     uint8_t centre_y = (uint8_t)(object_px_y_in_screen(him) + him->hitbox_dy);
 
     if (object_px_x(o) >= 0x100)
@@ -204,13 +200,14 @@ bool player_object_touches_player_box(unsigned slot)
 void player_nudge_angle_by_velocity_and_scroll(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint8_t scroll_negated;
+    int8_t scroll_negated;
     uint32_t angle = object_angle(o);
 
     if (o->vx != 0)
         angle = (angle + (o->vx < 0 ? (uint32_t)(0x1000000 - ANGLE_STEP) : ANGLE_STEP)) & OBJ_POS_MASK;
-    scroll_negated = (uint8_t)(-g.speed_x[0]);
-    /* the scroll's step goes into the angle's upper two bytes; the fraction stays */
-    angle = (angle & 0xFFu) | (uint32_t)(uint16_t)((angle >> 8) + (uint16_t)(int16_t)(int8_t)scroll_negated) << 8;
+    scroll_negated = (int8_t)(-g.speed_x[0]);       /* the byte negate: -128 stays -128 */
+    /* the scroll's step, sign extended, added to the angle's upper two bytes (the reference adds the byte to the middle byte and the
+       fill to the top byte with the carry: a 24-bit add of the step shifted up 8) */
+    angle = (angle + (uint32_t)((int32_t)scroll_negated * 0x100)) & OBJ_POS_MASK;
     object_set_angle(o, angle);
 }

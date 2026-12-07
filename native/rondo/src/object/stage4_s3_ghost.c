@@ -4,6 +4,9 @@
  * $2F), leaps and bounces, and is struck down to rise and sink away. Its states: 0 set up, 1 sway and rise, 2 drift, 3 fall pale and
  * land, 4 rest, 5 walk, 6 throw, 7 leap, 8 die rising, 9 sink.
  */
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "data/stage4_s3_tables.h"
 #include "math/math.h"
 #include "object/stage4_s3.h"
@@ -62,12 +65,6 @@ OBJECT_OWN_FITS(Ghost);
 static inline uint16_t object_walk_life(const Object *o) { return OBJECT_OWN(const Ghost, o)->walk_life; }
 static inline void object_set_walk_life(Object *o, uint16_t life) { OBJECT_OWN(Ghost, o)->walk_life = life; }
 
-/* The product `product` of ScaleBy as a speed: its high byte and its middle byte are the speed's high and low bytes. */
-static int16_t speed_from_product(uint32_t product)
-{
-    return (int16_t)(uint16_t)(product >> 8);
-}
-
 /*
  * @routine 07DE:4C0 PictureByRise07DE
  * WHAT IT DOES: Frame $79 while falling; while rising, steps the list at $CCD6.
@@ -106,18 +103,18 @@ static void debris_with_sound(unsigned slot)
 static void set_up_ghost(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint8_t speed;
+    int8_t speed;
 
     (void)object_load_record(slot);
     o->sprite_attr = ATTR_GHOST;
     object_set_px_x(o, stage4_s3_ghost_place_x(next_random(&g.random) & 0x07u));
     speed = g.speed_x[0];
     if (speed != 0)
-        object_set_px_x(o, (uint16_t)(object_px_x(o) + stage4_s3_scroll_shift(speed >> 7)));
+        object_set_px_x(o, (uint16_t)(object_px_x(o) + stage4_s3_scroll_shift(speed < 0)));
     object_set_px_y(o, stage4_s3_ghost_place_y(next_random(&g.random) & 0x03u));
     GHOST_SWAY(o) = next_random(&g.random);
     object_set_walk_life(o, stage4_s3_ghost_lives(next_random(&g.random) & 0x03u));   /* whole: state 0 of an emptied slot, the high byte is 0 */
-    o->facing_left = object_side_of_player(slot) & 0x01u;
+    o->facing_left = object_left_of_player(slot);
     o->vy = (int16_t)0xFF40;
 }
 
@@ -130,7 +127,7 @@ static void sway_and_rise(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    o->vx = speed_from_product(scale_by_cosine(GHOST_SWAY(o), SWAY_SCALE));
+    o->vx = scale_by_cosine(GHOST_SWAY(o), SWAY_SCALE);
     object_apply_velocity_x(slot);
     GHOST_SWAY(o)++;
     object_apply_velocity(slot);
@@ -148,12 +145,12 @@ static void sway_and_rise(unsigned slot)
 static void ghost_drift(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    unsigned row;
+    unsigned pick;
 
     (void)object_play_list(slot, stage4_s3_list(S4S3_LIST_GHOST_DRIFT));
-    o->vy = speed_from_product(scale_by_sine(GHOST_BOB(o), DRIFT_SCALE_Y));
+    o->vy = scale_by_sine(GHOST_BOB(o), DRIFT_SCALE_Y);
     object_apply_velocity_y(slot);
-    o->vx = speed_from_product(scale_by_cosine(GHOST_SWAY(o), DRIFT_SCALE_X));
+    o->vx = scale_by_cosine(GHOST_SWAY(o), DRIFT_SCALE_X);
     object_apply_velocity_x(slot);
     GHOST_BOB(o)++;
     GHOST_SWAY(o)++;
@@ -164,8 +161,8 @@ static void ghost_drift(unsigned slot)
         return;
     o->vy = (int16_t)0xF680;
     PALE_COUNT(o) = 0x40;
-    row = next_random(&g.random) & 0x0Eu;
-    object_set_walk_life(o, stage4_s3_ghost_leap(row));
+    pick = (next_random(&g.random) >> 1) & 0x07u;     /* the original masked the number to 0, 2 ... 14, a word offset */
+    object_set_walk_life(o, stage4_s3_ghost_leap(pick));
     object_sound_if_on_first_screen(SOUND_LEAP, slot);
     o->state++;
 }
@@ -227,7 +224,7 @@ static void rest_then_rise(unsigned slot)
         o->substate++;
         if (object_px_x(o) < 0x100)
             return;
-        if (object_px_x(o) & 0x8000u) {
+        if (object_px_x_signed(o) < 0) {
             if (object_px_x_in_screen(o) >= EDGE_OFF_RIGHT)
                 return;
         } else if (object_px_x_in_screen(o) < EDGE_OFF_LEFT) {
@@ -238,7 +235,7 @@ static void rest_then_rise(unsigned slot)
     }
     (void)object_play_list(slot, stage4_s3_list(S4S3_LIST_GHOUL_WALK));
     if (--GHOUL_WAIT(o) == 0) {
-        o->facing_left = object_side_of_player(slot) & 0x01u;
+        o->facing_left = object_left_of_player(slot);
         GHOUL_WAIT(o) = GHOUL_WALK_WAIT;
         o->state++;
         o->substate = 0;
@@ -262,7 +259,7 @@ static void choose_ghoul_attack(unsigned slot)
     Object *o = &g.objects[slot];
     uint8_t choice;
 
-    o->facing_left = object_side_of_player(slot) & 0x01u;
+    o->facing_left = object_left_of_player(slot);
     o->vx = 0;
     choice = stage4_s3_attack_choice(next_random(&g.random) >> 4);
     if (choice == 0) {
@@ -483,6 +480,10 @@ void stage4_kind_2d(unsigned slot)
     case STATE_LEAP: leap_and_bounce(slot); break;
     case STATE_DIE_RISING: die_rising_then_fall(slot); break;
     case STATE_SINK: stage4_sink_pale_and_clear(slot); break;
-    default: break;
+    /* The original's table has 10 entries (0 to 9), each named by a case above; a state past them indexes code bytes there, so the
+     * original has no handler for it. */
+    default:
+        fprintf(stderr, "rondo: stage4_kind_2d: state %u is past its table of 10 entries\n", (unsigned)(g.objects[slot].state));
+        exit(1);
     }
 }

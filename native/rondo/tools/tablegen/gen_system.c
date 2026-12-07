@@ -18,18 +18,19 @@
  *
  * Domains (rule 2):
  *   spawn rows: the reader gives false past row 7 (SPAWN_ROWS): 8.
- *   ending speeds and timers: the index is a step number, ENDING_STEP of system/stage_ending.c, a byte counted on with ++ for the
- *     second object without a bound of its own: 256 each.
+ *   ending speeds and timers: the index is a step number, ENDING_STEP of system/stage_ending.c, 0 to 6 (LAST_STEP 6; at STEPS_DONE 7
+ *     it ends before a read): 7 each.
  *   ending fade rows: the row is ((pick & $FF) >> 2) & $0C (stage_ending.c ending_fade): 0, 4, 8 or 12 as a byte offset, 4 rows.
  *   mask offsets: the loop of mask_row runs the step 7 down to 0 (MASK_STEPS): 8.
  *   flash tables: the index is the flash's start_arg & 1: 2 each.
- *   raster second set-up: the index is g.raster_effect, a byte: 256.
+ *   raster second set-up: the index is g.raster_effect, 0 to 30 (the effects video/raster*.c implements): 31.
  *   character offsets: the caller (stage_start.c load_stage_entry) passes kind - KIND_FIRST under kind - KIND_FIRST < KIND_SPAN: 4.
  *   forced walk pads: the side is (facing_left ^ 1) & 1: 2.
  *   start frames: the character is g.character & 1: 2.
  *   section lists, orders: the section is g.section_index, a byte: 256. Scripts: two a section, then the character (0 or 1, as the
  *     scene numbers base + g.character show): 512.
- *   flash colours: the index is (uint8_t)((script << 5) + 2 * round): a byte, read as a word at that byte offset: 256.
+ *   flash colours: the index is (uint8_t)((script << 5) + 2 * round): an even byte offset, a word each, in the 128 bytes from $8612 to
+ *     the palettes list at $8692: 64 words, held by offset / 2.
  *   flash palettes: a list of colour addresses that ends at the first pair whose low byte is $FF (system/stage_effects.c effect_flash).
  */
 #include "data/system_tables.h"
@@ -38,14 +39,14 @@
 
 #define ROUTES 24u
 #define SPAWN_ROWS 8u
-#define ENDING_STEPS 256u
+#define ENDING_STEPS 7u                 /* src/data/system_data.h SYSTEM_ENDING_STEPS */
 #define FADE_ROWS 4u
 #define MASK_OFFSETS 8u
-#define RASTER_EFFECTS 256u
+#define RASTER_EFFECTS 30u              /* SYSTEM_RASTER_EFFECTS: $88CE up to InitStage at $88EC */
 #define CHARACTER_OFFSETS 4u
 #define SECTIONS 256u
 #define SCRIPTS (2u * SECTIONS)
-#define FLASH_COLOURS 256u
+#define FLASH_COLOURS 64u               /* SYSTEM_FLASH_COLOURS: words, at the even byte offsets 0 to 126 */
 #define FLASH_PALETTES_MAX 128u         /* a list that has not ended in this many pairs has no end */
 
 typedef struct Route {
@@ -82,7 +83,7 @@ static uint8_t start_frame(unsigned i) { return stage_start_frame(i); }
 static uint8_t section_list(unsigned i) { return stage_section_list(the_stage, i); }
 static uint8_t section_script(unsigned i) { return stage_section_script(the_stage, i >> 1, i & 1u); }
 static uint8_t section_order(unsigned i) { return stage_section_order(the_stage, i); }
-static uint16_t flash_colour(unsigned i) { return stage_effect_flash_colour(i); }
+static uint16_t flash_colour(unsigned i) { return stage_effect_flash_colour(2u * i); }
 
 static void spawn_rows(void)
 {

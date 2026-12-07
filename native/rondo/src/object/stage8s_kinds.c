@@ -38,7 +38,7 @@ static uint8_t angle_to_player(unsigned slot)
     return angle_between(object_px_x(o), object_px_y(o), object_px_x(player), object_px_y(player));
 }
 
-/* @routine 0E0B:B47 (and 0E0C:347): dying, it falls every fourth frame for its count's frames, a kind $9C rising from it every
+/* @routine 0E0C:347 FallShedding0E0C (0E0B:B47 is the same address): dying, it falls every fourth frame for its count's frames, a kind $9C rising from it every
    eighth; then it goes. */
 static void dying(unsigned slot)
 {
@@ -87,7 +87,7 @@ static void face_player(unsigned slot)
             o->facing_left ^= 1u;
         return;
     }
-    if ((object_side_of_player(slot) & 0x01u) == o->facing_left) {
+    if (object_left_of_player(slot) == o->facing_left) {
         (void)step_list(slot, S8_LIST_SWOOP);
         return;
     }
@@ -200,8 +200,8 @@ void stage8s_kind_25(unsigned slot)
     case 7:
         dying(slot);
         break;
-    default:
-        break;
+    default:                            /* the table at $B8E1 holds 8 words, to the check at $B8F1 (CheckThenJump0E0C0CC: check_jump_b.c:305) */
+        stage8s_stop("kind $25 (CheckThenJump0E0C0CC)", "state", o->state, 8);
     }
 }
 
@@ -243,6 +243,8 @@ void stage8s_kind_2b(unsigned slot)
     Stage8sFlyer *f = OBJECT_OWN(Stage8sFlyer, o);
     int to;
 
+    if (o->state >= 3)                  /* the table at $BDD2 holds 3 words, to the routine at $BDD8 (JumpByStateTable0E0C5C0: jump_tables_b.c:302) */
+        stage8s_stop("kind $2B (JumpByStateTable0E0C5C0)", "state", o->state, 3);
     if (o->state == 0) {
         Stage8sSpeed s;
 
@@ -292,7 +294,6 @@ void stage8s_kind_27(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Stage8sFlyer *f = OBJECT_OWN(Stage8sFlyer, o);
-    uint32_t product;
 
     if (o->state == 0) {
         (void)object_load_record(slot);
@@ -303,8 +304,7 @@ void stage8s_kind_27(unsigned slot)
         f->a = 0x80;
         return;
     }
-    product = scale_by_cosine(f->a, 0x0C00);
-    o->vy = (int16_t)(uint16_t)(product >> 8);
+    o->vy = scale_by_cosine(f->a, 0x0C00);
     object_apply_velocity_y(slot);
     if ((unsigned)f->a + 8u <= 0xFFu) {
         f->a = (uint8_t)(f->a + 8u);
@@ -340,7 +340,7 @@ void stage8s_kind_28(unsigned slot)
         o->hitbox_half_h = stage8s_rain_size(pick);
         return;
     }
-    o->vy = (int16_t)(uint16_t)((uint16_t)o->vy + 0x0020u);
+    o->vy = (int16_t)(o->vy + 0x0020);
     object_apply_velocity(slot);
     if ((object_probe_terrain(0x09, slot, 6, PROBE_LOOK_PLAIN) & 0x01u) == 0)
         return;
@@ -401,8 +401,8 @@ void stage8s_kind_2a(unsigned slot)
     case 3:
         dying(slot);
         break;
-    default:
-        break;
+    default:                            /* the table at $BCBD holds 4 words, to the routine at $BCC5 (CheckedJump0E0C4A8: checked_jump_b.c:105) */
+        stage8s_stop("kind $2A (CheckedJump0E0C4A8)", "state", o->state, 4);
     }
 }
 

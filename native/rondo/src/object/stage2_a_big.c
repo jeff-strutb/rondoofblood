@@ -3,6 +3,9 @@
  * stage02_objects_b.c and stage02_objects_c.c): it walks to the player and back off, attacks by what the player does, and when
  * it is hit bursts into two pieces (kind $4F).
  */
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "audio/audio.h"
 #include "data/stage2_a_tables.h"
 #include "object/object.h"
@@ -10,6 +13,7 @@
 #include "object/stage2_a.h"
 #include "object/stage2_b.h"
 #include "system/pad.h"
+#include "system/progress.h"
 
 #define HEIGHT_PROBE 4u
 #define SLOT_FIRST_FREE 0x30u
@@ -71,7 +75,7 @@ static FrameStep step_list_by_number(unsigned slot, unsigned number)
  */
 static void speed_by_player_side(unsigned slot, Object *o)
 {
-    unsigned side = object_side_of_player(slot) & 0x01u;
+    unsigned side = object_left_of_player(slot);
 
     o->facing_left = (uint8_t)side;
     o->vx = stage2_a_player_side_speed(side ^ PIECE_PLACE(o));
@@ -345,7 +349,7 @@ static void face_off(unsigned slot, Object *o)
         }
     } else {
         slow_by_facing(o);
-        if ((object_side_of_player(slot) & 0x01u) != o->facing_left && g.objects[0].state == PLAYER_STATE_SLIDING) {
+        if (object_left_of_player(slot) != o->facing_left && g.objects[0].state == PLAYER_STATE_SLIDING) {
             PIECE_PLACE(o) = 0x0B;
             speed_by_player_side(slot, o);
             o->state = 0x0A;
@@ -406,7 +410,7 @@ static void burst_into_two_pieces(unsigned slot, Object *o)
  * WHAT IT DOES: State 4 (a piece of the scene): substate 0 draws the tile script bits 4 to 6 of the start argument name; substate 1,
  * once the camera has brought it to the column in the argument's low digit, draws the next script, clears the next slot, starts
  * four pieces, records its event, plays sound $81 and leaps by the player's side ($FC00 up); substate 2 steps list $0C and, landed,
- * goes to state 2.
+ * goes to state 2. The substate is 0 when the state is entered, rises by one in cases 0 and 1 and is left in case 2 by the state change.
  * WAITS: no.
  */
 static void state_4(unsigned slot, Object *o)
@@ -426,7 +430,7 @@ static void state_4(unsigned slot, Object *o)
         sound_play(0x81);
         o->hitbox_on = 0x02;
         o->loop_flags |= 0x40;
-        o->vx = stage2_a_leap_speed(object_side_of_player(slot) & 0x01u);
+        o->vx = stage2_a_leap_speed(object_left_of_player(slot));
         object_set_vy_whole(o, -4);     /* the Y speed's fraction stays: live (gravity has been adding to it) */
         o->substate++;
         break;
@@ -435,7 +439,9 @@ static void state_4(unsigned slot, Object *o)
         if (object_stop_on_landing(slot, HEIGHT_PROBE, true, false) & PROBE_FLOOR)
             start_state_2(slot, o);
         break;
-    default: break;
+    default:
+        fprintf(stderr, "rondo: state_4 (kind $4E): sub-state %u is outside 0 to 2\n", (unsigned)(o->substate));
+        exit(1);
     }
 }
 
@@ -446,7 +452,8 @@ static void state_4(unsigned slot, Object *o)
  * @routine 051C:7BF List6ThenState2_051B
  * WHAT IT DOES: Counts BIG_CLOCK up, sends a hit object (under state $0B) to state $0B, and runs the handler of its state: 0 loads the
  * record (a negative start argument makes it a piece of the scene: no hit box, state 4), 2 walks, 3 stands, 4 the scene, 5
- * decides, 6 and 7 jump, 8 lands slowing, 9 faces off, 10 slows and lands, 11 bursts.
+ * decides, 6 and 7 jump, 8 lands slowing, 9 faces off, 10 slows and lands, 11 bursts. The table's entry 1 is not an address (word $0000
+ * in the overlay at $BDB6): a state 1 would be a kind $4E without bit 7 in its start argument, and the stream's (argument $CC) have it.
  * WAITS: no.
  */
 void stage2_kind_4e(unsigned slot)
@@ -482,6 +489,8 @@ void stage2_kind_4e(unsigned slot)
     case 9: face_off(slot, o); break;
     case 10: slow_and_land_list_14(slot, o); break;
     case 11: burst_into_two_pieces(slot, o); break;
-    default: break;
+    default:
+        fprintf(stderr, "rondo: stage2_kind_4e: state %u is outside 0, 2 to 11 (state 1 is table entry $0000)\n", (unsigned)(o->state));
+        exit(1);
     }
 }

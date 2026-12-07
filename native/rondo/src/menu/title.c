@@ -32,10 +32,12 @@ enum {
     BLINK_FROM = 2,
     WIPE_STEP = 2,
     WIPE_END = 0xE0,
+    WIPE_LINES = 0x100,                 /* the wipe's line is a byte: the wipe ends when the line reaches this */
     LOGO_WAITS = 10,
     LOGO_SOUND = 0x55,
     CYCLE_ADD = 0x49,
     CYCLE_END = 7,
+    COLOUR_VALUES = 0x200,              /* a colour is nine bits */
     END_WAIT = 0x20,
     SCROLL_IN_STEP = 8,
     TITLE_MAP_COLUMNS = 128,            /* the map's size the title sets (ex_scrsiz 3) */
@@ -102,7 +104,7 @@ static void title_set_up(void)
     if (save_read())
         g.title_save_read = 1;
     map_size_set(TITLE_MAP_COLUMNS, TITLE_MAP_ROWS);
-    list_channel_start(0, 2, 0);
+    list_channel_start(0, LIST_KIND_ONCE, 0);
     script_slot_start(0, 1, 0);
     g.raster_effect = 1;
     g.scroll_x[TITLE_LAYER] = scroll_with_px(g.scroll_x[TITLE_LAYER], 0x0300);      /* low byte 0, high byte 3: one whole pixel */
@@ -154,9 +156,10 @@ static void title_last_script(void)
 static void title_scroll_in(void)
 {
     title_tile_rows();
-    /* The pixel starts at $0300 (title_set_up) and the original wrote high byte 2 and took 8 off the low byte alone each frame: from
-       low byte 0 that is $02F8, $02F0 ... $0200, the same as taking 8 off the whole pixel (no borrow reaches the high byte before
-       the low byte is 0, where the step ends). */
+    /* The reference (rondoofblood menu/title.c TitleScrollIn, 00C1:084) writes the scroll's high byte 2 and takes 8 off the low byte
+       each frame, ending when the low byte is 0. The pixel starts at $0300 (title_set_up), so the first frame's high byte 2 and
+       low byte $F8 is $02F8, the pixel less 8, and so on to $0200, where the low byte is 0: taking 8 off the whole pixel gives the same
+       values and the same end. */
     g.scroll_x[TITLE_LAYER] = scroll_with_px(g.scroll_x[TITLE_LAYER], (uint16_t)(scroll_px(g.scroll_x[TITLE_LAYER]) - SCROLL_IN_STEP));
     if (scroll_px(g.scroll_x[TITLE_LAYER]) == 0x0200) {
         WAIT_BLINK = BLINK_COUNT;
@@ -186,8 +189,12 @@ static void title_blink(void)
  */
 static void title_wipe(void)
 {
-    g.raster_arg = (uint8_t)(g.raster_arg + WIPE_STEP);
-    if (g.raster_arg == 0) {
+    unsigned line = (unsigned)g.raster_arg + WIPE_STEP;
+
+    /* The original's line is a byte and its sum reaching exactly 256 (a sum of 0 in the byte, TitleWipe's `sum == 0`) ends the wipe;
+       a line starting odd never reaches it and runs on from 1 as the byte does. */
+    g.raster_arg = (uint8_t)(line % WIPE_LINES);
+    if (line == WIPE_LINES) {
         WAIT_HOLD = 1;
         g.game_sub_mode++;
         return;
@@ -225,7 +232,7 @@ static void title_logo_fade(void)
         WAIT_LOGO--;
         title_palette_rotate(1, 6);
     }
-    if (!(WAIT_BLINK & 0x80)) {
+    if (WAIT_BLINK >= 0) {
         title_palette_rotate(2, 6);
         WAIT_BLINK--;
         WAIT_HOLD = 3;
@@ -236,7 +243,7 @@ static void title_logo_fade(void)
             script_slot_start(0, 1, 2);
         return;
     }
-    if (WAIT_FADE & 0x80) {
+    if (WAIT_FADE < 0) {
         WAIT_HOLD = 1;
         g.game_sub_mode++;
         return;
@@ -256,19 +263,18 @@ static void title_logo_fade(void)
 static void title_cycle(void)
 {
     uint16_t colour, moved;
-    uint8_t low, high;
     unsigned palette;
 
     WAIT_HOLD++;
     if ((WAIT_HOLD & 0x03) != 0)
         return;
     palette_read(0, 1, &colour);
-    low = (uint8_t)(colour + CYCLE_ADD);
-    high = (uint8_t)((colour >> 8) + ((colour & 0xFF) + CYCLE_ADD > 0xFF ? 1 : 0));
-    moved = (uint16_t)(((high & 1) << 8) | low);
+    /* the colour is one nine-bit value: the original adds $49 to its low byte and the carry to its high byte, whose bit 0 is the
+       ninth bit, which is the nine-bit sum */
+    moved = (uint16_t)((colour + CYCLE_ADD) % COLOUR_VALUES);
     for (palette = 0; palette < 3; palette++)
         palette_write(palette * PALETTE_SIZE, 1, &moved);
-    if ((low & 0x07) == CYCLE_END) {
+    if ((moved & 0x07) == CYCLE_END) {
         WAIT_HOLD = 0xFF;
         g.game_sub_mode++;
     }
@@ -294,9 +300,10 @@ WaitRun title_frame(void)
         g.mode_done--;
         return WAIT_DONE;
     }
-    if (g.game_sub_mode < sizeof steps / sizeof steps[0])
-        steps[g.game_sub_mode]();
-    else
-        menu_unconverted("a title sub-mode past the table");
+    /* the original's table (00C1:802E) holds 13 words, sub-modes 0 to 12; the two words after it (0x1E20, 0x2040) are the bytes of
+       the next code */
+    if (g.game_sub_mode >= sizeof steps / sizeof steps[0])
+        menu_stop("title_frame", g.game_sub_mode, sizeof steps / sizeof steps[0]);
+    steps[g.game_sub_mode]();
     return WAIT_DONE;
 }

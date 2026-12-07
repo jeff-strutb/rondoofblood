@@ -10,7 +10,6 @@
 #include "player/maria_input.h"
 #include "player/maria_internal.h"
 #include "player/maria_state.h"
-#include "player/player_place.h"
 
 enum {
     FRAME_CROUCHED = 0x1B,              /* the frame the slide ends on */
@@ -91,13 +90,13 @@ void maria_state_slide_held(void)
     Ledge ledge;
 
     if (no_footing()) {
-        player_place_y_add(o, 1);
+        object_add_px_y_in_screen(o, 1);
         if (!no_footing()) {
             to_slide_air();
             return;
         }
-        player_place_y_add(o, -1);
-        player_place_y_add(o, -1);
+        object_add_px_y_in_screen(o, -1);
+        object_add_px_y_in_screen(o, -1);
         if (no_footing()) {
             to_slide_air();
             return;
@@ -143,7 +142,7 @@ void maria_state_slide(void)
         maria_state_slide_held();
         if (o->state != MARIA_STATE_CROUCH)
             return;
-        if (g.feet_on_mark == 0)
+        if (!g.feet_on_mark)
             return;
         maria_animation_set(ANIMATION_CRAWL);
         o->state = MARIA_STATE_SLIDE;
@@ -151,7 +150,7 @@ void maria_state_slide(void)
         return;
     }
     if (no_footing()) {
-        player_place_y_add(o, 1);
+        object_add_px_y_in_screen(o, 1);
         if (no_footing()) {
             to_slide_air();
             return;
@@ -159,7 +158,7 @@ void maria_state_slide(void)
     }
     maria_feet_marked();
     maria_animation_tick();
-    if (g.feet_on_mark == 0) {
+    if (!g.feet_on_mark) {
         slide_end();
         return;
     }
@@ -184,7 +183,7 @@ void maria_state_slide_air(void)
     maria_read_columns();
     if (maria_floor_check(&column) && !maria_solid_under_column(column)) {
         if ((uint16_t)o->vy < SLIDE_LAND_SLOW * 0x100u && (g.pad_held & PAD_JUMP_BIT) && (g.pad_held & SLIDE_LAND_HELD_UP)) {
-            player_place_y_add(o, -(int)g.column_row[column]);
+            object_add_px_y_in_screen(o, -(int)g.column_row[column]);
             maria_slide_start();
             return;
         }

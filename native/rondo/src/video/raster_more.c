@@ -2,7 +2,9 @@
  * raster_more.c: the raster effects past the first stage's, from src/rondo/system/raster.c. As raster.c's: an effect is the handler the
  * raster interrupt ran once for each band, and here its plan: the band whose scroll holds from each picture line, and what else the
  * handler wrote by line. The conventions the record's handlers use and these keep:
- *   - RasterBandThenLine(band, a) and RasterSetNextLine(a): `a` is the next interrupt's compare value; its picture line is a less 64.
+ *   - RasterBandThenLine(band, a) and RasterSetNextLine(a): `a` is the next interrupt's compare value, the picture line plus 64. Here every
+ *     split is held as its picture line (the compare less 64, shown beside each); a compare below 64 is no line of the picture and a split
+ *     there is at line 0, as before (top_clamped).
  *   - a table's "lines" bytes are picture lines (the handler adds $40 to make the compare); a table's Y adds go to the band's Y low.
  *   - the handlers' "background off" cleared bit 6 of the VDC's control, which is the SPRITE enable (bit 7 is the background's):
  *     here the sprites go off or on from the line (split_sprites_off_from).
@@ -11,10 +13,12 @@
  *
  * Which effect a stage uses is the stage's own record: effect 12 is the first stage's (raster.c), 21 the second's; the rest are the later
  * stages' (their entry records name them: the effect byte of each section's record).
- * Effects 26 and 27 read a mark per step of the table in RAM at $3F8F (g.raster_marks): $70 and $1C steps, $3F90 to $3FFF, the bytes stage
- * 16's shade (kind $2B, 18DD:134) marks and takes.
+ * Effects 26 and 27 read a mark per step of g.raster_marks: $70 and $1C steps, the bytes stage 16's shade (kind $2B) marks and takes.
+ * An effect number the table (RasterEffects, 32 words, effects 0 to 31) has but this file has no handler for stops the run.
  */
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "data/video_tables.h"
 #include "npce/npce.h"
@@ -25,15 +29,24 @@
 
 #define WORK 8
 #define MASK_BYTE 0xFFu
-#define FRAME_END_COMPARE 0x121u        /* the last compare the sprite colours' handlers set: past the picture's last line */
+#define FRAME_END_LINE 225u             /* the last split the sprite colours' handlers set, past the picture's last line: compare $121 = 289, less 64 */
 
-#define SPRITE_PALETTE_FIRST 0x101u     /* the colours the sprite flattening changes: $101 to $10F */
+#define SPRITE_COLOURS 0x100u           /* the palette numbers of the sprite colours: sprite palette p, colour c is this + 16 * p + c */
+#define SPRITE_PALETTE_FIRST (SPRITE_COLOURS + 1u)   /* the colours the sprite flattening changes: sprite palette 0, colours 1 to 15 */
 #define SPRITE_PALETTE_COUNT 15u
 #define FLAT_COLOUR 0x007u
 
-static uint32_t loc(unsigned compare)
+/* A split line from a value that may lie above the picture: the first line when it does (the compare was below 64). */
+static uint32_t top_clamped(int line)
 {
-    return split_line_of_compare(compare);
+    return line > 0 ? (uint32_t)line : 0;
+}
+
+/* The split line of an edge byte the original made a compare by adding $40 to it as a byte: the edge itself while the sum fits (edge below
+   $C0); from $C0 on the sum wraps to a compare below $40, which is the first line. Same line as the compare form on all 256 edges. */
+static uint32_t line_of_edge(uint8_t edge)
+{
+    return edge < 0xC0u ? edge : 0;
 }
 
 static void write_band(uint32_t line, unsigned band)
@@ -56,6 +69,11 @@ static void work_x_px(uint16_t pixel)
 static void work_y(uint16_t pixel)
 {
     g.band_y[WORK] = scroll_with_px(g.band_y[WORK], pixel);
+}
+
+static void work_y_screen(uint8_t screen)
+{
+    g.band_y[WORK] = scroll_with_screen(g.band_y[WORK], screen);
 }
 
 static void work_y_in_screen(uint8_t low)
@@ -108,14 +126,14 @@ static void flatten_colours(uint32_t line)
     for (unsigned i = 0; i < SPRITE_PALETTE_COUNT; i++)
         split_line_event(line, NPCE_LINE_PALETTE + (int)(SPRITE_PALETTE_FIRST + i), FLAT_COLOUR);
     for (unsigned i = 0; i < SPRITE_PALETTE_COUNT; i++)
-        split_line_event(loc(FRAME_END_COMPARE), NPCE_LINE_PALETTE + (int)(SPRITE_PALETTE_FIRST + i), saved[i]);
+        split_line_event(FRAME_END_LINE, NPCE_LINE_PALETTE + (int)(SPRITE_PALETTE_FIRST + i), saved[i]);
 }
 
 /*
  * @routine 0043:55C RasterEffect3
  * WHAT IT DOES: Raster effect 3: three bands, the first split moving with half of band 3's Y scroll: band 1 from the first line; the
- * split's compare is $AF less that half; the second band takes band 2 with its Y offset $6F; the last, band 0 at Y $BF, after compare $FF
- * less band 3's Y.
+ * split's line is 111 ($6F, compare $AF less 64) less that half; the second band takes band 2 with its Y offset $6F; the last, band 0 at Y $BF, at
+ * line 191 less band 3's Y (compare $FF less 64).
  */
 static void effect_3(uint32_t first)
 {
@@ -124,11 +142,11 @@ static void effect_3(uint32_t first)
 
     write_band(first, 1);
     work_y_in_screen(half);
-    line = loc((uint8_t)(0xAF - half));
+    line = top_clamped(111 - (int)half);    /* compare (uint8_t)($AF - half), half at most 127: no byte wrap; less 64 is 111 - half */
     work_x(2);
     work_y_plus(2, 0x6F);
     write_band(line, WORK);
-    line = loc((uint8_t)(0xFF - scroll_px_in_screen(g.band_y[3])));
+    line = top_clamped(191 - (int)scroll_px_in_screen(g.band_y[3]));    /* compare $FF - y, y a byte: no wrap; less 64 is 191 - y */
     work_x(0);
     work_y_in_screen(0xBF);
     write_band(line, WORK);
@@ -147,20 +165,20 @@ static void effect_4(uint32_t first)
 
 /*
  * @routine 0043:5CC RasterEffect5
- * WHAT IT DOES: Raster effect 5: four bands, split at compare $5F, $7F and $FF: band 1, then bands 2, 1 and 0 with Y offsets $1F, $3F, $BF.
+ * WHAT IT DOES: Raster effect 5: four bands, split at lines 31, 63 and 191 (compares $5F, $7F, $FF): band 1, then bands 2, 1 and 0 with Y offsets $1F, $3F, $BF.
  */
 static void effect_5(uint32_t first)
 {
     write_band(first, 1);
     work_x(2);
     work_y_plus(2, 0x1F);
-    write_band(loc(0x5F), WORK);
+    write_band(31, WORK);
     work_x(1);
     work_y_plus(1, 0x3F);
-    write_band(loc(0x7F), WORK);
+    write_band(63, WORK);
     work_x(0);
     work_y_plus(0, 0xBF);
-    write_band(loc(0xFF), WORK);
+    write_band(191, WORK);
 }
 
 /*
@@ -174,7 +192,7 @@ static void effect_6_7(uint32_t first, int words)
     uint32_t line;
 
     write_band(first, 4);
-    line = loc(0x67);
+    line = 39;                                              /* compare $67 = 103 */
     for (unsigned step = 1; step <= 5; step++)
         table_step(&line, words ? raster_step_effect7(step) : raster_step_effect6(step));
     work_x(1);
@@ -191,8 +209,8 @@ static void effect_6_7(uint32_t first, int words)
  * @routine 0043:74F RasterEffect8Step3
  * @routine 0043:730 RasterEffect8Step4
  * WHAT IT DOES: Raster effect 8: the most elaborate of the splits: band 5 scrolled one line further for its band, two bands from tables
- * (word Y offsets), band 0 at Y $6F, the sprites off below compare $DF, the sprite colours flattened (and the sprites off on the frames the
- * flicker mask says) from compare $E0, and put back at the frame's end.
+ * (word Y offsets), band 0 at Y $6F, the sprites off below line 159, the sprite colours flattened (and the sprites off on the frames the
+ * flicker mask says) from line 160, and put back at the frame's end.
  */
 static void effect_8(uint32_t first)
 {
@@ -202,15 +220,15 @@ static void effect_8(uint32_t first)
     band_y_high_add(5, 1);
     write_band(first, 5);
     band_y_high_add(5, -1);
-    line = loc(0x5F);
+    line = 31;                                              /* compare $5F = 95 */
     table_step(&line, raster_step_effect8(1));
     table_step(&line, raster_step_effect8(2));
     work_x(0);
     work_y(0x6F);
     write_band(line, WORK);
-    line = loc(0xDF);
+    line = 159;                                             /* compare $DF = 223 */
     split_sprites_off_from(line);
-    line = loc(0xE0);
+    line = 160;                                             /* compare $E0 = 224 */
     flatten_colours(line);
     mask = raster_flicker_mask(g.frame_count & 1u);
     if (!(mask & 0x40u))
@@ -218,33 +236,34 @@ static void effect_8(uint32_t first)
 }
 
 /* Effects 9 and 10: two bands of a three-step split, the last at a fixed Y. */
-static void three_step(uint32_t first, unsigned compare0, uint8_t y1, unsigned compare1, uint8_t y2)
+static void three_step(uint32_t first, uint32_t line0, uint8_t y1, uint32_t line1, uint8_t y2)
 {
     write_band(first, 0);
     work_x(1);
-    work_y((uint16_t)(0x100 | y1));
-    write_band(loc(compare0), WORK);
+    work_y_screen(1);
+    work_y_in_screen(y1);
+    write_band(line0, WORK);
     work_x(0);
     work_y(y2);
-    write_band(loc(compare1), WORK);
+    write_band(line1, WORK);
 }
 
 /*
  * @routine 0044:03D RasterEffect9
- * WHAT IT DOES: Raster effect 9: three bands, split at compare $7F and $BF: band 0, band 1 at Y $13F, band 0 at Y $7F.
+ * WHAT IT DOES: Raster effect 9: three bands, split at lines 63 and 127 (compares $7F, $BF): band 0, band 1 at Y $13F, band 0 at Y $7F.
  */
 static void effect_9(uint32_t first)
 {
-    three_step(first, 0x7F, 0x3F, 0xBF, 0x7F);
+    three_step(first, 63, 0x3F, 127, 0x7F);
 }
 
 /*
  * @routine 0044:07F RasterEffect10
- * WHAT IT DOES: Raster effect 10: three bands, split at compare $9F and $DF: band 0, band 1 at Y $15F, band 0 at Y $9F.
+ * WHAT IT DOES: Raster effect 10: three bands, split at lines 95 and 159 (compares $9F, $DF): band 0, band 1 at Y $15F, band 0 at Y $9F.
  */
 static void effect_10(uint32_t first)
 {
-    three_step(first, 0x9F, 0x5F, 0xDF, 0x9F);
+    three_step(first, 95, 0x5F, 159, 0x9F);
 }
 
 /*
@@ -268,7 +287,7 @@ static void effect_13(uint32_t first)
     band_y_high_add(4, 1);
     write_band(first, 4);
     band_y_high_add(4, -1);
-    line = loc(0x5F);
+    line = 31;                                              /* compare $5F = 95 */
     for (unsigned step = 1; step <= 4; step++)
         table_step(&line, raster_step_effect13(step));
     work_x(0);
@@ -280,16 +299,17 @@ static void effect_13(uint32_t first)
 
 /*
  * @routine 0044:1D1 RasterEffect14
- * WHAT IT DOES: Raster effect 14: band 4, then band 0 (Y high from band 0's, low $2F) from compare $6F, then the sprite colours flattened
- * from compare $0111 and put back at the frame's end.
+ * WHAT IT DOES: Raster effect 14: band 4, then band 0 (Y high from band 0's, low $2F) from line 47 (compare $6F), then the sprite colours flattened
+ * from line 209 (compare $0111) and put back at the frame's end.
  */
 static void effect_14(uint32_t first)
 {
     write_band(first, 4);
     work_x(0);
-    work_y((uint16_t)(scroll_screen(g.band_y[0]) * 256u + 0x2Fu));    /* band 0's Y screen (run-time), the pixel in the screen $2F */
-    write_band(loc(0x6F), WORK);
-    flatten_colours(loc(0x111));
+    work_y_screen(scroll_screen(g.band_y[0]));                         /* band 0's Y screen byte, the pixel in the screen $2F */
+    work_y_in_screen(0x2F);
+    write_band(47, WORK);                                              /* compare $6F = 111 */
+    flatten_colours(209);                                              /* compare $111 = 273 */
 }
 
 /*
@@ -299,8 +319,10 @@ static void effect_14(uint32_t first)
  */
 static void effect_15(uint32_t first)
 {
-    unsigned base = (uint8_t)(0xCF - g.water_line);
-    uint32_t line = loc(base);
+    /* The first split's compare is the byte (uint8_t)($CF - water): for water up to $CF no wrap and the line is $8F - water (compare less 64);
+       for water from $D0 the byte wraps to $1CF - water, a line of $18F - water. Later splits are two lines apart from it, the sum not a byte. */
+    int base = g.water_line <= 0xCFu ? 0x8F - (int)g.water_line : 0x18F - (int)g.water_line;
+    uint32_t line = top_clamped(base);
 
     write_band(first, 2);
     for (unsigned step = 1; step <= 0x14; step++) {
@@ -311,7 +333,7 @@ static void effect_15(uint32_t first)
         work_y((uint16_t)(stepped + 0x8F));
         work_x_band1_plus_wave(raster_water_wave(wave_phase(g.frame_tick, 3, step)));
         write_band(line, WORK);
-        line = loc(base + (step << 1));
+        line = top_clamped(base + (int)(step << 1));
     }
     work_x(0);
     work_y(0x1B7);
@@ -327,7 +349,7 @@ static void effect_16(uint32_t first)
     uint32_t line;
 
     write_band(first, 5);
-    line = loc(0x57);
+    line = 23;                                              /* compare $57 = 87 */
     for (unsigned step = 1; step <= 4; step++)
         table_step(&line, raster_step_effect16(step));
     work_x(1);
@@ -344,7 +366,7 @@ static void effect_17(uint32_t first)
     uint32_t line;
 
     write_band(first, 4);
-    line = loc(0x67);
+    line = 39;                                              /* compare $67 = 103 */
     for (unsigned step = 1; step <= 4; step++)
         table_step(&line, raster_step_effect17(step));
     work_x(2);
@@ -364,7 +386,7 @@ static void effect_19(uint32_t first)
 
     write_band(first, 0);
     split_sprites_off_from(first);
-    line = loc((uint8_t)(scroll_px_in_screen(g.band_y[5]) + 0x40u));
+    line = line_of_edge(scroll_px_in_screen(g.band_y[5]));
     write_band(line, 1);
     split_sprites_on_from(line);
     line = scroll_px_in_screen(g.band_y[6]);
@@ -382,9 +404,8 @@ static void effect_20(uint32_t first)
 {
     uint32_t line = first;
     unsigned step = 0;
-    unsigned guard;
 
-    for (guard = 0; guard < 8; guard++) {
+    for (;;) {                                  /* the step only goes up (0 to 4) and step 4 returns: at most five rounds */
         uint8_t edge;
 
         if (step == 0) {
@@ -395,16 +416,16 @@ static void effect_20(uint32_t first)
                 edge = 0x5F;
             else
                 step = 2;
-            line = loc((uint8_t)(edge + 0x40u));
+            line = line_of_edge(edge);
         } else if (step == 1) {
             write_band(line, 0);
             edge = scroll_px_in_screen(g.band_y[5]);
             if (edge >= 0x77) {
                 step = 4;
-                line = loc((uint8_t)(0xA7 + 0x40u));
+                line = 0xA7;                      /* compare $E7 */
             } else {
                 step = 2;
-                line = loc((uint8_t)(edge + 0x40u));
+                line = line_of_edge(edge);
             }
         } else if (step == 2) {
             write_band(line, 1);
@@ -415,13 +436,13 @@ static void effect_20(uint32_t first)
                 return;                         /* no compare is written: the effect ends here */
             if (edge >= 0xA7)
                 step = 4;
-            line = loc((uint8_t)(edge + 0x40u));
+            line = line_of_edge(edge);
         } else if (step == 3) {
             write_band(line, 6);
             split_sprites_on_from(line);
             step = 4;
             edge = scroll_px_in_screen(g.band_y[6]);
-            line = loc((uint8_t)((edge >= 0xA8 ? edge : 0xA7) + 0x40u));
+            line = line_of_edge(edge >= 0xA8 ? edge : 0xA7);
         } else {
             split_sprites_on_from(line);
             write_band(line, 4);
@@ -433,7 +454,7 @@ static void effect_20(uint32_t first)
 /*
  * @routine 0044:5A4 RasterEffect22
  * WHAT IT DOES: Raster effect 22: two bands: the working band at Y $110 (X from band 2) from the first line, then band 0 with Y low $27
- * more than band 0's, high 0, from compare $67.
+ * more than band 0's, high 0, from line 39 (compare $67).
  */
 static void effect_22(uint32_t first)
 {
@@ -442,19 +463,19 @@ static void effect_22(uint32_t first)
     write_band(first, WORK);
     work_x(0);
     work_y((uint8_t)(scroll_px_in_screen(g.band_y[0]) + 0x27u));
-    write_band(loc(0x67), WORK);
+    write_band(39, WORK);                                  /* compare $67 = 103 */
 }
 
 /*
  * @routine 0044:5E1 RasterEffect23
  * @routine 0044:609 RasterEffect29
  * @routine 0044:5FE RasterEffect25
- * WHAT IT DOES: Raster effects 23, 29 and 25: the sprite colours flattened and put back at the frame's end: 23 from compare $0101 (a first
- * compare, then the colours' steps), 29 from compare $0118, 25 at once.
+ * WHAT IT DOES: Raster effects 23, 29 and 25: the sprite colours flattened and put back at the frame's end: 23 from line 193 (compare $0101, a first
+ * compare, then the colours' steps), 29 from line 216 (compare $0118), 25 at once.
  */
-static void effect_23_29_25(uint32_t first, unsigned compare)
+static void effect_23_29_25(uint32_t first, uint32_t line)
 {
-    flatten_colours(compare == 0 ? first : loc(compare));
+    flatten_colours(line == 0 ? first : line);
 }
 
 /*
@@ -467,18 +488,18 @@ static void effect_24(uint32_t first)
 {
     uint32_t line;
     unsigned counter = g.wave_counter;
+    unsigned next_line = 191;                   /* compare $00FF = 255, less 64; the original keeps the compare in band 2's X pixel (nothing reads band 2 in this effect) */
 
-    g.band_x[2] = scroll_with_px(g.band_x[2], 0x00FF);
     write_band(first, 0);
-    line = loc(0xFF);
+    line = next_line;
     for (unsigned step = 1; step <= 0x10; step++) {
         unsigned beat = ((((counter >> 3) + step) & MASK_BYTE) >> 3) & 1u;
 
         work_y((uint8_t)((step - 1u) * 2u + scroll_px_in_screen(g.band_y[1])));
         work_x_band1_plus_wave(raster_deep_wave(wave_phase((uint8_t)counter, 3, step)));
         write_band(line, WORK);
-        g.band_x[2] = scroll_with_px(g.band_x[2], (uint16_t)(scroll_px(g.band_x[2]) + beat + 2u));
-        line = loc(scroll_px(g.band_x[2]));
+        next_line += beat + 2u;                 /* at most 191 + 16 * 3: the original's 16-bit compare does not wrap */
+        line = next_line;
     }
     write_band(line, 1);
 }
@@ -486,7 +507,21 @@ static void effect_24(uint32_t first)
 /* The mark of a step of the marked effects' table (see the file header). */
 static uint8_t mark_of(unsigned step)
 {
-    return g.raster_marks[step % RASTER_MARKS];
+    if (step >= RASTER_MARKS) {
+        fprintf(stderr, "rondo: mark_of: step %u, the marks table has %u\n", step, (unsigned)RASTER_MARKS);
+        exit(1);
+    }
+    return g.raster_marks[step];
+}
+
+/* Whether a step of the table is marked (the original's bit 7 of the same byte). */
+static bool marked_of(unsigned step)
+{
+    if (step >= RASTER_MARKS) {
+        fprintf(stderr, "rondo: marked_of: step %u, the marks table has %u\n", step, (unsigned)RASTER_MARKS);
+        exit(1);
+    }
+    return g.raster_marked[step];
 }
 
 /* Effects 26 and 27: a table of bands in RAM, each marked: bit 7 clear stands still, set follows the deep wave. Each step is a line or eight apart. */
@@ -496,25 +531,28 @@ static void marked_bands(uint32_t first, unsigned limit, unsigned shift)
     uint8_t counter = g.wave_counter;
 
     write_band(first, 0);
-    line = loc(0x41);
+    line = 1;                                                /* compare $41 = 65 */
     for (unsigned step = 1; step < limit; step++) {
         uint8_t mark = mark_of(step);
+        bool marked = marked_of(step);
 
         uint8_t y_in_screen = (uint8_t)(((step - 1u) << shift) + 1u);
 
-        if (!(mark & 0x80u)) {
-            work_y(y_in_screen);                                  /* the pixel: high byte 0, low byte the step's */
+        if (!marked) {
+            work_y_screen(0);                                     /* the pixel: screen byte 0, in-screen byte the step's */
+            work_y_in_screen(y_in_screen);
             work_x_px(0x100);
         } else {
             unsigned index = (unsigned)(((counter >> 2) + step) & 7u);         /* the word at twice it */
 
-            work_y((uint16_t)(0x100u | y_in_screen));             /* high byte 1 */
+            work_y_screen(1);
+            work_y_in_screen(y_in_screen);
             work_x_px(raster_deep_wave(index));
         }
         /* the mark added to the pixel in the screen: the carry out is dropped, the screen stays */
-        g.band_x[WORK] = scroll_with_px_in_screen(g.band_x[WORK], (uint8_t)(scroll_px_in_screen(g.band_x[WORK]) + (mark & 0x7Fu)));
+        g.band_x[WORK] = scroll_with_px_in_screen(g.band_x[WORK], (uint8_t)(scroll_px_in_screen(g.band_x[WORK]) + mark));
         write_band(line, WORK);
-        line = loc(((step << shift) + 0x41u) & 0x1FFu);
+        line = (step << shift) + 1u;                        /* compare (step << shift) + $41, less 64; at most $121 less 64 = 225, no mask needed */
     }
     write_band(line, 1);
 }
@@ -539,7 +577,7 @@ static void effect_27(uint32_t first)
 
 /*
  * @routine 0044:7A0 RasterEffect28
- * WHAT IT DOES: Raster effect 28: a band every two lines from compare $A7, each shaking a pixel or two sideways, now and then, at random:
+ * WHAT IT DOES: Raster effect 28: a band every two lines from line 103 (compare $A7), each shaking a pixel or two sideways, now and then, at random:
  * band 3, then ten steps with band 3's X (when the frame's count and the step land on zero the random byte's low bit plus one is added),
  * then band 0 at Y $7F.
  */
@@ -548,7 +586,7 @@ static void effect_28(uint32_t first)
     uint32_t line;
 
     write_band(first, 3);
-    line = loc(0xA7);
+    line = 103;                                              /* compare $A7 = 167 */
     for (unsigned step = 1; step < 0x0C; step++) {
         unsigned shake = (((unsigned)(g.frame_tick >> 3) + step) & MASK_BYTE) >> 1;
 
@@ -561,7 +599,7 @@ static void effect_28(uint32_t first)
         if ((shake & 0x0Fu) == 0)
             work_x_px((uint16_t)(scroll_px(g.band_x[WORK]) + 1u + ((g.random >> 24) & 1u)));
         write_band(line, WORK);
-        line = loc(((step << 1) + 0xA9u) & 0x1FFu);
+        line = (step << 1) + 105u;                         /* compare (step << 1) + $A9, less 64; at most $0B * 2 + 105 = 127 */
     }
     work_x(0);
     work_y(0x7F);
@@ -577,7 +615,7 @@ static void effect_30(uint32_t first)
     uint32_t line;
 
     write_band(first, 1);
-    line = loc(0x8F);
+    line = 79;                                              /* compare $8F = 143 */
     for (unsigned step = 1; step <= 3; step++)
         table_step(&line, raster_step_effect30(step));
     work_x(0);
@@ -587,12 +625,12 @@ static void effect_30(uint32_t first)
 
 /*
  * @routine 0045:09B RasterEffect31
- * WHAT IT DOES: Raster effect 31: the sprites off from the first line and back on from compare $57, with band 1's Y low set to $17 for
- * its band; then band 0 at Y $A7 from compare $E7.
+ * WHAT IT DOES: Raster effect 31: the sprites off from the first line and back on from line 23 (compare $57), with band 1's Y low set to $17 for
+ * its band; then band 0 at Y $A7 from line 167 (compare $E7).
  */
 static void effect_31(uint32_t first)
 {
-    uint32_t line = loc(0x57);
+    uint32_t line = 23;                                   /* compare $57 = 87 */
 
     split_sprites_off_from(first);
     split_sprites_on_from(line);
@@ -600,10 +638,10 @@ static void effect_31(uint32_t first)
     write_band(line, 1);
     work_x(0);
     work_y(0xA7);
-    write_band(loc(0xE7), WORK);
+    write_band(167, WORK);                                /* compare $E7 = 231 */
 }
 
-bool plan_more_effects(uint8_t effect, uint32_t first)
+void plan_more_effects(uint8_t effect, uint32_t first)
 {
     switch (effect) {
     case 3: effect_3(first); break;
@@ -623,16 +661,17 @@ bool plan_more_effects(uint8_t effect, uint32_t first)
     case 19: effect_19(first); break;
     case 20: effect_20(first); break;
     case 22: effect_22(first); break;
-    case 23: effect_23_29_25(first, 0x101); break;
+    case 23: effect_23_29_25(first, 193); break;
     case 24: effect_24(first); break;
     case 25: effect_23_29_25(first, 0); break;
     case 26: effect_26(first); break;
     case 27: effect_27(first); break;
     case 28: effect_28(first); break;
-    case 29: effect_23_29_25(first, 0x118); break;
+    case 29: effect_23_29_25(first, 216); break;
     case 30: effect_30(first); break;
     case 31: effect_31(first); break;
-    default: return false;
+    default:
+        fprintf(stderr, "rondo: plan_more_effects: raster effect %u has no handler here\n", effect);
+        exit(1);
     }
-    return true;
 }

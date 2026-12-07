@@ -11,6 +11,7 @@
 #include "object/object.h"
 #include "object/stage6.h"
 #include "object/stage6_b.h"
+#include "system/progress.h"
 
 /* Kind $3F, the platforms (and their partner pair, whose slot a pair keeps in its start argument), and the rise that sounds with
    them: their own state. */
@@ -60,10 +61,12 @@ OBJECT_OWN_FITS(FallVoice);
 #define SLOT_SHAKEN 0x2Fu
 #define STATE_SINK 1u
 #define STATE_RISE 2u
+#define STATE_REST 3u                   /* the state from which the pair rests (the reference's last arm takes every state from here on) */
 #define DAMAGING_HIT 5u
 #define SHAKE_FRAMES 0x18u
 #define DROP_PULL 0x28                  /* a falling block's Y speed gains this each frame (8.8) */
 #define DROP_SPEED 3                    /* the whole part of the dropped block's Y speed (pixels a frame) */
+#define DROPPED_OFF_PIXEL 0x80u         /* a dropped block is removed once its Y screen is set and its pixel in the screen is this or more */
 #define DROP_NEAR 8u                    /* it counts as having dropped on the pair within this many pixels above it */
 #define SLOT_FIRST_ENEMY 0x10u
 #define SLOT_END_SEARCH 0x50u
@@ -112,9 +115,9 @@ static void sink_pair(unsigned slot)
 
     stage6_sound_once(slot);
     /* the pixels' low bytes alone move (no carry or borrow into the screens): the screens are the stage's places (live) */
-    object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(o) + 1));
+    object_add_px_y_in_screen(o, 1);
     move_second_y(slot, 1);
-    object_set_px_y_in_screen(&g.objects[partner], (uint8_t)(object_px_y_in_screen(&g.objects[partner]) - 1));
+    object_add_px_y_in_screen(&g.objects[partner], -1);
     move_second_y(partner, -1);
     object_set_px_x_in_screen(&g.objects[SLOT_SHAKER], (uint8_t)(stage6_random_minus_one_to_one() + object_px_x_in_screen(&g.objects[SLOT_SHAKEN])));
     object_set_px_y_in_screen(&g.objects[SLOT_SHAKER], (uint8_t)(stage6_random_minus_one_to_one() + object_px_y_in_screen(&g.objects[SLOT_SHAKEN])));
@@ -191,6 +194,10 @@ void stage6_kind_3f(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
+    if (o->state >= STATE_REST) {
+        rest_pair(slot);
+        return;
+    }
     switch (o->state) {
     case 0:
         (void)object_load_record(slot);
@@ -215,9 +222,6 @@ void stage6_kind_3f(unsigned slot)
         break;
     case STATE_RISE:
         rise_pair(slot);
-        break;
-    default:
-        rest_pair(slot);
         break;
     }
 }
@@ -261,7 +265,7 @@ void stage6_kind_43(unsigned slot)
     }
     if (BLOCK_DROPPING(o) != 0) {               /* dropped: falls until it is off the bottom */
         object_apply_velocity(slot);
-        if (object_y_screen(o) == 0 || (object_px_y_in_screen(o) & 0x80u) == 0)
+        if (object_y_screen(o) == 0 || object_px_y_in_screen(o) < DROPPED_OFF_PIXEL)
             return;
         object_clear(slot);
         return;
@@ -375,5 +379,5 @@ void stage6_face_the_player_in_some_states(unsigned slot)
 
     if (stage6_faces_player(o->state) == 0)
         return;
-    o->facing_left = object_side_of_player(slot) & 0x01u;
+    o->facing_left = object_left_of_player(slot);
 }

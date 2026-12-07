@@ -1,9 +1,11 @@
 /*
  * gate.c: the stage's gate (kind $19, the record's src/rondo/object/stage00_objects_a.c 0250:1BB, stage_pickups.c 0250:1DB to
  * 0250:2C4 and stage_attack.c 0250:1EF). A door the player goes through: it waits shut (state 1) until he touches it ready, sets the
- * stage's way out, waits for the room (state 2), opens a step every four frames (3), advances (4) and closes (5). The same code
- * and tables lie at the same addresses in stage 1's and stage 2's overlays.
+ * stage's way out, waits for the room (state 2), opens a step every four frames (3), advances (4) and closes (5).
  */
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "audio/audio.h"
 #include "data/gate_tables.h"
 #include "object/gate.h"
@@ -16,10 +18,10 @@
 #define STATE_RISE 3u
 #define STATE_ADVANCE 4u
 #define STATE_FALL 5u
+#define STATE_OVER 6u                   /* table entry 6 is $99EA, the handler that only returns (stage00_objects_a.c STAGE_GATE_NOTHING; StageGateByStateAt runs no handler for it) */
 #define STEP_FRAMES 4u                  /* frames to a step of the opening */
 #define STEPS_OPEN 4u                   /* the opening's steps */
 #define GATE_SOUND 0x71u
-#define DOOR_FADE 0x0Cu                 /* the fader's kind when a door takes the player: the CD fades out */
 #define LIST_CHANNEL_GATE 5u            /* the list channel a gate's frames are drawn through */
 #define LIST_CHANNEL_DOOR 6u
 #define CAMERA_MODE_LOCKED_A 0x01u      /* the camera modes a door ends */
@@ -27,10 +29,10 @@
 #define SUB_STEP_LEAVE 3u
 #define STAGE_ROOM_READY 2u             /* the stage's step 2: the room is up */
 
-/* The gate's own state: the frames before its next step, and the step of its opening, 0 to 3. */
+/* The gate's own state: the frames before its next step, and the step of its opening, 0 to 3 (the fall counts it down through 0 to -1). */
 typedef OBJECT_OWN_VIEW {
     uint8_t wait;
-    uint8_t step;
+    int8_t step;
 } Gate;
 OBJECT_OWN_FITS(Gate);
 #define GATE_WAIT(o) (OBJECT_OWN(Gate, o)->wait)
@@ -79,11 +81,11 @@ static void gate_door_touched(unsigned slot)
         g.raster_effect = 0;
         g.camera_mode = 0;
         if (high != 0xF0u)
-            list_channel_start(LIST_CHANNEL_DOOR, 2, (uint8_t)((high >> 4) | 0x80u));
+            list_channel_start(LIST_CHANNEL_DOOR, LIST_KIND_ONCE, (uint8_t)((high >> 4) | 0x80u));
         return;
     }
     if (o->start_arg >= 2 && o->start_arg < 6)
-        music_fade(DOOR_FADE);
+        music_fade(MUSIC_FADE_CD_SHORT);
 }
 
 /*
@@ -105,7 +107,7 @@ static void gate_frame(unsigned slot)
 
     GATE_WAIT(o) = STEP_FRAMES;
     o->frame = (uint8_t)(gate_first_frame(side) + GATE_STEP(o));
-    list_channel_start(LIST_CHANNEL_GATE, 2, (uint8_t)(o->frame + gate_list_offset(side)));
+    list_channel_start(LIST_CHANNEL_GATE, LIST_KIND_ONCE, (uint8_t)(o->frame + gate_list_offset(side)));
 }
 
 /*
@@ -160,7 +162,7 @@ static void gate_fall(unsigned slot)
 
     if (--GATE_WAIT(o) != 0)
         return;
-    if (!(--GATE_STEP(o) & 0x80u)) {
+    if (--GATE_STEP(o) >= 0) {
         gate_frame(slot);
         return;
     }
@@ -170,8 +172,9 @@ static void gate_fall(unsigned slot)
 
 /*
  * @routine 0250:1BB StageGateByState
- * WHAT IT DOES: Goes to the state's handler of the gate (the table at $99CD: show, door, wait for the room, rise, advance, fall;
- * the last, and any past it, do nothing).
+ * WHAT IT DOES: Goes to the state's handler of the gate (the table at $99CD has seven words, read from the stage overlay: 99DB show, 99EF door, 9A55 wait for the
+ * room, 9A5F rise, 9A9D advance, 9AC4 fall, 99EA the RTS that only returns (state 6). The eighth word read is the bytes of
+ * StageGateShow's code at $99DB, so states 7 and up have no entry).
  * WAITS: no.
  */
 void object_kind_19(unsigned slot)
@@ -183,6 +186,10 @@ void object_kind_19(unsigned slot)
     case STATE_RISE: gate_rise(slot); break;
     case STATE_ADVANCE: gate_advance(slot); break;
     case STATE_FALL: gate_fall(slot); break;
-    default: break;
+    case STATE_OVER: break;                 /* entry 6 is STAGE_GATE_NOTHING: StageGateByStateAt (stage00_objects_a.c:51-70) runs no handler */
+    default:
+        fprintf(stderr, "rondo: object_kind_19: gate state %u is past the table (entries 0 to %u)\n",
+                (unsigned)g.objects[slot].state, STATE_OVER);
+        exit(1);
     }
 }

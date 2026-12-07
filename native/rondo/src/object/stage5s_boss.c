@@ -12,7 +12,9 @@
 #include "data/stage5s_tables.h"
 #include "math/math.h"
 #include "object/stage5s.h"
+#include "object/stage5_level.h"
 #include "system/channels.h"
+#include "object/stage5_stop.h"
 
 #define FREE_FIRST_SLOT 0x30u
 #define FREE_END_SLOT 0x40u
@@ -24,7 +26,7 @@ typedef OBJECT_OWN_VIEW {
     uint8_t walk_dir;
     uint8_t frames;                     /* counts every frame */
     uint8_t marks_passed;               /* the health thresholds it has passed */
-    uint16_t wave_angle;                /* its high byte the angle of its swim's bob and its wave's sweep */
+    uint16_t wave_angle;                /* the angle of its swim's bob and its wave's sweep, 8.8 (angle_of, set_angle) */
     uint8_t wave;                       /* the wave it sweeps (0 to 3) */
     uint8_t next_sound;                 /* the angle at which its wave next sounds $A3; 0 none */
 } Stage5sBoss;
@@ -35,9 +37,15 @@ static Stage5sBoss *own(unsigned slot)
     return OBJECT_OWN(Stage5sBoss, &g.objects[slot]);
 }
 
+/* The angle is the whole part (the high byte) of the 8.8 wave_angle; setting it keeps the fraction. */
 static uint8_t angle_of(const Stage5sBoss *b)
 {
     return (uint8_t)(b->wave_angle >> 8);
+}
+
+static void set_angle(Stage5sBoss *b, uint8_t angle)
+{
+    b->wave_angle = (uint16_t)step_with_whole((int16_t)b->wave_angle, (int8_t)angle);
 }
 
 static void restart_list(Object *o)
@@ -76,7 +84,7 @@ static uint8_t back_of_screen_x(void)
 
 /* ---- on the shore ---- */
 
-/* @routine 09EA:6CC: kept between map X $0248 and $0330: past either it steps back. */
+/* @routine 09EA:6CC WalkAndTurnAtEdges: it turns round on map page 3 from the low byte $30 on, and on any other page below the low byte $48. */
 static void walk_bounds(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -84,9 +92,9 @@ static void walk_bounds(unsigned slot)
     bool back;
 
     object_apply_velocity_x(slot);
-    /* the map X as one 16-bit sum (the carry into the screen byte is the word add's own) */
-    map = (uint16_t)(object_px_x(o) + scroll_level_x(0));
-    back = (map >> 8) == 3 ? (uint8_t)map >= 0x30 : (uint8_t)map < 0x48;
+    /* WalkAndTurnAtEdges (enemies_stage09_temp.c:195-198): the sum's screen byte is 3: the low byte $30 or more; any other: the low byte under $48 (the test is on the byte within every page, not a threshold on the whole sum) */
+    map = level_x_of(o);
+    back = level_screen(map) == 3 ? level_in_screen(map) >= 0x30 : level_in_screen(map) < 0x48;
     if (!back)
         return;
     object_negate_velocity_x(slot);
@@ -155,15 +163,16 @@ static void at_least_3_frames_unhit(Object *o)
 
 /* ---- in the water ---- */
 
-/* @routine 09EB:16F: past map X $0100 to $01BF or from $03C0 on. */
+/* @routine 09EB:16F InWindowRange: map page 3 or more with the low byte $C0 or more, or page 1 with the low byte under $C0. */
 static bool swim_at_edge(const Object *o)
 {
-    unsigned low = (unsigned)object_px_x_in_screen(o) + scroll_px_in_screen(g.scroll_x[0]);
-    uint8_t high = (uint8_t)(object_x_screen(o) + g.x_hi_screen[0] + (low >> 8));
+    /* InWindowRange (enemies_stage09_temp.c:893-905): the sum's screen byte 3 or more: the byte within it $C0 or more; 1: under $C0; else out */
+    uint16_t map = level_x_of(o);
+    uint8_t page = level_screen(map);
 
-    if (high >= 3)
-        return (uint8_t)low >= 0xC0;
-    return high == 1 && (uint8_t)low < 0xC0;
+    if (page >= 3)
+        return level_in_screen(map) >= 0xC0;
+    return page == 1 && level_in_screen(map) < 0xC0;
 }
 
 /* @routine 09EB:14D: at an edge, the next swim step picked at random.
@@ -181,12 +190,12 @@ static void swim_start(unsigned slot, uint8_t y)
 {
     Object *o = &g.objects[slot];
 
-    o->vx = stage5s_boss_swim_vx(object_player_distance_sum(slot, false) & 0x03u);
+    o->vx = stage5s_boss_swim_vx(object_player_distance_sum(slot) & 0x03u);
     /* its Y's screen is 0 from state 8 on and its bob (at most 53 pixels about $48 or $58) never leaves it: the whole pixel is y */
-    o->y = (o->y & 0xFFu) | (uint32_t)y << 8;
-    own(slot)->wave_angle &= 0x00FFu;
+    object_set_px_y(o, y);
+    set_angle(own(slot), 0);
     o->substate++;
-    if (object_side_of_player(slot) & 0x01u)
+    if (object_left_of_player(slot))
         object_negate_velocity_x(slot);
 }
 
@@ -249,7 +258,6 @@ static void run_state(unsigned slot)
     Object *o = &g.objects[slot];
     Stage5sBoss *b = own(slot);
     FrameStep step;
-    uint32_t product;
 
     switch (o->state) {
     case 0:                             /* @routine 09EA:664: its record, the gauge, kind $22 in slot $11 and $27 in slot $12 */
@@ -312,7 +320,7 @@ static void run_state(unsigned slot)
             start_with_facing(0x28, slot, t);
         }
         restart_list(o);
-        o->x = (o->x & 0xFFu) | (uint32_t)back_of_screen_x() << 8;        /* screen 0, pixel back_of_screen_x; its fraction stays */
+        object_set_px_x(o, back_of_screen_x());        /* screen 0, pixel back_of_screen_x; its fraction stays */
         object_set_px_y(o, 0xFFC0);
         o->vy = 0;
         o->frame = 0;
@@ -348,8 +356,7 @@ static void run_state(unsigned slot)
             swim_start(slot, 0x48);
             break;
         case 2:                         /* @routine 09EB:1C7: bobs */
-            product = scale_by_cosine(angle_of(b), 0x0150);
-            o->vy = (int16_t)(uint16_t)(product >> 8);
+            o->vy = scale_by_cosine(angle_of(b), 0x0150);
             object_apply_velocity(slot);
             b->wave_angle = (uint16_t)(b->wave_angle + 0x0100u);
             swim_edge_check(slot);
@@ -364,6 +371,7 @@ static void run_state(unsigned slot)
             swim_edge_check(slot);
             break;
         default:
+            stage5_stop("StepFacingAndJump", "substate", (unsigned)(o->substate), 5u);
             break;
         }
         break;
@@ -377,7 +385,7 @@ static void run_state(unsigned slot)
             object_start_at_place(0x2C, slot, t);
         }
         restart_list(o);
-        o->x = (o->x & 0xFFu) | (uint32_t)back_of_screen_x() << 8;        /* screen 0, pixel back_of_screen_x; its fraction stays */
+        object_set_px_x(o, back_of_screen_x());        /* screen 0, pixel back_of_screen_x; its fraction stays */
         object_set_px_y(o, 0x0180);
         b->wait = 0xE0;
         o->state++;
@@ -397,7 +405,7 @@ static void run_state(unsigned slot)
     case 0x0C:                          /* @routine 09EB:2AD: the wave rises, lifting the player on it */
         if (object_contact_with_player(slot, 0x20, 0x2C))
             /* the player's Y pixel low byte alone, no borrow into its screen (live) */
-            object_set_px_y_in_screen(&g.objects[0], (uint8_t)(object_px_y_in_screen(&g.objects[0]) - 2u));
+            object_add_px_y_in_screen(&g.objects[0], -2);
         g.player_push &= PLAYER_PUSH_KEPT;
         shake();
         (void)step_list(slot, S5B_LIST_RISE);
@@ -409,35 +417,34 @@ static void run_state(unsigned slot)
             break;
         b->next_sound = 0x40;
         sound_play(0xA3);
-        o->y = (o->y & 0xFFu) | 0xA400u;    /* the test just above left only with its Y screen 0; its fraction stays */
+        object_set_px_y(o, 0xA4);    /* the test just above left only with its Y screen 0; its fraction stays */
         o->touch_hit = 3;
         g.level_y_word = 0;
         g.raster_effect = 0;
         g.raster_arg = 0;
-        b->wave_angle &= 0x00FFu;
+        set_angle(b, 0);
         o->state++;
         break;
     case 0x0D: {                        /* @routine 09EB:32B: the wave sweeps by the cosine of its angle */
         Stage5sBoss *w = b;
-        uint32_t sum;
+        uint16_t before;
 
         (void)step_list(slot, S5B_LIST_RISE);
-        o->y = (o->y & 0xFFu) | 0xA400u;    /* state $0D is entered with its Y screen 0 and nothing moves it in Y here; its fraction stays */
+        object_set_px_y(o, 0xA4);    /* state $0D is entered with its Y screen 0 and nothing moves it in Y here; its fraction stays */
         (void)object_contact_with_player(slot, 0x20, 0x2C);
         g.player_push &= PLAYER_PUSH_KEPT;
         every_64(slot);
-        product = scale_by_cosine(angle_of(w), stage5s_boss_wave_speed(w->wave));
-        o->vx = (int16_t)(uint16_t)(product >> 8);
+        o->vx = scale_by_cosine(angle_of(w), stage5s_boss_wave_speed(w->wave));
         object_apply_velocity_x(slot);
-        sum = (uint32_t)w->wave_angle + stage5s_boss_wave_step(w->wave);
-        w->wave_angle = (uint16_t)sum;
+        before = w->wave_angle;
+        w->wave_angle = (uint16_t)(before + stage5s_boss_wave_step(w->wave));
         wave_sound(slot);
-        if (sum <= 0xFFFFu)
+        if (w->wave_angle >= before)        /* the angle went all the way round when the sum is below what it was */
             break;
         w->next_sound = 0x40;
         sound_play(0xA3);
         w->wave_angle = 0;
-        o->x = (o->x & 0xFFu) | (uint32_t)back_of_screen_x() << 8;        /* screen 0, pixel back_of_screen_x; its fraction stays */
+        object_set_px_x(o, back_of_screen_x());        /* screen 0, pixel back_of_screen_x; its fraction stays */
         w->wave = (uint8_t)((w->wave + 1u) & 0x03u);
         break;
     }
@@ -474,11 +481,17 @@ static void run_state(unsigned slot)
             g.level_y_word = 0;
             object_clear(slot);
             break;
+        case 2:                         /* the table's third word is $B4AA, an RTS (the last byte of RideWaterThrowing09EB, enemies_stage09_temp.s 09EB:465): nothing */
+            break;
         default:
+            stage5_stop("JumpByPhaseTable09EB431", "substate", (unsigned)(o->substate), 3u);
             break;
         }
         break;
+    case 0x10:                          /* the table's 17th word is $AEA1, an RTS (the last byte of WalkTowardPlayer, 09EA:689): nothing */
+        break;
     default:
+        stage5_stop("JumpByStateTableF", "state", (unsigned)(o->state), 17u);
         break;
     }
 }
@@ -498,16 +511,16 @@ void stage5s_kind_21(unsigned slot)
 
     b->frames++;
     if (g.speed_x[0] == 0 && stage5s_boss_faces(o->state))                       /* @routine 09EA:55A */
-        o->facing_left = object_side_of_player(slot) & 0x01u;
+        o->facing_left = object_left_of_player(slot);
     row = stage5s_boss_hit_row(o->state);                                       /* @routine 09EA:588 */
-    if (row != 0 && hit_damage(OVERLAY_SECTOR_09E9, o->damage_row, o->hit_taken) != 0) {
+    if (row != 0 && hit_damage(OBJECT_TABLES_STAGE5S, o->damage_row, o->hit_taken) != 0) {
         o->state = stage5s_boss_hit_state(row);
         sound_play(0x9F);
         o->substate = 0;
         restart_list(o);
     }
     if (o->state != 0) {                                                        /* @routine 09EA:5CB */
-        bool passed = b->marks_passed == 2 ? (o->health & 0x80u) != 0
+        bool passed = b->marks_passed == 2 ? object_health_none(o)
                                             : o->health < stage5s_boss_health_mark(b->marks_passed);
 
         if (passed) {

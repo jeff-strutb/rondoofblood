@@ -11,12 +11,13 @@
  */
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "player/player_internal.h"
 #include "player/player_state.h"
 #include "player/player_terrain.h"
-#include "player/player_place.h"
 
 enum {
     FACING_RIGHT = 0,
@@ -26,6 +27,7 @@ enum {
     STAND_STEP_CRASH = 2,
     CROUCH_STEP_DOWN = 0,
     CROUCH_STEP_ATTACK = 1,
+    CROUCH_STEP_NOTHING = 2,            /* the table's entry is A8AA, an RTS */
     CROUCH_STEP_END = 3,
     CROUCH_STEP_RISE = 4,
     ANIM_WALK = 0x00,
@@ -228,7 +230,7 @@ static void stand_step_attack(void)
         player_turn_on_press();
     if (g.attack_kind == 0 && g.objects[OBJECT_WHIP].kind == WHIP_KIND && ANIMATION_AT(o) < ATTACK_CROUCH_UNTIL &&
         player_up_held()) {
-        ANIMATION(o) = ATTACK_CROUCH_ANIMATION;
+        o->animation = ATTACK_CROUCH_ANIMATION;
         player_animation_tick();
         o->state = STATE_CROUCH;
         return;
@@ -326,8 +328,10 @@ void player_state_stand(void)
         stand_step_crash();
         break;
     default:
-        /* the original's table has three words; a step past them is never set */
-        break;
+        /* PlayerStandHandlers (0xA3DB, sector $1B9 off $3DB) has three words, steps 0 to 2: A3E1 A2FD A358; the word after them
+         * (2320) is not code. */
+        fprintf(stderr, "player_state_stand: step %u, the table has 3 steps (0 to 2)\n", SUBSTATE(richter()));
+        exit(1);
     }
 }
 
@@ -348,7 +352,7 @@ void player_state_walk(void)
 
     player_read_columns();
     if (!player_floor_check(NULL)) {
-        player_place_y_add(o, 1);
+        object_add_px_y_in_screen(o, 1);
         player_read_columns();
         if (!player_floor_check(NULL)) {
             player_to_fall();
@@ -380,12 +384,12 @@ void player_state_walk(void)
     player_animation_tick();
     held = g.pad_held;
     if (held & (o->facing_left == FACING_RIGHT ? PAD_RIGHT_BIT : PAD_LEFT_BIT)) {
-        ANIMATION(o) = ANIM_WALK;
+        o->animation = ANIM_WALK;
         player_speed_walk();
         return;
     }
     if ((g.pad_held & PAD_ATTACK_BIT) && (g.pad_held & (o->facing_left == FACING_RIGHT ? PAD_LEFT_BIT : PAD_RIGHT_BIT))) {
-        ANIMATION(o) = ANIM_WALK_BACK;
+        o->animation = ANIM_WALK_BACK;
         player_speed_backstep();
         return;
     }
@@ -403,7 +407,7 @@ void player_state_walk(void)
  */
 static void crouch_step_down(void)
 {
-    uint8_t bits;
+    bool right_pressed, left_pressed;
 
     player_read_columns();
     if (player_has_no_footing()) {
@@ -428,9 +432,11 @@ static void crouch_step_down(void)
         SUBSTATE(richter()) = CROUCH_STEP_RISE;
         return;
     }
-    bits = (uint8_t)(g.pad_pressed & PAD_HORIZONTAL);
-    if (bits != 0 && bits != PAD_HORIZONTAL)
-        richter()->facing_left = bits == PAD_RIGHT_BIT ? FACING_RIGHT : FACING_LEFT;
+    /* RichterCrouchStep0: a press of right alone or of left alone turns him (both or neither leave him) */
+    right_pressed = (g.pad_pressed & PAD_RIGHT_BIT) != 0;
+    left_pressed = (g.pad_pressed & PAD_LEFT_BIT) != 0;
+    if (right_pressed != left_pressed)
+        richter()->facing_left = left_pressed ? FACING_LEFT : FACING_RIGHT;
 }
 
 /*
@@ -454,7 +460,7 @@ static void crouch_step_attack(void)
         player_turn_on_press();
     if (ANIMATION_AT(o) < ATTACK_CROUCH_UNTIL && !player_up_held()) {
         o->state = STATE_STAND;
-        ANIMATION(o) = ATTACK_STAND_ANIMATION;
+        o->animation = ATTACK_STAND_ANIMATION;
         player_animation_tick();
         return;
     }
@@ -543,8 +549,8 @@ void player_state_crouch(void)
     case CROUCH_STEP_ATTACK:
         crouch_step_attack();
         break;
-    case 2:
-        break;
+    case CROUCH_STEP_NOTHING:
+        break;   /* RichterStateCrouch: the table's word for step 2 is A8AA, an RTS */
     case CROUCH_STEP_END:
         crouch_step_end();
         break;
@@ -552,6 +558,9 @@ void player_state_crouch(void)
         crouch_step_rise();
         break;
     default:
-        break;
+        /* RichterCrouchHandlers (0xA864, sector $1BA off $064) has five words, steps 0 to 4: A86E A8C7 A8AA A907 A937; the word
+         * after them (2320) is not code. */
+        fprintf(stderr, "player_state_crouch: step %u, the table has 5 steps (0 to 4)\n", SUBSTATE(richter()));
+        exit(1);
     }
 }

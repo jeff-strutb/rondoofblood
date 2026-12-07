@@ -6,13 +6,14 @@
  * His speeds are set here; his motion is made by the camera later in the frame (docs/rondo/native/FRAME.md).
  */
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "player/player_internal.h"
 #include "player/player_camera.h"
 #include "player/player_state.h"
 #include "player/player_terrain.h"
-#include "player/player_place.h"
 
 enum {
     FACING_RIGHT = 0,
@@ -28,6 +29,7 @@ enum {
     ANIM_CRASH_FIVE = 0x2A,
     ANIM_LEDGE_CRASH_A = 0x2B,
     ANIM_LEDGE_CRASH_B = 0x2C,
+    ANIM_STOPPED = 0xFF,                /* the animation timer's value for an animation held still */
     CROUCH_STEP = 3,
     FALL_DRIFT_FRAMES = 4,              /* frames until a fall's small drift in X */
     FALL_SPEED = 0x0300,                /* the fall's first Y speed */
@@ -198,8 +200,8 @@ uint8_t player_move_stopped(int8_t move)
 {
     Object *o = richter();
 
-    player_place_x_add(o, move);
-    ANIMATION_TIMER(o) = 0xFF;
+    object_add_px_x_in_screen(o, move);   /* RichterMoveStopped: A added to OBJ_X_LO alone, the byte wrapping */
+    ANIMATION_TIMER(o) = ANIM_STOPPED;
     SUBSTATE(o) = 0;
     return o->facing_left;
 }
@@ -331,7 +333,7 @@ static void react_fill_slots(uint8_t kind)
  * @routine 01B9:67F RichterReact13
  * WHAT IT DOES: What a hurt jump starts, by the item in hand: item 0 fills the slots from 5 with object $0D; items 1 and 2 with
  * $0B; item 3 puts object $12 in slot 5; item 4 $0E; item 6 $10; item 7 puts $11 in slot 5, sets him hit-testable and his hit
- * timer to $60; any other item, $13.
+ * timer to $60; item 5 the crash; item 8 $13; an item past 8 stops the run.
  * WAITS: no.
  */
 static void hurt_air_reaction(uint8_t item)
@@ -352,6 +354,9 @@ static void hurt_air_reaction(uint8_t item)
     case 4:
         g.objects[SLOT_FIRST].kind = REACT_E;
         break;
+    case ITEM_CRASH_FIVE:
+        player_item_crash_five();   /* the table's entry for item 5 (A644, RichterItemCrashFive); the call above returns first */
+        break;
     case 6:
         g.objects[SLOT_FIRST].kind = REACT_10;
         break;
@@ -360,9 +365,14 @@ static void hurt_air_reaction(uint8_t item)
         o->hitbox_on = 1;
         HIT_TIMER(o) = REACT_11_TIMER;
         break;
-    default:
+    case 8:
         g.objects[SLOT_FIRST].kind = REACT_13;
         break;
+    default:
+        /* HitReactionHandlers (0xA621, sector $1B9 off $621) has nine words, items 0 to 8: A633 A640 A640 A67B A661 A644 A677 A667
+         * A67F; the words after them (0DA9 05A0) are not code. */
+        fprintf(stderr, "player_to_hurt_air: item in hand %u, the table has 9 reactions (0 to 8)\n", item);
+        exit(1);
     }
 }
 
@@ -411,7 +421,7 @@ static void nudge_by_facing(int8_t (*nudge)(unsigned facing))
 {
     Object *o = richter();
 
-    player_place_x_add(o, nudge(o->facing_left));
+    object_add_px_x_in_screen(o, nudge(o->facing_left));   /* RichterNudgeA/B: the entry added to OBJ_X_LO alone, the byte wrapping */
     g.may_leave_top = 0;
 }
 
@@ -442,17 +452,6 @@ static void jump_off_ledge(void)
 
     player_to_air();
     o->vy = LEDGE_JUMP;
-}
-
-/*
- * @routine 01B9:5C4 RichterNudgeBJump
- * WHAT IT DOES: The second nudge, and the jump up off the ledge.
- * WAITS: no.
- */
-void player_nudge_b_jump(void)
-{
-    player_nudge_b();
-    jump_off_ledge();
 }
 
 /*
@@ -557,8 +556,12 @@ void player_climb_start(const Ledge *ledge)
 {
     Object *o = richter();
     int8_t offset = player_column_offset(ledge->column);
+    /* The reach is the original's byte arithmetic (richter_state.c RichterClimbStart: add_bytes / sub_bytes on OBJ_X_LO, the column's
+     * offset and its X; PlayerClimbReach is the byte they leave). The wrap is reachable (his X's low byte near the end of a screen
+     * plus the offset) and is the game's behaviour, so each step is a signed byte (int8_t) that wraps as the original's byte does. */
     uint8_t ahead = (uint8_t)(offset + object_px_x_in_screen(o) + CLIMB_PAST_EDGE);
-    uint8_t across, reach, state;
+    int8_t across, reach;
+    uint8_t state;
     bool past;
 
     player_pad_overrides_off();
@@ -566,22 +569,22 @@ void player_climb_start(const Ledge *ledge)
     g.may_leave_top = 1;
     if (ledge->kind == LEDGE_LOW) {
         past = (player_read_below(ahead, CLIMB_LOW_BELOW).answer & CLIMB_EDGE_BIT) != 0;
-        across = (uint8_t)(offset - ledge->edge_x);
+        across = (int8_t)(offset - ledge->edge_x);
         if (past) {
-            reach = (uint8_t)(across - CLIMB_PAST_EDGE);
+            reach = (int8_t)(across - CLIMB_PAST_EDGE);
             state = STATE_CLIMB_LOW_EDGE;
         } else {
-            reach = (uint8_t)(across + CLIMB_LOW_NEAR + CLIMB_PAST_EDGE);
+            reach = (int8_t)(across + CLIMB_LOW_NEAR + CLIMB_PAST_EDGE);
             state = STATE_CLIMB_LOW_OPEN;
         }
     } else {
         past = (player_read_below(ahead, CLIMB_HIGH_BELOW).answer & CLIMB_EDGE_BIT) != 0;
-        across = (uint8_t)(offset - g.column_x[ledge->column]);
+        across = (int8_t)(offset - g.column_x[ledge->column]);
         if (past) {
-            reach = (uint8_t)(across - 1);
+            reach = (int8_t)(across - 1);
             state = STATE_CLIMB_HIGH_EDGE;
         } else {
-            reach = (uint8_t)(across + CLIMB_PAST_EDGE);
+            reach = (int8_t)(across + CLIMB_PAST_EDGE);
             state = STATE_CLIMB_HIGH_OPEN;
         }
     }
@@ -601,12 +604,13 @@ void player_climb_start(const Ledge *ledge)
 void player_end_item_crash(void)
 {
     Object *o = richter();
+    /* richter_state.c RichterEndItemCrash: Y = (state less 5) >> 1 as a byte; the readers end the run for an entry past the two. */
     unsigned index = (uint8_t)(o->state - CRASH_FIRST_STATE) >> 1;
 
     g.attack_kind = 0;
     o->frame = player_crash_end_frame(index);
-    ANIMATION(o) = player_crash_end_animation(index);
-    ANIMATION_TIMER(o) = 0xFF;
+    o->animation = player_crash_end_animation(index);
+    ANIMATION_TIMER(o) = ANIM_STOPPED;
     SUBSTATE(o) = 0;
 }
 
@@ -618,6 +622,8 @@ void player_end_item_crash(void)
  */
 uint8_t player_crash_frame(void)
 {
+    /* richter_state.c RichterCrashFrame: the pair of states is ((state less 5) & $FE) << 1 as a byte, then the attack's kind is added;
+     * the reader ends the run for an entry past the eight. */
     uint8_t pair = (uint8_t)(((uint8_t)(richter()->state - CRASH_FIRST_STATE) & 0xFE) << 1);
 
     return player_crash_frame_at((uint8_t)(pair + g.attack_kind));

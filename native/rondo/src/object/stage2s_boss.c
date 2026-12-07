@@ -4,6 +4,8 @@
  * turns, jumps, sweeps (sending kind $25) and throws (kind $28 into slot $13); dead, it sinks throwing pieces (kind $9E), dissolves
  * and becomes the stage's pickup (kind $22).
  */
+#include <stdio.h>
+#include <stdlib.h>
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -27,9 +29,11 @@
 #define STATE_DEAD 5
 #define DEAD_FLAG 0x80u                 /* hit_status bit 7 */
 #define LIST_CHANNEL 5
-#define LIST_KIND 2
+#define LIST_KIND LIST_KIND_ONCE
 #define FRAME_LIST_BASE 0x81
 #define HIT_ON 2
+#define DISSOLVE_STEP 0x13u             /* the dissolve's phase moves on by this, round 64 phases */
+#define DISSOLVE_PHASES 0x40u
 
 typedef OBJECT_OWN_VIEW {
     uint8_t frames;                     /* counts every frame */
@@ -62,7 +66,9 @@ static void walk_sound(unsigned slot)
 /* @routine 05CB:3CA: whether it is off the first screen across or outside X $38 to $C7. */
 static bool off_band(const Object *o)
 {
-    return object_x_screen(o) != 0 || object_px_x_in_screen(o) < 0x38 || object_px_x_in_screen(o) >= 0xC8;
+    uint16_t x = object_px_x(o);
+
+    return x < 0x38 || x >= 0xC8;               /* a pixel from the second screen on is far past $C8 */
 }
 
 /* ---- state 0 and 1: the start ---- */
@@ -79,7 +85,7 @@ static void start(unsigned slot)
 }
 
 /* @routine 05CB:209: the wait, then the next state. */
-static void wait(unsigned slot)
+static void count_wait(unsigned slot)
 {
     if (--own(slot)->count == 0)
         g.objects[slot].state++;
@@ -87,7 +93,8 @@ static void wait(unsigned slot)
 
 /* ---- state 2: it comes on ---- */
 
-/* @routine 05CB:212 JumpByPhaseTable05CB212: its sub-state picks the step (the table at $B224). */
+/* @routine 05CB:212 JumpByPhaseTable05CB212: its sub-state picks the step. The sub-state is 0 to 6: it is 0 on entering the state
+   and each step counts it on by one, the last (6) going on to state 3 with sub-state 0. */
 static void enter(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -95,7 +102,7 @@ static void enter(unsigned slot)
 
     switch (o->substate) {
     case 0:                             /* @routine 05CB:232: off to the left, slowly to the right */
-        object_set_px_x(o, 0xFFF0);     /* the whole pixel: screen $FF, low byte $F0; the fraction stays */
+        object_set_px_x(o, (uint16_t)-0x10);    /* 16 pixels left of the first screen; the fraction stays */
         object_set_px_y(o, 0x30);
         o->vx = 0x00C0;
         o->substate++;
@@ -121,7 +128,7 @@ static void enter(unsigned slot)
         if (--b->count != 0)
             break;
         sound_play(0x84);
-        object_set_px_x(o, 0x0110);     /* the whole pixel: screen 1, low byte $10 */
+        object_set_px_x(o, 0x0110);     /* the whole pixel */
         object_set_px_y(o, 0x10);
         o->substate++;
         break;
@@ -139,7 +146,7 @@ static void enter(unsigned slot)
         if (--b->count != 0)
             break;
         o->hitbox_on = HIT_ON;
-        object_set_px_x(o, 0x00F0);     /* the whole pixel: screen 0, low byte $F0 */
+        object_set_px_x(o, 0x00F0);     /* the whole pixel */
         o->vx = (int16_t)0xFF20;
         o->vy = 0x0200;
         restart_list(o);
@@ -158,7 +165,8 @@ static void enter(unsigned slot)
         o->substate = 0;
         break;
     default:
-        break;
+        fprintf(stderr, "rondo: stage2s boss enter: sub-state %u is past the last (6)\n", (unsigned)o->substate);
+        exit(1);
     }
 }
 
@@ -170,7 +178,7 @@ static uint8_t wanted_facing(unsigned slot)
     const Object *o = &g.objects[slot];
 
     if (object_x_screen(o) != 0)
-        return object_side_of_player(slot) & 1u;
+        return object_left_of_player(slot);
     return (uint8_t)(((object_px_x_in_screen(o) >> 7) & 1u) ^ 1u);
 }
 
@@ -188,7 +196,7 @@ static unsigned walk_end(unsigned slot)
         return off ? 1u : 2u;
     if (!off)
         return 2u;
-    return (object_x_screen(o) == 0 && object_px_x_in_screen(o) == 0xC8) ? 0u : 2u;
+    return object_px_x(o) == 0xC8 ? 0u : 2u;
 }
 
 /* @routine 05CB:3F3 and 05CB:47F: its turn list; at its end frame 5, facing the other way, and on. */
@@ -205,6 +213,7 @@ static void turn(unsigned slot)
 
 /*
  * @routine 05CB:382 CheckThenJump05CB382
+ * The sub-state is 0 to 4: 0 on entering the state, counted on by one or two (0 to 2, 2 to 4), and the last (4) goes to state 4.
  */
 static void walk(unsigned slot)
 {
@@ -238,7 +247,7 @@ static void walk(unsigned slot)
             break;
         b->count = 1;
         o->substate++;
-        if ((object_side_of_player(slot) & 1u) == o->facing_left)
+        if (object_left_of_player(slot) == o->facing_left)
             o->substate++;
         break;
     }
@@ -254,7 +263,8 @@ static void walk(unsigned slot)
         o->substate = 0;
         break;
     default:
-        break;
+        fprintf(stderr, "rondo: stage2s boss walk: sub-state %u is past the last (4)\n", (unsigned)o->substate);
+        exit(1);
     }
 }
 
@@ -271,7 +281,8 @@ static void back_to_walk(unsigned slot)
     o->state = 3;
 }
 
-/* @routine 05CB:4B8 JumpByPhaseTable05CB4B8: its sub-state picks the step (the table at $B4CA). */
+/* @routine 05CB:4B8 JumpByPhaseTable05CB4B8: its sub-state picks the step. The sub-state is 0 to 5: 0 on entering the state, then the
+   attack the pick table gives (1, 4 or 5; 1 counts on to 2 and 3) and every attack ends back in state 3 with sub-state 0. */
 static void attack(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -341,7 +352,8 @@ static void attack(unsigned slot)
         g.objects[RUNNER_SLOT].facing_left = o->facing_left;
         break;
     default:
-        break;
+        fprintf(stderr, "rondo: stage2s boss attack: sub-state %u is past the last (5)\n", (unsigned)o->substate);
+        exit(1);
     }
 }
 
@@ -401,7 +413,9 @@ static void throw_on_counts(unsigned slot)
 }
 
 /* @routine 05CC:01E EachOfPatterns05CC_01E (and 05CB:82D, 05CB:89F): of each of its 27 patterns' 64 words, every fourth from the row
-   the step's high bits name loses the bit its low bits name. */
+   the step's high bits name loses the bit its low bits name.
+   @routine 05CC:058 ErodePattern05CC058 (the routine at $B858 that EachOfPatterns05CC_01E runs for X 0 to 26: pattern X's address from the table at $B869)
+   @routine 05CC:09F ErodeVramWords05CC09F (its 64 words, every fourth from the row) */
 static void dissolve(uint8_t step)
 {
     unsigned row = step >> 4;
@@ -421,6 +435,7 @@ static void dissolve(uint8_t step)
     }
 }
 
+/* The sub-state is 0 to 6: set 0 on entering state 5, counted on by one, the last (6) stays. */
 static void dead(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -473,7 +488,7 @@ static void dead(unsigned slot)
     case 6:                             /* @routine 05CB:7EF FallDissolvingThenBecome22_05CB */
         object_apply_velocity_y(slot);
         if ((b->frames & 0x03u) == 0) {
-            b->dissolve = (uint8_t)((b->dissolve + 0x13u) & 0x3Fu);
+            b->dissolve = (uint8_t)((b->dissolve + DISSOLVE_STEP) % DISSOLVE_PHASES);
             dissolve(b->dissolve);
         }
         if (object_y_screen(o) != 1 || object_px_y_in_screen(o) < 0x10)
@@ -482,7 +497,8 @@ static void dead(unsigned slot)
         o->kind = KIND_PICKUP;
         break;
     default:
-        break;
+        fprintf(stderr, "rondo: stage2s boss dead: sub-state %u is past the last (6)\n", (unsigned)o->substate);
+        exit(1);
     }
 }
 
@@ -493,6 +509,8 @@ static void dead(unsigned slot)
  * @routine 05CB:1CF JumpByStateTable05CB1CF
  * WHAT IT DOES: Kind $24. Counts its frames; once dead (and not yet in state 5) goes to state 5; runs its state; then, until it has
  * sunk, a frame that names a list starts it on list channel 5. (The record's FlagThenHitsCompare, 05CB:1A9, reads and decides nothing.)
+ * The state is 0 to 5: the record's load makes it 1, then the wait, the entry and the walk count it on to 4 (the attacks go back to
+ * 3) and a hit sets 5.
  */
 void stage2s_kind_24(unsigned slot)
 {
@@ -506,12 +524,14 @@ void stage2s_kind_24(unsigned slot)
     }
     switch (o->state) {
     case 0: start(slot); break;
-    case 1: wait(slot); break;
+    case 1: count_wait(slot); break;
     case 2: enter(slot); break;
     case 3: walk(slot); break;
     case 4: attack(slot); break;
     case STATE_DEAD: dead(slot); break;
-    default: break;
+    default:
+        fprintf(stderr, "rondo: stage2s_kind_24: state %u is past the last (5)\n", (unsigned)o->state);
+        exit(1);
     }
     if (own(slot)->quiet != 0 || o->frame == 0)
         return;

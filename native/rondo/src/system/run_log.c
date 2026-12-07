@@ -22,7 +22,10 @@
 
 static char log_path[1200];
 static atomic_uint_fast32_t updates;    /* updates finished */
-static atomic_uint_fast32_t last_state; /* the mode, sub-mode, logic place and wait of the last update, packed by bytes */
+static atomic_uint_fast32_t last_mode;      /* the game mode of the last update */
+static atomic_uint_fast32_t last_sub_mode;  /* its sub-mode */
+static atomic_uint_fast32_t last_logic_at;  /* its logic place */
+static atomic_uint_fast32_t last_wait_left; /* and the wait left */
 
 static void *watchdog(void *unused)
 {
@@ -48,12 +51,11 @@ static void *watchdog(void *unused)
             continue;
         reported = true;
         {
-            uint_fast32_t s = atomic_load(&last_state);
             char command[1400];
 
             fprintf(stderr, "rondo: STOPPED: no update has finished for 2 s; last update %lu: mode %02X sub-mode %02X, logic at %u, "
-                    "wait left %u\n", (unsigned long)now, (unsigned)(s >> 24 & 0xFFu), (unsigned)(s >> 16 & 0xFFu),
-                    (unsigned)(s >> 8 & 0xFFu), (unsigned)(s & 0xFFu));
+                    "wait left %u\n", (unsigned long)now, (unsigned)atomic_load(&last_mode), (unsigned)atomic_load(&last_sub_mode),
+                    (unsigned)atomic_load(&last_logic_at), (unsigned)atomic_load(&last_wait_left));
             snprintf(command, sizeof command, "/usr/bin/sample %d 2 -file '%s.sample' >/dev/null 2>&1", (int)getpid(), log_path);
             if (system(command) == 0)
                 fprintf(stderr, "rondo: the stopped program's stacks are in %s.sample\n", log_path);
@@ -104,6 +106,8 @@ void run_log_frame(unsigned logic_at, unsigned wait_left)
     if (g.pad_pressed != 0)
         fprintf(stderr, "rondo: update %lu: pad press %02X (held %02X), mode %02X sub-mode %02X, logic at %u, wait left %u\n",
                 (unsigned long)n, g.pad_pressed, g.pad_held, g.game_mode, g.game_sub_mode, logic_at, wait_left);
-    atomic_store(&last_state, (uint_fast32_t)g.game_mode << 24 | (uint_fast32_t)g.game_sub_mode << 16 |
-                 (uint_fast32_t)(logic_at & 0xFFu) << 8 | (wait_left & 0xFFu));
+    atomic_store(&last_mode, g.game_mode);
+    atomic_store(&last_sub_mode, g.game_sub_mode);
+    atomic_store(&last_logic_at, logic_at);
+    atomic_store(&last_wait_left, wait_left);
 }

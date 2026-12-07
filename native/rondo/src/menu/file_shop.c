@@ -9,6 +9,7 @@
 #include "data/file_menu_tables.h"
 #include "menu/file_menu.h"
 #include "menu/menu_internal.h"
+#include "system/pad.h"
 #include "system/state.h"
 
 #define SHOP_ROWS 8
@@ -28,12 +29,10 @@
 #define PLACE_Y_LAST 0xC8
 #define PLACE_X_LAST_LEFT 0x60
 #define PLACE_X_LAST_RIGHT 0xA0
-#define BUTTON_I 0x01
-#define BUTTON_II 0x02
-#define PAD_DIRECTIONS 0xF0
-#define PAD_SIDES 0xA0
-#define MENU_PAD_DOWN 0x40
-#define MENU_PAD_UP 0x10
+#define PAD_DIRECTIONS (PAD_UP | PAD_RIGHT | PAD_DOWN | PAD_LEFT)
+#define PAD_SIDES (PAD_LEFT | PAD_RIGHT)
+#define CHARACTER_FIRST 0               /* the character the shop's stages start with, and Maria for the last entry */
+#define CHARACTER_MARIA 1
 
 #define CURSOR(n) (g.objects[n])
 
@@ -95,7 +94,7 @@ static void move_shop_cursor(void)
     move_shop_object(1);
 }
 
-/* The entry the cursor is on: false on the last row. */
+/* The entry the cursor is on: false on the last row. (Inline in the original's ShowShopLine, HideShopLine and FileMenuShopStep.) */
 static bool shop_entry(unsigned *entry)
 {
     unsigned row = CURSOR_ROW(&CURSOR(0));
@@ -150,15 +149,10 @@ static void hide_shop_line(void)
  */
 WaitRun file_shop_start(void)
 {
-    /*
-     * Proof: cursor objects 0 and 1 are moved only by half_way/speed_toward velocities toward uint8 targets and by whole
-     * uint8 placements from file_menu_cursor_place; nothing adds a screen to them (menu_objects_shift_by_scroll is for
-     * objects $10-$3F), so their screen byte is 0. Whole pixel CENTRE, fraction kept as the original kept it.
-     */
-    object_set_px_x(&CURSOR(0), CENTRE);
-    object_set_px_y(&CURSOR(0), CENTRE);
-    object_set_px_x(&CURSOR(1), CENTRE);
-    object_set_px_y(&CURSOR(1), CENTRE);
+    object_set_px_x_in_screen(&CURSOR(0), CENTRE);
+    object_set_px_y_in_screen(&CURSOR(0), CENTRE);
+    object_set_px_x_in_screen(&CURSOR(1), CENTRE);
+    object_set_px_y_in_screen(&CURSOR(1), CENTRE);
     CURSOR_VALUE(&CURSOR(0)) = 0;
     CURSOR_ROW(&CURSOR(0)) = 0;
     place_shop_cursor();
@@ -167,16 +161,11 @@ WaitRun file_shop_start(void)
     return WAIT_DONE;
 }
 
-/* The score total is packed decimal bytes, low byte first, in the save file (the original subtracted it in the processor's
-   decimal mode byte by byte, passing the borrow on: for valid digits that is the decimal subtraction of the two numbers,
-   which is all it is here; decimal_number and decimal_pair are state.h's conversions). */
-
-/* An entry taken: its stage, Maria for the last entry, the screens asked for, and page $10. */
+/* An entry taken (inline in the original's FileMenuShopStep): its stage, Maria for the last entry, the screens asked for, and
+   page $10. */
 static void shop_take(unsigned entry)
 {
-    g.character = 0;
-    if (entry == SHOP_ENTRY_MARIA)
-        g.character++;
+    g.character = entry == SHOP_ENTRY_MARIA ? CHARACTER_MARIA : CHARACTER_FIRST;
     g.stage = file_menu_shop_stage(entry);
     g.mode_events |= EVENT_SCREENS;
     sound_play(SHOP_SOUND_TAKEN);
@@ -201,22 +190,25 @@ WaitRun file_shop_step(void)
         hide_shop_line();
         if ((trigger & PAD_SIDES) && CURSOR_ROW(&CURSOR(0)) != SHOP_LAST_ROW)
             CURSOR_VALUE(&CURSOR(0)) ^= 1;
-        if (trigger & MENU_PAD_DOWN) {
+        if (trigger & PAD_DOWN) {
             CURSOR_ROW(&CURSOR(0))++;
             if (CURSOR_ROW(&CURSOR(0)) == SHOP_ROWS)
                 CURSOR_ROW(&CURSOR(0)) = 0;
         }
-        if (trigger & MENU_PAD_UP) {
-            CURSOR_ROW(&CURSOR(0))--;
-            if (CURSOR_ROW(&CURSOR(0)) & 0x80)
+        if (trigger & PAD_UP) {
+            /* the row is 0 to 7 (set to 0 at the start, wrapped at SHOP_ROWS); the original counts it down in a byte and
+               takes a set bit 7 for the wrap past 0 */
+            if (CURSOR_ROW(&CURSOR(0)) == 0)
                 CURSOR_ROW(&CURSOR(0)) = SHOP_LAST_ROW;
+            else
+                CURSOR_ROW(&CURSOR(0))--;
         }
         place_shop_cursor();
         show_shop_line();
     }
     move_shop_cursor();
-    if ((trigger & BUTTON_I) == 0) {
-        if (trigger & BUTTON_II)
+    if ((trigger & PAD_I) == 0) {
+        if (trigger & PAD_II)
             menu_set_page(PAGE_BACK);
         return WAIT_DONE;
     }
@@ -225,18 +217,15 @@ WaitRun file_shop_step(void)
         return WAIT_DONE;
     }
     if (!menu_slot_entry_bought(entry)) {
-        unsigned price, score;
-
         if (!menu_slot_score_reaches(entry) || !menu_slot_entry_reached(entry)) {
             sound_play(SHOP_SOUND_REFUSED);
             return WAIT_DONE;
         }
         slot = slot_data(g.save_slot);
-        slot->bought[entry >= 8 ? 1u : 0u] |= file_menu_bought_mask(entry);
-        /* the score reaches the price (menu_slot_score_reaches above), so the subtraction never goes below 0 */
-        price = decimal_number(file_menu_record_score(entry));
-        score = slot->score_total - price;
-        slot->score_total = score;
+        menu_slot_entry_set_bought(entry);
+        /* the score reaches the price (menu_slot_score_reaches above), so the subtraction never goes below 0; the original
+           subtracts the packed decimal bytes in decimal mode, which for valid digits is this subtraction */
+        slot->score_total -= file_menu_record_price(entry);
         menu_draw_slot_score();
     }
     shop_take(entry);

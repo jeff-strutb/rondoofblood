@@ -4573,7 +4573,7 @@ StageMapDebug3CD_at1:
 ; these bytes.
 ;
 ; WHAT IT DOES: Marks a page's cells on the screen: for each cell from Y to $FF of the page at A00 that is not 0, the
-; 16 VRAM words at the cell's place (Y times 8, the high byte ORed with X) filled with $55AA.
+; 16 VRAM words at the cell's place (Y times 16, the high byte ORed with X) filled with $55AA.
 ; HOW: The page in zTemp00-01, the row in zTemp02; the kernel's pieces at $4021 and $4027; shifts into zTemp03; ST1
 ; and ST2 in a loop.
 ; WAITS: no.

@@ -289,7 +289,7 @@ void StartLeaderAndTrail101E(uint8_t slot)
     } while (index < 0x80);
     to = (uint8_t)(slot + 1);
     WR8(ZP->temp00, 0x0F);
-    WR8(ZP->temp01, 0x01);
+    WR8(ZP->temp01, 0x00);
     do {
         clear_slot(to, 0xC8DE);
         start_at_place(0xC2, slot, to, 0xC8E3);

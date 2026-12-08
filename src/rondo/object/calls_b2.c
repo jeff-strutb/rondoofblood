@@ -964,7 +964,7 @@ void abi_EachOfPatterns05CC_01E(void)
  * WHAT IT DOES: Runs the routine at $BCF5, then the one at $BD20 for X 0 to 7, X restored.
  * HOW: The calls in turn.
  * WAITS: no.
- * Entry: Exit: X restored, N and Z from it; C set; else as the last call.
+ * Entry: X object, A for the routine at $BCF5. Exit: X restored, N and Z from it; C set; else as the last call.
  */
 void EachOfPatterns072C_4E6(uint8_t slot)
 {

@@ -910,6 +910,7 @@ def load_routines():
         except SystemExit:
             span = []
         r["len"] = sum(ins[1] for ins in span)
+        r["falls"] = bool(span) and span[-1][2] not in ("rts", "rti", "jmp", "bra")   # runs on into the next bytes
         r["calls"] = [ins[5] for ins in span if ins[2] in ("jsr", "jmp") and ins[3] == "abs" and ins[5] is not None]
         r["base"] = r["disc"] - (r["run"] & 0x1FFF)
         r["i"] = i
@@ -977,10 +978,39 @@ def plan_memory(routines):
         holds.append(entries)
     alone = {}
     kernel = next(n for n, m in enumerate(order) if m[0] == "kernel")
+    at_run = collections.defaultdict(list)
+    for r in routines:
+        at_run[r["run"]].append(r)
+    vector_reach = {}
+
+    def reaches_stage_vectors(r):
+        """Whether r's calls, followed through the kernel routines filed at their addresses, reach $8006-$801F
+        or $A000-$A02F."""
+        if r["i"] not in vector_reach:
+            seen, queue, found = {r["i"]}, [r], False
+            while queue and not found and len(seen) < 300:
+                q = queue.pop(0)
+                for t in q["calls"] + ([q["run"] + q["len"]] if q.get("falls") else []):
+                    if 0x8006 <= t < 0x8020 or 0xA000 <= t < 0xA030:
+                        found = True
+                        break
+                    for c in at_run.get(t, ()):
+                        if c["i"] not in seen and c["run"] < 0x8000:     # through the kernel only
+                            seen.add(c["i"])
+                            queue.append(c)
+            vector_reach[r["i"]] = found
+        return vector_reach[r["i"]]
+
     for r in routines:
         inside = [n for n, e in enumerate(holds) if r in e.get(r["run"], ())]
         if inside:
-            r["mem"] = max(inside, key=lambda n: sum(1 for t in r["calls"] if t in holds[n]))
+            # On a tie (kernel code, which every memory holds), code that reaches the stage overlay's services at
+            # $8006-$801F (ram.inc: the tile read, OverlayTerrainLookup(Alt), OverlayObjectRecords) or the player
+            # program's entry table at $A000-$A02F (RichterVecFrame, ..., RichterVecWall at $A021) is run in a
+            # stage's memory, where they are loaded.  $8000 and $8003 are every mode overlay's own entries.
+            staged = len(inside) > 1 and reaches_stage_vectors(r)
+            r["mem"] = max(inside, key=lambda n: (sum(1 for t in r["calls"] if t in holds[n]),
+                                                  staged and order[n][0].startswith("stage")))
             r["loaded"] = order[r["mem"]][0]
         else:                                           # in no memory the load lists build: the kernel and its own bank
             key = (r["bank"], r["base"])
@@ -1006,6 +1036,10 @@ def plan_memory(routines):
                     loaded_only = {4, 5, 6} - fixed
                     fixed |= {4, 5, 6}
                     break
+        elif r["bank"] != RAM_BANK:                   # the kernel (no load list maps it): what the frame interrupt
+            for page, bank in RUNTIME_BANKS[(None, None)].items():   # maps for the mode logic it serves
+                mpr[page] = bank
+                fixed.add(page)
         mpr[r["run"] >> 13] = r["bank"]
         r["mpr"], r["fixed"], r["loaded_only"] = mpr, fixed, loaded_only
 

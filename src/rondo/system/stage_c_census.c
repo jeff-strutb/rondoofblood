@@ -7587,7 +7587,7 @@ void abi_StageMapDebug3CD(void)
  * these bytes.
  *
  * WHAT IT DOES: Marks a page's cells on the screen: for each cell from Y to $FF of the page at A00 that is not 0, the
- * 16 VRAM words at the cell's place (Y times 8, the high byte ORed with X) filled with $55AA.
+ * 16 VRAM words at the cell's place (Y times 16, the high byte ORed with X) filled with $55AA.
  * HOW: The page in zTemp00-01, the row in zTemp02; the kernel's pieces at $4021 and $4027; shifts into zTemp03; ST1
  * and ST2 in a loop.
  * WAITS: no.
@@ -7607,7 +7607,7 @@ StageRegs StageMapDebugPage3CD(StageRegs r)
             r = vector_call(r, 0x94C1, abi_VecSelectVramWriteAddress);
             WR8(ZP->temp03, 0);
             value = r.y;
-            for (int i = 0; i < 3; i++) {
+            for (int i = 0; i < 4; i++) {                 /* four ASL A, ROL zTemp03: Y times 16 */
                 bool out = (value & 0x80) != 0;
 
                 value = (uint8_t)(value << 1);

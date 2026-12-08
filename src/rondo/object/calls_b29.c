@@ -124,6 +124,7 @@ void DissolveFall072C(uint8_t slot)
     }
     angle = (uint8_t)((uint8_t)(RD8(OBJ->work_o[slot]) + 0x13) & 0x3F);
     WR8(OBJ->work_o[slot], angle);
+    cpu.a = angle;                                        /* $BCF5, run first, takes the angle in A */
     jsr_push(0xBCB5);
     EachOfPatterns072C_4E6(slot);
     jsr_pop();

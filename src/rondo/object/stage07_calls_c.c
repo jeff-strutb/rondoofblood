@@ -3647,6 +3647,7 @@ void GrabAndSinkPlayer0BFF(uint8_t slot, uint8_t y)
         WR8(OBJ->hitbox_on[0], 0);
         WR8(OBJ->vy_hi[slot], 0x01);
         WR8(OBJ->vy_hi[pit], 0x01);
+        WR8(OBJ->vy_lo[slot], 0x80);
         StartKindA0AtPlayer0BFF(slot, 0x80, pit);         /* runs on into it */
     } else {
         SinkWithPlayer0BFF(slot);
@@ -3669,7 +3670,6 @@ void abi_GrabAndSinkPlayer0BFF(void)
  */
 void StartKindA0AtPlayer0BFF(uint8_t slot, uint8_t vy_lo, uint8_t pit)
 {
-    WR8(OBJ->vy_lo[slot], vy_lo);
     WR8(OBJ->vy_lo[pit], vy_lo);
     push8(slot);
     JSR(0xD22A, (void)StartObjectAtPlace(0xA0, 0, pit));

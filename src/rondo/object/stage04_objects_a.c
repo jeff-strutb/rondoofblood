@@ -94,7 +94,7 @@ bool BounceOffWallsHigh07DA(uint8_t slot, uint8_t y)
     speed = RD8(OBJ->vx_hi[slot]);
     side = (uint8_t)((speed >> 7) ^ 0x01);
     next = (uint8_t)(side + 1);
-    if ((RD8(LEVEL->tile_hit[next]) & 0x01) == 0) {
+    if ((RD8(LEVEL->tile_hit[next]) & 0x01) != 0) {      /* clear: BEQ straight to the turn */
         (void)probe_terrain(0x02, slot, side, (speed & 0x40) != 0, 0xAA53);   /* C: bit 6, from the second ROL */
         side = (uint8_t)(((RD8(OBJ->vx_hi[slot]) >> 7) ^ 0x01) << 1);
         next = (uint8_t)(side + 1);

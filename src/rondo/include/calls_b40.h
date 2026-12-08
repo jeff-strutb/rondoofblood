@@ -15,7 +15,7 @@
 
 void LoadByArgTables16CC(uint8_t slot, uint8_t y);
 void abi_LoadByArgTables16CC(void);
-void SpawnFallThenWait16CC(uint8_t slot, uint8_t y);
+void SpawnFallThenWait16CC(uint8_t slot, uint8_t state, uint8_t y);
 void abi_SpawnFallThenWait16CC(void);
 void LoadArcBySlot10CD(uint8_t slot);
 void abi_LoadArcBySlot10CD(void);

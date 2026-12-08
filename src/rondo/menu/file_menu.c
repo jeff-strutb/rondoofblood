@@ -3659,6 +3659,13 @@ void abi_DrawSlotMenu(void)
     menu_regs_shim(&r);
 }
 
+void abi_DrawSlotMenuGreyed(void)
+{
+    MenuRegs r = DrawSlotMenuGreyed(menu_regs_cpu(), false);  /* its own address is the three-slots arm */
+
+    menu_regs_shim(&r);
+}
+
 /*
  * @routine 00C4:42F FileMenuOpenStart
  * @run 6B:9C2F

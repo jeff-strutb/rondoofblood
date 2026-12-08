@@ -1449,7 +1449,7 @@ void StartAtOffsetByWorkG1020(uint8_t slot, uint8_t y)
     WR8(OBJ->x_hi[slot], sum.value);
     WR8(OBJ->work_i[slot], rd8((uint16_t)(StartAtOffsetByWorkG1020Steps + entry)));
     WR8(OBJ->work_j[slot], rd8((uint16_t)(StartAtOffsetByWorkG1020Steps + 1 + entry)));
-    DriftUpWavingUntilTile1020(slot, entry);          /* falls into it, Y the doubled place */
+    (void)StepListByWorkF1020(slot, &entry);           /* falls into it */
 }
 
 void abi_StartAtOffsetByWorkG1020(void)

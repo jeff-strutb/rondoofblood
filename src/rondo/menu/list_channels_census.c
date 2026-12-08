@@ -617,12 +617,12 @@ void abi_VramListFromTable1531(void)
  * HOW: A number of $80 or more branches to the program's own table; else the pointer from the table at $9802, and on
  * into the list loop.
  * WAITS: no.
- * Entry: A the list number, N from the load of it. Exit: as VramListRun.
+ * Entry: A the list number; N, which picks the program's own table, from the load of it. Exit: as VramListRun.
  * Nothing the game does loads this program, so nothing is known to reach it.
  */
-VramExit VramListFromIndex1531(uint8_t a, uint8_t x, bool overflow)
+VramExit VramListFromIndex1531(uint8_t a, uint8_t x, bool negative, bool overflow)
 {
-    if (a & 0x80) {
+    if (negative) {                            /* BMI: N as the caller's load of A left it */
         return VramListFromTable1531(a, x, overflow);
     }
     return VramListFromIndexAt(&VRAM_1531, a, x, overflow);
@@ -630,7 +630,7 @@ VramExit VramListFromIndex1531(uint8_t a, uint8_t x, bool overflow)
 
 void abi_VramListFromIndex1531(void)
 {
-    VramExitShim(VramListFromIndex1531(cpu.a, cpu.x, (cpu.p & P_V) != 0));
+    VramExitShim(VramListFromIndex1531(cpu.a, cpu.x, (cpu.p & P_N) != 0, (cpu.p & P_V) != 0));
 }
 
 /*
@@ -813,12 +813,12 @@ void abi_VramListFromTable14E1(void)
  * HOW: A number of $80 or more branches to the program's own table; else the pointer from the table at $9802, and on
  * into the list loop.
  * WAITS: no.
- * Entry: A the list number, N from the load of it. Exit: as VramListRun.
+ * Entry: A the list number; N, which picks the program's own table, from the load of it. Exit: as VramListRun.
  * Nothing the game does loads this program, so nothing is known to reach it.
  */
-VramExit VramListFromIndex14E1(uint8_t a, uint8_t x, bool overflow)
+VramExit VramListFromIndex14E1(uint8_t a, uint8_t x, bool negative, bool overflow)
 {
-    if (a & 0x80) {                            /* BMI $8111: 1551 holds these bytes with its own table there */
+    if (negative) {                            /* BMI: N as the caller's load of A left it */                            /* BMI $8111: 1551 holds these bytes with its own table there */
         if (resident_at(0x8111) == DISC(0x1551, 0x111)) {
             return VramListFromTable1551(a, x, overflow);
         }
@@ -829,7 +829,7 @@ VramExit VramListFromIndex14E1(uint8_t a, uint8_t x, bool overflow)
 
 void abi_VramListFromIndex14E1(void)
 {
-    VramExitShim(VramListFromIndex14E1(cpu.a, cpu.x, (cpu.p & P_V) != 0));
+    VramExitShim(VramListFromIndex14E1(cpu.a, cpu.x, (cpu.p & P_N) != 0, (cpu.p & P_V) != 0));
 }
 
 /*
@@ -1125,19 +1125,16 @@ static ChannelExit run_channel_eight(const EightChannels *build, uint8_t kind, u
     }
 }
 
-/* The list number's N is the branch's: the VRAM list entry takes the number alone. */
 static VramExit from_index_1531(uint8_t a, uint8_t x, bool negative, bool carry, bool overflow)
 {
-    (void)negative;
     (void)carry;
-    return VramListFromIndex1531(a, x, overflow);
+    return VramListFromIndex1531(a, x, negative, overflow);
 }
 
 static VramExit from_index_14e1(uint8_t a, uint8_t x, bool negative, bool carry, bool overflow)
 {
-    (void)negative;
     (void)carry;
-    return VramListFromIndex14E1(a, x, overflow);
+    return VramListFromIndex14E1(a, x, negative, overflow);
 }
 
 static const EightChannels CHANNELS_1531 = { 0x8E98, 0x80B3, 0x80B6, 0x80CA, 0x80DD, 0x80F5, false, from_index_1531 };

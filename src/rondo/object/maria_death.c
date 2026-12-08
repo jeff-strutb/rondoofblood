@@ -84,7 +84,6 @@ void MariaDeathFrame(void)
     FloorResult floor;
     ColumnRead solid;
     AnimationStep running;
-    Cpu after;
     uint8_t step, value;
     Sum lo;
 
@@ -117,8 +116,7 @@ void MariaDeathFrame(void)
         JSR_AT(0xC3DA, floor = MariaFloorCheck());
         if (floor.how != FLOOR_NONE) {
             JSR_AT(0xC3DF, solid = MariaSolidUnderColumn(floor.column));
-            SHIM_EXIT(after, column_read_exit_shim(solid));
-            if (after.p & P_Z) {
+            if (solid_answer(solid) == 0) {                     /* BEQ on its answer */
                 JSR_AT(0xC3E4, (void)MariaLiftByColumn(floor.column));
                 JSR_AT(0xC3E7, MariaStopMoving());
                 JSR_AT(0xC3EC, (void)MariaSetAnimation(ANIMATION_DEATH_DOWN));

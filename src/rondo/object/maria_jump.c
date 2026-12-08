@@ -63,7 +63,6 @@ static bool lands(uint16_t ret_columns, uint16_t ret_floor, uint16_t ret_solid)
 {
     FloorResult floor;
     ColumnRead solid;
-    Cpu after;
 
     JSR_AT(ret_columns, (void)MariaReadColumns());
     JSR_AT(ret_floor, floor = MariaFloorCheck());
@@ -71,8 +70,7 @@ static bool lands(uint16_t ret_columns, uint16_t ret_floor, uint16_t ret_solid)
         return false;
     }
     JSR_AT(ret_solid, solid = MariaSolidUnderColumn(floor.column));
-    SHIM_EXIT(after, column_read_exit_shim(solid));
-    if (!(after.p & P_Z)) {
+    if (solid_answer(solid) != 0) {                   /* BNE on its answer */
         return false;
     }
     MariaJumpLand(floor.column);

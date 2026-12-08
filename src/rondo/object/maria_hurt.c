@@ -53,7 +53,6 @@ static bool floor_solid(uint16_t ret_floor, uint16_t ret_solid, uint8_t *column)
 {
     FloorResult floor;
     ColumnRead solid;
-    Cpu after;
 
     JSR_AT(ret_floor, floor = MariaFloorCheck());
     if (floor.how == FLOOR_NONE) {
@@ -61,8 +60,7 @@ static bool floor_solid(uint16_t ret_floor, uint16_t ret_solid, uint8_t *column)
     }
     *column = floor.column;
     JSR_AT(ret_solid, solid = MariaSolidUnderColumn(floor.column));
-    SHIM_EXIT(after, column_read_exit_shim(solid));
-    return (after.p & P_Z) != 0;
+    return solid_answer(solid) == 0;                  /* BEQ on its answer: the AND #$81, or the LDA #$00 */
 }
 
 /* A JMP (table,X) to a word none of these: its code, entered as the jump leaves the processor. */

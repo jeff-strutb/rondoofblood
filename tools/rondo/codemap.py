@@ -337,6 +337,7 @@ class Map:
         self.limits = {}            # disc offset of a table read with an unknown index -> bytes it may span
         self.tables = {}            # disc offset of such a table -> the offsets of the words taken from it
         self.readers = collections.defaultdict(set)   # disc offset of such a table -> the entry keys that read it
+        self.ram_pointers = set()   # (disc offset, run, pointer address) of each JMP (abs) through RAM not known
 
     def badkey(self, key):
         self.badkeys.add(key)
@@ -597,6 +598,7 @@ class Map:
                 return [hi << 8 | lo]
             if addr < 0x4000:
                 self.unplaced["pointer in RAM, value not known"] += 1
+                self.ram_pointers.add((d, pc, addr))    # where, for reading: the jump's place and the pointer's
                 return []
             w = self.word(addr, st.mpr)
             return [] if w is None else [w]
@@ -847,6 +849,67 @@ class Map:
 
 # ------------------------------------------------------------------------------------------- roots
 
+# Each objects overlay's stream: (the objects overlay's first disc sector) -> (the address in it of the byte that names
+# the stream's first bank, the address in the stage overlay of its table of stream sections).  The operands of each
+# stage overlay's SetUpStageObjects and of the objects overlay's code; the same table as the native extractor's
+# (native/rondo/tools/tablegen/read/data/object_tables.c, stream_places).
+STREAM_PLACES = {
+    0x0259: (0xAC95, 0x9BD2), 0x0519: (0xACCA, 0x9D01), 0x07D9: (0xABDC, 0x9E19), 0x0D59: (0xAD91, 0x9EA1),
+    0x0BF9: (0xACA7, 0x9E05), 0x0A99: (0xACE3, 0x9E30), 0x0939: (0xAC8E, 0x9E00), 0x05C9: (0xAC0E, 0x9EBD),
+    0x0729: (0xAC16, 0x9F90), 0x0889: (0xAB03, 0x9E90), 0x09E9: (0xAC5E, 0x9ED6), 0x0B49: (0xAB27, 0x9EA1),
+    0x0CA9: (0xAC8B, 0x9EA4), 0x0E09: (0xAB70, 0x9ED3), 0x0F69: (0xABA7, 0x9F47), 0x10C9: (0xACC9, 0x9F4A),
+    0x13F9: (0xAD57, 0x9F7E), 0x16C9: (0xAC65, 0x9F6D), 0x0EB9: (0xAD3F, 0x9F36), 0x1019: (0xAD1B, 0x9D8A),
+    0x1179: (0xAD36, 0x9D54), 0x12D9: (0xACF7, 0x9F7E), 0x1619: (0xAD31, 0x9E26), 0x18D9: (0xAC49, 0x9F31),
+}
+STREAM_RECORD = 10
+
+
+def stream_calls(disc, mem):
+    """The code this memory's object stream calls: handler 6 of a record (StreamCallOverlay) jumps through
+    JumpThroughRecord to the address in the record's argument bytes, which no instruction holds.  Every section of
+    the stream (the stage overlay's table, to the $FFFF pointer), every record of each to its end mark (stage 10's
+    secret route runs a second stream on after section 0's).  [(run, MPRs it runs with)]; MPR4 the stage overlay,
+    MPR5 and MPR6 the stream's banks, as the stream is walked."""
+    buf = disc.buf
+    d70 = mem.at(BASE + 8, 0)
+    if d70 < 0 or d70 // SECTOR not in STREAM_PLACES:
+        return []
+    ov = d70 // SECTOR
+    bank_at, sections = STREAM_PLACES[ov]
+
+    def byte(pb, addr):
+        d = mem.at(pb, addr & (BANK - 1))
+        return None if d < 0 else buf[d]
+    first = byte(BASE + 8, bank_at)
+    if first is None:
+        return []
+
+    def sbyte(addr):
+        return byte(BASE + first + ((addr - 0xA000) >> 13), addr) if addr >= 0xA000 else None
+    out = set()
+    for s in range(64):
+        lo, hi = byte(BASE + 3, sections + 4 * s), byte(BASE + 3, sections + 4 * s + 1)
+        if lo is None or hi is None:
+            break
+        p = lo | hi << 8
+        if p == 0xFFFF:
+            break
+        ends = 1 if ov == 0x10C9 and s == 0 else 0
+        for n in range(512):
+            rec = [sbyte(p + STREAM_RECORD * n + i) for i in range(STREAM_RECORD)]
+            if None in rec:
+                break
+            if rec[0] | rec[1] << 8 == 0xFFFF:
+                if ends == 0:
+                    break
+                ends -= 1
+                continue
+            if rec[2] == 6:
+                out.add(rec[3] | rec[4] << 8)
+    mpr = [0xFF, WORK, BASE + 1, BASE + 2, BASE + 3, BASE + first, BASE + first + 1, CARD_ROM]
+    return [(t, mpr) for t in sorted(out)]
+
+
 def scene_map(disc, mem, key, kmpr, consts, limits=None):
     """Follow one memory from the kernel's vectors (and the scene overlay's entry); consts: fixed addresses whose
     one value a first pass found (every store to them in this memory the same known value; stores through an
@@ -867,6 +930,10 @@ def scene_map(disc, mem, key, kmpr, consts, limits=None):
         d, _ = m.place(0x8006, mpr)
         if d is not None:
             m.call(d, 0x8006, St(mpr), "scene overlay entry $8006")
+        for run, smpr in stream_calls(disc, mem):
+            d, _ = m.place(run, smpr)
+            if d is not None:
+                m.call(d, run, St(smpr), "stream record handler 6")
     m.drain()
     return m
 

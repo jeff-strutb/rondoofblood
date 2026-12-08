@@ -186,7 +186,7 @@ void LoadByArgTables16CC(uint8_t slot, uint8_t y)
     uint8_t value, index;
 
     if (RD8(OBJ->state[slot]) != 0) {
-        SpawnFallThenWait16CC(slot, y);
+        SpawnFallThenWait16CC(slot, RD8(OBJ->state[slot]), y);
         return;
     }
     load_record(slot, 0xBCFD);
@@ -216,11 +216,12 @@ void abi_LoadByArgTables16CC(void)
  * WHAT IT DOES: With A the state: 1 falls to Y $BC spawning, then waits 64 spawning and is cleared.
  * HOW: The calls in turn.
  * WAITS: no.
- * Entry: X object, Y as the dispatch left it (it reaches the calls below). Exit: no caller reads a register after it.
+ * Entry: X object, A the state (its one caller loads OBJ_STATE), Y as the dispatch left it (it reaches the calls
+ * below). Exit: no caller reads a register after it.
  */
-void SpawnFallThenWait16CC(uint8_t slot, uint8_t y)
+void SpawnFallThenWait16CC(uint8_t slot, uint8_t state, uint8_t y)
 {
-    if ((uint8_t)(RD8(OBJ->state[slot]) - 1) == 0) {
+    if ((uint8_t)(state - 1) == 0) {
         jsr_push(0xBD4E);
         (void)SpawnAtRandom16CC(slot, y);
         jsr_pop();
@@ -244,7 +245,7 @@ void SpawnFallThenWait16CC(uint8_t slot, uint8_t y)
 
 void abi_SpawnFallThenWait16CC(void)
 {
-    SpawnFallThenWait16CC(cpu.x, cpu.y);
+    SpawnFallThenWait16CC(cpu.x, cpu.a, cpu.y);
 }
 
 /*

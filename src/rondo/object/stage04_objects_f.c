@@ -379,7 +379,7 @@ void FaceFrameTowardPlayer07DE(uint8_t slot)
     uint8_t before = (uint8_t)(slot - 1);
     AngleExit angle;
 
-    WR8(OBJ->sprite_attr[slot], RD8(OBJ->sprite_attr[before]));
+    WR8(OBJ->sprite_attr[slot], rd8((uint16_t)(OBJ_SPRITE_ATTR - 1 + slot)));   /* OBJ_SPRITE_ATTR-1,X */
     jsr_push(0xCA54);
     (void)CopyObjectPlace(before, slot);
     jsr_pop();

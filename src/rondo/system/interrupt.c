@@ -456,4 +456,5 @@ void abi_KernelIdle(void)
 void abi_LateFrame(void)
 {
     late_frame(cpu.y);
+    abi_FrameInterruptExit();                       /* BRA FrameInterruptExit */
 }

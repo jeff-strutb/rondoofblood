@@ -199,7 +199,7 @@ uint8_t MariaKind19Start(void)
     WR8(ZP->temp06, K19_DY);
     JSR_AT(0xDAC2, (void)MariaObjectAtPlayer(slot));
     WR8(OBJ->facing_left[slot], 0);
-    MariaObjectStartAnimation(slot, TBL8(MariaKind19Animations, slot - SLOT_FIRST));
+    MariaObjectStartAnimation(slot, TBL8(MariaKind19Animations, (uint8_t)(slot - SLOT_FIRST)));
     return slot;
 }
 

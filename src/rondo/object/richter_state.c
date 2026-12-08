@@ -497,7 +497,7 @@ void abi_RichterVecSetAnimation(void)
  * WAITS: no.
  * Entry, exit: as RichterAnimationTick.
  */
-void abi_RichterVecSetIdle(void)
+void abi_RichterVecAnimationTick(void)
 {
     abi_RichterAnimationTick();
 }
@@ -968,7 +968,7 @@ StandSound RichterStart(uint8_t y)
     /* The jump reads its entry; each start runs on into the next, so all end standing. */
     rd8(entry);
     rd8((uint16_t)(entry + 1));
-    switch (how) {
+    switch (doubled >> 1) {                         /* the entry by zField8A doubled in eight bits: bit 7 drops out */
     case START_NEW_RUN:
         return RichterStartNew(doubled, y);
     case START_HEALTH:
@@ -3255,7 +3255,7 @@ HurtAir RichterToHurtAir(uint8_t x, uint8_t y)
     entry = (uint16_t)(HitReactionHandlers + (uint8_t)(hurt.item << 1));
     rd8(entry);
     rd8((uint16_t)(entry + 1));
-    switch (hurt.item) {
+    switch (hurt.item & 0x7F) {                     /* the entry by the item doubled in eight bits: bit 7 drops out */
     case 0: RichterReactFillD(); break;
     case 1:
     case 2: RichterReactFillB(); break;
@@ -3286,7 +3286,7 @@ void hurt_air_exit_shim(HurtAir hurt)
     cpu.x = index;
     abi_nz(index);
     abi_flag(P_C, (hurt.item & 0x80) != 0);
-    switch (hurt.item) {
+    switch (hurt.item & 0x7F) {
     case 0: abi_exit_filled(REACT_FILL_D); break;
     case 1:
     case 2: abi_exit_filled(REACT_FILL_B); break;

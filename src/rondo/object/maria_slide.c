@@ -265,7 +265,6 @@ void MariaStateSlideAir(void)
     FloorResult floor;
     ColumnRead solid;
     MarkedFloor marked;
-    Cpu after;
     uint8_t value;
     Sum lo;
     bool feet, jump;
@@ -274,8 +273,7 @@ void MariaStateSlideAir(void)
     JSR_AT(0xB228, floor = MariaFloorCheck());
     if (floor.how != FLOOR_NONE) {
         JSR_AT(0xB22D, solid = MariaSolidUnderColumn(floor.column));
-        SHIM_EXIT(after, column_read_exit_shim(solid));
-        if (after.p & P_Z) {
+        if (solid_answer(solid) == 0) {                     /* BEQ on its answer */
             if (RD8(OBJ->vy_hi[OBJECT_PLAYER]) < SLIDE_LAND_SLOW && (RD8(ZP->pad_held) & PAD_I)
                 && (RD8(ZP->pad_held) & PAD_DOWN)) {
                 value = RD8(OBJ->y_lo[OBJECT_PLAYER]);

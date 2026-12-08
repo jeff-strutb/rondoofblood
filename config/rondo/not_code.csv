@@ -14,3 +14,6 @@ place,bytes,reason
 1181:41D,10,"repeating records, no routine shape"
 1181:447,10,"repeating records, no routine shape"
 18DD:38E,7,"repeating records, no routine shape"
+07CE:53E,38,"no routine: the code map read RasterStartEntries ($4404) past its 32 entries (raster effects 0 to $1F) into CopyBands7Down's code, whose bytes 3E 8D make the word $8D3E"
+0BED:2A5,4,"no routine: the code map read JumpByStateTable0BFC12B's table ($B93D, two entries, then ScrollNotAtRightEnd's code at $B941) past its end; the code's bytes make the word $82A5"
+0BEF:004,70,"no routine: the code map read RiseSteerByState0BFB's table ($B511, states 0 to 6) and ByState07DECA31's ($CA43, two entries, then FaceFrameTowardPlayer07DE's code at $CA47) past their ends; the words there make $9004"

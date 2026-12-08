@@ -36,7 +36,7 @@ void ChannelExitShim(ChannelExit exit);
 /* The list programs nothing loads at 14E1, 1531 and 1551. */
 VramExit VramListFromTable1531(uint8_t a, uint8_t x, bool overflow);
 void abi_VramListFromTable1531(void);
-VramExit VramListFromIndex1531(uint8_t a, uint8_t x, bool overflow);
+VramExit VramListFromIndex1531(uint8_t a, uint8_t x, bool negative, bool overflow);
 void abi_VramListFromIndex1531(void);
 VramExit VramListRun1531(uint8_t x, uint8_t y, bool carry, bool overflow);
 void abi_VramListRun1531(void);
@@ -54,7 +54,7 @@ VramExit VramCommandsAddress1531(uint8_t y, bool carry, bool overflow);
 void abi_VramCommandsAddress1531(void);
 VramExit VramListFromTable14E1(uint8_t a, uint8_t x, bool overflow);
 void abi_VramListFromTable14E1(void);
-VramExit VramListFromIndex14E1(uint8_t a, uint8_t x, bool overflow);
+VramExit VramListFromIndex14E1(uint8_t a, uint8_t x, bool negative, bool overflow);
 void abi_VramListFromIndex14E1(void);
 VramExit VramListRun14E1(uint8_t x, uint8_t y, bool carry, bool overflow);
 void abi_VramListRun14E1(void);

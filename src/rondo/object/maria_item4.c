@@ -40,7 +40,6 @@ static bool solid_under_floor(uint16_t ret_columns, uint16_t ret_floor, uint16_t
 {
     FloorResult floor;
     ColumnRead solid;
-    Cpu after;
 
     JSR_AT(ret_columns, (void)MariaReadColumns());
     JSR_AT(ret_floor, floor = MariaFloorCheck());
@@ -49,8 +48,7 @@ static bool solid_under_floor(uint16_t ret_columns, uint16_t ret_floor, uint16_t
     }
     *column = floor.column;
     JSR_AT(ret_solid, solid = MariaSolidUnderColumn(floor.column));
-    SHIM_EXIT(after, column_read_exit_shim(solid));
-    return (after.p & P_Z) != 0;
+    return solid_answer(solid) == 0;                  /* BEQ on its answer: the AND #$81, or the LDA #$00 */
 }
 
 /* Bits 2 and 5 (a mark) in any of her three columns' answers. */

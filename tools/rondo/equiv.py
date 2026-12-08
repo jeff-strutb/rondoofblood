@@ -52,9 +52,10 @@ CARD = os.path.join(TOP, "build", "syscard", "image.bin")
 CC = os.environ.get("CC", "cc")
 INCLUDE = os.path.join(TOP, "src", "rondo", "include")
 CARD_INCLUDE = os.path.join(TOP, "syscard", "include")
-STATES = 12
+STATES = 48
 RUN = re.compile(r"@run\s+([0-9A-Fa-f]{2}):([0-9A-Fa-f]{4})")
 ABI = re.compile(r"^(static\s+)?void\s+(abi_\w+)\s*\(\s*void\s*\)\s*\{", re.M)
+ABI_MACRO = re.compile(r"^#define\s+(\w+)\(name\)\s+void\s+abi_##name\s*\(\s*void\s*\)", re.M)
 RAM_BANK = 0xF8
 ZRAM_BASE_BANK = 0x68                                   # what the boot program stores in zRamBaseBank
 
@@ -132,8 +133,13 @@ IMPLIED = {
     "say": "t = A; A = Y; Y = (uint8_t)t;", "cla": "A = 0;", "clx": "X = 0;", "cly": "Y = 0;",
     "pha": "PUSH(A);", "phx": "PUSH(X);", "phy": "PUSH(Y);", "php": "PUSH(P | P_B);",
     "pla": "A = PULL(); NZ(A);", "plx": "X = PULL(); NZ(X);", "ply": "Y = PULL(); NZ(Y);", "plp": "P = PULL();",
-    "rts": "if (S >= stop_s) { end = END_RET; goto out; } t = PULL(); t |= PULL() << 8; pc = (uint16_t)(t + 1);",
-    "rti": "if (S >= stop_s) { end = END_RET; goto out; } P = PULL(); t = PULL(); t |= PULL() << 8; pc = (uint16_t)t;",
+    # The run is over at an RTS of its own (no call of its own still open) that pops at or above where it began.  A
+    # callee's RTS is not, even where the routine has dropped its own return first (PLA PLA, then a call).
+    "rts": "if (S >= stop_s && (depth <= 0 || SENTINEL())) { end = END_RET; goto out; } depth--;"
+           " t = PULL(); t |= PULL() << 8; pc = (uint16_t)(t + 1);"
+           # a return lands just after a JSR or BSR: one anywhere else took an address the run itself wrote over
+           " if (mem_rd((uint16_t)(t - 2)) != 0x20 && mem_rd((uint16_t)(t - 1)) != 0x44) { end = END_BAD; goto out; }",
+    "rti": "if (S >= stop_s && (depth <= 0 || SENTINEL())) { end = END_RET; goto out; } depth--; P = PULL(); t = PULL(); t |= PULL() << 8; pc = (uint16_t)t;",
     "brk": "end = END_BAD; goto out;",
 }
 BLOCK = {
@@ -155,13 +161,16 @@ def opcode_case(code, name, mode):
     elif name in BRANCH:
         body = f"rel = (int8_t)F8(); if ({BRANCH[name]}) {{ t = (uint16_t)(pc + rel); if (t == ipc) {{ end = END_WAIT; goto out; }} pc = (uint16_t)t; }}"
     elif name == "bsr":
-        body = "rel = (int8_t)F8(); t = (uint16_t)(pc - 1); PUSH(t >> 8); PUSH(t & 0xFF); pc = (uint16_t)(pc + rel);"
+        body = "rel = (int8_t)F8(); t = (uint16_t)(pc - 1); PUSH(t >> 8); PUSH(t & 0xFF); pc = (uint16_t)(pc + rel); depth++;"
     elif name == "jsr":
-        body = "ea = F16(); t = (uint16_t)(pc - 1); PUSH(t >> 8); PUSH(t & 0xFF); pc = ea;"
+        body = "ea = F16(); t = (uint16_t)(pc - 1); PUSH(t >> 8); PUSH(t & 0xFF); pc = ea; depth++;"
     elif name == "jmp":
         body = {"abs": "ea = F16(); if (ea == ipc) { end = END_WAIT; goto out; } pc = ea;",
-                "ind": "ea = F16(); pc = (uint16_t)(RD(ea) | (RD((uint16_t)(ea + 1)) << 8));",
-                "iax": "ea = (uint16_t)(F16() + X); pc = (uint16_t)(RD(ea) | (RD((uint16_t)(ea + 1)) << 8));"}[mode]
+                "ind": "ea = F16(); pc = (uint16_t)(RD(ea) | (RD((uint16_t)(ea + 1)) << 8));"
+                       " if (!is_entry(pc) || in_code(ea) || in_code((uint16_t)(ea + 1))) { end = END_BAD; goto out; }",
+                "iax": "src = F16(); ea = (uint16_t)(src + X); pc = (uint16_t)(RD(ea) | (RD((uint16_t)(ea + 1)) << 8));"
+                       " if (!is_entry(pc) || in_code(ea) || in_code((uint16_t)(ea + 1)) || !table_to(src, ea))"
+                       " { end = END_BAD; goto out; }"}[mode]
     elif name[:3] in ("rmb", "smb"):
         bit = 1 << int(name[3])
         body = EA["zp"] + " v = RD(ea); " + (f"v &= (uint8_t)~{bit};" if name[:3] == "rmb" else f"v |= {bit};") + " WR(ea, v);"
@@ -213,10 +222,13 @@ enum { NRAM = 34, IOMAX = 4096, STEP_CAP = 400000, ACCESS_CAP = 3000000 };
 
 Cpu cpu;
 static uint8_t ram[NRAM][8192], code_ok[NRAM][8192], mpr[8];
+static int32_t src_of[NRAM][8192], src0[NRAM][8192];  /* the disc place each RAM byte was loaded from; -1 once written */
+static uint8_t *disc_starts, *disc_covered;        /* disc place: the first byte of a filed instruction; any byte of one */
 static int8_t slot_of[256];
 static const uint8_t *disc;
 static size_t disc_len;
 static uint8_t card[262144];
+static uint8_t starts[256][1024];                  /* tools side: where each filed instruction begins */
 static struct { uint32_t addr; uint8_t value; } io[IOMAX];
 static uint32_t io_count, io_reads[8192], io_seed;
 static long accesses;
@@ -225,7 +237,7 @@ static int spin_n;
 static int in_c, tracing, side;
 static uint32_t ends_at = 0x10000u;
 static uint8_t ends_s;
-enum { WMAX = 65536 };
+enum { WMAX = 1 << 21 };
 static struct { uint32_t place; uint8_t value; } wlog[2][WMAX];
 static uint32_t wcount[2];
 
@@ -321,6 +333,11 @@ static void bus_wr(uint16_t a, uint8_t value)
     if (s >= 0) {
         ram[s][a & 0x1FFF] = value;
         code_ok[s][a & 0x1FFF] = 1;
+        {
+            int32_t at = src_of[s][a & 0x1FFF];
+            /* a filed instruction's first byte written over: if it is run, the run has broken its own code */
+            src_of[s][a & 0x1FFF] = at >= 0 && (disc_starts[at >> 3] >> (at & 7) & 1) ? -2 : -1;
+        }
     }
     if (!(b == 0xF8 && (a & 0x1F00) == 0x0100))    /* the stack page is left out of the list of writes */
         note_write((uint32_t)b << 16 | a, value);
@@ -341,6 +358,8 @@ static void bus_wr(uint16_t a, uint8_t value)
 #define CMP(r, v) do { unsigned d_ = (unsigned)(r) - (v); SETC(d_ <= 0xFF); NZ((uint8_t)d_); } while (0)
 #define PUSH(v) do { WR(0x2100 | S, (v)); S--; } while (0)
 #define PULL() (S++, RD(0x2100 | S))
+/* the next return on the stack is one of the frames the run was given above its own ($FFEF): a return out of the run */
+#define SENTINEL() (mem_rd((uint16_t)(0x2100 | (uint8_t)(S + 1))) == 0xEF && mem_rd((uint16_t)(0x2100 | (uint8_t)(S + 2))) == 0xFF)
 
 static uint8_t op_adc(uint8_t a, uint8_t b)
 {
@@ -387,10 +406,69 @@ static uint8_t op_sbc(uint8_t a, uint8_t b)
     return (uint8_t)diff;
 }
 
+static int is_entry(uint16_t pc);
+
+/* Whether every word of a jump table from its base up to the one at ea is a routine's entry: a table is a run of
+   entries, and an index past its end reads words that are not (the state is one the game never makes). */
+static int table_to(uint16_t base, uint16_t ea)
+{
+    uint16_t a, n = (uint16_t)(ea - base);
+
+    if (n > 0x200)
+        return 1;
+    for (a = ea; (uint16_t)(a - base) >= 2; ) {    /* back from the word read, in its own alignment (an odd index
+                                                      reads a table that starts a byte past the base) */
+        a = (uint16_t)(a - 2);
+        if (!is_entry((uint16_t)(mem_rd(a) | (mem_rd((uint16_t)(a + 1)) << 8))))
+            return 0;
+    }
+    return 1;
+}
+
+/* Whether the byte at a is part of a filed instruction, loaded there from the disc: a jump table read that far has
+   run past its table's end into code, with an index the game never gives. */
+static int in_code(uint16_t a)
+{
+    int slot = slot_of[mpr[a >> 13]];
+    int32_t at = slot >= 0 ? src_of[slot][a & 0x1FFF] : -1;
+
+    return at >= 0 && (disc_covered[at >> 3] >> (at & 7) & 1);
+}
+
+/* Whether pc, in the bank mapped there, is a filed routine's entry, with that routine's bytes loaded there.  The game's jump tables hold only routine
+   entries; an indirect jump anywhere else is a table read past its end with an index the game never gives,
+   and the state is left out ("left its code") rather than run on through whatever bytes are there. */
+static int is_entry(uint16_t pc)
+{
+    unsigned lo = 0, hi = NBYRUN;
+
+    while (lo < hi) {
+        unsigned mid = (lo + hi) / 2;
+
+        if (routines[by_run[mid]].run < pc)
+            lo = mid + 1;
+        else
+            hi = mid;
+    }
+    for (; lo < NBYRUN && routines[by_run[lo]].run == pc; lo++) {
+        const Routine *e = &routines[by_run[lo]];
+        unsigned k, n = e->len < 4 ? e->len : 4;
+
+        if (e->bank != mpr[pc >> 13])
+            continue;
+        for (k = 0; k < n && (size_t)e->disc + k < disc_len && mem_rd((uint16_t)(pc + k)) == disc[e->disc + k]; k++)
+            ;
+        if (k == n)                                /* that routine's own bytes are the ones mapped there */
+            return 1;
+    }
+    return 0;
+}
+
 /* Runs the bytes at pc until an RTS or RTI that would pop at or above stop_s (S is left as it stood before that RTS). */
 static int run6280(uint16_t pc, uint8_t stop_s)
 {
     long steps = 0;
+    int depth = 0;                                 /* calls of the run's own still open */
     int end = END_CAP;
 
     while (steps++ < STEP_CAP) {
@@ -408,6 +486,21 @@ static int run6280(uint16_t pc, uint8_t stop_s)
             int slot = slot_of[bank];
 
             if (slot >= 0 ? !code_ok[slot][pc & 0x1FFF] : bank >= 0x40) {
+                end = END_BAD;
+                goto out;
+            }
+            /* and only where a filed routine has an instruction: anywhere else is a run gone astray on a state
+               the game never makes (or code the decompilation has not filed, which would show here too) */
+            int32_t at = slot >= 0 ? src_of[slot][pc & 0x1FFF] : -1;
+
+            if (at == -2) {
+                end = END_BAD;
+                goto out;
+            }
+            /* bytes a filed routine covers must be one of its instruction starts; others (code no routine files,
+               or written in this run) at least where some filed routine of that bank has one */
+            if (at >= 0 && (disc_covered[at >> 3] >> (at & 7) & 1) ? !(disc_starts[at >> 3] >> (at & 7) & 1)
+                        : bank >= 0x40 && !(starts[bank][(pc & 0x1FFF) >> 3] >> (pc & 7) & 1)) {
                 end = END_BAD;
                 goto out;
             }
@@ -604,6 +697,7 @@ static void lay_out(const Routine *r, int state)
 
     memset(ram, 0, sizeof ram);
     memset(code_ok, 0, sizeof code_ok);
+    memset(src_of, 0xFF, sizeof src_of);
     rng_state = 0x9E3779B9u * (uint32_t)(state + 1) ^ r->disc;
     for (i = 0; i < 8192; i++)
         work[i] = (uint8_t)(rng() >> 8) & mask;
@@ -620,6 +714,7 @@ static void lay_out(const Routine *r, int state)
             if (at >= 0 && (size_t)at < disc_len) {
                 ram[s][a] = disc[at];
                 code_ok[s][a] = 1;
+                src_of[s][a] = (int32_t)at;
             }
         }
     }
@@ -645,6 +740,7 @@ static void on_signal(int sig)
 }
 
 typedef struct { uint8_t ram[NRAM][8192], mpr[8]; Cpu cpu; uint32_t io_count; int end; } Result;
+static unsigned regs_differ;                       /* the last state's: A 1, X 2, Y 4, C 8, Z 16, N 32, V 64 */
 static Result res[2];
 static struct { uint32_t addr; uint8_t value; } io_a[IOMAX];
 
@@ -705,6 +801,7 @@ static int try_state_(const Routine *r, int state, int reg, int value, char *tex
     side = 0;
     memcpy(ram0, ram, sizeof ram);
     memcpy(ok0, code_ok, sizeof ok0);
+    memcpy(src0, src_of, sizeof src0);
     memcpy(mpr0, mpr, sizeof mpr);
     cpu0 = cpu;
     io_seed0 = io_seed;
@@ -721,6 +818,7 @@ static int try_state_(const Routine *r, int state, int reg, int value, char *tex
 
     memcpy(ram, ram0, sizeof ram);
     memcpy(code_ok, ok0, sizeof ok0);
+    memcpy(src_of, src0, sizeof src0);
     memcpy(mpr, mpr0, sizeof mpr);
     cpu = cpu0;
     io_count = 0;
@@ -783,8 +881,11 @@ static int try_state_(const Routine *r, int state, int reg, int value, char *tex
             return 3;
         }
     }
-    if (res[0].cpu.a != res[1].cpu.a || res[0].cpu.x != res[1].cpu.x || res[0].cpu.y != res[1].cpu.y ||
-        ((res[0].cpu.p ^ res[1].cpu.p) & (P_C | P_Z | P_N | P_V))) {
+    regs_differ = (res[0].cpu.a != res[1].cpu.a ? 1 : 0) | (res[0].cpu.x != res[1].cpu.x ? 2 : 0) |
+                  (res[0].cpu.y != res[1].cpu.y ? 4 : 0) | ((res[0].cpu.p ^ res[1].cpu.p) & P_C ? 8 : 0) |
+                  ((res[0].cpu.p ^ res[1].cpu.p) & P_Z ? 16 : 0) | ((res[0].cpu.p ^ res[1].cpu.p) & P_N ? 32 : 0) |
+                  ((res[0].cpu.p ^ res[1].cpu.p) & P_V ? 64 : 0);
+    if (regs_differ) {
         snprintf(text, size, "state %d: A X Y P %02X %02X %02X %02X after assembly, %02X %02X %02X %02X after C", state,
                  res[0].cpu.a, res[0].cpu.x, res[0].cpu.y, res[0].cpu.p, res[1].cpu.a, res[1].cpu.x, res[1].cpu.y, res[1].cpu.p);
         return 2;
@@ -810,6 +911,15 @@ int main(int argc, char **argv)
         return 2;
     disc_len = (size_t)st.st_size;
     disc = mmap(NULL, disc_len, PROT_READ, MAP_PRIVATE, fd, 0);
+    f = getenv("EQUIV_STARTS") ? fopen(getenv("EQUIV_STARTS"), "rb") : NULL;
+    if (!f || fread(starts, 1, sizeof starts, f) != sizeof starts)
+        return 2;
+    disc_starts = calloc(disc_len / 8 + 1, 1);
+    disc_covered = calloc(disc_len / 8 + 1, 1);
+    if (!disc_starts || fread(disc_starts, 1, disc_len / 8 + 1, f) != disc_len / 8 + 1 ||
+        !disc_covered || fread(disc_covered, 1, disc_len / 8 + 1, f) != disc_len / 8 + 1)
+        return 2;
+    fclose(f);
     f = fopen(argv[5], "rb");
     if (f) {
         if (fread(card, 1, sizeof card, f) == 0)
@@ -833,6 +943,7 @@ int main(int argc, char **argv)
         const Routine *r = &routines[i];
         int equal = 0, regs = 0, differ = 0, none = 0, k, first_state = tracing ? states : 0;
         char text[512] = "", why[512] = "", regs_text[512] = "", none_text[512] = "";
+        unsigned regs_mask = 0;
 
         if (!r->abi) {
             printf("%d\tNO_C\t0\t0\t\n", i);
@@ -847,6 +958,7 @@ int main(int argc, char **argv)
             if (got == 1)
                 equal++;
             else if (got == 2) {
+                regs_mask |= regs_differ;
                 if (!regs++)
                     strcpy(regs_text, text);
             } else if (got == 3) {
@@ -885,6 +997,17 @@ int main(int argc, char **argv)
                 continue;
             }
         }
+        if (regs && !differ) {                     /* every register and flag that differed on some state, first */
+            char head[64];
+            int n = snprintf(head, sizeof head, "differ:");
+            static const char *const NAME[] = { "A", "X", "Y", "C", "Z", "N", "V" };
+
+            for (k = 0; k < 7; k++)
+                if (regs_mask >> k & 1)
+                    n += snprintf(head + n, sizeof head - (size_t)n, " %s", NAME[k]);
+            snprintf(text, sizeof text, "%s; %s", head, regs_text);
+            strcpy(regs_text, text);
+        }
         printf("%d\t%s\t%d\t%d\t%s\n", i, differ ? "DIFFERENT" : regs ? "REGISTERS" : equal ? "EQUIVALENT" : "UNTESTED",
                equal + regs + differ, differ, differ ? why : regs ? regs_text : equal ? "" : none_text);
         fflush(stdout);
@@ -910,6 +1033,8 @@ def load_routines():
         except SystemExit:
             span = []
         r["len"] = sum(ins[1] for ins in span)
+        r["starts"] = [ins[0] for ins in span]
+        r["targets"] = [ins[5] for ins in span if ins[5] is not None and ins[2] in ("jsr", "jmp", "bsr")]
         r["falls"] = bool(span) and span[-1][2] not in ("rts", "rti", "jmp", "bra")   # runs on into the next bytes
         r["calls"] = [ins[5] for ins in span if ins[2] in ("jsr", "jmp") and ins[3] == "abs" and ins[5] is not None]
         r["base"] = r["disc"] - (r["run"] & 0x1FFF)
@@ -921,9 +1046,13 @@ def wrappers():
     """abi_ wrappers defined in the C: name -> file. A static one cannot be called from here and is left out."""
     found = {}
     for path in glob.glob(os.path.join(TOP, "src", "rondo", "**", "*.c"), recursive=True):
-        for m in ABI.finditer(open(path, encoding="utf-8").read()):
+        text = open(path, encoding="utf-8").read()
+        for m in ABI.finditer(text):
             if not m.group(1):
                 found[m.group(2)] = path
+        for macro in ABI_MACRO.findall(text):             # wrappers a file's own macro makes: LOG_ABI(name) ...
+            for name in re.findall(r"^" + macro + r"\((\w+)\)", text, re.M):
+                found["abi_" + name] = path
     return found
 
 
@@ -978,6 +1107,7 @@ def plan_memory(routines):
         holds.append(entries)
     alone = {}
     kernel = next(n for n, m in enumerate(order) if m[0] == "kernel")
+
     at_run = collections.defaultdict(list)
     for r in routines:
         at_run[r["run"]].append(r)
@@ -1019,10 +1149,18 @@ def plan_memory(routines):
                 if u not in unit_of:
                     unit_of[u] = len(units)
                     units.append(u)
+                # Laid over the kernel's memory.  A stage program's copy (bank $6B) also has a stage's banks $6C-$6F
+                # (its data and second program bank, and the player program), as every stage loads beside its
+                # program.  Not the enemy overlays from $70: no load list puts this copy beside any of them, so what
+                # a call there would meet is not known, and it finds nothing loaded (the state is left out).
                 first, count = spans[kernel]
+                extra = []
+                if r["bank"] == 0x6B:
+                    sf, sc = spans[next(n for n, o in enumerate(order) if o[0].startswith("stage"))]
+                    extra = [p for p in plans[sf:sf + sc] if 0x6C <= units[p][0] <= 0x6F]
                 alone[key] = len(spans)
-                spans.append((len(plans), count + 1))
-                plans += plans[first:first + count] + [unit_of[u]]
+                spans.append((len(plans), count + len(extra) + 1))
+                plans += plans[first:first + count] + extra + [unit_of[u]]
                 holds.append({})
             r["mem"] = alone[key]
             r["loaded"] = "no load list"
@@ -1110,6 +1248,11 @@ def write_tables(routines, units, plans, spans, abi):
         out.append("    " + ", ".join(str(n) for n in order[i:i + 32]) + ",")
     out.append("};")
     return "\n".join(out) + "\n"
+
+
+def write_if_changed_bytes(path, data):
+    if not os.path.exists(path) or open(path, "rb").read() != data:
+        open(path, "wb").write(data)
 
 
 def write_if_changed(path, text):
@@ -1217,6 +1360,47 @@ def main():
     abi = wrappers()
     units, plans, spans = plan_memory(routines)
     binary, renames = build(routines, units, plans, spans, abi)
+    starts = bytearray(256 * 1024)                 # bank x offset: the first byte of an instruction of a filed routine
+    def mark(bank, pc):
+        o = pc & 0x1FFF
+        starts[bank * 1024 + (o >> 3)] |= 1 << (o & 7)
+
+    on_disc = set()                                # the same, as disc places: overlays share banks, the disc does not
+    covered = bytearray(len(open(asmfile.IMAGE, "rb").read()) // 8 + 1)
+    for r in routines:
+        for pc in r["starts"]:
+            mark((r["bank"] + (pc >> 13) - (r["run"] >> 13)) & 0xFF, pc)   # a routine runs on into the next page's bank
+            on_disc.add(r["disc"] + pc - r["run"])
+        for d in range(r["disc"], r["disc"] + r["len"]):
+            covered[d >> 3] |= 1 << (d & 7)
+    # Code a filed routine calls or jumps to in its own page that no routine files (a helper the C writes inside
+    # its caller): its instructions are code too.  They are listed in unfiled.txt.
+    image = open(asmfile.IMAGE, "rb").read()
+    unfiled, queue = {}, [(r, t) for r in routines for t in r["targets"]]
+    while queue:
+        r, t = queue.pop()
+        if t >> 13 != r["run"] >> 13 or r["bank"] < 0x40 or r["base"] + (t & 0x1FFF) in on_disc:
+            continue
+        try:
+            span = asmfile.span(image, {"run": t, "disc": r["base"] + (t & 0x1FFF), "stop": 0, "name": "?"}, len(image))
+        except SystemExit:
+            continue
+        unfiled.setdefault((r["bank"], t), r["name"])
+        for ins in span:
+            mark(r["bank"], ins[0])
+            on_disc.add(r["base"] + (ins[0] & 0x1FFF))
+            for d in range(r["base"] + (ins[0] & 0x1FFF), r["base"] + (ins[0] & 0x1FFF) + ins[1]):
+                covered[d >> 3] |= 1 << (d & 7)
+            if ins[5] is not None and ins[2] in ("jsr", "jmp", "bsr") or ins[3] in ("rel", "zrel"):
+                queue.append((r, ins[5])) if ins[5] is not None else None
+    write_if_changed(os.path.join(OUT, "unfiled.txt"),
+                     "".join(f"{b:02X}:{t:04X}\tcalled from {n}\n" for (b, t), n in sorted(unfiled.items())))
+    by_disc = bytearray(len(image) // 8 + 1)
+    for d in on_disc:
+        if 0 <= d < len(image):
+            by_disc[d >> 3] |= 1 << (d & 7)
+    write_if_changed_bytes(os.path.join(OUT, "starts.bin"), bytes(starts) + bytes(by_disc) + bytes(covered))
+    os.environ["EQUIV_STARTS"] = os.path.join(OUT, "starts.bin")
     built = time.time() - t0
     by_name = {r["name"]: r for r in routines}
 

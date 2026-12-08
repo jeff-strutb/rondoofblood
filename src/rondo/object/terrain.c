@@ -1153,6 +1153,42 @@ void abi_TerrainLookupAltB(void)
     lookup_exit_shim(TerrainLookupAltB(cpu.a, cpu.x));
 }
 
+/*
+ * @routine 024D:00C StageVecTerrainLookup024D
+ * @run 6B:800C
+ * WHAT IT DOES: Stage 00's entry at $800C: goes to TerrainLookupB. LookUpTerrainBelow reaches it.
+ * HOW: One jump, no frame of its own.
+ * WAITS: no.
+ * Entry, exit: as TerrainLookupB.
+ */
+LookupEnd StageVecTerrainLookup024D(uint8_t probe, uint8_t object)
+{
+    return TerrainLookupB(probe, object);
+}
+
+void abi_StageVecTerrainLookup024D(void)
+{
+    lookup_exit_shim(StageVecTerrainLookup024D(cpu.a, cpu.x));
+}
+
+/*
+ * @routine 024D:00F StageVecTerrainLookupAlt024D
+ * @run 6B:800F
+ * WHAT IT DOES: Stage 00's entry at $800F: goes to TerrainLookupAltB. LookUpTerrainBelowAlt reaches it.
+ * HOW: One jump, no frame of its own.
+ * WAITS: no.
+ * Entry, exit: as TerrainLookupAltB.
+ */
+LookupEnd StageVecTerrainLookupAlt024D(uint8_t probe, uint8_t object)
+{
+    return TerrainLookupAltB(probe, object);
+}
+
+void abi_StageVecTerrainLookupAlt024D(void)
+{
+    lookup_exit_shim(StageVecTerrainLookupAlt024D(cpu.a, cpu.x));
+}
+
 static LookupEnd TerrainLookupC_body(uint8_t probe, uint8_t object)
 {
     return terrain_lookup_columns(probe, object, 0xD9DE, &lookup_group_024f);

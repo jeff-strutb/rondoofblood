@@ -1,3 +1,21 @@
+; @routine 024D:00C StageVecTerrainLookup024D
+; @run 6B:800C
+; WHAT IT DOES: Stage 00's entry at $800C: goes to TerrainLookupB. LookUpTerrainBelow reaches it.
+; HOW: One jump, no frame of its own.
+; WAITS: no.
+; Entry, exit: as TerrainLookupB.
+StageVecTerrainLookup024D:
+    jmp TerrainLookupB
+
+; @routine 024D:00F StageVecTerrainLookupAlt024D
+; @run 6B:800F
+; WHAT IT DOES: Stage 00's entry at $800F: goes to TerrainLookupAltB. LookUpTerrainBelowAlt reaches it.
+; HOW: One jump, no frame of its own.
+; WAITS: no.
+; Entry, exit: as TerrainLookupAltB.
+StageVecTerrainLookupAlt024D:
+    jmp TerrainLookupAltB
+
 ; @routine 024F:5AB TerrainLookupB
 ; @run 6B:95AB
 ; WHAT IT DOES: Reads the terrain at the four columns of a probe around an object: the

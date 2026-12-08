@@ -1,3 +1,13 @@
+; @routine 024D:003 StageVec8003_024D
+; @run 6B:8003
+; WHAT IT DOES: Stage 00's entry at $8003, which its program does not use: a jump to $0000.
+; HOW: One jump.
+; WAITS: no.
+; Entry, exit: none known. Every overlay's $8003 is the kernel's OverlayEntry1; only ModeLogo calls it, and with the
+; logo's overlay loaded, not this one (the code map follows every mode in every memory, so it reaches this too).
+StageVec8003_024D:
+    jmp $0000
+
 ; @routine 024D:009 StageVec8009_024D
 ; @run 6B:8009
 ; WHAT IT DOES: Goes to ClearStageBitRowsFour.

@@ -31,14 +31,22 @@ static uint8_t previous_start_arg(uint8_t slot)
     return RD8_IDX(COL(OBJ->start_arg) - 1, slot);
 }
 
-/* The jump through zTemp00-01 by entry index of the word table at table. The routine there is entered with X the object. */
+/* The jump through zTemp00-01 by entry index of the word table at table (ASL, TAY, two loads and stores). The routine
+   there is entered with X the object, Y the doubled index, A the entry's high byte with N and Z from it, and C the
+   index's bit 7. */
 static void jump_by_table(uint16_t table, uint8_t index, uint8_t slot)
 {
     uint8_t offset = (uint8_t)(index << 1);
+    uint8_t high;
 
     WR8(ZP->temp00, rd8((uint16_t)(table + offset)));
-    WR8(ZP->temp01, rd8((uint16_t)(table + 1 + offset)));
+    high = rd8((uint16_t)(table + 1 + offset));
+    WR8(ZP->temp01, high);
     cpu.x = slot;
+    cpu.y = offset;
+    cpu.a = high;
+    abi_nz(high);
+    abi_flag(P_C, (index & 0x80) != 0);
     run_routine(RD16_LH2(ZP->temp00, ZP->temp01));
 }
 

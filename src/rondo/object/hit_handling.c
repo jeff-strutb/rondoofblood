@@ -112,7 +112,7 @@ ObjArm score_for_kind_at(uint8_t slot, uint8_t y, uint16_t table)
         return r;
     }
     jsr_push(0xA2C4);
-    r.sub = obj_sub(GiveExtraLife(slot, y));
+    r.sub = obj_sub(GiveExtraLife(slot, r.y));            /* Y the table offset (TAY above), as AddScoreWord kept it */
     jsr_pop();
     r.arm = HH_SK_LIFE;
     return r;

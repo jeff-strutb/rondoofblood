@@ -2076,7 +2076,12 @@ bool RasterStart(uint8_t *effect_out, uint8_t *last)
     (void)TBL8(RasterStartEntries, index);
     (void)TBL8(RasterStartEntries, index + 1);
     *effect_out = effect;
-    return copy_band_columns(first_row[effect], last);
+    /* the entry is read by the effect doubled in eight bits, so bit 7 of the effect drops out; past the 32
+       entries the table holds no copy's entry, which the game never asks for */
+    if ((index >> 1) >= sizeof first_row) {
+        return copy_band_columns(BAND_COPIES, last);
+    }
+    return copy_band_columns(first_row[index >> 1], last);
 }
 
 void abi_RasterStart(void)

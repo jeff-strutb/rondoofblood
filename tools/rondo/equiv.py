@@ -56,6 +56,27 @@ STATES = 12
 RUN = re.compile(r"@run\s+([0-9A-Fa-f]{2}):([0-9A-Fa-f]{4})")
 ABI = re.compile(r"^(static\s+)?void\s+(abi_\w+)\s*\(\s*void\s*\)\s*\{", re.M)
 RAM_BANK = 0xF8
+ZRAM_BASE_BANK = 0x68                                   # what the boot program stores in zRamBaseBank
+
+# Banks the game maps at run time over what its load list had mapped while reading the code, by (memory, bank of
+# the code): {MPR page: bank}.  Each entry names the instruction that does it.
+RUNTIME_BANKS = {
+    # FrameInterrupt (69:41xx): lda #$03 / clc / adc zRamBaseBank / tam #$10, then jsr FrameModeDispatch: every game
+    # mode's logic (the stage program and the player and object code it calls, the menus) runs with bank 3 +
+    # zRamBaseBank at $8000.  The load lists had other banks there while reading.
+    (None, None): {4: 0x03 + ZRAM_BASE_BANK},
+    # MapOverlayBanks5And6: lda #$05 / clc / adc zRamBaseBank / tam #$20, inc / tam #$40, called by the stage program
+    # before the player's code: Richter's and Maria's code runs with 5 + zRamBaseBank at $A000 and 6 + it at $C000
+    # (the load lists read it with other banks there).
+    **{(None, 0x05 + ZRAM_BASE_BANK + k): {5: 0x05 + ZRAM_BASE_BANK, 6: 0x06 + ZRAM_BASE_BANK} for k in range(2)},
+    # SoundStopAll, SoundFrameTick and the other sound calls (69:43xx): lda #$0D / clc / adc zRamBaseBank / tam #$10,
+    # inc / tam #$20, inc / tam #$40, then the driver: the sound driver runs with its own three banks.
+    **{(None, 0x0D + ZRAM_BASE_BANK + k): {4: 0x0D + ZRAM_BASE_BANK, 5: 0x0E + ZRAM_BASE_BANK, 6: 0x0F + ZRAM_BASE_BANK}
+       for k in range(3)},
+    # FileMenuFrame (6B:91E2): lda #$07 / clc / adc zRamBaseBank / tam #$20, then the page's handler by
+    # MenuStepDispatch: every file-menu page runs with bank 7 + zRamBaseBank at $A000.
+    ("boot04-06", 0x6B): {5: 0x07 + ZRAM_BASE_BANK},
+}
 
 # ---------------------------------------------------------------------------------------------------------------
 # The HuC6280 model: one case per opcode, written from huc.OPS.
@@ -490,10 +511,13 @@ void call_orig_framed(uint16_t ret, uint16_t addr)
     cpu.s = (uint8_t)(cpu.s + 2);
 }
 
-/* The routine whose bytes are in memory at a run address under the current mapping: its index, or -1. */
+/* The routine whose bytes are in memory at a run address under the current mapping: its index, or -1.  The first
+ * 24 bytes decide (code that rewrites its own bytes further on still matches); among those that match, one whose
+ * every byte matches is preferred, as the stage overlays' copies of a routine can differ only past the 24th byte
+ * (DropItemWhenHit's own tables are named at its 29th). */
 static int resident(uint16_t run)
 {
-    int lo = 0, hi = NBYRUN, best = -1;
+    int lo = 0, hi = NBYRUN, best = -1, best_whole = 0;
 
     while (lo < hi) {
         int mid = (lo + hi) / 2;
@@ -512,8 +536,19 @@ static int resident(uint16_t run)
         for (i = 0; i < n; i++)
             if (mem_rd((uint16_t)(run + i)) != disc[r->disc + i])
                 break;
-        if (i == n && (best < 0 || r->len > routines[best].len) && r->abi)
-            best = by_run[lo];
+        if (i == n && r->abi) {
+            int whole = 1;
+
+            for (; i < r->len; i++)
+                if (mem_rd((uint16_t)(run + i)) != disc[r->disc + i]) {
+                    whole = 0;
+                    break;
+                }
+            if (best < 0 || whole > best_whole || (whole == best_whole && r->len > routines[best].len)) {
+                best = by_run[lo];
+                best_whole = whole;
+            }
+        }
     }
     return best;
 }
@@ -963,13 +998,28 @@ def plan_memory(routines):
             r["loaded"] = "no load list"
         mpr = [0xFF, 0xF8, 0x69, 0x6A, 0x6C, 0x6D, 0x6E, 0x00]
         fixed = {0, 1, 2, 3, 7, r["run"] >> 13}
+        loaded_only = set()                             # pages whose bank is taken from the load list alone
         if r["run"] >= 0x8000:                          # the banks its load list mapped when it read this code
             for lo, hi, banks in mapped:
                 if lo <= r["disc"] < hi and banks[(r["run"] >> 13) - 4] == r["bank"]:
                     mpr[4:7] = banks
+                    loaded_only = {4, 5, 6} - fixed
                     fixed |= {4, 5, 6}
                     break
         mpr[r["run"] >> 13] = r["bank"]
+        r["mpr"], r["fixed"], r["loaded_only"] = mpr, fixed, loaded_only
+
+    # The load list's banks are those mapped while the code was read, not always those mapped when it runs.  Where
+    # the game's own code maps another bank for a whole body of code before running it, RUNTIME_BANKS says so, and
+    # that bank replaces the load-time one for every routine of that memory and bank.
+    for r in routines:
+        for key in ((None, None), (None, r["bank"]), (r["loaded"], r["bank"])):
+            for page, bank in RUNTIME_BANKS.get(key, {}).items():
+                if page in r["loaded_only"]:
+                    r["mpr"][page] = bank
+
+    for r in routines:
+        mpr, fixed = r["mpr"], r["fixed"]
         seen, queue = {r["i"]}, [r]
         while queue and len(seen) < 300:
             q = queue.pop(0)
@@ -994,6 +1044,7 @@ def plan_memory(routines):
                     seen.add(c["i"])
                     queue.append(c)
         r["mpr"] = mpr
+        del r["fixed"], r["loaded_only"]
     return units, plans, spans
 
 

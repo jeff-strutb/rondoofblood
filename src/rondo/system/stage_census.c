@@ -194,13 +194,13 @@ void abi_SetUpStageObjects026E(void)
  *
  * WHAT IT DOES: Puts the stage's first two spawn rows in their slots, clears two stage state bytes (one to $C0), clears
  * bit 5 of zField8E and starts list channel 4 with list $65.
- * HOW: SpawnFirstPairBody (stage_spawn.c); the spawn code is SpawnStageObject's.
+ * HOW: SpawnFirstPairBody (stage_spawn.c); the spawn code is this program's own copy at $936E, byte for byte SpawnStageObject026F.
  * WAITS: no.
  * Entry: nothing. Exit: A 2, X 4, Y the second row's slot, N 0, Z 0. C and V as the spawn left them.
  */
 StageSpawnEnd SpawnStageObjectsRows01026E(void)
 {
-    return SpawnFirstPairBody(SpawnStageObject, &SPAWN_026E);
+    return SpawnFirstPairBody(SpawnStageObject026F, &SPAWN_026E);
 }
 
 void abi_SpawnStageObjectsRows01026E(void)
@@ -374,13 +374,13 @@ void abi_SetUpStageObjects031E(void)
  *
  * WHAT IT DOES: Puts the stage's first two spawn rows in their slots, clears two stage state bytes (one to $C0), clears
  * bit 5 of zField8E and starts list channel 4 with list $65.
- * HOW: SpawnFirstPairBody (stage_spawn.c); the spawn code is SpawnStageObjectLong's.
+ * HOW: SpawnFirstPairBody (stage_spawn.c); the spawn code is this program's own copy, byte for byte SpawnStageObject031F.
  * WAITS: no.
  * Entry: nothing. Exit: A 2, X 4, Y the second row's slot, N 0, Z 0. C and V as the spawn left them.
  */
 StageSpawnEnd SpawnStageObjectsRows01031E(void)
 {
-    return SpawnFirstPairBody(SpawnStageObjectLong, &SPAWN_031E);
+    return SpawnFirstPairBody(SpawnStageObject031F, &SPAWN_031E);
 }
 
 void abi_SpawnStageObjectsRows01031E(void)
@@ -554,13 +554,13 @@ void abi_SetUpStageObjects043E(void)
  *
  * WHAT IT DOES: Puts the stage's first two spawn rows in their slots, clears two stage state bytes (one to $C0), clears
  * bit 5 of zField8E and starts list channel 4 with list $65.
- * HOW: SpawnFirstPairBody (stage_spawn.c); the spawn code is SpawnStageObjectLong's.
+ * HOW: SpawnFirstPairBody (stage_spawn.c); the spawn code is this program's own copy, byte for byte SpawnStageObject031F.
  * WAITS: no.
  * Entry: nothing. Exit: A 2, X 4, Y the second row's slot, N 0, Z 0. C and V as the spawn left them.
  */
 StageSpawnEnd SpawnStageObjectsRows01043E(void)
 {
-    return SpawnFirstPairBody(SpawnStageObjectLong, &SPAWN_043E);
+    return SpawnFirstPairBody(SpawnStageObject031F, &SPAWN_043E);
 }
 
 void abi_SpawnStageObjectsRows01043E(void)
@@ -734,13 +734,13 @@ void abi_SetUpStageObjects064E(void)
  *
  * WHAT IT DOES: Puts the stage's first two spawn rows in their slots, clears two stage state bytes (one to $C0), clears
  * bit 5 of zField8E and starts list channel 4 with list $65.
- * HOW: SpawnFirstPairBody (stage_spawn.c); the spawn code is SpawnStageObject's.
+ * HOW: SpawnFirstPairBody (stage_spawn.c); the spawn code is this program's own copy at $936E, byte for byte SpawnStageObject026F.
  * WAITS: no.
  * Entry: nothing. Exit: A 2, X 4, Y the second row's slot, N 0, Z 0. C and V as the spawn left them.
  */
 StageSpawnEnd SpawnStageObjectsRows01064E(void)
 {
-    return SpawnFirstPairBody(SpawnStageObject, &SPAWN_064E);
+    return SpawnFirstPairBody(SpawnStageObject026F, &SPAWN_064E);
 }
 
 void abi_SpawnStageObjectsRows01064E(void)
@@ -914,13 +914,13 @@ void abi_SetUpStageObjects10DE(void)
  *
  * WHAT IT DOES: Puts the stage's first two spawn rows in their slots, clears two stage state bytes (one to $C0), clears
  * bit 5 of zField8E and starts list channel 4 with list $65.
- * HOW: SpawnFirstPairBody (stage_spawn.c); the spawn code is SpawnStageObjectLong's.
+ * HOW: SpawnFirstPairBody (stage_spawn.c); the spawn code is this program's own copy, byte for byte SpawnStageObject031F.
  * WAITS: no.
  * Entry: nothing. Exit: A 2, X 4, Y the second row's slot, N 0, Z 0. C and V as the spawn left them.
  */
 StageSpawnEnd SpawnStageObjectsRows0110DE(void)
 {
-    return SpawnFirstPairBody(SpawnStageObjectLong, &SPAWN_10DE);
+    return SpawnFirstPairBody(SpawnStageObject031F, &SPAWN_10DE);
 }
 
 void abi_SpawnStageObjectsRows0110DE(void)
@@ -1094,13 +1094,13 @@ void abi_SetUpStageObjects122E(void)
  *
  * WHAT IT DOES: Puts the stage's first two spawn rows in their slots, clears two stage state bytes (one to $C0), clears
  * bit 5 of zField8E and starts list channel 4 with list $65.
- * HOW: SpawnFirstPairBody (stage_spawn.c); the spawn code is SpawnStageObject's.
+ * HOW: SpawnFirstPairBody (stage_spawn.c); the spawn code is this program's own copy at $936E, byte for byte SpawnStageObject026F.
  * WAITS: no.
  * Entry: nothing. Exit: A 2, X 4, Y the second row's slot, N 0, Z 0. C and V as the spawn left them.
  */
 StageSpawnEnd SpawnStageObjectsRows01122E(void)
 {
-    return SpawnFirstPairBody(SpawnStageObject, &SPAWN_122E);
+    return SpawnFirstPairBody(SpawnStageObject026F, &SPAWN_122E);
 }
 
 void abi_SpawnStageObjectsRows01122E(void)
@@ -1274,13 +1274,13 @@ void abi_SetUpStageObjects1A2E(void)
  *
  * WHAT IT DOES: Puts the stage's first two spawn rows in their slots, clears two stage state bytes (one to $C0), clears
  * bit 5 of zField8E and starts list channel 4 with list $65.
- * HOW: SpawnFirstPairBody (stage_spawn.c); the spawn code is SpawnStageObject's.
+ * HOW: SpawnFirstPairBody (stage_spawn.c); the spawn code is this program's own copy at $936E, byte for byte SpawnStageObject026F.
  * WAITS: no.
  * Entry: nothing. Exit: A 2, X 4, Y the second row's slot, N 0, Z 0. C and V as the spawn left them.
  */
 StageSpawnEnd SpawnStageObjectsRows011A2E(void)
 {
-    return SpawnFirstPairBody(SpawnStageObject, &SPAWN_1A2E);
+    return SpawnFirstPairBody(SpawnStageObject026F, &SPAWN_1A2E);
 }
 
 void abi_SpawnStageObjectsRows011A2E(void)
@@ -1454,13 +1454,13 @@ void abi_SetUpStageObjects1B8E(void)
  *
  * WHAT IT DOES: Puts the stage's first two spawn rows in their slots, clears two stage state bytes (one to $C0), clears
  * bit 5 of zField8E and starts list channel 4 with list $65.
- * HOW: SpawnFirstPairBody (stage_spawn.c); the spawn code is SpawnStageObject's.
+ * HOW: SpawnFirstPairBody (stage_spawn.c); the spawn code is this program's own copy at $936E, byte for byte SpawnStageObject026F.
  * WAITS: no.
  * Entry: nothing. Exit: A 2, X 4, Y the second row's slot, N 0, Z 0. C and V as the spawn left them.
  */
 StageSpawnEnd SpawnStageObjectsRows011B8E(void)
 {
-    return SpawnFirstPairBody(SpawnStageObject, &SPAWN_1B8E);
+    return SpawnFirstPairBody(SpawnStageObject026F, &SPAWN_1B8E);
 }
 
 void abi_SpawnStageObjectsRows011B8E(void)
@@ -1634,13 +1634,13 @@ void abi_SetUpStageObjects1CEE(void)
  *
  * WHAT IT DOES: Puts the stage's first two spawn rows in their slots, clears two stage state bytes (one to $C0), clears
  * bit 5 of zField8E and starts list channel 4 with list $65.
- * HOW: SpawnFirstPairBody (stage_spawn.c); the spawn code is SpawnStageObject's.
+ * HOW: SpawnFirstPairBody (stage_spawn.c); the spawn code is this program's own copy at $936E, byte for byte SpawnStageObject026F.
  * WAITS: no.
  * Entry: nothing. Exit: A 2, X 4, Y the second row's slot, N 0, Z 0. C and V as the spawn left them.
  */
 StageSpawnEnd SpawnStageObjectsRows011CEE(void)
 {
-    return SpawnFirstPairBody(SpawnStageObject, &SPAWN_1CEE);
+    return SpawnFirstPairBody(SpawnStageObject026F, &SPAWN_1CEE);
 }
 
 void abi_SpawnStageObjectsRows011CEE(void)

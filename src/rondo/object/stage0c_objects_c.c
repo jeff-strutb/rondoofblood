@@ -1488,7 +1488,7 @@ void SlowHomeAndBob12DD(uint8_t slot)
     jsr_push(0xC313);
     turn = TurnAngleToward();
     jsr_pop();
-    WR8(OBJ->work_d[slot], turn.angle);
+    WR8(OBJ->work_d[slot], turn.equal ? turn.angle : turn.last.value);
     WR8(ZP->temp00, 0x00);
     WR8(ZP->temp01, 0x01);
     value = RD8(OBJ->work_g[slot]);

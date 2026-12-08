@@ -191,7 +191,7 @@ static bool turn_to_point(uint8_t slot, uint8_t step, uint8_t mask, uint16_t ang
     jsr_push(turn_ret);
     turn = TurnAngleToward();
     jsr_pop();
-    angle = (uint8_t)(turn.angle & mask);
+    angle = (uint8_t)((turn.equal ? turn.angle : turn.last.value) & mask);
     WR8(OBJ->work_f[slot], angle);
     return (uint8_t)(angle - RD8(ZP->temp02) + 0x04) < 0x08;
 }

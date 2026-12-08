@@ -1300,7 +1300,7 @@ void CircleNearPlayer101E(uint8_t slot)
     jsr_push(0xCF4A);
     turn = TurnAngleToward();
     jsr_pop();
-    angle = (uint8_t)(turn.angle & 0xFE);
+    angle = (uint8_t)((turn.equal ? turn.angle : turn.last.value) & 0xFE);
     WR8(OBJ->work_f[slot], angle);
     if ((uint8_t)(angle - RD8(ZP->temp02) + 0x04) < 0x08) {      /* on course: speed up */
         if (RD8(OBJ->work_g[slot]) >= 0x01 && RD8(OBJ->work_h[slot]) >= 0xC0) {
@@ -1844,7 +1844,7 @@ void ChaseSlot13At(uint16_t at, uint8_t slot)
     jsr_push((uint16_t)(at + 0x52));
     turn = TurnAngleToward();
     jsr_pop();
-    angle = (uint8_t)(turn.angle & 0xF8);
+    angle = (uint8_t)((turn.equal ? turn.angle : turn.last.value) & 0xF8);
     WR8(OBJ->work_d[slot], angle);
     jsr_push((uint16_t)(at + 0x5A));
     home_tail(slot, angle);

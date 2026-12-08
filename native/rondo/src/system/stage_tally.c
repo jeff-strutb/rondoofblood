@@ -25,7 +25,7 @@
 #include "video/picture_places.h"
 #include "video/video.h"
 
-#define STAGE_LAST 0x10u                /* zStage $10: its tally only waits and goes back to the title */
+#define STAGE_LAST STAGE_BOSS           /* zStage $10: its tally only waits and goes back to the title */
 #define SOUND_START 0x5D
 #define SOUND_START_LAST 0x5E
 #define SOUND_COUNT 0x01
@@ -205,7 +205,7 @@ static void tally_start(void)
     if (tally_waits())
         return;
     sound_command_stop();
-    if (g.stage == STAGE_LAST) {
+    if (stage_equal(g.stage, STAGE_LAST)) {
         sound_play(SOUND_START_LAST);
         tally_next();
         player_own()->tally_wait--;
@@ -220,7 +220,7 @@ static WaitRun tally_board(void)
 {
     static bool resetting;
 
-    if (g.stage == STAGE_LAST) {
+    if (stage_equal(g.stage, STAGE_LAST)) {
         WaitRun run;
 
         if (!resetting) {

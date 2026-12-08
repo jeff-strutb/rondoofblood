@@ -69,7 +69,7 @@ static void gate_door_touched(unsigned slot)
         return;
     if (o->hit_taken == 0 || o->hit_taken >= 0x03u)
         return;
-    g.exit_route = (uint8_t)((o->start_arg & 0x0Fu) + 1u);
+    g.exit_route = exit_route_door(o->start_arg);
     if (g.camera_mode == CAMERA_MODE_LOCKED_A || g.camera_mode == CAMERA_MODE_LOCKED_B)
         g.camera_mode = 0;
     g.sub_step = SUB_STEP_LEAVE;
@@ -127,7 +127,7 @@ static void gate_rise(unsigned slot)
         return;
     }
     o->state++;
-    g.exit_route |= 0x80u;
+    exit_route_arrive(&g.exit_route);
     sound_play(GATE_SOUND);
 }
 
@@ -142,7 +142,7 @@ static void gate_advance(unsigned slot)
     Object *o = &g.objects[slot];
     uint8_t nibble;
 
-    if (g.exit_route & 0x80u)
+    if (exit_route_arrived_test(g.exit_route))
         return;
     o->state++;
     GATE_WAIT(o) = STEP_FRAMES;

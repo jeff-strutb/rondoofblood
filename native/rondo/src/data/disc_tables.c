@@ -11,43 +11,39 @@
 
 #define ADPCM_SECTOR_BYTES 2048u          /* a disc sector: the streams' lengths are counted in them */
 
-/* ---- the stage tables: StageLoad. Two of each: the stages and the secret stages. ---- */
-static void stage_check(unsigned stage, bool secret)
+/* ---- the stage tables: StageLoad. The stages and the secret stages, by their typed key. ---- */
+static const DiscStage *stage_record(StageId stage)
 {
-    if (stage >= (secret ? SECRET_STAGES : STAGES)) {
-        fprintf(stderr, "data: stage %u%s is not a stage\n", stage, secret ? " (secret)" : "");
-        exit(1);
-    }
+    for (unsigned i = 0; i < STAGES + SECRET_STAGES; i++)
+        if (stage_same_route(disc_data.stages[i].stage, stage))
+            return &disc_data.stages[i];
+    fprintf(stderr, "data: stage %u%s%s is not a stage\n", (unsigned)stage.level, stage.route_second ? " (second route)" : "", stage.secret ? " (secret)" : "");
+    exit(1);
 }
 
 #define STAGE_SECOND_SCENE 2u           /* the stage's second scene is the table's number plus this, whatever the character */
 
-uint8_t stage_scene(unsigned stage, bool secret, unsigned character)
+uint8_t stage_scene(StageId stage, unsigned character)
 {
-    stage_check(stage, secret);
-    return (uint8_t)((secret ? disc_data.secret_stage_scenes[stage] : disc_data.stage_scenes[stage]) + character);
+    return (uint8_t)(stage_record(stage)->scene + character);
 }
 
-uint8_t stage_second_scene(unsigned stage, bool secret)
+uint8_t stage_second_scene(StageId stage)
 {
-    stage_check(stage, secret);
-    return (uint8_t)((secret ? disc_data.secret_stage_scenes[stage] : disc_data.stage_scenes[stage]) + STAGE_SECOND_SCENE);
+    return (uint8_t)(stage_record(stage)->scene + STAGE_SECOND_SCENE);
 }
 
-uint8_t stage_adpcm(unsigned stage, bool secret, unsigned character)
+uint8_t stage_adpcm(StageId stage, unsigned character)
 {
-    stage_check(stage, secret);
-    return (uint8_t)((secret ? disc_data.secret_stage_adpcm[stage] : disc_data.stage_adpcm[stage]) + character);
+    return (uint8_t)(stage_record(stage)->adpcm + character);
 }
 
 #define DISC_NO_CD_TRACK 0xFFu          /* the tables' byte for a stage with no track of its own */
 
-bool stage_cd_track(unsigned stage, bool secret, unsigned *entry)
+bool stage_cd_track(StageId stage, unsigned *entry)
 {
-    uint8_t track;
+    uint8_t track = stage_record(stage)->track;
 
-    stage_check(stage, secret);
-    track = secret ? disc_data.secret_stage_tracks[stage] : disc_data.stage_tracks[stage];
     if (track == DISC_NO_CD_TRACK)
         return false;
     *entry = track;

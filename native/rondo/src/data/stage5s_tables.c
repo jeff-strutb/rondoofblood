@@ -69,9 +69,11 @@ int16_t stage5s_spark_vx(unsigned facing_left)
     return stage5s_data.spark_vxs[inside(facing_left, STAGE5S_SPARK_VXS, __func__)];
 }
 
+/* The follower's hit box (FollowPlayerHitbox, @routine 09EB:7A4): its row offset is (frame - 5) << 2 in a byte, so the row is the frame less 5
+   within 64 rows; the table has 33 ($BC8B to $BD0F, SubStepPickup09EC511's code follows), a row past them is code bytes there. */
 Stage5sHitbox stage5s_follower_hitbox(uint8_t frame_less_five)
 {
-    return stage5s_data.follower_hitboxes[inside(frame_less_five, STAGE5S_FOLLOWER_HITBOXES, __func__)];
+    return stage5s_data.follower_hitboxes[inside(frame_less_five & 0x3Fu, STAGE5S_FOLLOWER_HITBOXES, __func__)];
 }
 
 uint8_t stage5s_bubble_wait(unsigned n)
@@ -176,9 +178,16 @@ uint8_t stage5s_boss_health_state(unsigned passed)
     return stage5s_data.boss_health_states[inside(passed, STAGE5S_BOSS_HEALTH_STATES, __func__)];
 }
 
+/* The boss's hit box (SetHitboxFromFrameFive, @routine 09EA:60E): its row offset is (frame - 5) << 2 in a byte, so the row is the frame less 5
+   within 64 rows: frame 0 (the boss's first frame, before its record is loaded) is row 59. The boss's table has 30 rows ($BC13 to $BC8B) and
+   the follower's table follows at $BC8B, so rows 30 to 62 are the follower's rows 0 to 32; row 63 is past it. */
 Stage5sHitbox stage5s_boss_hitbox(uint8_t frame_less_five)
 {
-    return stage5s_data.boss_hitboxes[inside(frame_less_five, STAGE5S_BOSS_HITBOXES, __func__)];
+    unsigned row = frame_less_five & 0x3Fu;
+
+    if (row < STAGE5S_BOSS_HITBOXES)
+        return stage5s_data.boss_hitboxes[row];
+    return stage5s_data.follower_hitboxes[inside(row - STAGE5S_BOSS_HITBOXES, STAGE5S_FOLLOWER_HITBOXES, __func__)];
 }
 
 /* A pair a random bit: the state, then the sound. */

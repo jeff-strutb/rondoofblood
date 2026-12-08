@@ -22,6 +22,7 @@
 #include "system/channels.h"
 #include "system/progress.h"
 #include "system/tile_script.h"
+#include "video/picture_places.h"
 #include "video/video.h"
 #include "object/stage5_stop.h"
 
@@ -82,15 +83,11 @@ OBJECT_OWN_FITS(WaterPlatform);
 #define SOUND_SPARK 0x18u
 #define SOUND_GLYPH 0x3Bu
 #define SOUND_THROWN 0x91u
-#define TILE_WALL_WHOLE 0x4Du           /* the tile that says the wall is still whole */
 #define SCRIPT_WALL_WHOLE 0x0Fu
 #define SCRIPT_WALL_BROKEN 0x16u
 #define SCRIPT_COLUMN_WHOLE 0x04u
 #define BANNER_FIRST_TILE 0x0C0u        /* the banner's glyph cells, sixteen of them (the glyph places run from tile $C4): cleared from this tile */
 #define BANNER_WORDS 0x400u
-#define WALL_COLUMN 49u                 /* the map entry the wall looks at, plus its argument doubled along the row (entry $331 of the 64 wide map) */
-#define WALL_ROW 12u
-#define COLUMN_STANDS_TILE 0x15u
 #define STONES_DROPPED 6u               /* five and the count's zero */
 #define CARRIED_LIFT_VY (-0x1A00)       /* the Y speed that lifts the carried child */
 #define PLATFORM_LINE 0xA0u
@@ -320,7 +317,7 @@ void stage5_exit_when_door_hit(unsigned slot)
         return;
     if (o->hit_taken == 0 || o->hit_taken >= 0x03)
         return;
-    g.exit_route = (uint8_t)(0x80u | o->start_arg);
+    g.exit_route = exit_route_arrived_with(o->start_arg);
     g.sub_step = 0x03;
 }
 
@@ -332,7 +329,7 @@ void stage5_kind_24(unsigned slot)
 /* @routine 093A:6D8 DrawWallScript093A, 093A:6D6 DrawWallWhole093A: the tile script `base` plus start_arg. */
 static void draw_wall_script(const Object *o, uint8_t base)
 {
-    draw_tile_script((uint8_t)(base + o->start_arg), 0);
+    draw_tile_script(o, (uint8_t)(base + o->start_arg), 0);
 }
 
 /*
@@ -353,8 +350,15 @@ static void fall_stone(unsigned slot)
 
 /*
  * @routine 093A:6E0 BreakableWallBroken093A
- * WHAT IT DOES: State 1: while the tiles beneath are not the wall's, redraws it; a hit of 1 or 2 shows the broken frame and waits $20.
- * State 2 counts and draws script $16 plus the argument. Later states fall.
+ * WHAT IT DOES: State 1: a hit of 1 or 2 shows the broken frame and waits $20. State 2 counts and draws script $16 plus the argument.
+ * Later states fall.
+ * The original first read the picture's tile at the wall's place and, when it was $4D (the background's tile, which the broken
+ * script also draws), drew the whole wall again and went no further that frame. That read says "the wall's draw is not showing":
+ * in the original the camera's ring paints the base tile over cells an object has drawn (the left frontier at 64 pixels before
+ * the screen sweeps the object's own cells while it lives, down to 129 pixels before the screen), and the object repairs it. Here the
+ * stage's cells keep what the object drew (state 0 drew it whole and nothing in the stage draws over those cells while the object
+ * is in state 1), so the wall always shows and the read is not made. What the original shows a player is the same: the wall whole
+ * wherever it is on the screen; only the frame of a repair (the cells are at least 64 pixels off the screen) loses a hit.
  * WAITS: no.
  */
 static void wall_broken(unsigned slot, uint8_t state)
@@ -362,16 +366,6 @@ static void wall_broken(unsigned slot, uint8_t state)
     Object *o = &g.objects[slot];
 
     if (state == 1) {
-        MapPlace first = { WALL_COLUMN + (o->start_arg << 1), WALL_ROW };
-
-        for (unsigned i = 0; i < 2; i++) {
-            MapPlace place = map_place_after(first, i);
-
-            if ((uint8_t)map_get(place.column, place.row).tile == TILE_WALL_WHOLE) {
-                draw_wall_script(o, SCRIPT_WALL_WHOLE);
-                return;
-            }
-        }
         if (o->hit_taken == 0 || o->hit_taken >= 0x03)
             return;
         o->frame = stage5_wall_broken_frame(o->start_arg);
@@ -409,12 +403,14 @@ void stage5_kind_3a(unsigned slot)
 static void draw_column_whole(Object *o)
 {
     COLUMN_PIECES(o) = 0x04;
-    draw_tile_script((uint8_t)(SCRIPT_COLUMN_WHOLE + o->start_arg), 0);
+    draw_tile_script(o, (uint8_t)(SCRIPT_COLUMN_WHOLE + o->start_arg), 0);
 }
 
 /*
  * @routine 093B:119 CrumbleColumnByTile093A
- * WHAT IT DOES: State 1: redraws it whole while the tile beneath is $15 or more; below X $E0 goes on with a wait of $10. State 2
+ * WHAT IT DOES: State 1: below X $E0 goes on with a wait of $10. (The original first read the picture's tile at the column's place and, when
+ * it was $15 or more (the stump the background shows), drew the column whole again; as the wall's (wall_broken), that read says the object's
+ * draw is not showing, which only the camera's ring paint over its cells causes, and here the cells keep the draw.) State 2
  * crumbles one piece per wait with sound $91, then drops six kind $37 stones and records the event. State 3 draws the stump and
  * clears itself.
  * WAITS: no.
@@ -424,14 +420,6 @@ static void crumble_column(unsigned slot, uint8_t state)
     Object *o = &g.objects[slot];
 
     if (state == 1) {
-        uint8_t row = (uint8_t)((o->start_arg >> 1) & 0x06u);
-
-        MapPlace place = stage5_column_place(row);
-
-        if ((uint8_t)map_get(place.column, place.row).tile >= COLUMN_STANDS_TILE) {
-            draw_column_whole(o);
-            return;
-        }
         if (object_px_x(o) >= PAGE || object_px_x_in_screen(o) >= 0xE0)
             return;
         o->state++;
@@ -439,7 +427,7 @@ static void crumble_column(unsigned slot, uint8_t state)
         return;
     }
     if (state != 2) {
-        draw_tile_script(o->start_arg, 0);
+        draw_tile_script(o, o->start_arg, 0);
         object_clear(slot);
         return;
     }
@@ -447,7 +435,7 @@ static void crumble_column(unsigned slot, uint8_t state)
         return;
     COLUMN_PIECES(o)--;
     if (COLUMN_PIECES(o) != 0)
-        draw_tile_script((uint8_t)(COLUMN_PIECES(o) + o->start_arg), 0);
+        draw_tile_script(o, (uint8_t)(COLUMN_PIECES(o) + o->start_arg), 0);
     sound_play(SOUND_COLUMN);
     if (COLUMN_PIECES(o) != 0) {
         COLUMN_WAIT(o) = 0x10;
@@ -557,9 +545,27 @@ void stage5_kind_31(unsigned slot)
  * WHAT IT DOES: Clears $400 words of tiles from tile $0C0: the sixteen cells the banner's glyphs are written to.
  * WAITS: no.
  */
+static uint8_t banner_live;
+
+unsigned banner_alive(void)
+{
+    return banner_live;
+}
+
+void banner_end(void)
+{
+    banner_live = 0;
+}
+
 void banner_clear_area(void)
 {
-    tile_words_fill(BANNER_FIRST_TILE, 0, 0, BANNER_WORDS);
+    banner_live = 1;
+    tile_words_fill(BANNER_FIRST_TILE, 0, 0, BANNER_WORDS);     /* the patterns the banner's sprites show */
+    /* The same $0C00..$0FFF words are rows 48 to 63 of the map, which the stage's camera draws whole columns of (reference
+       object/stage05_objects_a.c:340-356, stage_loose_t_c.c:491-505 write them as VRAM words; vram_update.c:14 reads them as map): cleared
+       here too, in the picture. The stage's terrain does not hold these rows: the original read them only as leftovers (a terrain read above
+       the screen's top wraps into them). */
+    map_fill(0, LOW_ROWS_FIRST_ROW, map_entry(0, 0), BANNER_WORDS);
 }
 
 /*
@@ -596,6 +602,22 @@ void banner_write_glyph(uint16_t code, TileWord place)
     while (n < GLYPH_WORDS)
         words[n++] = 0;
     tile_words_put(place.tile, place.word, words, GLYPH_WORDS);
+    /* and the same words as the map entries of rows 48 to 63 (see banner_clear_area); the glyph places lie inside $0C00..$0FFF */
+    {
+        unsigned first = (place.tile - LOW_ROWS_FIRST_TILE) * TILE_WORDS + place.word;
+        MapPlace at = { first % LOW_ROWS_COLUMNS, LOW_ROWS_FIRST_ROW + first / LOW_ROWS_COLUMNS };
+
+        for (unsigned i = 0; i < GLYPH_WORDS; i++) {
+            npce_map_entry entry = map_entry_from_word(words[i]);
+
+            /* The original's map holds the picture's words as they are, and its controller draws a map entry whose tile number is $800 or
+               more as a blank tile: the tile cache of the numbers it has no video memory for is never written (reference: the measured
+               core, hw_video/huc6270/vdc.cpp FixTileCache, VRAM writes past VRAM_Size dropped at 1191-1194). The engine has no such tile, so
+               that cell is the blank tile by name. */
+            map_put(at.column, at.row, entry.tile < TILE_COUNT ? entry : map_entry(PIXEL_BLANK_TILE, entry.palette));
+            at = map_place_after(at, 1);
+        }
+    }
 }
 
 /*
@@ -635,8 +657,10 @@ void stage5_kind_33(unsigned slot)
         BANNER_GLYPHS(o)++;
         return;
     }
-    if (--BANNER_END_WAIT(o) == 0)
+    if (--BANNER_END_WAIT(o) == 0) {
+        banner_end();
         object_clear(slot);
+    }
 }
 
 /*

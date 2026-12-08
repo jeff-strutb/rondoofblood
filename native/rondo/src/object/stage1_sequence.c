@@ -18,7 +18,7 @@
 #define SCROLL_B 1u                     /* the second scroll entry (the record's ScrollXLo+1 and the like) */
 #define SCROLL_TIMER 5u                 /* the sixth: the byte the piece spawns are masked by */
 #define SUB_MODE_BOSS_WAIT 5u
-#define STAGE_REQUESTED_BOSS 0xC0u      /* zStageRequested: the stage asked for as the boss's stage */
+#define STAGE_REQUESTED_BOSS STAGE_ID(0, false, true, true)     /* zStageRequested $C0: the stage asked for as the boss's stage (a restart of the first secret stage) */
 
 /*
  * @routine 025A:722 SetBossFixedFields
@@ -107,7 +107,7 @@ static void state_0(unsigned slot)
     Object *o = &g.objects[slot];
 
     set_boss_fixed_fields();
-    if (g.stage_requested != STAGE_REQUESTED_BOSS) {
+    if (!stage_equal(g.stage_requested, STAGE_REQUESTED_BOSS)) {
         object_load_record(slot);
         SEQUENCE_TIMER(o) = 0x80;
         g.scroll_x[SCROLL_B] = scroll_with_px(g.scroll_x[SCROLL_B], (uint16_t)(scroll_px(g.scroll_x[SCROLL_B]) + 0x100u));    /* one screen on: the pixel's high byte up one wraps in the 16 bits as the byte did */
@@ -329,7 +329,7 @@ static void state_9(unsigned slot)
     SEQUENCE_TIMER(o)--;
     if (SEQUENCE_TIMER(o) == 0) {
         g.sub_step = 0x03;
-        g.exit_route = 0x83;
+        g.exit_route = exit_route_arrived_number(3);
         return;
     }
     if (SEQUENCE_TIMER(o) == 0x3F)

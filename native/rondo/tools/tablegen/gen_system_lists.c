@@ -9,6 +9,19 @@
  * The section records are in bank 3 (the stage overlay, which the stage scene fills whole); they do not depend on the character, and
  * the unit fails when the two characters' decoded records differ.
  *
+ * Banks $10 and $11 (the video-memory lists' sources from $A000): no stage scene writes them; ten scenes do, each the whole region and
+ * each with its own bytes (the writer_scenes below, gen_tally.c). The stage's lists are decoded under the common scene (5) only,
+ * because it is the last of them loaded whenever a stage's list can run: every start of a stage loads scene 5 right before it
+ * (reference system/game_mode.c: ModeAttract's demo :440, ModeStageLoadContinue :658, ModeStageLoad :723, ModeScreen :1575 and
+ * ModeEnding :1671 each call LoadSceneScript(SCENE_COMMON) before StageEnter or StageLoad), the stage's own loads (StageEnter,
+ * system/stage_load.c) are the character's scene and the stage's two, no writer, and a stage mode's loads (ModeStage :1063 to :1100:
+ * the boss scene $5E, no writer; the screens' scenes $02, $0A, $0C, $0E and the clear scenes $58 and $5A) leave for mode 9, whose
+ * ModeScreen loads scene 5 again before any stage. StageClearedNext (:1161) and ModeDead's retry (:1450) enter a stage with no
+ * scene load, so scene 5 is still the last writer. What another writer's bytes make of a list's entries is not a list of the game
+ * (list $6C of the continue screen, read under each of the other nine writers, holds for one character or both words with
+ * tile fields past $7FF where scene 5's holds map entries), so those decodes are not made; the runtime stops if a stage's list is asked for
+ * under another writer (data/system_lists_tables.c system_vram_list).
+ *
  * Frame windows. FrameInterrupt maps MPR6 to the base's bank $0C before it calls the effect code (src/rondo/system/interrupt.c
  * map_from_base(MPR6, 0x0C)), and the packed palette loader (0251:4BF) reads its blocks through the MPRs as they are: a blocks
  * pointer from $C000 reads bank $0C (effect_at).
@@ -87,6 +100,7 @@
 #define FADE_MAX 255u
 #define BLOCKS_MAX 256u
 #define BUFFER_BYTES 0x300u
+#define ATTRIBUTE_PAGE_BYTES 256u        /* the terrain attribute pages the buffer holds, three of them */
 #define BUFFER_ADDRESS 0x7D00u
 #define HEADER_BYTES 8u
 #define RECORD_STEPS_MAX 4096u
@@ -103,7 +117,8 @@
 #define HANDLER_SPAWN_IF_OTHER 5u
 #define CUE_COUNT 10u                   /* object/loop.c: the loop's cue table's scripts */
 #define FRAME_PAIRS 128u
-#define WRITERS 10u                     /* the scenes that write banks $10 and $11's bytes the lists read (see the context note) */
+#define WRITERS 10u                     /* the scenes that write banks $10 and $11's bytes (see the context note): the runtime tells their loads apart */
+#define COMMON_SCENE 5u                 /* the writer every stage's lists run under (see the context note) */
 #define MARIA_FRAMES 0x60u              /* her frames: below the table of hitbox indexes that follows the sound table */
 
 /* The scenes that write the bytes of banks $10 and $11 some lists read (the tally's glyph writers, gen_tally.c): no stage load writes
@@ -950,7 +965,8 @@ static void print_copy_list(const char *name, uint8_t number)
             tg_fail("copy list %02X has no end within %u steps", number, COPY_STEPS_MAX);
         if (!effect_at(place, &room) || room < 6)
             tg_fail("copy list %02X reads outside the effect banks at %04X", number, place);
-        s = stage_copy_step((uint16_t)place, 0x1000u);          /* a map entry's column is then its number, its row 0 */
+        s = stage_copy_step((uint16_t)place, SCREEN_MAP_COLUMNS);   /* the kind 3 lists run under the 64 x 64 map */
+        tg_check_copy_step(&s, "stage copy list");
         steps[n++] = s;
         if (s.kind == COPY_STEP_END || s.kind == COPY_STEP_RESTART)
             break;
@@ -960,9 +976,9 @@ static void print_copy_list(const char *name, uint8_t number)
     for (unsigned i = 0; i < n; i++) {
         const CopyStep *s = &steps[i];
 
-        tg_print("    { %d, %u, %d, %d, { %u, %u }, { %u, %u }, %u, %u, %u },\n", (int)s->kind, s->hold, s->from_tiles, s->to_tiles,
+        tg_print("    { %d, %u, %d, %d, { %u, %u }, { %u, %u }, { %u, %u }, { %u, %u }, %u },\n", (int)s->kind, s->hold, s->from_tiles, s->to_tiles,
                  s->tile_from.tile, s->tile_from.word, s->tile_to.tile, s->tile_to.word, s->from_tiles ? 0u : s->map_from.column,
-                 s->to_tiles ? 0u : s->map_to.column, s->count);
+                 s->from_tiles ? 0u : s->map_from.row, s->to_tiles ? 0u : s->map_to.column, s->to_tiles ? 0u : s->map_to.row, s->count);
     }
     tg_print("};\n");
 }
@@ -1027,114 +1043,59 @@ static void emit_effects(unsigned n, unsigned ch, const Route *r, Taken *taken)
     }
 }
 
-/* ---- the contexts of the writers ---- */
+/* ---- the context of the lists ---- */
 
-static uint8_t snap[WRITERS][DATA_BANKS][BANK_BYTES];
+static uint8_t snap[DATA_BANKS][BANK_BYTES];
 
-/* StageLoad's loads with `writer` loaded first (tablegen.c tg_load_stage's body, the writer between its fill and the three scenes). */
-static void load_context(const Route *r, unsigned ch, unsigned writer)
+/* StageLoad's loads with the common scene loaded first (tablegen.c tg_load_stage's body, the scene between its fill and the three
+   scenes). */
+static void load_context(const Route *r, unsigned ch)
 {
     uint8_t base = stage_scene_base(r->stage, r->secret);
 
     loaded_fill(the_fill);
-    tg_load_scene(writer_scenes[writer]);
+    tg_load_scene(COMMON_SCENE);
     tg_load_scene(ch);
     tg_load_scene((unsigned)(base + ch));
     tg_load_scene((unsigned)(base + 2u));
     stage_effect_select((uint8_t)(r->stage | (r->secret ? 0x80u : 0u)));
 }
 
-static void take_snapshot(unsigned writer)
+static void take_snapshot(void)
 {
     for (unsigned b = 0; b < DATA_BANKS; b++)
-        memcpy(snap[writer][b], loaded_bank((uint8_t)b), BANK_BYTES);
+        memcpy(snap[b], loaded_bank((uint8_t)b), BANK_BYTES);
 }
 
-static void restore_snapshot(unsigned writer)
+static void restore_snapshot(void)
 {
     for (unsigned b = 0; b < DATA_BANKS; b++)
-        loaded_bank_put((uint8_t)b, 0, snap[writer][b], BANK_BYTES);
+        loaded_bank_put((uint8_t)b, 0, snap[b], BANK_BYTES);
 }
 
-/* The bytes a list's entries can read, as ranges of the banks laid one after another (vram.c: a word entry reads its blocks from the
-   source, a command entry a stream of at most $4000 bytes from it; a source below $A000 is the runner's bank 4, the same under every
-   writer, and not listed). The banks the idle flag would put in an entry's place are listed too. */
-typedef struct Range {
-    unsigned start, length;
-} Range;
-#define RANGES_MAX 512u
-
-static unsigned list_ranges(const uint8_t *entries, Range *out)
+/* The video-memory lists that draw the stage's own terrain (the others are pictures of the screens a list channel shows, such as the
+   continue screen's list $6C, which is drawn over the whole map by the menu and is no part of a stage's terrain): stage 14's four
+   lists of its sinking block's picture, started by object/stage14_blocks.c from list $85 on (SINK_LIST_BASE). */
+static bool terrain_list(const Route *r, unsigned list)
 {
-    unsigned n = 0;
-
-    for (unsigned i = 0, count = 0; entries[i] != 0xFFu; i += (entries[i + 1u] & 0x80u) ? 7u : 6u) {
-        unsigned bank = entries[i], flags = entries[i + 1u], address = (unsigned)(entries[i + 4u] | entries[i + 5u] << 8);
-        unsigned length = (flags & 0x80u) ? (entries[i + 6u] ? entries[i + 6u] : 256u) * 32u : 0x4000u;
-        unsigned banks[3], nb = 0;
-
-        if (++count > 256u)
-            tg_fail("a video-memory list has no end");
-        if (address < SECOND_FIRST)
-            continue;
-        banks[nb++] = bank;
-        if (bank >= 0x28u && bank < 0x30u)
-            banks[nb++] = bank - 0x18u;
-        if (bank == 0)
-            banks[nb++] = 0x31u;
-        for (unsigned j = 0; j < nb; j++) {
-            unsigned start = banks[j] * BANK_BYTES + (address - SECOND_FIRST);
-
-            if (n == RANGES_MAX || start + length > DATA_BANKS * BANK_BYTES)
-                tg_fail("a video-memory list reads past the banks, or has too many entries");
-            out[n].start = start;
-            out[n].length = length;
-            n++;
-        }
-    }
-    return n;
+    return r->stage == 14 && !r->secret && list >= 0x85u && list <= 0x88u;
 }
 
-/* The video-memory lists of the route, decoded under each writer whose banks differ where the list reads (the others share the
-   result of the first writer with the same bytes there). `group[k][w]` is the writer whose decode writer w's list is. */
-static uint8_t vram_groups[2][ROUTES][256][WRITERS];
-
+/* The video-memory lists of the route, decoded in the context above: the one the game runs them in (see the context note). */
 static void emit_vram(unsigned n, unsigned ch, const Route *r, const Reach *x)
 {
     char name[96];
 
-    restore_snapshot(0);
+    restore_snapshot();
     for (unsigned k = 0; k < 256u; k++) {
-        Range ranges[RANGES_MAX];
-        unsigned count;
-
         if (!x->vram[k])
             continue;
-        count = list_ranges(stage_vram_list((uint8_t)k).entries, ranges);
-        for (unsigned w = 0; w < WRITERS; w++) {
-            vram_groups[ch][n][k][w] = (uint8_t)w;
-            for (unsigned v = 0; v < w; v++) {
-                bool same = true;
-
-                for (unsigned i = 0; i < count && same; i++)
-                    if (memcmp((const uint8_t *)snap[v] + ranges[i].start, (const uint8_t *)snap[w] + ranges[i].start, ranges[i].length) != 0)
-                        same = false;
-                if (same) {
-                    vram_groups[ch][n][k][w] = vram_groups[ch][n][k][v];
-                    break;
-                }
-            }
-        }
-    }
-    for (unsigned w = 0; w < WRITERS; w++) {
-        restore_snapshot(w);
-        for (unsigned k = 0; k < 256u; k++) {
-            if (!x->vram[k] || vram_groups[ch][n][k][w] != w)
-                continue;
-            snprintf(name, sizeof name, "fx_c%u_r%u_vram_%02X_w%u", ch, n, k, w);
-            tg_vram_list(name, stage_vram_list((uint8_t)k).entries);
-            tg_print("static const VramPieceList %s = { &%s_busy, &%s_idle };\n", name, name, name);
-        }
+        snprintf(name, sizeof name, "fx_c%u_r%u_vram_%02X", ch, n, k);
+        if (terrain_list(r, k))
+            tg_vram_terrain(r->stage, r->secret);
+        tg_vram_list(name, stage_vram_list((uint8_t)k).entries);
+        tg_vram_terrain_end();
+        tg_print("static const VramPieceList %s = { &%s_busy, &%s_idle };\n", name, name, name);
     }
     (void)r;
 }
@@ -1187,13 +1148,19 @@ static const uint8_t *record_of(unsigned table, unsigned index, unsigned *room)
 /* Section `section`'s record of the stage lists (ExpandStageLists, system_tables.c stage_lists_expand): the eight header bytes, then the
    runs of one value, as the stores that land inside the 0x300-byte buffer (a store the original's `destination + i < sizeof` drops is
    dropped here; the arithmetic is unsigned and wraps as the original's does). Prints the runs array and returns how many runs. */
-static unsigned lists_record(Buf *b, unsigned n, unsigned section, const uint8_t *p, unsigned room)
+static unsigned lists_record(Buf *b, unsigned n, unsigned section, const uint8_t *p, unsigned room, uint8_t *buffer)
 {
     unsigned destination = 0, step = HEADER_BYTES, steps = 0, runs = 0, used = 0;
+    uint8_t block_pages[HEADER_BYTES];      /* the page table (the first eight bytes of page 0) as the runs leave it */
 
     if (room < HEADER_BYTES)
         tg_fail("a record of the stage lists runs past the overlay");
     used = HEADER_BYTES;
+    memcpy(block_pages, p, HEADER_BYTES);
+    if (buffer) {                           /* the attribute buffer as ExpandStageLists leaves it: cleared, the header, then the runs */
+        memset(buffer, 0, BUFFER_BYTES);
+        memcpy(buffer, p, HEADER_BYTES);
+    }
     bprint(b, "static const StageListRun sec_r%u_lists_%u_runs[] = {\n", n, section);
     for (;;) {
         const uint8_t *q;
@@ -1219,6 +1186,10 @@ static unsigned lists_record(Buf *b, unsigned n, unsigned section, const uint8_t
                 unsigned index = destination + i;
 
                 if (index < BUFFER_BYTES) {
+                    if (buffer)
+                        buffer[index] = q[1];
+                    if (index < HEADER_BYTES)
+                        block_pages[index] = q[1];
                     if (count == 0)
                         first = index;
                     else if (index != first + count)
@@ -1226,23 +1197,33 @@ static unsigned lists_record(Buf *b, unsigned n, unsigned section, const uint8_t
                     count++;
                 }
             }
-            if (count) {
-                bprint(b, "    { %u, %u, 0x%02X },\n", first, count, q[1]);
+            /* a run is printed a page of attributes at a time: page, first index in it, count, value */
+            for (unsigned done = 0; done < count;) {
+                unsigned index = first + done, room_in_page = ATTRIBUTE_PAGE_BYTES - index % ATTRIBUTE_PAGE_BYTES;
+                unsigned n_here = count - done < room_in_page ? count - done : room_in_page;
+
+                bprint(b, "    { %u, %u, %u, 0x%02X },\n", index / ATTRIBUTE_PAGE_BYTES, index % ATTRIBUTE_PAGE_BYTES, n_here, q[1]);
                 runs++;
+                done += n_here;
             }
             destination += q[0];
             step = 2;
         }
         used += step;
     }
+    /* the terrain reader takes a block's page from the table: a page of $80 or more means none, else it must be one of the buffer's pages */
+    for (unsigned i = 0; i < HEADER_BYTES; i++)
+        if (!(block_pages[i] & 0x80u) && block_pages[i] >= BUFFER_BYTES / ATTRIBUTE_PAGE_BYTES)
+            tg_fail("stage lists record %u section %u: block %u names the attribute page %u, past the buffer's %u", n, section, i,
+                    block_pages[i], BUFFER_BYTES / ATTRIBUTE_PAGE_BYTES);
     if (runs == 0)
-        bprint(b, "    { 0, 0, 0 },\n");
+        bprint(b, "    { 0, 0, 0, 0 },\n");
     bprint(b, "};\n");
     return runs;
 }
 
 /* Section `section`'s record of VRAM runs (stage_start.c stage_vram_runs_expand): the stores in order. */
-static unsigned vram_record(Buf *b, unsigned n, unsigned section, const uint8_t *p, unsigned room)
+static unsigned vram_record(Buf *b, unsigned n, unsigned section, const uint8_t *p, unsigned room, TgStores *out)
 {
     unsigned y = 0, stores = 0, steps = 0;
 
@@ -1263,12 +1244,21 @@ static unsigned vram_record(Buf *b, unsigned n, unsigned section, const uint8_t 
                 tg_fail("a record of VRAM runs runs past the overlay");
             value = p[y++];
             if (value == 0xFFu) {
+                if (out)
+                    out->count = stores;
                 if (stores == 0)
                     bprint(b, "    { 0, 0, 0 },\n");
                 bprint(b, "};\n");
                 return stores;
             }
             bprint(b, "    { %u, %u, 0x%02X },\n", (x & 0xFFu) >> 4, x & 0x0Fu, value & 0x7Fu);
+            if (out) {
+                if (stores >= TG_STORES_MAX)
+                    tg_fail("a record of VRAM runs has more than %u stores", TG_STORES_MAX);
+                out->row[stores] = (uint8_t)((x & 0xFFu) >> 4);
+                out->column[stores] = (uint8_t)(x & 0x0Fu);
+                out->value[stores] = (uint8_t)(value & 0x7Fu);
+            }
             stores++;
             x++;
             last = (value & 0x80u) != 0;
@@ -1352,6 +1342,86 @@ static Counts count_stage(unsigned n, const Route *r)
     return (Counts){ lists, vram, entries, sections };
 }
 
+
+/* The route's section records as the terrain generator reads them (tablegen.h TgSystemRoute): the attribute buffer each record of the
+   stage lists leaves, and each section's VRAM run stores. The valid records are the sections and the records the stage's code names
+   (section_constants). The caller loads nothing: this loads the stage's context itself. */
+void tg_system_route(unsigned stage, bool secret, unsigned character, uint8_t fill, TgSystemRoute *out)
+{
+    unsigned n = 0;
+
+    while (n < ROUTES && !(routes[n].stage == stage && routes[n].secret == secret))
+        n++;
+    if (n == ROUTES)
+        tg_fail("tg_system_route: no route for stage %u%s", stage, secret ? " (secret)" : "");
+    {
+        const Route *r = &routes[n];
+        uint8_t stage_byte = (uint8_t)(r->stage | (r->secret ? 0x80u : 0u));
+        StageTables t;
+        Counts c;
+        Buf scratch = { 0 };
+
+        the_fill = fill;
+        load_context(r, character);
+        t = stage_tables(stage_byte);
+        c = count_stage(n, r);
+        memset(out, 0, sizeof *out);
+        if (c.lists > TG_RECORDS_MAX)
+            tg_fail("route %u has %u records of the stage lists, the terrain generator holds %u", n, c.lists, (unsigned)TG_RECORDS_MAX);
+        out->sections = c.sections;
+        out->lists = c.lists;
+        for (unsigned s = 0; s < c.lists; s++) {
+            unsigned room;
+            const uint8_t *p = record_of(t.records, s, &room);
+
+            out->valid[s] = s < c.sections;
+            if (p) {
+                out->present[s] = true;
+                (void)lists_record(&scratch, n, s, p, room, out->buffer[s]);
+            }
+            if (s < c.vram) {
+                p = record_of(t.vram_runs, s, &room);
+                if (p) {
+                    out->has_stores[s] = true;
+                    (void)vram_record(&scratch, n, s, p, room, &out->stores[s]);
+                }
+            }
+        }
+        for (unsigned i = 0; i < sizeof section_constants / sizeof section_constants[0]; i++)
+            if (section_constants[i].stage == r->stage && !r->secret)
+                out->valid[section_constants[i].section] = true;
+        for (unsigned s = 0; s < c.lists; s++)
+            if (out->valid[s] && !out->present[s])
+                tg_fail("route %u: record %u of the stage lists is one the game uses and it has none", n, s);
+        bfree(&scratch);
+    }
+}
+
+bool tg_system_entry(unsigned stage, bool secret, unsigned character, uint8_t fill, unsigned entry, uint8_t out[14])
+{
+    unsigned n = 0;
+    const Route *r;
+    StageTables t;
+    unsigned room;
+    const uint8_t *p;
+
+    while (n < ROUTES && !(routes[n].stage == stage && routes[n].secret == secret))
+        n++;
+    if (n == ROUTES)
+        tg_fail("tg_system_entry: no route for stage %u%s", stage, secret ? " (secret)" : "");
+    r = &routes[n];
+    the_fill = fill;
+    load_context(r, character);
+    t = stage_tables((uint8_t)(r->stage | (r->secret ? 0x80u : 0u)));
+    p = record_of(t.entries, entry, &room);
+    if (!p)
+        return false;
+    if (room < ENTRY_BYTES)
+        tg_fail("an entry record of route %u runs past the overlay", n);
+    memcpy(out, p, ENTRY_BYTES);
+    return true;
+}
+
 /* The entries of a stage's overlay: the object stream's table holds a section for every one of them (gen_object.c). */
 unsigned tg_system_entry_count(unsigned stage, bool secret)
 {
@@ -1397,7 +1467,7 @@ static void emit_sections(Buf *b, unsigned n, const Route *r)
     for (unsigned s = 0; s < lists; s++) {
         p = record_of(t.records, s, &room);
         if (p)
-            (void)lists_record(b, n, s, p, room);
+            (void)lists_record(b, n, s, p, room, NULL);
     }
     bprint(b, "static const StageListsRecord sec_r%u_lists[] = {\n", n);
     for (unsigned s = 0; s < lists; s++) {
@@ -1415,7 +1485,7 @@ static void emit_sections(Buf *b, unsigned n, const Route *r)
     for (unsigned s = 0; s < vram; s++) {
         p = record_of(t.vram_runs, s, &room);
         if (p)
-            (void)vram_record(b, n, s, p, room);
+            (void)vram_record(b, n, s, p, room, NULL);
     }
     bprint(b, "static const StageVramRunsRecord sec_r%u_vram[] = {\n", n);
     for (unsigned s = 0; s < vram; s++) {
@@ -1460,24 +1530,11 @@ static void emit(void)
             uint8_t stage = (uint8_t)(r->stage | (r->secret ? 0x80u : 0u));
 
             (void)stage;
-            for (unsigned w = 0; w < WRITERS; w++) {
-                load_context(r, ch, w);
-                take_snapshot(w);
-            }
-            /* what is not a video-memory list reads banks 3, 4, 7 and $0C (the stage's overlay and effect code and tables): the writers
-               must leave them the same, or the rest of the text would depend on the writer */
-            for (unsigned w = 1; w < WRITERS; w++)
-                for (unsigned i = 0; i < 4u; i++) {
-                    static const uint8_t same[4] = { STAGE_BANK, EFFECT_BANK, SECOND_BANK, THIRD_BANK };
-
-                    if (memcmp(snap[0][same[i]], snap[w][same[i]], BANK_BYTES) != 0)
-                        tg_fail("route %u: scene %02X leaves bank %02X different from scene %02X", n, writer_scenes[w], same[i],
-                                writer_scenes[0]);
-                }
-            restore_snapshot(0);
+            load_context(r, ch);
+            take_snapshot();
             emit_effects(n, ch, r, &taken[ch][n]);
             emit_vram(n, ch, r, &taken[ch][n].r);
-            restore_snapshot(0);
+            restore_snapshot();
             emit_sections(&sections[ch][n], n, r);
         }
     for (unsigned n = 0; n < ROUTES; n++) {
@@ -1489,8 +1546,11 @@ static void emit(void)
     }
     tg_print("const SystemSections system_sections[SYSTEM_LISTS_ROUTES] = {\n");
     for (unsigned n = 0; n < ROUTES; n++)
-        tg_print("    { %u, %s, SEC_R%u_SECTIONS, SEC_R%u_LISTS, sec_r%u_lists, SEC_R%u_VRAM, sec_r%u_vram, SEC_R%u_ENTRIES, sec_r%u_entries },\n",
-                 routes[n].stage, routes[n].secret ? "true" : "false", n, n, n, n, n, n, n);
+    {
+        tg_print("    { ");
+        tg_stage_id(routes[n].stage, routes[n].secret, false);
+        tg_print(", SEC_R%u_SECTIONS, SEC_R%u_LISTS, sec_r%u_lists, SEC_R%u_VRAM, sec_r%u_vram, SEC_R%u_ENTRIES, sec_r%u_entries },\n", n, n, n, n, n, n, n);
+    }
     tg_print("};\n\n");
     tg_print("const uint8_t system_writer_scenes[SYSTEM_LISTS_WRITERS] = {");
     for (unsigned w = 0; w < WRITERS; w++)
@@ -1502,7 +1562,9 @@ static void emit(void)
         for (unsigned n = 0; n < ROUTES; n++) {
             const Reach *x = &taken[ch][n].r;
 
-            tg_print("    {\n        .stage = %u, .secret = %s,\n", routes[n].stage, routes[n].secret ? "true" : "false");
+            tg_print("    {\n        .stage = ");
+            tg_stage_id(routes[n].stage, routes[n].secret, false);
+            tg_print(",\n");
             tg_print("        .effect = {");
             for (unsigned k = 0; k < 256u; k++)
                 if (x->e1[k])
@@ -1518,10 +1580,7 @@ static void emit(void)
             tg_print(" },\n        .vram = {");
             for (unsigned k = 0; k < 256u; k++)
                 if (x->vram[k]) {
-                    tg_print(" [%u][0x%02X] = { {", k >> 7, k & 0x7Fu);
-                    for (unsigned w = 0; w < WRITERS; w++)
-                        tg_print(" &fx_c%u_r%u_vram_%02X_w%u,", ch, n, k, (unsigned)vram_groups[ch][n][k][w]);
-                    tg_print(" } },");
+                    tg_print(" [%u][0x%02X] = { &fx_c%u_r%u_vram_%02X },", k >> 7, k & 0x7Fu, ch, n, k);
                 }
             tg_print(" },\n        .copy = {");
             for (unsigned k = 0; k < NUMBERS; k++)

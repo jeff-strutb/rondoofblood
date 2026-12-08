@@ -14,12 +14,9 @@
 #include "video/raster.h"
 #include "video/video.h"
 
-#define CELL_WORDS (CELL_TILES * TILE_WORDS)   /* a sprite cell, 16 x 16 texels */
-#define STORE_WORDS (TILE_COUNT * TILE_WORDS)
 #define CELLS (TILE_COUNT / CELL_TILES)
 #define DISPLAY_DELAY_FRAMES 4
 #define DEFAULT_ROWS 240u               /* ex_scrmod's 30 rows of tiles */
-#define MAP_SIZE_START 32u              /* the card's start-up sets the 32 x 32 map (ex_scrsiz 0) */
 
 /* A place outside the store, the map or the palette: the run stops, naming the routine, the value and the limit. */
 static void video_stop(const char *routine, const char *what, unsigned value, unsigned limit)
@@ -28,9 +25,23 @@ static void video_stop(const char *routine, const char *what, unsigned value, un
     exit(1);
 }
 
-static uint16_t tile_store[STORE_WORDS];            /* the pattern store: the tiles' words, in tile order */
+/* The pattern store: a tile is its own 16 words; the array is keyed by the engine's tile number. */
+typedef struct Tile {
+    uint16_t word[TILE_WORDS];
+} Tile;
+static Tile tile_store[TILE_COUNT];
 static uint8_t tile_dirty[TILE_COUNT];              /* a tile's 16 words changed since the last picture (the words are the game's) */
-static npce_map_entry map_store[MAP_ENTRIES];       /* the map's entries along the rows at the width now */
+/* The background map: one grid for each shape the game sets, keyed by (column, row); the shape now is the one shown and written. */
+typedef struct MapSize { unsigned columns, rows; } MapSize;
+static const MapSize map_sizes[MAP_SHAPES] = {
+    [MAP_SHAPE_START] = { 32, 32 },     /* the card's start-up (ex_scrsiz 0) */
+    [MAP_SHAPE_TITLE] = { 128, 32 },    /* the title's (ex_scrsiz 3) */
+    [MAP_SHAPE_BOARD] = { 64, 64 },     /* every screen after the boot mode (ex_scrsiz 5) */
+};
+static npce_map_entry grid_start[32][32];
+static npce_map_entry grid_title[32][128];
+static npce_map_entry grid_board[64][64];
+static uint8_t map_shape;                           /* a MapShape */
 static uint8_t map_dirty;
 static uint16_t palette[PALETTE_COLOURS];
 static uint8_t palette_dirty;
@@ -53,11 +64,12 @@ static unsigned rows = DEFAULT_ROWS;    /* the display's lines */
 static npce_tiles tiles8;
 static npce_tiles cells16;
 static npce_map map;
-static unsigned columns_now;            /* the background map's size now (ex_scrsiz) */
-static unsigned rows_now;
 static uint8_t map_remake;              /* the size changed: the engine's map is made again at the next picture */
 STATE_KEEP(tile_store);
-STATE_KEEP(map_store);
+STATE_KEEP(grid_start);
+STATE_KEEP(grid_title);
+STATE_KEEP(grid_board);
+STATE_KEEP(map_shape);
 STATE_KEEP(palette);
 STATE_KEEP(sprite_list);
 STATE_KEEP(sprite_count);
@@ -69,8 +81,6 @@ STATE_KEEP(background_shown);
 STATE_KEEP(sprites_shown);
 STATE_KEEP(mode);
 STATE_KEEP(rows);
-STATE_KEEP(columns_now);
-STATE_KEEP(rows_now);
 
 void video_init(void)
 {
@@ -82,9 +92,11 @@ void video_init(void)
 /* The state as the original's RAM and video memory were at power-on: all zero (the map, the tiles, the palette, the sprites). */
 void video_reset(void)
 {
-    columns_now = 0;
-    rows_now = 0;
-    memset(map_store, 0, sizeof map_store);
+    memset(grid_start, 0, sizeof grid_start);
+    memset(grid_title, 0, sizeof grid_title);
+    memset(grid_board, 0, sizeof grid_board);
+    map_shape = MAP_SHAPE_START;
+    map_remake = 1;
     memset(tile_store, 0, sizeof tile_store);
     memset(palette, 0, sizeof palette);
     memset(tile_dirty, 1, sizeof tile_dirty);
@@ -98,7 +110,6 @@ void video_reset(void)
     sprites_shown = false;
     mode = 0;
     rows = DEFAULT_ROWS;
-    map_size_set(MAP_SIZE_START, MAP_SIZE_START);
 }
 
 /* A save state was loaded (development aid, system/dev_state.c): every tile, the map (made again at its size) and the colours
@@ -117,29 +128,65 @@ void video_state_loaded(void)
 
 /* ---- the map ---- */
 
-unsigned map_columns(void)
+/* The cell at a place of the grid of shape `shape`; the place must lie inside that shape (its columns and rows). */
+static npce_map_entry *grid_cell(unsigned shape, unsigned column, unsigned row)
 {
-    return columns_now;
-}
-
-/*
- * ex_scrsiz: the map's size (32, 64 or 128 columns, 32 or 64 rows). The entries stay where they are along the rows, so they
- * are read at the new width: a map written for one size shows cut up at another.
- */
-void map_size_set(unsigned columns, unsigned lines)
-{
-    if (columns != columns_now || lines != rows_now) {
-        columns_now = columns;
-        rows_now = lines;
-        map_remake = 1;
-        map_dirty = 1;
+    switch (shape) {
+    case MAP_SHAPE_START: return &grid_start[row][column];
+    case MAP_SHAPE_TITLE: return &grid_title[row][column];
+    default: return &grid_board[row][column];
     }
 }
 
+/* The cell at a place of the map now. A place outside the shape stops the run, naming the routine: every caller's place is inside it
+   (the columns and rows come from the tables the generator checked, from constants, or from the scroll kept to the map's size). */
+static npce_map_entry *map_cell(const char *routine, unsigned column, unsigned row)
+{
+    const MapSize *size = &map_sizes[map_shape];
+
+    if (column >= size->columns)
+        video_stop(routine, "map column", column, size->columns);
+    if (row >= size->rows)
+        video_stop(routine, "map row", row, size->rows);
+    return grid_cell(map_shape, column, row);
+}
+
+/*
+ * ex_scrsiz: the map's shape. The controller keeps its entries where they are and reads them at the new width, so a map written for
+ * one shape shows cut up at another: the entries are carried over in raster order, row by row; those the new shape has more of
+ * are zero (as video memory was at power-on).
+ */
+void map_shape_set(MapShape shape)
+{
+    const MapSize *from = &map_sizes[map_shape], *to = &map_sizes[shape];
+    unsigned fc = 0, fr = 0, tc = 0, tr = 0;
+
+    if (shape >= MAP_SHAPES)
+        video_stop("map_shape_set", "map shape", (unsigned)shape, MAP_SHAPES);
+    if (shape == map_shape)
+        return;
+    while (tr < to->rows) {
+        *grid_cell(shape, tc, tr) = fr < from->rows ? *grid_cell(map_shape, fc, fr) : (npce_map_entry){ 0 };
+        if (++fc == from->columns) {
+            fc = 0;
+            fr++;
+        }
+        if (++tc == to->columns) {
+            tc = 0;
+            tr++;
+        }
+    }
+    map_shape = (uint8_t)shape;
+    map_remake = 1;
+    map_dirty = 1;
+}
+
+/* The place `count` entries on along the rows (a row's end goes on at the next row's start). */
 MapPlace map_place_after(MapPlace place, unsigned count)
 {
-    unsigned entry = place.row * columns_now + place.column + count;
-    MapPlace p = { entry % columns_now, entry / columns_now };
+    unsigned columns = map_sizes[map_shape].columns;
+    unsigned column = place.column + count;
+    MapPlace p = { column % columns, place.row + column / columns };
 
     return p;
 }
@@ -153,69 +200,65 @@ npce_map_entry map_entry_of(uint8_t attribute, uint8_t tile)
     return e;
 }
 
-/* The map's entries lie along the rows at the width now. An entry or a run past MAP_ENTRIES (the array's size, 4096 entries: the most a
-   map of 128 x 32 holds) stops the run, naming the routine. */
-static unsigned map_index(const char *routine, unsigned column, unsigned row, unsigned count)
-{
-    unsigned first = row * columns_now + column;
-
-    if (first + count > MAP_ENTRIES)
-        video_stop(routine, "map entries run to", first + count, MAP_ENTRIES);
-    return first;
-}
-
 void map_put(unsigned column, unsigned row, npce_map_entry entry)
 {
-    map_store[map_index("map_put", column, row, 1)] = entry;
+    *map_cell("map_put", column, row) = entry;
     map_dirty = 1;
 }
 
 void map_put_row(unsigned column, unsigned row, const npce_map_entry *entries, unsigned count)
 {
-    unsigned first = map_index("map_put_row", column, row, count);
+    MapPlace at = { column, row };
 
     for (unsigned i = 0; i < count; i++) {
-        map_store[first + i] = entries[i];
+        *map_cell("map_put_row", at.column, at.row) = entries[i];
+        at = map_place_after(at, 1);
     }
     map_dirty = 1;
 }
 
 void map_fill(unsigned column, unsigned row, npce_map_entry entry, unsigned count)
 {
-    unsigned first = map_index("map_fill", column, row, count);
+    MapPlace at = { column, row };
 
     for (unsigned i = 0; i < count; i++) {
-        map_store[first + i] = entry;
+        *map_cell("map_fill", at.column, at.row) = entry;
+        at = map_place_after(at, 1);
     }
+    map_dirty = 1;
+}
+
+void map_clear(npce_map_entry entry)
+{
+    const MapSize *size = &map_sizes[map_shape];
+
+    for (unsigned r = 0; r < size->rows; r++)
+        for (unsigned c = 0; c < size->columns; c++)
+            *grid_cell(map_shape, c, r) = entry;
     map_dirty = 1;
 }
 
 npce_map_entry map_get(unsigned column, unsigned row)
 {
-    return map_store[map_index("map_get", column, row, 1)];
+    return *map_cell("map_get", column, row);
 }
 
 /* ---- the tiles ---- */
 
-/* The words of the run `count` words from word `first_word` of the store: the run must end inside the store (TILE_COUNT tiles of 16
-   words), or the run stops, naming the routine. */
-static unsigned store_first(const char *routine, unsigned tile, unsigned word, unsigned count)
+/* The word `word` of the tiles from tile `tile` on (`word` may pass 15, on into the next tiles): the tile must be inside the store
+   (TILE_COUNT tiles), or the run stops, naming the routine. */
+static uint16_t *store_word(const char *routine, unsigned tile, unsigned word)
 {
-    unsigned first = tile * TILE_WORDS + word;
+    unsigned t = tile + word / TILE_WORDS;
 
-    if (first + count > STORE_WORDS)
-        video_stop(routine, "tile words run to", first + count, STORE_WORDS);
-    return first;
+    if (t >= TILE_COUNT)
+        video_stop(routine, "tile", t, TILE_COUNT);
+    return &tile_store[t].word[word % TILE_WORDS];
 }
 
-/* The tiles `count` words from word `first_word` of the store touch are to be sent (the run was checked by store_first). */
-static void tile_words_changed(unsigned first_word, unsigned count)
+static void tile_changed(unsigned tile, unsigned word)
 {
-    unsigned first = first_word / TILE_WORDS;
-    unsigned last = (first_word + count - 1u) / TILE_WORDS;
-
-    for (unsigned t = first; t <= last; t++)
-        tile_dirty[t] = 1;
+    tile_dirty[tile + word / TILE_WORDS] = 1;       /* the tile was checked by store_word */
 }
 
 /*
@@ -226,22 +269,18 @@ static void tile_words_changed(unsigned first_word, unsigned count)
  */
 void tile_words_put(unsigned tile, unsigned word, const uint16_t *words, unsigned count)
 {
-    unsigned first = store_first("tile_words_put", tile, word, count);
-
-    for (unsigned i = 0; i < count; i++)
-        tile_store[first + i] = words[i];
-    if (count != 0)
-        tile_words_changed(first, count);
+    for (unsigned i = 0; i < count; i++) {
+        *store_word("tile_words_put", tile, word + i) = words[i];
+        tile_changed(tile, word + i);
+    }
 }
 
 void tile_words_fill(unsigned tile, unsigned word, uint16_t value, unsigned count)
 {
-    unsigned first = store_first("tile_words_fill", tile, word, count);
-
-    for (unsigned i = 0; i < count; i++)
-        tile_store[first + i] = value;
-    if (count != 0)
-        tile_words_changed(first, count);
+    for (unsigned i = 0; i < count; i++) {
+        *store_word("tile_words_fill", tile, word + i) = value;
+        tile_changed(tile, word + i);
+    }
 }
 
 /*
@@ -250,7 +289,7 @@ void tile_words_fill(unsigned tile, unsigned word, uint16_t value, unsigned coun
  */
 uint16_t tile_word(unsigned tile, unsigned word)
 {
-    return tile_store[store_first("tile_word", tile, word, 1)];
+    return *store_word("tile_word", tile, word);
 }
 
 void tile_words_copy(TileWord from, TileWord to, unsigned count)
@@ -282,24 +321,11 @@ void copy_step_words(const CopyStep *step, unsigned count)
         map_copy(step->map_from, step->map_to, count);
         return;
     }
-    for (unsigned i = 0; i < count; i++) {
-        uint16_t word;
-
-        if (step->from_tiles) {
-            word = tile_word(step->tile_from.tile, step->tile_from.word + i);
-        } else {
-            MapPlace f = map_place_after(step->map_from, i);
-
-            word = map_entry_word(map_get(f.column, f.row));
-        }
-        if (step->to_tiles) {
-            tile_words_put(step->tile_to.tile, step->tile_to.word + i, &word, 1);
-        } else {
-            MapPlace t = map_place_after(step->map_to, i);
-
-            map_put(t.column, t.row, map_entry_from_word(word));
-        }
-    }
+    /* A step with one side tile words and the other map entries does not exist: tablegen vram.c tg_check_copy_step makes a step with one
+       side from $1000 up (pattern words) a copy of pattern words on both sides, and fails on any other that crosses. */
+    fprintf(stderr, "rondo: copy_step_words: a copy step from %s to %s: the tables have none that crosses the map and the tile store\n",
+            step->from_tiles ? "tile words" : "map entries", step->to_tiles ? "tile words" : "map entries");
+    exit(1);
 }
 
 /* ---- the palette ---- */
@@ -432,10 +458,10 @@ static void send_tiles(void)
         first = t;
         while (t < TILE_COUNT && tile_dirty[t])
             tile_dirty[t++] = 0;
-        npce_tiles_write(tiles8, first, &tile_store[first * TILE_WORDS], t - first, NPCE_TILES_PLANAR);
-        c0 = first * TILE_WORDS / CELL_WORDS;
-        c1 = (t * TILE_WORDS + CELL_WORDS - 1) / CELL_WORDS;
-        npce_tiles_write(cells16, c0, &tile_store[c0 * CELL_WORDS], c1 - c0, NPCE_TILES_PLANAR);
+        npce_tiles_write(tiles8, first, &tile_store[first], t - first, NPCE_TILES_PLANAR);
+        c0 = first / CELL_TILES;
+        c1 = (t + CELL_TILES - 1) / CELL_TILES;
+        npce_tiles_write(cells16, c0, &tile_store[c0 * CELL_TILES], c1 - c0, NPCE_TILES_PLANAR);
     }
 }
 
@@ -444,7 +470,7 @@ static void send_tiles(void)
 static bool tile_blank(unsigned tile)
 {
     for (unsigned w = 0; w < TILE_WORDS; w++) {
-        if (tile_store[(tile % TILE_COUNT) * TILE_WORDS + w] != 0)
+        if (tile_store[tile % TILE_COUNT].word[w] != 0)
             return false;
     }
     return true;
@@ -464,7 +490,7 @@ static void dev_vram_check(void)
     if (wanted < 0 || frame++ != wanted)
         return;
     fprintf(stderr, "vramcheck: frame %ld, mode %u, map %ux%u, scroll %u,%u, background %s, sprites %s, %u sprites\n", frame - 1,
-            (unsigned)mode, columns_now, rows_now, (unsigned)(scroll_px(g.band_x[0]) & 0x3FF), (unsigned)(scroll_px(g.band_y[0]) & 0x1FF),
+            (unsigned)mode, map_sizes[map_shape].columns, map_sizes[map_shape].rows, (unsigned)(scroll_px(g.band_x[0]) & 0x3FF), (unsigned)(scroll_px(g.band_y[0]) & 0x1FF),
             background_shown ? "on" : "off", sprites_shown ? "on" : "off", sprite_count);
     for (unsigned s = 0; s < sprite_count; s++) {
         const npce_sprite *sp = &sprite_list[s];
@@ -485,13 +511,13 @@ static void dev_vram_check(void)
                 (int)sp->x, (int)sp->y, (unsigned)sp->width, (unsigned)sp->height, (unsigned)sp->cell,
                 (unsigned)sp->cell * CELL_TILES, (unsigned)sp->palette, blank, cells);
     }
-    if (columns_now != 0 && rows_now != 0) {
+    {
+        unsigned columns_now = map_sizes[map_shape].columns, rows_now = map_sizes[map_shape].rows;
         unsigned x0 = (scroll_px(g.band_x[0]) & 0x3FF) / 8u, y0 = (scroll_px(g.band_y[0]) & 0x1FF) / 8u;
 
         for (unsigned r = 0; r < 30u; r++) {
             for (unsigned c = 0; c < 33u; c++) {
-                unsigned at = ((y0 + r) % rows_now) * columns_now + (x0 + c) % columns_now;
-                npce_map_entry e = map_store[at];
+                npce_map_entry e = *grid_cell(map_shape, (x0 + c) % columns_now, (y0 + r) % rows_now);
 
                 entries++;
                 if (tile_blank(e.tile)) {
@@ -528,13 +554,14 @@ static void dev_vram_check(void)
         if ((f = fopen(path, "wb"))) { fwrite(palette, sizeof palette[0], PALETTE_COLOURS, f); fclose(f); }
         snprintf(path, sizeof path, "%s/map.txt", getenv("RONDO_DEV_DUMP"));
         if ((f = fopen(path, "w"))) {
-            fprintf(f, "%u %u\n", columns_now, rows_now);
-            for (unsigned i = 0; i < columns_now * rows_now && i < MAP_ENTRIES; i++)
-                fprintf(f, "%u %u\n", map_store[i].tile, map_store[i].palette);
+            fprintf(f, "%u %u\n", map_sizes[map_shape].columns, map_sizes[map_shape].rows);
+            for (unsigned r = 0; r < map_sizes[map_shape].rows; r++)
+                for (unsigned c = 0; c < map_sizes[map_shape].columns; c++)
+                    fprintf(f, "%u %u\n", grid_cell(map_shape, c, r)->tile, grid_cell(map_shape, c, r)->palette);
             fclose(f);
         }
         snprintf(path, sizeof path, "%s/tiles.bin", getenv("RONDO_DEV_DUMP"));
-        if ((f = fopen(path, "wb"))) { fwrite(tile_store, sizeof tile_store[0], STORE_WORDS, f); fclose(f); }
+        if ((f = fopen(path, "wb"))) { fwrite(tile_store, sizeof tile_store[0], TILE_COUNT, f); fclose(f); }
     }
     for (unsigned p = 0; p < PALETTE_COLOURS / 16u; p++) {
         unsigned set = 0;
@@ -573,11 +600,25 @@ void video_draw(void)
     }
     send_tiles();
     if (map_remake) {
-        map = npce_map_create(columns_now, rows_now);
+        map = npce_map_create(map_sizes[map_shape].columns, map_sizes[map_shape].rows);
         map_remake = 0;
     }
     if (map_dirty) {
-        npce_map_write(map, 0, 0, columns_now, rows_now, map_store);
+        /* The picture's form of the grid is the grid itself: every entry's tile is one of the engine's (0 to TILE_COUNT - 1). The data
+           gives no tile number with bit 11 (tablegen gen_camera.c, vram.c classify), so one here is a writer's fault and stops. */
+        static npce_map_entry shown[64 * 64];
+        const MapSize *size = &map_sizes[map_shape];
+
+        for (unsigned r = 0; r < size->rows; r++) {
+            for (unsigned c = 0; c < size->columns; c++) {
+                npce_map_entry e = *grid_cell(map_shape, c, r);
+
+                if (e.tile >= TILE_COUNT)
+                    video_stop("video_draw", "map entry tile", e.tile, TILE_COUNT);
+                shown[r * size->columns + c] = e;
+            }
+        }
+        npce_map_write(map, 0, 0, size->columns, size->rows, shown);
         map_dirty = 0;
     }
 

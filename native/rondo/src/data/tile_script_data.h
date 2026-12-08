@@ -11,13 +11,14 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "data/stage_id.h"
+
 #include "data/tile_script_tables.h"
 
 #define TILE_SCRIPT_ROUTES 24
 
 typedef struct TileScriptRoute {
-    uint8_t stage;                      /* g.stage & STAGE_INDEX_MASK */
-    bool secret;
+    StageId stage;                      /* the route: the stage's level, route and secret flag */
     unsigned count;                     /* the items */
     const TileScript *scripts;          /* by item */
 } TileScriptRoute;

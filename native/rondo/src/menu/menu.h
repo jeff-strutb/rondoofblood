@@ -38,6 +38,11 @@ WaitRun stage_load_frame(void);
 WaitRun effects_frame(void);
 WaitRun list_channels_frame(void);
 
+/* The 512 colours the palette effect of kind 6 keeps and kind 7 puts back (effects.c); 512 words. The original keeps them in one place
+   (the Super RAM bank at $B000, every overlay's EffectVceSave and EffectVceRestore, and ContinueFade's dimming of them), so the front
+   end's effects, the stage's (system/stage_effects.c) and the continue screen's fade all use this one store. */
+uint16_t *effect_saved_colours(void);
+
 /* The private glyph buffers of the menus' text routines, read only, for the development record (system/dev_record.c): the bytes the
    original keeps at $3B40 and how many. */
 const uint8_t *menu_title_glyph_buffer(unsigned *bytes);    /* glyph_objects.c: the title's glyph objects */

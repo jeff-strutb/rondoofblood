@@ -10,6 +10,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "data/stage_id.h"
+
 #include "data/camera_tables.h"
 #include "npce/npce.h"
 
@@ -23,8 +25,7 @@ typedef struct CameraBlockBank {
 } CameraBlockBank;
 
 typedef struct CameraStage {
-    uint8_t stage;                      /* g.stage & STAGE_INDEX_MASK */
-    bool secret;
+    StageId stage;                      /* the route: the stage's level, route and secret flag */
     uint16_t offsets[2];                /* the scroll offset words */
     uint8_t effect_blocks[CAMERA_EFFECTS];
     const CameraBlockSet *block_sets;   /* by the screen map byte: the route's own sets (tools/tablegen/gen_camera.c route_set_count) */

@@ -221,7 +221,7 @@ WaitRun file_shop_step(void)
             sound_play(SHOP_SOUND_REFUSED);
             return WAIT_DONE;
         }
-        slot = slot_data(g.save_slot);
+        slot = slot_data(menu_chosen_slot());
         menu_slot_entry_set_bought(entry);
         /* the score reaches the price (menu_slot_score_reaches above), so the subtraction never goes below 0; the original
            subtracts the packed decimal bytes in decimal mode, which for valid digits is this subtraction */

@@ -235,7 +235,14 @@ void stage10s_kind_26(unsigned slot)
         b->speed = (uint16_t)(b->speed + 0x000Cu);
         if (g.objects[BOSS_SLOT].state < 6 && (o->hit_status & 0x80u) == 0)
             break;
-        /* the original also stores 0 at $0002 plus its slot, in the I/O page (the video chip's ports): docs ISSUES.md */
+        /* Reference object/enemies_l6_stage10.c:399 (10CD:126) stores the byte 0 to address 0x0002 + slot (slots 0x18..0x1F reach the
+           video chip ports 2,3,0,1,2,3,0,1 in turn). Measured in the original (stage 0x8A, slots 0x18, 0x19, 0x1A, 0x1B, 0x1C, 0x1D,
+           0x1E; 0x1F is port 1 like 0x1B and was not reached): no lasting observable effect, so nothing is written here.
+           Ports 1 (slot 0x1B): no chip change. Ports 2 (0x18, 0x1C): latch the low data byte only, no VRAM change. Port 3 (0x19,
+           0x1D): commits one VRAM word at MAWR and steps MAWR; seen changing only word 0x5340 (0xFFF8 to 0x0000), which no sprite
+           cell and no background entry used, and the game rewrote it itself 25 frames later. Port 0 (0x1A, 0x1E): selects register 0
+           instead of 2; the game selects a register before every chip access, so it is never read. The next VRAM write in every
+           case came after the game set the select and MAWR (low and high) itself. See work/fix5_s10/NOTES.md. */
         o->anim_step = 0;
         o->anim_timer = 0;
         o->state++;

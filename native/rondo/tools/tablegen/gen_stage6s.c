@@ -176,6 +176,9 @@ static void emit(void)
     tg_i16_array("boss_throw_vys", STAGE6S_BOSS_THROWS, boss_throw_vy);
     tg_u8_array("boss_collapse_scripts", COLLAPSE_SCRIPTS, boss_collapse_script);
     place_array("slam_places", 64u, slam_place);
+    /* the terrain kinds of the tiles the stage writes into the map: the slam's mark (map word $518F, object/stage6s_boss.c slam_mark: tile
+       $18F) and the burnt floor's blank entry (object/stage6s_kinds.c burn_floor: tile 0) */
+    tg_print("    .slam_mark_kind = %u,\n    .floor_blank_kind = %u,\n", tg_terrain_kind(STAGE, true, 0x18Fu), tg_terrain_kind(STAGE, true, 0u));
     tg_print("};\n");
 }
 

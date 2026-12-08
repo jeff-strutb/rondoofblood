@@ -122,6 +122,16 @@ void tg_load_stage(unsigned index, bool secret, unsigned character, uint8_t fill
 static char *text;
 static size_t text_len, text_cap;
 
+void tg_stage_id(unsigned number, bool secret, bool restart)
+{
+    tg_print("{ %u, %s, %s, %s }", number / 2u, number % 2u ? "true" : "false", secret ? "true" : "false", restart ? "true" : "false");
+}
+
+void tg_stage_byte(uint8_t byte)
+{
+    tg_stage_id(byte & 0x3Fu, (byte & 0x80u) != 0, (byte & 0x40u) != 0);
+}
+
 void tg_print(const char *fmt, ...)
 {
     va_list ap;
@@ -219,6 +229,7 @@ int main(int argc, char **argv)
     }
     assets_dir = argv[1];
     data_load();
+    tg_terrain_prepare();
     for (int a = 3; a < argc; a++) {
         unsigned i = 0;
 
@@ -259,6 +270,17 @@ static void array_item(unsigned i, const char *fmt, long v)
 static void array_close(void)
 {
     tg_print("\n    },\n");
+}
+
+void tg_stage_array(const char *field, unsigned count, uint8_t (*at)(unsigned i))
+{
+    tg_print("    .%s = {", field);
+    for (unsigned i = 0; i < count; i++) {
+        tg_print(" ");
+        tg_stage_byte(at(i));
+        tg_print(",");
+    }
+    tg_print(" },\n");
 }
 
 void tg_u8_array(const char *field, unsigned count, uint8_t (*at)(unsigned i))

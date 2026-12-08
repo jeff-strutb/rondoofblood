@@ -87,7 +87,7 @@ static void band_from(uint32_t line, unsigned band)
         fprintf(stderr, "rondo: band_from: band %u of the plan, the limit is %u\n", plan_count + 1u, (unsigned)PLAN_MAX);
         exit(1);
     }
-    plan[plan_count].line = line;
+    plan[plan_count].line = line + RASTER_SCROLL_LAG;     /* `line` is N, the compare less 64; the scroll is drawn from N+1 (raster.h) */
     plan[plan_count].x = band_scroll_x(band);
     plan[plan_count].y = band_scroll_y(band);
     plan_count++;
@@ -272,11 +272,11 @@ void split_line_event(uint32_t line, int field, int32_t value)
    background's; the record's raster.c names it the background's). */
 void split_sprites_off_from(uint32_t line)
 {
-    split_line_event(line, NPCE_LINE_SPRITES_ON, 0);
+    split_line_event(line + RASTER_SPRITE_LAG, NPCE_LINE_SPRITES_ON, 0);
 }
 
 void split_sprites_on_from(uint32_t line)
 {
-    split_line_event(line, NPCE_LINE_SPRITES_ON, 1);
+    split_line_event(line + RASTER_SPRITE_LAG, NPCE_LINE_SPRITES_ON, 1);
 }
 

@@ -14,6 +14,7 @@
 #include <stdint.h>
 
 #include "data/audio_tables.h"
+#include "data/stage_id.h"
 #include "npce/npce.h"
 
 #define DRIVER_CHANNELS 8               /* the driver's channels: 0 to 5 the PSG's, 6 and 7 effects on voices 4 and 5 */
@@ -133,7 +134,7 @@ typedef struct VoicePlay {
 
 /* The driver's decision on a voice command ($62 up), the same on both threads: the audio thread plays it, the game
    thread counts its length in updates (audio.c). `playing` is whether the unit is playing now. (SoundStartVoice) */
-VoiceVerdict voice_request(VoiceUnit *unit, bool playing, uint8_t command, uint8_t stage, uint8_t character,
+VoiceVerdict voice_request(VoiceUnit *unit, bool playing, uint8_t command, StageId stage, uint8_t character,
                            VoicePlay *play);
 /* The voice waiting to play, asked for again (SoundDriverTick). */
 VoicePlay voice_retry(const VoiceUnit *unit);
@@ -166,7 +167,7 @@ typedef enum MessageKind {
 typedef struct AudioMessage {
     uint8_t kind;
     uint8_t command;
-    uint8_t stage;                      /* the game's stage as it is (the driver ignores the secret bit itself) */
+    StageId stage;                      /* the game's stage as it is (the driver ignores the secret flag itself) */
     uint8_t character;                  /* bit 0 the character */
     uint8_t on;
     uint8_t rate;
@@ -187,7 +188,6 @@ typedef struct Driver {
     bool paused;                        /* the game's pause as the driver last saw it */
     bool pause_asked;                   /* the game's pause now: the driver follows it at its next frame */
     bool second_balance;                /* the second balance table: command $FD */
-    uint8_t args[3];                    /* the arguments of the command last read; kept between reads as the original's were */
     VoiceUnit voice;
     uint32_t ticks;                     /* the driver's frames, counted */
     uint32_t voice_over;                /* the frame from which the voice playing no longer holds the unit (voice_frames) */
@@ -255,9 +255,9 @@ void channel_glide_setup(Channel *c, uint16_t pitch);       /* aims the glide at
 /* sequence.c: reading a sequence */
 #define GLIDE_TO_COMMAND 0xF3           /* the sequence command the glide's lookahead takes */
 bool sequence_read(Driver *d, unsigned channel, SongPos *pos);  /* SoundReadSequence; true when the sequence ended */
-/* SoundReadCommand: the command at *pos and its arguments (into d->args), *pos moved past them. A caller that only
+/* SoundReadCommand: the command at *pos with its typed arguments, *pos moved past them. A caller that only
    looks (SoundPeekCommand) gives a copy of its place. */
-uint8_t sequence_read_command(Driver *d, unsigned channel, SongPos *pos);
+const SongCommand *sequence_read_command(SongPos *pos);
 
 /* driver.c */
 void music_tick(void);                                      /* the audio thread's frame: npce_music's tick */

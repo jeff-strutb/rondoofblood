@@ -168,7 +168,7 @@ void stage4_kind_3e(unsigned slot)
             g.level_y_word = stage4_a_shatter_level(SCENE_WAIT(o));
             break;
         }
-        draw_tile_script(0x03, 0);
+        draw_tile_script(o, 0x03, 0);
         throw_shards();
         SCENE_WAIT(o) = 0x80;
         o->state++;

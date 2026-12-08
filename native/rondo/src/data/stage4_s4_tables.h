@@ -47,5 +47,6 @@ uint8_t stage4_torch_script(uint8_t index);             /* (FlickeringTorch07E0)
 #define STAGE4_CHAIN_SLOTS 18u
 uint8_t stage4_chain_slot_value(uint8_t slot);
 uint8_t stage4_chain_tile(uint8_t index);
+uint8_t stage4_chain_kind(uint8_t index);                /* the terrain kind of the tile `index` names */
 
 #endif

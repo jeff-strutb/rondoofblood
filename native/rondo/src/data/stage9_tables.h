@@ -195,8 +195,8 @@ uint8_t stage9_switch_release_by_item(unsigned holds_item_7);
 #define STAGE9_RIPPLE_CELLS_MAX 16u
 int16_t stage9_ripple_dx(bool second_set, unsigned column);
 int16_t stage9_ripple_dy(bool second_set, unsigned column);
-/* The map words of column `column`'s cell (up: drawn as raised), in `out` (at most `max`), and their count. */
-unsigned stage9_ripple_cells(bool second_set, bool up, unsigned column, uint16_t *out, unsigned max);
+/* The map words of column `column`'s cell (up: drawn as raised), in `out` (at most `max`), and their count; `kinds` the terrain kind of each. */
+unsigned stage9_ripple_cells(bool second_set, bool up, unsigned column, uint16_t *out, uint8_t *kinds, unsigned max);
 
 /* The message banner (kind $4A, @routine 0ECC:187 ShowMessage0ECC, in bank 12): its text's number by its start argument (the
    original's words at $DA19 named the text's place; the start argument is 0 to 3, the switches so far), the Shift-JIS pair

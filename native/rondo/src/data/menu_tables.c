@@ -54,7 +54,7 @@ int16_t menu_slide_speed(unsigned axis, unsigned argument)
     return menu_data.slide_speeds[axis][argument];
 }
 
-uint8_t menu_stage_select_stage(unsigned entry)
+StageId menu_stage_select_stage(unsigned entry)
 {
     if (entry >= STAGE_SELECT_ENTRIES)
         unreached("stage select entry", entry);
@@ -138,7 +138,7 @@ VramPieceList menu_vram_list(uint8_t number)
     return l;
 }
 
-uint8_t menu_start_stage(unsigned progress, bool held_code)
+StageId menu_start_stage(unsigned progress, bool held_code)
 {
     if (progress >= START_STAGE_ENTRIES)
         unreached("start stage for progress", progress);

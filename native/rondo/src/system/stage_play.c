@@ -216,23 +216,23 @@ static void sub_step_tally(void)
  */
 static void sub_step_clear_kind(void)
 {
-    uint8_t route = g.exit_route;
+    ExitRoute route = g.exit_route;
     uint8_t kind;
 
-    if (route == 0) {
+    if (!exit_route_asked(route)) {
         kind = 2;
-    } else if (route & 0x80) {
+    } else if (exit_route_arrived_test(route)) {
         kind = 4;
     } else {
         g.hit_attack_flags = 1;
-        if (route < 3)
+        if (exit_route_below(route, 3))
             kind = 1;
-        else if (route < 7)
+        else if (exit_route_below(route, 7))
             kind = 3;
-        else if (route == 0x0B || route == 0x0C)
+        else if (exit_route_is(route, 0x0B) || exit_route_is(route, 0x0C))
             kind = 3;
         else
-            kind = route < 0x0F ? 1 : 3;
+            kind = exit_route_below(route, 0x0F) ? 1 : 3;
     }
     g.clear_kind = kind;
     g.game_sub_mode = SUB_MODE_CLEAR;

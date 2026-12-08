@@ -134,28 +134,34 @@ static void kind_19(unsigned object)
     g.scroll_x[SCROLL_LAYER] = scroll_with_screen(g.scroll_x[SCROLL_LAYER], (SCENE_TIMER(o) & 0x7F) >= 0x78 ? 1 : 0);
 }
 
+static uint8_t byte_bits_reversed(uint8_t value)
+{
+    uint8_t reversed = 0;
+
+    for (unsigned bit = 0; bit < 8; bit++)
+        reversed |= (uint8_t)(((value >> bit) & 1) << (7 - bit));
+    return reversed;
+}
+
 /*
  * @routine 00C2:286 MirrorVramBlock
  * WHAT IT DOES: Kind 4: on its second frame mirrors a block of tiles left to right: each word of 7,024 words
- * from tile $117 has the bits of its low byte reversed and is written from tile $2CE on; then the object is cleared.
+ * from tile $117 has the bits of both its bytes reversed (the reference reverses the data's low byte, then its high
+ * byte) and is written from tile $2CE on; then the object is cleared.
  */
 static void kind_4(unsigned object)
 {
     static uint16_t mirrored[MIRROR_WORDS];
     Object *o = &g.objects[object];
-    unsigned i, bit;
 
     if (o->state == 0) {
         o->state++;
         return;
     }
-    for (i = 0; i < MIRROR_WORDS; i++) {
+    for (unsigned i = 0; i < MIRROR_WORDS; i++) {
         uint16_t word = tile_word(MIRROR_FROM_TILE, i);
-        uint8_t reversed = 0;
 
-        for (bit = 0; bit < 8; bit++)
-            reversed |= (uint8_t)(((word >> bit) & 1) << (7 - bit));
-        mirrored[i] = (uint16_t)((word & 0xFF00) | reversed);
+        mirrored[i] = (uint16_t)(byte_bits_reversed((uint8_t)(word >> 8)) << 8 | byte_bits_reversed((uint8_t)word));
     }
     tile_words_put(MIRROR_TO_TILE, 0, mirrored, MIRROR_WORDS);
     object_clear(object);

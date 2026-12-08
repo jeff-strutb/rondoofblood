@@ -74,7 +74,7 @@ void stage8_kind_46(unsigned slot)
         object_set_px_y(o, (uint16_t)(object_px_y(o) - 0x100u));
         return;
     }
-    if (g.exit_route != 0)
+    if (exit_route_asked(g.exit_route))
         return;
     if (sent_one_short(stage8_sender_min_x(o->start_arg), stage8_sender_min_y(o->start_arg)))
         return;

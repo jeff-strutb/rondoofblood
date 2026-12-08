@@ -13,6 +13,7 @@
 #include "object/item_views.h"
 #include "object/stage2s.h"
 #include "object/stage9.h"
+#include "object/terrain_grid.h"
 #include "player/player.h"
 #include "player/player_terrain.h"
 #include "system/channels.h"
@@ -64,6 +65,7 @@ void stage9_kind_21(unsigned slot)
         load = &g.objects[o->start_arg];
         if (load->kind == BELL_LOAD_KIND && load->state >= 2) {
             g.screen_map[0][2] = 0x14;
+            terrain_screen_set(0, 2, 0x14);
             sound_play(BELL_FALL_SOUND);
         }
         o->state++;
@@ -585,7 +587,6 @@ void stage9_kind_42(unsigned slot)
 
 #define DOOR_HIT_LEAST 1u               /* a weak hit: 1 or 2 */
 #define DOOR_HIT_END 3u
-#define DOOR_ROUTE_TAKEN 0x80u          /* exit_route bit 7 with the start argument */
 #define DOOR_SECTION 0x02
 #define DOOR_SUB_STEP 0x03
 
@@ -607,7 +608,7 @@ void stage9_kind_46(unsigned slot)
         return;
     if (o->hit_taken < DOOR_HIT_LEAST || o->hit_taken >= DOOR_HIT_END)
         return;
-    g.exit_route = (uint8_t)(DOOR_ROUTE_TAKEN | o->start_arg);
+    g.exit_route = exit_route_arrived_with(o->start_arg);       /* the arrived flag with the start argument */
     g.section_index = DOOR_SECTION;
     g.sub_step = DOOR_SUB_STEP;
 }
@@ -874,7 +875,6 @@ OBJECT_OWN_FITS(Stage9RouteDoor);
 #define ROUTE_DOOR_LIST_CHANNEL 0x06
 #define ROUTE_DOOR_STEP 0x02            /* the stage's way out at step 2 moves it */
 #define ROUTE_SOUND 0xC8
-#define ROUTE_ARRIVED 0x80u             /* exit_route bit 7 */
 
 enum RouteDoorState { RDOOR_LOAD, RDOOR_WAIT_HIT, RDOOR_WAIT_STEP, RDOOR_DRIFT, RDOOR_WAIT_ROUTE, RDOOR_ON, RDOOR_DONE };
 
@@ -917,7 +917,7 @@ void stage9_kind_32(unsigned slot)
             break;
         if (o->hit_taken == 0 || o->hit_taken >= DOOR_HIT_END)
             break;
-        g.exit_route = (uint8_t)((o->start_arg & 0x0Fu) + 1u);
+        g.exit_route = exit_route_door(o->start_arg);
         g.sub_step = DOOR_SUB_STEP;
         o->state++;
         d->wait = ROUTE_DOOR_WAIT;
@@ -944,10 +944,10 @@ void stage9_kind_32(unsigned slot)
         if (--d->wait != 0)
             break;
         o->state++;
-        g.exit_route |= ROUTE_ARRIVED;
+        exit_route_arrive(&g.exit_route);
         break;
     case RDOOR_WAIT_ROUTE:
-        if ((g.exit_route & ROUTE_ARRIVED) != 0)
+        if (exit_route_arrived_test(g.exit_route))
             break;
         o->state++;
         d->wait = ROUTE_DOOR_WAIT;
@@ -1202,7 +1202,7 @@ void stage9_kind_50(unsigned slot)
             break;
         if (o->hit_taken == 0 || o->hit_taken >= DOOR_HIT_END)
             break;
-        g.exit_route = (uint8_t)((o->start_arg & 0x0Fu) + 1u);
+        g.exit_route = exit_route_door(o->start_arg);
         g.sub_step = DOOR_SUB_STEP;
         o->state++;
         d->steps = 0;
@@ -1217,19 +1217,19 @@ void stage9_kind_50(unsigned slot)
             break;
         if (++d->steps == STRUCK_STEPS) {
             o->state++;
-            g.exit_route |= ROUTE_ARRIVED;
+            exit_route_arrive(&g.exit_route);
             break;
         }
         d->wait = STRUCK_STEP;
         break;
     case 4:
-        if ((g.exit_route & ROUTE_ARRIVED) != 0)
+        if (exit_route_arrived_test(g.exit_route))
             break;
         o->state++;
         d->wait = STRUCK_STEP;
         if ((g.progress_character & OTHER_ROUTE_FLAG) != 0)
             o->start_arg = (uint8_t)((o->start_arg & 0x0Fu) | OTHER_ROUTE);
-        g.exit_route = (uint8_t)(o->start_arg + 1u);
+        g.exit_route = exit_route_section_door(o->start_arg);
         break;
     case 5:                             /* the table at $B166 (jump_tables_b.c:346) has an entry for state 5, which does nothing */
         break;
@@ -1333,13 +1333,14 @@ void stage9_kind_4f(unsigned slot)
     case 0:
         (void)object_load_record(slot);
         g.screen_map[0][2] = 0x14;
+        terrain_screen_set(0, 2, 0x14);
         c->count = LIFT_FRAMES;
         o->sprite_set = 6;
         o->frame = LIFT_FRAME;
         o->sprite_attr = LIFT_ATTR;
         break;
     case 1:
-        if (g.exit_route == 0)
+        if (!exit_route_asked(g.exit_route))
             break;
         sound_play(LIFT_SOUND);
         o->state++;

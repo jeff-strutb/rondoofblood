@@ -14,7 +14,7 @@
 #define ATTRACT_STAGES 5
 
 /* The stage the demo plays at step `step` (< ATTRACT_STAGES) (AttractStages, game_mode.c:446). */
-uint8_t attract_stage(unsigned step);
+StageId attract_stage(unsigned step);
 
 
 /* A row of the stage's spawn tables (the stage overlay's, SpawnStageObject; those of g.stage): the object slot to fill, its frame, its sprite
@@ -51,16 +51,9 @@ StageFlashPalettes stage_effect_flash_palettes(void);
 
 /* ---- the stage start's tables (StageStart, src/rondo/system/stage_start.c, stage_lists.c, stage_entry.c, stage_vram_runs.c) ----
    By the stage (zStage as the game holds it) and the section (the stage's zField82; the order table gives its zField83). */
-uint8_t stage_section_list(uint8_t stage, unsigned section);                        /* the list channel's list for the section */
-uint8_t stage_section_script(uint8_t stage, unsigned section, unsigned character);  /* the section's script for the character */
-uint8_t stage_section_order(uint8_t stage, unsigned section);                       /* the entry the section after it uses */
-/* The section's list buffer expanded from its record of the stage lists (ExpandStageLists); zeros when the record is not there. The
-   buffer is the stage's tile attribute pages, read by stage_terrain_block_page and stage_terrain_attribute. */
-void stage_lists_expand(uint8_t stage, unsigned section);
-uint8_t stage_terrain_block_page(unsigned block);                                   /* the page of attributes of a map entry's block (8 of them) */
-uint8_t stage_terrain_attribute(uint8_t page, uint8_t index);                       /* an attribute of the buffer's page 0 to 2; 0 past them */
-/* An attribute of the buffer's page 0 to 2 set (stage 10's kind $35 sets page 1's first $40; stage 11's kind $39 copies into page 0 from $10). */
-void stage_terrain_attribute_set(uint8_t page, uint8_t index, uint8_t value);
+uint8_t stage_section_list(StageId stage, unsigned section);                        /* the list channel's list for the section */
+uint8_t stage_section_script(StageId stage, unsigned section, unsigned character);  /* the section's script for the character */
+uint8_t stage_section_order(StageId stage, unsigned section);                       /* the entry the section after it uses */
 bool stage_raster_has_second_setup(uint8_t effect);                                 /* the raster effect's camera has a second set-up */
 uint8_t stage_character_offset(unsigned kind);                                      /* the second character's start moved by the first object's kind less 5 */
 uint8_t stage_forced_walk_pad(unsigned side);                                       /* the forced pad of a forced walk by the side the player faces */

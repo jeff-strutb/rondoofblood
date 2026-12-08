@@ -9,6 +9,7 @@
 #include <stdint.h>
 
 #include "data/frame_list.h"
+#include "data/video_places.h"
 
 /* A word pair the original held as four bytes, a record each: a point's X and Y, or two speeds. */
 typedef struct Stage14Point {
@@ -114,6 +115,9 @@ uint8_t stage14_brute_substate(unsigned index);             /* $C717: the substa
 uint8_t stage14_block_height(unsigned index);               /* $CBD4: the Y low byte of what a block sheds, by its count over 8 */
 uint8_t stage14_column_first(unsigned index);               /* $CDC5: the first row of the picture a column draws, by its place 0 */
 uint8_t stage14_column_row(unsigned index);                 /* $CDC9: its row's first tile in the list by the row */
+uint8_t stage14_column_tile_kind(unsigned index);          /* the terrain kind of the same tile */
+uint8_t stage14_blank_entry_kind(void);                    /* the terrain kind of the blank tile $0110 */
+uint8_t stage14_crystal_entry_kind(void);                  /* and of the crystal cells' tile $0111 */
 uint8_t stage14_column_tile(unsigned index);                /* $CDD1: the tile list: four tiles a row */
 int8_t stage14_lift_push_x(unsigned index);                 /* $CEEA: the high byte of the push along X by the start argument */
 uint8_t stage14_lift_reach(unsigned index);                 /* $CEEC: the height of its block by the distance across */
@@ -129,7 +133,7 @@ int16_t stage14_brute_walk_vx(unsigned direction);      /* $C6A2: its walk's X s
 int16_t stage14_brute_lunge_vx(unsigned facing);        /* $C789: by its facing */
 int16_t stage14_brute_slide_vx(unsigned facing);        /* $C7A2: by its facing: the speed it slides at */
 int16_t stage14_brute_slide_ease(unsigned facing);      /* $C7A6: by its facing: what it eases by */
-uint16_t stage14_crystal_address(unsigned step);        /* $D02C: the map word address of the pair of cells each step of kind $3F draws */
+MapPlace stage14_crystal_place(unsigned step);          /* $D02C: the map place of the pair of cells each step of kind $3F draws */
 int16_t stage14_lift_vy(unsigned direction);            /* $CEB4: kind $45's Y speed by its direction (0 going up, 1 down) */
 int16_t stage14_conveyor_push(unsigned side);           /* $CF6D: the push along X of kind $42 by its side (1 or 2: its place 0 over 2) */
 int16_t stage14_lift_push(unsigned start_arg, bool far_half);   /* $D0EF: the push of kind $24 by its start argument and which half */

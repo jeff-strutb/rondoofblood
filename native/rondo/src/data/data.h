@@ -21,20 +21,20 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "data/stage_id.h"
 #include "data/vram_list.h"
 
 void data_load(void);           /* at init; ends the run with a message when an asset is missing or short */
 
 /* ---- the stage tables (StageLoad, src/rondo/system/stage_load.c:176) ----
-   A stage is its index (0 to 16; the original's zStage with bit 7 and bit 6 taken off) and whether it is a secret stage
-   (0 to 14). StageLoad loads scene `stage_scene` and scene `stage_second_scene`. */
+   A stage is a StageId (data/stage_id.h): the 17 stages and 15 secret stages the tables name by their typed key. StageLoad loads scene `stage_scene` and scene `stage_second_scene`. */
 #define STAGES 17
 #define SECRET_STAGES 15
 
-uint8_t stage_scene(unsigned stage, bool secret, unsigned character);   /* the stage's first scene: its table's number plus the character */
-uint8_t stage_second_scene(unsigned stage, bool secret);                /* the stage's second scene: its table's number plus 2 */
-uint8_t stage_adpcm(unsigned stage, bool secret, unsigned character);   /* the ADPCM sound number: its table's number plus the character (as a byte) */
-bool stage_cd_track(unsigned stage, bool secret, unsigned *entry);  /* the CD track entry its music is into *entry; false when the stage names none */
+uint8_t stage_scene(StageId stage, unsigned character);   /* the stage's first scene: its table's number plus the character */
+uint8_t stage_second_scene(StageId stage);                /* the stage's second scene: its table's number plus 2 */
+uint8_t stage_adpcm(StageId stage, unsigned character);   /* the ADPCM sound number: its table's number plus the character (as a byte) */
+bool stage_cd_track(StageId stage, unsigned *entry);  /* the CD track entry its music is into *entry; false when the stage names none */
 
 /* ---- the scenes ---- */
 #define SCENES 95

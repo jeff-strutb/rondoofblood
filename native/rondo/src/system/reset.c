@@ -55,7 +55,7 @@ WaitRun screen_clear(void)
     g.scroll_y_min_screen = 0;
     g.scroll_y_max = 0;
     memset(g.band_y_frac_step, 0, sizeof g.band_y_frac_step);
-    map_fill(0, 0, map_entry(PIXEL_BLANK_TILE, 0), MAP_ENTRIES);
+    map_clear(map_entry(PIXEL_BLANK_TILE, 0));
     return WAIT_DONE;
 }
 
@@ -112,6 +112,7 @@ void game_ram_clear(void)
     g.keeps_last_point = 0;
     memset(g.pad_history, 0, sizeof g.pad_history);
     memset(g.objects, 0, sizeof g.objects);
+    memset(&g.hud, 0, sizeof g.hud);                /* its state was in the objects 86 and 87 */
     memset(g.script_slots, 0, sizeof g.script_slots);
     memset(g.list_channels, 0, sizeof g.list_channels);
     memset(g.saved_colours, 0, sizeof g.saved_colours);

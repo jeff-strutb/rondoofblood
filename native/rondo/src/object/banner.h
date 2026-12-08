@@ -16,5 +16,9 @@ void banner_clear_area(void);
    @routine 0ECC:2C6 DrawGlyph0ECC: the font's glyph for the Shift-JIS pair `code`, its lines shifted
    three pixels, written at `place`, its shadow plane half a line on. */
 void banner_write_glyph(uint16_t code, TileWord place);
+/* Whether a banner's object is alive: from its clearing of the area until it goes (banner_end). The stage's camera block copy
+   (system/layers.c) writes tiles $C0..$FF's words only then: they are the banner's glyph cells. */
+unsigned banner_alive(void);
+void banner_end(void);
 
 #endif

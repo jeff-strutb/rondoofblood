@@ -94,7 +94,7 @@ void stage1_kind_2b(unsigned slot)
         if (--f->wait != 0)
             break;
         g.sub_step = 3;
-        g.exit_route = 0x83;
+        g.exit_route = exit_route_arrived_number(3);
         break;
     }
 }

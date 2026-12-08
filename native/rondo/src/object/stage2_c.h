@@ -50,9 +50,7 @@ void stage2_random_timer10(unsigned slot);
 void stage2_spawn_point_from_tables(unsigned slot);
 
 /* ---- wanted: owned by others, declared once for the files of the slice (weak stand-ins in stage2_c_wanted.c) ---- */
-/* wanted (video, the tile script drawer; stage 2 slice A uses the same name and prototype): the tile script `item` drawn,
-   `flag` as the original's Y. @routine DrawTileScript */
-void draw_tile_script(uint8_t item, uint8_t flag);
+#include "system/tile_script.h"
 /* wanted (n-object, object/debris_burst): the burst of debris at the object in `slot` (the record's StartDebrisBurst,
    025A:10B); the player's copy has the same declaration. */
 

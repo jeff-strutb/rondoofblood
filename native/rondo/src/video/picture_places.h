@@ -43,4 +43,11 @@
 /* The stage's kept pattern words: 512 words from this tile (system/stage_load.c) */
 #define KEPT_FIRST_TILE 0x7E0u
 
+/* The last 16 rows of the 64 x 64 map (rows 48 to 63) are the same video words as the patterns of tiles $C0 to $FF in the original
+   ($0C00 to $0FFF). Where the reference writes one view and later reads the other, the game writes both at that site (see
+   object/stage5_a.c banner_clear_area, banner_write_glyph and system/layers.c copy_block). */
+#define LOW_ROWS_FIRST_ROW 48u
+#define LOW_ROWS_FIRST_TILE 0xC0u
+#define LOW_ROWS_COLUMNS 64u            /* a row of the 64 x 64 map */
+
 #endif

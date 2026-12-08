@@ -21,11 +21,23 @@
 #define SCENE_MENU_A 4
 #define SCENE_MENU_B 6
 #define ADPCM_MENU 0x24
-#define STAGE_AFTER_LAST_SECRET 0x80    /* the request past the last secret stage: on to stage 2's slot (the title's) */
-#define STAGE_TITLE 0x02                /* stage 2 is the title's load, not a stage */
+/* The requests StageEnter turns elsewhere (the original's numbers in the comments). */
+#define STAGE_AFTER_LAST_SECRET STAGE_SECRET_FIRST                  /* $80: the request past the last secret stage: on to stage 2's slot (the title's) */
+#define STAGE_TITLE STAGE_ID(1, false, false, false)                /* $02: stage 2 is the title's load, not a stage */
+#define STAGE_SECRET_SECOND_ROUTE_2 STAGE_ID(2, true, true, false)  /* $85 */
+#define STAGE_AFTER_85 STAGE_ID(3, true, false, false)              /* $07 */
+#define STAGE_SECOND_ROUTE_5 STAGE_ID(5, true, false, false)        /* $0B */
+#define STAGE_5 STAGE_ID(5, false, false, false)                    /* $0A */
+#define STAGE_5_RESTART STAGE_ID(5, false, false, true)             /* $4A */
+#define STAGE_SECRET_5_SECOND STAGE_ID(5, true, true, false)        /* $8B */
+#define STAGE_6 STAGE_ID(6, false, false, false)                    /* $0C */
+#define STAGE_6_RESTART STAGE_ID(6, false, false, true)             /* $4C */
+#define STAGE_SECRET_6 STAGE_ID(6, false, true, false)              /* $8C */
+#define STAGE_7 STAGE_ID(7, false, false, false)                    /* $0E */
+#define STAGE_7_RESTART STAGE_ID(7, false, false, true)             /* $4E */
 #define ROUTE_SECOND 0x05               /* g.exit_route: the second route from here on */
-#define STAGE_KEEPS_VRAM_A 0x10
-#define STAGE_KEEPS_VRAM_B 0x0C
+#define STAGE_KEEPS_VRAM_A STAGE_BOSS
+#define STAGE_KEEPS_VRAM_B STAGE_KEEPS_MUSIC
 #define KEPT_WORDS 0x200u               /* 512 words (32 tiles), from tile KEPT_FIRST_TILE (video/picture_places.h) */
 
 static uint16_t kept[KEPT_WORDS];
@@ -49,41 +61,35 @@ static void save_vram(void)
 
 /* A stage's request turned into the stage to run where its end leads elsewhere (the record's stage_redirect); true when
    the stage is the title's, which loads the menu's scenes and has no stage to load. */
-static bool redirect(uint8_t stage)
+static bool redirect(StageId stage)
 {
-    uint8_t next = stage;
+    StageId next = stage;
 
-    switch (stage) {
-    case STAGE_AFTER_LAST_SECRET:
+    if (stage_equal(stage, STAGE_AFTER_LAST_SECRET)) {
         g.stage_start = 1;
         next = STAGE_TITLE;
-        break;
-    case STAGE_TITLE:
-        g.stage = 0;
+    } else if (stage_equal(stage, STAGE_TITLE)) {
+        g.stage = STAGE_FIRST;
         return true;
-    case 0x85:
+    } else if (stage_equal(stage, STAGE_SECRET_SECOND_ROUTE_2)) {
         if (g.section_entry == 0x0A) {
             g.stage_start = 1;
-            next = 0x07;
+            next = STAGE_AFTER_85;
         }
-        break;
-    case 0x0B:
+    } else if (stage_equal(stage, STAGE_SECOND_ROUTE_5)) {
         if (((g.stages_visited[4] | g.stages_visited[9]) & 0x01) == 0) {
-            g.stage_requested = 0x4A;
-            next = 0x0A;
+            g.stage_requested = STAGE_5_RESTART;
+            next = STAGE_5;
         }
-        break;
-    case 0x8B:
+    } else if (stage_equal(stage, STAGE_SECRET_5_SECOND)) {
         g.stage_start = 1;
-        g.stage_requested = 0x4C;
-        next = 0x0C;
-        break;
-    case 0x8C:
+        g.stage_requested = STAGE_6_RESTART;
+        next = STAGE_6;
+    } else if (stage_equal(stage, STAGE_SECRET_6)) {
         g.stage_start = 1;
-        g.stage_requested = 0x4E;
-        next = 0x0E;
-        break;
-    default:
+        g.stage_requested = STAGE_7_RESTART;
+        next = STAGE_7;
+    } else {
         return false;
     }
     g.stage = next;
@@ -101,14 +107,12 @@ WaitRun stage_load(void)
 {
     static uint8_t at;
     STATE_KEEP_LOCAL(at);
-    unsigned index = g.stage & STAGE_INDEX_MASK;
-    bool secret = (g.stage & STAGE_SECRET_BIT) != 0;
     unsigned track;
     WaitRun run;
 
     if (at == 0) {
-        g.stage_flags = secret ? 9 : 0;
-        if (!secret && g.stage == 0)
+        g.stage_flags = g.stage.secret ? 9 : 0;
+        if (!g.stage.secret && stage_equal(g.stage, STAGE_FIRST))
             g.stage_flags++;
         if (g.character != g.character_loaded) {
             g.character_loaded = g.character;
@@ -124,22 +128,22 @@ WaitRun stage_load(void)
         at = 2;
     }
     if (at == 2) {
-        run = scene_load(stage_scene(index, secret, g.character));
+        run = scene_load(stage_scene(g.stage, g.character));
         if (run == WAIT_ON)
             return run;
         at = 3;
     }
     if (at == 3) {
-        run = scene_load(stage_second_scene(index, secret));
+        run = scene_load(stage_second_scene(g.stage));
         if (run == WAIT_ON)
             return run;
-        if (secret || g.stage == STAGE_KEEPS_VRAM_A || g.stage == STAGE_KEEPS_VRAM_B)
+        if (g.stage.secret || stage_equal(g.stage, STAGE_KEEPS_VRAM_A) || stage_equal(g.stage, STAGE_KEEPS_VRAM_B))
             save_vram();
-        adpcm_load(stage_adpcm(index, secret, g.character));
-        if (stage_cd_track(index, secret, &track))
+        adpcm_load(stage_adpcm(g.stage, g.character));
+        if (stage_cd_track(g.stage, &track))
             music_track_select(track);
         overlay_set(stage_overlay());               /* from here the frame is the stage's */
-        objects_stage_bind(index, secret);              /* the object core binds its tables to the stage's banks */
+        objects_stage_bind(g.stage);              /* the object core binds its tables to the stage's banks */
         at = 0;
     }
     return WAIT_DONE;
@@ -168,7 +172,7 @@ WaitRun stage_enter(void)
         g.boss_beaten = 0;
         g.health_shown = 0;
         g.hearts_shown = 5;
-        g.exit_route &= 0x7F;
+        exit_route_arrived_clear(&g.exit_route);
         at = 1;
     }
     if (at == 1) {
@@ -177,24 +181,23 @@ WaitRun stage_enter(void)
             return run;
         sound_stop_all();
         g.stage_requested = g.stage;
-        if (g.stage_requested & STAGE_RESTART_BIT) {
-            g.stage &= (uint8_t)~STAGE_RESTART_BIT;
+        if (g.stage_requested.restart) {
+            g.stage.restart = false;
             g.stage_start = 0;
         } else {
-            if (!(g.stage & STAGE_SECRET_BIT)) {
-                uint8_t stage = (uint8_t)((g.stage | STAGE_SECRET_BIT) & ~STAGE_ROUTE_BIT);
-
-                if (g.exit_route >= ROUTE_SECOND)
-                    stage |= STAGE_ROUTE_BIT;
-                g.stage = stage;
+            if (!g.stage.secret) {
+                /* a main stage leads to its secret version, on the second route when the way out was the second */
+                g.stage.secret = true;
+                g.stage.route_second = exit_route_at_least(g.exit_route, ROUTE_SECOND);
                 g.stage_start = 3;
             } else {
-                g.stage = (uint8_t)((g.stage & STAGE_INDEX_MASK) + 2);
+                /* a secret stage leads to the next level, on the route it was on */
+                g.stage = STAGE_ID(g.stage.level + 1u, g.stage.route_second, false, false);
                 g.stage_start = 1;
             }
-            g.exit_route = 0;
+            g.exit_route = EXIT_ROUTE_NONE;
         }
-        if (!(g.stage_requested & STAGE_RESTART_BIT) && redirect(g.stage)) {
+        if (!g.stage_requested.restart && redirect(g.stage)) {
             at = 2;                                 /* the title's: the menu's scenes, no stage */
         } else {
             g.section_entry = 0;

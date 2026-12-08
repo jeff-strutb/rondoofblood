@@ -33,6 +33,7 @@ void menu_events_clear(void);
 /* ---- the slots (file_slots.c) ---- */
 /* The slot number checked: a number past the file's MENU_SLOTS slots stops the run (the original's tables have no wrap). */
 unsigned menu_slot_index(unsigned slot);
+unsigned menu_chosen_slot(void);
 /* @routine 00DE:216 SlotCompletionPercent: how complete slot `slot` (< MENU_SLOTS) is, a number 0 to 176
    (two for each bit of its first byte, four for each bit of the OR of its stage bytes). */
 unsigned slot_completion(unsigned slot);

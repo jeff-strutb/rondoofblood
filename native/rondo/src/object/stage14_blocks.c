@@ -13,6 +13,7 @@
 #include "data/stage14_tables.h"
 #include "math/math.h"
 #include "object/stage14.h"
+#include "object/terrain_grid.h"
 #include "player/player.h"
 #include "system/channels.h"
 #include "system/progress.h"
@@ -29,7 +30,6 @@
 #define BLOCK_PICK_BASE 5u
 #define BLANK_ENTRY_ATTR 0x01           /* tile $0110: the blank tile */
 #define BLANK_ENTRY_TILE 0x10
-#define DRAWN_MARK 0x13                 /* the low byte of the tile its first cell holds once the column is drawn (calls_b41.c:222) */
 #define COLUMN_LEFT_EDGE 0xFF80u        /* the column is drawn once its X is off the left edge: screen $FF with bit 7 of its low byte set */
 #define PARTNER_BOXES 8u                /* the partner box table's entries ($C8B5, then a pointer word) */
 #define BLOCK_HEIGHTS 5u                /* the shed heights' entries ($CBD4, then code) */
@@ -47,6 +47,7 @@ typedef OBJECT_OWN_VIEW {
     uint8_t clock;                      /* the frames counted up in states 4 and 6 */
     uint8_t argument;                   /* its start argument as it was given (its low nibble kept in the start argument) */
     uint8_t started;                    /* 1 once its first frames have run */
+    uint8_t drawn;                      /* 1 once its column has been drawn in this life (the original's mark $13 in the column's first cell) */
 } Stage14BlockOwn;
 OBJECT_OWN_FITS(Stage14BlockOwn);
 
@@ -64,6 +65,15 @@ static MapPlace block_cell(unsigned slot, unsigned row, unsigned across)
     return at;
 }
 
+/* The block's own place in the world: its picture stands over it (the stream puts the object at the picture's foot: the records'
+   Y is the row under the picture's four rows, its X inside its column). */
+static void block_anchor(unsigned slot)
+{
+    const Object *o = &g.objects[slot];
+
+    terrain_anchor_world(terrain_world_x(object_px_x_signed(o)), terrain_world_y(object_px_y_signed(o)));
+}
+
 /* @routine 161E:53C FillFourColumns161E: four rows of four cells of tile $0110 (blank). */
 static void block_fill(unsigned slot)
 {
@@ -71,39 +81,48 @@ static void block_fill(unsigned slot)
         for (unsigned across = 0; across < BLOCK_MAP_COLUMNS; across++) {
             MapPlace at = block_cell(slot, row, across);
 
+            block_anchor(slot);
             map_put(at.column, at.row, map_entry_of(BLANK_ENTRY_ATTR, BLANK_ENTRY_TILE));
+            terrain_cell(at, stage14_blank_entry_kind());
         }
     }
+    terrain_anchor_clear();
 }
 
 #define COLUMN_ATTR 0xB1                /* the palette $B and the tile's high bits 1 */
 
 /*
  * @routine 161E:55A DrawColumnWhenReady161E
- * WHAT IT DOES: Once its first cell no longer holds the mark $13 (not drawn yet), and it is off the left edge of the first screen (X's
- * screen $FF with bit 7 of its low byte set): four rows of four cells of the picture its place 0 picks, tiles from the lists at $CDC5,
- * $CDC9 and $CDD1, palette $B.
+ * WHAT IT DOES: Once, while not yet drawn, and off the left edge of the first screen (X's screen $FF with bit 7 of its low byte set):
+ * four rows of four cells of the picture its place 0 picks, tiles from the lists at $CDC5, $CDC9 and $CDD1, palette $B. The original
+ * asks whether the column's first cell already holds the tile $13 (the first tile of every picture: the column list's row starts all
+ * lead to its entry 0, $13; calls_b41.c:221-224), which only this column's draw puts there (the stage's own picture holds the blank
+ * tile $110 at these cells, and the block's own blank fill the same). Here the fact is the block's own, set by the draw: a block that
+ * lives again after the camera has painted its cells over draws again, as the original does when the mark is gone.
  * WAITS: no.
  */
 static void block_draw_column(unsigned slot)
 {
     const Object *o = &g.objects[slot];
-    MapPlace first = block_cell(slot, 0, 0);
     unsigned row = stage14_column_first(block_own(slot)->picture);
 
-    if (map_get(first.column, first.row).tile % 256u == DRAWN_MARK)       /* the tile's low byte alone (calls_b41.c:221-224) */
+    if (block_own(slot)->drawn != 0)
         return;
     if (object_px_x(o) < COLUMN_LEFT_EDGE)
         return;
+    block_own(slot)->drawn = 1;
     for (unsigned r = 0; r < BLOCK_MAP_ROWS; r++) {
         unsigned tile = stage14_column_row((uint8_t)(row + r));
 
         for (unsigned across = 0; across < BLOCK_MAP_COLUMNS; across++) {
             MapPlace at = block_cell(slot, r, across);
 
+            block_anchor(slot);
             map_put(at.column, at.row, map_entry_of(COLUMN_ATTR, stage14_column_tile((uint8_t)(tile + across))));
+            terrain_cell(at, stage14_column_tile_kind((uint8_t)(tile + across)));
         }
     }
+    terrain_anchor_clear();
 }
 
 #define BLOCK_PIECES_FIRST_SLOT_STEP 1u
@@ -291,10 +310,15 @@ static void block_sink(unsigned slot)
             object_set_px_y_in_screen(o, SINK_Y_LOW);       /* y_lo alone (stage0e_objects_c.c:1444) */
             object_add_px_x_in_screen(o, -1);               /* x_lo one down, in its screen (stage0e_objects_c.c:1445) */
             o->frame = 0x09;
+            list_channel_anchor(SINK_LIST_CHANNEL, terrain_world_x(object_px_x_signed(o)), terrain_world_y(object_px_y_signed(o)));
             list_channel_start(SINK_LIST_CHANNEL, LIST_KIND_ONCE, (uint8_t)(((o->start_arg >> 2) & 0x03u) + SINK_LIST_BASE));
             sound_play(SINK_SOUND);
             if ((own->argument & SINK_ARG_NEGATIVE) != 0) {
-                save_block_marks_clear();           /* the backup file's bytes $6B to $6E */
+                {
+                    static const uint8_t cleared[4] = { 0, 0, 0, 0 };
+
+                    terrain_rewrite(TERRAIN_REWRITE_STAGE14_BLOCKS, cleared, sizeof cleared);   /* the attribute buffer's bytes $6B to $6E */
+                }
             }
         }
         if (own->clock == 1)
@@ -536,10 +560,16 @@ void stage14_kind_3f(unsigned slot)
         if (object_play_list(slot, stage14_list(S14_LIST_CRYSTAL_UP)) != FRAME_CHANGED)
             return;
         if (own->cells != CRYSTAL_CELLS) {
-            unsigned address = stage14_crystal_address(own->cells);
+            MapPlace place = stage14_crystal_place(own->cells);
 
-            for (unsigned i = 0; i < 2; i++)
-                map_put((address + i) % SCREEN_MAP_COLUMNS, address / SCREEN_MAP_COLUMNS, map_entry_of(CRYSTAL_ENTRY_ATTR, CRYSTAL_ENTRY_TILE));
+            terrain_anchor_world(terrain_world_x(object_px_x_signed(o)), terrain_world_y(object_px_y_signed(o)));
+            for (unsigned i = 0; i < 2; i++) {
+                MapPlace at = map_place_after(place, i);
+
+                map_put(at.column, at.row, map_entry_of(CRYSTAL_ENTRY_ATTR, CRYSTAL_ENTRY_TILE));
+                terrain_cell(at, stage14_crystal_entry_kind());
+            }
+            terrain_anchor_clear();
             own->cells++;
             return;
         }
@@ -558,7 +588,7 @@ void stage14_kind_3f(unsigned slot)
         if (object_px_y(o) < 0xFF80u)   /* stage0e_objects_c.c:1610-1613: the Y's screen byte $FF with bit 7 of its low byte set */
             return;
     }
-    draw_tile_script(CRYSTAL_SCRIPT, 0);
+    draw_tile_script(o, CRYSTAL_SCRIPT, 0);
 }
 
 #define FALL_SPRITE_SET 6

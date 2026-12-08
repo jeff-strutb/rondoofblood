@@ -411,7 +411,7 @@ void stage4_kind_4b(unsigned slot)
         return;
     }
     if (o->state == 1) {
-        if (g.exit_route != 0)
+        if (exit_route_asked(g.exit_route))
             o->state++;
         return;
     }
@@ -457,7 +457,7 @@ static void exit_door_when_hit(unsigned slot)
         return;
     if (o->hit_taken == 0 || o->hit_taken >= 0x03)
         return;
-    g.exit_route = (uint8_t)((o->start_arg & 0x0Fu) + 1u);
+    g.exit_route = exit_route_door(o->start_arg);
     g.sub_step = 0x03;
     sound_play(SOUND_EXIT);
     o->state++;
@@ -493,7 +493,7 @@ static void flag_after_four_waits(unsigned slot)
         return;
     }
     o->state++;
-    g.exit_route |= 0x80u;
+    exit_route_arrive(&g.exit_route);
 }
 
 /*
@@ -506,13 +506,13 @@ static void set_exit_when_flag_cleared(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (g.exit_route & 0x80u)
+    if (exit_route_arrived_test(g.exit_route))
         return;
     o->state++;
     DOOR_WAIT(o) = 0x04;
     if ((g.progress_character & 0x01u) != 0)
         o->start_arg = (uint8_t)((o->start_arg & 0x0Fu) | 0xA0u);
-    g.exit_route = (uint8_t)(o->start_arg + 1u);
+    g.exit_route = exit_route_section_door(o->start_arg);
 }
 
 /*

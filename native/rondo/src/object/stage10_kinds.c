@@ -6,6 +6,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "audio/audio.h"
 #include "data/stage10_tables.h"
@@ -13,6 +14,7 @@
 #include "math/math.h"
 #include "object/stage10.h"
 #include "object/stage2.h"
+#include "object/terrain_grid.h"
 #include "player/player.h"
 #include "system/channels.h"
 #include "system/progress.h"
@@ -86,7 +88,7 @@ void stage10_kind_2b(unsigned slot)
         return;
     }
     if (o->state == 1) {
-        if (g.exit_route == 0)
+        if (!exit_route_asked(g.exit_route))
             return;
         if (g.camera_wave_phase != 0)
             return;
@@ -99,7 +101,6 @@ void stage10_kind_2b(unsigned slot)
 }
 
 #define KEEP_FLIP 0xC0
-#define KEEP_PAGE 1u                    /* the terrain attribute page the original's $7E00 is */
 #define KEEP_BYTES 0x40u
 
 /*
@@ -114,8 +115,12 @@ void stage10_kind_35(unsigned slot)
 
     if (o->start_arg != 0)
         g.objects[PLAYER_SLOT].sprite_flip = KEEP_FLIP;
-    for (unsigned i = 0; i < KEEP_BYTES; i++)
-        stage_terrain_attribute_set(KEEP_PAGE, (uint8_t)i, o->start_arg);
+    {
+        uint8_t values[KEEP_BYTES];
+
+        memset(values, o->start_arg, sizeof values);
+        terrain_rewrite(TERRAIN_REWRITE_STAGE10_KEEP, values, KEEP_BYTES);
+    }
     (void)record_object_event(slot);
     object_clear(slot);
 }
@@ -229,8 +234,9 @@ void stage10_kind_2a(unsigned slot)
         o->invuln_timer = BURST_INVULN;
         if (--own->bursts_left != 0)
             return;
-        draw_tile_script(0, 0);
+        draw_tile_script(o, 0, 0);
         g.screen_map[BURST_MAP_ROW][BURST_MAP_COLUMN] = BURST_VRAM_VALUE;
+        terrain_screen_set(BURST_MAP_ROW, BURST_MAP_COLUMN, BURST_VRAM_VALUE);
         (void)record_object_event(slot);
         sound_play(BURST_SOUND);
         if (burst_piece(slot) < 0)
@@ -300,7 +306,7 @@ static void shift_draw(unsigned slot)
 {
     Stage10ShiftOwn *own = shift_own(slot);
 
-    draw_tile_script((uint8_t)(own->first_script + own->shifts), 0);
+    draw_tile_script(&g.objects[slot], (uint8_t)(own->first_script + own->shifts), 0);
 }
 
 /*
@@ -326,12 +332,12 @@ void stage10_kind_3b(unsigned slot)
         (void)object_load_record(slot);
         own->shifts++;
         own->first_script = stage10_shift_first_script(o->start_arg);
-        draw_tile_script((uint8_t)(own->first_script + 1), 0);
+        draw_tile_script(o, (uint8_t)(own->first_script + 1), 0);
         return;
     }
     if (o->state != 1) {
         if (o->start_arg == 0)
-            draw_tile_script(SHIFT_ROW_SCRIPT, 0);
+            draw_tile_script(o, SHIFT_ROW_SCRIPT, 0);
         shift_draw(slot);
         o->state--;
         return;

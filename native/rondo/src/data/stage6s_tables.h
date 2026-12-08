@@ -121,5 +121,7 @@ int16_t stage6s_boss_throw_vy(unsigned n);
 uint8_t stage6s_boss_collapse_script(unsigned n);
 /* Its slam's mark on the map: the entry at column `column` of the floor's row (the original's video address $06xx). */
 MapPlace stage6s_slam_place(uint8_t column);
+uint8_t stage6s_slam_mark_kind(void);                   /* the terrain kind of the slam's mark */
+uint8_t stage6s_floor_blank_kind(void);                 /* and of the burnt floor's blank entry */
 
 #endif

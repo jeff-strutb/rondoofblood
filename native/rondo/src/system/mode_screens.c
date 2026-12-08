@@ -22,12 +22,9 @@
 
 #define SCENE_COMMON 5
 #define EVENT_CONTINUE 0x10
-#define STAGE_TITLE_BACK 0x10
-#define STAGE_BONUS 0x8A
-#define STAGE_SECRET 0x80
-#define STAGE_RESTART 0x40
-#define STAGE_RETRY_FROM 0x43
-#define STAGE_RETRY_TO 0x42
+#define STAGE_TITLE_BACK STAGE_BOSS
+#define STAGE_RETRY_FROM STAGE_ID(1, true, false, true)             /* $43 */
+#define STAGE_RETRY_TO STAGE_ID(1, false, false, true)              /* $42 */
 #define CONTINUES_MOST 999
 #define CONTINUE_TO_TITLE 1
 #define CHOICE_OTHER_CHARACTER 2
@@ -42,11 +39,11 @@
 /* The slot in use. A slot number past SAVE_SLOTS (3, state.h) stops the run: the original's file has those three slots and no wrap. */
 static SaveSlot *slot_in_use(void)
 {
-    if (g.save_slot < 0 || g.save_slot >= SAVE_SLOTS) {
-        fprintf(stderr, "rondo: mode_screens: save slot %d is not one of the %u slots\n", (int)g.save_slot, (unsigned)SAVE_SLOTS);
+    if (!g.save_slot.chosen || g.save_slot.index >= SAVE_SLOTS) {
+        fprintf(stderr, "rondo: mode_screens: save slot %d is not one of the %u slots\n", g.save_slot.chosen ? (int)g.save_slot.index : -1, (unsigned)SAVE_SLOTS);
         exit(1);
     }
-    return &g.save_file.slots[g.save_slot];
+    return &g.save_file.slots[g.save_slot.index];
 }
 
 /* The continue screen's frame (menu/continue_screen.c): one call a frame, g.mode_done set when it is done. */
@@ -73,20 +70,23 @@ WaitRun mode_dead(void)
         g.continues++;                                   /* the continues used, a number: one more, held at 999 (the original's third digit stopped at 9) */
         if (g.continues > CONTINUES_MOST)
             g.continues = CONTINUES_MOST;
-        if (g.save_slot >= 0)
+        if (g.save_slot.chosen)
             (void)save_score();
         if (g.continue_choice == CONTINUE_TO_TITLE) {
             at = 1;
         } else {
-            uint8_t stage = g.stage;
+            StageId stage = g.stage;
 
             if (g.continue_choice != 0)
                 g.character ^= 0x01;
-            if (stage & STAGE_SECRET)
-                stage = (uint8_t)(g.stage_requested & 0x7F);
-            g.stage = (uint8_t)(stage | STAGE_RESTART);
+            if (stage.secret) {
+                stage = g.stage_requested;              /* the request, less its secret flag (the restart flag stays as it was) */
+                stage.secret = false;
+            }
+            stage.restart = true;
+            g.stage = stage;
             score_reset();
-            if (g.stage == STAGE_RETRY_FROM)
+            if (stage_equal(g.stage, STAGE_RETRY_FROM))
                 g.stage = STAGE_RETRY_TO;
             mode_set(MODE_STAGE_LOAD);
             at = 3;
@@ -178,10 +178,10 @@ WaitRun mode_screen(void)
         run = scene_load(SCENE_COMMON);
         if (run == WAIT_ON)
             return run;
-        if (g.stage == STAGE_TITLE_BACK) {
+        if (stage_equal(g.stage, STAGE_TITLE_BACK)) {
             at = SCREEN_TITLE;
-        } else if (g.stage == STAGE_BONUS) {
-            if (g.save_slot >= 0) {
+        } else if (stage_equal(g.stage, STAGE_BONUS)) {
+            if (g.save_slot.chosen) {
                 (void)save_read();
                 slot_in_use()->bonus_seen = 1;
                 (void)save_write();

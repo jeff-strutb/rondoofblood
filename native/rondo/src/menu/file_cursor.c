@@ -272,7 +272,7 @@ void menu_cursor_move_by_pad(unsigned menu)
         }
         menu_cursor_set_value(value);
         index = (uint8_t)(((value << 1) | 1) << 1);  /* SetCursorValue's index byte */
-        if (VALUE_OF(0) == ITEM_NEEDS_DATA && (slot_data(g.save_slot)->character_bits & 1) == 0)
+        if (VALUE_OF(0) == ITEM_NEEDS_DATA && (slot_data(menu_chosen_slot())->character_bits & 1) == 0)
             continue;
         if (VALUE_OF(0) == ITEM_NEEDS_ROOM && slot_not_full)
             continue;

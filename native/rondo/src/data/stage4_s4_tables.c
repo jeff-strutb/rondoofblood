@@ -75,6 +75,11 @@ uint8_t stage4_chain_slot_value(uint8_t slot)
     return stage4_s4_data.chain_slot_values[data_index((unsigned)(slot - STAGE4_CHAIN_FIRST_SLOT), STAGE4_CHAIN_SLOTS, __func__)];
 }
 
+uint8_t stage4_chain_kind(uint8_t index)
+{
+    return stage4_s4_data.chain_kinds[data_index(index, 32u, __func__)];
+}
+
 uint8_t stage4_chain_tile(uint8_t index)
 {
     return stage4_s4_data.chain_tiles[data_index(index, 32u, __func__)];

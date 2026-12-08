@@ -181,7 +181,7 @@ void stage7_kind_28(unsigned slot)
  */
 void stage7_kind_29(unsigned slot)
 {
-    draw_tile_script(TILES_ITEM, 0);
+    draw_tile_script(&g.objects[slot], TILES_ITEM, 0);
     object_clear(slot);
 }
 

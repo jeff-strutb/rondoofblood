@@ -137,7 +137,7 @@ void stage12s_kind_24(unsigned slot)
     switch (o->state) {
     case 0:
         (void)object_load_record(slot);
-        draw_tile_script(5, 0);
+        draw_tile_script(o, 5, 0);
         break;
     case 1:                             /* @routine 13FB:15F */
         if (g.x_hi_screen[0] < 3)
@@ -147,7 +147,7 @@ void stage12s_kind_24(unsigned slot)
         (void)object_contact_with_player(slot, 0x10, 0x26);     /* @routine 13FA:235 (ContactWithPlayer, byte for byte) */
         if (g.objects[DOOR_PARTNER_SLOT].state < 3)
             break;
-        draw_tile_script(6, 0);
+        draw_tile_script(o, 6, 0);
         (void)record_object_event(slot);
         o->state++;
         break;

@@ -16,6 +16,7 @@
 
 #include "npce/font.h"
 #include "data/frame_list.h"
+#include "data/stage_id.h"
 #include "data/video_tables.h"
 
 /* ---- what a slot has done (SlotClearedFlags, file_select.c) ---- */
@@ -132,7 +133,7 @@ uint8_t file_menu_portrait_x(unsigned index);
 uint8_t file_menu_mark_x(unsigned index);
 
 /* The stage the shop starts for an entry of the record list (0 to 13). */
-uint8_t file_menu_shop_stage(unsigned entry);
+StageId file_menu_shop_stage(unsigned entry);
 
 /* ---- the stage map (page 12) ---- */
 #define MAP_POSITIONS 14

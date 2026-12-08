@@ -220,14 +220,16 @@ static const Stage9Ripple *ripple_column(bool second_set, unsigned column)
 int16_t stage9_ripple_dx(bool second_set, unsigned column) { return ripple_column(second_set, column)->dx; }
 int16_t stage9_ripple_dy(bool second_set, unsigned column) { return ripple_column(second_set, column)->dy; }
 
-unsigned stage9_ripple_cells(bool second_set, bool up, unsigned column, uint16_t *out, unsigned max)
+unsigned stage9_ripple_cells(bool second_set, bool up, unsigned column, uint16_t *out, uint8_t *kinds, unsigned max)
 {
     const Stage9Ripple *c = ripple_column(second_set, column);
     const Stage9Cells *cells = up ? &c->up : &c->down;
     unsigned n = cells->count < max ? cells->count : max;
 
-    for (unsigned i = 0; i < n; i++)
+    for (unsigned i = 0; i < n; i++) {
         out[i] = cells->words[i];
+        kinds[i] = cells->kinds[i];
+    }
     return n;
 }
 

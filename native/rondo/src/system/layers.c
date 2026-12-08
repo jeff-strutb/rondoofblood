@@ -4,8 +4,10 @@
 #include <string.h>
 
 #include "data/camera_tables.h"
+#include "object/banner.h"
 #include "system/layers.h"
 #include "system/state.h"
+#include "video/picture_places.h"
 #include "video/video.h"
 
 #define BLOCK_ROWS 4u
@@ -117,15 +119,30 @@ static unsigned map_row_of(unsigned row)
 /*
  * @routine 0255:000 CopyTileBlockToVram
  * WHAT IT DOES: Copies one 4 by 4 tile block's sixteen entries to the map, four to a row, from the block graphics, starting at the
- * map's column and row given and going down a row after each four (the map's 64 rows wrap).
+ * map's column and row given and going down a row after each four (the map's 64 rows wrap). The picture only: the stage's terrain
+ * is its own (object/terrain_grid.h) and is not written from here.
  */
 static void copy_block(uint8_t block, unsigned bit, unsigned column, unsigned row)
 {
     npce_map_entry entries[CAMERA_BLOCK_WORDS];
 
     camera_block_entries(block, bit, entries);
-    for (unsigned y = 0; y < BLOCK_ROWS; y++)
-        map_put_row(column, map_row_of(row + y), entries + y * BLOCK_ROW_WORDS, BLOCK_ROW_WORDS);
+    for (unsigned y = 0; y < BLOCK_ROWS; y++) {
+        unsigned at_row = map_row_of(row + y);
+
+        map_put_row(column, at_row, entries + y * BLOCK_ROW_WORDS, BLOCK_ROW_WORDS);
+        if (at_row >= LOW_ROWS_FIRST_ROW && banner_alive()) {
+            /* rows 48 to 63 are the words $0C00..$0FFF, which are also the patterns of tiles $C0..$FF: the stage banner's glyphs (stage 5
+               kind $33, stage 9 kind $4A) while a banner is alive, and the reference's block copy (vram_update.c:14-90) writes the
+               words over them; scoped to a live banner (NOTES.md Pass 4, point 3) */
+            uint16_t words[BLOCK_ROW_WORDS];
+            unsigned first = (at_row - LOW_ROWS_FIRST_ROW) * LOW_ROWS_COLUMNS + column;
+
+            for (unsigned i = 0; i < BLOCK_ROW_WORDS; i++)
+                words[i] = map_entry_word(entries[y * BLOCK_ROW_WORDS + i]);
+            tile_words_put(LOW_ROWS_FIRST_TILE + first / TILE_WORDS, first % TILE_WORDS, words, BLOCK_ROW_WORDS);
+        }
+    }
 }
 
 /*

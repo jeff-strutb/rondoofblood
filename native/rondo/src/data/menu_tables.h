@@ -15,6 +15,7 @@
 #include "data/cutscene_tables.h"
 #include "data/effect_lists.h"
 #include "data/file_menu_tables.h"
+#include "data/stage_id.h"
 #include "data/frame_list.h"
 #include "data/video_places.h"
 #include "data/video_tables.h"
@@ -55,7 +56,7 @@ int16_t menu_slide_speed(unsigned axis, unsigned argument);
 
 /* ---- the stage select (StageSelectStep, menu/title_screen.c) ---- */
 #define STAGE_SELECT_ENTRIES 23
-uint8_t menu_stage_select_stage(unsigned entry);       /* the stage of an entry (the table at $82BE) */
+StageId menu_stage_select_stage(unsigned entry);       /* the stage of an entry (the table at $82BE) */
 /* The stage select's text for an entry: its map place and tile place, then its glyph codes (menu_draw_file_text). */
 const FileMenuText *menu_stage_select_text(unsigned entry);
 uint8_t menu_stage_select_voice(unsigned character);   /* the sound a character's pick plays (the table at $8268) */
@@ -76,7 +77,7 @@ VramPieceList menu_vram_list(uint8_t number);
 #define START_STAGE_ENTRIES 13
 /* The stage a game starts at for a slot's progress (0 to 12): the table at $9574, or, when pads 1 and 3 hold nothing but
    button I and pad 2 holds $8E, the table at $9581. */
-uint8_t menu_start_stage(unsigned progress, bool held_code);
+StageId menu_start_stage(unsigned progress, bool held_code);
 
 /* ---- the list channels' lists of copies (RunListChannel, menu/list_channels.c) ----
    A kind 3 channel steps a list of copies inside video memory. A list is steps, each a hold, a copy, a restart (the list starts
@@ -87,7 +88,7 @@ typedef struct OverlayCopyStep {
     uint8_t hold;                       /* COPY_STEP_HOLD: the frames to wait */
     uint8_t from_tiles, to_tiles;       /* each side is tile words (from `tile_*`) or map entries (from `map_*`) */
     TileWord tile_from, tile_to;
-    uint16_t map_from, map_to;          /* map entries, made places at the map's width when the step runs */
+    MapPlace map_from, map_to;          /* map places (column, row) */
     unsigned count;                     /* the words copied, as the list held it (0 is 256) */
 } OverlayCopyStep;
 typedef struct OverlayCopyList {

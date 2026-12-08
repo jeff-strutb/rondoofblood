@@ -164,6 +164,7 @@ static void text_record(const char *name, const uint8_t *string)
     TileWord tile;
 
     (void)file_menu_glyph_text(string, &map, &tile);
+    tg_check_text_tiles("menu text", tile.tile, count);
     tg_print("{ { %u, %u }, { %u, %u }, %u, %s_codes, %s_sources }", map.column, map.row, tile.tile, tile.word, count, name, name);
 }
 
@@ -415,7 +416,7 @@ static void emit(void)
     tg_u8_array("portrait_x", 2, portrait_x);
     tg_u8_array("mark_x", 2, mark_x);
     /* the shop's entries 0 to 13 (file_shop.c shop_entry: rows 0 to 6 plus 7 for the second column) */
-    tg_u8_array("shop_stages", RECORD_ENTRIES, shop_stage);
+    tg_stage_array("shop_stages", RECORD_ENTRIES, shop_stage);
     /* the map's moves: the direction 0 to 3 from the pad (move_on_map) and 4 and 5 (NO_NEIGHBOUR_LEFT, NO_NEIGHBOUR_RIGHT), from a
        position 0 to 12 (the slot's progress) */
     tg_print("    .map_neighbours = {");

@@ -10,6 +10,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "data/stage_id.h"
+
 #include "data/hud_tables.h"
 #include "data/video_tables.h"
 
@@ -38,8 +40,7 @@ typedef struct HudData {
 } HudData;
 
 typedef struct HudRoute {
-    uint8_t stage;                      /* g.stage & STAGE_INDEX_MASK */
-    bool secret;
+    StageId stage;                      /* the route: the stage's level, route and secret flag */
     HudData data;
 } HudRoute;
 

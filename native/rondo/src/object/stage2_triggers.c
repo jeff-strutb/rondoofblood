@@ -78,7 +78,7 @@ void stage2_kind_27(unsigned slot)
     }
     if (!hit_to_start(o))
         return;
-    g.exit_route = 1;
+    g.exit_route = exit_route_door(0);
     g.sub_step = STEP_TO_RUN;
 }
 
@@ -106,7 +106,7 @@ void stage2_kind_28(unsigned slot)
         return;
     if (!hit_to_start(o))
         return;
-    g.exit_route = 0;
+    g.exit_route = EXIT_ROUTE_NONE;
     g.sub_step = STEP_TO_RUN;
     g.objects[0].vx = 0;
 }

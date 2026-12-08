@@ -171,14 +171,14 @@ static void break_piece_by_hits(unsigned slot)
     uint8_t place = PIECE_PLACE(o), row, script, hits;
 
     if (object_px_x(o) >= 0x100 || object_px_y(o) >= 0x100)
-        draw_tile_script((uint8_t)(stage2_piece_record(place).script + PIECE_NEXT(o)), 0);
+        draw_tile_script(o, (uint8_t)(stage2_piece_record(place).script + PIECE_NEXT(o)), 0);
     row = stage2_piece_record(PIECE_PLACE(o)).row;
     if (!stage2_piece_takes_hit(row, o->hit_taken))
         return;
     o->invuln_timer = INVULNERABLE_FRAMES;
     place = PIECE_PLACE(o);
     script = (uint8_t)(stage2_piece_record(place).script + PIECE_NEXT(o) + 1u);
-    draw_tile_script(script, 0);
+    draw_tile_script(o, script, 0);
     sound_play(BREAK_SOUND);
     start_debris_burst(slot, 1);
     place = PIECE_PLACE(o);
@@ -222,5 +222,5 @@ void stage2_kind_42(unsigned slot)
     PIECE_PLACE(o) = place;
     o->hitbox_half_w = stage2_piece_record(place).half_w;
     o->hitbox_half_h = stage2_piece_record(place).half_h;
-    draw_tile_script((uint8_t)(stage2_piece_record(place).script + PIECE_NEXT(o)), 0);
+    draw_tile_script(o, (uint8_t)(stage2_piece_record(place).script + PIECE_NEXT(o)), 0);
 }

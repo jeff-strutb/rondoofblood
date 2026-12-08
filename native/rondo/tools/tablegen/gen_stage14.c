@@ -205,6 +205,8 @@ static uint8_t b_BLOCK_HEIGHT(unsigned i) { return stage14_byte(S14_T_BLOCK_HEIG
 static uint8_t b_COLUMN_FIRST(unsigned i) { return stage14_byte(S14_T_COLUMN_FIRST, i); }
 static uint8_t b_COLUMN_ROW(unsigned i) { return stage14_byte(S14_T_COLUMN_ROWS, i); }
 static uint8_t b_COLUMN_TILE(unsigned i) { return stage14_byte(S14_T_COLUMN_TILES, i); }
+/* the column is drawn with the attribute $B1 (object/stage14_blocks.c COLUMN_ATTR): its low nibble 1 is the tile's high bits */
+static uint8_t b_COLUMN_KIND(unsigned i) { return (uint8_t)tg_terrain_kind(STAGE, false, 0x100u | stage14_byte(S14_T_COLUMN_TILES, i)); }
 static int8_t b_LIFT_PUSH_X(unsigned i) { return (int8_t)stage14_byte(S14_T_LIFT_PUSH_X, i); }
 static uint8_t b_LIFT_REACH(unsigned i) { return stage14_byte(S14_T_LIFT_REACH, i); }
 static uint8_t b_CONVEYOR_REACH(unsigned i) { return stage14_byte(S14_T_CONVEYOR_REACH, i); }
@@ -314,6 +316,10 @@ static void emit(void)
     tg_u8_array("column_firsts", COLUMN_FIRSTS, b_COLUMN_FIRST);
     tg_u8_array("column_rows", COLUMN_ROWS, b_COLUMN_ROW);
     tg_u8_array("column_tiles", COLUMN_TILES, b_COLUMN_TILE);
+    tg_u8_array("column_tile_kinds", COLUMN_TILES, b_COLUMN_KIND);
+    /* the terrain kinds of the tiles the sinking block writes (object/stage14_blocks.c: the blank entry BLANK_ENTRY_ATTR $01 / TILE $10, the
+       crystal's cells CRYSTAL_ENTRY_ATTR $01 / TILE $11: tiles $0110 and $0111) */
+    tg_print("    .blank_entry_kind = %u,\n    .crystal_entry_kind = %u,\n", tg_terrain_kind(STAGE, false, 0x110u), tg_terrain_kind(STAGE, false, 0x111u));
     tg_i8_array("lift_push_xs", PAIR, b_LIFT_PUSH_X);
     tg_u8_array("lift_reachs", LIFT_REACHS, b_LIFT_REACH);
     tg_u8_array("conveyor_reachs", PAIR, b_CONVEYOR_REACH);
@@ -331,7 +337,15 @@ static void emit(void)
     tg_i16_array("brute_lunge_vxs", PAIR, w_BRUTE_LUNGE_VX);
     tg_i16_array("brute_slide_vxs", PAIR, w_BRUTE_SLIDE_VX);
     tg_i16_array("brute_slide_eases", PAIR, w_BRUTE_SLIDE_EASE);
-    tg_u16_array("crystal_addresses", CRYSTAL_CELLS, w_CRYSTAL_ADDRESS);
+    tg_print("    .crystal_places = {");
+    for (unsigned i = 0; i < CRYSTAL_CELLS; i++) {
+        unsigned entry = w_CRYSTAL_ADDRESS(i);      /* a map entry of the 64 x 64 map */
+
+        if (entry >= 64u * 64u)
+            tg_fail("stage 14 crystal place %u is not in the map", entry);
+        tg_print("%s{ %u, %u },", i % 4 == 0 ? "\n        " : " ", entry % 64u, entry / 64u);
+    }
+    tg_print("\n    },\n");
     tg_i16_array("lift_vys", PAIR, w_LIFT_VY);
     tg_i16_array("conveyor_pushes", PAIR, conveyor_push);
     tg_i16_array("lift_pushes", LIFT_PUSHES, w_LIFT_PUSHES);

@@ -25,10 +25,13 @@ typedef struct TallyData {
 } TallyData;
 
 extern const TallyData tally_data;
-/* By g.stage's index, the main stages (17) and the secret stages (15): the stage StageLoad loaded has the tally (its overlay is the
+/* By the stage's key, the main stages (17) and the secret stages (15): the stage StageLoad loaded has the tally (its overlay is the
    long build). */
-extern const uint8_t tally_present_stages[TALLY_STAGES];
-extern const uint8_t tally_present_secret_stages[TALLY_SECRET_STAGES];
+typedef struct TallyStage {
+    StageId stage;
+    bool present;
+} TallyStage;
+extern const TallyStage tally_stages[TALLY_STAGES + TALLY_SECRET_STAGES];
 /* The glyph pictures each scene that writes them leaves; NULL for one that does not (data/tally_tables.c). */
 extern const TallyGlyphs *const tally_glyphs_by_scene[SCENES];
 

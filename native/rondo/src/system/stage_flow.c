@@ -21,8 +21,6 @@
 
 #define SOUND_FADE 0xFE
 #define SOUND_STOP 0xFF
-#define STAGE_BOSS 0x10
-#define STAGE_SECRET_START 0x87
 #define FALL_RIGHT_PAD 0x20
 #define FALL_LEFT_PAD 0x80
 #define FORCED_FRAMES 0x18
@@ -90,8 +88,8 @@ static WaitRun forced_walk(void)
     if (run == WAIT_ON)
         return run;
     g.game_sub_mode = 1;
-    if (g.exit_route != 0) {
-        g.exit_route = 0;
+    if (exit_route_asked(g.exit_route)) {
+        g.exit_route = EXIT_ROUTE_NONE;
         PAD_FORCE_FRAMES(&g.objects[0]) = FORCED_FRAMES;
     }
     side = (g.objects[0].facing_left ^ 1u) & 1u;
@@ -109,7 +107,7 @@ static WaitRun fall_done(uint8_t pad)
     if (run == WAIT_ON)
         return run;
     g.game_sub_mode = 1;
-    g.exit_route = 0;
+    g.exit_route = EXIT_ROUTE_NONE;
     PAD_FORCE_FRAMES(&g.objects[0]) = FALL_FRAMES;
     PAD_FORCED(&g.objects[0]) = pad;
     return WAIT_DONE;
@@ -181,8 +179,8 @@ WaitRun stage_sub_entrance(void)
     WaitRun run;
 
     if (at == 0) {
-        if (g.stage != STAGE_BOSS) {
-            if (g.stage == STAGE_SECRET_START)
+        if (!stage_equal(g.stage, STAGE_BOSS)) {
+            if (stage_equal(g.stage, STAGE_SECRET_START))
                 sound_fade_music();
             else
                 sound_command_stop();
@@ -384,14 +382,14 @@ static WaitRun cleared_leave(void)
     if (run == WAIT_ON)
         return run;
     stage_player_clear_others();
-    if (g.exit_route & 0x7F) {
-        g.exit_route &= 0x7F;                    /* StageLeaveByRoute keeps the route (A, its low bits) in the byte */
+    if (exit_route_has_number(g.exit_route)) {
+        exit_route_arrived_clear(&g.exit_route);                    /* StageLeaveByRoute keeps the route (A, its low bits) in the byte */
         g.mode_done++;
         g.display_delay = 2;
         g.objects[0].frame = 0;
         return WAIT_DONE;
     }
-    g.exit_route = 0;
+    g.exit_route = EXIT_ROUTE_NONE;
     g.display_delay = 2;                             /* StageNextSectionAfterWalk */
     PAD_FORCE_FRAMES(&g.objects[0]) = 0;
     g.hit_attack_flags = 0;
@@ -450,7 +448,7 @@ void stage_state_enter(void)
     g.stage_start = 0;
     g.pieces_broken = 0;
     g.stage_flags &= (uint8_t)~FLAG_BIT2;
-    if (g.stage & STAGE_SECRET_BIT)
+    if (g.stage.secret)
         g.stage_flags |= FLAG_BIT3;
     if (g.game_running) {
         g.mode_done++;

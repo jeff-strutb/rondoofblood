@@ -63,15 +63,26 @@ FrameList stage4s_echo_list(unsigned n)
     return stage4s_data.echo_lists[checked("stage4s_echo_list", n, ENTRIES(stage4s_data.echo_lists))];
 }
 
-/* Four bytes a frame, by the frame less 1 (a byte: frame 0 is 255, past the table). */
+/* The boss's hit box: four bytes a frame, by the frame less 1. The original takes the row's offset as (frame - 1) << 2 in a byte
+   (SetHitBoxFromFrameTable, @routine 088A:63F: y = (uint8_t)((uint8_t)(frame - 1) << 2)), so the row is the frame less 1 within 64
+   rows: frame 0 (the boss's first frame, before its record is loaded) is row 63. The boss's table has 58 rows ($B8F7 to $B9DF) and the
+   follower's table follows at $B9DF, so rows 58 to 63 are the follower's rows 0 to 5. */
 Stage4sHitbox stage4s_boss_hitbox(uint8_t frame_less_one)
 {
-    return stage4s_data.boss_hitboxes[checked("stage4s_boss_hitbox", frame_less_one, ENTRIES(stage4s_data.boss_hitboxes))];
+    unsigned row = frame_less_one & 0x3Fu;
+    unsigned boss_rows = ENTRIES(stage4s_data.boss_hitboxes);
+
+    if (row < boss_rows)
+        return stage4s_data.boss_hitboxes[row];
+    return stage4s_data.follower_hitboxes[checked("stage4s_boss_hitbox (a row of the follower's table)", row - boss_rows,
+                                                  ENTRIES(stage4s_data.follower_hitboxes))];
 }
 
+/* The follower's hit box: the same byte offset (FollowSlot10WithHitBox, @routine 088B:7AF), from $B9DF. Its table has 58 rows
+   ($B9DF to $BAC7); a row past them is the first boss list's bytes there, which are no hit box. */
 Stage4sHitbox stage4s_follower_hitbox(uint8_t frame_less_one)
 {
-    return stage4s_data.follower_hitboxes[checked("stage4s_follower_hitbox", frame_less_one, ENTRIES(stage4s_data.follower_hitboxes))];
+    return stage4s_data.follower_hitboxes[checked("stage4s_follower_hitbox", frame_less_one & 0x3Fu, ENTRIES(stage4s_data.follower_hitboxes))];
 }
 
 int16_t stage4s_bobber_vx(unsigned n)

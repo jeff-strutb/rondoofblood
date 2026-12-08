@@ -20,6 +20,7 @@
 #endif
 
 #include "audio/audio.h"
+#include "system/dev_stage.h"
 #include "system/dev_state.h"
 #include "system/state.h"
 #include "video/video.h"
@@ -284,7 +285,7 @@ static bool state_apply(const uint8_t *bytes, size_t size, const char *path)
     if (!audio || !audio_state_load(audio, audio_bytes))
         fprintf(stderr, "rondo: state: no sound in the file: the sound starts silent\n");
     fprintf(stderr, "rondo: state: loaded %s: %zu taken, %zu not taken (mode %02X sub-mode %02X, stage %02X)\n", path, taken,
-            refused, g.game_mode, g.game_sub_mode, g.stage);
+            refused, g.game_mode, g.game_sub_mode, dev_stage_number(g.stage));
     return true;
 }
 
@@ -325,7 +326,7 @@ static void place_line(char *line, size_t size, const char *stamp)
     const Object *player = &g.objects[PLAYER_SLOT];
 
     snprintf(line, size, "%s\t%02X\t%02X\t%02X\t%02X\t%02X\t%02X\t%02X\t%02X\t%02u\t%04X\t%04X\t%02X\t%02X\t%d", stamp,
-             g.game_mode, g.game_sub_mode, g.sub_step, g.stage, g.section_index, g.section_entry, g.character, g.player_health,
+             g.game_mode, g.game_sub_mode, g.sub_step, dev_stage_number(g.stage), g.section_index, g.section_entry, g.character, g.player_health,
              (unsigned)g.hearts, (unsigned)(player->x >> 8) & 0xFFFFu, (unsigned)(player->y >> 8) & 0xFFFFu, g.frame_tick, g.cd_track,
              invincible ? 1 : 0);
 }
@@ -378,7 +379,7 @@ static void save_begin(void)
     state_dir(dir, sizeof dir);
     localtime_r(&now, &local);
     strftime(stamp, sizeof stamp, "%Y%m%d-%H%M%S", &local);
-    snprintf(pending_path, sizeof pending_path, "%s/port-%s-mode%02X-stage%02X.rstate", dir, stamp, g.game_mode, g.stage);
+    snprintf(pending_path, sizeof pending_path, "%s/port-%s-mode%02X-stage%02X.rstate", dir, stamp, g.game_mode, dev_stage_number(g.stage));
     {
         char when[32];
 
@@ -414,7 +415,7 @@ static void save_finish(void)
     f = fopen(pending_path, "wb");
     if (f && fwrite(pending.bytes, 1, pending.used, f) == pending.used && (index_add(), true))
         fprintf(stderr, "rondo: state: saved %s (%zu bytes; mode %02X sub-mode %02X, stage %02X)\n", pending_path, pending.used,
-                g.game_mode, g.game_sub_mode, g.stage);
+                g.game_mode, g.game_sub_mode, dev_stage_number(g.stage));
     else
         fprintf(stderr, "rondo: state: %s could not be written\n", pending_path);
     if (f)

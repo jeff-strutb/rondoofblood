@@ -70,14 +70,6 @@ static void copy_words(const CopyStep *step)
     copy_step_words(step, step->count == 0 ? 256u : step->count);
 }
 
-/* A map entry's number made a place in the map at its width now (the entries count along the rows). */
-static MapPlace map_place_of(uint16_t entry, unsigned columns)
-{
-    MapPlace place = { (uint16_t)(entry % columns), (uint16_t)(entry / columns) };
-
-    return place;
-}
-
 /*
  * Kind 3: the list of copies at the channel's step, one entry after another until a hold or the end. An entry is a step: a hold goes past
  * its entry and waits, a restart starts the list over, the end frees the channel, and a copy moves words and goes
@@ -117,7 +109,6 @@ static void run_copies(ListChannel *c)
             continue;
         }
         {
-            unsigned columns = map_columns();
             CopyStep step;
 
             step.kind = entry->kind;
@@ -126,8 +117,8 @@ static void run_copies(ListChannel *c)
             step.to_tiles = entry->to_tiles;
             step.tile_from = entry->tile_from;
             step.tile_to = entry->tile_to;
-            step.map_from = map_place_of(entry->map_from, columns);
-            step.map_to = map_place_of(entry->map_to, columns);
+            step.map_from = entry->map_from;
+            step.map_to = entry->map_to;
             step.count = entry->count;
             step.next = (uint16_t)(place_of(c) + 1);
             copy_words(&step);

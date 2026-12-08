@@ -506,7 +506,7 @@ void stage2_kind_48(unsigned slot)
         PLAYER_PAD_FORCED(&g.objects[0]) = 0x20;
         if (--SCENE_COUNT(o) != 0)
             break;
-        g.exit_route = 0x80;
+        g.exit_route = exit_route_arrived_number(0);
         g.sub_step = 3;
         g.hit_attack_flags = 0;
         break;

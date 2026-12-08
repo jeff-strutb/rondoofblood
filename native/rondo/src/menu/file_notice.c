@@ -8,6 +8,7 @@
 #include "audio/audio.h"
 #include "data/file_menu_tables.h"
 #include "menu/file_menu.h"
+#include "menu/menu.h"
 #include "menu/menu_internal.h"
 #include "system/channels.h"
 #include "system/pad.h"
@@ -68,7 +69,7 @@ OBJECT_OWN_FITS(NoticeFade);
 WaitRun file_music_select(void)
 {
     uint8_t trigger = menu_trigger();
-    unsigned slot = menu_slot_index(g.save_slot);
+    unsigned slot = menu_chosen_slot();
 
     if (trigger & PAD_I) {
         uint8_t item = CURSOR_VALUE(&g.objects[0]);
@@ -214,7 +215,7 @@ WaitRun file_notice_wait(void)
     if ((menu_trigger() & PAD_I) == 0)
         return WAIT_DONE;
     g.mode_events |= EVENT_INTRO;
-    g.save_slot = SAVE_SLOT_NONE;
+    g.save_slot = (SaveSlotChoice){ false, 0 };
     g.mode_done++;
     return WAIT_DONE;
 }
@@ -287,7 +288,7 @@ WaitRun file_leave_step(void)
         return WAIT_ON;
     leaving = false;
     slot_to_work_area();
-    if (g.save_slot != SAVE_SLOT_NONE)
+    if (g.save_slot.chosen)
         save_write();
     g.mode_done++;
     return WAIT_DONE;

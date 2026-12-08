@@ -11,6 +11,7 @@
 
 #include "data/system_lists_tables.h"
 #include "data/system_tables.h"
+#include "menu/menu.h"
 #include "system/dev_state.h"
 #include "system/stage.h"
 #include "system/state.h"
@@ -37,8 +38,6 @@ static uint16_t saved_background[BACKGROUND_COLOURS];
 STATE_KEEP(saved_background);
 static uint16_t saved_sprites[SPRITE_COLOURS];
 STATE_KEEP(saved_sprites);
-static uint16_t saved_all[COLOURS];
-STATE_KEEP(saved_all);
 
 static void clear_slot(ScriptSlot *s)
 {
@@ -245,14 +244,14 @@ static void effect_flash(ScriptSlot *s)
 static void effect_save(ScriptSlot *s)
 {
     (void)s;
-    palette_read(0, COLOURS, saved_all);
+    palette_read(0, COLOURS, effect_saved_colours());
 }
 
 /* @routine 0251:543 EffectVceRestore0251: Kind 7: puts all 512 kept colours back. */
 static void effect_restore(ScriptSlot *s)
 {
     (void)s;
-    palette_write(0, COLOURS, saved_all);
+    palette_write(0, COLOURS, effect_saved_colours());
 }
 
 /*

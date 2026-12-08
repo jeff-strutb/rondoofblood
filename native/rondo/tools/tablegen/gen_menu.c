@@ -51,6 +51,7 @@ void loaded_fill(uint8_t value);        /* read/data/loaded.c: the core's own fi
 #define OBJECT_KINDS 20u                /* the overlay's table of scene object kinds (menu/scene_objects.c KINDS) */
 #define LISTS 256u
 #define COPY_LISTS 128u
+#define TITLE_LIST 0u                   /* the list the title starts (menu/title.c): the one list run under the title's 128 x 32 map */
 #define LISTS_KEPT 29u                  /* MENU_LISTS and MENU_GLYPH_STRINGS (src/data/menu_data.h): the highest number reached is 28 */
 #define COPY_STEPS_MAX 64u
 #define GLYPH_STRING_CODES_MAX 64u
@@ -639,13 +640,14 @@ static void print_copy_list(unsigned list)
 
         if (n == COPY_STEPS_MAX)
             tg_fail("menu: copy list %u has no end within %u steps", list, COPY_STEPS_MAX);
-        /* a map place made at a width of 65536 columns is the map entry itself, in its column */
-        s = menu_copy_step((uint16_t)place, 0x10000u);
-        tg_print("    { %s, %u, %u, %u, { %u, %u }, { %u, %u }, 0x%04X, 0x%04X, %u },\n",
+        /* the copy lists run under the 64 x 64 map */
+        s = menu_copy_step((uint16_t)place, SCREEN_MAP_COLUMNS);
+        tg_check_copy_step(&s, "menu copy list");
+        tg_print("    { %s, %u, %u, %u, { %u, %u }, { %u, %u }, { %u, %u }, { %u, %u }, %u },\n",
                  s.kind == COPY_STEP_END ? "COPY_STEP_END" : s.kind == COPY_STEP_HOLD ? "COPY_STEP_HOLD" :
                  s.kind == COPY_STEP_RESTART ? "COPY_STEP_RESTART" : "COPY_STEP_COPY", s.hold, (unsigned)s.from_tiles,
                  (unsigned)s.to_tiles, s.tile_from.tile, s.tile_from.word, s.tile_to.tile, s.tile_to.word, s.map_from.column,
-                 s.map_to.column, s.count);
+                 s.map_from.row, s.map_to.column, s.map_to.row, s.count);
         if (s.kind == COPY_STEP_END || s.kind == COPY_STEP_RESTART) {
             n++;
             break;
@@ -737,6 +739,7 @@ static void emit(void)
     for (unsigned i = 0; i < LISTS; i++)
         if (r_vram[i]) {
             snprintf(name, sizeof name, "vram_%02X", i);
+            tg_vram_map_size(i == TITLE_LIST ? 128u : 64u, i == TITLE_LIST ? 32u : 64u);
             tg_vram_list(name, menu_vram_list((uint8_t)i).entries);
         }
 
@@ -785,7 +788,7 @@ static void emit(void)
     for (unsigned a = 0; a < SLIDE_ARGUMENTS; a++)
         tg_print(" %d,", (int16_t)(slide_speed_y(a) << 8));
     tg_print(" },\n    },\n");
-    tg_u8_array("stage_select_stages", STAGE_SELECT_ENTRIES, stage_select_stage);
+    tg_stage_array("stage_select_stages", STAGE_SELECT_ENTRIES, stage_select_stage);
     tg_print("    .stage_select_texts = {");
     for (unsigned i = 0; i < STAGE_SELECT_ENTRIES; i++) {
         uint16_t codes[TEXT_CODES_MAX];
@@ -795,6 +798,7 @@ static void emit(void)
         TileWord tile;
 
         (void)file_menu_glyph_text(string, &map, &tile);
+        tg_check_text_tiles("menu text", tile.tile, count);
         tg_print("\n        { { %u, %u }, { %u, %u }, %u, stage_select_%u_codes, stage_select_%u_sources },", map.column, map.row, tile.tile, tile.word,
                  count, i, i);
     }
@@ -826,11 +830,17 @@ static void emit(void)
             tg_print("\n        [0x%02X] = { &vram_%02X_busy, &vram_%02X_idle },", i, i, i);
     tg_print("\n    },\n    .start_stages = {");
     tg_print("\n        {");
-    for (unsigned i = 0; i < START_STAGE_ENTRIES; i++)
-        tg_print(" 0x%02X,", start_stage_off(i));
+    for (unsigned i = 0; i < START_STAGE_ENTRIES; i++) {
+        tg_print(" ");
+        tg_stage_byte(start_stage_off(i));
+        tg_print(",");
+    }
     tg_print(" },\n        {");
-    for (unsigned i = 0; i < START_STAGE_ENTRIES; i++)
-        tg_print(" 0x%02X,", start_stage_held(i));
+    for (unsigned i = 0; i < START_STAGE_ENTRIES; i++) {
+        tg_print(" ");
+        tg_stage_byte(start_stage_held(i));
+        tg_print(",");
+    }
     tg_print(" },\n    },\n    .glyph_strings = {");
     for (unsigned i = 0; i < LISTS; i++)
         if (r_glyph_string[i])

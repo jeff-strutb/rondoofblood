@@ -122,10 +122,85 @@ static void read_route(const Route *r, Read *out)
         }
 }
 
+/* The tile number of a map word is its low 12 bits (video_tables.c MAP_WORD_TILE_MASK) and the engine's tiles are 0 to 2047
+   (video.h TILE_COUNT): bit 11 would name a tile the engine does not have. */
+#define TILE_BIT_11 0x0800u
+
+/* Bit 11 of a block's entries. The block graphics of the banks hold blocks no block set of the route names (the data in the
+   cartridge is not all used). The only reader of a block's entries is layers.c copy_block, called with a block number from a set's
+   `numbers` and the bank bit of the same position of the set's `bank_bits` (draw_block_column, draw_block_row: bank_bit(set, i),
+   set.numbers[i]); camera_block_set stops for a set number past the route's count. So the blocks a route can ever copy are the
+   (bank bit, number) pairs of its sets' 64 positions. The build fails if one of those blocks has an entry with bit 11. A block no
+   set names is never read, and is written as zeros (all its entries, so no tile number past the engine's remains in the tables). */
+static unsigned entries_with_bit_11, entries_in_named_blocks_with_bit_11, entries_total;
+
+static void clear_unnamed_blocks(unsigned n)
+{
+    bool named[BANKS][BLOCKS] = { { false } };
+
+    for (unsigned m = 0; m < set_counts[n]; m++)
+        for (unsigned i = 0; i < 64; i++)
+            named[(reads[n].sets[m].bank_bits[i >> 3] >> (i & 7u)) & 1u][reads[n].sets[m].numbers[i]] = true;
+    for (unsigned bit = 0; bit < BANKS; bit++)
+        for (unsigned b = 0; b < BLOCKS; b++)
+            for (unsigned w = 0; w < CAMERA_BLOCK_WORDS; w++) {
+                uint32_t *word = &reads[n].words[bit][b][w];
+
+                entries_total++;
+                if (*word & TILE_BIT_11)
+                    entries_with_bit_11++;
+                if (named[bit][b]) {
+                    if (*word & TILE_BIT_11) {
+                        entries_in_named_blocks_with_bit_11++;
+                        tg_fail("camera: stage %u%s: block %u of bank %u is named by a block set and its entry %u has tile bit 11 (%04X)",
+                                routes[n].stage, routes[n].secret ? " (secret)" : "", b, bit, w, (unsigned)*word);
+                    }
+                } else {
+                    *word = 0;
+                }
+            }
+}
+
+
+/* The route's block sets and block graphics' tiles as the terrain generator reads them (tablegen.h TgCamera): the same reads as the
+   camera tables' own (read_route), in the context given. */
+void tg_camera_route(unsigned stage, bool secret, unsigned character, uint8_t fill, TgCamera *out)
+{
+    unsigned n = 0;
+    static Read one;
+    unsigned saved_character = the_character;
+    uint8_t saved_fill = the_fill;
+
+    while (n < ROUTE_COUNT && !(routes[n].stage == stage && routes[n].secret == secret))
+        n++;
+    if (n == ROUTE_COUNT)
+        tg_fail("tg_camera_route: no route for stage %u%s", stage, secret ? " (secret)" : "");
+    the_character = character;
+    the_fill = fill;
+    read_route(&routes[n], &one);
+    the_character = saved_character;
+    the_fill = saved_fill;
+    memset(out, 0, sizeof *out);
+    out->set_count = set_counts[n];
+    for (unsigned m = 0; m < set_counts[n]; m++) {
+        memcpy(out->bank_bits[m], one.sets[m].bank_bits, sizeof out->bank_bits[m]);
+        memcpy(out->numbers[m], one.sets[m].numbers, sizeof out->numbers[m]);
+    }
+    for (unsigned bit = 0; bit < BANKS; bit++)
+        for (unsigned b = 0; b < BLOCKS; b++)
+            for (unsigned w = 0; w < CAMERA_BLOCK_WORDS; w++)
+                out->tile[bit][b][w] = (uint16_t)one.words[bit][b][w];
+}
+
 static void emit(void)
 {
+    entries_with_bit_11 = entries_in_named_blocks_with_bit_11 = entries_total = 0;
     for (unsigned n = 0; n < ROUTE_COUNT; n++)
         read_route(&routes[n], &reads[n]);
+    for (unsigned n = 0; n < ROUTE_COUNT; n++)
+        clear_unnamed_blocks(n);
+    tg_print("/* %u of the %u entries of the routes' block graphics had tile bit 11; %u of them in a block a block set names. */\n\n",
+             entries_with_bit_11, entries_total, entries_in_named_blocks_with_bit_11);
     for (unsigned n = 0; n < ROUTE_COUNT; n++) {
         set_owner[n] = n;
         for (unsigned k = 0; k < n; k++)
@@ -176,7 +251,9 @@ static void emit(void)
     for (unsigned n = 0; n < ROUTE_COUNT; n++) {
         const Route *r = &routes[n];
 
-        tg_print("    { %u, %s,\n        { 0x%04X, 0x%04X },\n", r->stage, r->secret ? "true" : "false",
+        tg_print("    { ");
+        tg_stage_id(r->stage, r->secret, false);
+        tg_print(",\n        { 0x%04X, 0x%04X },\n",
                  reads[n].offsets[0].high << 8 | reads[n].offsets[0].low, reads[n].offsets[1].high << 8 | reads[n].offsets[1].low);
         tg_print("        {");
         for (unsigned e = 0; e < EFFECTS; e++)

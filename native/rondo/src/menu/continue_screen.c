@@ -20,10 +20,12 @@
 #include "data/continue_data.h"
 #include "data/continue_tables.h"
 #include "menu/continue_screen.h"
+#include "menu/menu.h"
 #include "menu/menu_internal.h"
 #include "object/object.h"
 #include "system/channels.h"
 #include "system/pad.h"
+#include "system/stage.h"
 #include "system/state.h"
 #include "video/video.h"
 
@@ -567,7 +569,7 @@ static void clear_for_menu(void)
 /* The menu has its third choice when the stage is not the first and the progress byte's bit 0 is set. */
 static bool third_choice(void)
 {
-    return g.stage != 0 && (g.progress_character & 1) != 0;
+    return !stage_equal(g.stage, STAGE_FIRST) && (g.progress_character & 1) != 0;
 }
 
 /*

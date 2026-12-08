@@ -20,14 +20,11 @@ STATE_KEEP(glyph_loaded);
 
 bool tally_present(void)
 {
-    unsigned stage = g.stage & STAGE_INDEX_MASK;
-    unsigned secret = (g.stage & STAGE_SECRET_BIT) != 0;
-
-    if (stage >= (secret ? SECRET_STAGES : STAGES)) {
-        fprintf(stderr, "rondo: the tally is asked of stage %u%s, which is not a stage\n", stage, secret ? " (secret)" : "");
-        exit(1);
-    }
-    return (secret ? tally_present_secret_stages[stage] : tally_present_stages[stage]) != 0;
+    for (unsigned i = 0; i < TALLY_STAGES + TALLY_SECRET_STAGES; i++)
+        if (stage_same_route(tally_stages[i].stage, g.stage))
+            return tally_stages[i].present;
+    fprintf(stderr, "rondo: the tally is asked of level %u%s%s, which is not a stage\n", (unsigned)g.stage.level, g.stage.route_second ? " second route" : "", g.stage.secret ? " (secret)" : "");
+    exit(1);
 }
 
 uint8_t tally_cell_start(unsigned cell)

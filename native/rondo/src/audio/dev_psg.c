@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "audio/dev_psg.h"
+#include "system/dev_stage.h"
 
 #define VOICES 6
 #define NOISE_VOICES_FIRST 4
@@ -177,13 +178,13 @@ static uint8_t start_number(const char *name)
     return (uint8_t)(text && *text ? strtol(text, NULL, 0) : 0);
 }
 
-unsigned dev_psg_replay_due(uint8_t *out, unsigned max, uint8_t *stage, uint8_t *character)
+unsigned dev_psg_replay_due(uint8_t *out, unsigned max, StageId *stage, uint8_t *character)
 {
     unsigned n = 0;
 
     if (replay_state != 3)
         return 0;
-    *stage = (uint8_t)(start_number("RONDO_START_STAGE") & 0xBFu);
+    *stage = dev_stage_from_number(start_number("RONDO_START_STAGE") & 0xBFu);      /* the environment gives the original's number */
     *character = (uint8_t)(start_number("RONDO_START_CHARACTER") & 1u);
     while (replay_next < replay_count && replay_base + replay[replay_next].tick <= ticks && n < max)
         out[n++] = replay[replay_next++].command;

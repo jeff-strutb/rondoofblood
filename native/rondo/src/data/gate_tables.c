@@ -13,13 +13,10 @@
 
 static const GateRoute *route(void)
 {
-    unsigned stage = g.stage & STAGE_INDEX_MASK;
-    bool secret = (g.stage & STAGE_SECRET_BIT) != 0;
-
     for (unsigned i = 0; i < GATE_ROUTES; i++)
-        if (gate_routes[i].stage == stage && gate_routes[i].secret == secret)
+        if (stage_same_route(gate_routes[i].stage, g.stage))
             return &gate_routes[i];
-    fprintf(stderr, "rondo: the gate has no tables for stage %u%s\n", stage, secret ? " (secret)" : "");
+    fprintf(stderr, "rondo: the gate has no tables for level %u%s%s\n", (unsigned)g.stage.level, g.stage.route_second ? " second route" : "", g.stage.secret ? " (secret)" : "");
     exit(1);
 }
 
@@ -29,7 +26,7 @@ static const GateRoute *with_pieces(void)
     const GateRoute *r = route();
 
     if (!r->has_pieces) {
-        fprintf(stderr, "rondo: stage %u%s has no tile piece tables\n", r->stage, r->secret ? " (secret)" : "");
+        fprintf(stderr, "rondo: level %u%s%s has no tile piece tables\n", (unsigned)r->stage.level, r->stage.route_second ? " second route" : "", r->stage.secret ? " (secret)" : "");
         exit(1);
     }
     return r;

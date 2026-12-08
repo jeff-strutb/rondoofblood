@@ -90,7 +90,7 @@ static WaitRun run_stage_frame(void)
     if (g.stage_flags & DONE_BIT) {
         g.time_slow_mode = 0;
         g.game_sub_mode = SUB_MODE_AFTER;
-        if (g.stage == 0) {
+        if (stage_equal(g.stage, STAGE_FIRST)) {
             PAD_FORCE_FRAMES(&g.objects[0]) = TIMER_STAGE_ZERO;
         } else {
             PAD_FORCE_FRAMES(&g.objects[0]) = TIMER_OTHER;

@@ -11,6 +11,7 @@
 #include "data/stage8_tables.h"
 #include "math/math.h"
 #include "object/stage8.h"
+#include "object/terrain_grid.h"
 #include "player/player.h"
 #include "system/progress.h"
 #include "video/video.h"
@@ -65,7 +66,12 @@ static void draw_block_list(unsigned list)
     unsigned n = stage8_block_list_cells(list, cells, STAGE8_BLOCK_LIST_CELLS_MAX);
 
     for (unsigned i = 0; i < n; i++)
+    {
+        terrain_anchor_screen_of(SCENE_MAP_ROW, SCENE_MAP_COLUMN);          /* the scene's screen: the one it sets its map byte of */
         map_put(cells[i].place.column, cells[i].place.row, cells[i].entry);
+        terrain_cell(cells[i].place, cells[i].kind);
+    }
+    terrain_anchor_clear();
 }
 
 /* @routine 0D6C:2E9 LevelWordByStep0D6C: the level word (the water line wanted) by the count's low three bits; on step 0 a sound. */
@@ -129,6 +135,7 @@ static void kind_59(unsigned slot, Object *o)
         draw_block_list(SCENE_FIRST_LIST);
         object_set_px_y_in_screen(o, SCENE_Y);
         g.screen_map[SCENE_MAP_ROW][SCENE_MAP_COLUMN] = SCENE_VRAM_FIRST;
+        terrain_screen_set(SCENE_MAP_ROW, SCENE_MAP_COLUMN, SCENE_VRAM_FIRST);
         g.scroll_x_max = SCENE_HOLD_X_MAX;
         o->state++;
         break;
@@ -141,6 +148,7 @@ static void kind_59(unsigned slot, Object *o)
         break;
     case 2:
         g.screen_map[SCENE_MAP_ROW][SCENE_MAP_COLUMN] = SCENE_VRAM_PLAYING;
+        terrain_screen_set(SCENE_MAP_ROW, SCENE_MAP_COLUMN, SCENE_VRAM_PLAYING);
         player_force_pad(PLAYER_HELD_FRAMES, PLAYER_HELD_PAD);
         g.objects[0].hitbox_on = 0;
         level_word_by_step(o);
@@ -173,6 +181,7 @@ static void kind_59(unsigned slot, Object *o)
         g.level_y_word = 0;
         (void)record_object_event(slot);
         g.screen_map[SCENE_MAP_ROW][SCENE_MAP_COLUMN] = SCENE_VRAM_PLAYING;
+        terrain_screen_set(SCENE_MAP_ROW, SCENE_MAP_COLUMN, SCENE_VRAM_PLAYING);
         g.scroll_x_max = SCENE_FREE_X_MAX;
         g.objects[0].hitbox_on = 1;
         object_clear(slot);

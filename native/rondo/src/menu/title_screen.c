@@ -14,6 +14,7 @@
 #include "system/dev_state.h"
 #include "system/pad.h"
 #include "system/reset.h"
+#include "system/stage.h"
 #include "system/state.h"
 #include "system/wait.h"
 #include "video/video.h"
@@ -73,7 +74,7 @@ static void title_sound_begin(void)
     select_character = 0;
     sound_balance(true);                /* the driver's second balance table (command $FD) */
     g.game_sub_mode++;
-    g.stage = 0;
+    g.stage = STAGE_FIRST;
     g.mode_done++;
 }
 

@@ -12,7 +12,6 @@
 #include "data/video_data.h"
 #include "system/dev_state.h"
 
-#define MAP_PLACE_ROWS 64u              /* the map's rows in every screen (64 x 64, 32 x 64 or 128 x 64 entries) */
 
 
 
@@ -29,32 +28,9 @@ ScreenSetup screen_setup(unsigned mode)
     return video_data.screens[mode];
 }
 
-/* ---- places in video memory ---- */
-#define MAP_WORDS 0x1000u               /* in a VRAM list or copy list, a word address below this is a map entry, from here up a tile word */
+/* ---- map entries ---- */
 #define MAP_WORD_TILE_MASK 0x0FFFu
 #define MAP_WORD_PALETTE_SHIFT 12
-
-MapPlace map_place_of(unsigned entry, unsigned columns)
-{
-    MapPlace p = { entry % columns, entry / columns };
-
-    if (p.row >= MAP_PLACE_ROWS) {              /* past the map's 64 rows: a VRAM address of patterns, never a map entry (said, never silent) */
-        static unsigned said;
-
-        if (said++ < 32)
-            fprintf(stderr, "rondo: VRAM address %04X taken as a map place is past the map (row %u): a pattern address read as a map entry\n",
-                    entry, p.row);
-    }
-
-    return p;
-}
-
-TileWord tile_word_of(unsigned address)
-{
-    TileWord t = { address / 16u, address % 16u };
-
-    return t;
-}
 
 npce_map_entry map_entry_from_word(uint16_t word)
 {

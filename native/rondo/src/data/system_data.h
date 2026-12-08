@@ -10,6 +10,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "data/stage_id.h"
+
 #include "data/system_tables.h"
 #include "data/video_tables.h"
 
@@ -29,8 +31,7 @@ typedef struct SystemSpawnRow {
 } SystemSpawnRow;
 
 typedef struct SystemStage {
-    uint8_t stage;                          /* g.stage & STAGE_INDEX_MASK */
-    bool secret;
+    StageId stage;                      /* the route: the stage's level, route and secret flag */
     SystemSpawnRow spawn_rows[SYSTEM_SPAWN_ROWS];
     uint8_t ending_speeds[SYSTEM_ENDING_STEPS];
     uint8_t ending_timers[SYSTEM_ENDING_STEPS];
@@ -50,7 +51,7 @@ typedef struct SystemStage {
     unsigned flash_palette_count;
 } SystemStage;
 
-extern const uint8_t system_attract_stages[ATTRACT_STAGES];
+extern const StageId system_attract_stages[ATTRACT_STAGES];
 extern const SystemStage system_stages[SYSTEM_STAGES];
 
 #endif

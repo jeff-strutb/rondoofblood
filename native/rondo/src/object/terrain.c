@@ -4,37 +4,14 @@
  * are built on it (player/player_terrain.h).
  */
 #include "data/object_tables.h"
-#include "data/system_tables.h"
 #include "object/object.h"
 #include "player/player_terrain.h"
+#include "object/terrain_grid.h"
 #include "system/stage.h"
-#include "video/video.h"
 
-#define NO_PAGE 0x80u                   /* a page byte with this bit set: the block has no attributes */
 #define FIRST_HANDLED 0x80u
 #define END_HANDLED 0x9Cu               /* from here an attribute is itself the answer */
 #define HANDLED_ANSWER 0x81u            /* what a handled tile answers */
-
-/*
- * @routine 050F:67F TerrainTileRead (the page byte of a block and the attribute of a tile, read from the stage's list buffer)
- * WHAT IT DOES: The block's page: the buffer's first eight bytes say, for each of a map entry's eight block numbers, the page
- * of attributes it uses ($80 or more: none).
- * WAITS: no.
- */
-uint8_t stage_tile_block_page(unsigned block)
-{
-    return stage_terrain_block_page(block);
-}
-
-/*
- * WHAT IT DOES: The attribute of a tile: its page of the buffer (pages 0 to 2) and the map entry's low byte; a page past the
- * buffer reads nothing (the original read the RAM after it).
- * WAITS: no.
- */
-uint8_t stage_tile_attribute(uint8_t page, uint8_t index)
-{
-    return stage_terrain_attribute(page, index);
-}
 
 /*
  * @routine 10C0:482 TileNudgeAt9C82 (TILE_HANDLER_NUDGE)
@@ -127,26 +104,20 @@ static uint8_t slope_row(uint8_t attribute, uint8_t column, uint8_t row)
  * @routine 024F:67F TerrainTileRead (the stage 1 overlay's copy)
  * WHAT IT DOES: Says what the map holds at a point (the screen-relative 16-bit pixel x, y; the scroll is added here): the attribute
  * of the background tile there, 0 if its page has none, $81 for a slope or step, which moves the row in the tile.
- * HOW: The point plus the scroll gives the tile's place in the 64 by 64 background; its entry is read from the map. The
- * entry's tile low byte and the page its bits 8 to 10 name (through the buffer's first eight bytes) give the attribute. Attributes $80
- * to $9B go through a table of handlers; `across` is the point's pixel across its tile and `down` how far into it, after the
+ * HOW: The point plus the scroll's place in the stage (terrain_world_x, _y) gives the cell of the stage's terrain there (object/terrain_grid.h), which holds the
+ * attribute. Attributes $80 to $9B go through a table of handlers; `across` is the point's pixel across its tile and `down` how far into it, after the
  * handler.
  * WAITS: no.
  */
 TerrainPoint stage_tile_read(uint16_t x, uint16_t y)
 {
     TerrainPoint point = { 0, 0, 0 };
-    unsigned sx = (uint16_t)(x + scroll_px(g.scroll_x[0]));
-    unsigned sy = (uint16_t)(y + scroll_px(g.scroll_y[0]));
-    npce_map_entry entry = map_get((sx >> 3) & 0x3Fu, (sy >> 3) & 0x3Fu);
-    uint8_t page, attribute;
+    int sx = terrain_world_x((int16_t)x);               /* the point's place in the stage's world, in pixels */
+    int sy = terrain_world_y((int16_t)y);
+    uint8_t attribute = terrain_value_at(sx, sy);
 
-    point.across = (uint8_t)(sx & 7u);
-    point.down = (uint8_t)(sy & 7u);
-    page = stage_terrain_block_page((entry.tile >> 8) & 7u);
-    if (page & NO_PAGE)
-        return point;
-    attribute = stage_terrain_attribute(page, (uint8_t)entry.tile);
+    point.across = (uint8_t)((unsigned)sx & 7u);
+    point.down = (uint8_t)((unsigned)sy & 7u);
     if (attribute < FIRST_HANDLED || attribute >= END_HANDLED) {
         point.answer = attribute;
         return point;

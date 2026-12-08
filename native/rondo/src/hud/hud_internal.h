@@ -2,48 +2,27 @@
  * hud_internal.h: the stage's HUD state and the blends' pieces, shared by the files of hud/ (not for the rest of the
  * game: hud.h is what it sees).
  *
- * The stage's overlay kept its number state in the last two slots of seven object columns (state.h says so: `objects[86]`
- * and `objects[87]`, from the fourth work byte on). The names below are what each byte holds; the original's address is in each
- * comment, only for the comparison.
+ * The stage's number state (HudState in state.h) is what the original kept in the own columns of object slots 86 and 87.
  */
 #ifndef RONDO_HUD_INTERNAL_H
 #define RONDO_HUD_INTERNAL_H
 
 #include <stdbool.h>
 
-#include "object/object_own.h"
 #include "system/state.h"
 
-/* Slot 86's own state: the numbers as shown, and the blend's step. Kept in the slot, as the original kept it, so that the
-   clears of every slot (the attract, the continue screen, the ending) clear it too. */
-typedef OBJECT_OWN_VIEW {
-    uint32_t shown_score;               /* the score as the tile rows show it, a number as g.score */
-    uint8_t shown_stock;
-    uint8_t blend_running;              /* nonzero while a blend slides one row into another */
-    uint8_t blend_step;                 /* the score blend's step, 0 to 5 */
-} HudShown;
-OBJECT_OWN_FITS(HudShown);
-/* Slot 87's own state: the opening sequence and the blends' switches. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t sequence_count;             /* the opening sequence's count */
-    uint8_t script_shown;               /* the wave script started last */
-    bool sequence_flag;                 /* toggled at the end of the sequence */
-    uint8_t stock_timer;                /* frames until the stock's change is shown, counted down */
-    uint8_t score_blend_on;             /* set while the score blend is wanted, clear for the others */
-} HudSequence;
-OBJECT_OWN_FITS(HudSequence);
-#define HUD_SHOWN OBJECT_OWN(HudShown, &g.objects[86])
-#define HUD_SEQUENCE OBJECT_OWN(HudSequence, &g.objects[87])
-
-#define SHOWN_SCORE (HUD_SHOWN->shown_score)
-#define SHOWN_STOCK (HUD_SHOWN->shown_stock)
-#define BLEND_RUNNING (HUD_SHOWN->blend_running)
-#define BLEND_STEP (HUD_SHOWN->blend_step)
-#define SEQUENCE_COUNT (HUD_SEQUENCE->sequence_count)
-#define SCRIPT_SHOWN (HUD_SEQUENCE->script_shown)
-#define SEQUENCE_FLAG (HUD_SEQUENCE->sequence_flag)
-#define STOCK_TIMER (HUD_SEQUENCE->stock_timer)
-#define SCORE_BLEND_ON (HUD_SEQUENCE->score_blend_on)
+/* The HUD's state is g.hud (state.h HudState), its own typed fields. The original kept these bytes in the own columns of the last two
+   object slots (86 and 87), which no object kind uses (stage_spawn.c: the spawn rows set no kind), so that every clear of those slots
+   cleared them: object_clear does the same for g.hud, as reset.c does for its wipe of the objects. */
+#define SHOWN_SCORE (g.hud.shown_score)
+#define SHOWN_STOCK (g.hud.shown_stock)
+#define BLEND_RUNNING (g.hud.blend_running)
+#define BLEND_STEP (g.hud.blend_step)
+#define SEQUENCE_COUNT (g.hud.sequence_count)
+#define SCRIPT_SHOWN (g.hud.script_shown)
+#define SEQUENCE_FLAG (g.hud.sequence_flag)
+#define STOCK_TIMER (g.hud.stock_timer)
+#define SCORE_BLEND_ON (g.hud.score_blend_on)
 
 #define FRAME_OBJECT 86                             /* the object whose frame the stage shows ($57 is the next one's) */
 #define FRAME_OBJECT_NEXT 87

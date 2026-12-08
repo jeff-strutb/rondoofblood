@@ -7,9 +7,17 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/* @routine 0048:424 BackupRead: the save file into g.save_file; false when there is none (the original's "not formatted":
-   the file is then made, as BackupFormat did, with every byte zero in g, and written on the next save_write). */
-bool save_read(void);
+/* The answer of save_read: the reference's bm_read answers 0 (read), 1 (no file) and 2 (bad file: the checksum fails; here, a file
+   that is not the file's size plus its check value, or whose check value does not match: save.c). */
+typedef enum SaveRead {
+    SAVE_READ_OK,
+    SAVE_READ_NONE,
+    SAVE_READ_BAD
+} SaveRead;
+
+/* @routine 0048:424 BackupRead: the save file into g.save_file. NONE: the copy is zero (the original's "not formatted"; the file is made
+   by save_write). BAD: what was read is in the copy, the rest zero. */
+SaveRead save_read(void);
 /* @routine 0048:443 BackupWrite: g.save_file, written. false when the engine refuses the write. */
 bool save_write(void);
 
@@ -19,10 +27,5 @@ bool save_progress(void);
 /* @routine 0045:3E1 SaveScore: as save_progress, with the stage's score (g.score_add, BCD) first added to the slot's total,
    stopping at 999999. */
 bool save_score(void);
-
-/* The stage code's marks over bytes of the file, by the typed fields they are (see save.c): $2C to $33 set to `value`; $4C cleared; $6B to $6E cleared. */
-void save_rush_marks_set(uint8_t value);
-void save_gate_mark_clear(void);
-void save_block_marks_clear(void);
 
 #endif

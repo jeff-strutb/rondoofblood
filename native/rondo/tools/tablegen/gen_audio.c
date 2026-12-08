@@ -28,7 +28,7 @@
 #define COMMAND_JUMP 0xFDu
 #define COMMAND_CALL 0xFEu
 #define COMMAND_RETURN 0xFFu
-#define ARGS_KEPT 3u                    /* the driver's argument bytes (Driver.args) */
+#define ARGS_MOST 3u                    /* the most argument bytes a typed command takes */
 
 #define MUSIC_FIRST 0x55u               /* audio/driver.c: the commands that start music, to MUSIC_LAST */
 #define MUSIC_LAST 0x61u
@@ -62,8 +62,8 @@ static void load(unsigned character, uint8_t fill)
 /* ---- decoding ---- */
 
 typedef struct Decoded {
-    uint8_t op, kept, length;
-    uint8_t args[ARGS_KEPT];
+    uint8_t op, length, read;           /* read: the argument bytes the command has (the first ARGS_MOST are in args) */
+    uint8_t args[ARGS_MOST];
     uint16_t target;                    /* a jump's or call's place */
 } Decoded;
 
@@ -73,7 +73,7 @@ static uint16_t places[0x10000];
 static unsigned place_count;
 
 /* The command at a place as SoundReadCommand reads it: its byte, then its arguments, the count taken down until it goes
-   negative (so a count above $80 reads none); the driver keeps the first three. */
+   negative (so a count above $80 reads none); args holds the first three. */
 static Decoded decode(uint16_t at)
 {
     Decoded c = { 0 };
@@ -91,9 +91,9 @@ static Decoded decode(uint16_t at)
     read = count <= 0x80u ? count : 0u;
     if ((unsigned)at + 1u + read > BLOCK_END)
         tg_fail("the song command at %04X runs past the block", at);
-    for (unsigned i = 0; i < read && i < ARGS_KEPT; i++)
+    for (unsigned i = 0; i < read && i < ARGS_MOST; i++)
         c.args[i] = song_byte((uint16_t)(at + 1u + i));
-    c.kept = (uint8_t)(read < ARGS_KEPT ? read : ARGS_KEPT);
+    c.read = (uint8_t)read;
     c.length = (uint8_t)(1u + read);
     if (c.op == COMMAND_JUMP || c.op == COMMAND_CALL) {
         if (read < 2u)                  /* its target would be arguments left from an earlier command */
@@ -205,13 +205,77 @@ static void check_domains(void)
     }
 }
 
+static void check_count(uint16_t at, const Decoded *c, unsigned want)
+{
+    if (c->read != want)
+        tg_fail("the song command %02X at %04X has %u argument bytes, its routine reads %u", c->op, at, c->read, want);
+}
+
+/* The typed arguments of a command, printed as the member of SongArgs its op names. The count of bytes the command has must be the
+   count its routine reads (sound_driver.c SoundCommand*): a command read with more or fewer would have the routine use bytes of an
+   earlier command, so the generator stops. The commands that read none ($E6, $E8, $F4 to $F7, $FC, $FD to $FF) and the jump's and call's
+   target bytes (in `target`) set no member. */
+static void print_args(uint16_t at, const Decoded *c, bool note, bool reuse)
+{
+    const uint8_t *a = c->args;
+
+    if (note) {
+        unsigned want = reuse ? 0u : 1u;
+
+        if (c->read != want)
+            tg_fail("the note at %04X has %u argument bytes, its form takes %u", at, c->read, want);
+        tg_print("{ .length = { %u } }", reuse ? 0u : a[0]);
+        return;
+    }
+    if (c->op < COMMANDS_LONG_FIRST) {                  /* $60 to $7F set the gate and the volume of the notes after: no argument */
+        check_count(at, c, 0u);
+        tg_print("{ .length = { 0 } }");
+        return;
+    }
+    switch (c->op) {
+    case 0xE0u: check_count(at, c, 1u); tg_print("{ .length = { %u } }", a[0]); return;
+    case 0xE1u: check_count(at, c, 2u); tg_print("{ .set_length = { %u, %u } }", a[0], a[1]); return;
+    case 0xE2u: check_count(at, c, 1u); tg_print("{ .wave = { %u } }", a[0]); return;
+    case 0xE3u: check_count(at, c, 1u); tg_print("{ .pan = { %u } }", a[0]); return;
+    case 0xE4u: check_count(at, c, 3u); tg_print("{ .vibrato = { %u, %u, %u } }", a[0], a[1], a[2]); return;
+    case 0xE5u: check_count(at, c, 3u); tg_print("{ .modulation = { %u, 0x%04X } }", a[0], (unsigned)(a[1] * 256u + a[2])); return;
+    case 0xE7u:
+    case 0xE9u: check_count(at, c, 3u); tg_print("{ .loop_end = { %u, %d, %d } }", a[0], (int)(int8_t)a[1], (int)(int8_t)a[2]); return;
+    case 0xEAu: check_count(at, c, 1u); tg_print("{ .tempo = { %u } }", a[0]); return;
+    case 0xEBu: check_count(at, c, 2u); tg_print("{ .tempo_slide = { %u, %u } }", a[0], a[1]); return;
+    case 0xECu: check_count(at, c, 1u); tg_print("{ .transpose = { %d } }", (int)(int8_t)a[0]); return;
+    case 0xEDu: check_count(at, c, 3u); tg_print("{ .tremolo = { %u, %u, %u } }", a[0], a[1], a[2]); return;
+    case 0xEEu: check_count(at, c, 1u); tg_print("{ .volume = { %u } }", a[0]); return;
+    case 0xEFu: check_count(at, c, 2u); tg_print("{ .volume_slide = { %u, %u } }", a[0], a[1]); return;
+    case 0xF0u: check_count(at, c, 1u); tg_print("{ .glide_last = { %u } }", a[0]); return;
+    case 0xF1u: check_count(at, c, 3u); tg_print("{ .glide_below = { %u, %u, %u } }", a[0], a[1], a[2]); return;
+    case 0xF2u: check_count(at, c, 1u); tg_print("{ .fine_tune = { %d } }", (int)(int8_t)a[0]); return;
+    case 0xF3u: check_count(at, c, 3u); tg_print("{ .glide_to = { %u, %u, %u } }", a[0], a[1], a[2]); return;
+    case 0xF8u: check_count(at, c, 2u); tg_print("{ .pan_slide = { %u, %u } }", a[0], a[1]); return;
+    case 0xF9u: check_count(at, c, 1u); tg_print("{ .vibrato_grow = { %u } }", a[0]); return;
+    case 0xFAu: check_count(at, c, 3u); tg_print("{ .envelope = { %u, %u, %u } }", a[0], a[1], a[2]); return;
+    case 0xFBu: check_count(at, c, 1u); tg_print("{ .ramp = { %u } }", a[0]); return;
+    case 0xE6u: case 0xE8u: case 0xF4u: case 0xF5u: case 0xF6u: case 0xF7u: case 0xFCu: case 0xFFu:
+        tg_print("{ .length = { 0 } }");              /* the routine reads no argument (the member is not used) */
+        return;
+    case COMMAND_JUMP:
+    case COMMAND_CALL:
+        if (c->read != 2u)
+            tg_fail("the jump or call at %04X reads %u argument bytes", at, c->read);
+        tg_print("{ .length = { 0 } }");              /* the two bytes are the target */
+        return;
+    default:
+        tg_fail("the song command %02X at %04X has no typed arguments", c->op, at);
+    }
+}
+
 static void emit(void)
 {
     reach_all();
     check_domains();
 
     tg_print("static const SongCommand song_commands[] = {\n");
-    tg_print("    { 0x00, false, 1, { 0x00, 0x00, 0x00 }, 0, 0 },\n");
+    tg_print("    { 0x00, false, { .length = { 0 } }, 0, 0 },\n");
     for (unsigned i = 0; i < place_count; i++) {
         uint16_t at = places[i];
         Decoded c = decode(at);
@@ -223,8 +287,9 @@ static void emit(void)
         bool note = (c.op & 0x7Fu) < NOTES_END;
         bool reuse = note && c.op >= NOTE_REUSE_LENGTH;
 
-        tg_print("    { 0x%02X, %s, %u, { 0x%02X, 0x%02X, 0x%02X }, %u, %u },\n", note ? c.op & 0x7Fu : c.op, reuse ? "true" : "false",
-                 c.kept, c.args[0], c.args[1], c.args[2], next, target);
+        tg_print("    { 0x%02X, %s, ", note ? c.op & 0x7Fu : c.op, reuse ? "true" : "false");
+        print_args(at, &c, note, reuse);
+        tg_print(", %u, %u },\n", next, target);
     }
     tg_print("};\n\nconst AudioData audio_data = {\n");
     tg_print("    .song_commands = song_commands,\n    .song_command_count = %u,\n", place_count + 1u);

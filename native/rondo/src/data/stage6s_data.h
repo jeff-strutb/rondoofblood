@@ -63,6 +63,8 @@ typedef struct Stage6sData {
     int16_t boss_throw_vys[STAGE6S_BOSS_THROWS];
     uint8_t boss_collapse_scripts[STAGE6S_COLLAPSE_SCRIPTS];
     MapPlace slam_places[64];                   /* by the column, 0 to 63 */
+    uint8_t slam_mark_kind;                     /* the terrain kind of the tile the slam marks the floor with */
+    uint8_t floor_blank_kind;                   /* and of the blank tile the burnt floor takes */
 } Stage6sData;
 
 extern const Stage6sData stage6s_data;

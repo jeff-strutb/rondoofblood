@@ -11,6 +11,7 @@
 #include "math/math.h"
 #include "object/contact.h"
 #include "object/stage12_more.h"
+#include "object/terrain_grid.h"
 #include "player/player.h"
 #include "system/channels.h"
 #include "system/progress.h"
@@ -251,7 +252,7 @@ static void thrower_throw(unsigned slot, Object *o)
     int to;
 
     if (--t->wait == 0) {
-        draw_tile_script(THROWER_END_SCRIPT, 0);
+        draw_tile_script(o, THROWER_END_SCRIPT, 0);
         object_clear(slot);
         return;
     }
@@ -386,6 +387,18 @@ static void rush_start_boss(unsigned slot, Object *o)
         o->state++;
 }
 
+#define RUSH_MARK_BYTES 8u              /* the attribute buffer's bytes $2C to $33 */
+
+/* The eight attribute bytes the rush marks are, all `value` (the terrain's rewriter of stage 12: object/terrain_grid.h). */
+static void rush_marks(uint8_t value)
+{
+    uint8_t values[RUSH_MARK_BYTES];
+
+    for (unsigned i = 0; i < RUSH_MARK_BYTES; i++)
+        values[i] = value;
+    terrain_rewrite(TERRAIN_REWRITE_STAGE12_RUSH, values, RUSH_MARK_BYTES);
+}
+
 /*
  * @routine 12DB:051 MarkSaveThenWaitSlot16_12DB
  * WHAT IT DOES: State 3. Bytes $2C to $33 of the save file are set to 1; once slot $10 holds no object its wait is $50, the boss
@@ -394,7 +407,7 @@ static void rush_start_boss(unsigned slot, Object *o)
  */
 static void rush_mark(Object *o)
 {
-    save_rush_marks_set(1);                 /* the save file's bytes $2C to $33 */
+    rush_marks(1);                          /* the attribute buffer's bytes $2C to $33 */
     if (g.objects[LEADER_SLOT].kind != 0)
         return;
     OBJECT_OWN(Stage12Rush, o)->wait = RUSH_BOSS_GONE_WAIT;
@@ -494,7 +507,7 @@ static void carrier_carry(unsigned slot, Object *o)
         g.player_push |= CARRIER_PUSH_RIDING | CARRIER_PUSH_BARRED;
         g.push_x = o->vx;
         c->carried = CARRIER_PAUSE;
-        save_rush_marks_set(0);             /* the save file's bytes $2C to $33 are cleared while he stands on it */
+        rush_marks(0);                      /* the attribute buffer's bytes $2C to $33 are cleared while he stands on it */
         return;
     }
     if (c->carried != 0) {

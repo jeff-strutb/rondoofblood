@@ -30,13 +30,15 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "data/stage_id.h"
+#include "system/exit_route.h"
+
 #define OBJECT_SLOTS 88                 /* the object table's columns are 88 slots (hex 58) long */
 #define SOUND_CHANNELS 8
 #define SCRIPT_SLOTS 12
 #define LIST_CHANNELS 8
 #define HITBOX_SLOTS 16
 #define SAVE_SLOTS 3
-#define SAVE_SLOT_NONE (-1)             /* g.save_slot with no slot in use (the original's byte $FF) */
 #define SAVE_FILE_BYTES 0x90
 #define SAVE_STAGE_BYTES 10             /* one table of stage bits by character (StagesReached, or StagesVisited) */
 #define SCROLL_ENTRIES 8                /* the scroll's per-entry columns (the layers) */
@@ -53,8 +55,7 @@
 /* ---- objects (src/rondo/object, system/objects) ------------------------------------------------------------------
    One record per slot; the original held each field as a column of OBJECT_SLOTS bytes, slot s at the column's address
    plus s. A kind's own state is Object.own, which each kind reads through its typed view (object/object_own.h).
-   The stage overlay's number display keeps its state in the own state of the last two slots, 86 and 87 (hud/hud_internal.h's
-   HudShown and HudSequence views), so that the clears of every slot clear it as the original's did. */
+   The stage HUD's state is not in these slots: it is g.hud (HudState). */
 #define OBJECT_OWN_BYTES 13             /* the kind's own state: the original's thirteen columns $34B8 to $38D8 */
 
 typedef struct Object {
@@ -312,6 +313,28 @@ static inline uint32_t decimal_number(uint32_t bcd)
     return value;
 }
 
+/* The save slot in use: a slot chosen (its index, 0 to SAVE_SLOTS - 1) or none. The original held none as a negative byte. */
+typedef struct SaveSlotChoice {
+    bool chosen;
+    uint8_t index;
+} SaveSlotChoice;
+
+/* The stage HUD's own state (hud/): the number display's shown values and the opening sequence's and blends' switches. The original
+   held it in the own columns of the object slots 86 and 87; object_clear of those slots (and the wipe of the objects) clears it here. */
+typedef struct HudState {
+    uint32_t shown_score;               /* the score as the tile rows show it, a number as g.score */
+    uint8_t shown_stock;
+    bool blend_running;                 /* while a blend slides one row into another */
+    uint8_t blend_step;                 /* the score blend's step, 0 to 5 */
+    uint8_t sequence_count;             /* the opening sequence's count */
+    uint8_t script_shown;               /* the wave script started last */
+    bool sequence_flag;                 /* toggled at the end of the sequence */
+    uint8_t stock_timer;                /* frames until the stock's change is shown, counted down */
+    bool score_blend_on;                /* while the score blend is wanted, clear for the others */
+} HudState;
+#define HUD_SLOT_SHOWN 86               /* the object slots whose own columns held the HudState's first five and last five fields */
+#define HUD_SLOT_SEQUENCE 87
+
 /* ---- the whole state --------------------------------------------------------------------------------------------- */
 typedef struct State {
     /* -- system: the frame, the game mode, waits, fades (system/game_mode.c, kernel) -- */
@@ -342,9 +365,9 @@ typedef struct State {
 
     /* -- stage: which stage, who plays, what the player holds (system/stage_*.c) -- */
     uint32_t score;                     /* $2024 (3) the score, a number 0 to 999999 (the original kept it as three BCD bytes, low first) */
-    int8_t save_slot;                   /* $2027 the save slot in use, 0 to SAVE_SLOTS - 1; negative none (SAVE_SLOT_NONE) */
+    SaveSlotChoice save_slot;           /* $2027 the save slot in use: chosen false is none (the original's negative byte), else index 0 to SAVE_SLOTS - 1 */
     uint8_t mode_step;                  /* $2080 the step of the mode's part that runs: the stage death's step, the file menu page's step, the continue screen's fade mark; cleared on entering a stage */
-    uint8_t stage;                      /* $2081 the stage; bit 7 secret; bit 6 asks for a restart */
+    StageId stage;                      /* $2081 the stage (level, route, secret flag; restart is set only in a request) */
     uint8_t section_index;              /* $2082 which section of the stage is played (counted on by StageSectionNext); cleared on entering a stage */
     uint8_t section_entry;              /* $2083 the entry record the stage loads, the order's value for section_index; read on entering stage hex 85 */
     uint8_t clear_kind;                 /* $2084 how a cleared stage plays out, 1 to 4 */
@@ -354,7 +377,7 @@ typedef struct State {
     uint8_t fall_step;                  /* $2088 the step of the player's fall after death */
     uint8_t death_done;                 /* $2089 set to 1 when the player's death piece has run out (StageDeathByStep counts on at it); cleared on entering a stage and at each sub-step's start */
     uint8_t stage_start;                /* $208A how the stage starts */
-    uint8_t exit_route;                 /* $208C the way out a gate or a door asked for: its number plus 1 in bits 0 to 6 (5 or more decides a secret stage's route), bit 7 set once the scroll has arrived */
+    ExitRoute exit_route;               /* $208C the way out a gate or a door asked for (system/exit_route.h; 5 or more decides a secret stage's route) */
     uint8_t stock;                      /* $208D the player's stock */
     uint8_t stage_flags;                /* $208E set by the stage load; bit 0 the stage's ending effect is done (also: no rows 3 and 4, no plain start), bit 1 a room change (the entry record's start place is skipped), bit 2 the boss gauge runs, bit 3 the fade's end sends fade_sound, bit 4 keeps the CD playing, bit 5 the health bar has caught up once, bit 6 the bar's rising sound has played, bit 7 the walk to the screen's middle */
     uint8_t pieces_broken;              /* $208F a bit for each start argument of the stage's breaking pieces (and bits the stage 2 scroll limits test) that have broken; cleared on entering a stage */
@@ -368,7 +391,7 @@ typedef struct State {
     uint8_t health_shown;               /* $2099 the health as the stage's bar last drew it (counts toward player_health); cleared on entering a stage */
     uint8_t character;                  /* $209F which character plays */
     uint8_t character_loaded;           /* $20A0 whose scene is loaded; hex FF none */
-    uint8_t stage_requested;            /* $20A1 the stage as it was asked for */
+    StageId stage_requested;            /* $20A1 the stage as it was asked for */
     uint8_t entry_after_screen;         /* $20A3 goes to section_entry after a screen */
     uint8_t raft_rider;                 /* $20D5 stage 09's rafts: facing while riding, and whether he rode one */
     uint8_t richter_object;             /* $20D9 the slot of the object of Richter's that is being run */
@@ -497,6 +520,7 @@ typedef struct State {
 
     /* -- objects (object/) -- */
     Object objects[OBJECT_SLOTS];       /* $2750 each field a column of OBJECT_SLOTS bytes */
+    HudState hud;                       /* the HUD's state, the own columns of slots 86 and 87 in the original (HudState) */
     ScriptSlot script_slots[SCRIPT_SLOTS]; /* $3C00 each field a column of SCRIPT_SLOTS bytes */
     ListChannel list_channels[LIST_CHANNELS]; /* $3C80 each field a column of LIST_CHANNELS bytes */
 

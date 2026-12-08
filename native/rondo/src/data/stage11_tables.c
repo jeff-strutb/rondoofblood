@@ -93,10 +93,17 @@ FrameList stage11_spin_list(void)
     return stage11_data.spin_list;
 }
 
-/* The row of four bytes at the frame less $2C: frames $2C to $33. */
+/* The row of four bytes at the frame less $2C (PlayD7B2HitBoxByFrame117F, @routine 117F:780, stage0b_objects_c.c:2062-2075). The reference
+   declares the table for frames $2C to $33 ($D966 to $D986), but the list at $D7B2 gives frames to $35 and the original reads on: the
+   frames $34 and $35 read the two rows at $D986 to $D98E (spin_boxes_past), where the next routine's code begins. Beyond them a stop. */
 Stage11Box stage11_spin_box(unsigned row)
 {
-    return stage11_data.spin_boxes[within(row, 8u, "stage11_spin_box")];
+    unsigned own = sizeof stage11_data.spin_boxes / sizeof stage11_data.spin_boxes[0];
+
+    if (row < own)
+        return stage11_data.spin_boxes[row];
+    return stage11_data.spin_boxes_past[within(row - own, sizeof stage11_data.spin_boxes_past / sizeof stage11_data.spin_boxes_past[0],
+                                               "stage11_spin_box (the part past the table)")];
 }
 
 Stage11Box stage11_arm_box(unsigned row)

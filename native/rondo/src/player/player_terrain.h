@@ -28,12 +28,6 @@ typedef struct TerrainPoint {
    original's points were 16-bit (zTemp00-01 and zTemp02-03). For the 13 overlays of probe_tile_read below it is that. */
 TerrainPoint stage_tile_read(uint16_t x, uint16_t y);
 
-/* (the stage's loaded attribute data; the original's SaveBuffer): which attribute page serves the tiles of block
-   `block` (0 to 7: bits 8 to 10 of a map entry): its number, or a byte with bit 7 set when the block has none. */
-uint8_t stage_tile_block_page(unsigned block);
-/* Byte `index` of attribute page `page` (the original's RAM at ($7D + page) * 256 + index). */
-uint8_t stage_tile_attribute(uint8_t page, uint8_t index);
-
 /* ---- the camera's contract (object/camera.c: PlayerWall, PlayerFloor, PlayerMoved) -------------------------------------- */
 
 typedef struct PlayerWallProbe {

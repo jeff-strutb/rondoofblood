@@ -11,6 +11,7 @@
 #include "data/system_tables.h"
 #include "object/object.h"
 #include "object/stage6_b.h"
+#include "object/terrain_grid.h"
 #include "system/channels.h"
 #include "system/progress.h"
 
@@ -152,7 +153,7 @@ void stage6_kind_46(unsigned slot)
         return;
     }
     (void)object_load_record(slot);
-    stage_lists_expand(g.stage, SECTION_BUILT);
+    terrain_record_load(SECTION_BUILT);
     g.section_index = SECTION_PLAYED;
     g.restart_entry = RESTART_ENTRY_SET;
     if (o->start_arg == 0)

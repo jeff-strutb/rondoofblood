@@ -417,13 +417,13 @@ static void state_4(unsigned slot, Object *o)
 {
     switch (o->substate) {
     case 0:
-        draw_tile_script((uint8_t)((o->start_arg & 0x70u) >> 4), 0);
+        draw_tile_script(o, (uint8_t)((o->start_arg & 0x70u) >> 4), 0);
         o->substate++;
         break;
     case 1:
         if (object_px_x(o) >= 0x100 || (uint8_t)(object_px_x_in_screen(o) >> 4) >= (uint8_t)(o->start_arg & 0x0Fu))
             break;
-        draw_tile_script((uint8_t)(((o->start_arg & 0x70u) >> 4) + 1u), 0);
+        draw_tile_script(o, (uint8_t)(((o->start_arg & 0x70u) >> 4) + 1u), 0);
         object_clear(slot + 1u);
         stage2_start_four_pieces(slot);
         record_object_event(slot);

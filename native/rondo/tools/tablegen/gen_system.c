@@ -130,9 +130,12 @@ static void emit(void)
 {
     /* The resident kernel's: the demo's stages (any load gives the kernel). */
     tg_load_stage(routes[0].stage, routes[0].secret, the_character, the_fill);
-    tg_print("const uint8_t system_attract_stages[ATTRACT_STAGES] = {");
-    for (unsigned step = 0; step < ATTRACT_STAGES; step++)
-        tg_print(" 0x%02X,", attract_stage(step));
+    tg_print("const StageId system_attract_stages[ATTRACT_STAGES] = {");
+    for (unsigned step = 0; step < ATTRACT_STAGES; step++) {
+        tg_print(" ");
+        tg_stage_byte(attract_stage(step));
+        tg_print(",");
+    }
     tg_print(" };\n\n");
 
     for (unsigned n = 0; n < ROUTES; n++) {
@@ -145,7 +148,9 @@ static void emit(void)
         tg_load_stage(routes[n].stage, routes[n].secret, the_character, the_fill);
         stage_effect_select((uint8_t)(routes[n].stage | (routes[n].secret ? 0x80u : 0u)));
         the_stage = (uint8_t)(routes[n].stage | (routes[n].secret ? 0x80u : 0u));
-        tg_print("  {\n    .stage = %u, .secret = %s,\n", routes[n].stage, routes[n].secret ? "true" : "false");
+        tg_print("  {\n    .stage = ");
+        tg_stage_id(routes[n].stage, routes[n].secret, false);
+        tg_print(",\n");
         spawn_rows();
         tg_u8_array("ending_speeds", ENDING_STEPS, ending_speed);
         tg_u8_array("ending_timers", ENDING_STEPS, ending_timer);

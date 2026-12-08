@@ -18,6 +18,19 @@
 void object_clear(unsigned slot)
 {
     g.objects[slot] = (Object){ 0 };
+    /* the HUD's state was in the own columns of slots 86 and 87, which a clear empties (reference ClearObject) */
+    if (slot == HUD_SLOT_SHOWN) {
+        g.hud.shown_score = 0;
+        g.hud.shown_stock = 0;
+        g.hud.blend_running = false;
+        g.hud.blend_step = 0;
+    } else if (slot == HUD_SLOT_SEQUENCE) {
+        g.hud.sequence_count = 0;
+        g.hud.script_shown = 0;
+        g.hud.sequence_flag = false;
+        g.hud.stock_timer = 0;
+        g.hud.score_blend_on = false;
+    }
 }
 
 /*

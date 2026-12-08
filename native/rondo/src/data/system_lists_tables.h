@@ -24,13 +24,13 @@ const EffectFadeList *system_effect_fade_list(uint8_t list);
 const EffectColour *system_effect_colour(uint8_t list);
 /* The video-memory list a list channel of kind 2 runs. */
 VramPieceList system_vram_list(uint8_t number);
-/* Step `index` of the copy list `list` (a list channel of kind 3), with its map places made at the map's width `map_columns`; `next` is
+/* Step `index` of the copy list `list` (a list channel of kind 3), `next` is
    index + 1. A step is the list's end, a restart (index 0 again), a hold, or a copy. */
-CopyStep system_copy_step(uint8_t list, unsigned index, unsigned map_columns);
+CopyStep system_copy_step(uint8_t list, unsigned index);
 
 /* The section's records of the stage (g.stage's route given as the stage byte): the stage lists, the VRAM runs, and the entry. */
-const StageListsRecord *system_lists_record(uint8_t stage, unsigned section);
-const StageVramRunsRecord *system_vram_runs_record(uint8_t stage, unsigned section);
-const StageEntryRecord *system_entry_record(uint8_t stage, unsigned entry);
+const StageListsRecord *system_lists_record(StageId stage, unsigned section);
+const StageVramRunsRecord *system_vram_runs_record(StageId stage, unsigned section);
+const StageEntryRecord *system_entry_record(StageId stage, unsigned entry);
 
 #endif

@@ -622,6 +622,9 @@ static uint8_t s4_break_kind(unsigned i) { return stage4_break_become_kind((uint
 static uint8_t s4_torch(unsigned i) { return stage4_torch_script((uint8_t)i); }
 static uint8_t s4_chain_slot(unsigned i) { return stage4_chain_slot_value((uint8_t)(0x2Du + i)); }
 static uint8_t s4_chain_tile(unsigned i) { return stage4_chain_tile((uint8_t)i); }
+/* The terrain kind of each strip tile: the strip is drawn with attribute $73 (object/stage4_s4_chain.c STRIP_HIGH), whose low nibble is the tile's high bits. */
+#define STRIP_TILE_HIGH 0x300u
+static uint8_t s4_chain_kind(unsigned i) { return (uint8_t)tg_terrain_kind(STAGE, false, STRIP_TILE_HIGH | stage4_chain_tile((uint8_t)i)); }
 
 static void s4_emit(void)
 {
@@ -662,6 +665,7 @@ static void s4_emit(void)
     tg_u8_array("torch_scripts", 2, s4_torch);              /* (wave_counter >> 2) & 1 */
     tg_u8_array("chain_slot_values", 18, s4_chain_slot);    /* the slots $2D to $3E of SetUpSlotChain's loop */
     tg_u8_array("chain_tiles", 32, s4_chain_tile);          /* two strips of STRIP_WORDS (16) */
+    tg_u8_array("chain_kinds", 32, s4_chain_kind);
     tg_print("};\n");
 }
 

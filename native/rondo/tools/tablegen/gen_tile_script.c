@@ -96,7 +96,7 @@ static unsigned run_count(unsigned bits)
 }
 
 /* One script's ops, written as static arrays `tiles_<tag>_<n>` and `ops_<tag>`; returns its start place by the out argument. */
-static void script(const char *tag, unsigned item, MapPlace *start)
+static void script(const char *tag, unsigned item, MapPlace *start, unsigned stage, bool secret)
 {
     TileScript s = tile_script_find(0, (uint8_t)item);
     enum { LITERAL, REPEAT, ASCENDING, ALTERNATE_UP, ALTERNATE_DOWN, TILES, PALETTE, ATTRIBUTE_LOW, NEXT_LINE, SET_ADDRESS, END };
@@ -157,6 +157,36 @@ static void script(const char *tag, unsigned item, MapPlace *start)
             n++;
         }
     }
+    /* the entries the script writes lie inside the 64 x 64 map: the script's place goes on along the rows, and a line of it starts at the
+       line's column on the next row (the original's address would run on into pattern words past entry 4095) */
+    {
+        unsigned at = start->row * 64u + start->column, line = at;
+
+        for (unsigned i = 0; i < n; i++) {
+            unsigned writes = 0;
+
+            switch (ops[i].kind) {
+            case SET_ADDRESS:
+                at = line = ops[i].place.row * 64u + ops[i].place.column;
+                break;
+            case NEXT_LINE:
+                line += 64u;
+                at = line;
+                break;
+            case LITERAL:
+                writes = 1;
+                break;
+            case REPEAT: case ASCENDING: case ALTERNATE_UP: case ALTERNATE_DOWN: case TILES:
+                writes = ops[i].count;
+                break;
+            default:
+                break;
+            }
+            if (writes != 0 && at + writes > 64u * 64u)
+                tg_fail("tile script %s writes entries %u to %u, past the 4096 of the map", tag, at, at + writes);
+            at += writes;
+        }
+    }
     for (unsigned r = 0; r < runs; r++) {
         unsigned count = 0;
 
@@ -168,6 +198,46 @@ static void script(const char *tag, unsigned item, MapPlace *start)
             tg_print("%s0x%02X,", i % 16 == 0 ? "\n    " : " ", tile_bytes[r][i]);
         tg_print("\n};\n");
     }
+    /* the terrain kind of every tile an op writes: the tile is the tile page (the attribute's low nibble, set by an op of the script before
+       its first write: the game keeps the page between scripts, so a script that wrote first would take another's) times 256 plus the
+       op's byte; the byte wraps within the page in the ascending and alternating runs (system/tile_script.c) */
+    {
+        int page = -1;
+
+        for (unsigned i = 0; i < n; i++) {
+            unsigned writes = 0;
+
+            if (ops[i].kind == ATTRIBUTE_LOW)
+                page = (int)(ops[i].value & 0x0Fu);
+            if (ops[i].kind == LITERAL)
+                writes = 1;
+            else if (ops[i].kind == REPEAT || ops[i].kind == ASCENDING || ops[i].kind == ALTERNATE_UP || ops[i].kind == ALTERNATE_DOWN ||
+                     ops[i].kind == TILES)
+                writes = ops[i].count;
+            if (writes == 0)
+                continue;
+            if (ops[i].kind != LITERAL && page < 0)
+                tg_fail("tile script %s writes tiles before it sets the tile page", tag);
+            tg_print("static const uint8_t kinds_%s_%u[] = {", tag, i);
+            for (unsigned j = 0; j < writes; j++) {
+                unsigned low = ops[i].value, tile;
+
+                if (ops[i].kind == ASCENDING)
+                    low = (low + j) & 0xFFu;
+                else if (ops[i].kind == ALTERNATE_UP)
+                    low = (low + (j & 1u)) & 0xFFu;
+                else if (ops[i].kind == ALTERNATE_DOWN)
+                    low = (low - (j & 1u)) & 0xFFu;
+                else if (ops[i].kind == TILES)
+                    low = tile_bytes[ops[i].tiles][j];
+                tile = ops[i].kind == LITERAL ? (ops[i].high & 0x0Fu) << 8 | low : (unsigned)page << 8 | low;
+                if (tile >= 2048u)      /* the engine's tiles are 0 to 2047 (video.h TILE_COUNT); video_draw stops on a map entry past them */
+                    tg_fail("tile script %s writes the tile %03X, past the engine's 2048 tiles", tag, tile);
+                tg_print("%s%u,", j % 16 == 0 ? "\n    " : " ", tg_terrain_kind(stage, secret, tile));
+            }
+            tg_print("\n};\n");
+        }
+    }
     tg_print("static const TileOp ops_%s[] = {", tag);
     for (unsigned i = 0; i < n; i++) {
         tg_print("\n    { %s, %u, 0x%02X, 0x%02X, ", names[ops[i].kind], ops[i].count, ops[i].value, ops[i].high);
@@ -175,9 +245,76 @@ static void script(const char *tag, unsigned item, MapPlace *start)
             tg_print("tiles_%s_%u, ", tag, ops[i].tiles);
         else
             tg_print("NULL, ");
-        tg_print("{ %u, %u } },", ops[i].place.column, ops[i].place.row);
+        tg_print("{ %u, %u }, ", ops[i].place.column, ops[i].place.row);
+        if (ops[i].kind == LITERAL || ops[i].kind == REPEAT || ops[i].kind == ASCENDING || ops[i].kind == ALTERNATE_UP ||
+            ops[i].kind == ALTERNATE_DOWN || ops[i].kind == TILES)
+            tg_print("kinds_%s_%u },", tag, i);
+        else
+            tg_print("NULL },");
     }
     tg_print("\n};\n");
+}
+
+/* The items of the loaded stage's table of scripts (item_count above). */
+unsigned tg_tile_script_items(void)
+{
+    return item_count();
+}
+
+/* The map places, in the order the script writes them, of script `item` of the loaded stage: the script's own walk (script() above and
+   system/tile_script.c run_script): a write goes to the place and moves it on one (a column past 63 wraps to the next row), a new place and
+   the next line set it as in the ops. Returns how many writes; stops (tg_fail) past `max`. */
+unsigned tg_tile_script_places(unsigned item, unsigned *columns, unsigned *rows, unsigned max)
+{
+    TileScript s = tile_script_find(0, (uint8_t)item);
+    MapPlace start = tile_script_map_place(&s), at = start, line = start;
+    unsigned n = 0;
+
+    for (unsigned steps = 0;; steps++) {
+        unsigned op, writes = 0;
+
+        if (steps >= MAX_OPS)
+            tg_fail("tile script item %u runs %u ops without ending", item, MAX_OPS);
+        op = tile_script_next(&s);
+        if (op == 0xFFu) {
+            return n;
+        } else if (op == 0xFEu) {
+            at = line = tile_script_map_place(&s);
+        } else if (op == 0xF0u) {
+            line.row++;
+            at = line;
+        } else if (op == 0x00u) {
+            (void)tile_script_next(&s);
+            (void)tile_script_next(&s);
+            writes = 1;
+        } else if (op == 0xE0u) {
+            tile_script_jump(&s);
+        } else if (op >= 0xD0u || op >= 0xC0u) {
+            /* attribute and palette ops: no write */
+        } else if (op < 0x20u) {
+            (void)tile_script_next(&s);
+            writes = op & 0x1Fu;
+        } else if (op < 0x80u) {
+            (void)tile_script_next(&s);
+            writes = run_count(op & 0x1Fu);
+        } else {
+            writes = run_count(op & 0x3Fu);
+            for (unsigned i = 0; i < writes; i++)
+                (void)tile_script_next(&s);
+        }
+        for (unsigned i = 0; i < writes; i++) {
+            if (n >= max)
+                tg_fail("tile script item %u writes more than %u entries", item, max);
+            columns[n] = at.column;
+            rows[n] = at.row;
+            n++;
+            at.column++;
+            if (at.column >= 64u) {
+                at.column = 0;
+                at.row++;
+            }
+        }
+    }
 }
 
 static void emit(void)
@@ -196,7 +333,7 @@ static void emit(void)
                     r->secret ? " (secret)" : "");
         for (unsigned item = 0; item < counts[n]; item++) {
             snprintf(tag, sizeof tag, "%u_%u_%u", r->stage, r->secret ? 1u : 0u, item);
-            script(tag, item, &start[item]);
+            script(tag, item, &start[item], r->stage, r->secret);
         }
         if (counts[n] != 0) {
             tg_print("static const TileScript scripts_%u_%u[] = {", r->stage, r->secret ? 1u : 0u);
@@ -211,10 +348,17 @@ static void emit(void)
         const Route *r = &routes[n];
 
         if (counts[n] != 0)
-            tg_print("    { %u, %s, %u, scripts_%u_%u },\n", r->stage, r->secret ? "true" : "false", counts[n], r->stage,
-                     r->secret ? 1u : 0u);
+        {
+            tg_print("    { ");
+            tg_stage_id(r->stage, r->secret, false);
+            tg_print(", %u, scripts_%u_%u },\n", counts[n], r->stage, r->secret ? 1u : 0u);
+        }
         else
-            tg_print("    { %u, %s, 0, NULL },\n", r->stage, r->secret ? "true" : "false");
+        {
+            tg_print("    { ");
+            tg_stage_id(r->stage, r->secret, false);
+            tg_print(", 0, NULL },\n");
+        }
     }
     tg_print("};\n");
 }

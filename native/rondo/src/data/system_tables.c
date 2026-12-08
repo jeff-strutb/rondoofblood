@@ -10,21 +10,18 @@
 #include "system/stage.h"
 #include "system/state.h"
 
-uint8_t attract_stage(unsigned step)
+StageId attract_stage(unsigned step)
 {
     return system_attract_stages[data_index(step, ATTRACT_STAGES, __func__)];
 }
 
-/* The set of tables of the stage route g.stage holds (its index and secret bit, as StageLoad takes them), or of the route `stage` names. */
-static const SystemStage *stage_data(uint8_t stage)
+/* The set of tables of the stage route g.stage holds (its level, route and secret flag, as StageLoad takes them), or of the route `stage` names. */
+static const SystemStage *stage_data(StageId stage)
 {
-    unsigned index = stage & STAGE_INDEX_MASK;
-    bool secret = (stage & STAGE_SECRET_BIT) != 0;
-
     for (unsigned i = 0; i < SYSTEM_STAGES; i++)
-        if (system_stages[i].stage == index && system_stages[i].secret == secret)
+        if (stage_same_route(system_stages[i].stage, stage))
             return &system_stages[i];
-    fprintf(stderr, "rondo: the system tables have none for stage %u%s\n", index, secret ? " (secret)" : "");
+    fprintf(stderr, "rondo: the system tables have none for level %u%s%s\n", (unsigned)stage.level, stage.route_second ? " second route" : "", stage.secret ? " (secret)" : "");
     exit(1);
 }
 
@@ -112,66 +109,23 @@ StageFlashPalettes stage_effect_flash_palettes(void)
     return p;
 }
 
-/* ---- the stage start's tables (system/stage_start.c, stage_flow.c): the section tables of the stage's own data, and its list buffer ---- */
-#define STAGE_BUFFER_BYTES 0x300u       /* the stage's list buffer (the original kept it in the backup file's RAM) */
-#define STAGE_PAGE_BYTES 256u
-#define STAGE_PAGES 3u                  /* the buffer's three pages of attributes (the original's RAM ended there) */
-
-static uint8_t stage_buffer[STAGE_BUFFER_BYTES];
-STATE_KEEP(stage_buffer);
-
-uint8_t stage_section_list(uint8_t stage, unsigned section)
+/* ---- the stage start's tables (system/stage_start.c, stage_flow.c): the section tables of the stage's own data ---- */
+uint8_t stage_section_list(StageId stage, unsigned section)
 {
     in_table(section, SYSTEM_SECTIONS, "section");
     return stage_data(stage)->section_lists[section];
 }
 
-uint8_t stage_section_script(uint8_t stage, unsigned section, unsigned character)
+uint8_t stage_section_script(StageId stage, unsigned section, unsigned character)
 {
     in_table((section << 1) + character, SYSTEM_SECTION_SCRIPTS, "section script");
     return stage_data(stage)->section_scripts[(section << 1) + character];
 }
 
-uint8_t stage_section_order(uint8_t stage, unsigned section)
+uint8_t stage_section_order(StageId stage, unsigned section)
 {
     in_table(section, SYSTEM_SECTIONS, "section");
     return stage_data(stage)->section_orders[section];
-}
-
-/* The record's first eight bytes go to the buffer, then runs of one value are stored (the stores the original's record made that land in the
-   buffer, as tools/tablegen/gen_system_lists.c read them: the record's runs, in order); a record that is not there leaves it all zero. */
-void stage_lists_expand(uint8_t stage, unsigned section)
-{
-    const StageListsRecord *r = system_lists_record(stage, section);
-
-    memset(stage_buffer, 0, sizeof stage_buffer);
-    if (!r->present)
-        return;
-    memcpy(stage_buffer, r->header, sizeof r->header);
-    for (unsigned i = 0; i < r->run_count; i++)
-        for (unsigned k = 0; k < r->runs[i].count; k++)
-            stage_buffer[r->runs[i].at + k] = r->runs[i].value;
-}
-
-uint8_t stage_terrain_block_page(unsigned block)
-{
-    return stage_buffer[block & 7u];
-}
-
-uint8_t stage_terrain_attribute(uint8_t page, uint8_t index)
-{
-    if (page >= STAGE_PAGES)
-        return 0;
-    return stage_buffer[page * STAGE_PAGE_BYTES + index];
-}
-
-void stage_terrain_attribute_set(uint8_t page, uint8_t index, uint8_t value)
-{
-    if (page >= STAGE_PAGES) {
-        fprintf(stderr, "rondo: stage_terrain_attribute_set: page %u, the buffer has %u\n", page, STAGE_PAGES);
-        exit(1);
-    }
-    stage_buffer[page * STAGE_PAGE_BYTES + index] = value;
 }
 
 bool stage_raster_has_second_setup(uint8_t effect)

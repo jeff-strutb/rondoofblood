@@ -31,8 +31,8 @@ OBJECT_OWN_FITS(StageEndingOwn);
 #define ENDING_BLEND(o) (OBJECT_OWN(StageEndingOwn, o)->blend)
 #define LAST_STEP 6
 #define STEPS_DONE 7
-#define STAGE_NO_TRACK_A 0x0C           /* the stages whose mode keeps its own track: 0, $0C and $10 */
-#define STAGE_NO_TRACK_B 0x10
+#define STAGE_NO_TRACK_A STAGE_KEEPS_MUSIC      /* the stages whose mode keeps its own track: 0, $0C and $10 */
+#define STAGE_NO_TRACK_B STAGE_BOSS
 #define FLAG_DONE 0x01
 #define BLEND_KEEP 0x1F
 #define FADE_ROWS 0x10
@@ -160,7 +160,7 @@ WaitRun stage_ending_step(void)
     Object *y = &g.objects[OBJECT_Y];
 
     if (ENDING_STARTED(x) == 0) {
-        if (g.stage != 0 && g.stage != STAGE_NO_TRACK_A && g.stage != STAGE_NO_TRACK_B)
+        if (!stage_equal(g.stage, STAGE_FIRST) && !stage_equal(g.stage, STAGE_NO_TRACK_A) && !stage_equal(g.stage, STAGE_NO_TRACK_B))
             music_track_again();
         ENDING_STARTED(x)++;
     }

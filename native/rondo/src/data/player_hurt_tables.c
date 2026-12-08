@@ -46,12 +46,14 @@ DemoPadRecord player_stage_demo_pad(unsigned program)
    in the sectors the stage's second scene reads (stages.csv and the scene's reads in the package's manifest). -1: the stage has no
    program (stages 1, 3, 13 and 15 and the secret stages 1, 11 and 13 are scenes of the screens, not stages). The secret stage 12's
    second scene ($4E) reads the program at $13E9, whose StageStart calls its copy at 13ED:0CB (program 23). */
-int player_stage_program(unsigned stage, bool secret)
+int player_stage_program(StageId stage)
 {
-    static const signed char main_stage[17] = { 0, -1, 1, -1, 4, 6, 8, 10, 12, 14, 16, 18, 19, -1, 20, -1, 22 };
-    static const signed char secret_stage[15] = { 0, -1, 2, 3, 5, 7, 9, 11, 13, 15, 17, -1, 23, -1, 21 };
+    /* by level, then the route (the first, the second); the places no stage is are -1 */
+    static const signed char main_stage[9][2] = { { 0, -1 }, { 1, -1 }, { 4, 6 }, { 8, 10 }, { 12, 14 }, { 16, 18 }, { 19, -1 }, { 20, -1 }, { 22, -1 } };
+    static const signed char secret_stage[8][2] = { { 0, -1 }, { 2, 3 }, { 5, 7 }, { 9, 11 }, { 13, 15 }, { 17, -1 }, { 23, -1 }, { 21, -1 } };
+    unsigned route = stage.route_second ? 1u : 0u;
 
-    if (secret)
-        return stage < 15 ? secret_stage[stage] : -1;
-    return stage < 17 ? main_stage[stage] : -1;
+    if (stage.secret)
+        return stage.level < 8 ? secret_stage[stage.level][route] : -1;
+    return stage.level < 9 ? main_stage[stage.level][route] : -1;
 }

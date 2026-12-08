@@ -11,6 +11,7 @@
 #include "data/stage8_tables.h"
 #include "math/math.h"
 #include "object/stage8.h"
+#include "object/terrain_grid.h"
 #include "player/player.h"
 #include "system/progress.h"
 #include "video/video.h"
@@ -462,6 +463,13 @@ static void draw_block_tiles(uint8_t number)
     npce_map_entry entries[2] = { map_entry(BLOCK_TILE_A & 0x0FFFu, BLOCK_TILE_A >> 12), map_entry(BLOCK_TILE_B & 0x0FFFu, BLOCK_TILE_B >> 12) };
 
     map_put_row(place.column, place.row, entries, 2);
+    {
+        uint8_t kinds[2] = { stage8_block_tile_kind(0), stage8_block_tile_kind(1) };
+
+        terrain_anchor_screen_of(BLOCK_DONE_ROW, BLOCK_DONE_COLUMN);        /* the lift room's screen: the one its done byte names */
+        terrain_cells(place, kinds, 2);
+        terrain_anchor_clear();
+    }
 }
 
 /*
@@ -509,6 +517,7 @@ void stage8_kind_5d(unsigned slot)
         draw_block_tiles(number);
         if ((int8_t)--o->start_arg < 0) {
             g.screen_map[BLOCK_DONE_ROW][BLOCK_DONE_COLUMN] = BLOCK_DONE_VALUE;
+            terrain_screen_set(BLOCK_DONE_ROW, BLOCK_DONE_COLUMN, BLOCK_DONE_VALUE);
             (void)record_object_event(slot);
             object_clear(slot);
             break;

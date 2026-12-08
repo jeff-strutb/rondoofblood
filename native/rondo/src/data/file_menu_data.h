@@ -71,7 +71,7 @@ typedef struct FileMenuData {
     FileMenuText messages[FILE_MENU_MESSAGES];
     uint8_t portrait_x[2];
     uint8_t mark_x[2];
-    uint8_t shop_stages[RECORD_ENTRIES];
+    StageId shop_stages[RECORD_ENTRIES];
     uint8_t map_neighbours[FILE_MENU_NEIGHBOUR_DIRECTIONS][FILE_MENU_POSITIONS];
     uint8_t map_x[MAP_POSITIONS];
     uint8_t map_y[MAP_POSITIONS];

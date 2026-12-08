@@ -10,6 +10,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "data/stage_id.h"
+
 #include "data/effect_lists.h"
 #include "data/video_places.h"
 #include "data/video_tables.h"
@@ -18,15 +20,15 @@
 #define SYSTEM_LISTS_ROUTES 24
 #define SYSTEM_LISTS_NUMBERS 128            /* a list number's low seven bits; bit 7 picks the character's table or the stage's */
 
-/* One step of a copy list (a kind 3 list channel): the entries of the original's list, decoded. A map side is the map entry's number
-   (counted along the map's rows); a tile side is a tile and a word of it. `count` 0 is 256. A list ends with a step of kind
+/* One step of a copy list (a kind 3 list channel): the entries of the original's list, decoded. A map side is a map place
+   (column and row); a tile side is a tile and a word of it. `count` 0 is 256. A list ends with a step of kind
    COPY_STEP_END or COPY_STEP_RESTART; the step after another is the next in the array. */
 typedef struct SystemCopyStep {
     CopyStepKind kind;
     uint8_t hold;
     uint8_t from_tiles, to_tiles;
     TileWord tile_from, tile_to;
-    uint16_t map_from, map_to;
+    MapPlace map_from, map_to;
     uint16_t count;
 } SystemCopyStep;
 
@@ -35,30 +37,33 @@ typedef struct SystemCopyList {
     unsigned count;
 } SystemCopyList;
 
-/* A video-memory list decodes by the scene that last wrote banks $10 and $11 (the tally glyphs' writers): no stage load writes the bytes
-   some lists read there. `by_writer` is indexed by the writer's place in system_writer_scenes (system_lists_tables.c). */
+/* The stage's video-memory lists are decoded under the common scene (SYSTEM_LISTS_COMMON_SCENE), the last scene that writes banks $10
+   and $11 whenever a stage's list can run (tools/tablegen/gen_system_lists.c, the note on banks $10 and $11). The scenes that write
+   those banks are listed so that the load of another tells (system_lists_tables.c). */
+#define SYSTEM_LISTS_COMMON_SCENE 5
 #define SYSTEM_LISTS_WRITERS 10
-extern const uint8_t system_writer_scenes[SYSTEM_LISTS_WRITERS];   /* the writers' scene numbers, in by_writer's order */
+extern const uint8_t system_writer_scenes[SYSTEM_LISTS_WRITERS];   /* the scenes that write banks $10 and $11 */
 typedef struct SystemVramList {
-    const VramPieceList *by_writer[SYSTEM_LISTS_WRITERS];
+    const VramPieceList *list;
 } SystemVramList;
 
 typedef struct SystemLists {
-    uint8_t stage;                          /* the route: g.stage & STAGE_INDEX_MASK, and its secret bit */
-    bool secret;
+    StageId stage;                      /* the route: the stage's level, route and secret flag */
     /* [list >> 7][list & 0x7F]; NULL where the game starts none (the generator names the numbers each site can start) */
     const EffectPaletteList *effect[2][SYSTEM_LISTS_NUMBERS];      /* script slot kind 1 */
     const EffectFadeList *fade[2][SYSTEM_LISTS_NUMBERS];           /* script slot kind 2 */
     const EffectColour *colour[2][SYSTEM_LISTS_NUMBERS];           /* script slot kind 4 */
-    SystemVramList vram[2][SYSTEM_LISTS_NUMBERS];                  /* list channel kind 2 (any but 1 and 3): by_writer[0] NULL where none */
+    SystemVramList vram[2][SYSTEM_LISTS_NUMBERS];                  /* list channel kind 2 (any but 1 and 3): list NULL where none */
     SystemCopyList copy[SYSTEM_LISTS_NUMBERS];                     /* list channel kind 3, by the channel's list number */
 } SystemLists;
 
 extern const SystemLists system_lists[2][SYSTEM_LISTS_ROUTES];    /* [character][route] */
 
-/* A section's record of the stage lists: the buffer's first eight bytes, then runs of one value (as stores that land in the buffer). */
+/* A section's record of the stage lists: the first eight bytes of the terrain attribute pages, then runs of one value (as stores that
+   land in the pages; a run is cut at a page's end). */
 typedef struct StageListRun {
-    uint16_t at, count;
+    uint8_t page, first;                    /* the attribute page, and the first of its attributes the run sets */
+    uint16_t count;
     uint8_t value;
 } StageListRun;
 
@@ -93,8 +98,7 @@ typedef struct StageEntryRecord {
 } StageEntryRecord;
 
 typedef struct SystemSections {
-    uint8_t stage;
-    bool secret;
+    StageId stage;                      /* the route: the stage's level, route and secret flag */
     unsigned count;                         /* the sections: the stage's own tables name one list, two scripts and one entry for each */
     unsigned list_count;                    /* the records of the stage lists: a record past the sections is asked for by the code by number */
     const StageListsRecord *lists;

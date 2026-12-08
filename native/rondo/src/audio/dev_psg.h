@@ -10,6 +10,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "data/stage_id.h"
+
 void dev_psg_level(unsigned voice, uint8_t level);
 void dev_psg_balance(unsigned voice, uint8_t balance);
 void dev_psg_period(unsigned voice, uint16_t period);
@@ -23,6 +25,6 @@ void dev_psg_tick(void);
 /* The replay: true once the driver takes the original's commands (the game's first command starts it; RONDO_DEV_PSG_REPLAY); the
    original's commands due on this tick into out, how many, with the stage and character the original's driver had for them. */
 bool dev_psg_replay_owns(void);
-unsigned dev_psg_replay_due(uint8_t *out, unsigned max, uint8_t *stage, uint8_t *character);
+unsigned dev_psg_replay_due(uint8_t *out, unsigned max, StageId *stage, uint8_t *character);
 
 #endif

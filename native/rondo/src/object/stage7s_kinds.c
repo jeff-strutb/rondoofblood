@@ -9,12 +9,13 @@
 #include "data/stage7s_tables.h"
 #include "math/math.h"
 #include "object/stage7s.h"
+#include "object/terrain_grid.h"
 #include "system/progress.h"
 #include "system/tile_script.h"
 #include "video/video.h"
 
 #define BOSS 0x10u
-#define MARK_TILE_LOW 0x43u             /* kind $21 waits while its map place holds a tile whose low byte is this */
+#define MARK_KIND 2                     /* kind $21 waits while the cell of its watched place has this terrain kind: the kind the tile piece 1's scripts 3 and 4 give the cell (tile $43); its last script (5, tile $74) and the stage's own picture there have kind 0 */
 #define SHAKE_FROM_SCROLL_X 0x80u       /* kind $22 shakes again once the scroll's pixel X within its screen is this or more */
 #define MARKER_SLOT 0x16u               /* the slot kind $2A moves to mark where it heads */
 
@@ -41,12 +42,14 @@ static void set_place(Object *o, uint16_t x, uint16_t y)
     object_set_px_y(o, y);
 }
 
-/* @routine 0CAD:165 WatchVramForMark: kind $21. Its record (sprite set 6, frame 7) in state 0; then while the map entry it watches
-   still holds tile $x43 it waits; otherwise its event is recorded and it goes. */
+/* @routine 0CAD:165 WatchVramForMark: kind $21. Its record (sprite set 6, frame 7) in state 0; then while the cell it watches holds the
+   tile piece's standing script (tile $x43 in the original's picture: written by the piece's scripts 3 and 4 every frame the piece
+   lives, replaced by script 5 at its last break) it waits; otherwise its event is recorded and it goes. */
 void stage7s_kind_21(unsigned slot)
 {
     Object *o = &g.objects[slot];
     MapPlace at;
+    uint8_t kind;
 
     if (o->state == 0) {
         (void)object_load_record(slot);
@@ -54,7 +57,11 @@ void stage7s_kind_21(unsigned slot)
         o->frame = 7;
     }
     at = stage7s_watch_place();
-    if ((map_get(at.column, at.row).tile & 0xFFu) == MARK_TILE_LOW)   /* the low byte of the tile, as the reference compares the word's */
+
+    terrain_anchor_world(terrain_world_x(object_px_x_signed(o)), terrain_world_y(object_px_y_signed(o)));
+    kind = terrain_kind_near(at);
+    terrain_anchor_clear();
+    if (kind == MARK_KIND)
         return;
     (void)record_object_event(slot);
     object_clear(slot);
@@ -136,12 +143,12 @@ void stage7s_kind_23(unsigned slot)
         (void)object_load_record(slot);
         w->wait = stage7s_block_wait(o->start_arg);
         if (o->start_arg == 0)
-            draw_tile_script(6, 0);
+            draw_tile_script(o, 6, 0);
         break;
     case 1:
         if (--w->wait != 0)
             break;
-        draw_tile_script((uint8_t)(o->start_arg + 7u), 0);
+        draw_tile_script(o, (uint8_t)(o->start_arg + 7u), 0);
         o->state++;
         break;
     case 2:

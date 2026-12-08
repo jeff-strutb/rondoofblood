@@ -17,13 +17,10 @@
 
 static const CameraStage *camera(void)
 {
-    unsigned stage = g.stage & STAGE_INDEX_MASK;
-    bool secret = (g.stage & STAGE_SECRET_BIT) != 0;
-
     for (unsigned i = 0; i < CAMERA_STAGES; i++)
-        if (camera_stages[i].stage == stage && camera_stages[i].secret == secret)
+        if (stage_same_route(camera_stages[i].stage, g.stage))
             return &camera_stages[i];
-    fprintf(stderr, "rondo: the camera has no tables for stage %u%s\n", stage, secret ? " (secret)" : "");
+    fprintf(stderr, "rondo: the camera has no tables for level %u%s%s\n", (unsigned)g.stage.level, g.stage.route_second ? " second route" : "", g.stage.secret ? " (secret)" : "");
     exit(1);
 }
 

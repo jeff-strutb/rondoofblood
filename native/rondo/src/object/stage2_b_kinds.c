@@ -25,7 +25,6 @@
 #define SCRIPT_ENDED 0x80u
 #define SCRIPT_SLOT_DOOR 8u             /* the slot the stage's door script starts in */
 #define SCRIPT_KIND_ONE 1u
-#define STAGE_FIELD_8C_LEAVE 0x80u      /* the stage's way out, set with sub step 3 */
 #define SUB_STEP_LEAVE 3u
 #define SCROLL_BIT_WEST 0x08u           /* the flag bit that makes the scroll's start the limit: the camera may not go back */
 #define SPRITE_SET_PICTURES 6u
@@ -145,7 +144,7 @@ void stage2_kind_44(unsigned slot)
         return;
     if (o->hit_taken == 0 || o->hit_taken >= 0x03u)
         return;
-    g.exit_route = (uint8_t)(0x80u | o->start_arg);
+    g.exit_route = exit_route_arrived_with(o->start_arg);
     g.sub_step = SUB_STEP_LEAVE;
     music_fade(MUSIC_FADE_CD_SHORT);
 }
@@ -175,7 +174,7 @@ void stage2_kind_40(unsigned slot)
     PLAYER_PAD_FORCED(&g.objects[0]) = 0;
     if (g.script_slots[SCRIPT_SLOT_END].script != 0)
         return;
-    g.exit_route = STAGE_FIELD_8C_LEAVE;
+    g.exit_route = exit_route_arrived_number(0);
     g.sub_step = SUB_STEP_LEAVE;
 }
 

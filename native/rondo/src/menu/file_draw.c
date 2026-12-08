@@ -142,9 +142,9 @@ void menu_draw_slot_percent(unsigned row)
  */
 void menu_draw_slot_continues_and_face(void)
 {
-    const SaveSlot *s = slot_data(g.save_slot);
+    const SaveSlot *s = slot_data(menu_chosen_slot());
     MapPlace at = CONTINUES;
-    unsigned face = g.menu_slot_progress[menu_slot_index(g.save_slot)];
+    unsigned face = g.menu_slot_progress[menu_chosen_slot()];
 
     /* the continues are a number 0 to 999 (state.h): the hundreds digit, then the tens and units */
     if (s->continues > 999)
@@ -158,7 +158,7 @@ void menu_draw_slot_continues_and_face(void)
 /* The slot's score total, high byte first, as six digits from `at`. */
 static void draw_score(MapPlace at)
 {
-    const SaveSlot *s = slot_data(g.save_slot);
+    const SaveSlot *s = slot_data(menu_chosen_slot());
 
     if (s->score_total > 999999)
         menu_stop("DrawSlotScore", s->score_total, 1000000);

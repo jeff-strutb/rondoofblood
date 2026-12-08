@@ -117,16 +117,23 @@ static void table_step(uint32_t *line, RasterStep step)
     *line = step.line;
 }
 
-/* The sprite palette 0's colours 1 to 15 flattened from `line`, and put back at the frame's end. */
+/* The original's flatten step (reference system/raster.c:794-826 flatten_colours, a step of effects 8, 23, 25 and 29).
+   The sprite palette 0's colours 1 to 15 flattened from `line`, and put back at the frame's end. In the same step the original writes the
+   VDC's control as the game's own copy ANDed with FlickerMasks[frame count & 1] (system/raster.c:818-821; masks $BF and $FF): on the frames
+   whose count is even the sprite enable (bit 6) is cleared from `line` to the frame's end, on the odd ones it is set again from `line`. */
 static void flatten_colours(uint32_t line)
 {
     uint16_t saved[SPRITE_PALETTE_COUNT];
 
     palette_read(SPRITE_PALETTE_FIRST, SPRITE_PALETTE_COUNT, saved);
     for (unsigned i = 0; i < SPRITE_PALETTE_COUNT; i++)
-        split_line_event(line, NPCE_LINE_PALETTE + (int)(SPRITE_PALETTE_FIRST + i), FLAT_COLOUR);
+        split_line_event(line + RASTER_FLATTEN_PALETTE_LAG, NPCE_LINE_PALETTE + (int)(SPRITE_PALETTE_FIRST + i), FLAT_COLOUR);
     for (unsigned i = 0; i < SPRITE_PALETTE_COUNT; i++)
         split_line_event(FRAME_END_LINE, NPCE_LINE_PALETTE + (int)(SPRITE_PALETTE_FIRST + i), saved[i]);
+    if ((raster_flicker_mask(g.frame_count & 1u) & 0x40u) != 0)
+        split_line_event(line + RASTER_FLATTEN_CONTROL_LAG, NPCE_LINE_SPRITES_ON, 1);
+    else
+        split_line_event(line + RASTER_FLATTEN_CONTROL_LAG, NPCE_LINE_SPRITES_ON, 0);
 }
 
 /*
@@ -215,7 +222,6 @@ static void effect_6_7(uint32_t first, int words)
 static void effect_8(uint32_t first)
 {
     uint32_t line;
-    uint8_t mask;
 
     band_y_high_add(5, 1);
     write_band(first, 5);
@@ -230,9 +236,6 @@ static void effect_8(uint32_t first)
     split_sprites_off_from(line);
     line = 160;                                             /* compare $E0 = 224 */
     flatten_colours(line);
-    mask = raster_flicker_mask(g.frame_count & 1u);
-    if (!(mask & 0x40u))
-        split_sprites_off_from(line);
 }
 
 /* Effects 9 and 10: two bands of a three-step split, the last at a fixed Y. */

@@ -15,6 +15,7 @@
 #include "object/contact.h"
 #include "object/stage2.h"
 #include "object/stage7.h"
+#include "object/terrain_grid.h"
 #include "player/player.h"
 #include "system/channels.h"
 #include "system/progress.h"
@@ -24,12 +25,6 @@
 
 #define PICTURE_SPRITES 6               /* the sprite set the stage's pictures use */
 #define PARTNER(o) ((o)->start_arg)     /* the slot of the object it waits on */
-
-/* The tile number in the map at a place (the low byte of the original's map word). */
-static uint8_t map_tile_low(unsigned column, unsigned row)
-{
-    return (uint8_t)map_get(column, row).tile;
-}
 
 /* ---- kind $20: a still picture ---- */
 
@@ -91,14 +86,11 @@ void stage7_kind_23(unsigned slot)
 
 /* ---- kind $2F: the secret wall ---- */
 
-#define SECRET_WALL_COLUMN 62           /* the map place whose tile shows the wall is still there */
-#define SECRET_WALL_ROW 22
-#define SECRET_WALL_TILE 0x17
+#define SECRET_WALL_PIECE_BIT 0x02u    /* g.pieces_broken: the stage's tile piece 1 (the wall column in front of the secret) has broken */
 #define SECRET_SUB_STEP 3
 #define SECRET_LIST_CHANNEL 6
 #define SECRET_LIST 0x85
 #define SECRET_EXIT_STEP 2
-#define EXIT_ROUTE_SECRET 0x80          /* g.exit_route: the secret route taken */
 
 /*
  * @routine 0BFF:451 SecretWallByState0BFF
@@ -109,7 +101,7 @@ void stage7_kind_23(unsigned slot)
  * @routine 0BFF:4CA ReturnFromStep0BFF
  * @routine 0BFF:4CB StateOnUnlessField8CSet0BFF
  * WHAT IT DOES: Kind $2F. State 0 loads the record and places it by the screen's Y; 1, when the player may take a door and hits it
- * lightly while its tile still stands, counts the route on, opens the secret with list $85 on channel 6 (sub-step 3); 2 waits for
+ * lightly once the tile piece 1 in front of it has broken (the tile $17 its last script draws there; the picture has $17 there before it as well), counts the route on, opens the secret with list $85 on channel 6 (sub-step 3); 2 waits for
  * the exit's second step; 3 marks the secret route; 4 goes on unless that route is marked; 5 goes on; 6 nothing.
  */
 void stage7_kind_2f(unsigned slot)
@@ -124,9 +116,9 @@ void stage7_kind_2f(unsigned slot)
     case 1:
         if (g.door_ready == 0 || o->hit_taken == 0 || o->hit_taken >= 3)
             break;
-        if (map_tile_low(SECRET_WALL_COLUMN, SECRET_WALL_ROW) != SECRET_WALL_TILE)
+        if ((g.pieces_broken & SECRET_WALL_PIECE_BIT) == 0)
             break;
-        g.exit_route++;
+        exit_route_number_up(&g.exit_route);
         g.sub_step = SECRET_SUB_STEP;
         list_channel_start(SECRET_LIST_CHANNEL, LIST_KIND_ONCE, SECRET_LIST);
         o->state++;
@@ -137,10 +129,10 @@ void stage7_kind_2f(unsigned slot)
         break;
     case 3:
         o->state++;
-        g.exit_route |= EXIT_ROUTE_SECRET;
+        exit_route_arrive(&g.exit_route);            /* the secret route taken: the arrived flag */
         break;
     case 4:
-        if ((g.exit_route & EXIT_ROUTE_SECRET) == 0)
+        if (!exit_route_arrived_test(g.exit_route))
             o->state++;
         break;
     case 5:
@@ -156,9 +148,9 @@ void stage7_kind_2f(unsigned slot)
 
 /* ---- kind $30: the gate ---- */
 
-#define GATE_WALL_COLUMN 24             /* the map place whose tile shows the gate's wall still stands */
+#define GATE_WALL_COLUMN 24             /* the ring place of the first cell of the wall's tile script (item 9, the whole wall kind $52 draws) */
 #define GATE_WALL_ROW 16
-#define GATE_WALL_TILE 0x19
+#define GATE_WALL_KIND 3                /* the terrain kind that script gives the cell (tile $19); the broken wall's script (item $0A) gives it kind 0 */
 #define GATE_OPEN 3
 #define GATE_TILE_ITEM 0x0C
 
@@ -168,16 +160,26 @@ void stage7_kind_2f(unsigned slot)
  */
 static bool gate_may_open(const Object *o)
 {
-    if (map_tile_low(GATE_WALL_COLUMN, GATE_WALL_ROW) == GATE_WALL_TILE)
+    MapPlace wall = { GATE_WALL_COLUMN, GATE_WALL_ROW };
+    uint8_t kind;
+
+    terrain_anchor_world(terrain_world_x(object_px_x_signed(o)), terrain_world_y(object_px_y_signed(o)));
+    kind = terrain_kind_near(wall);
+    terrain_anchor_clear();
+    if (kind == GATE_WALL_KIND)
         return false;
     return g.objects[stage7_slot(PARTNER(o))].kind == 0;
 }
 
-/* The gate opened: the save file's byte cleared and its tiles drawn. */
-static void open_gate(void)
+/* The gate opened: the terrain attribute it rewrites cleared and its tiles drawn. */
+static void open_gate(const Object *o)
 {
-    save_gate_mark_clear();                 /* the byte $4C of the save file */
-    draw_tile_script(GATE_TILE_ITEM, 0);
+    {
+        static const uint8_t cleared[1] = { 0 };
+
+        terrain_rewrite_at(TERRAIN_REWRITE_STAGE7, 0, cleared, sizeof cleared);     /* the attribute buffer's byte $4C (reference stage0607_ram_c.c:95) */
+    }
+    draw_tile_script(o, GATE_TILE_ITEM, 0);
 }
 
 /*
@@ -197,13 +199,13 @@ void stage7_kind_30(unsigned slot)
         if (gate_may_open(o)) {
             o->frame = GATE_OPEN;
             o->state = GATE_OPEN;
-            open_gate();
+            open_gate(o);
         }
         break;
     case 1:
         if (gate_may_open(o)) {
             o->state++;
-            open_gate();
+            open_gate(o);
         }
         break;
     case 2:
@@ -212,7 +214,7 @@ void stage7_kind_30(unsigned slot)
         break;
     default:                            /* the reference's last branch, for every state from 3 on (stage0607_ram_c.c:141) */
         if (gate_may_open(o))
-            open_gate();
+            open_gate(o);
         break;
     }
 }
@@ -224,11 +226,8 @@ void stage7_kind_30(unsigned slot)
 #define DOOR_REST_Y 0x7E
 #define DOOR_FALL 0x28
 #define DOOR_TILE_ITEM 0x0D
-#define DOOR_CHECK_COLUMN 20            /* the map place whose tile shows the door's tiles are drawn */
-#define DOOR_CHECK_ROW 14
-#define DOOR_CHECK_TILE 0xD0
 #define PARTNER_READY_STATE 2
-#define DOOR_SCROLL_BEYOND_X 0x0100u    /* the door redraws its tiles only while the scroll is on screen 0 (below this X) */
+#define DOOR_SCROLL_BEYOND_X 0x0100u    /* the door redraws its tiles only while the scroll is on screen 0 (below this X): the reference redraws when the picture's tile at its place is not the door's (RedrawIfTileChanged0BFF), a camera restore, which redraws the same cells with the same kinds; native keeps the cells, so the redraw is unconditional here and idempotent */
 
 /*
  * @routine 0BFF:369 SetRow7EAndDraw0BFF
@@ -239,7 +238,7 @@ static void door_rest(Object *o)
 {
     object_set_px_y_in_screen(o, DOOR_REST_Y);
     o->state++;
-    draw_tile_script(DOOR_TILE_ITEM, 0);
+    draw_tile_script(o, DOOR_TILE_ITEM, 0);
 }
 
 /*
@@ -278,8 +277,8 @@ void stage7_kind_31(unsigned slot)
             door_rest(o);
         break;
     default:                            /* the reference's last branch, for every state from 3 on (OpenWhenPartnerReady0BFF, stage07_calls_c.c:3846-3849) */
-        if (scroll_level_x(0) < DOOR_SCROLL_BEYOND_X && map_tile_low(DOOR_CHECK_COLUMN, DOOR_CHECK_ROW) != DOOR_CHECK_TILE)
-            draw_tile_script(DOOR_TILE_ITEM, 0);
+        if (scroll_level_x(0) < DOOR_SCROLL_BEYOND_X)
+            draw_tile_script(o, DOOR_TILE_ITEM, 0);
         break;
     }
 }
@@ -508,11 +507,21 @@ void stage7_kind_45(unsigned slot)
 
 /*
  * @routine 0BFF:1C3 FillEightWithArgThenClear0BFF
- * WHAT IT DOES: Kind $48. Records its event and goes. (The original also stored its start argument in eight bytes at $7E70 that
- * nothing reads; they are not kept.)
+ * WHAT IT DOES: Kind $48. Stores its start argument in the eight bytes from $7E70 of the attribute buffer, records its event and goes.
+ * Those eight bytes are the attributes (terrain values) of tiles $270 to $277: every cell of the section that holds one of those
+ * tiles takes the kind the argument names (the stage's rewriter, slots 1 to 8). The stage's data gives the argument 0 (section 1)
+ * and 3 (section 5).
  */
+#define FILL_SLOT_FIRST 1u              /* the rewriter's slots of the eight bytes (slot 0 is the gate's) */
+#define FILL_BYTES 8u
+
 void stage7_kind_48(unsigned slot)
 {
+    uint8_t values[FILL_BYTES];
+
+    for (unsigned i = 0; i < FILL_BYTES; i++)
+        values[i] = g.objects[slot].start_arg;
+    terrain_rewrite_at(TERRAIN_REWRITE_STAGE7, FILL_SLOT_FIRST, values, FILL_BYTES);
     (void)record_object_event(slot);
     object_clear(slot);
 }
@@ -571,7 +580,7 @@ void stage7_kind_4e(unsigned slot)
     }
     if (OBJECT_OWN(SwappedTiles, o)->held == 2) {
         OBJECT_OWN(SwappedTiles, o)->held--;
-        draw_tile_script((uint8_t)(o->start_arg + SWAP_HIT_TILES), 0);
+        draw_tile_script(o, (uint8_t)(o->start_arg + SWAP_HIT_TILES), 0);
     }
     if (o->hit_taken != 0 && o->hit_taken < 3) {
         if (OBJECT_OWN(SwappedTiles, o)->held == 0) {
@@ -583,7 +592,7 @@ void stage7_kind_4e(unsigned slot)
     if (OBJECT_OWN(SwappedTiles, o)->held == 0)
         return;
     OBJECT_OWN(SwappedTiles, o)->held = 0;
-    draw_tile_script((uint8_t)(o->start_arg + SWAP_REST_TILES), 0);
+    draw_tile_script(o, (uint8_t)(o->start_arg + SWAP_REST_TILES), 0);
     o->frame = 0;
 }
 
@@ -729,18 +738,18 @@ void stage7_kind_52(unsigned slot)
 
     if (o->state == 0) {
         (void)object_load_record(slot);
-        draw_tile_script(WALL_TILES, 0);
+        draw_tile_script(o, WALL_TILES, 0);
         return;
     }
     if (o->state != 1)
         return;
     if (object_x_screen(o) != 0) {
-        draw_tile_script(WALL_TILES, 0);
+        draw_tile_script(o, WALL_TILES, 0);
         return;
     }
     if (o->hit_taken != 5)
         return;
-    draw_tile_script(WALL_BROKEN_TILES, 0);
+    draw_tile_script(o, WALL_BROKEN_TILES, 0);
     sound_play(SOUND_WALL_BROKEN);
     o->vy = WALL_BURST_UP;
     object_apply_velocity_y(slot);

@@ -24,7 +24,7 @@ typedef struct MenuData {
     FrameList frame_lists[FRAME_LIST_COUNT];            /* only the lists the scene's objects play */
     DebrisPiece debris[DEBRIS_PIECES];
     int16_t slide_speeds[2][MENU_SLIDE_ARGUMENTS];      /* by axis, then start argument */
-    uint8_t stage_select_stages[STAGE_SELECT_ENTRIES];
+    StageId stage_select_stages[STAGE_SELECT_ENTRIES];
     FileMenuText stage_select_texts[STAGE_SELECT_ENTRIES];
     uint8_t stage_select_voices[MENU_VOICES];
     /* The palette effects' lists by list number, only those the front end starts (NULL for the others). */
@@ -34,7 +34,7 @@ typedef struct MenuData {
     const EffectColour *colours[MENU_LISTS];            /* kind 4 */
     const OverlayCopyList *copy_lists[MENU_COPY_LISTS]; /* kind 3 channels', by the list number's low seven bits */
     VramPieceList vram_lists[MENU_LISTS];               /* by number; busy NULL for a list no channel runs */
-    uint8_t start_stages[2][START_STAGE_ENTRIES];       /* by whether the held code is on, then progress */
+    StageId start_stages[2][START_STAGE_ENTRIES];       /* by whether the held code is on, then progress */
     const MenuGlyphString *glyph_strings[MENU_GLYPH_STRINGS];
     TileWord glyph_places[MENU_GLYPH_ARGUMENTS];
     uint8_t glyph_numbers[MENU_GLYPH_STEPS];

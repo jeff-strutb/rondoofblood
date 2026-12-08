@@ -270,8 +270,8 @@ static void block_lists_static(void)
         block_cells[list] = n;
         tg_print("static const Stage8MapCell block_cells_%u[] = {", list);
         for (unsigned i = 0; i < n; i++)
-            tg_print("%s{ { %u, %u }, { %u, %u } },", i % 4 == 0 ? "\n    " : " ", cells[i].place.column, cells[i].place.row,
-                     cells[i].entry.tile, cells[i].entry.palette);
+            tg_print("%s{ { %u, %u }, { %u, %u }, %u },", i % 4 == 0 ? "\n    " : " ", cells[i].place.column, cells[i].place.row,
+                     cells[i].entry.tile, cells[i].entry.palette, tg_terrain_kind(STAGE, false, cells[i].entry.tile));
         tg_print("\n};\n");
     }
 }
@@ -422,6 +422,8 @@ static void emit(void)
         tg_print("%s{ %u, %u },", i % 8 == 0 ? "\n        " : " ", p.column, p.row);
     }
     tg_print("\n    },\n");
+    /* the terrain kinds of the two tiles the block draws where it lands (object/stage8_lift.c BLOCK_TILE_A $01CF and BLOCK_TILE_B $017E: tiles $1CF and $17E) */
+    tg_print("    .block_tile_kinds = { %u, %u },\n", tg_terrain_kind(STAGE, false, 0x1CFu), tg_terrain_kind(STAGE, false, 0x17Eu));
 
     /* the stage's bank $19 */
     tg_u8_array("chain_waits", 24, chain_wait);

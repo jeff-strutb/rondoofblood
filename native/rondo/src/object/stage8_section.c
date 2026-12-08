@@ -9,6 +9,7 @@
 #include "math/math.h"
 #include "object/stage2.h"
 #include "object/stage8.h"
+#include "object/terrain_grid.h"
 
 #define SECTION_BUILT 2u
 #define EVENT_SENDING 0x04u             /* event flags byte 0, bit 2: the leapers come */
@@ -31,7 +32,7 @@ OBJECT_OWN_FITS(Stage8Sender);
 static void build_section_2_and_clear(unsigned slot)
 {
     g.section_index = SECTION_BUILT;
-    stage_lists_expand(g.stage, SECTION_BUILT);
+    terrain_record_load(SECTION_BUILT);
     g.restart_entry = SECTION_BUILT;
     object_clear(slot);
 }

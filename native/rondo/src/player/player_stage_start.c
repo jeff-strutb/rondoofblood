@@ -12,6 +12,7 @@
 #include "hud/hud.h"
 #include "player/player.h"
 #include "player/player_hurt.h"
+#include "system/stage.h"
 #include "system/state.h"
 
 /*
@@ -64,7 +65,7 @@ void player_stage_start_reset(unsigned program)
  */
 void player_stage_start(void)
 {
-    int program = player_stage_program(g.stage & 0x3F, (g.stage & 0x80) != 0);
+    int program = player_stage_program(g.stage);
 
     if (program >= 0)
         player_stage_start_reset((unsigned)program);

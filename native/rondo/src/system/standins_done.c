@@ -13,12 +13,13 @@
 #include "object/object.h"
 #include "object/stage4.h"
 #include "object/stage4_s2.h"
+#include "object/terrain_grid.h"
 #include "player/player_objects.h"
 #include "player/player_state.h"
+#include "system/stage.h"
 #include "system/state.h"
 #include "video/video.h"
 
-#define STAGE_4 4u                      /* the stage index whose overlay (07CD) has the records at $9CDA */
 #define KEEP_TRACK_FLAGS 0x18u          /* g.stage_flags: bit 3 (the fade's end sends a sound) and bit 4 (the CD plays on) */
 
 #define BIT_ROWS 4u                     /* the rows one clearing step runs */
@@ -31,12 +32,12 @@
  * @routine 024F:277 ExpandStageListsE (07CF:277)
  * WHAT IT DOES: Builds the stage's list buffer from the record of the current stage section (g.section_index), with stage 4's
  * overlay's table of records (the one at $9CDA): the record's first eight bytes, then runs of one value stored at the places the
- * record names. Always stage 4's records, whatever the stage index holds: it is the code of that overlay.
+ * record names. It is the code of stage 4's overlay (07CD), called only by stage 4's objects (object/stage4_a.c), so the stage's records are stage 4's.
  * WAITS: no.
  */
 void expand_stage_lists_e(void)
 {
-    stage_lists_expand(STAGE_4, g.section_index);
+    terrain_record_load(g.section_index);
 }
 
 /*

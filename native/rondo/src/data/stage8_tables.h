@@ -161,6 +161,7 @@ Stage8LiftPiece stage8_lift_room_piece(unsigned slot);
 uint8_t stage8_block_line(uint8_t number);
 uint8_t stage8_block_wait(uint8_t number);
 MapPlace stage8_block_tiles_place(uint8_t number);
+uint8_t stage8_block_tile_kind(unsigned which);          /* the terrain kind of the block's tile A (0) or B (1) */
 
 /* ---- the stage's bank $19 (the record's sector 0D2D), which the objects' overlay's stubs map at $C000 ---- */
 /* The swinging chain (kinds $43 and $44): the frames each link (0 to 7, the head 7) waits by its start argument
@@ -190,6 +191,7 @@ uint8_t stage8_hidden_key_of_item(uint8_t item);
 typedef struct Stage8MapCell {
     MapPlace place;
     npce_map_entry entry;
+    uint8_t kind;                       /* the terrain kind of the entry's tile */
 } Stage8MapCell;
 #define STAGE8_BLOCK_LIST_CELLS_MAX 256u
 unsigned stage8_block_list_cells(unsigned list, Stage8MapCell *out, unsigned max);

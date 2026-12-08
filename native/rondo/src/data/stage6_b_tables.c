@@ -195,9 +195,12 @@ Stage6Box stage6_hit_box_92(uint8_t frame)
     return stage6_b_data.hit_boxes_92[inside((uint8_t)(frame - FIRST_BOX_92), STAGE6_B_HIT_BOXES_92, __func__)];
 }
 
+/* HitBoxByFrame0A9F_5F4 (@routine 0A9F:5F4, objects/leaf_c.c:545): the row's offset is (uint8_t)((uint8_t)(frame - $AD) << 2), a byte, so the row is
+   the frame less $AD within 64 rows: kind $36's first frame (frame 0, before its record is loaded) is row 19. The table has 32 rows ($DC3D to
+   $DCBD, then code); a row past them reads code bytes there. */
 Stage6Box stage6_hit_box_ad(uint8_t frame)
 {
-    return stage6_b_data.hit_boxes_ad[inside((uint8_t)(frame - FIRST_BOX_AD), STAGE6_B_HIT_BOXES_AD, __func__)];
+    return stage6_b_data.hit_boxes_ad[inside((uint8_t)(frame - FIRST_BOX_AD) & 0x3Fu, STAGE6_B_HIT_BOXES_AD, __func__)];
 }
 
 uint8_t stage6_staggers_in_state(uint8_t state)

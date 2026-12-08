@@ -58,6 +58,7 @@ void tg_vram_bank0_rewritten(bool rewritten);  /* vram.c */
 #define COMMAND_SCRIPT_1 1u
 #define COMMAND_START_LIST_AND_CLEAR 0u
 #define COMMAND_START_LIST 12u
+#define COMMAND_LOAD_BANKS 15u
 #define COMMAND_SCRIPT_2 6u
 #define COMMAND_SCRIPT_3 7u
 #define COMMAND_PLACE_NEXT 13u
@@ -99,6 +100,15 @@ static bool list_reached[128];
 static bool effect_reached[256];        /* a script operand is a byte: the numbers are checked against EFFECT_LISTS_MAX below */
 static bool fade_reached[256];
 static bool vram_reached[256];
+/* Command 15 (EndingCommandLoadBanks, 010D:1A5) reads the ADPCM memory into RAM banks $10 to $17; the script holds it once.
+   The scene loads leave other bytes in those banks, so a list whose entries read them sees the scenes' bytes if it ran before the
+   command and the ADPCM memory's after it (the original's banks at the opening: the scenes' bytes up to the command, the ADPCM
+   memory's, bank for bank, from the command on). A list the script starts at the command's time or later runs its entries after
+   the copy. */
+static bool banks_loaded;
+static unsigned banks_time;
+static bool vram_timed[256];
+static unsigned vram_time[256];
 #define TAG "e"
 
 /* The numbers of the palette effect scripts the ending's objects start (ending_objects.c and ending_credits.c). */
@@ -158,6 +168,16 @@ static void step(const uint8_t *s, unsigned length)
             if (s[3] >= 0x80u)
                 tg_fail("ending: the script starts the video-memory list %u", s[3]);
             vram_reached[s[3]] = true;
+            if (!vram_timed[s[3]] || time < vram_time[s[3]]) {
+                vram_timed[s[3]] = true;
+                vram_time[s[3]] = time;
+            }
+        }
+        if (command == COMMAND_LOAD_BANKS) {
+            if (banks_loaded)
+                tg_fail("ending: the script loads the RAM banks twice");
+            banks_loaded = true;
+            banks_time = time;
         }
         if (command == COMMAND_SCRIPT_1 || command == COMMAND_SCRIPT_2 || command == COMMAND_SCRIPT_3) {
             if (s[3] >= 0x80u)
@@ -236,13 +256,14 @@ static void print_copy_list(unsigned list)
 
         if (n == COPY_STEPS_MAX)
             tg_fail("ending: copy list %u has no end within %u steps", list, COPY_STEPS_MAX);
-        /* a map place made at a width of 65536 columns is the map entry itself, in its column */
-        s = copy_step_decode(bank_at(place), (uint16_t)place, 0x10000u);
-        tg_print("    { %s, %u, %u, %u, { %u, %u }, { %u, %u }, 0x%04X, 0x%04X, %u },\n",
+        /* the copy lists run under the 64 x 64 map */
+        s = copy_step_decode(bank_at(place), (uint16_t)place, SCREEN_MAP_COLUMNS);
+        tg_check_copy_step(&s, "ending copy list");
+        tg_print("    { %s, %u, %u, %u, { %u, %u }, { %u, %u }, { %u, %u }, { %u, %u }, %u },\n",
                  s.kind == COPY_STEP_END ? "COPY_STEP_END" : s.kind == COPY_STEP_HOLD ? "COPY_STEP_HOLD" :
                  s.kind == COPY_STEP_RESTART ? "COPY_STEP_RESTART" : "COPY_STEP_COPY", s.hold, (unsigned)s.from_tiles,
                  (unsigned)s.to_tiles, s.tile_from.tile, s.tile_from.word, s.tile_to.tile, s.tile_to.word, s.map_from.column,
-                 s.map_to.column, s.count);
+                 s.map_from.row, s.map_to.column, s.map_to.row, s.count);
         if (s.kind == COPY_STEP_END || s.kind == COPY_STEP_RESTART) {
             n++;
             break;
@@ -262,6 +283,8 @@ static void emit(void)
     memset(effect_reached, 0, sizeof effect_reached);
     memset(fade_reached, 0, sizeof fade_reached);
     memset(vram_reached, 0, sizeof vram_reached);
+    memset(vram_timed, 0, sizeof vram_timed);
+    banks_loaded = false;
     tg_vram_reset();
     gen_overlay_reset();
     script();
@@ -270,8 +293,16 @@ static void emit(void)
     for (unsigned i = EFFECT_LISTS_MAX; i < 256u; i++)
         if (effect_reached[i] || fade_reached[i] || vram_reached[i])
             tg_fail("the ending starts list %u, past the %u lists", i, EFFECT_LISTS_MAX);
-    for (unsigned i = 0; i < sizeof OBJECT_VRAM_LISTS / sizeof OBJECT_VRAM_LISTS[0]; i++)
-        vram_reached[OBJECT_VRAM_LISTS[i]] = true;
+    /* The lists the objects start run after the script's early commands: the credits' ($18 to $1B) and list $0D (the game's
+       order of lists at the opening: $0D follows the lists $02 and $03 the script starts at and after the command). A script
+       start of one of them before the command would put it before the copy: that stops the build. */
+    for (unsigned i = 0; i < sizeof OBJECT_VRAM_LISTS / sizeof OBJECT_VRAM_LISTS[0]; i++) {
+        unsigned n = OBJECT_VRAM_LISTS[i];
+
+        if (vram_timed[n] && banks_loaded && vram_time[n] < banks_time)
+            tg_fail("ending: list %u is an object's and the script starts it before the RAM banks are loaded", n);
+        vram_reached[n] = true;
+    }
     for (unsigned i = 0; i < sizeof OBJECT_EFFECT_SCRIPTS / sizeof OBJECT_EFFECT_SCRIPTS[0]; i++)
         effect_reached[OBJECT_EFFECT_SCRIPTS[i]] = true;
     for (unsigned i = 0; i < 128u; i++)
@@ -287,11 +318,26 @@ static void emit(void)
     for (unsigned i = 0; i < EFFECT_LISTS_MAX; i++)
         if (fade_reached[i])
             gen_overlay_fade_list(TAG, i, ending_effect_fade_list((uint8_t)i));
-    for (unsigned i = 0; i < EFFECT_LISTS_MAX; i++)
-        if (vram_reached[i]) {
-            snprintf(name, sizeof name, "vram_%02X", i);
-            tg_vram_list(name, ending_vram_list((uint8_t)i).entries);
+    /* The video-memory lists, in two passes: those that run before command 15 read the banks as the scene loads left them, the
+       rest after the ADPCM memory is in them. */
+    for (unsigned pass = 0; pass < 2u; pass++) {
+        if (pass == 1u && banks_loaded) {
+            static uint8_t adpcm[ADPCM_BANK_BLOCKS * ADPCM_BANK_BLOCK_BYTES];
+
+            if (adpcm_fixed_read(adpcm, sizeof adpcm) != sizeof adpcm)
+                tg_fail("ending: the fixed ADPCM memory is not %u bytes", (unsigned)sizeof adpcm);
+            for (unsigned block = 0; block < ADPCM_BANK_BLOCKS; block++)
+                scene_banks_from_adpcm(block, adpcm + block * ADPCM_BANK_BLOCK_BYTES);
         }
+        for (unsigned i = 0; i < EFFECT_LISTS_MAX; i++) {
+            bool after = banks_loaded && (!vram_timed[i] || vram_time[i] >= banks_time);
+
+            if (vram_reached[i] && after == (pass == 1u)) {
+                snprintf(name, sizeof name, "vram_%02X", i);
+                tg_vram_list(name, ending_vram_list((uint8_t)i).entries);
+            }
+        }
+    }
     if (copy_list_count() != ENDING_COPY_LISTS)
         tg_fail("ending: the bank's copy lists' table holds %u lists, not %u", copy_list_count(), ENDING_COPY_LISTS);
     for (unsigned i = 0; i < ENDING_COPY_LISTS; i++)

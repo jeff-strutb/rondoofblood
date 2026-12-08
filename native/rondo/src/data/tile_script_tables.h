@@ -35,6 +35,7 @@ typedef struct TileOp {
     uint8_t high;
     const uint8_t *tiles;               /* TILE_OP_TILES: `count` tiles */
     MapPlace place;
+    const uint8_t *kinds;               /* an op that writes entries: the terrain kind of each tile it writes (`count` of them, 1 for a literal) */
 } TileOp;
 
 typedef struct TileScript {

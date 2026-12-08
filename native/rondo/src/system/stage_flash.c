@@ -18,7 +18,6 @@
 #define FLASH_STEPS 4
 #define FLASH_SOUND 0x71
 #define FLASH_FRAME_TIME 4
-#define ROUTE_LOCK 0x80                 /* g.exit_route bit 7: set when the flash is over */
 
 /* The flash object's own state: its frame timer and its list counter. */
 typedef OBJECT_OWN_VIEW {
@@ -80,7 +79,7 @@ void flash_step_timer(unsigned slot)
         return;
     }
     o->state++;
-    g.exit_route |= ROUTE_LOCK;
+    exit_route_arrive(&g.exit_route);       /* the arrived flag: set when the flash is over */
     sound_play(FLASH_SOUND);
 }
 
@@ -94,7 +93,7 @@ void flash_next_state_by_kind_bits(unsigned slot)
     Object *o = flash_object("flash_next_state_by_kind_bits", slot);
     unsigned low;
 
-    if (g.exit_route & ROUTE_LOCK)
+    if (exit_route_arrived_test(g.exit_route))
         return;
     o->state++;
     FLASH_TIMER(o) = FLASH_FRAME_TIME;

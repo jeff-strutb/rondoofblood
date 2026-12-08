@@ -36,6 +36,7 @@ typedef struct Stage9Side {             /* a side's X and its X speed */
 typedef struct Stage9Cells {
     uint8_t count;
     uint16_t words[STAGE9_RIPPLE_CELLS_MAX];
+    uint8_t kinds[STAGE9_RIPPLE_CELLS_MAX];     /* the terrain kind of each word's tile */
 } Stage9Cells;
 typedef struct Stage9Ripple {
     int16_t dx, dy;                     /* the column's point from the object (signed) */

@@ -26,7 +26,6 @@
 #define TILE_WORDS 16u                  /* a tile: 8 x 8 texels, planar, 16 words */
 #define CELL_TILES 4u                   /* a sprite cell: 16 x 16 texels, four tiles */
 #define TILE_COUNT 2048u                /* the pattern store's tiles */
-#define MAP_ENTRIES 4096u               /* the map's entries, whatever its width and height (at most this many are shown) */
 #define SPRITE_LIST_MAX 64
 #define PALETTE_COLOURS 512
 #define PIXEL_BLANK_TILE 0x0110         /* the tile ClearScreenState writes over the whole map */
@@ -37,11 +36,18 @@ void video_reset(void);                 /* the state as at power-on: map, tiles,
 void video_state_loaded(void);          /* a save state was loaded into the state below: all of it sent again (development aid) */
 
 /* ---- the map ---- */
-/* The map's width now (map_size_set); 32 until the game sets another. */
-unsigned map_columns(void);
-/* ex_scrsiz: the map's size. The entries are kept in order along the rows, so a map written for one width shows cut up at
-   another, as the console's did. */
-void map_size_set(unsigned columns, unsigned rows);
+/* The shapes the game sets the map to (ex_scrsiz): each has its own grid, keyed by column and row. */
+typedef enum MapShape {
+    MAP_SHAPE_START,                    /* 32 columns by 32 rows: as the card starts */
+    MAP_SHAPE_TITLE,                    /* 128 by 32: the title */
+    MAP_SHAPE_BOARD,                    /* 64 by 64: every screen after the boot mode, the stages' terrain among them */
+    MAP_SHAPES
+} MapShape;
+/* The map's shape. The entries are carried in order along the rows, so a map written for one shape shows cut up at another, as the
+   console's did. */
+void map_shape_set(MapShape shape);
+/* The whole map, every entry of the shape now, set to `entry`. */
+void map_clear(npce_map_entry entry);
 /* The place `count` entries on along the rows (a row's end goes on at the next row's start). */
 MapPlace map_place_after(MapPlace place, unsigned count);
 /* A map entry from the two bytes the original's data holds one in: an attribute byte (the palette in its high nibble, bits 8 to 11
@@ -63,8 +69,6 @@ void map_fill(unsigned column, unsigned row, npce_map_entry entry, unsigned coun
 npce_map_entry map_get(unsigned column, unsigned row);
 
 /* ---- the tiles ---- */
-/* `tile_count` whole tiles from tile `first_tile`: 16 words each. */
-void tiles_put(unsigned first_tile, const uint16_t *words, unsigned tile_count);
 /* `count` words from word `word` of tile `tile`, on into the tiles after it (`word` may pass 15 as well). */
 void tile_words_put(unsigned tile, unsigned word, const uint16_t *words, unsigned count);
 void tile_words_fill(unsigned tile, unsigned word, uint16_t value, unsigned count);

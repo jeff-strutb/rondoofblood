@@ -61,7 +61,7 @@ STATE_KEEP(entry_position);
 static bool left_by_button_ii;          /* the map was left by button II: the position is the entry position */
 STATE_KEEP(left_by_button_ii);
 
-#define PROGRESS (g.menu_slot_progress[menu_slot_index(g.save_slot)])
+#define PROGRESS (g.menu_slot_progress[menu_chosen_slot()])
 
 /*
  * @routine 00DF:1F9 DrawMapStrings
@@ -70,7 +70,7 @@ STATE_KEEP(left_by_button_ii);
 static void draw_map_strings(void)
 {
     menu_draw_file_text(file_menu_map_name(PROGRESS));
-    menu_draw_file_text(file_menu_map_text(g.menu_slot_character[menu_slot_index(g.save_slot)], PROGRESS));
+    menu_draw_file_text(file_menu_map_text(g.menu_slot_character[menu_chosen_slot()], PROGRESS));
 }
 
 /*
@@ -361,7 +361,7 @@ WaitRun file_map_leave_objects(void)
 WaitRun file_map_leave_list(void)
 {
     menu_draw_slot_menu();
-    list_channel_start(0, LIST_KIND_ONCE, (slot_data(g.save_slot)->character_bits & 0x01) ? LIST_SLOT_DATA : LIST_SLOT_NEW);
+    list_channel_start(0, LIST_KIND_ONCE, (slot_data(menu_chosen_slot())->character_bits & 0x01) ? LIST_SLOT_DATA : LIST_SLOT_NEW);
     menu_step_advance();
     return WAIT_DONE;
 }
@@ -374,7 +374,7 @@ WaitRun file_map_leave_list(void)
  */
 WaitRun file_map_leave_draw(void)
 {
-    unsigned slot = menu_slot_index(g.save_slot);
+    unsigned slot = menu_chosen_slot();
 
     script_slot_start(0, 1, SCRIPT_SLOT);
     menu_draw_slot_details();

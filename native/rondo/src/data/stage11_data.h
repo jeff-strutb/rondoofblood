@@ -32,7 +32,8 @@ typedef struct Stage11Data {
     uint8_t fall_frames[5];                     /* by work_d 0 to 4 ($C35A) */
     int16_t spin_speeds[2];                     /* by facing ($D77E) */
     FrameList spin_list;
-    Stage11Box spin_boxes[8];                   /* by frame less $2C (frames $2C to $33), four bytes a row ($D966 to $D986) */
+    Stage11Box spin_boxes[8];                   /* by frame less $2C, four bytes a row: frames $2C to $33 ($D966 to $D986, the table as the reference declares it) */
+    Stage11Box spin_boxes_past[2];              /* the part past it: frames $34 and $35, the last two frames of the list at $D7B2 ($D986 to $D98E, where code follows) */
     Stage11Box arm_boxes[STAGE11_ARM_ROWS];
     uint8_t copy_rows[STAGE11_COPY_BYTES];
     int16_t launch_speeds[2];                   /* by facing ($B992) */

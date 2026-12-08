@@ -25,9 +25,57 @@ void tg_load_scene(unsigned scene);
 /* The output: tg_begin opens gen/<name>.c (its first lines include `header`), tg_end closes it. Between them a generator prints
    with tg_print; the text is compared between the contexts (tg_context_*), and written once. */
 void tg_print(const char *fmt, ...);
+/* Prints a stage's typed key (data/stage_id.h StageId) from the disc's stage number and secret flag: the number is twice the level, plus
+   1 for the second route (the one place the tools turn the disc's byte into the typed parts). `restart` prints the restart request. */
+void tg_stage_id(unsigned number, bool secret, bool restart);
+/* The same from the disc's stage byte (bit 7 secret, bit 6 restart, the rest the number). */
+void tg_stage_byte(uint8_t byte);
 /* Ends with a message on stderr and exit status 1. */
 void tg_fail(const char *fmt, ...);
 unsigned tg_system_entry_count(unsigned stage, bool secret);     /* gen_system_lists.c: the entries of the stage's overlay */
+
+/* A route's section records (gen_system_lists.c tg_system_route), for the terrain generator (gen_terrain.c). */
+#define TG_RECORDS_MAX 8u               /* the most records of the stage lists a route has (6) */
+#define TG_STORES_MAX 512u              /* the most stores a record of VRAM runs has (67) */
+#define TG_BUFFER_BYTES 0x300u          /* the attribute buffer: three pages of 256 */
+typedef struct TgStores {
+    unsigned count;
+    uint8_t row[TG_STORES_MAX], column[TG_STORES_MAX], value[TG_STORES_MAX];
+} TgStores;
+typedef struct TgSystemRoute {
+    unsigned sections, lists;
+    bool present[TG_RECORDS_MAX];       /* the record of the stage lists exists */
+    bool valid[TG_RECORDS_MAX];         /* the game uses it: a section, or a record its code names */
+    bool has_stores[TG_RECORDS_MAX];    /* the record of VRAM runs exists */
+    uint8_t buffer[TG_RECORDS_MAX][TG_BUFFER_BYTES];    /* the attribute buffer after ExpandStageLists */
+    TgStores stores[TG_RECORDS_MAX];
+} TgSystemRoute;
+void tg_system_route(unsigned stage, bool secret, unsigned character, uint8_t fill, TgSystemRoute *out);
+
+/* A route's block sets and the map words of its block graphics (gen_camera.c tg_camera_route): the tile in bits 0 to 11, the palette above. */
+typedef struct TgCamera {
+    unsigned set_count;
+    uint8_t bank_bits[256][8];
+    uint8_t numbers[256][64];
+    uint16_t tile[2][256][16];          /* [bank bit][block number][entry, row by row] */
+} TgCamera;
+void tg_camera_route(unsigned stage, bool secret, unsigned character, uint8_t fill, TgCamera *out);
+
+/* The terrain kinds (gen_terrain.c): tg_terrain_prepare reads every route in all four contexts, once, before any unit runs; the kind of a
+   tile (its bits 0 to 10) on a route, and the kind of the route's empty screen, are lookups of that reading. */
+void tg_terrain_prepare(void);
+unsigned tg_terrain_kind(unsigned stage, bool secret, unsigned tile);
+unsigned tg_terrain_blank(unsigned stage, bool secret);
+/* The box of a route's section, in screens (gen_terrain.c): false for a section with no layout. */
+bool tg_terrain_box(unsigned stage, bool secret, unsigned section, unsigned *row, unsigned *column, unsigned *rows, unsigned *columns);
+/* A route's section count (the sections of its stage lists). */
+unsigned tg_terrain_sections(unsigned stage, bool secret);
+/* The 14 bytes of the route's entry record `entry` (gen_system_lists.c): false when the stage has none. The context is loaded here. */
+bool tg_system_entry(unsigned stage, bool secret, unsigned character, uint8_t fill, unsigned entry, uint8_t out[14]);
+/* The map places, in write order, that the tile script `item` of the stage loaded (group 0) writes (gen_tile_script.c); the number of items
+   the stage's table has. The caller has loaded the stage. */
+unsigned tg_tile_script_items(void);
+unsigned tg_tile_script_places(unsigned item, unsigned *columns, unsigned *rows, unsigned max);
 
 /* One generator: `emit` prints the file's text in the context loaded; `load` loads that context with the character and fill
    given. */
@@ -46,6 +94,8 @@ void tg_register(const TgUnit *unit);
     __attribute__((constructor)) static void var##_register(void) { tg_register(&var); }
 
 /* ---- printing helpers ---- */
+/* A field of typed stages (StageId) from the disc's stage bytes. */
+void tg_stage_array(const char *field, unsigned count, uint8_t (*at)(unsigned i));
 void tg_u8_array(const char *field, unsigned count, uint8_t (*at)(unsigned i));
 void tg_i8_array(const char *field, unsigned count, int8_t (*at)(unsigned i));
 void tg_u16_array(const char *field, unsigned count, uint16_t (*at)(unsigned i));
@@ -71,5 +121,14 @@ void tg_vram_list(const char *name, const uint8_t *entries);
 /* Forgets the words tg_vram_list has printed, which it prints once in a file and shares: a unit that prints VRAM lists calls it
    first in its emit. */
 void tg_vram_reset(void);
+/* Between these two the lists printed are stage terrain of the route: their map pieces carry the kind of each entry's tile
+   (data/vram_list.h VramPiece.kinds); no other list's do. */
+void tg_vram_terrain(unsigned stage, bool secret);
+void tg_vram_terrain_end(void);
+struct CopyStep;
+void tg_check_copy_step(struct CopyStep *step, const char *what);   /* classes the step's two sides (vram.c), then checks them */
+void tg_check_text_tiles(const char *what, unsigned tile, unsigned codes);   /* a menu text's map entries are tiles of the engine */
+/* The map's size the lists printed from now on run under (their map pieces are printed as a column and row at it): 64 x 64 until set. */
+void tg_vram_map_size(unsigned columns, unsigned rows);
 
 #endif

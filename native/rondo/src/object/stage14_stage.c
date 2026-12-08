@@ -131,7 +131,7 @@ void stage14_kind_28(unsigned slot)
         (void)object_load_record(slot);
         return;
     }
-    if (g.exit_route == 0)
+    if (!exit_route_asked(g.exit_route))
         return;
     g.section_entry = o->start_arg;
     (void)record_object_event(slot);
@@ -401,7 +401,6 @@ void stage14_kind_41(unsigned slot)
 #define DOOR_SUB_STEP 0x03
 #define DOOR_WAIT 0x04
 #define DOOR_EXIT_STEP 0x02
-#define DOOR_ROUTE_ARRIVED 0x80
 #define DOOR_WAIT_LAPS 0x04
 #define DOOR_CHARACTER_BIT 0x08
 #define DOOR_ARG_MASK 0x0F
@@ -439,7 +438,7 @@ static void door_break(unsigned slot)
         return;
     if (o->hit_taken == 0 || o->hit_taken >= DOOR_HIT_MAX)
         return;
-    g.exit_route = (uint8_t)((o->start_arg & DOOR_ARG_MASK) + 1u);
+    g.exit_route = exit_route_door(o->start_arg);
     g.sub_step = DOOR_SUB_STEP;
     sound_play(DOOR_SOUND);
     o->state++;
@@ -483,16 +482,16 @@ void stage14_kind_43(unsigned slot)
             break;
         }
         o->state++;
-        g.exit_route |= DOOR_ROUTE_ARRIVED;
+        exit_route_arrive(&g.exit_route);
         break;
     case 4:
-        if ((g.exit_route & DOOR_ROUTE_ARRIVED) != 0)
+        if (exit_route_arrived_test(g.exit_route))
             break;
         o->state++;
         own->wait = DOOR_WAIT;
         if ((g.progress_character & DOOR_CHARACTER_BIT) != 0)
             o->start_arg = (uint8_t)((o->start_arg & DOOR_ARG_MASK) | DOOR_ARG_CHARACTER);
-        g.exit_route = (uint8_t)(o->start_arg + 1u);
+        g.exit_route = exit_route_section_door(o->start_arg);
         break;
     case 5:
         break;
@@ -522,7 +521,7 @@ void stage14_kind_44(unsigned slot)
         return;
     }
     if (o->state == 1) {
-        if (g.exit_route == 0)
+        if (!exit_route_asked(g.exit_route))
             return;
         o->state++;
         return;

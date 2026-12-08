@@ -158,52 +158,51 @@ WaitRun objects_run(void)
     return WAIT_DONE;
 }
 
-/* The stages that have objects, by stage index and secret flag: exactly the (stage, secret) pairs the stage tables give scenes
-   (gen/disc_data.c stage_scenes and secret_stage_scenes: base 0 marks a pair that is no stage), stage 0's two routes alike. */
+/* The stages that have objects, by their key: exactly the stages the stage tables give scenes (gen/disc_data.c stages: scene 0 marks one
+   that is no stage), the first stage's secret version alike. */
 static const struct {
-    unsigned stage;
-    bool secret;
+    StageId stage;
     const ObjectStage *objects;
     void (*prepare)(void);
 } stage_objects[] = {
-    { 0, false, &stage1_objects, 0 },
-    { 0, true, &stage1_objects, 0 },
-    { 2, false, &stage2_objects, 0 },
-    { 4, false, &stage4_objects, 0 },
-    { 5, false, &stage5_objects, 0 },
-    { 6, false, &stage6_objects, 0 },
-    { 7, false, &stage7_objects, 0 },
-    { 8, false, &stage8_objects, 0 },
-    { 9, false, &stage9_objects, 0 },
-    { 10, false, &stage10_objects, stage10_trail_clear },
-    { 11, false, &stage11_objects, 0 },
-    { 12, false, &stage12_objects, 0 },
-    { 14, false, &stage14_objects, 0 },
-    { 16, false, &stage16_objects, 0 },
-    { 2, true, &stage2s_objects, 0 },
-    { 3, true, &stage3s_objects, 0 },
-    { 4, true, &stage4s_objects, 0 },
-    { 5, true, &stage5s_objects, 0 },
-    { 6, true, &stage6s_objects, 0 },
-    { 7, true, &stage7s_objects, 0 },
-    { 8, true, &stage8s_objects, 0 },
-    { 9, true, &stage9s_objects, 0 },
-    { 10, true, &stage10s_objects, 0 },
-    { 12, true, &stage12s_objects, 0 },
-    { 14, true, &stage14s_objects, 0 },
+    { STAGE_ID(0, false, false, false), &stage1_objects, 0 },
+    { STAGE_ID(0, false, true, false), &stage1_objects, 0 },
+    { STAGE_ID(1, false, false, false), &stage2_objects, 0 },
+    { STAGE_ID(2, false, false, false), &stage4_objects, 0 },
+    { STAGE_ID(2, true, false, false), &stage5_objects, 0 },
+    { STAGE_ID(3, false, false, false), &stage6_objects, 0 },
+    { STAGE_ID(3, true, false, false), &stage7_objects, 0 },
+    { STAGE_ID(4, false, false, false), &stage8_objects, 0 },
+    { STAGE_ID(4, true, false, false), &stage9_objects, 0 },
+    { STAGE_ID(5, false, false, false), &stage10_objects, stage10_trail_clear },
+    { STAGE_ID(5, true, false, false), &stage11_objects, 0 },
+    { STAGE_ID(6, false, false, false), &stage12_objects, 0 },
+    { STAGE_ID(7, false, false, false), &stage14_objects, 0 },
+    { STAGE_ID(8, false, false, false), &stage16_objects, 0 },
+    { STAGE_ID(1, false, true, false), &stage2s_objects, 0 },
+    { STAGE_ID(1, true, true, false), &stage3s_objects, 0 },
+    { STAGE_ID(2, false, true, false), &stage4s_objects, 0 },
+    { STAGE_ID(2, true, true, false), &stage5s_objects, 0 },
+    { STAGE_ID(3, false, true, false), &stage6s_objects, 0 },
+    { STAGE_ID(3, true, true, false), &stage7s_objects, 0 },
+    { STAGE_ID(4, false, true, false), &stage8s_objects, 0 },
+    { STAGE_ID(4, true, true, false), &stage9s_objects, 0 },
+    { STAGE_ID(5, false, true, false), &stage10s_objects, 0 },
+    { STAGE_ID(6, false, true, false), &stage12s_objects, 0 },
+    { STAGE_ID(7, false, true, false), &stage14s_objects, 0 },
 };
 
 /* The stage's objects, chosen when its scenes are loaded (the stage start calls this once). */
-void objects_stage_bind(unsigned stage, bool secret)
+void objects_stage_bind(StageId stage)
 {
     for (unsigned i = 0; i < sizeof stage_objects / sizeof stage_objects[0]; i++) {
-        if (stage_objects[i].stage == stage && stage_objects[i].secret == secret) {
+        if (stage_same_route(stage_objects[i].stage, stage)) {
             if (stage_objects[i].prepare)
                 stage_objects[i].prepare();
             objects_stage_set(stage_objects[i].objects);
             return;
         }
     }
-    fprintf(stderr, "rondo: stage %u%s has no objects\n", stage, secret ? " (secret)" : "");
+    fprintf(stderr, "rondo: level %u%s%s has no objects\n", (unsigned)stage.level, stage.route_second ? " second route" : "", stage.secret ? " (secret)" : "");
     exit(1);
 }

@@ -12,7 +12,7 @@
 #include "audio/driver.h"
 
 #define VOICE_SECOND_FIRST 0x72         /* the second set's first command */
-#define VOICE_SECOND_STAGES 0x0C        /* the second set is for stages from this one up */
+#define VOICE_SECOND_LEVEL 6            /* the second set is for levels from this one up (the original: stage numbers $0C up) */
 #define VOICE_BACK 0x3FF6u              /* the second character's voices start this far on in a 16-bit address (ten back) */
 #define VOICE_MOVED_ABOVE 0x0E          /* of the first set, the voices above this one are the second character's too */
 #define CODES_PER_BYTE 2
@@ -78,10 +78,11 @@ static VoicePlay voice_play_of(const VoiceUnit *unit)
  * HOW: The unit's state: its priority, whether it is of the second set, whether one waits to play, and the voice's
  * index; the table's entry six bytes a voice. The caller stops the unit and plays what comes back.
  */
-VoiceVerdict voice_request(VoiceUnit *unit, bool playing, uint8_t command, uint8_t stage, uint8_t character,
+VoiceVerdict voice_request(VoiceUnit *unit, bool playing, uint8_t command, StageId stage, uint8_t character,
                            VoicePlay *play)
 {
-    bool second = command >= VOICE_SECOND_FIRST && (stage & 0x7F) >= VOICE_SECOND_STAGES;
+    /* the original tests (zStage AND $7F) - $0C (sound_driver.c:3762): the restart bit (bit 6) is in the byte, so a stage with it set is 0x40 or more and counts as $0C up */
+    bool second = command >= VOICE_SECOND_FIRST && (stage.restart || stage.level >= VOICE_SECOND_LEVEL);
     uint8_t priority;
 
     if (!playing && !unit->waiting)

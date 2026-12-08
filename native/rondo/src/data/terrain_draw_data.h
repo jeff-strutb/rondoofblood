@@ -1,0 +1,3 @@
+#ifndef RONDO_TERRAIN_DRAW_DATA_H
+#define RONDO_TERRAIN_DRAW_DATA_H
+#endif

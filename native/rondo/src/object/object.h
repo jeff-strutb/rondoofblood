@@ -280,7 +280,7 @@ void objects_run_with(const ObjectStage *stage);
 /* What the stage frame calls: the loop with the stage chosen by objects_stage_set (the stage's overlay and its kinds). */
 void objects_stage_set(const ObjectStage *stage);
 /* What the stage load calls once its scenes are in: picks the stage's objects (stage 1 only so far). */
-void objects_stage_bind(unsigned stage, bool secret);
+void objects_stage_bind(StageId stage);
 WaitRun objects_run(void);   /* @routine 0259:000 RunObjects: never waits (WAIT_DONE) */
 
 /* ---- stage 1 (stage1.c, stage1_kinds.c) ---- */

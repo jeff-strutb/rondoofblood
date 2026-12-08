@@ -15,6 +15,7 @@
 #include "hud/hud.h"
 #include "hud/hud_internal.h"
 #include "object/object.h"
+#include "object/terrain_grid.h"
 #include "player/player_internal.h"
 #include "system/channels.h"
 #include "system/dev_state.h"
@@ -31,8 +32,6 @@
 #define KIND_FIRST 5
 #define KIND_SPAN 4
 #define FLAG_FADE_SOUND 0x08            /* g.stage_flags: the fade's end sends a sound */
-#define STAGE_BOSS 0x10
-#define STAGE_KEEPS_MUSIC 0x0C
 
 /*
  * @routine 024F:277 ExpandStageLists
@@ -63,7 +62,7 @@
  */
 static void expand_stage_lists(void)
 {
-    stage_lists_expand(g.stage, g.section_index);
+    terrain_record_load(g.section_index);
 }
 
 /*
@@ -99,10 +98,10 @@ void stage_vram_runs_expand(void)
     const StageVramRunsRecord *r = system_vram_runs_record(g.stage, g.section_index);
 
     memset(g.screen_map, 0, sizeof g.screen_map);
-    if (!r->present)
-        return;
-    for (unsigned i = 0; i < r->count; i++)
-        g.screen_map[r->stores[i].row][r->stores[i].column] = r->stores[i].value;
+    if (r->present)
+        for (unsigned i = 0; i < r->count; i++)
+            g.screen_map[r->stores[i].row][r->stores[i].column] = r->stores[i].value;
+    terrain_layout_load(g.section_index);       /* the section's terrain from the stage's own layout (the same stores, as the generator read them) */
 }
 
 /*
@@ -410,7 +409,7 @@ static void start_sound(uint8_t command)
 
 static void music_by_stage(void)                    /* a stage of $80 or more: $80 itself nothing, else the music stopped and $5A */
 {
-    if (g.stage == STAGE_SECRET_BIT)
+    if (stage_equal(g.stage, STAGE_SECRET_FIRST))
         return;
     sound_command_stop();
     start_sound(0x5A);
@@ -526,19 +525,19 @@ WaitRun stage_sub_start(void)
         at = 0;
     }
     if (!(g.stage_flags & FIELD8E_SKIP_SECOND_PAIR)) {                /* StageStartPlain */
-        if (g.stage == STAGE_BOSS) {
+        if (stage_equal(g.stage, STAGE_BOSS)) {
             music_boss();
-        } else if (g.stage == STAGE_KEEPS_MUSIC) {
+        } else if (stage_equal(g.stage, STAGE_KEEPS_MUSIC)) {
             music_keep();
         }
         start_done();
         return WAIT_DONE;
     }
-    if (g.stage & STAGE_SECRET_BIT)
+    if (g.stage.secret)
         music_by_stage();
-    else if (g.stage == STAGE_KEEPS_MUSIC)
+    else if (stage_equal(g.stage, STAGE_KEEPS_MUSIC))
         music_keep();
-    else if (g.stage == STAGE_BOSS)
+    else if (stage_equal(g.stage, STAGE_BOSS))
         music_boss();
     else
         music_track_again();                        /* the first stage: the track the load chose, from its start */

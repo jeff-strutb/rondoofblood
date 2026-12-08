@@ -187,7 +187,10 @@ static void emit_stage11(void)
     u8s("fall_frames", stage11_bytes(S11_FALL_FRAMES), 5);                     /* by work_d, a byte */
     high_speeds("spin_speeds", stage11_bytes(S11_SPIN_SPEEDS), 2);                     /* by facing, a byte */
     list_ref("spin_list", "spin_list");
-    boxes("spin_boxes", stage11_bytes(S11_SPIN_BOXES), 8);                       /* frame less $2C: frames $2C to $33 */
+    /* the table's own rows: frames $2C to $33 (@routine 117F:780, rondoofblood stage0b_objects_c.c:2062-2064: "for each frame from $2C to $33"),
+       $D966 to $D986; then the part the list's last two frames read, $D986 to $D98E, where FrameByStartArg1180's code begins (stage0b_objects_c.c:2142) */
+    boxes("spin_boxes", stage11_bytes(S11_SPIN_BOXES), 8);
+    boxes("spin_boxes_past", stage11_bytes(S11_SPIN_BOXES) + 4u * 8u, 2);   /* frames $34 and $35 of the list at $D7B2: A0 88 00 00 each */
     boxes("arm_boxes", stage11_bytes(S11_ARM_BOXES), ARM_ROWS);
     u8s("copy_rows", stage11_bytes(S11_COPY_ROWS), 0xF0u);
     i16s("launch_speeds", stage11_bytes(S11_LAUNCH_SPEEDS), 2);                  /* facing */

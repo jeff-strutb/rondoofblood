@@ -10,6 +10,7 @@
 
 #include "menu/menu.h"
 #include "system/dev_record.h"
+#include "system/dev_stage.h"
 #include "system/mode.h"
 #include "system/stage.h"
 #include "system/state.h"
@@ -99,14 +100,44 @@ static unsigned dispatched_kind(const Object *o)
 
 static uint8_t recorded_start_arg(const Object *o)
 {
-    if (dispatched_kind(o) == 0x3F && (g.stage & (STAGE_INDEX_MASK | STAGE_SECRET_BIT)) == 2)
+    if (dispatched_kind(o) == 0x3F && dev_stage_number(g.stage) == 2)
         return (uint8_t)(o->start_arg * 2u);
     return o->start_arg;
 }
 
+/* Byte k of the own columns of object slot 86 or 87 as the original held the HUD's state there (hud/hud_internal.h's old views: slot 86
+   the shown score as a little-endian number in bytes 0 to 3, then the shown stock, the blend's switch and its step; slot 87 the
+   sequence's count, the script shown, the flag, the stock timer and the score blend's switch), the other bytes 0. */
+static uint8_t recorded_hud_own(unsigned slot, unsigned k)
+{
+    const HudState *h = &g.hud;
+
+    if (slot == HUD_SLOT_SHOWN) {
+        switch (k) {
+        case 0: case 1: case 2: case 3: return (uint8_t)(h->shown_score >> (8u * k));
+        case 4: return h->shown_stock;
+        case 5: return h->blend_running ? 1u : 0u;
+        case 6: return h->blend_step;
+        default: return 0;
+        }
+    }
+    switch (k) {
+    case 0: return h->sequence_count;
+    case 1: return h->script_shown;
+    case 2: return h->sequence_flag ? 1u : 0u;
+    case 3: return h->stock_timer;
+    case 4: return h->score_blend_on ? 1u : 0u;
+    default: return 0;
+    }
+}
+
 static uint8_t recorded_own(const Object *o, unsigned k)
 {
-    unsigned stage = g.stage & (STAGE_INDEX_MASK | STAGE_SECRET_BIT);
+    unsigned slot = (unsigned)(o - g.objects);
+
+    if (slot == HUD_SLOT_SHOWN || slot == HUD_SLOT_SEQUENCE)
+        return recorded_hud_own(slot, k);
+    unsigned stage = dev_stage_number(g.stage);
     unsigned kind = dispatched_kind(o);
     bool in_stage = g.game_mode >= MODE_STAGE_LOAD && g.game_mode <= MODE_GAME_OVER;
 
@@ -212,6 +243,7 @@ static void globals(uint8_t *ram)
     put(ram, 0x20C1, g.pad_pressed);
     put(ram, 0x2038, g.sub_step);
     put(ram, 0x2080, g.mode_step);
+    put(ram, 0x208E, g.stage_flags);                 /* bit 2: the boss gauge runs (a boss's own state sets it as its fight begins) */
     for (unsigned i = 0; i < sizeof g.stage_mask_buffer; i++)
         put(ram, 0x3B40 + i, g.stage_mask_buffer[i]);
     glyph_image(ram);

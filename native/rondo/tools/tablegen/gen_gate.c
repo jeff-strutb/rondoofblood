@@ -128,8 +128,9 @@ static void emit(void)
 
         tg_load_stage(r->stage, r->secret, the_character, the_fill);
         object_tables_overlay(r->overlay);
-        tg_print("    {   /* stage %u%s, tables %s */\n        %u, %s,\n        { ", r->stage, r->secret ? " (secret)" : "",
-                 object_stage_name(r->overlay)->stem, r->stage, r->secret ? "true" : "false");
+        tg_print("    {   /* stage %u%s, tables %s */\n        ", r->stage, r->secret ? " (secret)" : "", object_stage_name(r->overlay)->stem);
+        tg_stage_id(r->stage, r->secret, false);
+        tg_print(",\n        { ");
         for (unsigned side = 0; side < SIDES; side++)
             tg_print("0x%02X, ", gate_first_frame(side));
         tg_print("},\n        { ");

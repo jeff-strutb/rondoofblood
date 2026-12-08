@@ -26,8 +26,6 @@
 #define SCENE_SCREENS_C 9
 #define BOOT_DISPLAY_DELAY 4
 #define BOOT_SUB_MODE 3
-#define BOOT_MAP_COLUMNS 64             /* the map the boot mode leaves: 64 x 64 */
-#define BOOT_MAP_ROWS 64
 #define CHARACTER_NONE 0xFF
 #define GAME_OVER_WAIT 0x40
 #define STAGES_ATTRACT 5
@@ -60,8 +58,8 @@ static WaitRun mode_boot(void)
     }
     at = 0;
     g.display_delay = BOOT_DISPLAY_DELAY;
-    map_size_set(BOOT_MAP_COLUMNS, BOOT_MAP_ROWS);  /* ex_scrsiz(5): the 64 x 64 map */
-    g.stage = 0;
+    map_shape_set(MAP_SHAPE_BOARD);  /* ex_scrsiz(5): the 64 x 64 map */
+    g.stage = STAGE_FIRST;
     g.character_loaded = CHARACTER_NONE;
     g.character = 0;
     mode_set(MODE_TITLE);

@@ -7,14 +7,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "object/terrain_grid.h"
 #include "player/player_terrain.h"
 #include "system/state.h"
-#include "video/video.h"
 
 enum {
     END_HANDLED = 0x9C,                 /* attributes $80 to here are slope handlers; from here an attribute is itself the answer */
-    HANDLED_ANSWER = 0x81,              /* what a handled tile answers */
-    NO_PAGE = 0x80                      /* a block's page with this bit has no attributes */
+    HANDLED_ANSWER = 0x81               /* what a handled tile answers */
 };
 
 /*
@@ -72,28 +71,18 @@ static uint8_t slope_row(uint8_t tile, uint8_t across, uint8_t row)
  * @routine 05C0:191 ProbeTileRead9991
  * WHAT IT DOES: Says what the map holds at a point: the attribute of the background tile there, 0 if its page has none, $81 for a
  * slope or step, which moves the row in the tile. `across` and `down` give where in the tile the point lies.
- * HOW: The point plus the scroll gives the tile's place in the 64 by 64 background (512 by 512 pixels); its entry is read from the map. The
- * entry's low byte, and a page by its bits 8 to 10, give the attribute. Attributes $80 to $9B are slope handlers (slope_row).
+ * HOW: The point plus the scroll's place in the stage (terrain_world_x, _y) gives the cell of the stage's terrain there (object/terrain_grid.h), which holds the attribute. Attributes $80 to $9B are slope handlers (slope_row).
  * WAITS: no.
  */
 TerrainPoint probe_tile_read(uint16_t x, uint16_t y)
 {
     TerrainPoint point = { 0, 0, 0 };
-    unsigned sx = (uint16_t)(x + scroll_px(g.scroll_x[0]));
-    unsigned sy = (uint16_t)(y + scroll_px(g.scroll_y[0]));
-    /* The original keeps bit 0 of each high byte of the sum alone (ProbeTileRead9991: x_high & 1, y_high & 1): the background is 64
-     * tiles across and 64 down, 512 pixels each way, and a point wraps there. */
-    unsigned column = (sx >> 3) & 0x3F;
-    unsigned row = (sy >> 3) & 0x3F;
-    npce_map_entry entry = map_get(column, row);
-    uint8_t page, attribute;
+    int sx = terrain_world_x((int16_t)x);               /* the point's place in the stage's world, in pixels */
+    int sy = terrain_world_y((int16_t)y);
+    uint8_t attribute = terrain_value_at(sx, sy);
 
-    point.across = (uint8_t)(sx & 7);
-    point.down = (uint8_t)(sy & 7);
-    page = stage_tile_block_page((entry.tile >> 8) & 7);
-    if (page & NO_PAGE)
-        return point;
-    attribute = stage_tile_attribute(page, (uint8_t)entry.tile);
+    point.across = (uint8_t)((unsigned)sx & 7u);
+    point.down = (uint8_t)((unsigned)sy & 7u);
     if (!(attribute & 0x80)) {
         point.answer = attribute;
         return point;

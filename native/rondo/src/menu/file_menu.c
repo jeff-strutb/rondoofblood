@@ -136,20 +136,28 @@ bool menu_back_on_button_ii(void)
 
 /*
  * @routine 00C3:265 FileMenuReadSave
- * WHAT IT DOES: Page 0, step 0: the game state wiped, the save file read. Read: the menu's music (track $0E) starts, the
- * slots' characters and marks are cleared and each slot's progress found, and the step goes on. No file: an empty file is
- * made and written, then as for read; a write that is refused: page $0D with the continue choice 0 (the notice page).
+ * WHAT IT DOES: Page 0, step 0: the game state wiped, the save file read (reference: save_ready, save_fresh, FileMenuReadSave).
+ * Read: the menu's music (track $0E) starts, the slots' characters and marks are cleared and each slot's progress found, and the step
+ * goes on. No file: an empty file is made and written, then as for read; a write that is refused: page $0D with the continue choice 0
+ * (the reference's "no room"; its other write answer is a loop that never ends, which a refused write here is not told from). A bad file
+ * (save_read's SAVE_READ_BAD, the reference's answer 2): page $0D with the continue choice 1, nothing written, no music.
  * HOW: game_reset (which waits), save_read, music_track, slot_last_cleared for the slots 0 to 2.
  * WAITS: yes, in game_reset (the vertical blank).
  */
 static WaitRun read_save(void)
 {
-    bool ready;
+    SaveRead read;
+    bool ready = true;
 
     if (game_reset() == WAIT_ON)
         return WAIT_ON;
-    ready = save_read();
-    if (!ready) {
+    read = save_read();
+    if (read == SAVE_READ_BAD) {
+        g.continue_choice = 1;
+        menu_set_page(PAGE_NOTICE);
+        return WAIT_DONE;
+    }
+    if (read == SAVE_READ_NONE) {
         memset(&g.save_file, 0, sizeof g.save_file);
         ready = save_write();
     }
@@ -164,7 +172,7 @@ static WaitRun read_save(void)
         g.menu_slot_music[slot] = 0;
     }
     for (unsigned slot = 0; slot < MENU_SLOTS; slot++) {
-        g.save_slot = (int8_t)slot;
+        g.save_slot = (SaveSlotChoice){ true, (uint8_t)slot };
         g.menu_slot_progress[slot] = (uint8_t)slot_last_cleared();
     }
     menu_step_advance();
@@ -646,7 +654,7 @@ static WaitRun character_page(void)
     if (menu_trigger() & PAD_I) {
         uint8_t item = CURSOR_VALUE(&g.objects[PICK_OBJECT]);
 
-        slot = menu_slot_index(g.save_slot);
+        slot = menu_chosen_slot();
         if (item == ITEM_TO_MAP) {
             menu_set_page(PAGE_MAP);
             return WAIT_DONE;

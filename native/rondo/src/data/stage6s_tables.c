@@ -241,6 +241,16 @@ uint8_t stage6s_boss_collapse_script(unsigned n)
     return stage6s_data.boss_collapse_scripts[data_index(n, STAGE6S_COLLAPSE_SCRIPTS, __func__)];
 }
 
+uint8_t stage6s_slam_mark_kind(void)
+{
+    return stage6s_data.slam_mark_kind;
+}
+
+uint8_t stage6s_floor_blank_kind(void)
+{
+    return stage6s_data.floor_blank_kind;
+}
+
 MapPlace stage6s_slam_place(uint8_t column)
 {
     return stage6s_data.slam_places[inside(column, 64, __func__)];

@@ -17,13 +17,10 @@
 /* The tables of the stage the game holds. */
 static const HudData *hud(void)
 {
-    unsigned stage = g.stage & STAGE_INDEX_MASK;
-    bool secret = (g.stage & STAGE_SECRET_BIT) != 0;
-
     for (unsigned i = 0; i < HUD_ROUTES; i++)
-        if (hud_routes[i].stage == stage && hud_routes[i].secret == secret)
+        if (stage_same_route(hud_routes[i].stage, g.stage))
             return &hud_routes[i].data;
-    fprintf(stderr, "rondo: the HUD has no tables for stage %u%s\n", stage, secret ? " (secret)" : "");
+    fprintf(stderr, "rondo: the HUD has no tables for level %u%s%s\n", (unsigned)g.stage.level, g.stage.route_second ? " second route" : "", g.stage.secret ? " (secret)" : "");
     exit(1);
 }
 

@@ -74,6 +74,14 @@ unsigned menu_slot_index(unsigned slot)
     return slot;
 }
 
+/* The chosen save slot's index (g.save_slot). Reading it with no slot chosen stops the run, as an index past the file's slots does. */
+unsigned menu_chosen_slot(void)
+{
+    if (!g.save_slot.chosen)
+        menu_stop("menu slot", 0xFFu, MENU_SLOTS);
+    return menu_slot_index(g.save_slot.index);
+}
+
 SaveSlot *slot_data(unsigned slot)
 {
     return &g.save_file.slots[menu_slot_index(slot)];
@@ -115,7 +123,7 @@ unsigned slot_completion(unsigned slot)
  */
 unsigned slot_last_cleared(void)
 {
-    const SaveSlot *s = slot_data(g.save_slot);
+    const SaveSlot *s = slot_data(menu_chosen_slot());
     unsigned found = 0;
 
     for (unsigned item = 0; item < DISPLAYED_ITEMS; item++) {
@@ -137,7 +145,7 @@ unsigned slot_last_cleared(void)
  */
 void slot_to_work_area(void)
 {
-    const SaveSlot *s = slot_data(g.save_slot);
+    const SaveSlot *s = slot_data(menu_chosen_slot());
 
     g.progress_character = s->character_bits;
     g.continues = s->continues;

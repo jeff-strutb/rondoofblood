@@ -101,6 +101,9 @@ uint8_t stage14_brute_substate(unsigned index) { return stage14_data.brute_subst
 uint8_t stage14_block_height(unsigned index) { return stage14_data.block_heights[within(index, STAGE14_BLOCK_HEIGHTS, "stage14_block_height")]; }
 uint8_t stage14_column_first(unsigned index) { return stage14_data.column_firsts[within(index, STAGE14_COLUMN_FIRSTS, "stage14_column_first")]; }
 uint8_t stage14_column_row(unsigned index) { return stage14_data.column_rows[within(index, STAGE14_COLUMN_ROWS, "stage14_column_row")]; }
+uint8_t stage14_column_tile_kind(unsigned index) { return stage14_data.column_tile_kinds[within(index, STAGE14_COLUMN_TILES, "stage14_column_tile_kind")]; }
+uint8_t stage14_blank_entry_kind(void) { return stage14_data.blank_entry_kind; }
+uint8_t stage14_crystal_entry_kind(void) { return stage14_data.crystal_entry_kind; }
 uint8_t stage14_column_tile(unsigned index) { return stage14_data.column_tiles[within(index, STAGE14_COLUMN_TILES, "stage14_column_tile")]; }
 int8_t stage14_lift_push_x(unsigned index) { return stage14_data.lift_push_xs[within(index, STAGE14_PAIR, "stage14_lift_push_x")]; }
 uint8_t stage14_lift_reach(unsigned index) { return stage14_data.lift_reachs[within(index, STAGE14_LIFT_REACHS, "stage14_lift_reach")]; }
@@ -124,7 +127,7 @@ int16_t stage14_brute_walk_vx(unsigned direction) { return stage14_data.brute_wa
 int16_t stage14_brute_lunge_vx(unsigned facing) { return stage14_data.brute_lunge_vxs[within(facing, STAGE14_PAIR, "stage14_brute_lunge_vx")]; }
 int16_t stage14_brute_slide_vx(unsigned facing) { return stage14_data.brute_slide_vxs[within(facing, STAGE14_PAIR, "stage14_brute_slide_vx")]; }
 int16_t stage14_brute_slide_ease(unsigned facing) { return stage14_data.brute_slide_eases[within(facing, STAGE14_PAIR, "stage14_brute_slide_ease")]; }
-uint16_t stage14_crystal_address(unsigned step) { return stage14_data.crystal_addresses[within(step, STAGE14_CRYSTAL_CELLS, "stage14_crystal_address")]; }
+MapPlace stage14_crystal_place(unsigned step) { return stage14_data.crystal_places[within(step, STAGE14_CRYSTAL_CELLS, "stage14_crystal_place")]; }
 int16_t stage14_lift_vy(unsigned direction) { return stage14_data.lift_vys[within(direction, STAGE14_PAIR, "stage14_lift_vy")]; }
 
 /* The side is 1 or 2 (its place 0 over 2): the table's two words, the first word at $CF6D being the reach table's past bytes. */

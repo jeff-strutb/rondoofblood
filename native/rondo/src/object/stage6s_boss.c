@@ -13,6 +13,7 @@
 #include "math/math.h"
 #include "object/item_views.h"
 #include "object/stage6s.h"
+#include "object/terrain_grid.h"
 #include "system/channels.h"
 #include "system/tile_script.h"
 #include "video/video.h"
@@ -141,9 +142,13 @@ static void slam_mark(unsigned slot)
     sound_play(0x19);
     map_x = (uint16_t)(object_px_x(o) + scroll_level_x(0));
     at = stage6s_slam_place((uint8_t)(((map_x - 0x200u) >> 3) & 0x3Fu));
+    terrain_anchor_world(terrain_world_x(object_px_x_signed(o)), terrain_world_y(object_px_y_signed(o)));
     map_put(at.column, at.row, mark);
+    terrain_cell(at, stage6s_slam_mark_kind());
     at = map_place_after(at, 1);
     map_put(at.column, at.row, mark);
+    terrain_cell(at, stage6s_slam_mark_kind());
+    terrain_anchor_clear();
 }
 
 /* @routine 0B4C:38C: at frame $27 of its slam, sound $B5 and five leapers (kind $27, numbered 0 to 4) from slot $20. */
@@ -229,7 +234,7 @@ static void run_state(unsigned slot)
     case 1:                             /* @routine 0B4B:690: at screen 2, after its wait: tile script 0, the scatter, sound $56 */
         if (g.x_hi_screen[0] != 2 || --b->wait != 0)
             break;
-        draw_tile_script(0, 0);
+        draw_tile_script(o, 0, 0);
         stage6s_send_scatter(slot);
         sound_play(0x56);
         g.scroll_x_max = 0x0280;

@@ -14,6 +14,9 @@
 
 #include "data/system_lists_tables.h"
 #include "data/video_tables.h"
+#include "object/terrain_grid.h"
+#include "system/channels.h"
+#include "system/dev_state.h"
 #include "system/stage.h"
 #include "system/state.h"
 #include "video/video.h"
@@ -40,10 +43,51 @@ static void load_copy_list(ListChannel *c)
     c->word = 0;
 }
 
-/* `count` words (0 is 256) of a step copied, in order, from its source to its destination: each side tile words or map entries by its own address. */
+/* The world place of the object that started each channel's list (list_channel_anchor). */
+static int list_anchor_x[LIST_CHANNELS], list_anchor_y[LIST_CHANNELS];
+STATE_KEEP(list_anchor_x);
+STATE_KEEP(list_anchor_y);
+
+void list_channel_anchor(uint8_t channel, int x, int y)
+{
+    if (channel >= LIST_CHANNELS) {
+        fprintf(stderr, "rondo: list_channel_anchor: channel %u\n", (unsigned)channel);
+        exit(1);
+    }
+    list_anchor_x[channel] = x;
+    list_anchor_y[channel] = y;
+}
+
+#define COPY_WORDS_MAX 256u             /* a step copies at most 256 words (a count of 0) */
+
+/* `count` words (0 is 256) of a step copied, in order, from its source to its destination: each side tile words or map entries by its own address.
+   No terrain is written: the only copy that ends in map entries is route 17's list 0, which puts tile words into the map's row 63, the row
+   above the screen's top, where the original's terrain read found them as leftovers (the stage's terrain has no such row). */
 static void copy_words(const CopyStep *step)
 {
-    copy_step_words(step, step->count == 0 ? 256u : step->count);
+    unsigned count = step->count == 0 ? COPY_WORDS_MAX : step->count;
+
+    copy_step_words(step, count);
+}
+
+/* A video-memory list run (vram_pieces_run), and the terrain cells of the map entries it wrote, for a list that draws the stage's own terrain
+   (the generator gave its map pieces their kinds): from the same pieces. */
+static void run_vram_list(unsigned channel, VramPieceList list)
+{
+    const VramPieces *pieces = (g.idle_flag & 1) ? list.idle : list.busy;
+
+    vram_pieces_run(list);
+    if (!pieces)
+        return;
+    for (unsigned i = 0; i < pieces->count; i++) {
+        const VramPiece *p = &pieces->pieces[i];
+
+        if (p->in_map && p->kinds) {
+            terrain_anchor_world(list_anchor_x[channel], list_anchor_y[channel]);
+            terrain_cells(p->map_place, p->kinds, p->count);
+        }
+    }
+    terrain_anchor_clear();
 }
 
 /*
@@ -63,7 +107,7 @@ static void run_copies(ListChannel *c)
         return;
     }
     for (;;) {
-        CopyStep step = system_copy_step(c->list, c->word, map_columns());
+        CopyStep step = system_copy_step(c->list, c->word);
 
         if (step.kind == COPY_STEP_END) {
             free_channel(c);
@@ -141,7 +185,7 @@ static void run_channel(ListChannel *c)
     if (c->kind == KIND_COPIES) {
         run_copies(c);
     } else {
-        vram_pieces_run(system_vram_list(c->list));
+        run_vram_list((unsigned)(c - g.list_channels), system_vram_list(c->list));
         free_channel(c);
     }
 }

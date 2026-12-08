@@ -63,7 +63,7 @@ void stage2s_kind_21(unsigned slot)
     }
     g.stage_flags |= KEEP_CD_PLAYING;
     sound_fade_music();
-    draw_tile_script(0, 0);
+    draw_tile_script(&g.objects[slot], 0, 0);
     object_clear(slot);
 }
 

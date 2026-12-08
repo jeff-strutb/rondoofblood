@@ -8,6 +8,26 @@
 
 #include <stdint.h>
 
+/*
+ * The picture line at which a handler's write shows, relative to N, the line the effects here name for an interrupt (compare less 64).
+ * Evidence: the paltrace emulator core's vdc.cpp (mednafen PCE, instrumented copy, line numbers of that copy) raises the compare when
+ * RCRCount == RCR - 0x40 (vdc.cpp:415), at the end of line N-1 (HDS(N-1)+276 dots); a line is drawn from the control CR_cache latched at
+ * HDS_Start (vdc.cpp:471, used at 718..742: bit 7 background, bit 6 sprites), its Y offset latched at HPHASE_HDS_PART2 (vdc.cpp:676..688, the
+ * Y+1 rule at 348..357) and X offset at PART3 (vdc.cpp:691); the palette (VCE, pce/vce.cpp case 4/5 writes) takes effect from the pixel being
+ * drawn at the write. Events logged for every write of BXR/BYR/CR (VDC register 5, 7, 8) and every palette data write against the compare, in
+ * VDC clocks (the .ev files of the fix5 work folder):
+ *   - scroll X and Y written by a handler: first drawn on line N+1 (k=1) in every effect and frame sampled (titles, boot, stages 2, 4, 5, 6, 9, 10, 11);
+ *   - sprite enable (CR bit 6) written by flatten_colours (effects 23, 14, 29: 660..666 clocks after the compare; effect 8's second step: 670):
+ *     first drawn on line N+2 (k=2); effect 8's first step (sprites off, compare $DF, 110 clocks after it): N+1;
+ *   - palette colours 1..15 of the flatten: written 431..620 clocks after the compare, i.e. during line N+1 (pixel 1 to 190): N+1.
+ * Not measured (no trace reaches them): the sprite on/off of effects 11, 13, 19, 20, 21, 31 and any other; they take the least the core allows,
+ * N+1 (a write cannot come earlier than the compare plus the interrupt entry, over 65 clocks, the time to the next line's start).
+ */
+#define RASTER_SCROLL_LAG 1u
+#define RASTER_SPRITE_LAG 1u            /* unmeasured effects and effect 8's first step */
+#define RASTER_FLATTEN_PALETTE_LAG 1u
+#define RASTER_FLATTEN_CONTROL_LAG 2u
+
 /* Works out the frame's bands for `effect` (0: none) whose first interrupt is at picture line `first_line`
    (the original's RasterLine gave the compare, the line plus 64; the lines here are picture lines). */
 void split_plan_begin(uint8_t effect, uint8_t first_line);

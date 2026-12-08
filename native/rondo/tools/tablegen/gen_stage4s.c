@@ -91,22 +91,22 @@ static unsigned real_pairs(unsigned index)
 /* Boss list 0 (the walk, $BAD8) with the bytes the original reads past its end mark. The boss keeps its animation step when a hit
    throws it back from state 7 (list 4, 15 pairs) or from state 6 (list 1) or $B and $C (list 3): state $11, then land_or_check to
    state 3 and the walk, state 4, none restarting the list (stage4s_boss.c, @routine 088A:765 StepListByIndex088A reads the pair at
-   list + 2 * step with no bound). The largest step carried is the real pairs of the longest of those lists, less 1; the list's steps
-   from its end mark on read $BAD8 + 2 * step on, which are the bytes of the lists after it. */
+   list + 2 * step with no bound). The walk then goes on stepping from the carried step, each pair read at $BAD8 + 2 * step, until a
+   pair whose hold is 0 (an end mark) turns up: the bytes of the lists after list 0, read two at a time from list 0's own end mark on
+   ($BAD8 + 2 * (real pairs + 1)). So the part past the list is every pair from there up to and including the first with hold 0. */
 static void boss_list_0(void)
 {
     const uint8_t *bytes = stage4s_boss_list(0);
-    unsigned real0 = real_pairs(0), carried = real_pairs(4), total;
+    unsigned real0 = real_pairs(0), past = 0, step;
 
-    if (real_pairs(1) > carried)
-        carried = real_pairs(1);
-    if (real_pairs(3) > carried)
-        carried = real_pairs(3);
-    total = carried;                    /* the longest list's real pairs: its steps 0 to carried - 1, the largest carried step being carried - 1 */
-    if (total < real0 + 1u)
-        total = real0 + 1u;
-    /* the pairs after the end mark (steps real0 + 1 to total - 1) are the bytes the original reads past it ($BAD8 + 2 * step) */
-    tg_frame_list_past("boss_list_0", bytes, real0, total - real0 - 1u);
+    for (step = real0 + 1u; step < 128u; step++) {
+        past++;
+        if (bytes[2u * step] == 0)
+            break;
+    }
+    if (step == 128u)
+        tg_fail("boss list 0: no end mark past the list within 128 pairs");
+    tg_frame_list_past("boss_list_0", bytes, real0, past);
 }
 
 static void lists(void)

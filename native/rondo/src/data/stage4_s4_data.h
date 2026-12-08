@@ -26,6 +26,7 @@ typedef struct Stage4S4Data {
     uint8_t torch_scripts[2];
     uint8_t chain_slot_values[STAGE4_CHAIN_SLOTS];  /* by slot, from STAGE4_CHAIN_FIRST_SLOT */
     uint8_t chain_tiles[32];
+    uint8_t chain_kinds[32];            /* the terrain kind of each of those tiles */
 } Stage4S4Data;
 
 extern const Stage4S4Data stage4_s4_data;

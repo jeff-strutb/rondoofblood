@@ -345,6 +345,11 @@ uint8_t stage8_block_wait(uint8_t number)
     return stage8_data.block_waits[data_index(number, STAGE8_BLOCKS, __func__)];
 }
 
+uint8_t stage8_block_tile_kind(unsigned which)
+{
+    return stage8_data.block_tile_kinds[data_index(which, 2u, __func__)];
+}
+
 MapPlace stage8_block_tiles_place(uint8_t number)
 {
     return stage8_data.block_tiles_places[data_index(number, STAGE8_BLOCKS, __func__)];

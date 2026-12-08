@@ -14,6 +14,7 @@
 #include "math/math.h"
 #include "object/stage4s.h"
 #include "system/channels.h"
+#include "system/stage.h"
 #include "system/tile_script.h"
 
 #define BOSS 0x10u                      /* the slot the boss (kind $20) is in */
@@ -135,7 +136,7 @@ void stage4s_kind_24(unsigned slot)
     case 2:
         if ((g.wave_counter & 0x1Fu) != 0)
             break;
-        draw_tile_script(o->start_arg, 0);
+        draw_tile_script(o, o->start_arg, 0);
         to = object_find_free(FREE_FIRST_SLOT, FREE_END_SLOT);
         if (to >= 0)
             object_start_at_place(0x25, slot, (unsigned)to);
@@ -377,6 +378,13 @@ void stage4s_kind_29(unsigned slot)
         (void)object_load_record(slot);
         return;
     }
+    /* The original copies the place, reads the hit box row of slot $10's frame, then clears this object when slot $10 is no longer
+     * kind $20 (@routine 088B:7AF). Clearing empties the whole slot, so what the copy and the row set is lost; with the boss gone its
+     * frame is 0 (the slot was cleared), which names a row past the follower's table. The clear is done first so no row is read then. */
+    if (boss->kind != KIND_BOSS) {
+        object_clear(slot);
+        return;
+    }
     object_copy_place(BOSS, slot);
     box = stage4s_follower_hitbox((uint8_t)(boss->frame - 1u));
     o->hitbox_dx = box.dx;
@@ -387,8 +395,6 @@ void stage4s_kind_29(unsigned slot)
     o->hitbox_on = boss->hitbox_on;
     if ((o->hitbox_half_w | o->hitbox_half_h) == 0)
         o->hitbox_on = 0;
-    if (boss->kind != KIND_BOSS)
-        object_clear(slot);
 }
 
 /* ---- kind $2B: the bobbers ---- */
@@ -471,7 +477,7 @@ void stage4s_kind_2c(unsigned slot)
 void stage4s_kind_2f(unsigned slot)
 {
     (void)object_load_record(slot);
-    if (g.stage_requested == 5)
+    if (stage_equal(g.stage_requested, STAGE_ID(2, true, false, false)))      /* stage 5 asked for */
         script_slot_start(SCRIPT_SLOT_STAGE_FIVE, SCRIPT_KIND_ONE, SCRIPT_STAGE_FIVE);
     object_clear(slot);
 }

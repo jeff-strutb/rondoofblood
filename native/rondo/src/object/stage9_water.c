@@ -8,6 +8,7 @@
 
 #include "data/stage9_tables.h"
 #include "object/stage9.h"
+#include "object/terrain_grid.h"
 #include "player/player.h"
 #include "data/video_tables.h"
 #include "system/dev_state.h"
@@ -44,14 +45,22 @@ static void draw_column(const RippleSet *set, unsigned slot, unsigned column, bo
 {
     const Object *o = &g.objects[slot];
     uint16_t words[STAGE9_RIPPLE_CELLS_MAX];
-    unsigned n = stage9_ripple_cells(set->second, up, column, words, STAGE9_RIPPLE_CELLS_MAX);
+    uint8_t kinds[STAGE9_RIPPLE_CELLS_MAX];
+    unsigned n = stage9_ripple_cells(set->second, up, column, words, kinds, STAGE9_RIPPLE_CELLS_MAX);
     int x = object_px_x(o) + stage9_ripple_dx(set->second, column) + scroll_px(g.scroll_x[0]);
     int y = object_px_y(o) + stage9_ripple_dy(set->second, column) + scroll_px(g.scroll_y[0]);
     unsigned map_column = (x >> 3) & (MAP_SIZE - 1u);
     unsigned map_row = (y & 0x01FFu) >> 3;
+    /* the same column in the stage's world: the object's point from the scroll's edge, which the readers place in the stage the same way */
+    int world_column = terrain_cell_of(terrain_world_x(object_px_x(o) + stage9_ripple_dx(set->second, column)));
+    int world_row = terrain_cell_of(terrain_world_y(object_px_y(o) + stage9_ripple_dy(set->second, column)));
 
-    for (unsigned i = 0; i < n; i++)
-        map_put(map_column, (map_row + i) & (MAP_SIZE - 1u), map_entry_from_word(words[i]));
+    for (unsigned i = 0; i < n; i++) {
+        MapPlace at = { map_column, (map_row + i) & (MAP_SIZE - 1u) };
+
+        map_put(at.column, at.row, map_entry_from_word(words[i]));
+        terrain_world_cell(world_column, world_row + (int)i, kinds[i]);
+    }
 }
 
 /*

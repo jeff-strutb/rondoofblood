@@ -66,9 +66,6 @@ void glyph_object_step(unsigned object);
 /* One frame of every scene object that has a kind (StepSceneObjects, @routine 00C2:16B). */
 void scene_objects_step(void);
 
-/* The 512 colours the palette effect of kind 6 keeps (effects.c); 512 words. */
-uint16_t *effect_saved_colours(void);
-
 /* A value outside what a table, a dispatch or a list of the front end holds (`limit` entries): prints the routine, the value
    and the limit to stderr and stops the run. */
 void menu_stop(const char *routine, unsigned value, unsigned limit) __attribute__((noreturn));

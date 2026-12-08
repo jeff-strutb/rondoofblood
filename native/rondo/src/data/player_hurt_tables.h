@@ -10,6 +10,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "data/stage_id.h"
+
 /* The way a hit reacts, chosen by the state he was hit in (RichterHurtByState, thirteen words). */
 typedef enum HurtReaction {
     HURT_REACTION_FROM_STAND,           /* standing or walking */
@@ -48,6 +50,6 @@ typedef struct DemoPadRecord {
 } DemoPadRecord;
 DemoPadRecord player_stage_demo_pad(unsigned program);
 /* The stage program a stage (0 to 16, or a secret stage 0 to 14) runs, or -1 when the stage has none. */
-int player_stage_program(unsigned stage, bool secret);
+int player_stage_program(StageId stage);
 
 #endif

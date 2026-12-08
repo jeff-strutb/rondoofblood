@@ -9,14 +9,18 @@
 #include <stdint.h>
 
 #include "data/data.h"
+#include "data/stage_id.h"
 
 #define DISC_SINE_WORDS 128u            /* ScaleBySine's index: the step in seven bits */
 #define DISC_ATAN_SIDE 16u              /* AngleOfFirstQuadrant's four-bit values */
 
+typedef struct DiscStage {
+    StageId stage;                      /* the stage's key: its level, route and secret flag */
+    uint8_t scene, adpcm, track;
+} DiscStage;
+
 typedef struct DiscData {
-    uint8_t stage_scenes[STAGES], secret_stage_scenes[SECRET_STAGES];
-    uint8_t stage_adpcm[STAGES], secret_stage_adpcm[SECRET_STAGES];
-    uint8_t stage_tracks[STAGES], secret_stage_tracks[SECRET_STAGES];
+    DiscStage stages[STAGES + SECRET_STAGES];   /* the stages, then the secret stages */
     uint16_t adpcm_stream_sectors[ADPCM_STREAMS];
     uint16_t sine[DISC_SINE_WORDS];
     uint8_t arctangent[DISC_ATAN_SIDE][DISC_ATAN_SIDE];  /* [Y][X] */

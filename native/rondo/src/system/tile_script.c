@@ -3,6 +3,8 @@
  * from data/tile_script_tables.h (its jump ops are followed where the tables are generated).
  */
 #include "data/tile_script_tables.h"
+#include "object/object.h"
+#include "object/terrain_grid.h"
 #include "system/dev_state.h"
 #include "system/tile_script.h"
 #include "video/video.h"
@@ -18,17 +20,18 @@ typedef struct Script {
     MapPlace line;                      /* the first entry of the line being drawn */
 } Script;
 
-/* One map entry written at the script's place, which moves on one. */
-static void put_entry(Script *s, npce_map_entry entry)
+/* One map entry written at the script's place, which moves on one; the terrain cell there takes the entry's tile's kind (the generator's). */
+static void put_entry(Script *s, npce_map_entry entry, uint8_t kind)
 {
     map_put(s->place.column, s->place.row, entry);
+    terrain_cell(s->place, kind);
     s->place = map_place_after(s->place, 1);
 }
 
 /* @routine 0047:513 WriteTile: one tile, with the attribute, written and the place moved on. */
-static void write_tile(Script *s, uint8_t tile)
+static void write_tile(Script *s, uint8_t tile, uint8_t kind)
 {
-    put_entry(s, map_entry((unsigned)tile_page * 256u + tile, palette));
+    put_entry(s, map_entry((unsigned)tile_page * 256u + tile, palette), kind);
 }
 
 /* @routine 0047:51E SetVramFromScript: a map entry to draw from, and the line's start. */
@@ -73,7 +76,7 @@ static void run_script(Script *s, const TileScript *script)
             next_line(s);
             break;
         case TILE_OP_LITERAL:
-            put_entry(s, map_entry_of(op->high, op->value));
+            put_entry(s, map_entry_of(op->high, op->value), op->kinds[0]);
             break;
         case TILE_OP_ATTRIBUTE_LOW:
             tile_page = (uint8_t)(op->value & 0x0Fu);
@@ -82,27 +85,27 @@ static void run_script(Script *s, const TileScript *script)
             palette = (uint8_t)(op->value & 0x0Fu);
             break;
         case TILE_OP_REPEAT:
-            for (unsigned count = op->count; count != 0; count--)
-                write_tile(s, op->value);
+            for (unsigned i = 0; i < op->count; i++)
+                write_tile(s, op->value, op->kinds[i]);
             break;
         case TILE_OP_ASCENDING: {
             uint8_t tile = op->value;
 
-            for (unsigned count = op->count; count != 0; count--)
-                write_tile(s, tile++);
+            for (unsigned i = 0; i < op->count; i++)
+                write_tile(s, tile++, op->kinds[i]);
             break;
         }
         case TILE_OP_ALTERNATE_UP:
-            for (unsigned count = op->count; count != 0; count--)
-                write_tile(s, (uint8_t)(op->value + ((op->count - count) & 1u)));
+            for (unsigned i = 0; i < op->count; i++)
+                write_tile(s, (uint8_t)(op->value + (i & 1u)), op->kinds[i]);
             break;
         case TILE_OP_ALTERNATE_DOWN:
-            for (unsigned count = op->count; count != 0; count--)
-                write_tile(s, (uint8_t)(op->value - ((op->count - count) & 1u)));
+            for (unsigned i = 0; i < op->count; i++)
+                write_tile(s, (uint8_t)(op->value - (i & 1u)), op->kinds[i]);
             break;
         case TILE_OP_TILES:
             for (unsigned i = 0; i < op->count; i++)
-                write_tile(s, op->tiles[i]);
+                write_tile(s, op->tiles[i], op->kinds[i]);
             break;
         }
     }
@@ -114,11 +117,14 @@ static void run_script(Script *s, const TileScript *script)
  * table of groups, each a table of scripts; the script's first two bytes are the map entry it draws from.
  * WAITS: no.
  */
-void draw_tile_script(uint8_t item, uint8_t group)
+void draw_tile_script(const Object *writer, uint8_t item, uint8_t group)
 {
     const TileScript *script = tile_script_find(group, item);
     Script s = { { 0, 0 }, { 0, 0 } };
 
+    terrain_anchor_world(terrain_world_x(object_px_x_signed(writer)), terrain_world_y(object_px_y_signed(writer)));
+
     set_address(&s, script->start);
     run_script(&s, script);
+    terrain_anchor_clear();
 }

@@ -316,7 +316,11 @@ void stage6_kind_30(unsigned slot)
     if (stage6_skip_frame_when_slowed(slot))
         return;
     stage6_hop_and_settle(slot);
-    stage6_set_hitbox_by_frame(slot);
+    /* In state 0 the original too sets the hit box by the frame first: the frame is still 0 (the slot was just started), which is the
+     * byte index $80 of a table of 6 (SetHitboxByFrame, @routine 0A9E:51B, reads past the table), and the record that state 0 loads at its
+     * first step (stage6_start_knife_thrower: LoadObjectRecord) sets the hit box on and its X offset again, so nothing of that read is kept. */
+    if (g.objects[slot].state != 0)
+        stage6_set_hitbox_by_frame(slot);
     switch (g.objects[slot].state) {
     case 0: stage6_start_knife_thrower(slot); break;
     case 1: stage6_count_both_waits(slot); break;

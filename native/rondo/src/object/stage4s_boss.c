@@ -425,7 +425,7 @@ static void run_state(unsigned slot)
         b->land_wait = 0x10;
         if (landed(slot)) {
             echoes_mode(STAGE4S_ECHO_HIDDEN);
-            o->state = 3;
+            o->state++;                 /* INC8(state) (calls_b15.c:468 FrameLandCall088A): from state 1 the landing makes state 2, and state 2 lands again */
             sound_play(LAND_SOUND);
         }
         break;

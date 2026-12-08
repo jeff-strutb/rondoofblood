@@ -30,7 +30,6 @@
 #define SCENE_CLEAR 0x58
 #define SCENE_ENDING_A 0x5C
 #define SCENE_ENDING_B 0x5D
-#define STAGE_BONUS 0x8A
 #define SECOND_CHARACTER_BYTES 5
 #define EVENT_BOSS 0x01
 #define EVENT_SCREEN 0x02
@@ -51,9 +50,10 @@ static void stage_clear_bit(unsigned *byte, uint8_t *bit)
 {
     unsigned base = g.character != 0 ? SECOND_CHARACTER_BYTES : 0;
 
-    *byte = ((g.stage >> 2) & 0x07u) + base;
-    *bit = (uint8_t)(1u << (g.stage & 0x03u));
-    if (g.stage & STAGE_SECRET_BIT)
+    /* the file's layout: a byte holds two levels (level / 2), each with two route bits; a secret stage takes the high nibble */
+    *byte = (unsigned)(g.stage.level / 2u) + base;
+    *bit = (uint8_t)(1u << ((g.stage.level % 2u) * 2u + (g.stage.route_second ? 1u : 0u)));
+    if (g.stage.secret)
         *bit = (uint8_t)(*bit << 4);
 }
 
@@ -64,10 +64,10 @@ static void mark_stage(uint8_t *table)
     uint8_t bit;
 
     stage_clear_bit(&byte, &bit);
-    /* byte is ((stage >> 2) & 7) + 5 for the second character: the game's stages are 0 to $10 (STAGES 17), so byte is at most 4 + 5 = 9, inside the
-       10 bytes of the table; a stage number $14 or more would write past it, and stops the run */
+    /* byte is level / 2 + 5 for the second character: the game's levels are 0 to 8, so byte is at most 4 + 5 = 9, inside the
+       10 bytes of the table; a level of 10 or more would write past it, and stops the run */
     if (byte >= SAVE_STAGE_BYTES) {
-        fprintf(stderr, "rondo: mark_stage: stage %02X marks byte %u, past the table's %u bytes\n", (unsigned)g.stage, byte, (unsigned)SAVE_STAGE_BYTES);
+        fprintf(stderr, "rondo: mark_stage: stage level %u marks byte %u, past the table's %u bytes\n", (unsigned)g.stage.level, byte, (unsigned)SAVE_STAGE_BYTES);
         exit(1);
     }
     table[byte] |= bit;
@@ -160,19 +160,19 @@ static WaitRun stage_done(void)
     WaitRun run;
 
     if (at == 0) {
-        if (g.stage != STAGE_BONUS) {
+        if (!stage_equal(g.stage, STAGE_BONUS)) {
             (void)mode_next();
             return WAIT_DONE;
         }
         mark_stage(g.stages_visited);
         sound_stop_all();
-        if (g.save_slot >= 0) {
+        if (g.save_slot.chosen) {
             (void)save_progress();
-            if (g.save_slot >= SAVE_SLOTS) {         /* the slot is not "none" here: the original's file has those three slots and no wrap */
-                fprintf(stderr, "rondo: stage_done: save slot %d is past the %u slots\n", (int)g.save_slot, (unsigned)SAVE_SLOTS);
+            if (g.save_slot.index >= SAVE_SLOTS) {   /* the slot is not "none" here: the original's file has those three slots and no wrap */
+                fprintf(stderr, "rondo: stage_done: save slot %d is past the %u slots\n", (int)g.save_slot.index, (unsigned)SAVE_SLOTS);
                 exit(1);
             }
-            if (g.save_file.slots[g.save_slot].bonus_seen != 0) {
+            if (g.save_file.slots[g.save_slot.index].bonus_seen != 0) {
                 (void)mode_next();
                 return WAIT_DONE;
             }
@@ -203,18 +203,15 @@ static WaitRun stage_done(void)
 }
 
 /* The screens between stages, by the stage that asks for them: the first of two scenes. */
-static uint8_t screen_scenes(uint8_t stage)
+static uint8_t screen_scenes(StageId stage)
 {
-    switch (stage) {
-    case 0x04:
+    if (stage_equal(stage, STAGE_ID(2, false, false, false)))      /* $04 */
         return 0x02;
-    case 0x07:
+    if (stage_equal(stage, STAGE_ID(3, true, false, false)))       /* $07 */
         return 0x0A;
-    case 0x09:
+    if (stage_equal(stage, STAGE_ID(4, true, false, false)))       /* $09 */
         return 0x0C;
-    default:
-        return 0x0E;
-    }
+    return 0x0E;
 }
 
 /*
@@ -250,7 +247,7 @@ WaitRun mode_stage(void)
         } else if (g.mode_events & EVENT_CLEAR) {
             g.mode_events &= (uint8_t)~EVENT_CLEAR;
             mark_stage(g.stages_visited);
-            if (g.save_slot >= 0)
+            if (g.save_slot.chosen)
                 (void)save_score();
             at = 6;
         } else {
@@ -328,12 +325,12 @@ WaitRun mode_stage_cleared(void)
     if (run == WAIT_ON)
         return run;
     at = 0;
-    if (g.stage == 0) {
+    if (stage_equal(g.stage, STAGE_FIRST)) {
         mode_set(MODE_BOOT);
         return WAIT_DONE;
     }
     mark_stage(g.stages_reached);
-    if (g.save_slot >= 0)
+    if (g.save_slot.chosen)
         (void)save_progress();
     mode_set(MODE_STAGE);
     return WAIT_DONE;
@@ -352,7 +349,7 @@ WaitRun mode_back_to_title(void)
     if (at == 0) {
         g.music_wanted = MUSIC_NONE;
         g.character_loaded = 0xFF;
-        g.stage = 0;
+        g.stage = STAGE_FIRST;
         at = 1;
     }
     if (at == 1) {

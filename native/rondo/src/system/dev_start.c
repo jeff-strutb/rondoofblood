@@ -4,11 +4,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "system/dev_stage.h"
 #include "system/dev_start.h"
 #include "system/stage.h"
 #include "system/state.h"
 
-#define NO_SAVE_SLOT (-128)             /* g.save_slot: negative, no slot (the menu's leave step does not write the backup); the byte kept as it was ($80), not the original's $FF none */
 
 static int read_number(const char *name, int fallback)
 {
@@ -36,9 +36,10 @@ void dev_start_apply(void)
     int stage = read_number("RONDO_START_STAGE", 0);
     int character = read_number("RONDO_START_CHARACTER", 0);
 
-    g.save_slot = NO_SAVE_SLOT;
+    g.save_slot = (SaveSlotChoice){ false, 0 };      /* no slot (the menu's leave step does not write the backup) */
     g.character = (uint8_t)(character == 1 ? 1 : 0);
-    g.stage = (uint8_t)(STAGE_RESTART_BIT | (stage & 0xBF));
+    g.stage = dev_stage_from_number((unsigned)stage & 0xBFu);      /* the environment gives the original's number */
+    g.stage.restart = true;
     g.mode_events = 0;
 }
 

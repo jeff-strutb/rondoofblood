@@ -3,8 +3,8 @@
  *
  * Which tables: the route of the stage in g.stage (its index and secret bit, as StageLoad takes them), and for the lists the
  * character whose scene is loaded: the low-numbered lists are that scene's, the others the stage's own. The video-memory lists are
- * also by the scene that last wrote banks $10 and $11 (some lists upload what it left there), as the tally's glyphs are
- * (data/tally_tables.c).
+ * decoded under the scene that last wrote banks $10 and $11 (some lists upload what it left there), which is the common scene
+ * whenever a stage's list runs; the tally's glyphs go by that scene as well (data/tally_tables.c).
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,31 +14,27 @@
 #include "system/stage.h"
 #include "system/state.h"
 
-#define STAGE_BYTE_INDEX_MASK 0x3Fu             /* the stage byte less its restart bit: the overlay's index (data/system_tables.c stage_tables) */
 #define NO_WRITER 0xFFu
 
-static uint8_t writer = NO_WRITER;              /* the place in system_writer_scenes of the last writer scene loaded */
+static uint8_t writer = NO_WRITER;              /* the number of the last scene loaded that writes banks $10 and $11 */
 STATE_KEEP(writer);
 
 void system_lists_scene_loaded(uint8_t scene)
 {
     for (unsigned i = 0; i < SYSTEM_LISTS_WRITERS; i++)
         if (system_writer_scenes[i] == scene)
-            writer = (uint8_t)i;
+            writer = scene;
 }
 
 static void stop(const char *what, unsigned number) __attribute__((noreturn));
 static void stop(const char *what, unsigned number)
 {
-    fprintf(stderr, "rondo: the stage's tables have no %s %02X for stage %02X (character %u)\n", what, number, g.stage, g.character_loaded);
+    fprintf(stderr, "rondo: the stage's tables have no %s %02X for level %u%s%s (character %u)\n", what, number, (unsigned)g.stage.level, g.stage.route_second ? " second route" : "", g.stage.secret ? " (secret)" : "", g.character_loaded);
     exit(1);
 }
 
 static const SystemLists *lists_now(void)
 {
-    unsigned stage = g.stage & STAGE_BYTE_INDEX_MASK;
-    bool secret = (g.stage & STAGE_SECRET_BIT) != 0;
-
     if (g.character_loaded > 1) {
         fprintf(stderr, "rondo: the stage's lists are read with no character loaded\n");
         exit(1);
@@ -46,10 +42,10 @@ static const SystemLists *lists_now(void)
     for (unsigned i = 0; i < SYSTEM_LISTS_ROUTES; i++) {
         const SystemLists *l = &system_lists[g.character_loaded][i];
 
-        if (l->stage == stage && l->secret == secret)
+        if (stage_same_route(l->stage, g.stage))
             return l;
     }
-    fprintf(stderr, "rondo: the stage's lists are read in stage %02X, which has none\n", g.stage);
+    fprintf(stderr, "rondo: the stage's lists are read in level %u%s%s, which has none\n", (unsigned)g.stage.level, g.stage.route_second ? " second route" : "", g.stage.secret ? " (secret)" : "");
     exit(1);
 }
 
@@ -85,24 +81,17 @@ VramPieceList system_vram_list(uint8_t number)
 {
     const SystemVramList *l = &lists_now()->vram[number >> 7][number & 0x7Fu];
 
-    if (!l->by_writer[0])
+    if (!l->list)
         stop("video-memory list", number);
-    if (writer == NO_WRITER) {
-        fprintf(stderr, "rondo: a video-memory list of the stage is read before any scene that writes its banks was loaded\n");
+    if (writer != SYSTEM_LISTS_COMMON_SCENE) {
+        fprintf(stderr, "rondo: a video-memory list of the stage (%02X) is read with %s in banks $10 and $11: only scene %u's are decoded\n", number,
+                writer == NO_WRITER ? "no scene's" : "another scene's", (unsigned)SYSTEM_LISTS_COMMON_SCENE);
         exit(1);
     }
-    return *l->by_writer[writer];
+    return *l->list;
 }
 
-/* A map side is the map entry's number (the list's counted along the rows): a place at the map's width now. */
-static MapPlace map_place(unsigned entry, unsigned map_columns)
-{
-    MapPlace p = { entry % map_columns, entry / map_columns };
-
-    return p;
-}
-
-CopyStep system_copy_step(uint8_t list, unsigned index, unsigned map_columns)
+CopyStep system_copy_step(uint8_t list, unsigned index)
 {
     const SystemCopyList *l;
     const SystemCopyStep *s;
@@ -125,55 +114,52 @@ CopyStep system_copy_step(uint8_t list, unsigned index, unsigned map_columns)
     step.tile_from = s->tile_from;
     step.tile_to = s->tile_to;
     if (!s->from_tiles)
-        step.map_from = map_place(s->map_from, map_columns);
+        step.map_from = s->map_from;
     if (!s->to_tiles)
-        step.map_to = map_place(s->map_to, map_columns);
+        step.map_to = s->map_to;
     step.count = s->count;
     step.next = (uint16_t)(index + 1u);
     return step;
 }
 
 /* The route of the stage byte `stage` (the overlay's index and its secret bit, as the old tables took them). */
-static const SystemSections *sections_of(uint8_t stage)
+static const SystemSections *sections_of(StageId stage)
 {
-    unsigned index = stage & STAGE_BYTE_INDEX_MASK;
-    bool secret = (stage & STAGE_SECRET_BIT) != 0;
-
     for (unsigned i = 0; i < SYSTEM_LISTS_ROUTES; i++)
-        if (system_sections[i].stage == index && system_sections[i].secret == secret)
+        if (stage_same_route(system_sections[i].stage, stage))
             return &system_sections[i];
-    fprintf(stderr, "rondo: the section records are read in stage %02X, which has none\n", stage);
+    fprintf(stderr, "rondo: the section records are read in level %u%s%s, which has none\n", (unsigned)stage.level, stage.route_second ? " second route" : "", stage.secret ? " (secret)" : "");
     exit(1);
 }
 
-const StageListsRecord *system_lists_record(uint8_t stage, unsigned section)
+const StageListsRecord *system_lists_record(StageId stage, unsigned section)
 {
     const SystemSections *s = sections_of(stage);
 
     if (section >= s->list_count) {
-        fprintf(stderr, "rondo: stage %02X has no record of stage lists for section %u\n", stage, section);
+        fprintf(stderr, "rondo: level %u has no record of stage lists for section %u\n", (unsigned)stage.level, section);
         exit(1);
     }
     return &s->lists[section];
 }
 
-const StageVramRunsRecord *system_vram_runs_record(uint8_t stage, unsigned section)
+const StageVramRunsRecord *system_vram_runs_record(StageId stage, unsigned section)
 {
     const SystemSections *s = sections_of(stage);
 
     if (section >= s->vram_count) {
-        fprintf(stderr, "rondo: stage %02X has no record of VRAM runs for section %u\n", stage, section);
+        fprintf(stderr, "rondo: level %u has no record of VRAM runs for section %u\n", (unsigned)stage.level, section);
         exit(1);
     }
     return &s->vram_runs[section];
 }
 
-const StageEntryRecord *system_entry_record(uint8_t stage, unsigned entry)
+const StageEntryRecord *system_entry_record(StageId stage, unsigned entry)
 {
     const SystemSections *s = sections_of(stage);
 
     if (entry >= s->entry_count) {
-        fprintf(stderr, "rondo: stage %02X has no entry record %u\n", stage, entry);
+        fprintf(stderr, "rondo: level %u has no entry record %u\n", (unsigned)stage.level, entry);
         exit(1);
     }
     return &s->entries[entry];

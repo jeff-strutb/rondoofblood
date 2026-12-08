@@ -13,9 +13,6 @@
 
 const TileScript *tile_script_find(uint8_t group, uint8_t item)
 {
-    unsigned stage = g.stage & STAGE_INDEX_MASK;
-    bool secret = (g.stage & STAGE_SECRET_BIT) != 0;
-
     if (group != 0) {                                   /* the game's calls all pass group 0 (tools/tablegen/gen_tile_script.c) */
         fprintf(stderr, "rondo: tile script group %u: only group 0 has tables\n", group);
         exit(1);
@@ -24,14 +21,14 @@ const TileScript *tile_script_find(uint8_t group, uint8_t item)
         const TileScriptRoute *route = &tile_script_routes[i];
         unsigned at = item;                             /* the item's number: the table's entry */
 
-        if (route->stage != stage || route->secret != secret)
+        if (!stage_same_route(route->stage, g.stage))
             continue;
         if (at >= route->count) {
-            fprintf(stderr, "rondo: stage %u%s has no tile script %u\n", stage, secret ? " (secret)" : "", item);
+            fprintf(stderr, "rondo: level %u%s has no tile script %u\n", (unsigned)g.stage.level, g.stage.secret ? " (secret)" : "", item);
             exit(1);
         }
         return &route->scripts[at];
     }
-    fprintf(stderr, "rondo: no tile scripts for stage %u%s\n", stage, secret ? " (secret)" : "");
+    fprintf(stderr, "rondo: no tile scripts for level %u%s%s\n", (unsigned)g.stage.level, g.stage.route_second ? " second route" : "", g.stage.secret ? " (secret)" : "");
     exit(1);
 }

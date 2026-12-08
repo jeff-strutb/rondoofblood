@@ -10,6 +10,7 @@
 #include "math/math.h"
 #include "object/item_views.h"
 #include "object/stage6s.h"
+#include "object/terrain_grid.h"
 #include "player/player.h"
 #include "system/channels.h"
 #include "system/progress.h"
@@ -151,7 +152,7 @@ void stage6s_kind_29(unsigned slot)
             g.level_y_word = stage6s_shake(g.wave_counter & 0x03u);
             break;
         }
-        draw_tile_script(1, 0);
+        draw_tile_script(o, 1, 0);
         g.level_y_word = 0;
         (void)record_object_event(slot);
         object_clear(slot);
@@ -212,17 +213,17 @@ void stage6s_kind_2a(unsigned slot)
         }
         (void)object_load_record(slot);
         o->hitbox_dy = -0x18;
-        draw_tile_script(2, 0);
+        draw_tile_script(o, 2, 0);
         break;
     case 1:
         if (object_x_screen(o) != 0) {
-            draw_tile_script((uint8_t)(2u + w->cracks), 0);
+            draw_tile_script(o, (uint8_t)(2u + w->cracks), 0);
             break;
         }
         if (o->hit_taken != 5)
             break;
         o->invuln_timer = 0x18;
-        draw_tile_script((uint8_t)(2u + w->cracks + 1u), 0);
+        draw_tile_script(o, (uint8_t)(2u + w->cracks + 1u), 0);
         sound_play(0x19);
         wall_pieces(slot);
         if (++w->cracks < 3) {
@@ -294,16 +295,19 @@ typedef OBJECT_OWN_VIEW {
 OBJECT_OWN_FITS(Stage6sGate);
 
 /* @routine 0B4A:752: four map entries, $10 apart, cleared from its place byte on. */
-static void burn_floor(Stage6sGate *gate)
+static void burn_floor(const Object *o, Stage6sGate *gate)
 {
     npce_map_entry blank = map_entry(0, 0);
 
+    terrain_anchor_world(terrain_world_x(object_px_x_signed(o)), terrain_world_y(object_px_y_signed(o)));
     for (unsigned n = 0; n < 4; n++) {
         MapPlace at = stage6s_floor_place(gate->place);
 
         map_put(at.column, at.row, blank);
+        terrain_cell(at, stage6s_floor_blank_kind());
         gate->place = (uint8_t)(gate->place + 0x10u);
     }
+    terrain_anchor_clear();
 }
 
 /*
@@ -369,7 +373,7 @@ void stage6s_kind_23(unsigned slot)
             break;
         object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(o) + 1u));      /* the low byte alone: live screen */
         gate->place = (uint8_t)((gate->wait >> 3) + 0xC8u);
-        burn_floor(gate);
+        burn_floor(o, gate);
         break;
     }
 }
@@ -569,7 +573,7 @@ void stage6s_kind_2c(unsigned slot)
         if (--*wait != 0)
             break;
         o->frame = 5;
-        draw_tile_script((uint8_t)(o->start_arg + 6u), 0);
+        draw_tile_script(o, (uint8_t)(o->start_arg + 6u), 0);
         o->state++;
         break;
     case 3:

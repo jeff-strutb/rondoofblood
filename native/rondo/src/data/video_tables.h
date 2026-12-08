@@ -31,11 +31,8 @@ typedef struct ScreenSetup {
 /* The set-up of screen mode `mode` (< SCREEN_MODES): its width from the display table and its clock from the encoder table. */
 ScreenSetup screen_setup(unsigned mode);
 
-/* ---- where the original's tables put things in video memory ----
-   A table names a place by the video memory word address the controller took. Which kind of place it is, a map entry or a word of
-   a tile, is what the table is: the readers below return the typed place their table holds. */
-#define SCREEN_MAP_COLUMNS 64           /* the map's width in every screen after the boot mode (ex_scrsiz 5, 64 x 64): the tables' map
-                                           entries, counted along the rows, are places at this width */
+/* ---- where the tables put things in the picture ----
+   A table names a place by its kind and its own key: a map place (column and row of the map the screen runs on) or a word of a tile. */
 
 /* A map entry from the word the original's data holds it in (the tile in bits 0 to 11, the palette in 12 to 15), and the word of an entry. */
 npce_map_entry map_entry_from_word(uint16_t word);
@@ -83,8 +80,7 @@ typedef enum CopyStepKind {
 typedef struct CopyStep {
     CopyStepKind kind;
     uint8_t hold;
-    /* Each side is classed by its own video memory address: below $1000 a map entry (`map_from` / `map_to`), from there on a tile word
-       (`tile_from` / `tile_to`). A copy may cross classes: the file screen's copy list 1 copies tile words into the map's last row. */
+    /* Each side is a map place (`map_from` / `map_to`) or a tile word (`tile_from` / `tile_to`). A copy may cross classes: the file screen's copy list 1 copies tile words into the map's last row. */
     bool from_tiles, to_tiles;
     TileWord tile_from, tile_to;
     MapPlace map_from, map_to;

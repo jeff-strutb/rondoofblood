@@ -75,6 +75,8 @@ void stage9_kind_4a(unsigned slot)
         m->glyphs++;
         return;
     }
-    if (--m->end_wait == 0)
+    if (--m->end_wait == 0) {
+        banner_end();
         object_clear(slot);
+    }
 }

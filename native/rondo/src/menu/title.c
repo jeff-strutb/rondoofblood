@@ -24,7 +24,7 @@ enum {
     PALETTE_SIZE = 16,
     TILE_HIGH = 0x31,                   /* the attribute of the cycling tiles' map entries: palette 3, tile $1xx */
     TILE_FIRST = 0x96,
-    TITLE_TILE_COLUMN = 96,             /* the two rows of the cycling tiles in the title's 128 by 32 map: entries $60 and $E0 */
+    TITLE_TILE_COLUMN = 96,             /* the two rows of the cycling tiles in the title's 128 by 32 map: column 96 of rows 0 and 1 */
     TITLE_TILE_ROW_A = 0,
     TITLE_TILE_ROW_B = 1,
     BLINK_COUNT = 3,
@@ -40,8 +40,6 @@ enum {
     COLOUR_VALUES = 0x200,              /* a colour is nine bits */
     END_WAIT = 0x20,
     SCROLL_IN_STEP = 8,
-    TITLE_MAP_COLUMNS = 128,            /* the map's size the title sets (ex_scrsiz 3) */
-    TITLE_MAP_ROWS = 32,
     TITLE_RASTER_LINE = 0x10
 };
 
@@ -101,9 +99,9 @@ static void title_tile_rows(void)
 static void title_set_up(void)
 {
     sound_stop_all();
-    if (save_read())
+    if (save_read() == SAVE_READ_OK)
         g.title_save_read = 1;
-    map_size_set(TITLE_MAP_COLUMNS, TITLE_MAP_ROWS);
+    map_shape_set(MAP_SHAPE_TITLE);
     list_channel_start(0, LIST_KIND_ONCE, 0);
     script_slot_start(0, 1, 0);
     g.raster_effect = 1;

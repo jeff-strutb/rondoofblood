@@ -84,7 +84,7 @@ STATE_KEEP(travel);
  */
 void menu_draw_slot_mark(void)
 {
-    unsigned mark = g.menu_slot_music[menu_slot_index(g.save_slot)];
+    unsigned mark = g.menu_slot_music[menu_chosen_slot()];
 
     if (mark >= MUSIC_CHOICES)
         menu_stop("DrawSlotMark", mark, MUSIC_CHOICES);
@@ -100,7 +100,7 @@ void menu_draw_slot_mark(void)
  */
 bool menu_slot_entry_reached(unsigned entry)
 {
-    const SaveSlot *slot = slot_data(g.save_slot);
+    const SaveSlot *slot = slot_data(menu_chosen_slot());
 
     if (entry == ENTRY_LAST_SPECIAL)
         return (slot->character_bits & BIT_HAS_DATA) != 0;
@@ -117,7 +117,7 @@ bool menu_slot_entry_bought(unsigned entry)
 {
     unsigned at = entry >= ENTRY_SECOND_FLAG_BYTE ? 1u : 0u;
 
-    return (slot_data(g.save_slot)->bought[at] & file_menu_bought_mask(entry)) != 0;
+    return (slot_data(menu_chosen_slot())->bought[at] & file_menu_bought_mask(entry)) != 0;
 }
 
 /* Entry `entry`'s bit in the byte $22 (entries 0 to 7) or $23 of the selected slot set; the original does this inline in
@@ -126,7 +126,7 @@ void menu_slot_entry_set_bought(unsigned entry)
 {
     unsigned at = entry >= ENTRY_SECOND_FLAG_BYTE ? 1u : 0u;
 
-    slot_data(g.save_slot)->bought[at] |= file_menu_bought_mask(entry);
+    slot_data(menu_chosen_slot())->bought[at] |= file_menu_bought_mask(entry);
 }
 
 /*
@@ -138,7 +138,7 @@ bool menu_slot_score_reaches(unsigned entry)
 {
     /* the original compared the score's third byte, then its second and first with the price's high and low; the prices on the
        disc are valid packed decimal, so that is the two numbers compared */
-    return slot_data(g.save_slot)->score_total >= file_menu_record_price(entry);
+    return slot_data(menu_chosen_slot())->score_total >= file_menu_record_price(entry);
 }
 
 /*
@@ -463,7 +463,7 @@ WaitRun file_list_draw(void)
         list = OBJECTS_MARK;
     } else {
         menu_draw_chosen_item_digit();
-        menu_draw_slot_name(menu_slot_index(g.save_slot) + 12u);
+        menu_draw_slot_name(menu_chosen_slot() + 12u);
         menu_draw_slot_score();
         CURSOR_VALUE(&OBJ(PICK_OBJECT)) = 0;
         CURSOR_ROW(&OBJ(PICK_OBJECT)) = 0;
@@ -573,11 +573,11 @@ WaitRun file_slide_draw(void)
     }
     menu_set_slot_not_full(not_full);
     if (chosen < SLOT_ITEMS_END) {
-        g.save_slot = (int8_t)(chosen - 1);
+        g.save_slot = (SaveSlotChoice){ true, (uint8_t)(chosen - 1) };
         menu_draw_slot_details();
         menu_draw_cursor_row_digit();
-        menu_draw_slot_name(menu_slot_index(g.save_slot) + 6u);
-        menu_draw_slot_percent(menu_slot_index(g.save_slot) + 6u);
+        menu_draw_slot_name(menu_chosen_slot() + 6u);
+        menu_draw_slot_percent(menu_chosen_slot() + 6u);
     }
     kind = file_menu_kind_by_item(chosen);
     if (kind == 0)

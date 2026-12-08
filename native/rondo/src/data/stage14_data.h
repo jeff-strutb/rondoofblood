@@ -91,6 +91,9 @@ typedef struct Stage14Data {
     uint8_t column_firsts[STAGE14_COLUMN_FIRSTS];
     uint8_t column_rows[STAGE14_COLUMN_ROWS];
     uint8_t column_tiles[STAGE14_COLUMN_TILES];
+    uint8_t column_tile_kinds[STAGE14_COLUMN_TILES];    /* the terrain kind of each (drawn with the tile's high bits 1) */
+    uint8_t blank_entry_kind;           /* the terrain kind of the blank tile $0110 and of the crystal's tile $0111 */
+    uint8_t crystal_entry_kind;
     int8_t lift_push_xs[STAGE14_PAIR];
     uint8_t lift_reachs[STAGE14_LIFT_REACHS];
     uint8_t conveyor_reachs[STAGE14_PAIR];
@@ -104,7 +107,7 @@ typedef struct Stage14Data {
     int16_t brute_lunge_vxs[STAGE14_PAIR];
     int16_t brute_slide_vxs[STAGE14_PAIR];
     int16_t brute_slide_eases[STAGE14_PAIR];
-    uint16_t crystal_addresses[STAGE14_CRYSTAL_CELLS];
+    MapPlace crystal_places[STAGE14_CRYSTAL_CELLS];     /* the first of each step's pair of cells */
     int16_t lift_vys[STAGE14_PAIR];
     int16_t conveyor_pushes[STAGE14_PAIR];      /* by its side less one (its side is 1 or 2) */
     int16_t lift_pushes[STAGE14_LIFT_PUSHES];

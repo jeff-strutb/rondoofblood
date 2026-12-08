@@ -18,11 +18,58 @@
 typedef uint16_t SongPos;
 
 /* ---- songs (the sequences the driver reads, SoundReadSequence) ---- */
+/* The arguments of each command, typed as the command's own routine uses them (sound_driver.c SoundCommand*); the generator
+   (tools/tablegen/gen_audio.c) decodes them from the song's bytes. The command's op says which member is the one set. */
+typedef struct SongLengthArgs { uint8_t length; } SongLengthArgs;       /* a note (when it does not reuse the last length) and $E0 a rest */
+typedef struct SongSetLengthArgs { uint8_t length, gate; } SongSetLengthArgs;                   /* $E1 */
+typedef struct SongWaveArgs { uint8_t wave; } SongWaveArgs;                                     /* $E2: a waveform number, or $FF for noise */
+typedef struct SongPanArgs { uint8_t pan; } SongPanArgs;                                        /* $E3: 0 leaves it, else 1 to 15 */
+typedef struct SongVibratoArgs { uint8_t delay, speed, depth_max; } SongVibratoArgs;            /* $E4 */
+typedef struct SongModulationArgs { uint8_t speed; uint16_t mask; } SongModulationArgs;         /* $E5: the two mask bytes as one word, high byte first on the disc */
+typedef struct SongLoopEndArgs { uint8_t passes; int8_t volume_step; int8_t detune_sixteenths; } SongLoopEndArgs;   /* $E7, $E9: 0 passes for ever */
+typedef struct SongTempoArgs { uint8_t tempo; } SongTempoArgs;                                  /* $EA */
+typedef struct SongTempoSlideArgs { uint8_t by, target; } SongTempoSlideArgs;                   /* $EB */
+typedef struct SongTransposeArgs { int8_t steps; } SongTransposeArgs;                           /* $EC */
+typedef struct SongTremoloArgs { uint8_t delay, speed, depth; } SongTremoloArgs;                /* $ED */
+typedef struct SongVolumeArgs { uint8_t volume; } SongVolumeArgs;                               /* $EE: 0 to 15 */
+typedef struct SongVolumeSlideArgs { uint8_t by, volume; } SongVolumeSlideArgs;                 /* $EF: the step, the volume aimed at */
+typedef struct SongGlideLastArgs { uint8_t frames; } SongGlideLastArgs;                         /* $F0 */
+typedef struct SongGlideBelowArgs { uint8_t delay, frames, offset; } SongGlideBelowArgs;        /* $F1: the offset's whole part */
+typedef struct SongGlideToArgs { uint8_t delay, frames, note; } SongGlideToArgs;                /* $F3: taken by the glide's lookahead */
+typedef struct SongFineTuneArgs { int8_t sixteenths; } SongFineTuneArgs;                        /* $F2 */
+typedef struct SongPanSlideArgs { uint8_t by, pan; } SongPanSlideArgs;                          /* $F8: the step, the pan aimed at */
+typedef struct SongVibratoGrowArgs { uint8_t sixteenths; } SongVibratoGrowArgs;                 /* $F9 */
+typedef struct SongEnvelopeArgs { uint8_t preset, rate, sustain; } SongEnvelopeArgs;            /* $FA */
+typedef struct SongRampArgs { uint8_t by; } SongRampArgs;                                       /* $FB */
+
+typedef union SongArgs {
+    SongLengthArgs length;              /* a note (op below $60) and $E0 */
+    SongSetLengthArgs set_length;
+    SongWaveArgs wave;
+    SongPanArgs pan;
+    SongVibratoArgs vibrato;
+    SongModulationArgs modulation;
+    SongLoopEndArgs loop_end;
+    SongTempoArgs tempo;
+    SongTempoSlideArgs tempo_slide;
+    SongTransposeArgs transpose;
+    SongTremoloArgs tremolo;
+    SongVolumeArgs volume;
+    SongVolumeSlideArgs volume_slide;
+    SongGlideLastArgs glide_last;
+    SongGlideBelowArgs glide_below;
+    SongGlideToArgs glide_to;
+    SongFineTuneArgs fine_tune;
+    SongPanSlideArgs pan_slide;
+    SongVibratoGrowArgs vibrato_grow;
+    SongEnvelopeArgs envelope;
+    SongRampArgs ramp;
+} SongArgs;                             /* the commands with none (and a jump's and call's target, in SongCommand) set nothing */
+
 typedef struct SongCommand {
     uint8_t op;                 /* the command: a note's number (below $60) without its bit 7, else the command's byte */
-    bool reuse_length;          /* a note that takes the channel's last length for its argument (the original's bit 7 of the note) */
-    uint8_t kept;               /* how many argument bytes it read into the driver's three (the rest keep what they held) */
-    uint8_t args[3];
+    bool reuse_length;          /* a note that takes the channel's last length for its length (the original's bit 7 of the note) */
+    SongArgs args;              /* the member the op names */
     SongPos next;               /* the command after it; 0 after a jump or a return */
     SongPos target;             /* a jump's or call's ($FD, $FE) target */
 } SongCommand;

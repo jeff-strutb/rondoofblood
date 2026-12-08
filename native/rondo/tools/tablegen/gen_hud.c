@@ -70,7 +70,9 @@ static void emit(void)
 
         tg_load_stage(r->stage, r->secret, the_character, the_fill);
         tg_load_scene(SCENE_COMMON);
-        tg_print("{ %u, %s, {\n", r->stage, r->secret ? "true" : "false");
+        tg_print("{ ");
+        tg_stage_id(r->stage, r->secret, false);
+        tg_print(", {\n");
         tg_u8_array("wave_scripts", WAVE_SCRIPTS, wave_script);
         tg_u8_array("frames_for_state", HUD_ITEM_FRAMES, frame_for_state);
         tg_print("    .sequence = {");

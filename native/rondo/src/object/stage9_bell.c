@@ -13,6 +13,7 @@
 #include "math/math.h"
 #include "object/item_views.h"
 #include "object/stage9.h"
+#include "object/terrain_grid.h"
 #include "player/player.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -299,10 +300,13 @@ static void path_set_up(void)
     if (bell->loops >= LOOPS_DONE) {
         g.screen_map[0x0B][0x0D] = LOOP_TILE_A;       /* the original's buffer bytes $BD and $BE */
         g.screen_map[0x0B][0x0E] = LOOP_TILE_B;
+        terrain_screen_set(0x0B, 0x0D, LOOP_TILE_A);
+        terrain_screen_set(0x0B, 0x0E, LOOP_TILE_B);
         return;
     }
     if (g.x_hi_screen[0] != LOOP_SCREEN)
         return;
+    /* the picture's ring stays as it is under the jump; the stage's terrain is the stage's own, read by the camera's new level position */
     g.x_hi_screen[0] = LOOP_BACK_SCREEN;
     g.y_hi_screen[0] = LOOP_BACK_SCREEN;
     g.level_stream = LOOP_STREAM;
@@ -411,7 +415,7 @@ static void bell_load(unsigned slot)
     Object *o = &g.objects[slot];
     Object *player = &g.objects[PLAYER_SLOT];
 
-    stage_lists_expand(g.stage, BELL_SECTION);
+    terrain_record_load(BELL_SECTION);
     (void)object_load_record(slot);
     if ((g.raft_rider & RIDER_RODE) == 0) {
         object_clear(slot);

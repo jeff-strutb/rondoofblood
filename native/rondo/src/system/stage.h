@@ -9,10 +9,15 @@
 
 #include "system/wait.h"
 
-#define STAGE_RESTART_BIT 0x40          /* g.stage_requested: a restart of the stage (no change of stage) */
-#define STAGE_SECRET_BIT 0x80           /* g.stage: the secret version of the stage */
-#define STAGE_ROUTE_BIT 0x01            /* g.stage (secret): the second route */
-#define STAGE_INDEX_MASK 0x7F
+#include "data/stage_id.h"
+
+/* The stages the code names (the number the original wrote beside each: level 2n or 2n + 1 for the second route). */
+#define STAGE_FIRST STAGE_ID(0, false, false, false)                /* 0: the title's and the first stage's */
+#define STAGE_SECRET_FIRST STAGE_ID(0, false, true, false)          /* $80 */
+#define STAGE_BOSS STAGE_ID(8, false, false, false)                 /* $10 */
+#define STAGE_KEEPS_MUSIC STAGE_ID(6, false, false, false)          /* $0C */
+#define STAGE_BONUS STAGE_ID(5, false, true, false)                 /* $8A */
+#define STAGE_SECRET_START STAGE_ID(3, true, true, false)           /* $87 */
 
 /*
  * @routine 0048:4A6 StageEnter
@@ -29,7 +34,7 @@ WaitRun stage_enter(void);
  */
 WaitRun stage_load(void);
 /* From the object core: binds its table readers to the banks the stage's scenes filled; called once the load is done. */
-void objects_stage_bind(unsigned stage, bool secret);
+void objects_stage_bind(StageId stage);
 
 /* @routine 0048:60A SaveVramToRam: 512 words of video memory kept; the words the stage kept (what its code later reads back). */
 const uint16_t *stage_kept_vram(void);

@@ -14,9 +14,7 @@
 
 void stage2_kind_17(unsigned slot);     /* @routine 051A:01D TilePieceObject051A: the tile piece, drawn by tile script */
 
-/* wanted: the tile script a stage runs to redraw part of the map (src/rondo/system/tile_script.c DrawTileScript); weak stand-in in
-   object/wanted.c until its owner converts it. */
-void draw_tile_script(uint8_t item, uint8_t group);
+#include "system/tile_script.h"
 
 /* stage2_triggers.c: the stage objects that wait for a hit. Their own state, split from the record's byte (or set by the object
    that becomes one: stage 8's kind $58). */

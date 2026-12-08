@@ -553,15 +553,17 @@ static void glide_lookahead(Driver *d, unsigned channel, SongPos *pos)
 {
     Channel *c = &d->ch[channel];
     SongPos next = *pos;
+    const SongCommand *glide;
 
     if (c->glide_frames != 0)
         return;
-    if (sequence_read_command(d, channel, &next) != GLIDE_TO_COMMAND)
+    glide = sequence_read_command(&next);
+    if (glide->op != GLIDE_TO_COMMAND)
         return;
     *pos = next;
-    c->glide_delay = d->args[0];
-    c->glide_frames = d->args[1];
-    channel_glide_setup(c, pitch_of(d->args[2], c));
+    c->glide_delay = glide->args.glide_to.delay;
+    c->glide_frames = glide->args.glide_to.frames;
+    channel_glide_setup(c, pitch_of(glide->args.glide_to.note, c));
 }
 
 /* ---- notes ---- */

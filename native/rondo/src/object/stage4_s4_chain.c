@@ -8,6 +8,7 @@
 #include "math/math.h"
 #include "object/object.h"
 #include "object/stage4_s4.h"
+#include "object/terrain_grid.h"
 #include "video/video.h"
 
 #define KIND_CHAIN 0x39u
@@ -191,6 +192,15 @@ static void draw_strips(void)
         entries[i] = map_entry_of(STRIP_HIGH, stage4_chain_tile((uint8_t)i));
     map_put_row(STRIP_COLUMN, STRIP_ROW_A, entries, STRIP_WORDS);
     map_put_row(STRIP_COLUMN, STRIP_ROW_B, entries + STRIP_WORDS, STRIP_WORDS);
+    {
+        MapPlace a = { STRIP_COLUMN, STRIP_ROW_A }, b = { STRIP_COLUMN, STRIP_ROW_B };
+        uint8_t kinds[2 * STRIP_WORDS];
+
+        for (unsigned i = 0; i < 2 * STRIP_WORDS; i++)
+            kinds[i] = stage4_chain_kind((uint8_t)i);
+        terrain_cells(a, kinds, STRIP_WORDS);
+        terrain_cells(b, kinds + STRIP_WORDS, STRIP_WORDS);
+    }
 }
 
 /* Slot $50's start when the end of the chain swings out: a kind $39 object at the box's place. */

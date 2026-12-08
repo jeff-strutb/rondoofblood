@@ -43,7 +43,7 @@ static uint8_t bit_mask(uint8_t index)
 /* The tile script the piece draws now: its record's script plus the breaks it has had (PIECE_BREAKS). */
 static void draw_piece(const Object *o)
 {
-    draw_tile_script((uint8_t)(tile_piece_record(PIECE_RECORD(o)).script + PIECE_BREAKS(o)), 0);
+    draw_tile_script(o, (uint8_t)(tile_piece_record(PIECE_RECORD(o)).script + PIECE_BREAKS(o)), 0);
 }
 
 /*
@@ -122,7 +122,7 @@ static void break_piece(unsigned slot)
     TilePieceSpeed speed;
 
     o->invuln_timer = BREAK_INVULNERABLE;
-    draw_tile_script((uint8_t)(tile_piece_record(PIECE_RECORD(o)).script + PIECE_BREAKS(o) + 1u), 0);
+    draw_tile_script(o, (uint8_t)(tile_piece_record(PIECE_RECORD(o)).script + PIECE_BREAKS(o) + 1u), 0);
     sound_play(BREAK_SOUND);
     throw_pieces(slot, 1);
     PIECE_BREAKS(o)++;

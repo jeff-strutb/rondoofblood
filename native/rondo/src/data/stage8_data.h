@@ -100,6 +100,7 @@ typedef struct Stage8Data {
     Stage8LiftPiece lift_room_pieces[16];       /* by the slot, $10 to $1F */
     uint8_t block_lines[STAGE8_BLOCKS];
     uint8_t block_waits[STAGE8_BLOCKS];
+    uint8_t block_tile_kinds[2];                /* the terrain kinds of the block's two tiles (A, B) */
     MapPlace block_tiles_places[STAGE8_BLOCKS]; /* by the number (the original's by twice it, in a byte) */
 
     /* the stage's bank $19 */

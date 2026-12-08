@@ -219,7 +219,7 @@ uint8_t file_menu_mark_x(unsigned index)
     return file_menu_data.mark_x[within("mark X", index, 2)];
 }
 
-uint8_t file_menu_shop_stage(unsigned entry)
+StageId file_menu_shop_stage(unsigned entry)
 {
     return file_menu_data.shop_stages[within("shop stage", entry, RECORD_ENTRIES)];
 }

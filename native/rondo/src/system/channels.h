@@ -28,6 +28,9 @@ void list_channels_clear(void);
  * Starts list channel `channel` (0 for the "0" entries) as `kind` (1, 2 or 3) playing list `list`, at its start.
  */
 void list_channel_start(uint8_t channel, ListChannelKind kind, uint8_t list);
+/* Where the object that starts the channel's list stands in the world (world pixels): the list's map pieces are drawn at the ring places its
+   data names, and the terrain they carry goes to the world cells of those places at that object. Set before the start. */
+void list_channel_anchor(uint8_t channel, int x, int y);
 /* @routine 0045:56E ClearScriptSlot: a script slot emptied. */
 void script_slot_clear(uint8_t slot);
 /*

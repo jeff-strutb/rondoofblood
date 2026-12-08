@@ -98,7 +98,19 @@ TABLE(int8_t, player_companion_place_y, companion_place_y)
 TABLE(int8_t, player_companion_place_x, companion_place_x)
 TABLE(uint8_t, player_charge_pad, charge_pads)
 TABLE(uint8_t, player_charge_colour, charge_colours)
-TABLE(uint8_t, player_flash_flags, flash_flags)
+/* RichterObjectFlash (@routine 01BD:49F, rondoofblood object/richter_objects.c:396) reads RichterFlashFlags ($C4F9, include/ram.h:760) at the
+   byte (count - $0E), and a charged object's count is $0C or more: counts $0C and $0D give 254 and 255, the two bytes before the table. Those
+   are the last two entries of the charge colours table, which ends at $C4F8 (gen_player.c: charge_colours, 12 entries from $C4ED). Any other
+   index past the table's 12 stops. */
+uint8_t player_flash_flags(unsigned index)
+{
+    const unsigned before = 2u;                  /* the bytes before the table that a charged object's count reaches */
+    const unsigned colours = ELEMENTS(charge_colours);
+
+    if (index >= 256u - before && index < 256u)
+        return player_data.charge_colours[colours - before + (index - (256u - before))];
+    return AT(flash_flags, index);
+}
 TABLE(uint8_t, player_frame_hitbox, frame_hitboxes)
 
 /* A hitbox is read by its number: the animation hitbox table's own 12 and the objects' table's 31 (player_data.h). */

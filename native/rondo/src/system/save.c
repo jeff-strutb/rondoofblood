@@ -1,6 +1,6 @@
 /*
- * save.c: BackupRead and BackupWrite over npce_save_* (decision 6: the file the original kept, by name; no compatibility
- * with the console's 2 KB format). BackupFormat and BackupFailed have no native form: a missing file reads as zero bytes,
+ * save.c: BackupRead and BackupWrite over npce_save_* (decision 6: the file the original kept, by name, with a check value after it; no
+ * compatibility with the console's 2 KB format). BackupFormat and BackupFailed have no native form: a missing file reads as zero bytes,
  * and a refused write is reported to the caller, which goes on.
  */
 #include <stdio.h>
@@ -13,6 +13,25 @@
 #include "system/state.h"
 
 #define SAVE_NAME "rondo"
+
+/* The file on disk is the $90 bytes of the original's file and then a check value over them: the CRC-32 of the IEEE 802.3 (reflected
+   polynomial $EDB88320, start value and final exclusive-or $FFFFFFFF), four bytes, low byte first. The engine's saves have no
+   integrity check of their own (nativepce docs/api.md section 8: a save is a file by its name, with no header and no card file
+   system), and the original's file had the card's, which BackupRead answered as 2 when it failed. */
+#define SAVE_CHECK_BYTES 4u
+#define SAVE_DISK_BYTES (SAVE_FILE_BYTES + SAVE_CHECK_BYTES)
+
+static uint32_t save_check(const uint8_t *bytes, unsigned count)
+{
+    uint32_t crc = 0xFFFFFFFFu;
+
+    for (unsigned i = 0; i < count; i++) {
+        crc ^= bytes[i];
+        for (unsigned bit = 0; bit < 8; bit++)
+            crc = (crc >> 1) ^ (0xEDB88320u & (0u - (crc & 1u)));
+    }
+    return ~crc;
+}
 
 /* One slot's disk bytes (the original's $30) made from the typed slot, and the typed slot read from them. The continues and the score total
    are numbers in the struct and packed decimal bytes (low byte first) on the disk. */
@@ -52,20 +71,32 @@ static void slot_unpack(SaveSlot *slot, const uint8_t *in)
 /*
  * @routine 0048:424 BackupRead
  * @routine 0048:47A BackupFormat
- * WHAT IT DOES: Reads the backup file into the game's copy. With no file there, the copy is zero (a formatted file).
+ * WHAT IT DOES: Reads the backup file into the game's copy. With no file there, the copy is zero (a formatted file) and the answer is
+ * SAVE_READ_NONE. A file that is not SAVE_DISK_BYTES long, or whose last four bytes are not the check value of the first $90, is the
+ * reference's bad file (its bm_read answer 2, the card's checksum failing): the bytes that were there (up to $90) are unpacked, the rest
+ * is zero, and the answer is SAVE_READ_BAD. A file written before the check value was added is $90 bytes, so it reads as bad.
  */
-bool save_read(void)
+SaveRead save_read(void)
 {
-    uint8_t bytes[SAVE_FILE_BYTES];
+    uint8_t bytes[SAVE_DISK_BYTES + 1];
     int got = npce_save_read(SAVE_NAME, bytes, sizeof bytes);
+    SaveRead result = SAVE_READ_OK;
 
-    if (got != (int)sizeof bytes) {
+    if (got < 0) {
         memset(&g.save_file, 0, sizeof g.save_file);
-        return false;
+        return SAVE_READ_NONE;
+    }
+    if (got != (int)SAVE_DISK_BYTES ||
+        save_check(bytes, SAVE_FILE_BYTES) != (uint32_t)(bytes[SAVE_FILE_BYTES] | bytes[SAVE_FILE_BYTES + 1] << 8 | bytes[SAVE_FILE_BYTES + 2] << 16 |
+                                                         (uint32_t)bytes[SAVE_FILE_BYTES + 3] << 24)) {
+        result = SAVE_READ_BAD;
+        if (got > (int)SAVE_FILE_BYTES)
+            got = (int)SAVE_FILE_BYTES;
+        memset(bytes + got, 0, SAVE_FILE_BYTES - (unsigned)got);
     }
     for (unsigned slot = 0; slot < SAVE_SLOTS; slot++)
         slot_unpack(&g.save_file.slots[slot], bytes + slot * SAVE_SLOT_BYTES);
-    return true;
+    return result;
 }
 
 /*
@@ -74,38 +105,16 @@ bool save_read(void)
  */
 bool save_write(void)
 {
-    uint8_t bytes[SAVE_FILE_BYTES];
+    uint8_t bytes[SAVE_DISK_BYTES];
+    uint32_t check;
 
     memset(bytes, 0, sizeof bytes);
     for (unsigned slot = 0; slot < SAVE_SLOTS; slot++)
         slot_pack(&g.save_file.slots[slot], bytes + slot * SAVE_SLOT_BYTES);
+    check = save_check(bytes, SAVE_FILE_BYTES);
+    for (unsigned i = 0; i < SAVE_CHECK_BYTES; i++)
+        bytes[SAVE_FILE_BYTES + i] = (uint8_t)(check >> (8u * i));
     return npce_save_write(SAVE_NAME, bytes, sizeof bytes) == 0;
-}
-
-/* Stage code of the original wrote marks over bytes of the file by their offsets ($2C to $33, $4C, $6B to $6E: SaveBuffer plus an offset). On
-   the disk those bytes are these slots' fields, so the typed file names them: $2C to $2F the last four of slot 0's unnamed bytes, $30 slot 1's
-   first byte and $31 to $33 its first three stage bytes; $4C slot 1's name's last tile; $6B to $6E slot 2's first four visited bytes. */
-void save_rush_marks_set(uint8_t value)
-{
-    SaveSlot *first = &g.save_file.slots[0];
-    SaveSlot *second = &g.save_file.slots[1];
-
-    for (unsigned i = 6; i < 10; i++)
-        first->spare[i] = value;
-    second->character_bits = value;
-    for (unsigned i = 0; i < 3; i++)
-        second->reached[i] = value;
-}
-
-void save_gate_mark_clear(void)
-{
-    g.save_file.slots[1].name[7] = 0;
-}
-
-void save_block_marks_clear(void)
-{
-    for (unsigned i = 0; i < 4; i++)
-        g.save_file.slots[2].visited[i] = 0;
 }
 
 /* The slot's progress copied in (the character, the continues, the $14 stage bytes of StagesReached and StagesVisited), then the file
@@ -122,11 +131,11 @@ static bool save_slot_progress(SaveSlot *slot)
 /* The slot in use. A slot number past SAVE_SLOTS (3, state.h) stops the run: the original's file has those three slots and no wrap. */
 static SaveSlot *slot_in_use(const char *routine)
 {
-    if (g.save_slot < 0 || g.save_slot >= SAVE_SLOTS) {
-        fprintf(stderr, "rondo: %s: save slot %d is not one of the %u slots\n", routine, (int)g.save_slot, (unsigned)SAVE_SLOTS);
+    if (!g.save_slot.chosen || g.save_slot.index >= SAVE_SLOTS) {
+        fprintf(stderr, "rondo: %s: save slot %d is not one of the %u slots\n", routine, g.save_slot.chosen ? (int)g.save_slot.index : -1, (unsigned)SAVE_SLOTS);
         exit(1);
     }
-    return &g.save_file.slots[g.save_slot];
+    return &g.save_file.slots[g.save_slot.index];
 }
 
 /*

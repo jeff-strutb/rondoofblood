@@ -11,14 +11,15 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "data/stage_id.h"
+
 #include "data/gate_tables.h"
 
 #define GATE_ROUTES 24
 /* A route's tile piece records are 16 bytes each in the original, as many as lie between the records' place and the entries' place
    (tools/tablegen/gen_gate.c); its entries are 16 for each row its records name. */
 typedef struct GateRoute {
-    uint8_t stage;                      /* g.stage & STAGE_INDEX_MASK */
-    bool secret;
+    StageId stage;                      /* the route: the stage's level, route and secret flag */
     uint8_t first_frames[2];            /* the gate's first frame by side */
     uint8_t list_offsets[2];            /* what its frame has added for its list by side */
     bool has_pieces;                    /* the route runs kind $17 (stage 5's own kind $17 is not the tile piece) */

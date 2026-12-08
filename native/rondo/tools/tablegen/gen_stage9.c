@@ -211,11 +211,17 @@ static void ripple_set(const char *field, bool second, unsigned columns)
         tg_print("\n        { %d, %d, { %u, { ", (int16_t)stage9_ripple_dx(second, c), (int16_t)stage9_ripple_dy(second, c), up);
         for (unsigned i = 0; i < up; i++)
             tg_print("0x%04X, ", words[i]);
+        tg_print("}, { ");
+        for (unsigned i = 0; i < up; i++)
+            tg_print("%u, ", tg_terrain_kind(STAGE, false, words[i] & 0x0FFFu));
         tg_print("} }, ");
         up = stage9_ripple_cells(second, false, c, words, STAGE9_RIPPLE_CELLS_MAX);
         tg_print("{ %u, { ", up);
         for (unsigned i = 0; i < up; i++)
             tg_print("0x%04X, ", words[i]);
+        tg_print("}, { ");
+        for (unsigned i = 0; i < up; i++)
+            tg_print("%u, ", tg_terrain_kind(STAGE, false, words[i] & 0x0FFFu));
         tg_print("} } },");
     }
     tg_print("\n    },\n");

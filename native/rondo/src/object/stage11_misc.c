@@ -12,6 +12,7 @@
 #include "data/stage11_tables.h"
 #include "data/system_tables.h"
 #include "object/stage11.h"
+#include "object/terrain_grid.h"
 #include "system/channels.h"
 
 #define PICTURE_SPRITES 0x06
@@ -220,8 +221,6 @@ void stage11_kind_37(unsigned slot)
     o->hitbox_on = lead->hitbox_on;
 }
 
-#define COPY_PAGE 0u                    /* the terrain attribute page the original's $7D00 is */
-#define COPY_FIRST 0x10u                /* and its index (the original's $7D10) */
 
 /*
  * @routine 117B:3C0 CopyRowsThenClear117B
@@ -231,8 +230,11 @@ void stage11_kind_37(unsigned slot)
  */
 void stage11_kind_39(unsigned slot)
 {
+    uint8_t values[STAGE11_COPY_BYTES];
+
     for (unsigned i = 0; i < STAGE11_COPY_BYTES; i++)
-        stage_terrain_attribute_set(COPY_PAGE, (uint8_t)(COPY_FIRST + i), stage11_copy_byte(i));
+        values[i] = stage11_copy_byte(i);
+    terrain_rewrite(TERRAIN_REWRITE_STAGE11_COPY, values, STAGE11_COPY_BYTES);
     object_clear(slot);
 }
 
@@ -257,7 +259,6 @@ void stage11_kind_3b(unsigned slot)
 }
 
 #define DOOR_HALF_W 0x0C
-#define DOOR_ROUTE 0x80
 #define DOOR_SUB_STEP 0x03
 #define DOOR_SECTION 0x03
 
@@ -283,7 +284,7 @@ void stage11_kind_3f(unsigned slot)
         return;
     if (o->start_arg != 0 && o->start_arg != 0x02)
         g.section_index = DOOR_SECTION;
-    g.exit_route = DOOR_ROUTE;
+    g.exit_route = exit_route_arrived_number(0);
     g.sub_step = DOOR_SUB_STEP;
 }
 

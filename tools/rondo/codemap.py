@@ -337,7 +337,13 @@ class Map:
         self.limits = {}            # disc offset of a table read with an unknown index -> bytes it may span
         self.tables = {}            # disc offset of such a table -> the offsets of the words taken from it
         self.readers = collections.defaultdict(set)   # disc offset of such a table -> the entry keys that read it
+        self.unplaced_sites = set()  # (why, disc offset of the instruction or None, target, MPRs)
         self.ram_pointers = set()   # (disc offset, run, pointer address) of each JMP (abs) through RAM not known
+
+    def unplace(self, why, at, target, mpr):
+        """A target this memory cannot place: counted, and kept with where it was met and the MPRs then."""
+        self.unplaced[why] += 1
+        self.unplaced_sites.add((why, at, target, tuple(mpr)))
 
     def badkey(self, key):
         self.badkeys.add(key)
@@ -374,7 +380,7 @@ class Map:
             self.rooted.add((run, mpr))
             d, why = self.place(run, mpr)
             if d is None:
-                self.unplaced[why] += 1
+                self.unplace(why, None, run, mpr)
                 continue
             self.call(d, run, St(mpr), how)
 
@@ -494,7 +500,7 @@ class Map:
                 else:                               # a tail jump into another window: a routine of its own
                     tds, why = self.places(target, s.mpr)
                     if not tds:
-                        self.unplaced[why] += 1
+                        self.unplace(why, d, target, s.mpr)
                     for td in tds:
                         ex, w, er = self.call(td, target, s.copy(), "jmp")
                         if ex is not None:
@@ -510,7 +516,7 @@ class Map:
                 else:
                     tds, why = self.places(target, s.mpr)
                     if not tds:
-                        self.unplaced[why] += 1
+                        self.unplace(why, d, target, s.mpr)
                         s = s.copy(a=None, x=None, y=None, c=None, ram=())
                         writes = ALL
                     else:
@@ -572,7 +578,7 @@ class Map:
     def go(self, work, target, st, entry, at):
         tds, why = self.places(target, st.mpr)
         if not tds:
-            self.unplaced[why] += 1
+            self.unplace(why, at, target, st.mpr)
         for td in tds:
             work.append((td, target, st))
 

@@ -3,12 +3,14 @@
  * which routines the game runs and the machine's state as each starts.
  *
  *   rondoplay play   REC [--sav FILE]          play; every frame's pad (and the invincibility, key 9) appended to REC
- *   rondoplay replay REC --entries FILE --out DIR [--keep N]   replay REC with nothing shown, and write to DIR:
+ *   rondoplay replay REC --entries FILE --out DIR [--keep N] [--frames 1]   replay REC with nothing shown, and write to DIR:
  *       entered.tsv   each filed routine the game entered: its index (equiv.py's), how often, the first frame
  *       snap/I_K.s    the machine as routine I began the Kth time (K < N, default 2): the CPU's registers and MPRs, and
  *                     every RAM bank (work RAM and $68-$87) by the hash of its contents (the format is equiv.py's)
  *       banks/H.z     each RAM bank's contents met, once, zlib-compressed, under its hash
  *       pcs.bin       every place an instruction ran: 256 banks x 64 KB of run addresses, one bit each
+ *       frames/F.s    (--frames 1) the machine as interrupt F began (69:418B, past the video status read), for each that ran a
+ *                     routine seen in fewer than 5 such before; frames.tsv: each such interrupt and the routines run until the next
  *
  * A recording is the pad's buttons and the invincibility for every frame from power-on (and the backup memory the
  * game started with), nothing else: the core is deterministic, so the same frames give the same game. `play` on a
@@ -184,6 +186,21 @@ static unsigned nentries;
 static uint8_t *is_entry;                  /* bank x run address: some filed routine starts there (a bit each) */
 static uint8_t *pcs;                       /* bank x run address: an instruction ran there */
 static uint32_t *hits;                     /* by equiv.py's routine index */
+/* --frames: the machine as each frame began (69:418B in FrameInterrupt, just past its read of the video chip's status,
+   which is in A: a checker cannot know it), for the interrupts that run the frame's logic ($2033 clear), written for the frames that ran a routine
+   seen in fewer than FRAME_KEEP frames before, with the routines each ran (frames.tsv) */
+#define FRAME_KEEP 5
+static bool frames_mode;
+static uint8_t frame_banks[34][8192], frame_bank_id[34];
+static unsigned frame_nbanks;
+static struct rondo_regs frame_regs;
+static bool frame_open, frame_needed;
+static uint32_t *frame_uses, *frame_list;
+static unsigned frame_count;
+static unsigned long frame_start_no, frames_written, frame_seq;
+static FILE *frames_tsv;
+static uint32_t *refused;                  /* entries whose best copy matched the bank too little to be credited */
+static uint8_t *refused_best;              /* the best match those had, of 256 sampled bytes (255 for 255 or 256) */
 static unsigned long *first_frame;
 static uint32_t nroutines;
 static unsigned keep = 2;
@@ -266,11 +283,88 @@ static void snapshot(uint32_t index, unsigned k)
     snapshots++;
 }
 
+static void frame_close(void)
+{
+    uint8_t raw[25 + 34 * 9];
+    size_t n = 0;
+    char path[1024];
+    FILE *f;
+
+    if (!frame_open || !frame_needed)
+        return;
+    raw[n++] = frame_regs.a; raw[n++] = frame_regs.x; raw[n++] = frame_regs.y; raw[n++] = frame_regs.s;
+    raw[n++] = frame_regs.p; raw[n++] = frame_regs.speed;
+    raw[n++] = (uint8_t)frame_regs.pc; raw[n++] = (uint8_t)(frame_regs.pc >> 8);
+    memcpy(raw + n, frame_regs.mpr, 8); n += 8;
+    for (int i = 0; i < 4; i++) raw[n++] = (uint8_t)(frame_start_no >> (8 * i));   /* the video frame; the file is the interrupt's number */
+    raw[n++] = 0; raw[n++] = 0; raw[n++] = 0; raw[n++] = 0;
+    raw[n++] = (uint8_t)frame_nbanks;
+    for (unsigned b = 0; b < frame_nbanks; b++) {
+        uint64_t h = store_bank(frame_banks[b]);
+
+        raw[n++] = frame_bank_id[b];
+        for (int i = 0; i < 8; i++) raw[n++] = (uint8_t)(h >> (8 * i));
+    }
+    snprintf(path, sizeof path, "%s/frames/%lu.s", out_dir, frame_seq);
+    f = fopen(path, "wb");
+    if (f) {
+        fwrite(raw, 1, n, f);
+        fclose(f);
+    }
+    fprintf(frames_tsv, "%lu", frame_seq);
+    for (unsigned i = 0; i < frame_count; i++)
+        fprintf(frames_tsv, " %u", frame_list[i]);
+    fprintf(frames_tsv, "\n");
+    frames_written++;
+}
+
+static void frame_open_now(void)
+{
+    frame_close();
+    core_get_regs(&frame_regs);
+    frame_nbanks = 0;
+    for (unsigned b = 0x68; b <= 0xF8; b = b == 0x87 ? 0xF8 : b + 1) {
+        const uint8_t *mem = core_bank(b);
+
+        if (mem) {
+            frame_bank_id[frame_nbanks] = (uint8_t)b;
+            memcpy(frame_banks[frame_nbanks++], mem, 8192);
+        }
+        if (b == 0xF8)
+            break;
+    }
+    frame_open = true;
+    frame_seq++;
+    frame_needed = false;
+    frame_count = 0;
+    frame_start_no = frame_no;
+}
+
+static void frame_entered(uint32_t index)
+{
+    if (!frame_open || frame_uses[index] >= FRAME_KEEP)
+        return;
+    for (unsigned i = 0; i < frame_count; i++)
+        if (frame_list[i] == index)
+            return;
+    frame_uses[index]++;
+    frame_list[frame_count++] = index;
+    frame_needed = true;
+}
+
 static int exec_hook(void)
 {
     unsigned pc = core_pc();
 
     invincibility(pc);
+    if (frames_mode && pc == 0x418B && core_mpr(2) == 0x69) {   /* just past FrameInterrupt's read of the video status, A */
+        const uint8_t *work = core_bank(0xF8);
+
+        /* $2033 set: the last frame's logic is still running (this interrupt came inside it, and does no more than the
+           little at 69:4298); what runs after its RTI is that frame's, so it stays open */
+        if (work && work[0x33] == 0)
+            frame_open_now();
+    }
     if (pcs) {
         unsigned bank = core_mpr(pc >> 13);
         uint32_t key = bank << 16 | pc;
@@ -304,7 +398,14 @@ static int exec_hook(void)
                     best = e;
                 }
             }
+            if (best && best_score < 250 && best->index < nroutines) {
+                refused[best->index]++;
+                if (best_score > refused_best[best->index])
+                    refused_best[best->index] = (uint8_t)(best_score > 255 ? 255 : best_score);
+            }
             if (best && best_score >= 250 && best->index < nroutines) {   /* that copy really loaded: all but a few sampled bytes (what the game writes into the bank) */
+                if (frames_mode)
+                    frame_entered(best->index);
                 if (hits[best->index]++ == 0)
                     first_frame[best->index] = frame_no;
                 if (hits[best->index] <= keep)
@@ -661,6 +762,17 @@ static int replay(const char *rec_path, const char *entries_path)
     }
     hits = calloc(nroutines, sizeof *hits);
     first_frame = calloc(nroutines, sizeof *first_frame);
+    refused = calloc(nroutines, sizeof *refused);
+    frame_uses = calloc(nroutines, sizeof *frame_uses);
+    frame_list = calloc(nroutines, sizeof *frame_list);
+    if (frames_mode) {
+        snprintf(path, sizeof path, "%s/frames", out_dir);
+        mkdir(out_dir, 0755);
+        mkdir(path, 0755);
+        snprintf(path, sizeof path, "%s/frames.tsv", out_dir);
+        frames_tsv = fopen(path, "w");
+    }
+    refused_best = calloc(nroutines, 1);
     pcs = calloc(1, 1 << 21);
     snprintf(path, sizeof path, "%s/snap", out_dir);
     mkdir(out_dir, 0755);
@@ -673,6 +785,11 @@ static int replay(const char *rec_path, const char *entries_path)
         if (i % 36000 == 0 && i)
             fprintf(stderr, "rondoplay: %zu of %zu frames\n", i, rec.n);
     }
+    if (frames_mode) {
+        frame_close();
+        fclose(frames_tsv);
+        fprintf(stderr, "rondoplay: %lu frames' starts written to %s/frames\n", frames_written, out_dir);
+    }
     snprintf(path, sizeof path, "%s/entered.tsv", out_dir);
     FILE *f = fopen(path, "w");
     unsigned entered = 0;
@@ -681,6 +798,12 @@ static int replay(const char *rec_path, const char *entries_path)
             fprintf(f, "%u\t%u\t%lu\n", i, hits[i], first_frame[i]);
             entered++;
         }
+    fclose(f);
+    snprintf(path, sizeof path, "%s/refused.tsv", out_dir);     /* matched its first bytes, but its copy is not loaded */
+    f = fopen(path, "w");
+    for (uint32_t i = 0; i < nroutines; i++)
+        if (refused[i])
+            fprintf(f, "%u\t%u\t%u\t%u\n", i, refused[i], refused_best[i], hits[i]);
     fclose(f);
     snprintf(path, sizeof path, "%s/pcs.bin", out_dir);
     f = fopen(path, "wb");
@@ -702,6 +825,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--entries")) entries_path = argv[i + 1];
         else if (!strcmp(argv[i], "--out")) out_dir = argv[i + 1];
         else if (!strcmp(argv[i], "--keep")) keep = (unsigned)atoi(argv[i + 1]);
+        else if (!strcmp(argv[i], "--frames")) frames_mode = atoi(argv[i + 1]) != 0;
         else goto usage;
     }
     if (!strcmp(argv[1], "play"))

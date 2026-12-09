@@ -31,6 +31,7 @@ in assembly on one side and in C on the other, so a fault in a callee also shows
     python3 tools/rondo/equiv.py --entries FILE  every routine's index, bank, run address and first bytes, for rondoplay
 """
 import collections
+import csv
 import glob
 import json
 import os
@@ -146,8 +147,9 @@ IMPLIED = {
            " if (depth <= 0 && (uint8_t)(S + 1) == stop_s) { end = END_BAD; goto out; } depth--;"
            " alt = PUSHED(); t = PULL(); t |= PULL() << 8; pc = (uint16_t)(t + 1);"
            # a return lands just after a JSR or BSR: one anywhere else took an address the run itself wrote over
-           " if (mem_rd((uint16_t)(t - 2)) != 0x20 && mem_rd((uint16_t)(t - 1)) != 0x44 && !(alt && is_code_start(pc)))"
-           " { end = END_BAD; goto out; }",
+           " if (mem_rd((uint16_t)(t - 2)) != 0x20 && mem_rd((uint16_t)(t - 1)) != 0x44) {"
+           # an address the code pushed itself, then RTS: a jump (a dispatch), which closes no call
+           " if (!(alt && is_code_start(pc))) { end = END_BAD; goto out; } depth++; }",
     "rti": "if (S >= stop_s && (depth <= 0 || SENTINEL())) { end = END_RET; goto out; } depth--; P = PULL(); t = PULL(); t |= PULL() << 8; pc = (uint16_t)t;",
     "brk": "end = END_BAD; goto out;",
 }
@@ -168,13 +170,13 @@ def opcode_case(code, name, mode):
     elif name in RMW:
         body = ("v = A; " + RMW[name] + " A = v;") if mode == "acc" else (EA[mode] + " v = RD(ea); " + RMW[name] + " WR(ea, v);")
     elif name in BRANCH:
-        body = f"rel = (int8_t)F8(); if ({BRANCH[name]}) {{ t = (uint16_t)(pc + rel); if (t == ipc) {{ end = END_WAIT; goto out; }} pc = (uint16_t)t; }}"
+        body = f"rel = (int8_t)F8(); if ({BRANCH[name]}) {{ t = (uint16_t)(pc + rel); if (t == ipc) {{ if (irq_take(ipc, &pc)) {{ depth++; continue; }} end = END_WAIT; goto out; }} pc = (uint16_t)t; }}"
     elif name == "bsr":
         body = "rel = (int8_t)F8(); t = (uint16_t)(pc - 1); PUSH(t >> 8); PUSH(t & 0xFF); pc = (uint16_t)(pc + rel); depth++;"
     elif name == "jsr":
         body = "ea = F16(); t = (uint16_t)(pc - 1); PUSH(t >> 8); PUSH(t & 0xFF); pc = ea; depth++;"
     elif name == "jmp":
-        body = {"abs": "ea = F16(); if (ea == ipc) { end = END_WAIT; goto out; } pc = ea;",
+        body = {"abs": "ea = F16(); if (ea == ipc) { if (irq_take(ipc, &pc)) { depth++; continue; } end = END_WAIT; goto out; } pc = ea;",
                 "ind": "ea = F16(); pc = (uint16_t)(RD(ea) | (RD((uint16_t)(ea + 1)) << 8));"
                        " if (!table_target(pc) || in_code(ea) || in_code((uint16_t)(ea + 1))) { end = END_BAD; goto out; }",
                 "iax": "src = F16(); ea = (uint16_t)(src + X); pc = (uint16_t)(RD(ea) | (RD((uint16_t)(ea + 1)) << 8));"
@@ -187,7 +189,7 @@ def opcode_case(code, name, mode):
         bit = 1 << int(name[3])
         test = f"!(v & {bit})" if name[:3] == "bbr" else f"(v & {bit})"
         body = (EA["zp"] + f" rel = (int8_t)F8(); v = RD(ea); if ({test}) {{ t = (uint16_t)(pc + rel);"
-                " if (t == ipc) { end = END_WAIT; goto out; } pc = (uint16_t)t; }")
+                " if (t == ipc) { if (irq_take(ipc, &pc)) { depth++; continue; } end = END_WAIT; goto out; } pc = (uint16_t)t; }")
     elif name in ("st0", "st1", "st2"):
         body = f"io_log(0x10000u + {name[2]}, F8());"
     elif name == "tam":
@@ -243,10 +245,70 @@ static struct { uint32_t addr; uint8_t value; } io[IOMAX];
 static uint32_t io_count, io_reads[8192], io_seed;
 static long accesses;
 static uint32_t spin_a[2] = {0xFFFFFFFFu, 0xFFFFFFFFu};
+/* Frame runs (a frame's start from the replay): a wait for the next interrupt gets it, as the hardware gives it. */
+static int irq_mode, irqs_taken, irq_status = -1;
+/* ... and the joypad port ($1000) reads the buttons recorded for that frame (EQUIV_REC: rondoplay's recording), as
+   Beetle PCE's port does with its multitap on: pad 1 the recording's, pads 2-5 nothing pressed, past them 0; $30 set. */
+static uint16_t *rec_pads;
+static long rec_n;
+static int pad_mode, pad_sel, pad_clr, pad_index;
+static uint16_t pad_buttons;
+
+static void pad_reset(void)
+{
+    pad_sel = pad_clr = pad_index = 0;
+}
+
+static uint16_t pad_of_frame(long frame)
+{
+    /* libretro's button ids for the pad's bits I, II, Select, Run, Up, Right, Down, Left (Beetle's map) */
+    static const int id[8] = { 8, 0, 2, 3, 4, 7, 5, 6 };
+    uint16_t raw = frame >= 0 && frame < rec_n ? rec_pads[frame] : 0, out = 0;
+    int i;
+
+    for (i = 0; i < 8; i++)
+        if (raw >> id[i] & 1)
+            out |= (uint16_t)(1 << i);
+    return out;
+}
+
+static uint8_t pad_read(void)
+{
+    uint8_t v = 0xF;
+
+    if (pad_index == 0)
+        v ^= (uint8_t)(pad_sel ? (pad_buttons >> 4) & 0xF : pad_buttons & 0xF);
+    else if (pad_index > 4)
+        v = 0;
+    return (uint8_t)(v | 0x30);
+}
+
+static void pad_write(uint8_t value)
+{
+    int sel = value & 1, clr = (value >> 1) & 1;
+
+    if (sel && !pad_clr && clr)
+        pad_index = 0;
+    else if (!pad_clr && !clr && !pad_sel && sel && pad_index < 255)
+        pad_index++;
+    pad_sel = sel;
+    pad_clr = clr;
+}
+enum { IRQ_MAX = 16 };
+static void irq_in_c(void);
 static int spin_n;
 static int in_c, tracing, side;
 static uint8_t watch_s;                           /* the running run6280's stop_s: its own return is at $2101+it */
 static uint8_t pushed[256], pushing;              /* each stack byte: last written by a push */
+/* the mixed run (EQUIV_MIXED): a caller's assembly with this callee's C run wherever the callee's entry is reached */
+static int mix_callee = -1, mix_active;
+static char snap_file[1024];                       /* a snapshot named outright (a frame's start), in place of DIR/snap/I_K.s */
+static unsigned snap_pc;                           /* where that snapshot stood: the run starts there */
+static unsigned long mix_hits;
+static int resident(uint16_t run);
+static int callee_here(uint16_t pc);
+static uint8_t *ends_rti;                          /* EQUIV_RTI: the routines whose code returns only by RTI (an interrupt's) */
+static int invincible;                             /* a frame run's frame was played with rondoplay's key 9 on */
 static int frame_written;                         /* that return has been written over (a JSR after a PLA PLA) */
 static uint8_t cov[8192], rdmap[1024];            /* this run, the assembly's: instructions run (by pc), work RAM bytes read */
 static uint32_t ends_at = 0x10000u;
@@ -296,6 +358,19 @@ static uint8_t bus_rd(uint16_t a)
 
     if (in_c && ++accesses > ACCESS_CAP)
         siglongjmp(c_env, END_CAP);
+    if (mpr[a >> 13] == 0xFF && irq_status >= 0 && (a & 0x1FFF) == 0) {
+        v = (uint8_t)irq_status;                   /* the video status, as the interrupt given (irq_take) has it */
+        irq_status = -1;
+        if (tracing)
+            printf("    read  hardware %04X -> %02X (the interrupt's)\n", a, v);
+        return v;
+    }
+    if (mpr[a >> 13] == 0xFF && pad_mode && (a & 0x1C00) == 0x1000) {
+        v = pad_read();
+        if (tracing)
+            printf("    read  joypad %04X -> %02X\n", a, v);
+        return v;
+    }
     if (mpr[a >> 13] == 0xFF) {
         spin_n = 0;
         spin_a[0] = spin_a[1] = 0xFFFFFFFFu;
@@ -318,8 +393,12 @@ static uint8_t bus_rd(uint16_t a)
        places and does nothing else; the assembly side ends at the same loop. */
     if (in_c) {
         if (a == spin_a[0] || a == spin_a[1]) {
-            if (++spin_n > 4000)
-                siglongjmp(c_env, END_WAIT);
+            if (++spin_n > 4000) {
+                if (!irq_mode)
+                    siglongjmp(c_env, END_WAIT);
+                spin_n = 0;
+                irq_in_c();
+            }
         } else {
             spin_a[1] = spin_a[0];
             spin_a[0] = a;
@@ -341,6 +420,8 @@ static void bus_wr(uint16_t a, uint8_t value)
     spin_n = 0;
     spin_a[0] = spin_a[1] = 0xFFFFFFFFu;
     if (b == 0xFF) {
+        if (pad_mode && (a & 0x1C00) == 0x1000)
+            pad_write(value);
         io_log(a, value);
         return;
     }
@@ -516,6 +597,49 @@ static int is_entry(uint16_t pc)
 
 /* Runs the bytes at pc until an RTS or RTI that would pop at or above stop_s (S is left as it stood before that RTS). */
 static int run6280_(uint16_t pc, uint8_t stop_s);
+static int run6280(uint16_t pc, uint8_t stop_s);
+
+/* In a frame run, the assembly waiting in a loop (a branch to itself) with interrupts on is given the next frame's
+   interrupt as the hardware gives it: its return (the loop) and P pushed, I set, D and T clear, and the game's handler
+   run (FrameInterrupt, 69:4177; the card's vector reaches it pushing nothing), whose read of the video status gives
+   VBlank ($20). Its RTI goes back to the loop, which then sees what the handler stored. Returns 0 where not to. */
+static int irq_take(uint16_t at, uint16_t *pc)
+{
+    if (!irq_mode || irqs_taken >= IRQ_MAX || (P & P_I) || mpr[2] != 0x69)
+        return 0;
+    irqs_taken++;
+    PUSH(at >> 8);
+    PUSH(at & 0xFF);
+    PUSH(P & ~P_B);
+    P = (uint8_t)((P | P_I) & ~(P_D | P_T));
+    irq_status = 0x20;
+    *pc = 0x4177;
+    return 1;
+}
+
+/* The same for a wait written in C (wait_interrupt, or a loop reading one or two places): the handler runs in assembly
+   from here, and the C goes on after its RTI. The C keeps no I flag (its cli does nothing), so that is not asked. */
+static void irq_in_c(void)
+{
+    int e;
+
+    if (!irq_mode || irqs_taken >= IRQ_MAX || mpr[2] != 0x69)
+        siglongjmp(c_env, END_WAIT);
+    irqs_taken++;
+    in_c = 0;
+    PUSH(0);
+    PUSH(0);
+    PUSH(P & ~P_B);
+    P = (uint8_t)((P | P_I) & ~(P_D | P_T));
+    irq_status = 0x20;
+    e = run6280(0x4177, S);
+    if (e != END_RET)
+        siglongjmp(c_env, e);
+    P = PULL();
+    (void)PULL();
+    (void)PULL();
+    in_c = 1;
+}
 
 static int run6280(uint16_t pc, uint8_t stop_s)
 {
@@ -545,6 +669,43 @@ static int run6280_(uint16_t pc, uint8_t stop_s)
         if (pc == ends_at && S == ends_s) {        /* @ends: the routine is over on reaching the exit it shares with others */
             end = END_RET;
             goto out;
+        }
+        if (invincible && pc == 0x41A1 && mpr[2] == 0x69)
+            bus_wr(0x33B0, 0);                     /* as rondoplay does there: the player takes no damage */
+        if (mix_active && pc == routines[mix_callee].run && callee_here(pc)) {
+            int e;                                 /* the callee's C in place of its assembly, then its RTS */
+
+            mix_hits++;
+            mix_active = 0;
+            in_c = 1;
+            accesses = 0;
+            alarm(5);
+            e = sigsetjmp(c_env, 1);
+            if (!e)
+                routines[mix_callee].abi();
+            in_c = 0;
+            alarm(0);
+            mix_active = 1;
+            if (e) {
+                end = e;
+                goto out;
+            }
+            if (S >= stop_s && (depth <= 0 || SENTINEL())) {
+                end = END_RET;
+                goto out;
+            }
+            depth--;
+            if (ends_rti && ends_rti[mix_callee]) {    /* the interrupt's return, as its own code ends */
+                P = PULL();
+                t = PULL();
+                t |= PULL() << 8;
+                pc = (uint16_t)t;
+                continue;
+            }
+            t = PULL();
+            t |= PULL() << 8;
+            pc = (uint16_t)(t + 1);
+            continue;
         }
         {                                          /* only bytes read from the disc or written in this run are code */
             uint8_t bank = mpr[pc >> 13];
@@ -608,7 +769,7 @@ void cli(void) {}
 void csl(void) {}
 void csh(void) {}
 void call_return_point(void) {}
-void wait_interrupt(void) { siglongjmp(c_env, END_WAIT); }
+void wait_interrupt(void) { if (irq_mode) irq_in_c(); else siglongjmp(c_env, END_WAIT); }
 
 uint8_t tma(uint8_t bits)
 {
@@ -676,6 +837,24 @@ void call_orig_framed(uint16_t ret, uint16_t addr)
  * 24 bytes decide (code that rewrites its own bytes further on still matches); among those that match, one whose
  * every byte matches is preferred, as the stage overlays' copies of a routine can differ only past the 24th byte
  * (DropItemWhenHit's own tables are named at its 29th). */
+/* The mixed run's callee is what is mapped at pc: its bank there, and its own disc bytes (loaded there, or the same
+   bytes whole: an identical copy from another overlay is the same code). */
+static int callee_here(uint16_t pc)
+{
+    const Routine *r = &routines[mix_callee];
+    int s = slot_of[mpr[pc >> 13]];
+    unsigned i;
+
+    if (mpr[pc >> 13] != r->bank)
+        return 0;
+    if (s >= 0 && src_of[s][pc & 0x1FFF] == (int32_t)r->disc)
+        return 1;
+    for (i = 0; i < r->len; i++)
+        if (mem_rd((uint16_t)(pc + i)) != disc[r->disc + i])
+            return 0;
+    return r->len > 0;
+}
+
 static int resident(uint16_t run)
 {
     int lo = 0, hi = NBYRUN, best = -1, best_whole = 0;
@@ -874,7 +1053,10 @@ static void apply_snapshot(const Routine *r, int k)
     FILE *f;
     unsigned nb, b, off;
 
-    snprintf(path, sizeof path, "%s/snap/%d_%d.s", snap_dir, (int)(r - routines), k);
+    if (snap_file[0])
+        snprintf(path, sizeof path, "%s", snap_file);
+    else
+        snprintf(path, sizeof path, "%s/snap/%d_%d.s", snap_dir, (int)(r - routines), k);
     f = fopen(path, "rb");
     if (!f)
         return;
@@ -887,6 +1069,16 @@ static void apply_snapshot(const Routine *r, int k)
     cpu.y = raw[2];
     cpu.s = raw[3];
     cpu.p = raw[4];
+    if (snap_file[0]) {
+        snap_pc = raw[6] | raw[7] << 8;
+        pad_mode = rec_pads != NULL;
+        {
+            long fr = (long)(raw[16] | raw[17] << 8 | raw[18] << 16 | (uint32_t)raw[19] << 24);
+
+            pad_buttons = pad_of_frame(fr);
+            invincible = rec_pads && fr >= 0 && fr < rec_n && (rec_pads[fr] & 0x8000);
+        }
+    }
     memcpy(mpr, raw + 8, 8);
     nb = raw[24];
     for (b = 0, off = 25; b < nb && off + 9 <= len; b++, off += 9) {
@@ -968,10 +1160,17 @@ static int try_state_(const Routine *r, int state, int reg, int value, char *tex
         }
     }
     memset(pushed, 0, sizeof pushed);
+    snap_pc = 0;
+    pad_mode = 0;
+    invincible = 0;
+    pad_reset();
     if (snap_dir) {
         apply_snapshot(r, state);
         memset(pushed, 1, sizeof pushed);              /* the game's own stack */
     }
+    irq_mode = snap_pc != 0;
+    irqs_taken = 0;
+    irq_status = -1;
     memset(cov, 0, sizeof cov);
     memset(rdmap, 0, sizeof rdmap);
     if (reg == 0)
@@ -994,7 +1193,7 @@ static int try_state_(const Routine *r, int state, int reg, int value, char *tex
     in_c = 0;
     ends_at = r->ends ? r->ends : 0x10000u;
     ends_s = cpu.s;
-    end = run6280(r->run, cpu.s);
+    end = run6280(snap_pc ? snap_pc : r->run, cpu.s);
     ends_at = 0x10000u;
     keep(&res[0], end);
     memcpy(io_a, io, sizeof io);
@@ -1007,6 +1206,9 @@ static int try_state_(const Routine *r, int state, int reg, int value, char *tex
     io_count = 0;
     memset(io_reads, 0, sizeof io_reads);
     io_seed = io_seed0;
+    pad_reset();
+    irqs_taken = 0;
+    irq_status = -1;
     accesses = 0;
     spin_n = 0;
     spin_a[0] = spin_a[1] = 0xFFFFFFFFu;
@@ -1014,11 +1216,23 @@ static int try_state_(const Routine *r, int state, int reg, int value, char *tex
         printf("C %s, state %d\n", r->name, state);
     side = 1;
     alarm(5);
-    end = sigsetjmp(c_env, 1);
-    if (!end) {
-        in_c = 1;
-        r->abi();
-        end = END_RET;
+    if (mix_callee >= 0) {                         /* the mixed run: the caller's assembly, the callee's C */
+        alarm(0);
+        in_c = 0;
+        ends_at = r->ends ? r->ends : 0x10000u;
+        ends_s = cpu.s;
+        mix_hits = 0;
+        mix_active = 1;
+        end = run6280(snap_pc ? snap_pc : r->run, cpu.s);
+        mix_active = 0;
+        ends_at = 0x10000u;
+    } else {
+        end = sigsetjmp(c_env, 1);
+        if (!end) {
+            in_c = 1;
+            r->abi();
+            end = END_RET;
+        }
     }
     in_c = 0;
     alarm(0);
@@ -1082,6 +1296,40 @@ int main(int argc, char **argv)
     int fuzz = getenv("EQUIV_FUZZ") ? atoi(getenv("EQUIV_FUZZ")) : 0;   /* mutated states per routine after the plain ones */
     const int asked_states = states;
     snap_dir = getenv("EQUIV_SNAPSHOTS");
+    if (getenv("EQUIV_RTI")) {                     /* routine indexes, one a line */
+        FILE *rf = fopen(getenv("EQUIV_RTI"), "r");
+        int k;
+
+        ends_rti = calloc(sizeof routines / sizeof *routines + 1, 1);
+        while (rf && fscanf(rf, "%d", &k) == 1)
+            if (k >= 0 && (size_t)k < sizeof routines / sizeof *routines)
+                ends_rti[k] = 1;
+        if (rf)
+            fclose(rf);
+    }
+    if (getenv("EQUIV_REC")) {                     /* rondoplay's recording: "RONDOREC1\n", u32 backup length and bytes, u16 a frame */
+        FILE *rf = fopen(getenv("EQUIV_REC"), "rb");
+        uint8_t head[14];
+
+        if (rf && fread(head, 1, 14, rf) == 14 && !memcmp(head, "RONDOREC1\n", 10)) {
+            long skip = head[10] | head[11] << 8 | head[12] << 16 | (long)head[13] << 24, end;
+
+            fseek(rf, 0, SEEK_END);
+            end = ftell(rf);
+            rec_n = (end - 14 - skip) / 2;
+            rec_pads = calloc((size_t)rec_n + 1, sizeof *rec_pads);
+            fseek(rf, 14 + skip, SEEK_SET);
+            for (long f = 0; f < rec_n; f++) {
+                uint8_t b2[2];
+
+                if (fread(b2, 1, 2, rf) != 2)
+                    break;
+                rec_pads[f] = (uint16_t)(b2[0] | b2[1] << 8);
+            }
+        }
+        if (rf)
+            fclose(rf);
+    }
     const int signals[] = { SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGABRT, SIGALRM, SIGTRAP };
     struct stat st;
     FILE *f;
@@ -1136,6 +1384,69 @@ int main(int argc, char **argv)
             sigaction(signals[i], &act, NULL);
     }
 
+    if (getenv("EQUIV_MIXED")) {                  /* lines "caller callee [frame...]" (indexes), lines first to last; with
+                                                      frames, the states are EQUIV_SNAPSHOTS/frames/F.s, the machine as frame F began */
+        FILE *pf = fopen(getenv("EQUIV_MIXED"), "r");
+        int caller, callee, n = 0;
+        char text[512], line[8192];
+
+        while (pf && fgets(line, sizeof line, pf)) {
+            const Routine *r;
+            int k, same = 0, regs = 0, differ = 0, reached = 0, inconclusive = 0, st = states, used, nf = 0;
+            unsigned m = 0;
+            char why[512] = "", *at;
+            long frames[64];
+
+            if (sscanf(line, "%d %d%n", &caller, &callee, &used) < 2)
+                continue;
+            for (at = line + used; nf < 64 && sscanf(at, "%ld%n", &frames[nf], &used) == 1; at += used)
+                nf++;
+            r = &routines[caller];
+            if (n++ < first || n - 1 >= last)
+                continue;
+            if (nf)
+                st = nf;
+            else if (snap_dir)
+                st = snapshot_count(caller);
+            mix_callee = callee;
+            for (k = 0; k < st; k++) {
+                int got;
+
+                if (nf)
+                    snprintf(snap_file, sizeof snap_file, "%s/frames/%ld.s", snap_dir, frames[k]);
+                got = try_state(r, k, -1, 0, text, sizeof text);
+                snap_file[0] = 0;
+
+                if (got == 0) {                    /* no run to compare */
+                    inconclusive++;
+                    if (!why[0])
+                        snprintf(why, sizeof why, "%s", text);
+                    continue;
+                }
+                if (!mix_hits)
+                    continue;                      /* the callee not reached on this state */
+                reached++;
+                if (got == 1)
+                    same++;
+                else if (got == 2) {
+                    regs++;
+                    m |= regs_differ;
+                    if (!why[0])
+                        snprintf(why, sizeof why, "%s", text);
+                } else {
+                    if (!differ++)
+                        snprintf(why, sizeof why, "%s", text);
+                }
+            }
+            mix_callee = -1;
+            printf("%d\t%s\t%d\t%d\t%u\t%s\n", n - 1,
+                   !reached ? (inconclusive ? "INCONCLUSIVE" : "UNREACHED") : differ ? "DIFFERENT" : regs ? "PASSED_ON" : "SAME", reached, differ, m, why);
+            fflush(stdout);
+        }
+        if (pf)
+            fclose(pf);
+        return 0;
+    }
     for (i = first; i < last; i++) {
         const Routine *r = &routines[i];
         int equal = 0, regs = 0, differ = 0, none = 0, k, first_state = tracing ? states : 0, covered = -1;
@@ -1659,6 +1970,202 @@ def run_slice(binary, first, last, results):
         first = started + 1
 
 
+def callers_of(routines):
+    """Every routine that can hand control to each routine's entry: a JSR or JMP to it (or to a kernel vector that is one
+    JMP to it, with its bank mapped there), a jump table that names it (liveness.py's tables), a tail jump into it.
+    {callee index: {caller index}}"""
+    import liveness
+    out = collections.defaultdict(set)
+    by_run = collections.defaultdict(list)
+    for r in routines:
+        by_run[r["run"]].append(r)
+    image = open(asmfile.IMAGE, "rb").read()
+    vector_to = {r["i"]: image[r["disc"] + 1] | (image[r["disc"] + 2] << 8)
+                 for r in routines if r["len"] == 3 and image[r["disc"]] == 0x4C}
+    for p in routines:
+        for t in set(p["calls"]):
+            targets = {t} | {vector_to[v["i"]] for v in by_run.get(t, ()) if v["i"] in vector_to}
+            for t2 in targets:
+                for c in by_run.get(t2, ()):
+                    if c["i"] != p["i"] and p["mpr"][t2 >> 13] == c["bank"]:
+                        out[c["i"]].add(p["i"])
+    prog = liveness.Program(routines, image)
+    liveness.procedures(prog)
+    spans = sorted((r["disc"], r["disc"] + max(r["len"], 1), r["i"]) for r in routines)
+    starts = [s_[0] for s_ in spans]
+    at_disc = {r["disc"]: r["i"] for r in routines}
+    import bisect
+
+    def owner(d):
+        k = bisect.bisect_right(starts, d) - 1
+        return spans[k][2] if k >= 0 and d < spans[k][1] else None
+    for d, ts in list(prog.tables.items()) + list(prog.tails.items()):
+        p = owner(d)
+        for t in ts or ():
+            c = at_disc.get(t)
+            if p is not None and c is not None and c != p:
+                out[c].add(p)
+    return out
+
+
+def rti_file(routines):
+    """The routines whose code (its branches and jumps in its own page followed, calls not) returns only by RTI: the
+    interrupt handlers, entered by the interrupt or a JMP. The mixed runs return from their C as they do. Writes
+    rti.txt (indexes) and returns its path."""
+    image = open(asmfile.IMAGE, "rb").read()
+    out = []
+    for r in routines:
+        seen, todo, kinds = set(), [r["run"]], set()
+        while todo and len(seen) < 4000:
+            pc = todo.pop()
+            if pc >> 13 != r["run"] >> 13:
+                kinds.add("away")
+                continue
+            if pc in seen:
+                continue
+            seen.add(pc)
+            n, name, mode, ops, target = huc.decode(image, r["base"] + (pc & 0x1FFF), pc)
+            if name is None or name in ("rts", "rti", "brk"):
+                kinds.add(name)
+                continue
+            if name in ("jmp", "bra"):
+                if target is not None and mode in ("abs", "rel"):
+                    todo.append(target)
+                else:
+                    kinds.add("jmp")
+                continue
+            if mode in ("rel", "zrel") and target is not None:
+                todo.append(target)
+            todo.append((pc + n) & 0xFFFF)
+        if "rti" in kinds and "rts" not in kinds:
+            out.append(r["i"])
+    path = os.path.join(OUT, "rti.txt")
+    with open(path, "w") as f:
+        f.writelines(f"{i}\n" for i in out)
+    return path
+
+
+def mixed(routines, binary, report):
+    """For each REGISTERS routine of `report`: the routines that call it run in assembly, once with its assembly and
+    once with its C. Where a caller's memory and writes are the same but its own end registers are not (the difference
+    passed on), that caller's callers are run the same way, up to twelve levels up. Writes mixed.tsv (each pair tried)
+    and mixed_callees.tsv (each callee's verdict)."""
+    regs = {r[1] for r in csv.reader(open(report), delimiter="\t") if r and r[0] == "REGISTERS"}
+    names = {r["i"]: r["name"] for r in routines}
+    callee_ids = [r["i"] for r in routines if r["name"] in regs]
+    callers = callers_of(routines)
+    rti = rti_file(routines)
+    path = os.path.join(OUT, "mixed_pairs.txt")
+
+    def run(pairs):
+        with open(path, "w") as f:
+            f.writelines(f"{a} {b}\n" for a, b in pairs)
+        env = dict(os.environ, EQUIV_MIXED=path, EQUIV_RTI=rti)
+        results = {}
+
+        def work(span):
+            p = subprocess.run([binary, str(span[0]), str(span[1]), str(STATES), asmfile.IMAGE, CARD], capture_output=True,
+                               text=True, env=env)
+            for line in p.stdout.splitlines():
+                f = line.split("\t")
+                if len(f) >= 5 and f[0].isdigit():
+                    results[int(f[0])] = f[1:]
+        spans = [(i, min(i + 16, len(pairs))) for i in range(0, len(pairs), 16)]
+        with ThreadPoolExecutor(os.cpu_count() or 4) as pool:
+            list(pool.map(work, spans))
+        return {pair: results.get(n, ["NO RESULT", "0", "0", "0", ""]) for n, pair in enumerate(pairs)}
+
+    tried = {}
+    frontier = sorted({(p, c) for c in callee_ids for p in callers.get(c, ())})
+    for level in range(12):
+        if not frontier:
+            break
+        got = run(frontier)
+        tried.update(got)
+        nxt = set()
+        for (p, c), v in got.items():
+            if v[0] == "PASSED_ON":
+                nxt |= {(g, c) for g in callers.get(p, ()) if (g, c) not in tried and g != c}
+        frontier = sorted(nxt)
+    per = collections.defaultdict(collections.Counter)
+    with open(os.path.join(OUT, "mixed.tsv"), "w") as f:
+        f.write("verdict\tcaller\tcallee\tstates reached\tdiffering\tregisters mask\tdetail\n")
+        for (a, b), v in sorted(tried.items()):
+            f.write(f"{v[0]}\t{names[a]}\t{names[b]}\t" + "\t".join(v[1:]) + "\n")
+            per[b][v[0]] += 1
+    summary = collections.Counter()
+    with open(os.path.join(OUT, "mixed_callees.tsv"), "w") as f:
+        f.write("verdict\tcallee\tpairs by verdict\n")
+        for c in callee_ids:
+            n = per.get(c, collections.Counter())
+            if not n:
+                verdict = "NO CALLER FOUND"
+            elif n["DIFFERENT"]:
+                verdict = "DIFFERENT"
+            elif n["SAME"] and not n["PASSED_ON"]:
+                verdict = "UNREAD"
+            elif n["SAME"] or n["PASSED_ON"]:
+                verdict = "UNREAD OR PASSED ON"         # read nowhere it was reached; passed on past twelve levels somewhere
+            else:
+                verdict = "NOT REACHED"
+            summary[verdict] += 1
+            f.write(f"{verdict}\t{names[c]}\t" + " ".join(f"{k}:{v}" for k, v in sorted(n.items())) + "\n")
+    print(f"{len(callee_ids)} routines that differ in end registers; {len(tried)} caller pairs: {OUT}/mixed_callees.tsv")
+    for k in ("UNREAD", "UNREAD OR PASSED ON", "DIFFERENT", "NOT REACHED", "NO CALLER FOUND"):
+        print(f"  {k:20} {summary[k]}")
+    return 0
+
+
+def mixed_frames(routines, binary, frames_dir, recording, reports):
+    """For each REGISTERS routine of the reports that the replay ran: whole frames of the game (rondoplay --frames 1:
+    FRAMES_DIR/frames/F.s, the machine as FrameInterrupt began; the joypad as RECORDING has it) run in assembly, once as they are and once with that
+    routine's C in place of its assembly, to the frame's RTI. The frame's code is every caller the routine had in that
+    frame, so when memory, hardware writes and the registers after RTI are the same, the routine's different end
+    registers were read by nothing that frame. Writes mixed_frames.tsv."""
+    regs = set()
+    for rep in reports:
+        regs |= {r[1] for r in csv.reader(open(rep), delimiter="\t") if r and r[0] == "REGISTERS"}
+    names = {r["i"]: r["name"] for r in routines}
+    frame_caller = next(r["i"] for r in routines if r["bank"] == 0x69 and r["run"] == 0x4177)
+    want = {r["i"] for r in routines if r["name"] in regs}
+    frames_of = collections.defaultdict(list)
+    for line in open(os.path.join(frames_dir, "frames.tsv")):
+        f = line.split()
+        for c in f[1:]:
+            if int(c) in want and len(frames_of[int(c)]) < 5:
+                frames_of[int(c)].append(f[0])
+    pairs = sorted(frames_of)
+    path = os.path.join(OUT, "mixed_frames_pairs.txt")
+    with open(path, "w") as f:
+        f.writelines(f"{frame_caller} {c} {' '.join(frames_of[c])}\n" for c in pairs)
+    env = dict(os.environ, EQUIV_MIXED=path, EQUIV_SNAPSHOTS=frames_dir, EQUIV_REC=recording, EQUIV_RTI=rti_file(routines))
+    results = {}
+
+    def work(span):
+        p = subprocess.run([binary, str(span[0]), str(span[1]), str(STATES), asmfile.IMAGE, CARD], capture_output=True,
+                           text=True, env=env)
+        for line in p.stdout.splitlines():
+            f = line.split("\t")
+            if len(f) >= 5 and f[0].isdigit():
+                results[int(f[0])] = f[1:]
+        for n in range(span[0], span[1]):
+            results.setdefault(n, ["NO RESULT", "0", "0", "0", f"the checker ended (exit {p.returncode})"])
+    spans = [(i, min(i + 4, len(pairs))) for i in range(0, len(pairs), 4)]
+    with ThreadPoolExecutor(os.cpu_count() or 4) as pool:
+        list(pool.map(work, spans))
+    summary = collections.Counter()
+    with open(os.path.join(OUT, "mixed_frames.tsv"), "w") as f:
+        f.write("verdict\tcallee\tframes reached\tdiffering\tregisters mask\tframes\tdetail\n")
+        for n, c in enumerate(pairs):
+            v = results[n]
+            summary[v[0]] += 1
+            f.write(f"{v[0]}\t{names[c]}\t{v[1]}\t{v[2]}\t{v[3]}\t{' '.join(frames_of[c])}\t{v[4] if len(v) > 4 else ''}\n")
+    print(f"{len(want)} routines that differ in end registers; {len(pairs)} ran in the replay: {OUT}/mixed_frames.tsv")
+    for k, n in summary.most_common():
+        print(f"  {k:12} {n}")
+    return 0
+
+
 def main():
     args = sys.argv[1:]
     t0 = time.time()
@@ -1717,6 +2224,11 @@ def main():
     os.environ["EQUIV_STARTS"] = os.path.join(OUT, "starts.bin")
     built = time.time() - t0
     by_name = {r["name"]: r for r in routines}
+
+    if args and args[0] == "--mixed":
+        return mixed(routines, binary, args[1])
+    if args and args[0] == "--mixed-frames":
+        return mixed_frames(routines, binary, args[1], args[2], args[3:])
 
     if args and args[0] == "--trace":
         r = by_name[args[1]]

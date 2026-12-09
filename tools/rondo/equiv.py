@@ -142,15 +142,15 @@ IMPLIED = {
     "pla": "A = PULL(); NZ(A);", "plx": "X = PULL(); NZ(X);", "ply": "Y = PULL(); NZ(Y);", "plp": "P = PULL();",
     # The run is over at an RTS of its own (no call of its own still open) that pops at or above where it began.  A
     # callee's RTS is not, even where the routine has dropped its own return first (PLA PLA, then a call).
-    "rts": "if (S >= stop_s && (depth <= 0 || SENTINEL())) { end = END_RET; goto out; }"
+    "rts": "own = OWN(); if (S >= stop_s && (!own || SENTINEL())) { end = END_RET; goto out; }"
            # one byte of the run's own return and one pushed below it: a stack the run left uneven
-           " if (depth <= 0 && (uint8_t)(S + 1) == stop_s) { end = END_BAD; goto out; } depth--;"
+           " if (!own && (uint8_t)(S + 1) == stop_s) { end = END_BAD; goto out; } if (own) depth--;"
            " alt = PUSHED(); t = PULL(); t |= PULL() << 8; pc = (uint16_t)(t + 1);"
            # a return lands just after a JSR or BSR: one anywhere else took an address the run itself wrote over
            " if (mem_rd((uint16_t)(t - 2)) != 0x20 && mem_rd((uint16_t)(t - 1)) != 0x44) {"
            # an address the code pushed itself, then RTS: a jump (a dispatch), which closes no call
-           " if (!(alt && is_code_start(pc))) { end = END_BAD; goto out; } depth++; }",
-    "rti": "if (S >= stop_s && (depth <= 0 || SENTINEL())) { end = END_RET; goto out; } depth--; P = PULL(); t = PULL(); t |= PULL() << 8; pc = (uint16_t)t;",
+           " if (!(alt && is_code_start(pc))) { end = END_BAD; goto out; } }",
+    "rti": "own = OWN(); if (S >= stop_s && (!own || SENTINEL())) { end = END_RET; goto out; } if (own) depth--; P = PULL(); t = PULL(); t |= PULL() << 8; pc = (uint16_t)t;",
     "brk": "end = END_BAD; goto out;",
 }
 BLOCK = {
@@ -170,13 +170,13 @@ def opcode_case(code, name, mode):
     elif name in RMW:
         body = ("v = A; " + RMW[name] + " A = v;") if mode == "acc" else (EA[mode] + " v = RD(ea); " + RMW[name] + " WR(ea, v);")
     elif name in BRANCH:
-        body = f"rel = (int8_t)F8(); if ({BRANCH[name]}) {{ t = (uint16_t)(pc + rel); if (t == ipc) {{ if (irq_take(ipc, &pc)) {{ depth++; continue; }} end = END_WAIT; goto out; }} pc = (uint16_t)t; }}"
+        body = f"rel = (int8_t)F8(); if ({BRANCH[name]}) {{ t = (uint16_t)(pc + rel); if (t == ipc) {{ if (irq_take(ipc, &pc)) {{ CALLED(); continue; }} end = END_WAIT; goto out; }} pc = (uint16_t)t; }}"
     elif name == "bsr":
-        body = "rel = (int8_t)F8(); t = (uint16_t)(pc - 1); PUSH(t >> 8); PUSH(t & 0xFF); pc = (uint16_t)(pc + rel); depth++;"
+        body = "rel = (int8_t)F8(); t = (uint16_t)(pc - 1); PUSH(t >> 8); PUSH(t & 0xFF); pc = (uint16_t)(pc + rel); CALLED();"
     elif name == "jsr":
-        body = "ea = F16(); t = (uint16_t)(pc - 1); PUSH(t >> 8); PUSH(t & 0xFF); pc = ea; depth++;"
+        body = "ea = F16(); t = (uint16_t)(pc - 1); PUSH(t >> 8); PUSH(t & 0xFF); pc = ea; CALLED();"
     elif name == "jmp":
-        body = {"abs": "ea = F16(); if (ea == ipc) { if (irq_take(ipc, &pc)) { depth++; continue; } end = END_WAIT; goto out; } pc = ea;",
+        body = {"abs": "ea = F16(); if (ea == ipc) { if (irq_take(ipc, &pc)) { CALLED(); continue; } end = END_WAIT; goto out; } pc = ea;",
                 "ind": "ea = F16(); pc = (uint16_t)(RD(ea) | (RD((uint16_t)(ea + 1)) << 8));"
                        " if (!table_target(pc) || in_code(ea) || in_code((uint16_t)(ea + 1))) { end = END_BAD; goto out; }",
                 "iax": "src = F16(); ea = (uint16_t)(src + X); pc = (uint16_t)(RD(ea) | (RD((uint16_t)(ea + 1)) << 8));"
@@ -189,7 +189,7 @@ def opcode_case(code, name, mode):
         bit = 1 << int(name[3])
         test = f"!(v & {bit})" if name[:3] == "bbr" else f"(v & {bit})"
         body = (EA["zp"] + f" rel = (int8_t)F8(); v = RD(ea); if ({test}) {{ t = (uint16_t)(pc + rel);"
-                " if (t == ipc) { if (irq_take(ipc, &pc)) { depth++; continue; } end = END_WAIT; goto out; } pc = (uint16_t)t; }")
+                " if (t == ipc) { if (irq_take(ipc, &pc)) { CALLED(); continue; } end = END_WAIT; goto out; } pc = (uint16_t)t; }")
     elif name in ("st0", "st1", "st2"):
         body = f"io_log(0x10000u + {name[2]}, F8());"
     elif name == "tam":
@@ -461,6 +461,8 @@ static void bus_wr(uint16_t a, uint8_t value)
 /* both bytes an RTS takes were pushed (PHA, a JSR, or the game's own stack in a snapshot), not stored over */
 #define PUSHED() (pushed[(uint8_t)(S + 1)] && pushed[(uint8_t)(S + 2)])
 #define PULL() (S++, RD(0x2100 | S))
+#define CALLED() do { if (depth < 256) callf[depth++] = S; } while (0)
+#define OWN() own_call(callf, &depth, S)
 /* The next return leaves the run: it pops the run's own return address, untouched since it began (with the stack the
    game had, as a snapshot gives it, the bytes above are its callers' real returns), or a frame above it, or one of the
    frames a made-up state is given above its own ($FFEF). */
@@ -599,6 +601,14 @@ static int is_entry(uint16_t pc)
 static int run6280_(uint16_t pc, uint8_t stop_s);
 static int run6280(uint16_t pc, uint8_t stop_s);
 
+/* Whether the return about to be taken at s is an open call's (and drops the calls below it, whose returns are gone). */
+static int own_call(const uint8_t *callf, int *depth, uint8_t s)
+{
+    while (*depth > 0 && callf[*depth - 1] < s)
+        (*depth)--;
+    return *depth > 0 && callf[*depth - 1] == s;
+}
+
 /* In a frame run, the assembly waiting in a loop (a branch to itself) with interrupts on is given the next frame's
    interrupt as the hardware gives it: its return (the loop) and P pushed, I set, D and T clear, and the game's handler
    run (FrameInterrupt, 69:4177; the card's vector reaches it pushing nothing), whose read of the video status gives
@@ -657,7 +667,12 @@ static int run6280(uint16_t pc, uint8_t stop_s)
 static int run6280_(uint16_t pc, uint8_t stop_s)
 {
     long steps = 0;
-    int depth = 0;                                 /* calls of the run's own still open */
+    /* The run's own calls still open, by where each one's return sits: callf[k] is S just after its JSR, BSR or
+       interrupt pushed it. A return closes the call whose return it takes; calls whose returns the code dropped (PLA
+       PLA, a reset S) are gone once a return takes something above them. An address the code pushed itself closes
+       none. */
+    uint8_t callf[256];
+    int depth = 0, own;
     int end = END_CAP;
 
     while (steps++ < STEP_CAP) {
@@ -681,8 +696,15 @@ static int run6280_(uint16_t pc, uint8_t stop_s)
             accesses = 0;
             alarm(5);
             e = sigsetjmp(c_env, 1);
-            if (!e)
-                routines[mix_callee].abi();
+            {
+                uint8_t s_in = S;
+
+                if (!e)
+                    routines[mix_callee].abi();
+                if (tracing)
+                    printf("  C of %s at %04X: S %02X before, %02X after, depth %d\n", routines[mix_callee].name, pc, s_in, S,
+                           depth);
+            }
             in_c = 0;
             alarm(0);
             mix_active = 1;
@@ -690,11 +712,13 @@ static int run6280_(uint16_t pc, uint8_t stop_s)
                 end = e;
                 goto out;
             }
-            if (S >= stop_s && (depth <= 0 || SENTINEL())) {
+            own = OWN();
+            if (S >= stop_s && (!own || SENTINEL())) {
                 end = END_RET;
                 goto out;
             }
-            depth--;
+            if (own)
+                depth--;
             if (ends_rti && ends_rti[mix_callee]) {    /* the interrupt's return, as its own code ends */
                 P = PULL();
                 t = PULL();
@@ -2121,7 +2145,8 @@ def mixed_frames(routines, binary, frames_dir, recording, reports):
     FRAMES_DIR/frames/F.s, the machine as FrameInterrupt began; the joypad as RECORDING has it) run in assembly, once as they are and once with that
     routine's C in place of its assembly, to the frame's RTI. The frame's code is every caller the routine had in that
     frame, so when memory, hardware writes and the registers after RTI are the same, the routine's different end
-    registers were read by nothing that frame. Writes mixed_frames.tsv."""
+    registers were read by nothing that frame. Writes mixed_frames_NAME.tsv, NAME the recording's (run1 for run1.rec),
+    so each recording's results stand beside the others' (settled.py reads them all)."""
     regs = set()
     for rep in reports:
         regs |= {r[1] for r in csv.reader(open(rep), delimiter="\t") if r and r[0] == "REGISTERS"}
@@ -2135,7 +2160,8 @@ def mixed_frames(routines, binary, frames_dir, recording, reports):
             if int(c) in want and len(frames_of[int(c)]) < 5:
                 frames_of[int(c)].append(f[0])
     pairs = sorted(frames_of)
-    path = os.path.join(OUT, "mixed_frames_pairs.txt")
+    run_name = os.path.splitext(os.path.basename(recording))[0]
+    path = os.path.join(OUT, f"mixed_frames_pairs_{run_name}.txt")
     with open(path, "w") as f:
         f.writelines(f"{frame_caller} {c} {' '.join(frames_of[c])}\n" for c in pairs)
     env = dict(os.environ, EQUIV_MIXED=path, EQUIV_SNAPSHOTS=frames_dir, EQUIV_REC=recording, EQUIV_RTI=rti_file(routines))
@@ -2154,13 +2180,13 @@ def mixed_frames(routines, binary, frames_dir, recording, reports):
     with ThreadPoolExecutor(os.cpu_count() or 4) as pool:
         list(pool.map(work, spans))
     summary = collections.Counter()
-    with open(os.path.join(OUT, "mixed_frames.tsv"), "w") as f:
+    with open(os.path.join(OUT, f"mixed_frames_{run_name}.tsv"), "w") as f:
         f.write("verdict\tcallee\tframes reached\tdiffering\tregisters mask\tframes\tdetail\n")
         for n, c in enumerate(pairs):
             v = results[n]
             summary[v[0]] += 1
             f.write(f"{v[0]}\t{names[c]}\t{v[1]}\t{v[2]}\t{v[3]}\t{' '.join(frames_of[c])}\t{v[4] if len(v) > 4 else ''}\n")
-    print(f"{len(want)} routines that differ in end registers; {len(pairs)} ran in the replay: {OUT}/mixed_frames.tsv")
+    print(f"{len(want)} routines that differ in end registers; {len(pairs)} ran in the replay: {OUT}/mixed_frames_{run_name}.tsv")
     for k, n in summary.most_common():
         print(f"  {k:12} {n}")
     return 0

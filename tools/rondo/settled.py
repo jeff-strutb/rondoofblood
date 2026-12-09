@@ -3,8 +3,9 @@
 
 Two runs say whether anything reads those registers:
 
-  equiv.py --mixed-frames   whole frames of the recorded play, the routine's C in place of its assembly, to the frame's
-                            RTI (mixed_frames.tsv): SAME there settles it for the play;
+  equiv.py --mixed-frames   whole frames of a recorded play, the routine's C in place of its assembly, to the frame's
+                            RTI (mixed_frames_RUN.tsv, one for each recording): SAME there settles it for the play,
+                            where no recording has it DIFFERENT;
   equiv.py --mixed          each caller's assembly with the routine's C (mixed_callees.tsv): UNREAD settles it for the
                             callers' states, UNREAD OR PASSED ON when a difference is passed up past twelve callers.
 
@@ -24,6 +25,7 @@ Writes build/rondo/equiv/settled.tsv and prints the counts.
 """
 import collections
 import csv
+import glob
 import os
 import sys
 
@@ -42,7 +44,13 @@ def rows(name):
 def main():
     regs = [r[1] for r in csv.reader(open(os.path.join(equiv.OUT, "report.tsv")), delimiter="\t")
             if r and r[0] == "REGISTERS"]
-    frames = {r[1]: r for r in rows("mixed_frames.tsv")}
+    frames = {}                                    # routine -> its verdict over every recording's frames
+    for path in sorted(glob.glob(os.path.join(equiv.OUT, "mixed_frames_*.tsv"))):
+        for r in rows(os.path.basename(path)):
+            old = frames.get(r[1])
+            rank = ("DIFFERENT", "NO RESULT", "PASSED_ON", "SAME", "INCONCLUSIVE", "UNREACHED")   # the worst wins
+            if old is None or rank.index(r[0]) < rank.index(old[0]):
+                frames[r[1]] = r
     callers = {r[1]: r for r in rows("mixed_callees.tsv")}
     out, counts = [], collections.Counter()
     for name in regs:

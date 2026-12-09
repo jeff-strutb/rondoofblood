@@ -18,7 +18,6 @@
 enum {
     LIST_FIRST = 0x0C,                  /* the first list a list cycle starts */
     LIST_CHANNEL = 0,
-    LIST_KIND = LIST_KIND_ONCE,
     SHAKE_TICK_MASK = 0x07,
     SHAKE_INDEX_MASK = 0x18,
     SHAKE_INDEX_SHIFT = 3,
@@ -101,7 +100,7 @@ void after_cycle_lists(unsigned object, unsigned delay, unsigned limit)
     AFTER_LIST(o)++;
     if (AFTER_LIST(o) == limit)
         AFTER_LIST(o) = LIST_FIRST;
-    list_channel_start(LIST_CHANNEL, LIST_KIND, AFTER_LIST(o));
+    list_channel_start(LIST_CHANNEL, LIST_KIND_ONCE, AFTER_LIST(o));
     SCENE_TIMER(o) = (uint8_t)delay;
 }
 

@@ -25,8 +25,6 @@ enum {
     BAND_D = 6,
     SLOT_SLOW = 3,                      /* the two slots the squeeze moves sideways */
     SLOT_FAST = 4,
-    CHANNEL_KIND_2 = LIST_KIND_ONCE,
-    CHANNEL_KIND_3 = LIST_KIND_COPIES,
     SCRIPT_KIND_1 = 1,
     SCRIPT_CHANNEL = 7,                 /* the list channel and the script slot these objects start their own on */
     SPRITE_SET = 3,
@@ -275,7 +273,7 @@ static void start_list_3(unsigned object)
 
     if (ending_hold_running(object))
         return;
-    list_channel_start(SCRIPT_CHANNEL, CHANNEL_KIND_3, 0);
+    list_channel_start(SCRIPT_CHANNEL, LIST_KIND_COPIES, 0);
     SCENE_TIMER(o) = 0x20;
     o->state++;
 }
@@ -520,7 +518,7 @@ static void scroll_steps(unsigned object)
             g.scroll_x[SCROLL_FIRST] = scroll_with_screen(g.scroll_x[SCROLL_FIRST], 0);
         } else if (o->state == 2) {
             g.scroll_y[SCROLL_FIRST] = scroll_with_screen(g.scroll_y[SCROLL_FIRST], 0);
-            list_channel_start((uint8_t)object, CHANNEL_KIND_2, 0x0D);
+            list_channel_start((uint8_t)object, LIST_KIND_ONCE, 0x0D);
         } else {
             g.scroll_y[SCROLL_FIRST] = scroll_add_screen(g.scroll_y[SCROLL_FIRST], 1);
         }

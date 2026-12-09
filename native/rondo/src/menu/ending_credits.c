@@ -15,7 +15,6 @@
 
 enum {
     SPRITE_SET = 3,
-    CHANNEL_KIND_2 = LIST_KIND_ONCE,
     CREDIT_CHANNEL = 7,                 /* the list channel the credits' lists start on */
     CREDIT_LIST = 0x18,                 /* the first of four lists, by the frame count's two low bits */
     CREDIT_SCRIPT = 0x1A,
@@ -337,7 +336,7 @@ void ending_credit_scroll_start(unsigned object)
 {
     Object *o = &g.objects[object];
 
-    list_channel_start(CREDIT_CHANNEL, CHANNEL_KIND_2, (uint8_t)(CREDIT_LIST + (g.frame_tick & 3)));
+    list_channel_start(CREDIT_CHANNEL, LIST_KIND_ONCE, (uint8_t)(CREDIT_LIST + (g.frame_tick & 3)));
     if (o->state == 0) {
         script_slot_start(0, SCRIPT_KIND_1, CREDIT_SCRIPT);
         SCENE_TIMER(o) = CREDIT_HOLD;

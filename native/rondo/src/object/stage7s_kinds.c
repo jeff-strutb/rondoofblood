@@ -110,7 +110,8 @@ void stage7s_kind_22(unsigned slot)
             break;
         restart_list(o);
         o->state++;
-        /* fall through: the original branches on into state 2's step */
+        /* the original branches on into state 2's step */
+        /* fall through */
     case 2:
         if (object_play_list(slot, stage7s_list(S7_LIST_CAGE_SHAKE)) == FRAME_LIST_ENDED)
             o->state++;

@@ -19,7 +19,6 @@
 enum {
     SCRIPT_SLOT_PLAYER = 7,             /* the script slot of the player's own scripts */
     LIST_CHANNEL_PLAYER = 7,            /* the list channel of the player's animation sounds */
-    LIST_KIND_2 = LIST_KIND_ONCE,
     SCRIPT_KIND_1 = 1,
     SCRIPT_BLINK_START = 0,             /* the script that starts the blink after a hit */
     SCRIPT_BLINK_HIT = 1,               /* the script of a hit taken while the blink is on */
@@ -73,7 +72,7 @@ void player_start_hit_script(uint8_t script)
  */
 void player_animation_sound(void)
 {
-    list_channel_start(LIST_CHANNEL_PLAYER, LIST_KIND_2, player_animation_sound_list(richter()->frame));
+    list_channel_start(LIST_CHANNEL_PLAYER, LIST_KIND_ONCE, player_animation_sound_list(richter()->frame));
 }
 
 /*

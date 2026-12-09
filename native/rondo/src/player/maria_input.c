@@ -26,7 +26,7 @@ enum {
     FIRST_LIVE_SLOT = 5,                /* an item of hers alive: slots 5 to 14 */
     ITEM_CHANNEL = 6,                   /* the sound list channel and the script slot of an item's start */
     ITEM_SCRIPT_SLOT = 6,
-    LIST_KIND = LIST_KIND_ONCE, SCRIPT_KIND = 1,
+    SCRIPT_KIND = 1,
     ITEM_THROWN_FIRST = 2,              /* the items from this one are thrown */
     SLOT_A = 5, SLOT_B = 8,
     KIND_IGNORED = 0x18,                /* an object of this kind is not an item of hers in flight */
@@ -278,7 +278,7 @@ bool maria_try_item_crash(void)
         if (HEARTS >= cost) {
             list = maria_item_crash_list(item);
             if (list != 0)
-                list_channel_start(ITEM_CHANNEL, LIST_KIND, list);
+                list_channel_start(ITEM_CHANNEL, LIST_KIND_ONCE, list);
             g.item_first_use = 0;
             script = maria_item_crash_script(item);
             if (script != 0)
@@ -338,7 +338,7 @@ static bool throw_item(void)
             return false;
         list = maria_item_use_list(item);
         if (list != 0)
-            list_channel_start(ITEM_CHANNEL, LIST_KIND, list);
+            list_channel_start(ITEM_CHANNEL, LIST_KIND_ONCE, list);
         g.item_first_use = 0;
         script = maria_item_use_script(item);
         if (script != 0)

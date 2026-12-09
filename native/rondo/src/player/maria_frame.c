@@ -22,7 +22,6 @@
 
 enum {
     LIST_CHANNEL_PLAYER = 7,            /* the list channel of the player's animation sounds */
-    LIST_KIND_2 = LIST_KIND_ONCE,
     START_NEW_RUN = 0,                  /* g.stage_start: a new run: the item and the hearts too */
     START_HEALTH = 1,                   /* the health too */
     START_STAND = 2,                    /* only the stand */
@@ -82,17 +81,20 @@ void maria_start(void)
     case START_NEW_RUN:
         ITEM_IN_HAND = 0;
         HEARTS = START_HEARTS;
-        /* fall through: MariaStartNew goes on into MariaStartHealth */
+        /* MariaStartNew goes on into MariaStartHealth */
+        /* fall through */
     case START_HEALTH:
         g.player_health = START_HEALTH_FULL;
-        /* fall through: MariaStartHealth goes on into MariaStartClear */
+        /* MariaStartHealth goes on into MariaStartClear */
+        /* fall through */
     case START_CLEAR:
         maria_clear_work();
         maria_clear_keep_place();
         o->hitbox_on = 1;
         HIT_KIND(o) = 1;
         HIT_TIMER(o) = 1;
-        /* fall through: MariaStartClear goes on into MariaStartStand */
+        /* MariaStartClear goes on into MariaStartStand */
+        /* fall through */
     case START_STAND:
         break;
     default:
@@ -112,7 +114,7 @@ void maria_start(void)
  */
 void maria_animation_sound(void)
 {
-    list_channel_start(LIST_CHANNEL_PLAYER, LIST_KIND_2, maria_frame_sound_list(maria()->frame));
+    list_channel_start(LIST_CHANNEL_PLAYER, LIST_KIND_ONCE, maria_frame_sound_list(maria()->frame));
 }
 
 /* ---- stand, crouch, fall ---- */

@@ -547,7 +547,8 @@ void stage3s_kind_25(unsigned slot)
         break;
     case 5:
         o->hitbox_on = 0;
-        /* fall through: as mode 4 */
+        /* as mode 4 */
+        /* fall through */
     case 4:
         object_apply_gravity(slot);
         object_apply_velocity_y(slot);

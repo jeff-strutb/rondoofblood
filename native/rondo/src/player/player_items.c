@@ -20,7 +20,7 @@ enum {
     SLOT_A = 5, SLOT_B = 8, SLOT_C = 11,
     ITEM_CHANNEL = 6,                   /* the sound list channel and the script slot of an item's start */
     ITEM_SCRIPT_SLOT = 6,
-    LIST_KIND = LIST_KIND_ONCE, SCRIPT_KIND = 1,
+    SCRIPT_KIND = 1,
     ITEM_THROWN_FIRST = 2, ITEM_THROWN_LAST = 5, ITEM_SIX = 6, ITEM_SEVEN = 7, ITEM_EIGHT = 8,
     ITEM_SIX_LIST = 0x54, ITEM_SIX_SCRIPT = 7,
     ITEM_EIGHT_LIST = 0x53, ITEM_EIGHT_SCRIPT = 0x15
@@ -51,7 +51,7 @@ bool player_try_item_crash(void)
         if (HEARTS >= cost) {
             list = player_item_crash_list(item);
             if (list != 0)
-                list_channel_start(ITEM_CHANNEL, LIST_KIND, list);
+                list_channel_start(ITEM_CHANNEL, LIST_KIND_ONCE, list);
             g.item_first_use = 0;
             script = player_item_crash_script(item);
             if (script != 0)
@@ -111,7 +111,7 @@ static void use_thrown_item(void)
             use_whip();
             return;
         }
-        list_channel_start(ITEM_CHANNEL, LIST_KIND, player_item_use_list(item));
+        list_channel_start(ITEM_CHANNEL, LIST_KIND_ONCE, player_item_use_list(item));
         g.item_first_use = 0;
         script_slot_start(ITEM_SCRIPT_SLOT, SCRIPT_KIND, player_item_use_script(item));
     }
@@ -142,7 +142,7 @@ static void use_single_item(uint8_t list, uint8_t script)
         return;
     }
     if (g.item_first_use != 0) {
-        list_channel_start(ITEM_CHANNEL, LIST_KIND, list);
+        list_channel_start(ITEM_CHANNEL, LIST_KIND_ONCE, list);
         script_slot_start(ITEM_SCRIPT_SLOT, SCRIPT_KIND, script);
         g.item_first_use = 0;
     }

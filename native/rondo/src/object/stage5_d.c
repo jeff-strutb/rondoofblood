@@ -45,7 +45,6 @@ enum {
 enum {
     LIST_CHANNEL_RIDERS = 5,            /* the channel and the list the carrier's start sets running */
     LIST_RIDERS = 0x84,
-    LIST_KIND = LIST_KIND_ONCE,
     RIDERS_PAUSE = 0x50,                /* frames before the carrier first attacks */
 };
 
@@ -202,7 +201,7 @@ void stage5_set_up_riders_around(unsigned slot)
     unsigned above = slot + SLOT_ABOVE;
 
     (void)object_load_record(slot);
-    list_channel_start(LIST_CHANNEL_RIDERS, LIST_KIND, LIST_RIDERS);
+    list_channel_start(LIST_CHANNEL_RIDERS, LIST_KIND_ONCE, LIST_RIDERS);
     PAUSE(&g.objects[slot]) = RIDERS_PAUSE;
     object_clear(below);
     object_start_at_place(KIND_RIDER_BELOW, slot, below);

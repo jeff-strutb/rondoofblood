@@ -52,7 +52,6 @@ enum {
     SCRIPT_KIND_1 = 1,
     SCRIPT_KIND_2 = 2,
     SCRIPT_KIND_3 = 3,
-    LIST_CHANNEL_KIND_2 = LIST_KIND_ONCE,
 };
 
 static uint16_t script_at;              /* the script's next command: its place in the script (ending_data.h) */
@@ -174,7 +173,7 @@ static WaitRun run_command(const CutsceneStep *c, bool *advance)
     switch (command) {
     case COMMAND_START_LIST_AND_CLEAR:
         if (!clearing) {
-            list_channel_start(0, LIST_CHANNEL_KIND_2, c->operand);
+            list_channel_start(0, LIST_KIND_ONCE, c->operand);
             clearing = true;
         }
         if (screen_clear() == WAIT_ON)
@@ -183,7 +182,7 @@ static WaitRun run_command(const CutsceneStep *c, bool *advance)
         clear_objects();
         break;
     case COMMAND_START_LIST:
-        list_channel_start(0, LIST_CHANNEL_KIND_2, c->operand);
+        list_channel_start(0, LIST_KIND_ONCE, c->operand);
         break;
     case COMMAND_START_SCRIPT_1:
         script_slot_start(0, SCRIPT_KIND_1, c->operand);

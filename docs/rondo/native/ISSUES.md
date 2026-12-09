@@ -1,7 +1,8 @@
 # Native port: issues seen in Jeff's runs
 
 Logged, not chased: the port is finished first (Jeff, 2026-12-02: "don't bug chase right now, just log there's issues and finish
-the port"). Each entry: what was seen, the run's log, and what the log shows. Run logs are in `~/Library/Logs/Rondo/`.
+the port"). Each entry: what was seen, the run's log, and what the log shows. Run logs are in `~/Library/Logs/Rondo/`, written
+by a build with the development aids (BUILD.md).
 
 ## 2026-12-09, the richter run played through the port's trace mode (on screen, to update 23,288)
 
@@ -66,6 +67,6 @@ started has a handler. Pad presses reach the game (`pad press 40` from update 17
 
 ## Log tool notes
 
-- The log's "built" stamp is run_log.c's compile time, not the program's link time: it stays old when only other files change.
+- The log's "built" stamp is dev_log.c's compile time, not the program's link time: it stays old when only other files change.
 - `pad press` is logged at the end of the frame; on the title and file menu no presses were logged though Jeff pressed keys (the
   menus clear the press when they take it).

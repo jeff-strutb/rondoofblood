@@ -72,8 +72,8 @@ static void place_by_offsets(unsigned slot, unsigned extra)
     Object *o = &g.objects[slot];
     const Stage9Chain *c = chain_of(o);
 
-    object_set_px_y(o, (uint16_t)(c->anchor_y + (uint16_t)(c->offset_y >> 8) + extra));
-    object_set_px_x(o, (uint16_t)(c->anchor_x + (uint16_t)(c->offset_x >> 8)));
+    object_set_px_y(o, (uint16_t)(c->anchor_y + (uint16_t)(object_own_24_signed(c->offset_y) >> 8) + extra));
+    object_set_px_x(o, (uint16_t)(c->anchor_x + (uint16_t)(object_own_24_signed(c->offset_x) >> 8)));
 }
 
 static void note_and_place(unsigned slot)
@@ -92,19 +92,19 @@ static unsigned sum_x_velocity(unsigned slot)
     Stage9Chain *c = chain_of(o);
     int pixel;
 
-    c->offset_x = (int32_t)(c->offset_x + o->vx);       /* the 16.8 offset and the speed, one add (24 bits) */
-    pixel = c->offset_x >> 8;
+    object_own_24_set(c->offset_x, (uint32_t)(object_own_24_signed(c->offset_x) + o->vx));    /* the 16.8 offset and the speed, one add (24 bits) */
+    pixel = object_own_24_signed(c->offset_x) >> 8;
     /* The original keeps the offset's middle byte between $EE and $18 by the byte's sign and replaces only that byte. The offset
        starts 0 and moves by the speed (+$0080 set off, -$0080 hop) a frame and is kept to -$12 .. $18 whole pixels, so it stays in
        -$13 .. $19 and its byte above the middle is its sign: the bytes' tests are tests of the signed pixel count, and the keeping
        moves the whole offset by the pixels past the bound (its fraction kept). */
     if (pixel >= 0) {
         if (pixel >= CHAIN_SWING_MOST)
-            c->offset_x -= (pixel - CHAIN_SWING_MOST) * 256;
+            object_own_24_set(c->offset_x, (uint32_t)(object_own_24_signed(c->offset_x) - (pixel - CHAIN_SWING_MOST) * 256));
         return pixel >= CHAIN_SWING_MOST ? 1u : 0u;
     }
     if (pixel < CHAIN_SWING_LEAST)
-        c->offset_x += (CHAIN_SWING_LEAST - pixel) * 256;
+        object_own_24_set(c->offset_x, (uint32_t)(object_own_24_signed(c->offset_x) + (CHAIN_SWING_LEAST - pixel) * 256));
     return pixel >= CHAIN_SWING_LEAST ? 1u : 0u;
 }
 
@@ -192,12 +192,12 @@ static void chain_fall(unsigned slot)
 
     (void)note_place_above_previous(slot);
     o->frame = CHAIN_FALL_FRAME;
-    c->offset_y = (int32_t)(c->offset_y + o->vy);                /* the 16.8 offset and the speed, one add (24 bits) */
+    object_own_24_set(c->offset_y, (uint32_t)(object_own_24_signed(c->offset_y) + o->vy));    /* the 16.8 offset and the speed, one add (24 bits) */
     extra = gravity_with_leftover(slot);
     /* The original tests bit 7 of the offset's pixel low byte. The offset starts 0 and is moved by the hop's speed (-$0480) against
        gravity ($38 a frame), so it is never below about -47 pixels: that bit is its sign. */
-    if (o->vy >= 0 && c->offset_y >= 0) {
-        c->offset_y = 0;
+    if (o->vy >= 0 && object_own_24_signed(c->offset_y) >= 0) {
+        object_own_24_set(c->offset_y, 0);
         place_by_offsets(slot, extra);
         o->state = CHAIN_HANG;
         restart_animation(o);
@@ -221,10 +221,10 @@ static void chain_swing(unsigned slot)
         hop(o);
         return;
     }
-    if ((c->offset_x >> 8) != CHAIN_SWING_MOST) {
+    if ((object_own_24_signed(c->offset_x) >> 8) != CHAIN_SWING_MOST) {
         uint8_t chance = (uint8_t)(next_random(&g.random) & 0x01u);
 
-        if (chance != 0 || (c->offset_x >> 8) != CHAIN_SWING_TURN) {
+        if (chance != 0 || (object_own_24_signed(c->offset_x) >> 8) != CHAIN_SWING_TURN) {
             (void)sum_x_velocity(slot);
             note_and_place(slot);
             (void)object_play_list(slot, stage9_chain_swing_list());
@@ -246,7 +246,7 @@ static void chain_end(unsigned slot)
     note_and_place(slot);
     if (object_play_list(slot, stage9_chain_end_list()) != FRAME_LIST_ENDED)
         return;
-    if (chain_of(o)->offset_x < 0) {
+    if (object_own_24_signed(chain_of(o)->offset_x) < 0) {
         set_off(o);
         return;
     }

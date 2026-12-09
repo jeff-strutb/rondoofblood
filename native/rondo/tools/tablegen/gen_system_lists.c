@@ -1561,6 +1561,7 @@ static void emit(void)
         tg_print("  {\n");
         for (unsigned n = 0; n < ROUTES; n++) {
             const Reach *x = &taken[ch][n].r;
+            unsigned fades = 0, copies = 0;
 
             tg_print("    {\n        .stage = ");
             tg_stage_id(routes[n].stage, routes[n].secret, false);
@@ -1571,9 +1572,11 @@ static void emit(void)
                     tg_print(" [%u][0x%02X] = &fx_c%u_r%u_list_%02X,", k >> 7, k & 0x7Fu, ch, n, k);
             tg_print(" },\n        .fade = {");
             for (unsigned k = 0; k < 256u; k++)
-                if (x->e2[k])
+                if (x->e2[k]) {
                     tg_print(" [%u][0x%02X] = &fx_c%u_r%u_fade_%02X,", k >> 7, k & 0x7Fu, ch, n, k);
-            tg_print(" },\n        .colour = {");
+                    fades++;
+                }
+            tg_print("%s },\n        .colour = {", fades ? "" : " { 0 }");     /* ISO C has no empty braces */
             for (unsigned k = 0; k < 256u; k++)
                 if (x->e4[k])
                     tg_print(" [%u][0x%02X] = &fx_c%u_r%u_colour_%02X,", k >> 7, k & 0x7Fu, ch, n, k);
@@ -1584,10 +1587,12 @@ static void emit(void)
                 }
             tg_print(" },\n        .copy = {");
             for (unsigned k = 0; k < NUMBERS; k++)
-                if (x->copy[k])
+                if (x->copy[k]) {
                     tg_print(" [0x%02X] = { fx_c%u_r%u_copy_%02X_steps, sizeof fx_c%u_r%u_copy_%02X_steps / sizeof fx_c%u_r%u_copy_%02X_steps[0] },",
                              k, ch, n, k, ch, n, k, ch, n, k);
-            tg_print(" },\n    },\n");
+                    copies++;
+                }
+            tg_print("%s },\n    },\n", copies ? "" : " { 0 }");
         }
         tg_print("  },\n");
     }

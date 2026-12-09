@@ -274,7 +274,7 @@ static void title_cycle(void)
     for (palette = 0; palette < 3; palette++)
         palette_write(palette * PALETTE_SIZE, 1, &moved);
     if ((moved & 0x07) == CYCLE_END) {
-        WAIT_HOLD = 0xFF;
+        WAIT_HOLD = -1;                 /* $FF */
         g.game_sub_mode++;
     }
 }

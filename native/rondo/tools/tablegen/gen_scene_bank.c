@@ -182,24 +182,36 @@ static void emit(void)
     tg_print("const SceneBankData scene_bank_data = {\n    .pairs = {\n");
     for (unsigned i = 0; i < PAIRS; i++) {
         const Pair *p = &PAIR_LIST[i];
+        unsigned listed = 0;
 
         tg_print("    {\n        .effect_lists = {");
         for (unsigned k = 0; k < LISTS_MAX; k++)
-            if (kept_effect[i][k])
+            if (kept_effect[i][k]) {
                 tg_print("\n            [0x%02X] = &%s_effect_%02X,", k, p->tag, k);
-        tg_print("\n        },\n        .fade_lists = {");
+                listed++;
+            }
+        tg_print("%s\n        },\n        .fade_lists = {", listed ? "" : " 0");      /* ISO C has no empty braces */
+        listed = 0;
         for (unsigned k = 0; k < LISTS_MAX; k++)
-            if (kept_fade[i][k])
+            if (kept_fade[i][k]) {
                 tg_print("\n            [0x%02X] = &%s_fade_%02X,", k, p->tag, k);
-        tg_print("\n        },\n        .shade_lists = {");
+                listed++;
+            }
+        tg_print("%s\n        },\n        .shade_lists = {", listed ? "" : " 0");      /* ISO C has no empty braces */
+        listed = 0;
         for (unsigned k = 0; k < LISTS_MAX; k++)
-            if (kept_shade[i][k])
+            if (kept_shade[i][k]) {
                 tg_print("\n            [0x%02X] = &%s_shade_%02X,", k, p->tag, k);
-        tg_print("\n        },\n        .vram_lists = {");
+                listed++;
+            }
+        tg_print("%s\n        },\n        .vram_lists = {", listed ? "" : " 0");      /* ISO C has no empty braces */
+        listed = 0;
         for (unsigned k = 0; k < LISTS_MAX; k++)
-            if (kept_vram[i][k])
+            if (kept_vram[i][k]) {
                 tg_print("\n            [0x%02X] = { &%s_vram_%02X_busy, &%s_vram_%02X_idle },", k, p->tag, k, p->tag, k);
-        tg_print("\n        },\n    },\n");
+                listed++;
+            }
+        tg_print("%s\n        },\n    },\n", listed ? "" : " 0");
     }
     tg_print("    },\n};\n");
 }

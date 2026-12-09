@@ -2,9 +2,11 @@
  * video.c: the game's video state and the picture it sends (FRAME.md section 5). Nothing here reads or writes a port:
  * the state is plain arrays, and video_draw() is the one place that calls the engine for the picture.
  */
-#include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
+#ifdef RONDO_DEV
+#include <stdio.h>                      /* the VRAM check below, a development aid */
+#include <stdlib.h>
+#endif
 
 #include "npce/npce.h"
 
@@ -470,6 +472,7 @@ static void send_tiles(void)
     }
 }
 
+#ifdef RONDO_DEV
 /* A development aid, off unless RONDO_DEV_VRAMCHECK names a frame: at that picture, which tiles the drawn sprites and the visible
    map entries point at, and whether those tiles hold anything; and which palettes hold colours. Not part of the game. */
 static bool tile_blank(unsigned tile)
@@ -583,6 +586,9 @@ static void dev_vram_check(void)
         fprintf(stderr, "vramcheck: tiles holding something: %u of %u\n", written, TILE_COUNT);
     }
 }
+#else
+static void dev_vram_check(void) {}
+#endif
 
 void video_draw(void)
 {

@@ -604,7 +604,7 @@ static void drop_or_nudge(unsigned slot)
 
     if (o->substate == 0) {
         if (h->bounce != 0) {
-            h->drop = 0;
+            object_own_24_set(h->drop, 0);
             o->substate = 0x01;
             o->vy = BOUNCE_VY;
             return;
@@ -613,11 +613,11 @@ static void drop_or_nudge(unsigned slot)
         return;
     }
     o->frame = RIDE_FRAME;
-    sum = (uint32_t)h->drop + (uint32_t)(int32_t)o->vy;       /* the drop is one 24-bit 16.8 value: the speed sign extended added whole */
-    h->drop = sum;                                          /* (the field wraps at 24 bits, as the three bytes did) */
-    drop = (uint16_t)(h->drop >> 8);                        /* the whole pixels of it */
+    sum = object_own_24(h->drop) + (uint32_t)(int32_t)o->vy;  /* the drop is one 24-bit 16.8 value: the speed sign extended added whole */
+    object_own_24_set(h->drop, sum);                        /* (it wraps at 24 bits, as the three bytes did) */
+    drop = (uint16_t)(object_own_24(h->drop) >> 8);         /* the whole pixels of it */
     fraction = (uint8_t)o->y;
-    first = (uint8_t)((uint8_t)h->drop + fraction);          /* the original adds the two fractions, then the Y fraction again, for its carry */
+    first = (uint8_t)(h->drop[0] + fraction);          /* the original adds the two fractions, then the Y fraction again, for its carry */
     carry = (unsigned)first + fraction > 0xFFu;
     object_set_px_y(o, (uint16_t)(object_px_y(o) + drop + (carry ? 1u : 0u)));
     object_apply_gravity(slot);

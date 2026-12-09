@@ -21,6 +21,8 @@ static RondoTrace trace;
 static uint32_t frame;                  /* the logic frame in progress, or the next to begin */
 static bool tracing;
 static npce_input fed;
+static FILE *engine_input;              /* RONDO_TRACE_ENGINE_INPUT: the pads fed, by update, as the engine's --input reads them */
+static long engine_buttons = -1;        /* the buttons of its last line */
 
 bool dev_trace_enabled(void)
 {
@@ -45,6 +47,14 @@ bool dev_trace_enabled(void)
             exit(1);
         }
         fprintf(stderr, "rondo: trace: %u logic frames from %s, into %s\n", (unsigned)input.frames, path, out);
+        {
+            const char *engine = getenv("RONDO_TRACE_ENGINE_INPUT");
+
+            if (engine && *engine && !(engine_input = fopen(engine, "w"))) {
+                fprintf(stderr, "rondo: trace: cannot write %s\n", engine);
+                exit(1);
+            }
+        }
         enabled = 1;
         tracing = true;
     }
@@ -74,6 +84,10 @@ const npce_input *dev_trace_input(const npce_input *engine)
     memset(&fed, 0, sizeof fed);
     fed.controller[0].on = 1;
     fed.controller[0].buttons = buttons_of(rondo_input_pad(&input, frame));
+    if (engine_input && fed.controller[0].buttons != engine_buttons) {
+        engine_buttons = fed.controller[0].buttons;
+        fprintf(engine_input, "%llu controller=0,%X\n", (unsigned long long)npce_updates(), (unsigned)engine_buttons);
+    }
     return &fed;
 }
 
@@ -162,6 +176,11 @@ void dev_trace_logic_ends(void)
         rondo_trace_close(&trace);
         tracing = false;
         fprintf(stderr, "rondo: trace: the run's %u logic frames are traced\n", (unsigned)frame);
+        if (engine_input) {
+            fprintf(engine_input, "# the run's updates: %llu\n", (unsigned long long)npce_updates() + 1u);
+            fclose(engine_input);
+            engine_input = NULL;
+        }
         npce_quit();
     }
 }

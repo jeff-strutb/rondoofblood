@@ -1,5 +1,5 @@
 /*
- * run_log.c: the run's own log, a development aid (run_log.h). What the game prints goes to
+ * dev_log.c: the run's own log, a development aid (dev_log.h). What the game prints goes to
  * ~/Library/Logs/Rondo/rondo-<date>-<time>.log, unbuffered, and each update adds a line when the game mode or sub-mode changes
  * or the pad has a new press, numbered by the update. A watchdog thread looks every half second: when no update has finished
  * for two seconds it writes the last state it saw and has the system's `sample` tool write the stopped program's stacks to
@@ -14,7 +14,7 @@
 #include <time.h>
 #include <unistd.h>
 
-#include "system/run_log.h"
+#include "system/dev_log.h"
 #include "system/state.h"
 
 #define WATCH_STEP_US 500000u           /* the watchdog looks twice a second */
@@ -66,7 +66,7 @@ static void *watchdog(void *unused)
     return NULL;
 }
 
-void run_log_open(void)
+void dev_log_open(void)
 {
     const char *home = getenv("HOME");
     char dir[1024], stamp[32];
@@ -93,7 +93,7 @@ void run_log_open(void)
         pthread_detach(thread);
 }
 
-void run_log_frame(unsigned logic_at, unsigned wait_left)
+void dev_log_frame(unsigned logic_at, unsigned wait_left)
 {
     static uint8_t mode = 0xFF, sub_mode = 0xFF;
     uint_fast32_t n = atomic_fetch_add(&updates, 1) + 1;

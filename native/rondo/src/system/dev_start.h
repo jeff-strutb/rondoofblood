@@ -9,6 +9,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#ifdef RONDO_DEV
 /* True when RONDO_START_STAGE is set (read once); the stage and the character it asks for. */
 bool dev_start_enabled(void);
 /* True once, the first time it is asked, when the development start is set: the stage load takes the start then and not again (a later stage load, after the stage or a death, is the game's own). */
@@ -27,5 +28,13 @@ void dev_start_random(void);
 
 /* The sub-mode's step set as a given update begins, when RONDO_DEV_SUB_STEP asks (a development aid). */
 void dev_sub_step(uint32_t update);
+#else
+static inline bool dev_start_enabled(void) { return false; }
+static inline bool dev_start_take(void) { return false; }
+static inline void dev_start_apply(void) {}
+static inline void dev_start_section(void) {}
+static inline void dev_start_random(void) {}
+static inline void dev_sub_step(uint32_t update) { (void)update; }
+#endif
 
 #endif

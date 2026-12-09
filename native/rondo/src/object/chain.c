@@ -29,7 +29,7 @@ static ChainLink *link_of(Object *o) { return OBJECT_OWN(ChainLink, o); }
 #define PIECE_END_SLOT 0x40
 #define STATE_BEATEN 4
 #define SOUND_PIECE 0x15
-#define DRAG_SPEED_HIGH 0xF8
+#define DRAG_SPEED_HIGH (-8)            /* $F8 */
 #define AIM_LOW 0x50                    /* the angles from its last link to the player it lashes at */
 #define AIM_HIGH 0xB0
 #define AIM_ROUNDING 0xF8u

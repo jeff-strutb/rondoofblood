@@ -38,9 +38,9 @@ typedef struct StateEntry {
 
 enum { STATE_PLAIN, STATE_POINTER, STATE_PLACE };
 
-#if defined(__APPLE__)
+#if defined(RONDO_DEV) && defined(__APPLE__)
 #define STATE_SECTION __attribute__((used, section("__DATA,rondo_state,regular,no_dead_strip"), aligned(8)))
-#elif defined(__ELF__)
+#elif defined(RONDO_DEV) && defined(__ELF__)
 #if defined(__has_attribute) && __has_attribute(retain)
 #define STATE_SECTION __attribute__((used, retain, section("rondo_state"), aligned(8)))
 #else
@@ -55,7 +55,7 @@ enum { STATE_PLAIN, STATE_POINTER, STATE_PLACE };
 #define STATE_KEEP_LOCAL(v) STATE_ENTRY(v, __func__, data, STATE_PLAIN)
 #define STATE_KEEP_POINTER(v) STATE_ENTRY(v, "", data, STATE_POINTER)
 #define STATE_TARGET(v) STATE_ENTRY(v, "", target, STATE_PLACE)
-#else                                   /* no section to gather them in: save states are off */
+#else                                   /* a build without RONDO_DEV, or no section to gather them in: save states are off */
 #define STATE_KEEP(v) typedef int state_entry_##v
 #define STATE_KEEP_LOCAL(v) (void)0
 #define STATE_KEEP_POINTER(v) typedef int state_entry_##v
@@ -64,6 +64,10 @@ enum { STATE_PLAIN, STATE_POINTER, STATE_PLACE };
 
 /* As each update begins: key 9's switch, key 1's save, a save's file written once the audio thread has given its part, and
    RONDO_STATE's load at the first update. */
+#ifdef RONDO_DEV
 void dev_state_update(const npce_input *input);
+#else
+static inline void dev_state_update(const npce_input *input) { (void)input; }
+#endif
 
 #endif

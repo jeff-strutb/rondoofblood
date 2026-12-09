@@ -34,4 +34,25 @@
 #define OBJECT_OWN_PLACE(Type, field, place) \
     _Static_assert(offsetof(Type, field) == (place), #Type "." #field " stands at byte " #place " of Object.own")
 
+/* A 24-bit value the original kept in three columns, low byte first: a view keeps it as those three bytes (a bit-field's place
+   and size are the compiler's to choose), read and written whole through these. */
+static inline uint32_t object_own_24(const uint8_t bytes[3])
+{
+    return (uint32_t)bytes[0] | (uint32_t)bytes[1] << 8 | (uint32_t)bytes[2] << 16;
+}
+
+/* The same three bytes as a signed value, -$800000 to $7FFFFF. */
+static inline int32_t object_own_24_signed(const uint8_t bytes[3])
+{
+    return (int32_t)(object_own_24(bytes) ^ 0x800000u) - 0x800000;
+}
+
+/* Writes the low 24 bits of `value` (a signed value as its two's complement bits: the three bytes wrap as the original's did). */
+static inline void object_own_24_set(uint8_t bytes[3], uint32_t value)
+{
+    bytes[0] = (uint8_t)value;
+    bytes[1] = (uint8_t)(value >> 8);
+    bytes[2] = (uint8_t)(value >> 16);
+}
+
 #endif

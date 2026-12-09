@@ -3,7 +3,8 @@
  * RONDO_TRACE_INPUT names a run's input (tests/rondo/runs/NAME.input). Then the game reads the run's pad for each logic frame in
  * place of the keyboard and controllers, clears the player's hit taken as a logic frame with the no-damage bit begins, and writes
  * each logic frame's values to RONDO_TRACE_OUT (default rondo.trace) as its logic ends, for tools/rondo/runcompare.py. At the
- * input's end the trace is closed and the run ends.
+ * input's end the trace is closed and the run ends. RONDO_TRACE_ENGINE_INPUT=FILE also writes the pads fed, by update, as the
+ * engine's --input reads them, so that a build without the development aids can be given the same run.
  *
  * A logic frame is a frame whose logic starts afresh (system/frame.c: logic_at 0 and no wait running); the updates a wait inside
  * it takes belong to it and read its pad, as the original's late frames came inside its logic frame.
@@ -15,6 +16,7 @@
 
 #include "npce/npce.h"
 
+#ifdef RONDO_DEV
 /* True when RONDO_TRACE_INPUT is set and its input was read (read once; a bad file ends the run). */
 bool dev_trace_enabled(void);
 /* The update's input: the engine's, or in the test mode the run's pad for the logic frame in progress (or the next one) and
@@ -24,5 +26,11 @@ const npce_input *dev_trace_input(const npce_input *engine);
 void dev_trace_logic_begins(void);
 /* A logic frame's logic has ended: its record is written. */
 void dev_trace_logic_ends(void);
+#else
+static inline bool dev_trace_enabled(void) { return false; }
+static inline const npce_input *dev_trace_input(const npce_input *engine) { return engine; }
+static inline void dev_trace_logic_begins(void) {}
+static inline void dev_trace_logic_ends(void) {}
+#endif
 
 #endif

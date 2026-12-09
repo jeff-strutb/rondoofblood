@@ -31,6 +31,34 @@ mkdir -p build/rondo/native/shots-headless && (cd build/rondo/native/headless &&
 (The headless flags are those of nativeshvc's Aladdin build; they are confirmed against nativepce's `docs/api.md` when the
 first build runs, and corrected here.)
 
+## The game and the development aids
+
+The game is plain C11 on the engine alone (PLAN.md section 8, rule 4): it reads no environment, opens no file but through the
+engine's saves and assets, and includes no header outside the C standard's. The development aids are apart from it, each a
+`dev_*.c` file under `src/`, and are built only with the CMake option `RONDO_DEV`: on by default in a Debug build, off in
+any other. Without it CMake leaves the `dev_*.c` files out, their headers make every hook an empty inline function,
+`STATE_KEEP` names no linker section, and the target is compiled as ISO C11 (`C_EXTENSIONS` off). With it the aids may use
+the system's own calls (POSIX, the linker's sections), and the target takes the compiler's extensions.
+
+| Aid | File | Asked for by |
+|---|---|---|
+| The run's log, and the watchdog's stack sample when updates stop | `system/dev_log.c` | always, in a build with the aids (`~/Library/Logs/Rondo/`, or `RONDO_LOG_FILE`) |
+| Save states (key 1) and invincibility (key 9) | `system/dev_state.c` | `RONDO_STATE`, `RONDO_STATE_DIR` (STATES.md) |
+| The recorded runs' test mode (docs/rondo/VERIFY.md section 5) | `system/dev_trace.c` | `RONDO_TRACE_INPUT`, `RONDO_TRACE_OUT`, `RONDO_TRACE_ENGINE_INPUT` |
+| The lockstep record and pad | `system/dev_record.c`, `system/dev_padmap.c` | `RONDO_DEV_RECORD`, `RONDO_DEV_PADMAP` |
+| The development start | `system/dev_start.c` | `RONDO_START_STAGE` and the rest (BOOT.md) |
+| The PSG record and replay | `audio/dev_psg.c` | `RONDO_DEV_PSG`, `RONDO_DEV_PSG_REPLAY` |
+| The VRAM check | `video/video.c`, under `#ifdef RONDO_DEV` | `RONDO_DEV_VRAMCHECK`, `RONDO_DEV_DUMP` |
+
+A build that traces the runs, or that Jeff plays with a log, is configured with `-DRONDO_DEV=ON` (`build/rondo/native/macos`
+is). `RONDO_TRACE_ENGINE_INPUT=FILE` has the test mode also write the pads it fed by update, in the engine's `--input`
+form, so that a build without the aids can be given the same run and compared with the one that traced it.
+
+`native/checks/portable.sh [CC]` checks the rule: every game file (src/ less `dev_*.c`, and gen/) compiled alone with
+`-std=c11 -pedantic -Wall -Wextra -Wvla` and `RONDO_DEV` unset, and no game file including a header outside the C
+standard's. With a MinGW compiler (`x86_64-w64-mingw32-gcc`) it compiles against Windows's headers and the Microsoft
+bit-field layout.
+
 ## Dependencies on this machine (checked 2026-11-30)
 
 | Needed | State |
@@ -1030,3 +1058,32 @@ Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS.
 Merged. Four builds 0 warnings; finder 0; `data_check.py` PASS.
 
 `d03915c0` (`system/stage_camera_modes.c`) was not under `6f3e6770` and was merged separately afterwards: four builds 0 warnings; finder 0; `data_check.py` PASS.
+
+### The development aids behind `RONDO_DEV`; the game checked as portable C11 (2026-12-09)
+
+The aids moved behind the option (section "The game and the development aids"): `system/run_log.c` became `system/dev_log.c`,
+the lockstep pad left `system/pad.c` for `system/dev_padmap.c`, and the VRAM check in `video/video.c` is under
+`#ifdef RONDO_DEV`. Checking the rule found, and fixed:
+
+- Two own-state views with 24-bit bit-fields (`Stage9Chain`'s offsets, `Stage9HangingBell`'s drop). A bit-field's place and
+  size are the compiler's: under the Microsoft layout both views outgrow the 13 bytes and do not compile. Each is now three
+  bytes at the place it held (`object_own_24`, `object_own_24_signed`, `object_own_24_set` in `object/object_own.h`), with
+  `OBJECT_OWN_PLACE` checks. The old fields and the new give the same values for every 24-bit start value with 13 speeds and
+  their adjustments, 218,103,808 cases, 0 different (the recorded runs do not reach stage 9).
+- `STAGE_ID` (a compound literal) in `object/loop.c`'s static table, not a constant in ISO C: `STAGE_ID_INIT`.
+- Empty initializer braces in the generated `scene_bank_data.c` and `system_lists_data.c` (C23), and an empty translation unit
+  (`terrain_draw_data.c`): tablegen writes `{ 0 }` and a declaration. Regenerated: those three files change, nothing else.
+- `0xF8` and `0xFF` stored into `int8_t` (`object/chain.c`, `menu/title.c`): written as -8 and -1.
+
+| What | Result |
+|---|---|
+| `native/checks/portable.sh x86_64-w64-mingw32-gcc` (GCC 15, Windows headers) | 505 game files, clean |
+| `native/checks/portable.sh cc` (Apple clang), and with `-Wcast-qual -Wmissing-prototypes -Wshadow` | clean |
+| Release build without the aids (macOS, Metal) | 0 warnings; the game's objects call nothing outside themselves but `npce_*` and the C library (`memcpy`, `memmove`, `memset`, `malloc`, `free`, `fprintf` to `stderr`, `snprintf`, `strchr`, `strcmp`, `strcspn`, `strtol`, `exit`) and the compiler's stack and bounds checks |
+| Release build with the aids (`build/rondo/native/macos`), Debug build (aids on by default) | 0 warnings |
+| Both runs through the test mode, `-DRONDO_DEV=ON` | traces byte for byte the same as before the change |
+| The pads the test mode fed (`RONDO_TRACE_ENGINE_INPUT`) through `--headless --input` on the build without the aids and the build with them (no test mode) | the same sound (SHA-256 of 188,831 and 152,708 updates), inspections every 5,000 updates (37 and 30) and saves |
+
+The last row shows the build without the aids is the game the traces checked: the same input gives the same sound, picture
+state and saves. (Without the test mode the run's invincibility is not applied, so both builds leave the recorded run at its
+first hit, the same way.)

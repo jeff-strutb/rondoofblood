@@ -18,6 +18,8 @@ typedef struct StageId {
 } StageId;
 
 #define STAGE_ID(level_, route_second_, secret_, restart_) ((StageId){ (level_), (route_second_), (secret_), (restart_) })
+/* The same as an initializer, for a table's entry (a compound literal is not a constant there). */
+#define STAGE_ID_INIT(level_, route_second_, secret_, restart_) { (level_), (route_second_), (secret_), (restart_) }
 
 static inline bool stage_equal(StageId a, StageId b)
 {

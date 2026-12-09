@@ -6,12 +6,12 @@
 #include "audio/audio.h"
 #include "data/data.h"
 #include "npce/npce.h"
+#include "system/dev_log.h"
 #include "system/dev_record.h"
 #include "system/dev_start.h"
 #include "system/dev_state.h"
 #include "system/dev_trace.h"
 #include "system/frame.h"
-#include "system/run_log.h"
 #include "system/start.h"
 #include "video/video.h"
 
@@ -44,7 +44,7 @@ int main(int argc, char **argv)
 {
     static npce_game game;
 
-    run_log_open();
+    dev_log_open();
 
     game.title = "Rondo of Blood";
     game.id = "rondo";

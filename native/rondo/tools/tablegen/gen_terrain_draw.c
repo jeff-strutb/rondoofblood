@@ -495,7 +495,8 @@ static void emit(void)
             free(draws[i].row);
         }
     }
-    tg_print("/* stub */\n");
+    tg_print("/* No table: the writes are checked here, and the game gives a ring place its cell at the camera (object/terrain_grid.h\n"
+             "   ring_cell_of). ISO C asks a file for a declaration. */\ntypedef int terrain_draw_data_none;\n");
 }
 
 TG_UNIT(tg_terrain_draw, "terrain_draw_data", "data/terrain_draw_data.h", load, emit, false);

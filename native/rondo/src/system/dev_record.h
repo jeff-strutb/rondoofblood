@@ -22,6 +22,8 @@ enum {
    are private to their files. The record writes that buffer's bytes at $3B40 instead of the mask buffer's while the game is in a
    menu mode (dev_record.c). No game logic reads this. */
 typedef enum { DEV_GLYPH_NONE = 0, DEV_GLYPH_TITLE, DEV_GLYPH_FILE, DEV_GLYPH_SCENE } DevRecordGlyph;
+
+#ifdef RONDO_DEV
 void dev_record_glyph_writer(DevRecordGlyph who);
 
 /* A cutscene or ending script placed a list-playing object in `slot` with the kind `kind`; `holds` says the script's list number had bit 7
@@ -33,5 +35,11 @@ void dev_record_list_object(unsigned slot, bool holds, uint8_t kind);
 void dev_record_event(uint8_t kind, uint8_t value);
 /* The update's record, once its logic and its sprite list are done. */
 void dev_record_frame(void);
+#else
+static inline void dev_record_glyph_writer(DevRecordGlyph who) { (void)who; }
+static inline void dev_record_list_object(unsigned slot, bool holds, uint8_t kind) { (void)slot; (void)holds; (void)kind; }
+static inline void dev_record_event(uint8_t kind, uint8_t value) { (void)kind; (void)value; }
+static inline void dev_record_frame(void) {}
+#endif
 
 #endif

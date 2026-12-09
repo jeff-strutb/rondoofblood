@@ -774,7 +774,7 @@ static void save_progress_tail(SaveRun *run)
     wr8((uint16_t)(SaveContinues + 1 + run->offset), rd8(ContinuesHi));
     for (uint8_t i = 0; i < SAVE_STAGE_BYTES; i++) {
         run->last = rd8((uint16_t)(StagesReached + i));
-        wr8((uint16_t)(SaveBuffer + 1 + run->offset + i), run->last);
+        wr8((uint16_t)(SaveBuffer + 1 + (uint8_t)(run->offset + i)), run->last);   /* STA,X with X the offset, INX: 8 bits */
     }
     run->write = BackupWrite();
 }

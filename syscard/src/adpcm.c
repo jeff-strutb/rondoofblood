@@ -385,7 +385,7 @@ CardExit ad_read_to_banks(uint8_t mode)
     WR8(CRAM->mpr_stub, STUB_TMA);
     WR8(CRAM->mpr_stub_return, STUB_RTS);
     jsr_push(0xF489);
-    value = tma(mask);
+    value = mask ? tma(mask) : STUB_RTS;     /* TMA with no bit set copies no MPR: A keeps the RTS just stored */
     jsr_pop();
     WR8(CRAM->saved_mpr_bank, value);
     value = RD8(CZP->b.lo);
@@ -615,7 +615,7 @@ CardExit ad_write(void)
     WR8(CRAM->mpr_stub, STUB_TMA);
     WR8(CRAM->mpr_stub_return, STUB_RTS);
     jsr_push(0xF571);
-    value = tma(mask);
+    value = mask ? tma(mask) : STUB_RTS;     /* TMA with no bit set copies no MPR: A keeps the RTS just stored */
     jsr_pop();
     WR8(CRAM->saved_mpr_bank, value);
     value = RD8(CZP->b.lo);

@@ -28,6 +28,7 @@ in assembly on one side and in C on the other, so a fault in a callee also shows
     python3 tools/rondo/equiv.py                 all routines
     python3 tools/rondo/equiv.py NAME...         only these
     python3 tools/rondo/equiv.py --trace NAME K  the instructions and bus accesses of both sides for state K
+    python3 tools/rondo/equiv.py --entries FILE  every routine's index, bank, run address and first bytes, for rondoplay
 """
 import collections
 import glob
@@ -49,6 +50,8 @@ TOP = asmfile.TOP
 OUT = os.path.join(TOP, "build", "rondo", "equiv")
 OBJ = os.path.join(OUT, "obj")
 CARD = os.path.join(TOP, "build", "syscard", "image.bin")
+if not os.path.exists(CARD):                    # the card's own build not made: the card's ROM, as the game runs with it
+    CARD = os.path.join(TOP, "build", "rondo", "system", "syscard3.pce")
 CC = os.environ.get("CC", "cc")
 INCLUDE = os.path.join(TOP, "src", "rondo", "include")
 CARD_INCLUDE = os.path.join(TOP, "syscard", "include")
@@ -138,10 +141,13 @@ IMPLIED = {
     "pla": "A = PULL(); NZ(A);", "plx": "X = PULL(); NZ(X);", "ply": "Y = PULL(); NZ(Y);", "plp": "P = PULL();",
     # The run is over at an RTS of its own (no call of its own still open) that pops at or above where it began.  A
     # callee's RTS is not, even where the routine has dropped its own return first (PLA PLA, then a call).
-    "rts": "if (S >= stop_s && (depth <= 0 || SENTINEL())) { end = END_RET; goto out; } depth--;"
-           " t = PULL(); t |= PULL() << 8; pc = (uint16_t)(t + 1);"
+    "rts": "if (S >= stop_s && (depth <= 0 || SENTINEL())) { end = END_RET; goto out; }"
+           # one byte of the run's own return and one pushed below it: a stack the run left uneven
+           " if (depth <= 0 && (uint8_t)(S + 1) == stop_s) { end = END_BAD; goto out; } depth--;"
+           " alt = PUSHED(); t = PULL(); t |= PULL() << 8; pc = (uint16_t)(t + 1);"
            # a return lands just after a JSR or BSR: one anywhere else took an address the run itself wrote over
-           " if (mem_rd((uint16_t)(t - 2)) != 0x20 && mem_rd((uint16_t)(t - 1)) != 0x44) { end = END_BAD; goto out; }",
+           " if (mem_rd((uint16_t)(t - 2)) != 0x20 && mem_rd((uint16_t)(t - 1)) != 0x44 && !(alt && is_code_start(pc)))"
+           " { end = END_BAD; goto out; }",
     "rti": "if (S >= stop_s && (depth <= 0 || SENTINEL())) { end = END_RET; goto out; } depth--; P = PULL(); t = PULL(); t |= PULL() << 8; pc = (uint16_t)t;",
     "brk": "end = END_BAD; goto out;",
 }
@@ -170,9 +176,9 @@ def opcode_case(code, name, mode):
     elif name == "jmp":
         body = {"abs": "ea = F16(); if (ea == ipc) { end = END_WAIT; goto out; } pc = ea;",
                 "ind": "ea = F16(); pc = (uint16_t)(RD(ea) | (RD((uint16_t)(ea + 1)) << 8));"
-                       " if (!is_entry(pc) || in_code(ea) || in_code((uint16_t)(ea + 1))) { end = END_BAD; goto out; }",
+                       " if (!table_target(pc) || in_code(ea) || in_code((uint16_t)(ea + 1))) { end = END_BAD; goto out; }",
                 "iax": "src = F16(); ea = (uint16_t)(src + X); pc = (uint16_t)(RD(ea) | (RD((uint16_t)(ea + 1)) << 8));"
-                       " if (!is_entry(pc) || in_code(ea) || in_code((uint16_t)(ea + 1)) || !table_to(src, ea))"
+                       " if (!table_target(pc) || in_code(ea) || in_code((uint16_t)(ea + 1)) || !table_to(src, ea))"
                        " { end = END_BAD; goto out; }"}[mode]
     elif name[:3] in ("rmb", "smb"):
         bit = 1 << int(name[3])
@@ -213,6 +219,7 @@ CORE = r"""
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <zlib.h>
 #include "machine.h"
 
 typedef struct { uint8_t bank; int64_t base; uint16_t lo, hi; } Unit;
@@ -238,6 +245,9 @@ static long accesses;
 static uint32_t spin_a[2] = {0xFFFFFFFFu, 0xFFFFFFFFu};
 static int spin_n;
 static int in_c, tracing, side;
+static uint8_t watch_s;                           /* the running run6280's stop_s: its own return is at $2101+it */
+static uint8_t pushed[256], pushing;              /* each stack byte: last written by a push */
+static int frame_written;                         /* that return has been written over (a JSR after a PLA PLA) */
 static uint8_t cov[8192], rdmap[1024];            /* this run, the assembly's: instructions run (by pc), work RAM bytes read */
 static uint32_t ends_at = 0x10000u;
 static uint8_t ends_s;
@@ -334,6 +344,10 @@ static void bus_wr(uint16_t a, uint8_t value)
         io_log(a, value);
         return;
     }
+    if (b == 0xF8 && (a == (0x2100 | (uint8_t)(watch_s + 1)) || a == (0x2100 | (uint8_t)(watch_s + 2))))
+        frame_written = 1;
+    if (b == 0xF8 && (a & 0xFF00) == 0x2100)
+        pushed[a & 0xFF] = pushing;
     if (tracing)
         printf("    write %02X:%04X = %02X\n", b, a, value);
     if (s >= 0) {
@@ -362,10 +376,15 @@ static void bus_wr(uint16_t a, uint8_t value)
 #define NZ(v) (P = (uint8_t)((P & ~(P_N | P_Z)) | ((v) & 0x80) | ((uint8_t)(v) ? 0 : P_Z)))
 #define SETC(c) (P = (uint8_t)((P & ~P_C) | ((c) ? P_C : 0)))
 #define CMP(r, v) do { unsigned d_ = (unsigned)(r) - (v); SETC(d_ <= 0xFF); NZ((uint8_t)d_); } while (0)
-#define PUSH(v) do { WR(0x2100 | S, (v)); S--; } while (0)
+#define PUSH(v) do { pushing = 1; WR(0x2100 | S, (v)); pushing = 0; S--; } while (0)
+/* both bytes an RTS takes were pushed (PHA, a JSR, or the game's own stack in a snapshot), not stored over */
+#define PUSHED() (pushed[(uint8_t)(S + 1)] && pushed[(uint8_t)(S + 2)])
 #define PULL() (S++, RD(0x2100 | S))
-/* the next return on the stack is one of the frames the run was given above its own ($FFEF): a return out of the run */
-#define SENTINEL() (mem_rd((uint16_t)(0x2100 | (uint8_t)(S + 1))) == 0xEF && mem_rd((uint16_t)(0x2100 | (uint8_t)(S + 2))) == 0xFF)
+/* The next return leaves the run: it pops the run's own return address, untouched since it began (with the stack the
+   game had, as a snapshot gives it, the bytes above are its callers' real returns), or a frame above it, or one of the
+   frames a made-up state is given above its own ($FFEF). */
+#define SENTINEL() (((uint8_t)S == stop_s && !frame_written) || (uint8_t)S > stop_s || \
+                    (mem_rd((uint16_t)(0x2100 | (uint8_t)(S + 1))) == 0xEF && mem_rd((uint16_t)(0x2100 | (uint8_t)(S + 2))) == 0xFF))
 
 static uint8_t op_adc(uint8_t a, uint8_t b)
 {
@@ -413,6 +432,14 @@ static uint8_t op_sbc(uint8_t a, uint8_t b)
 }
 
 static int is_entry(uint16_t pc);
+static int is_code_start(uint16_t pc);
+static const char *snap_dir;
+/* Where a jump table may send the run: a routine's entry; and, from a state the running game was in (a snapshot), any
+   filed instruction (a table can name the RTS inside a routine), since the game's own index is one it gives. */
+static int table_target(uint16_t pc)
+{
+    return is_entry(pc) || (snap_dir && is_code_start(pc));
+}
 
 /* Whether every word of a jump table from its base up to the one at ea is a routine's entry: a table is a run of
    entries, and an index past its end reads words that are not (the state is one the game never makes). */
@@ -425,10 +452,27 @@ static int table_to(uint16_t base, uint16_t ea)
     for (a = ea; (uint16_t)(a - base) >= 2; ) {    /* back from the word read, in its own alignment (an odd index
                                                       reads a table that starts a byte past the base) */
         a = (uint16_t)(a - 2);
-        if (!is_entry((uint16_t)(mem_rd(a) | (mem_rd((uint16_t)(a + 1)) << 8))))
+        if (!table_target((uint16_t)(mem_rd(a) | (mem_rd((uint16_t)(a + 1)) << 8))))
             return 0;
     }
     return 1;
+}
+
+/* Whether pc, under the MPRs now, is the first byte of a filed instruction (by its disc place where the bytes came from
+   the disc, else by the bank), or code the run itself (or the game, in a snapshot) wrote into work RAM. */
+static int is_code_start(uint16_t pc)
+{
+    uint8_t bank = mpr[pc >> 13];
+    int slot = slot_of[bank];
+    int32_t at = slot >= 0 ? src_of[slot][pc & 0x1FFF] : -1;
+
+    if (slot >= 0 && !code_ok[slot][pc & 0x1FFF])
+        return 0;
+    if (at >= 0)
+        return disc_starts[at >> 3] >> (at & 7) & 1;
+    if (at == -1 && bank == 0xF8)
+        return 1;
+    return bank < 0x40 || (starts[bank][(pc & 0x1FFF) >> 3] >> (pc & 7) & 1);
 }
 
 /* Whether the byte at a is part of a filed instruction, loaded there from the disc: a jump table read that far has
@@ -471,7 +515,22 @@ static int is_entry(uint16_t pc)
 }
 
 /* Runs the bytes at pc until an RTS or RTI that would pop at or above stop_s (S is left as it stood before that RTS). */
+static int run6280_(uint16_t pc, uint8_t stop_s);
+
 static int run6280(uint16_t pc, uint8_t stop_s)
+{
+    uint8_t outer_s = watch_s;
+    int outer_written = frame_written, end;
+
+    watch_s = stop_s;
+    frame_written = 0;
+    end = run6280_(pc, stop_s);
+    watch_s = outer_s;
+    frame_written = outer_written;
+    return end;
+}
+
+static int run6280_(uint16_t pc, uint8_t stop_s)
 {
     long steps = 0;
     int depth = 0;                                 /* calls of the run's own still open */
@@ -506,7 +565,8 @@ static int run6280(uint16_t pc, uint8_t stop_s)
             /* bytes a filed routine covers must be one of its instruction starts; others (code no routine files,
                or written in this run) at least where some filed routine of that bank has one */
             if (at >= 0 && (disc_covered[at >> 3] >> (at & 7) & 1) ? !(disc_starts[at >> 3] >> (at & 7) & 1)
-                        : bank >= 0x40 && !(starts[bank][(pc & 0x1FFF) >> 3] >> (pc & 7) & 1)) {
+                        : bank >= 0x40 && !(at == -1 && bank == 0xF8)      /* work RAM code the run wrote */
+                          && !(starts[bank][(pc & 0x1FFF) >> 3] >> (pc & 7) & 1)) {
                 end = END_BAD;
                 goto out;
             }
@@ -772,6 +832,84 @@ static void keep(Result *out, int end)
 /* Runs both sides on one state. Returns 0 inconclusive, 1 equal, 2 equal but for registers, 3 different; why in text. */
 static int try_state_(const Routine *r, int state, int reg, int value, char *text, size_t size);
 
+/* A state the running game was in as this routine began (rondoplay's replay, EQUIV_SNAPSHOTS=DIR): DIR/snap/I_K.s:
+   A X Y S P speed, PC (2), MPR0-7, the frame (4), 4 spare, a count of banks, then each bank's number and the 64-bit hash
+   its 8 KB are stored under in DIR/banks/HASH.z (zlib). Every RAM bank is given: laid over the planned memory with the
+   MPRs and the registers, the machine is as the game had it. */
+static int snapshot_count(int i)
+{
+    char path[1024];
+    int k;
+
+    for (k = 0; k < 1000; k++) {
+        snprintf(path, sizeof path, "%s/snap/%d_%d.s", snap_dir, i, k);
+        if (access(path, R_OK))
+            break;
+    }
+    return k;
+}
+
+static int load_bank(uint64_t h, uint8_t *out)
+{
+    char path[1024];
+    static uint8_t packed[8192 + 1024];
+    uLongf len = 8192;
+    size_t got;
+    FILE *f;
+
+    snprintf(path, sizeof path, "%s/banks/%016llx.z", snap_dir, (unsigned long long)h);
+    f = fopen(path, "rb");
+    if (!f)
+        return 0;
+    got = fread(packed, 1, sizeof packed, f);
+    fclose(f);
+    return uncompress(out, &len, packed, got) == Z_OK && len == 8192;
+}
+
+static void apply_snapshot(const Routine *r, int k)
+{
+    char path[1024];
+    uint8_t raw[25 + 64 * 9], bank[8192];
+    size_t len;
+    FILE *f;
+    unsigned nb, b, off;
+
+    snprintf(path, sizeof path, "%s/snap/%d_%d.s", snap_dir, (int)(r - routines), k);
+    f = fopen(path, "rb");
+    if (!f)
+        return;
+    len = fread(raw, 1, sizeof raw, f);
+    fclose(f);
+    if (len < 25)
+        return;
+    cpu.a = raw[0];
+    cpu.x = raw[1];
+    cpu.y = raw[2];
+    cpu.s = raw[3];
+    cpu.p = raw[4];
+    memcpy(mpr, raw + 8, 8);
+    nb = raw[24];
+    for (b = 0, off = 25; b < nb && off + 9 <= len; b++, off += 9) {
+        int s = slot_of[raw[off]];
+        uint64_t h = 0;
+        unsigned a, i;
+
+        for (i = 0; i < 8; i++)
+            h |= (uint64_t)raw[off + 1 + i] << (8 * i);
+        if (s < 0 || !load_bank(h, bank))
+            continue;
+        if (memcmp(bank, ram[s], 8192) != 0)          /* not the planned copy: which disc bytes these are is not known */
+            for (a = 0; a < 8192; a++)
+                src_of[s][a] = -1;
+        for (a = 0; a < 8192; a++) {
+            if (bank[a] != ram[s][a] || !code_ok[s][a]) {
+                ram[s][a] = bank[a];
+                code_ok[s][a] = 1;
+            }
+        }
+    }
+}
+
 /* Mutations laid over a state (fuzzing): a work RAM offset 0-$1FFF, or $FFFA-$FFFD for A, X, Y, P. */
 typedef struct { uint16_t at; uint8_t value; } Mut;
 enum { MUTS = 24 };
@@ -828,6 +966,11 @@ static int try_state_(const Routine *r, int state, int reg, int value, char *tex
             else if (muts[m].at == 0xFFFD)                     /* only the flags a caller leaves: never D, T or I */
                 cpu.p = (uint8_t)(muts[m].value & (P_C | P_Z | P_N | P_V));
         }
+    }
+    memset(pushed, 0, sizeof pushed);
+    if (snap_dir) {
+        apply_snapshot(r, state);
+        memset(pushed, 1, sizeof pushed);              /* the game's own stack */
     }
     memset(cov, 0, sizeof cov);
     memset(rdmap, 0, sizeof rdmap);
@@ -937,6 +1080,8 @@ int main(int argc, char **argv)
 {
     int first = atoi(argv[1]), last = atoi(argv[2]), states = atoi(argv[3]), i, fd;
     int fuzz = getenv("EQUIV_FUZZ") ? atoi(getenv("EQUIV_FUZZ")) : 0;   /* mutated states per routine after the plain ones */
+    const int asked_states = states;
+    snap_dir = getenv("EQUIV_SNAPSHOTS");
     const int signals[] = { SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGABRT, SIGALRM, SIGTRAP };
     struct stat st;
     FILE *f;
@@ -1004,6 +1149,16 @@ int main(int argc, char **argv)
         }
         printf("%d\tSTART\n", i);
         fflush(stdout);
+        if (snap_dir) {
+            int n = snapshot_count(i);
+
+            if (n == 0) {
+                printf("%d\tUNTESTED\t0\t0\tnot entered in the recording\n", i);
+                fflush(stdout);
+                continue;
+            }
+            states = tracing ? asked_states : n;     /* --trace: the snapshot asked for */
+        }
         for (k = first_state; k < states + (tracing ? 1 : 0); k++) {
             int got = try_state(r, k, -1, 0, text, sizeof text);
 
@@ -1456,7 +1611,7 @@ def build(routines, units, plans, spans, abi):
     source_of = {os.path.relpath(q, TOP).replace(os.sep, "_")[:-2] + ".o": q for q in sources}
     if jobs or not os.path.exists(binary):
         for attempt in range(4):
-            p = subprocess.run([CC, "-o", binary, *objects], capture_output=True, text=True)
+            p = subprocess.run([CC, "-o", binary, *objects, "-lz"], capture_output=True, text=True)
             if not p.returncode:
                 break
             clashes = re.findall(r"duplicate symbol '_(\w+)' in:\n\s*(\S+\.o)\n\s*(\S+\.o)", p.stderr)
@@ -1508,6 +1663,14 @@ def main():
     args = sys.argv[1:]
     t0 = time.time()
     routines, _ = load_routines()
+    if args and args[0] == "--entries":            # for rondoplay's replay: every filed routine's entry and first bytes
+        image = open(asmfile.IMAGE, "rb").read()
+        with open(args[1], "w") as f:
+            for r in routines:
+                n = min(r["len"], 8)
+                f.write(f"{r['i']} {r['bank']:02X} {r['run']:04X} {image[r['disc']:r['disc'] + n].hex()} {r['disc']:X}\n")
+        print(f"{len(routines)} entries in {args[1]}")
+        return 0
     abi = wrappers()
     units, plans, spans = plan_memory(routines)
     binary, renames = build(routines, units, plans, spans, abi)

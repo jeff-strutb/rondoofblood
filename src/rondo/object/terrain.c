@@ -1159,16 +1159,12 @@ void abi_TerrainLookupAltB(void)
  * WHAT IT DOES: Stage 00's entry at $800C: goes to TerrainLookupB. LookUpTerrainBelow reaches it.
  * HOW: One jump, no frame of its own.
  * WAITS: no.
- * Entry, exit: as TerrainLookupB.
+ * Entry, exit: as the routine loaded at $95AB (TerrainLookupB in Stage 00).
  */
-LookupEnd StageVecTerrainLookup024D(uint8_t probe, uint8_t object)
-{
-    return TerrainLookupB(probe, object);
-}
-
+/* The JMP goes to what is loaded at 95AB: TerrainLookupB in Stage 00, another stage's copy where this stub is copied. */
 void abi_StageVecTerrainLookup024D(void)
 {
-    lookup_exit_shim(StageVecTerrainLookup024D(cpu.a, cpu.x));
+    run_routine(0x95AB);
 }
 
 /*
@@ -1177,16 +1173,12 @@ void abi_StageVecTerrainLookup024D(void)
  * WHAT IT DOES: Stage 00's entry at $800F: goes to TerrainLookupAltB. LookUpTerrainBelowAlt reaches it.
  * HOW: One jump, no frame of its own.
  * WAITS: no.
- * Entry, exit: as TerrainLookupAltB.
+ * Entry, exit: as the routine loaded at $960B (TerrainLookupAltB in Stage 00).
  */
-LookupEnd StageVecTerrainLookupAlt024D(uint8_t probe, uint8_t object)
-{
-    return TerrainLookupAltB(probe, object);
-}
-
+/* The JMP goes to what is loaded at 960B: TerrainLookupAltB in Stage 00, another stage's copy where this stub is copied. */
 void abi_StageVecTerrainLookupAlt024D(void)
 {
-    lookup_exit_shim(StageVecTerrainLookupAlt024D(cpu.a, cpu.x));
+    run_routine(0x960B);
 }
 
 static LookupEnd TerrainLookupC_body(uint8_t probe, uint8_t object)

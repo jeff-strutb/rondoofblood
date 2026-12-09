@@ -72,7 +72,7 @@ FontIndex sjis_to_font_index(void)
             return font_refusal(code, (uint8_t)(code - LEAD_GAP_END), lead.overflow);
         code = (uint8_t)(code - LEAD_GAP_SIZE);
     }
-    row = (uint8_t)((code << 1) + JIS_FIRST);
+    row = (uint8_t)((code << 1) + JIS_FIRST + (code >> 7));    /* ASL, ADC: the carry the ASL shifted out (lead $C0) */
     WR8(CZP->a.hi, row);
     trail = sub8(RD8(CZP->a.lo), TRAIL_BASE, true);
     code = trail.value;

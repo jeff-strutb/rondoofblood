@@ -1525,7 +1525,7 @@ static uint8_t stub_tma(uint8_t mask, uint16_t ret)
     uint8_t bank;
 
     jsr_push(ret);
-    bank = tma(mask);
+    bank = mask ? tma(mask) : MPR_STUB_RTS;   /* TMA with no bit set copies no MPR: A keeps the RTS just stored */
     jsr_pop();
     return bank;
 }

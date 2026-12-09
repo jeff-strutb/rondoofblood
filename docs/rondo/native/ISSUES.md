@@ -4,20 +4,35 @@ Logged, not chased: the port is finished first (Jeff, 2026-12-02: "don't bug cha
 the port"). Each entry: what was seen, the run's log, and what the log shows. Run logs are in `~/Library/Logs/Rondo/`, written
 by a build with the development aids (BUILD.md).
 
-## 2026-12-09, the richter run played through the port's trace mode (on screen, to update 23,288)
+## 2026-12-09, Jeff's play: Richter falls through the bridge in stage 2
 
-The recorded run `tests/rondo/runs/richter` fed to the port by logic frame (`RONDO_TRACE_INPUT`, system/dev_trace.c), watched by Jeff in
-the window; trace `build/rondo/runs/native/richter.trace`, compared with `runs.py compare richter`.
+Seen (Jeff, playing the macOS build by hand, with a screenshot): at the drawbridge in stage 2 (zStage $04; the bridge of balls
+on its chain over the water), the stage walks Richter onto the bridge and he falls through it, off the world, and dies; then it
+goes on as if he walked off the bridge and died again, over and over, with him no longer on screen. Not yet traced: neither run
+reaches stage 2 in step with the original yet (below).
 
-Seen (Jeff): timing gets off, perhaps where the original had to load and the port does not. At the dragon boss, Richter's axes hit the
-boss in the original and miss in the port, so the boss is not beaten in the port and the run's inputs go on as if it were: from there
-the inputs no longer fit what is on screen.
+## 2026-12-09, the recorded runs through the port's trace mode
 
-What the trace shows: the first 7,288 logic frames are the same in every traced field. The first difference is logic frame 7,289 in the
-file menu (mode 04, stage 00): the recording presses I, and the original moves the cursor pair (slots 0 and 1) and takes its extra
-random steps in that frame; the port does the same one frame later. From there the random state and objects run one frame behind:
-stage 1 (mode 05 stage 02, from original frame 15,159) is 6,051 logic frames in the original and 6,094 in the port; stage 82 3,730
-against 3,304. The axes missing the dragon follow from that offset or from a fault of their own; not yet traced.
+The recorded runs fed to the port by logic frame (`RONDO_TRACE_INPUT`, system/dev_trace.c) and compared with
+`runs.py compare` (docs/rondo/VERIFY.md section 5).
+
+**The file menu's one-frame lag (fixed: it was the input, not the port).** Jeff, watching the richter run on screen: timing
+gets off; at the dragon boss Richter's axes hit in the original and miss in the port, so the run's inputs go on as if the boss
+were beaten. The trace's first difference was logic frame 7,289 in the file menu (mode 04): the original moved the cursor pair
+and took its extra random steps a frame before the port. The original's replay (rondoplay's frame log and RAM at each frame
+start) shows it took the I press in logic frame 7,288, whose pad in `richter.input` was 0: the core's video frame had ended
+between FrameInterrupt's start (69:418B, where `rondoplay trace` took the pad) and its call of the BIOS's pad read (69:4243),
+so the game read the next video frame's pad. `rondoplay trace` now takes the pad as that read returns (69:4246); the inputs
+and the manifest were made again (`runs.py traces --update`): 1,525 of richter's logic frames and 4,798 of maria's have a
+different pad, and the original's traced values are the same in every frame.
+
+**Now the first differences**, both in stage 1 (mode 05, stage $02):
+
+- richter, logic frame 19,514: the scroll wraps from $1FF to 0 as Richter walks left; the original leaves him at X $22,
+  Y $A2 and he walks on (state 1); the port puts him at X $20, Y $9A and he falls (state 4). The first 19,513 logic frames
+  are the same in every traced field.
+- maria (Richter's part of it), logic frame 17,289: the scroll at $2E4 in the original, $2E6 in the port, the player's state
+  0 against 1, and every object two or three pixels apart. The first 17,288 are the same.
 
 ## 2026-12-09, found while moving the stop checks to the fault module (system/fault.h), not chased
 

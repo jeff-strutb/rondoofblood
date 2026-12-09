@@ -4,8 +4,9 @@
  *
  *   rondoplay play   REC [--sav FILE]          play; every frame's pad (and the invincibility, key 9) appended to REC
  *   rondoplay trace  REC --out TRACE.gz --input INPUT   replay REC with nothing shown, and write by logic frame (the frames
- *                     whose logic runs: FrameInterrupt with zFrameBusy clear) the pads the game read (INPUT) and the
- *                     traced fields as each one's logic ends (TRACE.gz); formats and fields: tests/rondo/runs
+ *                     whose logic runs: FrameInterrupt with zFrameBusy clear) the pads the game read (INPUT: the pad as the
+ *                     frame's BIOS pad read returns, 69:4246) and the traced fields as each one's logic ends (TRACE.gz);
+ *                     formats and fields: tests/rondo/runs
  *   rondoplay replay REC --entries FILE --out DIR [--keep N] [--frames 1]   replay REC with nothing shown, and write to DIR:
  *       entered.tsv   each filed routine the game entered: its index (equiv.py's), how often, the first frame
  *       snap/I_K.s    the machine as routine I began the Kth time (K < N, default 2): the CPU's registers and MPRs, and
@@ -383,13 +384,20 @@ static void trace_hook(unsigned pc)
 {
     const uint8_t *work;
 
-    if (core_mpr(2) != 0x69 || (pc != 0x418B && pc != 0x4279) || !(work = core_bank(0xF8)))
+    if (core_mpr(2) != 0x69 || (pc != 0x418B && pc != 0x4246 && pc != 0x4279) || !(work = core_bank(0xF8)))
         return;
     if (pc == 0x418B) {                    /* FrameInterrupt past its video status read: the logic runs if not busy */
         if (work[0x33] == 0) {
             logic_open = true;
             logic_pad = (uint16_t)(pce_pad(pad) | (invincible ? RONDO_NO_DAMAGE : 0));
         }
+        return;
+    }
+    if (pc == 0x4246) {                    /* 69:4246, past the frame's JSR BiosExJoysns: the pad the logic reads */
+        /* The frame's video, overlay entries and sound tick come before the read, and can run past the end of the core's
+           video frame: the read then gives the next frame's pad. The pad is taken here, as the game read it. */
+        if (logic_open)
+            logic_pad = (uint16_t)((logic_pad & RONDO_NO_DAMAGE) | pce_pad(pad));
         return;
     }
     if (!logic_open)                       /* 69:4279, STZ zFrameBusy: this logic frame's end */

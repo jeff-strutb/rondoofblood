@@ -120,6 +120,11 @@ Runs are played and compared by **logic frame**: the frames in which the game's 
 timing make no logic frames, so the same input meets the same moment of the game in every port. Logic frame 0 is the
 first after power-on.
 
+A logic frame's pad in `NAME.input` is the one its logic read: the recording's pad as FrameInterrupt's call of the
+BIOS's pad read returns (69:4246). In the core a frame's interrupt can begin in one video frame of the recording and
+reach the read in the next, so this is not always the pad of the frame the interrupt began in (until 2026-12-09 the
+input took that one, and 1,525 of richter's logic frames and 4,798 of maria's had the pad a frame late).
+
 ### What a port provides
 
 A test mode, built with `tests/rondo/runs/trace/rondo_trace.c` (plain C99, no other library):

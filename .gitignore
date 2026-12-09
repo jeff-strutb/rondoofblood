@@ -5,3 +5,6 @@ references/
 reference/
 tools/toolchains/src/
 tools/toolchains/cc65/
+
+# a recorded run picked up in rondoplay play; made again from the recording
+tests/rondo/runs/*.state

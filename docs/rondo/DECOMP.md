@@ -57,6 +57,7 @@ responsibility, never by sector or address range.
 | `tools/rondo/huc.py` | HuC6280 decoder and linear listing |
 | `tools/rondo/reach.py` | reads a piece of the disc as code from its entry points |
 | `tools/rondo/codemap.py` | the static code map: what loads where, the code followed from the disc's entries, the copies; `--progress` writes the README's progress picture and its M1 and M2 by disc area; `--todo` lists every routine found, each body once, with whether it is done |
+| `tools/rondo/equiv.py`, `settled.py`, `runs.py`, `runcompare.py`, `play/rondoplay.c` | the C against the assembly, on made-up states and on the recorded runs' real ones; the recorded runs' inputs and traces, and a port's trace against the original's: [VERIFY.md](VERIFY.md) |
 | `tools/rondo/asmfile.py` | drafts a C file's assembly from the disc, with its header and names |
 | `tools/rondo/ramnames.py` | writes `ram.h`, `ram.inc` and the record structs from `config/rondo/symbols.csv` and `records.csv` |
 | `tools/rondo/ccheck.py` | every C file of the game and the card compiles: errors, and the warnings that mean a fault (no declaration, no return value, int and pointer mixed, a variable read unset), fail it; run on every file, it also fails on anything one file uses and no file defines (the machine's interface headers and the C library aside); nothing is run |

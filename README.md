@@ -193,6 +193,10 @@ python3 tools/rondo/huc.py build/rondo/disc/track02.bin --org 0x3000 --offset 0x
   written and merged.
 - [docs/rondo/DECOMP.md](docs/rondo/DECOMP.md): standard, layout and tools
   in one page.
+- [docs/rondo/VERIFY.md](docs/rondo/VERIFY.md): how the decomp is verified
+  (the assembly byte for byte, the C against the assembly on made-up and
+  recorded states), and how a port is checked against the original with
+  the recorded runs in [tests/rondo/runs](tests/rondo/runs/README.md).
 - [docs/rondo/HANDBOOK.md](docs/rondo/HANDBOOK.md): what the work has
   learned, one rule per finding.
 

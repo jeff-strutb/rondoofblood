@@ -1,0 +1,32 @@
+field,bits,address,low,count,symbol,meaning
+game_mode,8,2030,,1,zGameMode,the game mode the frame logic dispatches on
+sub_step,8,2038,,1,zSubStep,the sub-mode's step
+stage,8,2081,,1,zStage,the stage; bit 7 secret; bit 6 asks for a restart
+stage_requested,8,20A1,,1,zStageRequested,the stage as it was asked for
+character,8,209F,,1,zCharacter,which character plays
+frame_tick,8,2032,,1,zFrameTick,counts game frames
+random,8,2020,,4,zRandom0-3,the random generator's state (low first)
+score,8,2024,,3,zScore0-2,the score in BCD (low first)
+player_health,8,2098,,1,zPlayerHealth,the player's health
+hearts,8,2094,,1,zField94,hearts in BCD
+stock,8,208D,,1,zStock,the player's stock (lives)
+continues,8,3F41,,2,ContinuesLo/Hi,continues used in BCD (low first)
+camera_mode,8,3EB6,,1,CameraMode,the section's camera mode
+scroll_x,16,3E10,3E08,1,ScrollXHi/Lo,the scroll along X the game wants
+scroll_y,16,3E28,3E20,1,ScrollYHi/Lo,the scroll along Y the game wants
+player_dying,8,3BF4,,1,PlayerDying,not zero while the player's death runs
+player_invincible,8,3BDE,,1,PlayerInvincibleTimer,the potion's invincibility count
+player_attack,8,3BD5,,1,PlayerAttackKind,the attack under way: 0 the whip; else the thrown item's
+boss_bar,8,2745,,1,BossBarLength,the boss bar's length (stage programs with a boss)
+sound_command,8,25B8,,8,SoundChannelCommand,the sound command playing on each of 8 channels
+obj_kind,8,2750,,88,OBJ_KIND,each object slot's kind; 0 an empty slot
+obj_state,8,27A8,,88,OBJ_STATE,each object's state
+obj_substate,8,2800,,88,OBJ_SUBSTATE,each object's step within its state
+obj_x,16,2B70,2BC8,88,OBJ_X_HI/LO,each object's X position
+obj_y,16,2C78,2CD0,88,OBJ_Y_HI/LO,each object's Y position
+obj_vx,16,2D80,2DD8,88,OBJ_VX_HI/LO,each object's X velocity
+obj_vy,16,2E30,2E88,88,OBJ_VY_HI/LO,each object's Y velocity
+obj_facing_left,8,2AC0,,88,OBJ_FACING_LEFT,1 when the object faces left
+obj_frame,8,2A68,,88,OBJ_FRAME,each object's animation frame
+obj_health,8,32A8,,88,OBJ_HEALTH,each object's health
+obj_hit_status,8,31A0,,88,OBJ_HIT_STATUS,bit 7 dead; bits 5 and 6 the player's attack marks this frame

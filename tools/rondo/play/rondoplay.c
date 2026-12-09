@@ -3,6 +3,9 @@
  * which routines the game runs and the machine's state as each starts.
  *
  *   rondoplay play   REC [--sav FILE]          play; every frame's pad (and the invincibility, key 9) appended to REC
+ *   rondoplay trace  REC --out TRACE.gz --input INPUT   replay REC with nothing shown, and write by logic frame (the frames
+ *                     whose logic runs: FrameInterrupt with zFrameBusy clear) the pads the game read (INPUT) and the
+ *                     traced fields as each one's logic ends (TRACE.gz); formats and fields: tests/rondo/runs
  *   rondoplay replay REC --entries FILE --out DIR [--keep N] [--frames 1]   replay REC with nothing shown, and write to DIR:
  *       entered.tsv   each filed routine the game entered: its index (equiv.py's), how often, the first frame
  *       snap/I_K.s    the machine as routine I began the Kth time (K < N, default 2): the CPU's registers and MPRs, and
@@ -22,7 +25,7 @@
  * Tab held runs as fast as it can; Escape (or closing the window) saves and quits.
  *
  * Build (from the rondoofblood checkout):
- *   cc -O2 -Wall -I tools/toolchains/src/pce/libretro-common/include $(sdl2-config --cflags) \
+ *   cc -O2 -Wall -I tools/toolchains/src/pce/libretro-common/include -I tests/rondo/runs/trace $(sdl2-config --cflags) \
  *      -o build/rondo/play/rondoplay tools/rondo/play/rondoplay.c $(sdl2-config --libs) -lz
  * The core is tools/toolchains/pce/mednafen_pce_libretro.dylib; the System Card is in build/rondo/system.
  */
@@ -37,6 +40,7 @@
 #include <SDL.h>
 #include <zlib.h>
 #include "libretro.h"
+#include "rondo_trace.h"                    /* tests/rondo/runs/trace: the runs' input and trace formats */
 
 #define CORE "tools/toolchains/pce/mednafen_pce_libretro.dylib"
 #define SYSTEM "build/rondo/system"
@@ -352,11 +356,77 @@ static void frame_entered(uint32_t index)
     frame_needed = true;
 }
 
+/* trace: the logic frame under way (its pad), the pads so far, and the trace being written */
+static bool trace_mode, logic_open;
+static uint16_t logic_pad, *logic_pads;
+static size_t nlogic, logic_cap;
+static gzFile trace_gz;
+static const char *trace_input;
+static const uint16_t trace_places[RT_COUNT][2] = RT_ORIGINAL_PLACES;
+
+/* The pad as the game's port gives it (Beetle's map of the libretro buttons): bit 0 I, 1 II, 2 Select, 3 Run, 4 Up,
+   5 Right, 6 Down, 7 Left. */
+static uint16_t pce_pad(uint16_t buttons)
+{
+    static const int id[8] = { RETRO_DEVICE_ID_JOYPAD_A, RETRO_DEVICE_ID_JOYPAD_B, RETRO_DEVICE_ID_JOYPAD_SELECT,
+                               RETRO_DEVICE_ID_JOYPAD_START, RETRO_DEVICE_ID_JOYPAD_UP, RETRO_DEVICE_ID_JOYPAD_RIGHT,
+                               RETRO_DEVICE_ID_JOYPAD_DOWN, RETRO_DEVICE_ID_JOYPAD_LEFT };
+    uint16_t out = 0;
+
+    for (int i = 0; i < 8; i++)
+        if (buttons >> id[i] & 1)
+            out |= (uint16_t)(1 << i);
+    return out;
+}
+
+static void trace_hook(unsigned pc)
+{
+    const uint8_t *work;
+
+    if (core_mpr(2) != 0x69 || (pc != 0x418B && pc != 0x4279) || !(work = core_bank(0xF8)))
+        return;
+    if (pc == 0x418B) {                    /* FrameInterrupt past its video status read: the logic runs if not busy */
+        if (work[0x33] == 0) {
+            logic_open = true;
+            logic_pad = (uint16_t)(pce_pad(pad) | (invincible ? RONDO_NO_DAMAGE : 0));
+        }
+        return;
+    }
+    if (!logic_open)                       /* 69:4279, STZ zFrameBusy: this logic frame's end */
+        return;
+    logic_open = false;
+    {
+        uint8_t rec[6 + 2 * RT_COUNT];
+        uint32_t n = (uint32_t)nlogic;
+
+        rec[0] = (uint8_t)n; rec[1] = (uint8_t)(n >> 8); rec[2] = (uint8_t)(n >> 16); rec[3] = (uint8_t)(n >> 24);
+        rec[4] = (uint8_t)logic_pad; rec[5] = (uint8_t)(logic_pad >> 8);
+        for (unsigned i = 0; i < RT_COUNT; i++) {
+            uint16_t v = work[trace_places[i][0] - 0x2000];
+
+            if (trace_places[i][1])
+                v = (uint16_t)(v << 8 | work[trace_places[i][1] - 0x2000]);
+            rec[6 + 2 * i] = (uint8_t)v;
+            rec[7 + 2 * i] = (uint8_t)(v >> 8);
+        }
+        gzwrite(trace_gz, rec, sizeof rec);
+    }
+    if (nlogic == logic_cap) {
+        logic_cap = logic_cap ? logic_cap * 2 : 65536;
+        logic_pads = realloc(logic_pads, logic_cap * sizeof *logic_pads);
+    }
+    logic_pads[nlogic++] = logic_pad;
+}
+
 static int exec_hook(void)
 {
     unsigned pc = core_pc();
 
     invincibility(pc);
+    if (trace_mode) {
+        trace_hook(pc);
+        return 0;
+    }
     if (frames_mode && pc == 0x418B && core_mpr(2) == 0x69) {   /* just past FrameInterrupt's read of the video status, A */
         const uint8_t *work = core_bank(0xF8);
 
@@ -735,6 +805,64 @@ static void read_entries(const char *path)
     }
 }
 
+static void put_u32(FILE *f, uint32_t v)
+{
+    uint8_t b[4] = { (uint8_t)v, (uint8_t)(v >> 8), (uint8_t)(v >> 16), (uint8_t)(v >> 24) };
+
+    fwrite(b, 1, 4, f);
+}
+
+/* trace: the run by logic frame, for ports (tests/rondo/runs/trace/rondo_trace.h) */
+static int trace(const char *rec_path)
+{
+    Rec rec = { 0 };
+    FILE *f;
+
+    if (!read_rec(rec_path, &rec)) {
+        perror(rec_path);
+        return 1;
+    }
+    trace_gz = gzopen(out_dir, "wb6");
+    if (!trace_gz) {
+        perror(out_dir);
+        return 1;
+    }
+    {
+        static const char *const names[RT_COUNT] = RT_NAME_LIST;
+
+        gzputs(trace_gz, "RONDOTRACE1\n");
+        for (unsigned i = 0; i < RT_COUNT; i++) {
+            if (i)
+                gzputc(trace_gz, ',');
+            gzputs(trace_gz, names[i]);
+        }
+        gzputc(trace_gz, '\n');
+    }
+    trace_mode = true;
+    start_core(NULL, &rec.sav, &rec.sav_len);
+    for (size_t i = 0; i < rec.n; i++)
+        run_frame(rec.frames[i]);
+    gzclose(trace_gz);
+    f = fopen(trace_input, "wb");
+    if (!f) {
+        perror(trace_input);
+        return 1;
+    }
+    fputs("RONDOINPUT1\n", f);
+    put_u32(f, (uint32_t)rec.sav_len);
+    if (rec.sav_len)
+        fwrite(rec.sav, 1, rec.sav_len, f);
+    put_u32(f, (uint32_t)nlogic);
+    for (size_t i = 0; i < nlogic; i++) {
+        uint8_t b[2] = { (uint8_t)logic_pads[i], (uint8_t)(logic_pads[i] >> 8) };
+
+        fwrite(b, 1, 2, f);
+    }
+    fclose(f);
+    fprintf(stderr, "rondoplay: %zu video frames, %zu logic frames traced\n", rec.n, nlogic);
+    return 0;
+}
+
 static int replay(const char *rec_path, const char *entries_path)
 {
     Rec rec = { 0 };
@@ -826,14 +954,18 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--out")) out_dir = argv[i + 1];
         else if (!strcmp(argv[i], "--keep")) keep = (unsigned)atoi(argv[i + 1]);
         else if (!strcmp(argv[i], "--frames")) frames_mode = atoi(argv[i + 1]) != 0;
+        else if (!strcmp(argv[i], "--input")) trace_input = argv[i + 1];
         else goto usage;
     }
     if (!strcmp(argv[1], "play"))
         return play(argv[2], sav);
     if (!strcmp(argv[1], "replay") && entries_path && out_dir)
         return replay(argv[2], entries_path);
+    if (!strcmp(argv[1], "trace") && out_dir && trace_input)
+        return trace(argv[2]);
 usage:
     fprintf(stderr, "usage: rondoplay play REC [--sav FILE]\n"
-                    "       rondoplay replay REC --entries FILE --out DIR [--keep N]\n");
+                    "       rondoplay replay REC --entries FILE --out DIR [--keep N] [--frames 1]\n"
+                    "       rondoplay trace REC --out TRACE.gz --input INPUT\n");
     return 2;
 }

@@ -1,0 +1,4 @@
+# The native port's departures from the original, for runcompare.py --departures: the fields it does not keep as the
+# original does, on purpose (docs/rondo/native/DEPARTURES.md says why). One a line: the field (a name, or a pattern such
+# as obj_frame[*] or obj_*), the original's first and last logic frame it covers (blank: all), the reason.
+field,from_frame,to_frame,reason

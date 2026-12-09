@@ -3,7 +3,7 @@
  * writes from the disc (the player overlay, which the extraction readers load themselves: scene 0's first read). data/player_tables.c
  * reads them for the rest of the game (player_tables.h says what each is). An array's length is the table's own entries in the original
  * (the reference's ram.h labels give each one's extent; where there is none, the entries the game reads), and the reason is written
- * at each; a reader ends the run with a message for an index past it.
+ * at each; a reader is a fault (system/fault.h) for an index past it.
  *
  * Domains used below (each from the code that reads the table):
  *   state: Richter's state is 0 to 12 (PLAYER_STATES): the thirteen words of the original's own state table; every write to it

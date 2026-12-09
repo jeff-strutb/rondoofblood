@@ -6,13 +6,11 @@
  * The two dispatch tables held the addresses of the original's routines (src/rondo/object/richter_hurt.c, the tags of its
  * routines); the generator turned each address into the choice it stands for, so the game code never sees an address.
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "data/player_hurt_data.h"
 #include "data/player_hurt_tables.h"
 #include "system/dev_state.h"
 #include "data/data_internal.h"
+#include "system/fault.h"
 
 /* The saved state keeps the demo's pointer as a place in this table. */
 STATE_TARGET(player_hurt_data);
@@ -32,10 +30,7 @@ DemoPadRecord player_stage_demo_pad(unsigned program)
     DemoPadRecord none = { 0, 0 };
     PlayerDemoRun run;
 
-    if (program >= PLAYER_STAGE_PROGRAMS) {
-        fprintf(stderr, "player: no stage program %u\n", program);
-        exit(1);
-    }
+    program = fault_index("player_stage_demo_pad", "stage program", program, PLAYER_STAGE_PROGRAMS);
     run = player_hurt_data.demo_runs[program];
     if (run.count == 0)
         return none;

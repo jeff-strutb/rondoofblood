@@ -3,14 +3,13 @@
  * stage_pickups.c, 0259:5DA to 0259:6DB, 025A:009): the table at $A56B names one handler for each kind from $83, the stage's
  * flash, its potion, its meat and its 1-up among them; the rest are the common ones (items.c).
  */
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/object_tables.h"
 #include "object/item_views.h"
 #include "object/object.h"
 #include "system/channels.h"
+#include "system/fault.h"
 
 /* hud/number_blend.c: BlendStageStockRows and BlendStageScoreAddRows. */
 void stock_blend(void);
@@ -35,9 +34,8 @@ void stock_blend(void);
 #define EXTRA_LIFE_SCORE_TIMER 4u
 #define STOCK_MOST 99u
 
-/* The screen flash object: the frames it has left. */
-typedef OBJECT_OWN_VIEW { uint8_t count; } ScreenFlash;
-OBJECT_OWN_FITS(ScreenFlash);
+#include "object/stage1_items_own.h"   /* its own state's view: ScreenFlash */
+
 #define FLASH_COUNT(o) (OBJECT_OWN(ScreenFlash, o)->count)
 
 /*
@@ -163,7 +161,6 @@ void stage1_item_effect(unsigned slot)
         extra_life(slot);
     } else {
         /* every overlay's dispatch reaches this with the entries $03 to $13, so the index is 0 to 16 */
-        fprintf(stderr, "rondo: stage1_item_effect: index %u is past the table of 17 ($00 to $10)\n", index);
-        exit(1);
+        fault("stage1_item_effect", "index", index, 17);
     }
 }

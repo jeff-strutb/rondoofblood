@@ -3,25 +3,12 @@
  * them (stage4s_data.h, written by tools/tablegen). Each reader indexes as the original's code did: an index in a byte where it
  * took one, so a reader gives what the original read for every index the game can pass.
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "data/stage4s_data.h"
 #include "data/stage4s_tables.h"
 #include "data/data_internal.h"
+#include "system/fault.h"
 
 #define ENTRIES(table) (sizeof(table) / sizeof((table)[0]))
-
-/* An index past the table's entries: the tables hold the original's own entries (tools/tablegen gen_stage4s.c says where each ends),
-   so a bigger index is a fault of the caller. */
-static unsigned checked(const char *reader, unsigned index, unsigned entries)
-{
-    if (index >= entries) {
-        fprintf(stderr, "rondo: %s: index %u is past the table's %u entries\n", reader, index, entries);
-        exit(1);
-    }
-    return index;
-}
 
 FrameList stage4s_faller_list(void)
 {
@@ -40,27 +27,27 @@ FrameList stage4s_waker_fall_list(void)
 
 int16_t stage4s_shard_vx(unsigned n)
 {
-    return stage4s_data.shard_vxs[checked("stage4s_shard_vx", n, ENTRIES(stage4s_data.shard_vxs))];
+    return stage4s_data.shard_vxs[fault_index("stage4s_shard_vx", "index", n, ENTRIES(stage4s_data.shard_vxs))];
 }
 
 uint8_t stage4s_shard_wait(unsigned n)
 {
-    return stage4s_data.shard_waits[checked("stage4s_shard_wait", n, ENTRIES(stage4s_data.shard_waits))];
+    return stage4s_data.shard_waits[fault_index("stage4s_shard_wait", "index", n, ENTRIES(stage4s_data.shard_waits))];
 }
 
 uint8_t stage4s_echo_lag(unsigned n)
 {
-    return stage4s_data.echo_lags[checked("stage4s_echo_lag", n, ENTRIES(stage4s_data.echo_lags))];
+    return stage4s_data.echo_lags[fault_index("stage4s_echo_lag", "index", n, ENTRIES(stage4s_data.echo_lags))];
 }
 
 uint8_t stage4s_echo_lag_shadow(unsigned n)
 {
-    return stage4s_data.echo_lag_shadows[checked("stage4s_echo_lag_shadow", n, ENTRIES(stage4s_data.echo_lag_shadows))];
+    return stage4s_data.echo_lag_shadows[fault_index("stage4s_echo_lag_shadow", "index", n, ENTRIES(stage4s_data.echo_lag_shadows))];
 }
 
 FrameList stage4s_echo_list(unsigned n)
 {
-    return stage4s_data.echo_lists[checked("stage4s_echo_list", n, ENTRIES(stage4s_data.echo_lists))];
+    return stage4s_data.echo_lists[fault_index("stage4s_echo_list", "index", n, ENTRIES(stage4s_data.echo_lists))];
 }
 
 /* The boss's hit box: four bytes a frame, by the frame less 1. The original takes the row's offset as (frame - 1) << 2 in a byte
@@ -74,30 +61,29 @@ Stage4sHitbox stage4s_boss_hitbox(uint8_t frame_less_one)
 
     if (row < boss_rows)
         return stage4s_data.boss_hitboxes[row];
-    return stage4s_data.follower_hitboxes[checked("stage4s_boss_hitbox (a row of the follower's table)", row - boss_rows,
-                                                  ENTRIES(stage4s_data.follower_hitboxes))];
+    return stage4s_data.follower_hitboxes[fault_index("stage4s_boss_hitbox", "a row of the follower's table", row - boss_rows, ENTRIES(stage4s_data.follower_hitboxes))];
 }
 
 /* The follower's hit box: the same byte offset (FollowSlot10WithHitBox, @routine 088B:7AF), from $B9DF. Its table has 58 rows
    ($B9DF to $BAC7); a row past them is the first boss list's bytes there, which are no hit box. */
 Stage4sHitbox stage4s_follower_hitbox(uint8_t frame_less_one)
 {
-    return stage4s_data.follower_hitboxes[checked("stage4s_follower_hitbox", frame_less_one & 0x3Fu, ENTRIES(stage4s_data.follower_hitboxes))];
+    return stage4s_data.follower_hitboxes[fault_index("stage4s_follower_hitbox", "index", frame_less_one & 0x3Fu, ENTRIES(stage4s_data.follower_hitboxes))];
 }
 
 int16_t stage4s_bobber_vx(unsigned n)
 {
-    return stage4s_data.bobbers[checked("stage4s_bobber_vx", n, ENTRIES(stage4s_data.bobbers))].vx;
+    return stage4s_data.bobbers[fault_index("stage4s_bobber_vx", "index", n, ENTRIES(stage4s_data.bobbers))].vx;
 }
 
 uint8_t stage4s_bobber_wait(unsigned n)
 {
-    return stage4s_data.bobbers[checked("stage4s_bobber_wait", n, ENTRIES(stage4s_data.bobbers))].wait;
+    return stage4s_data.bobbers[fault_index("stage4s_bobber_wait", "index", n, ENTRIES(stage4s_data.bobbers))].wait;
 }
 
 Stage4sSpeed stage4s_thrown_speed(unsigned n)
 {
-    return stage4s_data.thrown_speeds[checked("stage4s_thrown_speed", n, ENTRIES(stage4s_data.thrown_speeds))];
+    return stage4s_data.thrown_speeds[fault_index("stage4s_thrown_speed", "index", n, ENTRIES(stage4s_data.thrown_speeds))];
 }
 
 FrameList stage4s_thrown_list(void)
@@ -109,17 +95,17 @@ FrameList stage4s_thrown_list(void)
 
 FrameList stage4s_boss_list(unsigned index)
 {
-    return stage4s_data.boss_lists[checked("stage4s_boss_list", index, ENTRIES(stage4s_data.boss_lists))];
+    return stage4s_data.boss_lists[fault_index("stage4s_boss_list", "index", index, ENTRIES(stage4s_data.boss_lists))];
 }
 
 bool stage4s_boss_faces_player(uint8_t state)
 {
-    return stage4s_data.boss_faces_player[checked("stage4s_boss_faces_player", state, ENTRIES(stage4s_data.boss_faces_player))] != 0;
+    return stage4s_data.boss_faces_player[fault_index("stage4s_boss_faces_player", "index", state, ENTRIES(stage4s_data.boss_faces_player))] != 0;
 }
 
 bool stage4s_boss_stunnable(uint8_t state)
 {
-    return stage4s_data.boss_stunnable[checked("stage4s_boss_stunnable", state, ENTRIES(stage4s_data.boss_stunnable))] != 0;
+    return stage4s_data.boss_stunnable[fault_index("stage4s_boss_stunnable", "index", state, ENTRIES(stage4s_data.boss_stunnable))] != 0;
 }
 
 /* Helpers 0 to 4: slots $11 to $15 less $11 (object/stage4s_boss.c). */
@@ -130,7 +116,7 @@ uint8_t stage4s_boss_helper_kind(unsigned n)
 
 int16_t stage4s_boss_walk_vx(unsigned direction)
 {
-    return stage4s_data.boss_walk_vxs[checked("stage4s_boss_walk_vx", direction, ENTRIES(stage4s_data.boss_walk_vxs))];
+    return stage4s_data.boss_walk_vxs[fault_index("stage4s_boss_walk_vx", "index", direction, ENTRIES(stage4s_data.boss_walk_vxs))];
 }
 
 /* The original masks here: object/calls_b44.c:553 (the move count is masked to its low two bits). */
@@ -141,12 +127,12 @@ uint8_t stage4s_boss_move_wait(unsigned count)
 
 uint8_t stage4s_boss_move_pick(uint8_t row_and_random)
 {
-    return stage4s_data.boss_move_picks[checked("stage4s_boss_move_pick", row_and_random, ENTRIES(stage4s_data.boss_move_picks))];
+    return stage4s_data.boss_move_picks[fault_index("stage4s_boss_move_pick", "index", row_and_random, ENTRIES(stage4s_data.boss_move_picks))];
 }
 
 uint8_t stage4s_boss_move_state(unsigned pick)
 {
-    return stage4s_data.boss_move_states[checked("stage4s_boss_move_state", pick, ENTRIES(stage4s_data.boss_move_states))];
+    return stage4s_data.boss_move_states[fault_index("stage4s_boss_move_state", "index", pick, ENTRIES(stage4s_data.boss_move_states))];
 }
 
 Stage4sSpeed stage4s_boss_flight(unsigned pick)
@@ -189,8 +175,8 @@ int16_t stage4s_boss_struck_vx(unsigned side)
    $BD0B to $BD2F, where code begins (tools/tablegen gen_stage4s.c). */
 TileWord stage4s_boss_erase_word(unsigned table, unsigned entry, unsigned word, bool *present_out)
 {
-    const Stage4sErase *e = &stage4s_data.boss_erase[checked("stage4s_boss_erase_word (entry)", (table ? STAGE4S_ERASE_SECOND : 0u) + entry, STAGE4S_ERASE_ENTRIES)]
-                             [checked("stage4s_boss_erase_word (word)", word, STAGE4S_ERASE_WORDS)];
+    const Stage4sErase *e = &stage4s_data.boss_erase[fault_index("stage4s_boss_erase_word", "entry", (table ? STAGE4S_ERASE_SECOND : 0u) + entry, STAGE4S_ERASE_ENTRIES)]
+                             [fault_index("stage4s_boss_erase_word", "word", word, STAGE4S_ERASE_WORDS)];
 
     *present_out = e->present != 0;
     return e->at;

@@ -296,16 +296,8 @@ WaitRun stage_init(void)
 
 #define ANCHOR_X 0x54
 #define ANCHOR_Y 0x55
-/* An anchor object's own state: the frames it holds (its second place). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t unused;
-    uint8_t hold;                       /* $3510 (OBJ_WORK_E) */
-    uint8_t unused_2;
-    uint8_t angle;                      /* $35C0 (OBJ_WORK_G, the original's angle_lo) */
-} AnchorOwn;
-OBJECT_OWN_FITS(AnchorOwn);
-OBJECT_OWN_PLACE(AnchorOwn, hold, 1);
-OBJECT_OWN_PLACE(AnchorOwn, angle, 3);
+#include "system/stage_start_own.h"   /* its own state's view: AnchorOwn */
+
 #define ANCHOR_HOLD(o) (OBJECT_OWN(AnchorOwn, o)->hold)
 #define FIELD8E_SKIP_SECOND_PAIR 0x01
 #define FIELD8E_PAIR 0x20

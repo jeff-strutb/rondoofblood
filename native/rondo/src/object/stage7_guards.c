@@ -10,6 +10,7 @@
 #include "math/math.h"
 #include "object/stage7.h"
 #include "player/player.h"
+#include "system/fault.h"
 
 #define PIECE_FIRST_SLOT 0x30
 #define PIECE_END_SLOT 0x40
@@ -17,11 +18,7 @@
 
 /* ---- kind $2D: the opening object's guard ---- */
 
-/* The guard's own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t fall;                       /* the frames of its fall left */
-} Guard;
-OBJECT_OWN_FITS(Guard);
+#include "object/stage7_guards_own.h"   /* its own state's views: Guard, OrbitGuard, Spawner */
 
 static Guard *guard(Object *o) { return OBJECT_OWN(Guard, o); }
 #define GUARD_FIRST_FRAME 0x0E          /* the frame facing the player is this plus a sixteenth of the angle to him */
@@ -87,18 +84,11 @@ void stage7_kind_2d(unsigned slot)
     case 0: (void)object_load_record(slot); break;
     case 1: face_player_until_beaten(o); break;
     case 2: fall_dropping_pieces(slot, o); break;
-    default: stage7_past_the_table("stage7_kind_2d", o->state, 3); break;   /* the table at $B7D0 has 3 entries */
+    default: fault("stage7_kind_2d", "state", o->state, 3); break;   /* the table at $B7D0 has 3 entries */
     }
 }
 
 /* ---- kind $2E: the orbiter ---- */
-
-/* The orbiting guard's own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t angle;                      /* the angle it moves at, a step of 2 a frame */
-    uint8_t pulse;                      /* the angle of the sine that swells its speed */
-} OrbitGuard;
-OBJECT_OWN_FITS(OrbitGuard);
 
 static OrbitGuard *orbit_of(Object *o) { return OBJECT_OWN(OrbitGuard, o); }
 #define ORBIT_CENTRE 0x4C               /* the slot it circles */
@@ -163,7 +153,7 @@ void stage7_kind_2e(unsigned slot)
         break;
     case 1: orbit(slot, o); break;
     case 2: fall_from_rest(slot, o); break;
-    default: stage7_past_the_table("stage7_kind_2e", o->state, 3); break;   /* the table at $B84B has 3 entries */
+    default: fault("stage7_kind_2e", "state", o->state, 3); break;   /* the table at $B84B has 3 entries */
     }
 }
 
@@ -173,12 +163,6 @@ void stage7_kind_2e(unsigned slot)
 #define SPAWN_HELD_SLOT 0x54            /* while this slot shows frame 4 it does not count */
 #define SPAWN_HELD_FRAME 4
 #define SPAWN_HELD_X 0x0300             /* nor while the scroll stands at exactly this X */
-
-/* The spawner's own state. */
-typedef OBJECT_OWN_VIEW {
-    uint16_t wait;                      /* its frames to the next spawn */
-} Spawner;
-OBJECT_OWN_FITS(Spawner);
 
 /*
  * @routine 0BFC:0D5 StartKind34OnTimer0BFC

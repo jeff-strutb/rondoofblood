@@ -11,6 +11,7 @@
 #include "object/object.h"
 #include "object/stage6.h"
 #include "object/stage6_b.h"
+#include "system/fault.h"
 
 /* Kind $32, the follower: frames before it arms, then $40 (stage6.h's Stage6Thrown: its wait). */
 #define FOLLOW_WAIT(o) (OBJECT_OWN(Stage6Thrown, o)->wait)
@@ -47,7 +48,7 @@ void stage6_kind_31(unsigned slot)
     case 0: stage6_set_flight_and_spawn_kind_33(slot); break;
     case 1: stage6_wait_then_arm_follow_y(slot); break;
     case 2: stage6_play_list_move_fall(slot); break;
-    default: stage6_past_the_table("stage6_kind_31", (unsigned)g.objects[slot].state, 3); break;
+    default: fault("stage6_kind_31", "state", (unsigned)g.objects[slot].state, 3); break;
     }
 }
 
@@ -74,7 +75,7 @@ void stage6_kind_32_run_by_state(unsigned slot)
     case 0: stage6_move_and_spawn_kind_33(slot); break;
     case 1: stage6_count_then_arm(slot); break;
     case 2: stage6_play_boxed_list_then_clear(slot); break;
-    default: stage6_past_the_table("stage6_kind_32_run_by_state", (unsigned)g.objects[slot].state, 3); break;
+    default: fault("stage6_kind_32_run_by_state", "state", (unsigned)g.objects[slot].state, 3); break;
     }
 }
 
@@ -132,7 +133,7 @@ void stage6_kind_34(unsigned slot)
     case 3: stage6_jump_at_random_then_land(slot); break;
     case 4: stage6_walk_right_counted(slot); break;
     case 5: stage6_kind_34_run_by_substate(slot); break;
-    default: stage6_past_the_table("stage6_kind_34", (unsigned)o->state, 6); break;
+    default: fault("stage6_kind_34", "state", (unsigned)o->state, 6); break;
     }
 }
 
@@ -167,7 +168,7 @@ void stage6_kind_34_run_by_substate(unsigned slot)
     case 0: stage6_kind_34_play_list_then_rise(slot); break;
     case 1: stage6_fly_list_then_spawn_kind_35(slot); break;
     case 2: stage6_play_list_move_y_clear(slot); break;
-    default: stage6_past_the_table("stage6_kind_34_run_by_substate", (unsigned)g.objects[slot].substate, 3); break;
+    default: fault("stage6_kind_34_run_by_substate", "substate", (unsigned)g.objects[slot].substate, 3); break;
     }
 }
 
@@ -196,7 +197,7 @@ void stage6_kind_36(unsigned slot)
     case 6: stage6_kind_36_run_by_substate(slot); break;
     case 7: stage6_quarter_work_e_then_state_5(slot); break;
     case 8: stage6_land_then_wipe(slot); break;
-    default: stage6_past_the_table("stage6_kind_36", (unsigned)o->state, 9); break;
+    default: fault("stage6_kind_36", "state", (unsigned)o->state, 9); break;
     }
 }
 
@@ -309,7 +310,7 @@ void stage6_kind_36_run_by_substate(unsigned slot)
     case 4: stage6_leap_by_facing_with_sound(slot); break;
     case 5: stage6_wait_fall_land(slot); break;
     case 6: stage6_play_list_then_next_round(slot); break;
-    default: stage6_past_the_table("stage6_kind_36_run_by_substate", (unsigned)g.objects[slot].substate, 7); break;
+    default: fault("stage6_kind_36_run_by_substate", "substate", (unsigned)g.objects[slot].substate, 7); break;
     }
 }
 
@@ -364,7 +365,7 @@ void stage6_kind_39(unsigned slot)
     case 1: stage6_follow_two_back_or_hand_off(slot); break;
     case 3: stage6_bounce_to_rest(slot); break;
     case 4: break;                              /* the table names a bare return */
-    default: stage6_past_the_table("stage6_kind_39", (unsigned)g.objects[slot].state, 5); break;
+    default: fault("stage6_kind_39", "state", (unsigned)g.objects[slot].state, 5); break;
     }
 }
 

@@ -5,7 +5,6 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
 #include <stdlib.h>
 
 #include "audio/audio.h"
@@ -13,6 +12,7 @@
 #include "math/math.h"
 #include "object/secret_pickup.h"
 #include "system/channels.h"
+#include "system/fault.h"
 #include "video/video.h"
 
 #define PICKUP_FIRST_TIMER 0xC0         /* the frames it waits after its start */
@@ -33,11 +33,7 @@
 #define FADE_SENDS_SOUND 0x08u          /* stage_flags bit 3 */
 #define SUB_STEP_DONE 6
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t timer;                      /* frames of its wait, or of its erosion */
-    uint8_t count;                      /* scripts started in a round */
-} SecretPickupOwn;
-OBJECT_OWN_FITS(SecretPickupOwn);
+#include "object/secret_pickup_own.h"   /* its own state's view: SecretPickupOwn */
 
 /*
  * @routine 05CA:6B3 SubStepPickupHitCheck05CA6B3
@@ -335,8 +331,8 @@ void secret_pickup(unsigned slot, ObjectTablesStage stage)
     const SecretPickup *p = secret_pickup_of(stage);
 
     if (p == NULL) {
-        fprintf(stderr, "rondo: secret_pickup: %s has no pickup numbers\n", object_tables_stage_name(stage));
-        exit(1);
+        fault("secret_pickup", "stage with no pickup numbers", (unsigned)stage, OBJECT_TABLES_STAGES);
+        return;
     }
     hit_check(slot);
     switch (g.objects[slot].state) {
@@ -348,9 +344,8 @@ void secret_pickup(unsigned slot, ObjectTablesStage stage)
     case 5: rest(slot, stage, p); break;
     case STATE_ERODING: erase(slot, stage); break;
     default:
-        fprintf(stderr, "rondo: secret_pickup: state %u is past the last the state table has (%u)\n", (unsigned)g.objects[slot].state,
-                STATE_ERODING);
-        exit(1);
+        fault("secret_pickup", "state", g.objects[slot].state, STATE_ERODING + 1u);
+        break;
     }
 }
 
@@ -430,8 +425,8 @@ void secret_piece(unsigned slot, ObjectTablesStage stage)
     SecretPickupPiece *piece = OBJECT_OWN(SecretPickupPiece, o);
 
     if (p == NULL) {
-        fprintf(stderr, "rondo: secret_piece: %s has no pickup numbers\n", object_tables_stage_name(stage));
-        exit(1);
+        fault("secret_piece", "stage with no pickup numbers", (unsigned)stage, OBJECT_TABLES_STAGES);
+        return;
     }
     if (g.objects[piece->pickup].kind != p->kind) {
         object_clear(slot);
@@ -454,7 +449,7 @@ void secret_piece(unsigned slot, ObjectTablesStage stage)
             o->state = 1;
         break;
     default:
-        fprintf(stderr, "rondo: secret_piece: state %u is past the last the state table has (3)\n", (unsigned)o->state);
-        exit(1);
+        fault("secret_piece", "state", o->state, 4);
+        break;
     }
 }

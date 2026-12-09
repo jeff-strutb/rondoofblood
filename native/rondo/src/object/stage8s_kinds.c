@@ -9,16 +9,12 @@
 #include "data/stage8s_tables.h"
 #include "math/math.h"
 #include "object/stage8s.h"
+#include "system/fault.h"
 
 #define BOSS 0x10u
 #define KIND_BOSS 0x23
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t a;                          /* its angle, or its frame count */
-    uint8_t count;
-    uint8_t turn_wait;
-} Stage8sFlyer;
-OBJECT_OWN_FITS(Stage8sFlyer);
+#include "object/stage8s_kinds_own.h"   /* its own state's view: Stage8sFlyer */
 
 static void restart_list(Object *o)
 {
@@ -201,7 +197,8 @@ void stage8s_kind_25(unsigned slot)
         dying(slot);
         break;
     default:                            /* the table at $B8E1 holds 8 words, to the check at $B8F1 (CheckThenJump0E0C0CC: check_jump_b.c:305) */
-        stage8s_stop("kind $25 (CheckThenJump0E0C0CC)", "state", o->state, 8);
+        fault("kind $25 (CheckThenJump0E0C0CC)", "state", o->state, 8);
+        break;
     }
 }
 
@@ -243,8 +240,10 @@ void stage8s_kind_2b(unsigned slot)
     Stage8sFlyer *f = OBJECT_OWN(Stage8sFlyer, o);
     int to;
 
-    if (o->state >= 3)                  /* the table at $BDD2 holds 3 words, to the routine at $BDD8 (JumpByStateTable0E0C5C0: jump_tables_b.c:302) */
-        stage8s_stop("kind $2B (JumpByStateTable0E0C5C0)", "state", o->state, 3);
+    if (o->state >= 3) {                /* the table at $BDD2 holds 3 words, to the routine at $BDD8 (JumpByStateTable0E0C5C0: jump_tables_b.c:302) */
+        fault("kind $2B (JumpByStateTable0E0C5C0)", "state", o->state, 3);
+        return;
+    }
     if (o->state == 0) {
         Stage8sSpeed s;
 
@@ -402,7 +401,8 @@ void stage8s_kind_2a(unsigned slot)
         dying(slot);
         break;
     default:                            /* the table at $BCBD holds 4 words, to the routine at $BCC5 (CheckedJump0E0C4A8: checked_jump_b.c:105) */
-        stage8s_stop("kind $2A (CheckedJump0E0C4A8)", "state", o->state, 4);
+        fault("kind $2A (CheckedJump0E0C4A8)", "state", o->state, 4);
+        break;
     }
 }
 

@@ -8,6 +8,7 @@
 #include "data/file_menu_tables.h"
 #include "menu/file_menu.h"
 #include "menu/menu_internal.h"
+#include "system/fault.h"
 #include "system/state.h"
 #include "video/video.h"
 
@@ -95,11 +96,11 @@ void menu_draw_chosen_item_digit(void)
 }
 
 /* The slot a text row is of: the original takes 3 from the row's byte while it is 3 or more (DrawSlotName, DrawSlotPercent), the
-   remainder by 3. The row is a byte there, so a row past 255 stops the run. */
+   remainder by 3. The row is a byte there, so a row past 255 is a fault (its remainder by 3 is still a slot). */
 static unsigned row_slot(unsigned row)
 {
     if (row > 0xFF)
-        menu_stop("DrawSlotName", row, 0x100);
+        fault("DrawSlotName", "text row", row, 0x100);
     return row % ROW_SLOTS;
 }
 
@@ -146,9 +147,9 @@ void menu_draw_slot_continues_and_face(void)
     MapPlace at = CONTINUES;
     unsigned face = g.menu_slot_progress[menu_chosen_slot()];
 
-    /* the continues are a number 0 to 999 (state.h): the hundreds digit, then the tens and units */
+    /* the continues are a number 0 to 999 (state.h): the hundreds digit, then the tens and units (of a larger number, its low three) */
     if (s->continues > 999)
-        menu_stop("DrawSlotContinuesAndFace", s->continues, 1000);
+        fault("DrawSlotContinuesAndFace", "continues", s->continues, 1000);
     menu_write_digits(at, s->continues, 3);
     at = FACE;
     put_entry(&at, map_entry_of(DIGIT_PALETTE, file_menu_face_tile(face, 0)));
@@ -160,8 +161,8 @@ static void draw_score(MapPlace at)
 {
     const SaveSlot *s = slot_data(menu_chosen_slot());
 
-    if (s->score_total > 999999)
-        menu_stop("DrawSlotScore", s->score_total, 1000000);
+    if (s->score_total > 999999)                /* of a larger number, its low six digits are drawn */
+        fault("DrawSlotScore", "score total", s->score_total, 1000000);
     menu_write_digits(at, s->score_total, 6);
 }
 

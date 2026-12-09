@@ -4,8 +4,6 @@
  * the stage's own kinds. The table's addresses are entries $01 to $50 (80 entries, read from the disc: the remaining words of the
  * 128 are not addresses); every one of the 80 has its case below.
  */
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "object/object.h"
 #include "object/gate.h"
@@ -14,6 +12,7 @@
 #include "object/stage2_b.h"
 #include "object/stage2_c.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 
 /*
  * @routine 0519:313 DispatchByKind0519 (the table is at $AB3A in every copy; kind 0 does nothing)
@@ -93,8 +92,7 @@ static void dispatch(unsigned slot)
     case 0x36: case 0x37: case 0x38: case 0x39: case 0x47:
         break;
     default:     /* the table's addresses end at entry $50 (proof in the header): any other entry would have run bytes that are not code */
-        fprintf(stderr, "rondo: stage2 dispatch: %u is past its table of 80 entries ($01 to $50)\n", (unsigned)(entry));
-        exit(1);
+        fault("stage2 dispatch", "kind's table entry", entry, 0x51u);
         break;
     }
 }

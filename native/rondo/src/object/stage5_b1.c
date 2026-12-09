@@ -12,7 +12,7 @@
 #include "object/stage5_b1.h"
 #include "object/stage5_b2.h"
 #include "object/stage5_views.h"
-#include "object/stage5_stop.h"
+#include "system/fault.h"
 
 #define MARK_WIDTH 0x14u                /* the contact box kind $26 tests the player against, as ContactWithPlayer takes it */
 #define MARK_HEIGHT 0x20u
@@ -114,7 +114,7 @@ static void by_substate_state_3(unsigned slot)
     case 2: stage5_animate_then_next_step(slot); break;
     case 3: stage5_phase_timer_to_state_1(slot); break;
     default:
-        stage5_stop("BySubstate093CBA73", "substate", (unsigned)(g.objects[slot].substate), 4u);
+        fault("BySubstate093CBA73", "substate", (unsigned)(g.objects[slot].substate), 4u);
         break;
     }
 }
@@ -145,7 +145,7 @@ void stage5_kind_26(unsigned slot)
     case 3: by_substate_state_3(slot); break;
     case 4: stage5_animate_then_number_group_and_leave(slot); break;
     default:
-        stage5_stop("ItemMarkThenByState093C", "state", (unsigned)(o->state), 5u);
+        fault("ItemMarkThenByState093C", "state", (unsigned)(o->state), 5u);
         break;
     }
 }
@@ -166,7 +166,7 @@ void stage5_kind_28(unsigned slot)
     case 1: stage5_countdown_sound_then_next_state(slot); break;
     case 2: stage5_animate_hitbox_then_expire(slot); break;
     default:
-        stage5_stop("JumpByStateTable093C4E5", "state", (unsigned)(g.objects[slot].state), 3u);
+        fault("JumpByStateTable093C4E5", "state", (unsigned)(g.objects[slot].state), 3u);
         break;
     }
     stage5_follow_parent_y_and_leave(slot);
@@ -253,7 +253,7 @@ static void by_substate_state_4(unsigned slot)
     case 2: stage5_chase_and_rise(slot); break;
     case 3: stage5_hover_near_top(slot); break;
     default:
-        stage5_stop("BySubstate093CBF67", "substate", (unsigned)(g.objects[slot].substate), 4u);
+        fault("BySubstate093CBF67", "substate", (unsigned)(g.objects[slot].substate), 4u);
         break;
     }
 }
@@ -280,7 +280,7 @@ void stage5_kind_2a(unsigned slot)
     case 5: stage5_wait_then_state_2b(slot); break;
     case 6: stage5_become_type_9c_at_list_end(slot); break;
     default:
-        stage5_stop("CountHitThenByState093C", "state", (unsigned)(o->state), 7u);
+        fault("CountHitThenByState093C", "state", (unsigned)(o->state), 7u);
         break;
     }
 }

@@ -4,9 +4,6 @@
  * $2F), leaps and bounces, and is struck down to rise and sink away. Its states: 0 set up, 1 sway and rise, 2 drift, 3 fall pale and
  * land, 4 rest, 5 walk, 6 throw, 7 leap, 8 die rising, 9 sink.
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "data/stage4_s3_tables.h"
 #include "math/math.h"
 #include "object/stage4_s3.h"
@@ -44,19 +41,9 @@
 #define DRIFT_SCALE_X 0x00A0u
 #define PLAYER_SLOT 0u
 
-/* The ghost's own state (kind $2D). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t unused;
-    uint8_t ghoul_wait;                 /* frames the ghoul rests or walks */
-    uint16_t walk_life;                 /* states 1 and 2: the drift's count, an 8-bit one (a random table value at the start, counted
-                                           down in 8 bits, high byte 0); from the leap on (states 3 to 7): the count of the walk, 16 bits,
-                                           counted down in state 5 */
-    uint8_t pale_count;                 /* the fall's count, from $40: its high digit picks the palette */
-    uint8_t bob;                        /* the angle whose sine moves it up and down */
-    uint8_t sway;                       /* the angle whose cosine moves it sideways */
-    uint8_t ghoul_bounces;              /* the bounces of its leap taken, 0 to 2 */
-} Ghost;
-OBJECT_OWN_FITS(Ghost);
+#include "object/stage4_s3_ghost_own.h"   /* its own state's view: Ghost */
+#include "system/fault.h"
+
 #define GHOST_BOB(o) (OBJECT_OWN(Ghost, o)->bob)
 #define GHOST_SWAY(o) (OBJECT_OWN(Ghost, o)->sway)
 #define PALE_COUNT(o) (OBJECT_OWN(Ghost, o)->pale_count)
@@ -483,7 +470,7 @@ void stage4_kind_2d(unsigned slot)
     /* The original's table has 10 entries (0 to 9), each named by a case above; a state past them indexes code bytes there, so the
      * original has no handler for it. */
     default:
-        fprintf(stderr, "rondo: stage4_kind_2d: state %u is past its table of 10 entries\n", (unsigned)(g.objects[slot].state));
-        exit(1);
+        fault("stage4_kind_2d", "state", g.objects[slot].state, 10);
+        break;
     }
 }

@@ -6,16 +6,12 @@
 #include "audio/audio.h"
 #include "data/stage5_extra_tables.h"
 #include "object/object.h"
-#include "object/stage5_stop.h"
+#include "object/stage5.h"
+#include "system/fault.h"
 
 #define KIND_PIECE 0x29
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t throw_kind;                 /* place 0: its kind of throw (0 or 1), set by its maker */
-    uint8_t wait;                       /* place 1 */
-    uint8_t owner;                      /* place 2: the slot of the object it rides with, set by its maker */
-} Stage5Thrown;
-OBJECT_OWN_FITS(Stage5Thrown);
+#include "object/stage5_extra_own.h"   /* its own state's view: Stage5Thrown */
 
 /* @routine 093C:48F: at its owner's height; when the owner reaches its state 4, it goes. */
 static void ride_owner(unsigned slot)
@@ -73,7 +69,7 @@ void stage5_kind_27(unsigned slot)
             o->vy = (int16_t)(o->vy + 0x18);
         break;
     default:
-        stage5_stop("JumpByStateTable093C3FF", "state", (unsigned)(o->state), 3u);
+        fault("JumpByStateTable093C3FF", "state", (unsigned)(o->state), 3u);
         break;
     }
 }

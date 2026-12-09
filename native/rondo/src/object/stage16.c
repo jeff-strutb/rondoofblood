@@ -1,7 +1,7 @@
 /*
  * stage16.c: stage 16's object overlay: the dispatch by kind (kinds $01 to $32), which names the same common objects as stage 10's,
  * the gate, the stage objects that wait for a hit, the secret routes' pickup and the piece it sends, and the stage's own kinds.
- * A kind past the table's last entry ($32) stops the run with a message.
+ * A kind past the table's last entry ($32) is a fault (system/fault.h).
  *
  * The stage's own kinds (kind, the record's routine where the record names it):
  *   $20  StartFrameByArgSet6_18DD
@@ -22,8 +22,6 @@
  *   $31  FlungObject18DB
  *   $32  BubbleAtRandom18DD
  */
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "object/gate.h"
 #include "object/object.h"
@@ -33,6 +31,7 @@
 #include "object/stage2.h"
 #include "object/stage2s.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 
 #define LAST_ENTRY 0x32u   /* the table holds 50 words, kinds $01 to $32; the next words are $0060 and $0100, not code */
 
@@ -88,8 +87,8 @@ static void dispatch(unsigned slot)
     case 0x32: stage16_kind_32(slot); break;
     default:
         /* entry $33 and up: the table (kinds $01 to $32) ends at kind $32, and the words after it are not code */
-        fprintf(stderr, "rondo: stage 16 dispatch: kind $%02X (table entry $%02X) is past the table's last entry $%02X\n", kind, entry, LAST_ENTRY);
-        exit(1);
+        fault("stage 16 dispatch", "kind's table entry", entry, LAST_ENTRY + 1u);
+        break;
     }
 }
 

@@ -106,9 +106,7 @@ void stage8_kind_46(unsigned slot)
 #define GROUP_B 0x28u
 #define GROUP_LAST 7u
 
-/* Kind $51's own state: the frames to its next send. */
-typedef OBJECT_OWN_VIEW { uint16_t wait; } Stage8Sender4F;
-OBJECT_OWN_FITS(Stage8Sender4F);
+#include "object/stage8_spawners_own.h"   /* its own state's view: Stage8Sender4F */
 
 static bool group_free(unsigned first)
 {

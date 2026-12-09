@@ -3,8 +3,6 @@
  * stage02_objects_b.c and stage02_objects_c.c): it walks to the player and back off, attacks by what the player does, and when
  * it is hit bursts into two pieces (kind $4F).
  */
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage2_a_tables.h"
@@ -12,6 +10,7 @@
 #include "object/stage2.h"
 #include "object/stage2_a.h"
 #include "object/stage2_b.h"
+#include "system/fault.h"
 #include "system/pad.h"
 #include "system/progress.h"
 
@@ -21,13 +20,8 @@
 #define STATE_BURST 0x0Bu               /* the state a hit sends it to */
 #define PLAYER_STATE_SLIDING 0x03u      /* the player's state it watches for */
 
-/* Kind $4E's own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t clock;                      /* frames it has run, counted up (wraps) */
-    uint8_t piece_place;                /* the place in the tables of the move it is making: its speed's row, even, by the player's side */
-    uint8_t charge_count;               /* frames to wait out before it moves again */
-} BigOne;
-OBJECT_OWN_FITS(BigOne);
+#include "object/stage2_a_big_own.h"   /* its own state's view: BigOne */
+
 #define BIG_CLOCK(o) (OBJECT_OWN(BigOne, o)->clock)
 #define PIECE_PLACE(o) (OBJECT_OWN(BigOne, o)->piece_place)
 #define CHARGE_COUNT(o) (OBJECT_OWN(BigOne, o)->charge_count)
@@ -440,8 +434,8 @@ static void state_4(unsigned slot, Object *o)
             start_state_2(slot, o);
         break;
     default:
-        fprintf(stderr, "rondo: state_4 (kind $4E): sub-state %u is outside 0 to 2\n", (unsigned)(o->substate));
-        exit(1);
+        fault("state_4 (kind $4E)", "substate", o->substate, 3);
+        break;
     }
 }
 
@@ -490,7 +484,7 @@ void stage2_kind_4e(unsigned slot)
     case 10: slow_and_land_list_14(slot, o); break;
     case 11: burst_into_two_pieces(slot, o); break;
     default:
-        fprintf(stderr, "rondo: stage2_kind_4e: state %u is outside 0, 2 to 11 (state 1 is table entry $0000)\n", (unsigned)(o->state));
-        exit(1);
+        fault("stage2_kind_4e", "state", o->state, 12);
+        break;
     }
 }

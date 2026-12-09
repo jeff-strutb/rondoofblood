@@ -23,7 +23,7 @@
 
 /* The tables the copy in the effects bank reads: kinds 1 to 3 of the effects and the video-memory lists, which the tables
    generator (tools/tablegen/gen_scene_bank.c) finds the cutscenes' scripts reach. The other readers are absent; an effect or a
-   channel that needs one stops the run with a message (effects.c, list_channels.c). */
+   channel that needs one is a fault (system/fault.h) (effects.c, list_channels.c). */
 static const OverlayTables scene_bank_tables = {
     .effect_list = scene_bank_effect_list,
     .effect_fade_list = scene_bank_effect_fade_list,

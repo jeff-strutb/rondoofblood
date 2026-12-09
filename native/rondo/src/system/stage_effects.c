@@ -6,13 +6,12 @@
  * (data/system_lists_tables.h): the colours are the palette's nine-bit words, blue in bits 0 to 2, red 3 to 5, green 6 to 8.
  */
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "data/system_lists_tables.h"
 #include "data/system_tables.h"
 #include "menu/menu.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 #include "system/stage.h"
 #include "system/state.h"
 #include "video/video.h"
@@ -46,15 +45,7 @@ static void clear_slot(ScriptSlot *s)
 
 /* A palette's first colour from a table: the VCE's colour address is nine bits, and every first colour of the stage's lists (the packed
    palettes, the fade lists, the colour entries and the flash palettes of the tables) is below 512 with its 8 or 16 colours inside the
-   512 (checked over gen/system_lists_data.c and gen/system_data.c); one outside stops the run. */
-static unsigned colour_index(const char *routine, unsigned first)
-{
-    if (first >= COLOURS) {
-        fprintf(stderr, "rondo: %s: colour %u is past the %u colours\n", routine, first, (unsigned)COLOURS);
-        exit(1);
-    }
-    return first;
-}
+   512 (checked over gen/system_lists_data.c and gen/system_data.c); one outside is a fault and gives colour 0. */
 
 static unsigned blue(uint16_t colour) { return colour & COMPONENT_MASK; }
 static unsigned red(uint16_t colour) { return (colour >> 3) & COMPONENT_MASK; }
@@ -78,7 +69,7 @@ static unsigned down(unsigned component, unsigned amount)
  */
 static void load_packed_palette(const PackedPalette *p)
 {
-    unsigned first = colour_index("load_packed_palette", p->first);
+    unsigned first = fault_index("load_packed_palette", "colour", p->first, COLOURS);
 
     for (unsigned block = 0; block < p->blocks; block++)
         palette_write((uint16_t)(first + 8 * block), 8, p->colours + 8 * block);
@@ -153,7 +144,7 @@ static void effect_fade(ScriptSlot *s)
     list = system_effect_fade_list(s->script);
     s->timer = list->hold;
     for (unsigned at = 0; at < list->count; at++) {
-        unsigned first = colour_index("effect_fade", list->firsts[at]);
+        unsigned first = fault_index("effect_fade", "colour", list->firsts[at], COLOURS);
         uint16_t colours[PALETTE_SIZE];
 
         palette_read((uint16_t)first, PALETTE_SIZE, colours);
@@ -171,8 +162,7 @@ static void effect_fade(ScriptSlot *s)
  */
 static void effect_shade(ScriptSlot *s)
 {
-    fprintf(stderr, "rondo: a stage script slot of kind 3 (script %02X) was started, which no site of the stage does\n", s->script);
-    exit(1);
+    fault("effect_shade", "script of a slot of kind 3", s->script, 0);
 }
 
 /*
@@ -198,7 +188,7 @@ static void effect_colour(ScriptSlot *s)
     const EffectColour *entry = system_effect_colour(s->script);
     uint16_t colour = (uint16_t)(entry->colour & 0x1FF);
 
-    palette_write((uint16_t)colour_index("effect_colour", entry->at), 1, &colour);
+    palette_write((uint16_t)fault_index("effect_colour", "colour", entry->at, COLOURS), 1, &colour);
     clear_slot(s);
 }
 
@@ -237,7 +227,7 @@ static void effect_flash(ScriptSlot *s)
     }
     palettes = stage_effect_flash_palettes();
     for (at = 0; at < palettes.count; at++)
-        palette_write((uint16_t)colour_index("effect_flash", palettes.at[at]), PALETTE_SIZE, fill);
+        palette_write((uint16_t)fault_index("effect_flash", "colour", palettes.at[at], COLOURS), PALETTE_SIZE, fill);
 }
 
 /* @routine 0251:539 EffectVceSave0251: Kind 6: keeps all 512 colours. */
@@ -268,9 +258,8 @@ static void effect_dispatch(unsigned slot)
     /* RunScriptSlotByKind jumps through the table at $82DB by kind less one: 7 words ($82E9 $8362 $840B $84FF $8560 $8539 $8543, the seven
        effects), then $30BD and $F03C, which are not routines (sector 0x251 offset 0x2DB); callers run only a slot with a kind */
     if (s->kind < 1 || s->kind > sizeof effects / sizeof effects[0]) {
-        fprintf(stderr, "rondo: effect_dispatch: script slot %u has kind %u, past the table's %u kinds\n", slot, (unsigned)s->kind,
-                (unsigned)(sizeof effects / sizeof effects[0]));
-        exit(1);
+        fault("effect_dispatch", "script slot kind", s->kind, sizeof effects / sizeof effects[0] + 1);
+        return;
     }
     effects[s->kind - 1](s);
 }

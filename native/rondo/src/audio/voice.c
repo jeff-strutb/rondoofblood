@@ -6,10 +6,9 @@
  * audio thread plays what this says (driver.c); the game thread asks the same of its own copy of the unit and counts
  * the play's length in updates, which is what a wait on the unit's end becomes (audio.c; conversion guide, section 6).
  */
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/driver.h"
+#include "system/fault.h"
 
 #define VOICE_SECOND_FIRST 0x72         /* the second set's first command */
 #define VOICE_SECOND_LEVEL 6            /* the second set is for levels from this one up (the original: stage numbers $0C up) */
@@ -18,16 +17,11 @@
 #define CODES_PER_BYTE 2
 
 /* The rate code the unit takes is four bits (0 to 15). The voice tables' real entries hold 0 to 14 (the first set's 136 and the
-   second set's 34 in gen/audio_data.c); a code past 15 is an entry read from the bytes past the second set's 34, and stops
-   the run with a message. */
+   second set's 34 in gen/audio_data.c); a code past 15 is an entry read from the bytes past the second set's 34: a fault, and
+   code 0. */
 uint8_t adpcm_rate_code(uint8_t rate)
 {
-    if (rate > ADPCM_RATE_CODE_MAX) {
-        fprintf(stderr, "rondo: adpcm_rate_code: rate code %u is over the unit's limit %u\n", (unsigned)rate,
-                (unsigned)ADPCM_RATE_CODE_MAX);
-        exit(1);
-    }
-    return rate;
+    return (uint8_t)fault_index("adpcm_rate_code", "rate code", rate, ADPCM_RATE_CODE_MAX + 1u);
 }
 
 uint32_t adpcm_rate_mhz(uint8_t rate)

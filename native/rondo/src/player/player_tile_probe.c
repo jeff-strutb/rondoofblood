@@ -4,11 +4,10 @@
  * and what the slope handlers of the attribute table do to the row.
  */
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "object/terrain_grid.h"
 #include "player/player_terrain.h"
+#include "system/fault.h"
 #include "system/state.h"
 
 enum {
@@ -62,8 +61,8 @@ static uint8_t slope_row(uint8_t tile, uint8_t across, uint8_t row)
     default:
         /* the table at $9A2C has 28 words, the attributes $80 to $9B; the words
          * after them (00A4, FFB9) are not code. The caller sends only $80 to $9B. */
-        fprintf(stderr, "slope_row: attribute $%02X, the table has 28 handlers ($80 to $9B)\n", tile);
-        exit(1);
+        fault("slope_row", "attribute ($80 to $9B)", tile, END_HANDLED);
+        return (uint8_t)(row + half);
     }
 }
 

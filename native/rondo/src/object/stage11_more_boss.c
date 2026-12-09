@@ -6,8 +6,6 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage11_more_tables.h"
@@ -16,19 +14,13 @@
 #include "object/stage11_more.h"
 #include "player/player.h"
 #include "system/channels.h"
+#include "system/fault.h"
 
 #define HIT_DEAD 0x80u
 #define FREE_FIRST 0x30u
 #define FREE_END 0x40u
 #define PIECE_KIND 0x9Cu
 #define PIECE_SOUND 0x15u
-
-/* A state or substate the routine has no handler for stops the run with a message. */
-static void stop_unhandled(const char *routine, const char *what, unsigned value, unsigned limit)
-{
-    fprintf(stderr, "rondo: %s: %s %u has no handler (the table has entries up to %u)\n", routine, what, value, limit);
-    exit(1);
-}
 
 /*
  * @routine 117E:5CB StartKind9CByIndex117E
@@ -60,20 +52,7 @@ static void restart_animation(Object *o)
 
 /* ---- kind $2F: the guard ---- */
 
-/* The guard's own state, at the original's places (work_d to work_m). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t ticks;                      /* place 0 (work_d): frames it has run (counted on; nothing reads it) */
-    uint8_t patrol;                     /* place 1 (work_e): frames left of its patrol leg ($B0 a leg) */
-    uint8_t wait;                       /* place 2 (work_f): frames before it picks what it does next (or before its turn ends) */
-    uint8_t unused_3;
-    uint8_t heading;                    /* place 4 (work_h): the way it walks (its facing kept; turned round at the end of a leg) */
-    uint8_t stomp;                      /* place 5 (work_i): 1 when the player was above it when the stomp began (the list it plays) */
-    uint8_t unused_6;
-    uint8_t reason;                     /* place 7 (work_k): 1 when it turned to the player's height, 2 to his side (nothing in this file reads it) */
-    uint8_t shed;                       /* place 8 (work_l): frames left of its end (it sheds a piece at eight of them) */
-    uint8_t picks;                      /* place 9 (work_m): the picks it has made: its cycle's position */
-} Stage11Guard;
-OBJECT_OWN_FITS(Stage11Guard);
+#include "object/stage11_more_boss_own.h"   /* its own state's views: Stage11Guard, Stage11Keeper, Stage11CastLeap, Stage11Boss */
 
 enum GuardState { GUARD_LOAD, GUARD_LAND, GUARD_PATROL_A, GUARD_PATROL_B, GUARD_CHASE, GUARD_RUSH, GUARD_LUNGE, GUARD_TURN, GUARD_STOMP, GUARD_PACE,
                   GUARD_STRIKE, GUARD_END };
@@ -517,29 +496,12 @@ void stage11_kind_2f(unsigned slot)
     case GUARD_END: shed_then_clear(slot, o); break;
     default:
         /* JumpByState117E's table at $CA09 on the disc (sector $1179): twelve words ($CA21 .. $CD95), then code */
-        stop_unhandled("stage11_kind_2f", "state", o->state, GUARD_END);
+        fault("stage11_kind_2f", "state", o->state, GUARD_END + 1u);
+        break;
     }
 }
 
 /* ---- kind $31: the keeper ---- */
-
-/* The keeper's own state, at the original's places (work_d to work_i). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* place 0 (work_d): frames before it changes step ($40 at the start and when hit; then the table at $C5BE's), and in state 5 before it is gone */
-    uint8_t unused_1;
-    uint8_t side;                       /* place 2 (work_f): the side it walks to (the index of its X speed) */
-    uint8_t ticks;                      /* place 3 (work_g): frames it has run (counted on; nothing reads it) */
-    uint8_t hops;                       /* place 4 (work_h): the hops it has made in state 5, to 6 */
-    uint8_t pattern;                    /* place 5 (work_i): the steps of its pattern so far */
-} Stage11Keeper;
-OBJECT_OWN_FITS(Stage11Keeper);
-
-/* What the keeper gives the kind $32 object it casts (stage11_more.c's view of it: only its place 1). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t unused_0;                   /* place 0 (work_d): the object's own */
-    uint8_t leap;                       /* place 1 (work_e): the kind of its leap */
-} Stage11CastLeap;
-OBJECT_OWN_FITS(Stage11CastLeap);
 
 enum KeeperState { KEEPER_LOAD, KEEPER_LAND, KEEPER_FORWARD, KEEPER_BACK, KEEPER_CAST, KEEPER_FALL };
 enum CastStep { CAST_PICK, CAST_FIRST, CAST_SECOND, CAST_THIRD, CAST_STEP };
@@ -876,31 +838,20 @@ void stage11_kind_31(unsigned slot)
         case CAST_STEP: play_moving_along_x(slot, o); break;
         default:
             /* JumpByPhaseTable117D5E3's table at $C5F5 on the disc (sector $1179): five words ($C5FF $C668 $C6B5 $C6D3 $C6F5), then code */
-            stop_unhandled("stage11_kind_31", "cast substate", o->substate, CAST_STEP);
+            fault("stage11_kind_31", "cast substate", o->substate, CAST_STEP + 1u);
+            break;
         }
         break;
     case KEEPER_FALL: throw_and_rise(slot, o); break;
     default:
         /* JumpByStateTable117D4F7's table at $C509 on the disc (sector $1179): six words ($C515 $C53D $C548 $C5C6 $C5E3 $C742), then code */
-        stop_unhandled("stage11_kind_31", "state", o->state, KEEPER_FALL);
+        fault("stage11_kind_31", "state", o->state, KEEPER_FALL + 1u);
+        break;
     }
     hold_previous(slot, o);
 }
 
 /* ---- kind $34: the boss ---- */
-
-/* The boss's own state, at the original's places (work_d to work_k). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* place 0 (work_d): frames of the move it is in ($60 and $40 at its start) */
-    uint8_t count;                      /* place 1 (work_e): frames on the first screen before it moves (state 4) */
-    uint8_t heading;                    /* place 2 (work_f): the side it moves to (the index of its X speed) */
-    uint8_t rounds;                     /* place 3 (work_g): the rounds it has made: the count of its next look is by its low two bits */
-    uint8_t cycle;                      /* place 4 (work_h): the moves it has made (it starts at a random one): the next is by its low three bits */
-    uint8_t ticks;                      /* place 5 (work_i): frames it has run (counted on; nothing reads it) */
-    uint8_t released;                   /* place 6 (work_j): 1 once its health has gone below $17 and it let go of the object before it */
-    uint8_t throws;                     /* place 7 (work_k): the throws it has left (a random 0 to 3 at each new move) */
-} Stage11Boss;
-OBJECT_OWN_FITS(Stage11Boss);
 
 enum BossState { BOSS_LOAD, BOSS_ENTER, BOSS_ADVANCE, BOSS_RETREAT, BOSS_MOVE, BOSS_END };
 enum EnterStep { ENTER_LOCK, ENTER_DROP, ENTER_DASH };
@@ -1287,7 +1238,8 @@ static void boss_move(unsigned slot, Object *o)
     case MOVE_REST: next_wait_to_state_3(o); break;
     default:
         /* JumpByPhaseTable117F4BC's table at $D4CE on the disc (sector $1179): six words ($D4DA $D500 $D553 $D584 $D600 $D65D), then code */
-        stop_unhandled("stage11_kind_34", "move substate", o->substate, MOVE_REST);
+        fault("stage11_kind_34", "move substate", o->substate, MOVE_REST + 1u);
+        break;
     }
 }
 
@@ -1388,7 +1340,8 @@ static void boss_end(unsigned slot, Object *o)
     case END_RAISE: raise_slot_67(slot, o); break;
     default:
         /* JumpByPhaseTable117F67C's table at $D68E on the disc (sector $1179): three words ($D694 $D6AB $D72F), then code */
-        stop_unhandled("stage11_kind_34", "end substate", o->substate, END_RAISE);
+        fault("stage11_kind_34", "end substate", o->substate, END_RAISE + 1u);
+        break;
     }
 }
 
@@ -1448,7 +1401,8 @@ void stage11_kind_34(unsigned slot)
         case ENTER_DASH: list_dash_then_state(slot, o); break;
         default:
             /* JumpByPhaseTable117F3A6's table at $D3B8 on the disc (sector $1179): three words ($D3BE $D3D8 $D416), then code */
-            stop_unhandled("stage11_kind_34", "enter substate", o->substate, ENTER_DASH);
+            fault("stage11_kind_34", "enter substate", o->substate, ENTER_DASH + 1u);
+            break;
         }
         break;
     case BOSS_ADVANCE: turn_to_attack_boss(slot, o); break;
@@ -1457,7 +1411,8 @@ void stage11_kind_34(unsigned slot)
     case BOSS_END: boss_end(slot, o); break;
     default:
         /* JumpByStateTable117F278's table at $D28A on the disc (sector $1179): six words ($D379 $D3A6 $D43E $D49F $D4BC $D67C), then code */
-        stop_unhandled("stage11_kind_34", "state", o->state, BOSS_END);
+        fault("stage11_kind_34", "state", o->state, BOSS_END + 1u);
+        break;
     }
     hold_previous_while_health(slot, o);
 }

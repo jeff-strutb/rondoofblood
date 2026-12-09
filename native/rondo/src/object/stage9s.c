@@ -1,8 +1,8 @@
 /*
  * stage9s.c: zStage 9's secret route's object overlay (the record's sector 0F69 set): the dispatch by kind of its table at
  * $AA35, which names the same common objects as the other stages' (the candle, the things an enemy drops, the debris, the
- * thrown item, the score marker, the gate and the tile piece) and the stage's own kinds. A kind not converted yet prints its
- * number once on stderr and does nothing.
+ * thrown item, the score marker, the gate and the tile piece) and the stage's own kinds. A kind past the table's end is a
+ * fault, and does nothing.
  *
  * The stage's own kinds (kind, the handler's address in the overlay, the record's routine where the record names it):
  *   $20  $B1DF  StartFrameByArgSet6_0F6B
@@ -24,8 +24,6 @@
  *   $30  $C382  RiseSwayThenGo0F6D
  *   $31  $B935  ShardByArgArc0F6C
  */
-#include <stdio.h>
-
 #include "object/gate.h"
 #include "object/object.h"
 #include "object/secret_pickup.h"
@@ -33,6 +31,7 @@
 #include "object/stage2s.h"
 #include "object/stage9s.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 
 /*
  * @routine 0F69:313 DispatchByKind0F69 (the table is at $AA35; kind 0 does nothing)
@@ -98,7 +97,7 @@ static void dispatch(unsigned slot)
     case 0x2E: stage9s_kind_2e(slot); break;
     case 0x2F: stage9s_kind_2f(slot); break;
     case 0x30: stage9s_kind_30(slot); break;
-    default: stage9s_past_the_table("stage9s dispatch (kind entry)", entry, 0x31); break;   /* the table at $AA35 holds 49 words, kinds $01 to $31; the next word is data, not an address */
+    default: fault("stage9s dispatch (kind entry)", "kind entry", entry, 0x32); break;   /* the table at $AA35 holds 49 words, kinds $01 to $31; the next word is data, not an address */
     }
 }
 

@@ -13,6 +13,7 @@
 #include "math/math.h"
 #include "object/stage9s.h"
 #include "system/channels.h"
+#include "system/fault.h"
 
 #define KIND_HANGING 0xA9
 #define KIND_THROWER 0xAB
@@ -25,23 +26,7 @@
 #define LIST_IDLE 0
 #define LIST_RISE 2
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t list;                       /* place 0: its frame list (@routine 0F6B:711) */
-    uint8_t count;                      /* place 1: its wait */
-    union {                             /* places 2 and 3: the throwers' waits; dead, the death circle's angle, 8.8, which the original goes on from in the same two bytes */
-        struct {
-            uint8_t drop_reload;        /* place 3, the circle's fraction (the low byte): the wait between throwers */
-            uint8_t drop_wait;          /* place 2, the circle's angle (the high byte): frames to its next thrower */
-        };
-        uint16_t circle;
-    };
-    uint8_t health_kept;                /* place 4: its health as it was */
-    uint8_t unused_5_to_7[3];
-    uint16_t swing;                     /* places 8 (fraction) and 9 (angle): its loop's angle, 8.8 */
-    uint16_t bob;                       /* places 10 (angle) and 11 (fraction): its figure eight's up-down angle, 8.8 */
-    uint8_t resume;                     /* place 12: the step it goes back to after dropping */
-} Stage9sFlyer;
-OBJECT_OWN_FITS(Stage9sFlyer);
+#include "object/stage9s_flyer_own.h"   /* its own state's view: Stage9sFlyer */
 
 static Stage9sFlyer *own(unsigned slot)
 {
@@ -256,7 +241,7 @@ static void flight(unsigned slot)
             o->substate = 2;
         break;
     default:                            /* the table at $B501 has 5 entries */
-        stage9s_past_the_table("stage9s_flyer_flight", o->substate, 5);
+        fault("stage9s_flyer_flight", "substate", o->substate, 5);
         break;
     }
 }
@@ -323,7 +308,7 @@ static void dead(unsigned slot)
     case 2:                             /* @routine 0F6B:70A: nothing (the table's entry is a bare RTS) */
         break;
     default:                            /* the table at $B645 has 3 entries */
-        stage9s_past_the_table("stage9s_flyer_dead", o->substate, 3);
+        fault("stage9s_flyer_dead", "substate", o->substate, 3);
         break;
     }
 }
@@ -351,6 +336,6 @@ void stage9s_kind_27(unsigned slot)
     case 4: wake(slot); break;
     case 5: flight(slot); break;
     case STATE_DEAD: dead(slot); break;
-    default: stage9s_past_the_table("stage9s_kind_27", o->state, 7); break;   /* the table at $B3FE has 7 entries */
+    default: fault("stage9s_kind_27", "state", o->state, 7); break;   /* the table at $B3FE has 7 entries */
     }
 }

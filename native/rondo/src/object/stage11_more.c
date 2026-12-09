@@ -7,8 +7,6 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage11_more_tables.h"
@@ -17,15 +15,9 @@
 #include "object/stage11.h"
 #include "object/stage11_more.h"
 #include "player/player.h"
+#include "system/fault.h"
 
 #define HIT_DEAD 0x80u
-
-/* A state the routine has no handler for stops the run with a message. */
-static void stop_unhandled(const char *routine, unsigned state, unsigned limit)
-{
-    fprintf(stderr, "rondo: %s: state %u has no handler (the table has entries up to %u)\n", routine, state, limit);
-    exit(1);
-}
 
 /* The whole part of an 8.8 value held in a uint16_t: an angle whose fraction is kept (a wave, a phase, a swing). */
 static uint8_t whole_angle(uint16_t value)
@@ -35,15 +27,7 @@ static uint8_t whole_angle(uint16_t value)
 
 /* ---- kind $29: the carrier platform ---- */
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t carried;                    /* place 0 (work_d): 1 while the player rides it (it is already sinking) */
-    uint8_t line;                       /* place 1 (work_e): the Y low byte it rises to and holds */
-    uint8_t direction;                  /* place 2 (work_f): 0 or 1, the way of its pacing */
-    uint16_t count;                     /* places 3 and 4 (work_g, work_h): frames left of its leg */
-    uint8_t settle;                     /* place 5 (work_i): frames it waits after the player leaves before it carries again */
-    uint16_t level_x;                   /* places 6 and 7 (work_j, work_k): its X in the level when it was loaded (its pixel plus the scroll's) */
-} Stage11Carrier;
-OBJECT_OWN_FITS(Stage11Carrier);
+#include "object/stage11_more_own.h"   /* its own state's views: Stage11Carrier, Stage11Touch, Stage11Leap, Stage11Wave, Stage11Head, Stage11Segment */
 
 #define CARRIER_START_VX (-0x00A0)
 #define CARRIER_SINK_VY 0x01C0
@@ -111,11 +95,8 @@ static void move_x_with_scroll_band(Object *o)
     unsigned band = o->scroll_band & 0x7Fu;
     uint16_t across;
 
-    if (band >= SCROLL_ENTRIES) {
-        /* objects_run_with (loop.c) stops on a band of 8 or more before any kind runs, so this is the same value stopping here */
-        fprintf(stderr, "rondo: move_x_with_scroll_band: scroll band %u is past the scroll's %u entries\n", band, (unsigned)SCROLL_ENTRIES);
-        exit(1);
-    }
+    /* objects_run_with (loop.c) checks the same band against the same 8 entries before any kind runs */
+    band = fault_index("move_x_with_scroll_band", "scroll band", band, SCROLL_ENTRIES);
     across = (uint16_t)((uint16_t)g.scroll_x[band] - (uint16_t)g.band_x[band]);
     g.band_y_frac_step[band] = (uint8_t)((uint8_t)g.scroll_y[band] - (uint8_t)g.band_y[band]);
     o->x = (o->x - (uint32_t)(int32_t)(int16_t)across) & OBJ_POS_MASK;
@@ -247,12 +228,6 @@ void stage11_kind_29(unsigned slot)
 
 /* ---- kind $3A: the contact block that turns ---- */
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* place 0 (work_d): frames it stays in state 2 */
-    uint8_t side;                       /* place 1 (work_e): the player's side when it was touched: the list it plays */
-} Stage11Touch;
-OBJECT_OWN_FITS(Stage11Touch);
-
 #define TOUCH_ATTR 0x83u
 #define TOUCH_WIDTH 0x1Cu
 #define TOUCH_HEIGHT 0x1Au
@@ -326,18 +301,12 @@ void stage11_kind_3a(unsigned slot)
     case TOUCH_LIST: list_by_side_then_state_1(slot, o); break;
     default:
         /* JumpByStateTable117B2E6's table at $B2F8 on the disc (sector $1179): four words ($40D2 $B300 $B330 $B34A), then code */
-        stop_unhandled("stage11_kind_3a", o->state, TOUCH_LIST);
+        fault("stage11_kind_3a", "state", o->state, TOUCH_LIST + 1u);
+        break;
     }
 }
 
 /* ---- kind $32: the leap ---- */
-
-typedef OBJECT_OWN_VIEW {
-    uint8_t accel_row;                  /* place 0 (work_d): 1 when it faces left (the second row of its acceleration) */
-    uint8_t leap;                       /* place 1 (work_e): the kind of leap its creator gave it (0, 1 or 2) */
-    uint8_t frames;                     /* place 2 (work_f): frames it flies before it goes on */
-} Stage11Leap;
-OBJECT_OWN_FITS(Stage11Leap);
 
 #define LEAP_KIND_REACH 0x02u           /* the leap whose speed is by the player's distance */
 #define LEAP_FRAMES 0x38u
@@ -454,7 +423,8 @@ void stage11_kind_32(unsigned slot)
     case 3: list_then_move(slot); break;
     default:
         /* JumpByStateTable117E11D's table at $C7FD on the disc (sector $1179): four words ($C805 $C88E $C8CF $C90F), then code */
-        stop_unhandled("stage11_kind_32", o->state, 3);
+        fault("stage11_kind_32", "state", o->state, 4);
+        break;
     }
 }
 
@@ -506,7 +476,8 @@ void stage11_kind_33(unsigned slot)
         break;
     default:
         /* JumpByStateTable117E11D's table at $C92F on the disc (sector $1179): four words ($40D2 $C937 $C989 $C99D), then code */
-        stop_unhandled("stage11_kind_33", o->state, 3);
+        fault("stage11_kind_33", "state", o->state, 4);
+        break;
     }
 }
 
@@ -546,17 +517,12 @@ void stage11_kind_35(unsigned slot)
         break;
     default:
         /* JumpByStateTable117F7C7's table at $D7D9 on the disc (sector $1179): three words ($40D2 $D805 $D7DF), then code */
-        stop_unhandled("stage11_kind_35", o->state, 2);
+        fault("stage11_kind_35", "state", o->state, 3);
+        break;
     }
 }
 
 /* ---- kind $38: the object that crosses the screen on a wave ---- */
-
-typedef OBJECT_OWN_VIEW {
-    uint16_t wave;                      /* places 0 and 1 (work_d, work_e): the angle of its wave (its high byte), turned on by $0280 a frame */
-    uint8_t marked;                     /* place 2 (work_f): set to 1 at the start by one in four of them (nothing reads it) */
-} Stage11Wave;
-OBJECT_OWN_FITS(Stage11Wave);
 
 #define WAVE_HIGH_Y 0x00C0u             /* its Y when its start argument is not 0 */
 #define WAVE_BELOW_PLAYER 0x000Cu       /* otherwise the player's Y plus this */
@@ -618,28 +584,6 @@ void stage11_kind_38(unsigned slot)
 }
 
 /* ---- kinds $3C and $3E: the head and its six segments ---- */
-
-/* The head's own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t angle;                      /* place 0 (work_d): the angle it heads at (it starts at $F0) */
-    uint8_t count;                      /* place 1 (work_e): frames before it goes once it has burst (state 4) */
-    uint8_t unused_2_3[2];
-    uint8_t bob;                        /* place 4 (work_h): the angle of the swell of its speed, turned on by 2 a frame */
-} Stage11Head;
-OBJECT_OWN_FITS(Stage11Head);
-
-/* A segment's own state (kind $3E), which the head sets in the six slots two after it. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t lag;                        /* place 0 (work_d): frames it waits, once the head has started homing, before it takes its frame */
-    uint16_t angle;                     /* places 1 and 2 (work_e, work_f): the angle it is put out at (its high byte), 8.8 */
-    uint16_t phase;                     /* places 3 and 4 (work_g, work_h): the angle of the swell of its angle's turn (its high byte), 8.8 */
-    uint8_t rate;                       /* place 5 (work_i): which of the four steps of the phase it takes, counted on at each wrap of the phase */
-    uint16_t radius;                    /* places 6 and 7 (work_j, work_k): how far out it is put, 8.8 (it grows to 6 pixels) */
-    uint8_t leader;                     /* place 8 (work_l): the slot of the head */
-    uint8_t number;                     /* place 9 (work_m): its number, 0 to 5 (number 0 is put on the object two before it, 4 pixels down; the others on the one before them) */
-    uint8_t life;                       /* place 10 (work_n): frames before it bursts (0: not set) */
-} Stage11Segment;
-OBJECT_OWN_FITS(Stage11Segment);
 
 enum HeadState { HEAD_LOAD, HEAD_NEAR, HEAD_SPLIT, HEAD_HOME, HEAD_GONE };
 
@@ -794,7 +738,8 @@ void stage11_kind_3c(unsigned slot)
         break;
     default:
         /* CheckThenJump117E7F7's table at $D00C on the disc (sector $1179): five words ($D05A $D073 $D07E $D0CF $D131), then code */
-        stop_unhandled("stage11_kind_3c", o->state, HEAD_GONE);
+        fault("stage11_kind_3c", "state", o->state, HEAD_GONE + 1u);
+        break;
     }
 }
 
@@ -886,6 +831,7 @@ void stage11_kind_3e(unsigned slot)
     case 2: orbiting_skull(slot, o); break;
     default:
         /* JumpByStateTable117F13A's table at $D14C on the disc (sector $1179): three words ($D152 $D156 $D180), then code */
-        stop_unhandled("stage11_kind_3e", o->state, 2);
+        fault("stage11_kind_3e", "state", o->state, 3);
+        break;
     }
 }

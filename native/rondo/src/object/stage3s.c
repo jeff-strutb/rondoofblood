@@ -20,9 +20,6 @@
  *   $2D  FallingDebris
  *   $2E  SparkFromSlot10_072D
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "object/gate.h"
 #include "object/object.h"
 #include "object/secret_pickup.h"
@@ -30,6 +27,7 @@
 #include "object/stage2s.h"
 #include "object/stage3s.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 
 /*
  * @routine 0729:313 DispatchByKind0729 (kind 0 does nothing)
@@ -40,7 +38,7 @@ static void dispatch(unsigned slot)
 {
     /* the table is indexed by the kind less one, doubled in a byte (the reference's dispatch_by_kind in object_dispatch.c: `third =
        (uint8_t)(second << 1)`): a kind from $81 on goes round to the table's start again. The cases cover the entries $01 to $2E, the overlay's 46 kinds
-       (record_count of gen/object_0729_data.c); any other entry stops the run. */
+       (record_count of gen/object_0729_data.c); any other entry is a fault. */
     unsigned kind = g.objects[slot].kind;
     unsigned entry = kind == 0 ? 0 : ((kind - 1u) & 0x7Fu) + 1u;
 
@@ -94,8 +92,8 @@ static void dispatch(unsigned slot)
     case 0x2D: stage3s_kind_2d(slot); break;
     case 0x2E: stage3s_kind_2e(slot); break;
     default:
-        fprintf(stderr, "rondo: stage3s dispatch: kind $%02X (entry $%02X) is past the last of the overlay's 46 ($2E)\n", kind, entry);
-        exit(1);
+        fault("stage3s dispatch", "entry", entry, 0x2F);
+        break;
     }
 }
 

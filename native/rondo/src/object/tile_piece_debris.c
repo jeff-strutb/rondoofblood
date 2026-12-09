@@ -11,12 +11,8 @@
 #include "object/tile_piece.h"
 #include "system/tile_script.h"
 
-/* Its own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t breaks;                     /* the breaks it has taken */
-    uint8_t piece;                      /* its record's number in the table (the start argument) */
-} TilePiece;
-OBJECT_OWN_FITS(TilePiece);
+#include "object/tile_piece_debris_own.h"   /* its own state's view: TilePiece */
+
 #define BREAKS_TAKEN(o) (OBJECT_OWN(TilePiece, o)->breaks)
 #define PIECE_NUMBER(o) (OBJECT_OWN(TilePiece, o)->piece)
 
@@ -25,7 +21,6 @@ OBJECT_OWN_FITS(TilePiece);
 #define PAGE 0x100u                     /* a pixel position of this or more is off the first screen */
 #define Y_ABOVE_FROM 0xFFC0u            /* a pixel Y from here (the 64 above the first screen) is drawn */
 #define Y_BELOW_UNTIL 0x0140u           /* and one under this (the 64 below it) */
-
 
 /* The byte with only bit `index` set; 0 for an index of 8 or more. */
 static uint8_t bit_mask(uint8_t index)
@@ -36,7 +31,7 @@ static uint8_t bit_mask(uint8_t index)
 /* The tile script the piece draws now: its record's script plus the breaks it has had. */
 static void draw_piece(const Object *o)
 {
-    draw_tile_script(o, (uint8_t)(tile_piece_record(PIECE_NUMBER(o)).script + BREAKS_TAKEN(o)), 0);
+    draw_tile_script(o, (uint8_t)(tile_piece_record(OBJECT_OWN(const TilePiece, o)->piece).script + OBJECT_OWN(const TilePiece, o)->breaks), 0);
 }
 
 /*
@@ -99,7 +94,7 @@ static void draw_and_check_hit(unsigned slot, bool draw)
 
     if (draw)
         draw_piece(o);
-    row = tile_piece_record(PIECE_NUMBER(o)).row;
+    row = tile_piece_record(OBJECT_OWN(const TilePiece, o)->piece).row;
     if (tile_piece_entry(row, o->hit_taken) != 0)
         hit_tile_piece(slot);
 }

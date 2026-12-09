@@ -7,10 +7,8 @@
  * DEATH_PROGRESS is the progress the stage's rows keep. Each piece has states 0 (waits its turn, then flies up from him), 1 (flies
  * until its animation ends), 2 (falls) and 3 (the last piece ends it).
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "player/player_objects_internal.h"
+#include "system/fault.h"
 #include "video/picture_places.h"
 
 static const TileWord death_points_first = { DEATH_POINT_FIRST_TILE, 0 };   /* the first row's first point */
@@ -212,8 +210,8 @@ static void piece_frame(unsigned slot)
     default:
         /* RichterDeathPieceStates (the disc, sector $1BD offset $13D, richter_objects.c RichterDeathPieceFrame) has four words, C145
            C187 C190 C1A5 (states 0 to 3); the two after them are D9A6 and 60DE, not handlers. */
-        fprintf(stderr, "piece_frame: slot %u state %u, the table has 4 states (0 to 3)\n", slot, (unsigned)g.objects[slot].state);
-        exit(1);
+        fault("piece_frame", "state", g.objects[slot].state, 4);
+        break;
     }
 }
 

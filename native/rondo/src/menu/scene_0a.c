@@ -9,6 +9,7 @@
 #include "math/math.h"
 #include "menu/cutscene.h"
 #include "menu/menu_internal.h"
+#include "system/fault.h"
 #include "system/reset.h"
 #include "system/state.h"
 
@@ -56,9 +57,8 @@ static WaitRun begin(void)
     return WAIT_DONE;
 }
 
-/* The orbit's and the swoop's object: its angle count (the angle, then the waits). */
-typedef OBJECT_OWN_VIEW { uint8_t angle_count; } Scene0AOrbit;
-OBJECT_OWN_FITS(Scene0AOrbit);
+#include "menu/scene_0a_own.h"   /* its own state's view: Scene0AOrbit */
+
 #define ANGLE_COUNT(o) (OBJECT_OWN(Scene0AOrbit, o)->angle_count)
 
 /*
@@ -184,7 +184,7 @@ static void steps(unsigned object)
         }
         g.scroll_x[0] = scrolled;
     } else if (o->state != STEP_SCROLL_DONE) {
-        menu_stop("Scene0ASteps", o->state, STEP_STATES);
+        fault("Scene0ASteps", "state", o->state, STEP_STATES);
     }
 }
 

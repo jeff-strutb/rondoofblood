@@ -10,7 +10,8 @@
 #include "audio/audio.h"
 #include "data/stage8_tables.h"
 #include "math/math.h"
-#include "object/object_own.h"
+#include "system/fault.h"
+#include "system/state.h"
 #include "object/stage8.h"
 #include "player/player.h"
 
@@ -22,38 +23,11 @@
 #define KIND_CHAIN_HEAD 0x22
 #define PACE_KEPT 0x87u                 /* the pace without bits 3 to 6 */
 
-/* The nest's own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t heading;                    /* the angle it moves at */
-    uint8_t wait;                       /* its frames once broken */
-    uint8_t sway;                       /* the angle of its speed's swing */
-    uint8_t bounces;                    /* its bounces coming in from the side */
-} Nest;
-OBJECT_OWN_FITS(Nest);
+#include "object/stage8_nest_own.h"   /* its own state's views: Nest, Whip */
 
-/* A whip piece's own state, which the nest sets. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* its frames before it lets go */
-    uint16_t angle;                     /* its angle, 8.8: the whole part is its heading */
-    uint16_t phase;                     /* its swing's phase: the high byte is the angle whose cosine swings it */
-    uint8_t step;                       /* its step in its phase's steps */
-    uint16_t speed;                     /* its speed, 8.8 */
-    uint8_t nest;                       /* the nest's slot */
-    uint8_t number;                     /* its number, 0 to 5 */
-    uint8_t burst_wait;                 /* its frames before it bursts, once the nest is broken */
-} Whip;
-OBJECT_OWN_FITS(Whip);
-
-/* The slot `by` away from `slot`. The reference works these out in a byte and indexes its object arrays with it (stage08_calls_c.c:1137,
-   1451, 1456; leaf_c.c:1422-1427): past the last slot it reads other memory, so a slot out of range stops the run. */
-static unsigned neighbour(const char *routine, unsigned slot, int by)
-{
-    unsigned n = slot + (unsigned)by;
-
-    if (n >= OBJECT_SLOTS)
-        stage8_stop(routine, "slot", n, OBJECT_SLOTS);
-    return n;
-}
+/* The nest's eye and whip pieces are in the slots after it. The reference works their slots out in a byte and indexes its object
+   arrays with it (stage08_calls_c.c:1137, 1451, 1456; leaf_c.c:1422-1427): past the last slot it reads other memory, so a slot out of
+   range is a fault and nothing is written to it. */
 
 static Nest *nest_of(Object *o) { return OBJECT_OWN(Nest, o); }
 static Whip *whip_of(Object *o) { return OBJECT_OWN(Whip, o); }
@@ -90,15 +64,25 @@ enum { NEST_START, NEST_WAIT_PLAYER, NEST_OPEN, NEST_HOME, NEST_BROKEN, NEST_FRO
  */
 static void break_when_hit(unsigned slot, Object *o)
 {
-    Object *eye = &g.objects[neighbour("BreakUpWhenHit0D5C", slot, 1)];
+    Object *eye;
 
+    if (slot + 1u >= OBJECT_SLOTS) {
+        fault("BreakUpWhenHit0D5C", "slot", slot + 1u, OBJECT_SLOTS);
+        return;
+    }
+    eye = &g.objects[slot + 1u];
     if ((o->hit_status & 0x80u) == 0 || o->state == NEST_BROKEN)
         return;
     eye->kind = KIND_PIECE;
     eye->state = 0;
     for (unsigned piece = 0; piece < STAGE8_WHIP_PIECES; piece++) {
-        Object *whip = &g.objects[neighbour("BreakUpWhenHit0D5C", slot, 2 + (int)piece)];
+        Object *whip;
 
+        if (slot + 2u + piece >= OBJECT_SLOTS) {
+            fault("BreakUpWhenHit0D5C", "slot", slot + 2u + piece, OBJECT_SLOTS);
+            continue;
+        }
+        whip = &g.objects[slot + 2u + piece];
         whip_of(whip)->burst_wait = stage8_nest_burst_wait(piece);
         whip->hitbox_on = 0;
         whip->pace &= PACE_KEPT;
@@ -115,8 +99,12 @@ static void break_when_hit(unsigned slot, Object *o)
  */
 static void start(unsigned slot, Object *o, Nest *n)
 {
-    unsigned eye = neighbour("StartWithKind26Partner0D5C", slot, 1);
+    unsigned eye = slot + 1u;
 
+    if (eye >= OBJECT_SLOTS) {
+        fault("StartWithKind26Partner0D5C", "slot", eye, OBJECT_SLOTS);
+        return;
+    }
     (void)object_load_record(slot);
     n->wait = NEST_BROKEN_FRAMES;
     object_clear(eye);
@@ -141,9 +129,13 @@ static void open(unsigned slot, Object *o)
     o->hitbox_on = OPEN_HITBOX;
     o->health = OPEN_HEALTH;
     for (unsigned piece = 0; piece < STAGE8_WHIP_PIECES; piece++) {
-        unsigned at = neighbour("SpawnSixKind27AfterAnim0D5C", slot, 2 + (int)piece);
+        unsigned at = slot + 2u + piece;
         Whip *w;
 
+        if (at >= OBJECT_SLOTS) {
+            fault("SpawnSixKind27AfterAnim0D5C", "slot", at, OBJECT_SLOTS);
+            continue;
+        }
         object_clear(at);
         object_start_at_place(KIND_WHIP, slot, at);
         w = whip_of(&g.objects[at]);
@@ -168,8 +160,13 @@ static void home(unsigned slot, Object *o, Nest *n)
     (void)object_play_list(slot, stage8_nest_home_list());
     if (o->start_arg == LEAVE_ARG && g.objects[LEAVE_SLOT].kind == KIND_CHAIN_HEAD) {
         if (object_px_y(o) >= FIRST_SCREEN_END) {   /* y_hi not 0: stage08_calls_c.c:1286 */
-            for (unsigned k = 0; k < LEAVE_SLOTS; k++)
-                object_clear(neighbour("HomeOnPlayerWavering0D5C", slot, (int)k));
+            for (unsigned k = 0; k < LEAVE_SLOTS; k++) {
+                if (slot + k >= OBJECT_SLOTS) {
+                    fault("HomeOnPlayerWavering0D5C", "slot", slot + k, OBJECT_SLOTS);
+                    continue;
+                }
+                object_clear(slot + k);
+            }
             return;
         }
         target = LEAVE_HEADING;
@@ -218,7 +215,8 @@ static void from_side(unsigned slot, Object *o, Nest *n)
         n->bounces++;
         break;
     default:                            /* the table ActBySubstate0D5C_275Jumps $BA87 holds 2 words, to the routine at $BA8B */
-        stage8_stop("kind $25 (ActBySubstate0D5C_275)", "substate", o->substate, 2);
+        fault("kind $25 (ActBySubstate0D5C_275)", "substate", o->substate, 2);
+        break;
     }
 }
 
@@ -248,7 +246,8 @@ void stage8_kind_25(unsigned slot)
         break;
     case NEST_FROM_SIDE: from_side(slot, o, n); break;
     default:                            /* the table ActByStateAfterHitCheck0D5CJumps $BA02 to the next routine at $BA0E holds 6 words */
-        stage8_stop("kind $25 (ActByStateAfterHitCheck0D5C)", "state", o->state, 6);
+        fault("kind $25 (ActByStateAfterHitCheck0D5C)", "state", o->state, 6);
+        break;
     }
 }
 
@@ -272,7 +271,11 @@ void stage8_kind_26(unsigned slot)
         (void)object_load_record(slot);
         return;
     }
-    nest = neighbour("FaceTowardPlayer0D5C", slot, -1);
+    nest = slot - 1u;
+    if (nest >= OBJECT_SLOTS) {         /* slot 0 has no slot below it */
+        fault("FaceTowardPlayer0D5C", "slot", nest, OBJECT_SLOTS);
+        return;
+    }
     o->sprite_attr = g.objects[nest].sprite_attr;
     object_copy_place(nest, slot);
     angle = angle_between(object_px_x(o), object_px_y(o), object_px_x(player), object_px_y(player));
@@ -298,8 +301,10 @@ static void ride_nest(unsigned slot, Object *o, Whip *w)
 {
     unsigned nest = w->nest;
 
-    if (nest >= OBJECT_SLOTS)           /* the reference's work byte L, read as a slot: RideLeaderThenRelease0D5C stage08_calls_c.c:1346 */
-        stage8_stop("RideLeaderThenRelease0D5C", "nest slot", nest, OBJECT_SLOTS);
+    if (nest >= OBJECT_SLOTS) {         /* the reference's work byte L, read as a slot: RideLeaderThenRelease0D5C stage08_calls_c.c:1346 */
+        fault("RideLeaderThenRelease0D5C", "nest slot", nest, OBJECT_SLOTS);
+        return;
+    }
     object_copy_place(nest, slot);
     if (g.objects[nest].state < NEST_HOMING)
         return;
@@ -316,12 +321,15 @@ static void ride_nest(unsigned slot, Object *o, Whip *w)
  */
 static void follow_and_move(unsigned slot, Object *o, const Whip *w)
 {
-    if (w->number != 0) {
-        object_copy_place(neighbour("FollowAndMoveAtAngle0D5C", slot, -1), slot);
-    } else {
-        object_copy_place(neighbour("FollowAndMoveAtAngle0D5C", slot, -2), slot);
-        o->y = (o->y + WHIP_BELOW_NEST) & OBJ_POS_MASK;
+    unsigned before = w->number != 0 ? slot - 1u : slot - 2u;
+
+    if (before >= OBJECT_SLOTS) {
+        fault("FollowAndMoveAtAngle0D5C", "slot", before, OBJECT_SLOTS);
+        return;
     }
+    object_copy_place(before, slot);
+    if (w->number == 0)
+        o->y = (o->y + WHIP_BELOW_NEST) & OBJ_POS_MASK;
     object_set_velocity_from_angle(o, (uint8_t)(w->angle >> 8), w->speed);
     object_apply_velocity(slot);
 }
@@ -336,8 +344,10 @@ static void swing(unsigned slot, Object *o, Whip *w)
 {
     unsigned room;
 
-    if (w->nest >= OBJECT_SLOTS)        /* work byte L as a slot: SwingAndSpeedUp0D5C stage08_calls_c.c:1385 */
-        stage8_stop("SwingAndSpeedUp0D5C", "nest slot", w->nest, OBJECT_SLOTS);
+    if (w->nest >= OBJECT_SLOTS) {      /* work byte L as a slot: SwingAndSpeedUp0D5C stage08_calls_c.c:1385 */
+        fault("SwingAndSpeedUp0D5C", "nest slot", w->nest, OBJECT_SLOTS);
+        return;
+    }
     o->sprite_attr = g.objects[w->nest].sprite_attr;
     follow_and_move(slot, o, w);
     if (w->burst_wait != 0 && --w->burst_wait == 0) {
@@ -372,6 +382,7 @@ void stage8_kind_27(unsigned slot)
     case 1: ride_nest(slot, o, w); break;
     case 2: swing(slot, o, w); break;
     default:                            /* the table ActByState0D5C_3EDJumps $BBFF to the routine at $BC05 holds 3 words */
-        stage8_stop("kind $27 (ActByState0D5C_3ED)", "state", o->state, 3);
+        fault("kind $27 (ActByState0D5C_3ED)", "state", o->state, 3);
+        break;
     }
 }

@@ -2,30 +2,14 @@
  * player_object_tables.c: the tables of Richter's objects (player_object_tables.h), over the tables as the game holds them
  * (player_object_data.h, written by tools/tablegen/gen_player_object.c from the player overlay). This file knows no address and
  * no place on the disc: it reads each table as the type it holds, and an index past the array's end (an index the game cannot give; see
- * player_object_data.h) ends the run.
+ * player_object_data.h) is a fault (system/fault.h), named by the table, and the reader reads the table's first element.
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "data/player_object_data.h"
 #include "data/player_object_tables.h"
-
-static void outside(const char *name, unsigned index, unsigned count)
-{
-    fprintf(stderr, "rondo: the table %s of Richter's objects has %u elements, none at %u (tools/tablegen/gen_player_object.c says which the game gives)\n",
-            name, count, index);
-    exit(1);
-}
-
-static unsigned in_table(const char *name, unsigned index, unsigned count)
-{
-    if (index >= count)
-        outside(name, index, count);
-    return index;
-}
+#include "system/fault.h"
 
 #define ELEMENTS(field) (unsigned)(sizeof player_object_data.field / sizeof player_object_data.field[0])
-#define AT(field, index) player_object_data.field[in_table(#field, index, ELEMENTS(field))]
+#define AT(field, index) player_object_data.field[fault_index(#field, "index", index, ELEMENTS(field))]
 
 /* One reader per table: the element `index`, in the table's own type. */
 #define TABLE(type, name, field) type name(unsigned index) { return AT(field, index); }
@@ -68,9 +52,8 @@ PlayerAnimList player_object_animation_list(unsigned animation)
     for (unsigned i = 0; i < player_object_data.animation_count; i++)
         if (player_object_data.animations[i].number == animation)
             return player_object_data.animations[i].list;
-    fprintf(stderr, "rondo: Richter's objects have no animation %u (tools/tablegen/gen_player_object.c names those they start)\n",
-            animation);
-    exit(1);
+    fault("player_object_animation_list", "animation", animation, player_object_data.animation_count);
+    return player_object_data.animations[0].list;
 }
 
 Kind13List player_object_kind13_list(unsigned index)
@@ -78,8 +61,8 @@ Kind13List player_object_kind13_list(unsigned index)
     Kind13List list = AT(kind13_lists, index);
 
     if (!list.pieces) {
-        fprintf(stderr, "rondo: kind $0D has no piece list %u (tools/tablegen/gen_player_object.c names the frames it shows)\n", index);
-        exit(1);
+        fault("player_object_kind13_list", "piece list", index, ELEMENTS(kind13_lists));
+        list = player_object_data.kind13_lists[0];
     }
     return list;
 }

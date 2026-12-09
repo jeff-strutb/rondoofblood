@@ -4,7 +4,7 @@
  * StageLoad of stage 4, not secret (the route object/loop.c objects_stage_bind binds stage4_objects for); no scene is loaded after
  * it while the stage's objects run (a section is a stream entry, object_stream_section, and the scenes loaded after the stage's last
  * section replace the stage). data/stage4_s2_tables.c reads them for the rest of the game. An array's length is the table's own entry
- * count on the disc (gen_stage4.c gives the extent of each); a reader checks its index against it and stops loudly past it.
+ * count on the disc (gen_stage4.c gives the extent of each); a reader checks its index against it and faults past it (system/fault.h).
  */
 #ifndef RONDO_STAGE4_S2_DATA_H
 #define RONDO_STAGE4_S2_DATA_H

@@ -12,6 +12,7 @@
 #include "player/maria_internal.h"
 #include "player/maria_kinds.h"
 #include "player/player_internal.h"
+#include "system/fault.h"
 
 /* Maria's object columns by the use kind 2 makes of them. */
 #define WALL_TURNS(o) (MARIA_OBJECT_OWN(o)->wall_turns)        /* the turns it has left at walls */
@@ -405,6 +406,7 @@ void maria_kind2(unsigned slot)
         break;
     default:
         /* MariaKind2States ($C951) has seven words (C95F C9A4 CA6F CB07 CB07 CB89 C9A4); the two after it are $D9A6 $8720 */
-        maria_stop_past_table("maria_kind2", g.objects[slot].state, KIND2_STATES);
+        fault("maria_kind2", "state", g.objects[slot].state, KIND2_STATES);
+        break;
     }
 }

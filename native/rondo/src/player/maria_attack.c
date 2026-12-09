@@ -18,6 +18,7 @@
 #include "player/maria_input.h"
 #include "player/maria_internal.h"
 #include "player/maria_twins.h"
+#include "system/fault.h"
 
 enum {
     SLOT_ATTACK = 3, SLOT_ATTACK_SECOND = 4, SLOT_ITEM = 5, SLOT_ITEM_SECOND = 8, SLOT_ITEM4_EXTRA = 9, SLOT_SEQUENCE = 15,
@@ -53,8 +54,7 @@ static void crash_start(uint8_t animation)
     /* MariaCrashKinds ($A3AD, read from the disc) gives 0D 00 0E 10 0F 0D 11 12 13 by item: item 1's 0 is no crash kind of the table's
        seven ($0D to $13, MariaCrashSounds $A3B6 and MariaCrashHandlers $A4F9 hold seven entries); the original takes it as kind less
        $0D in a byte (243) and reads past both tables */
-    if (index >= CRASH_KINDS)
-        maria_stop_past_table("maria_crash_start (the crash kind less $0D)", index, CRASH_KINDS);
+    index = (uint8_t)fault_index("crash_start", "crash kind less $0D", index, CRASH_KINDS);
     CRASH_KIND = index;
     sound = maria_crash_sound(index);
     if (sound != 0)
@@ -394,7 +394,8 @@ void maria_crash_phase(void)
     default:
         /* MariaCrashPhases ($A553, read from the disc) has three words, $A559, $A56B and $A58B; what follows ($9020, $ADB9) is not
            entries: a phase from 3 on has no routine in the original */
-        maria_stop_past_table("maria_crash_phase", CRASH_PHASE, 3);
+        fault("maria_crash_phase", "crash phase", CRASH_PHASE, 3);
+        break;
     }
 }
 
@@ -431,7 +432,8 @@ void maria_crash_phase_b(void)
     default:
         /* MariaCrashPhasesB ($A5C7, read from the disc) has three words, $A559, $A5CD and $A58B; what follows ($6B20, $A5A5) is not
            entries: a phase from 3 on has no routine in the original */
-        maria_stop_past_table("maria_crash_phase_b", CRASH_PHASE, 3);
+        fault("maria_crash_phase_b", "crash phase", CRASH_PHASE, 3);
+        break;
     }
 }
 
@@ -486,7 +488,8 @@ void maria_crash_frame(void)
     default:
         /* MariaCrashHandlers ($A4F9, read from the disc) has seven words, $A5C0, $A54C, $A5AD, $A5AD, $A507, $A507 and $A530; what
            follows ($D89C, $203B) is not entries: a kind from 7 on has no routine in the original */
-        maria_stop_past_table("maria_crash_frame", CRASH_KIND, CRASH_KINDS);
+        fault("maria_crash_frame", "crash kind", CRASH_KIND, CRASH_KINDS);
+        break;
     }
 }
 

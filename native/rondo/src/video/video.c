@@ -10,6 +10,7 @@
 
 #include "data/video_tables.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 #include "system/state.h"
 #include "video/raster.h"
 #include "video/video.h"
@@ -17,13 +18,6 @@
 #define CELLS (TILE_COUNT / CELL_TILES)
 #define DISPLAY_DELAY_FRAMES 4
 #define DEFAULT_ROWS 240u               /* ex_scrmod's 30 rows of tiles */
-
-/* A place outside the store, the map or the palette: the run stops, naming the routine, the value and the limit. */
-static void video_stop(const char *routine, const char *what, unsigned value, unsigned limit)
-{
-    fprintf(stderr, "rondo: %s: %s %u, the limit is %u\n", routine, what, value, limit);
-    exit(1);
-}
 
 /* The pattern store: a tile is its own 16 words; the array is keyed by the engine's tile number. */
 typedef struct Tile {
@@ -138,16 +132,15 @@ static npce_map_entry *grid_cell(unsigned shape, unsigned column, unsigned row)
     }
 }
 
-/* The cell at a place of the map now. A place outside the shape stops the run, naming the routine: every caller's place is inside it
-   (the columns and rows come from the tables the generator checked, from constants, or from the scroll kept to the map's size). */
+/* The cell at a place of the map now. A column or row outside the shape is a fault (column or row 0), naming the routine: every
+   caller's place is inside it (the columns and rows come from the tables the generator checked, from constants, or from the scroll
+   kept to the map's size). */
 static npce_map_entry *map_cell(const char *routine, unsigned column, unsigned row)
 {
     const MapSize *size = &map_sizes[map_shape];
 
-    if (column >= size->columns)
-        video_stop(routine, "map column", column, size->columns);
-    if (row >= size->rows)
-        video_stop(routine, "map row", row, size->rows);
+    column = fault_index(routine, "map column", column, size->columns);
+    row = fault_index(routine, "map row", row, size->rows);
     return grid_cell(map_shape, column, row);
 }
 
@@ -158,11 +151,14 @@ static npce_map_entry *map_cell(const char *routine, unsigned column, unsigned r
  */
 void map_shape_set(MapShape shape)
 {
-    const MapSize *from = &map_sizes[map_shape], *to = &map_sizes[shape];
+    const MapSize *from = &map_sizes[map_shape], *to;
     unsigned fc = 0, fr = 0, tc = 0, tr = 0;
 
-    if (shape >= MAP_SHAPES)
-        video_stop("map_shape_set", "map shape", (unsigned)shape, MAP_SHAPES);
+    if (shape >= MAP_SHAPES) {          /* a fault: the shape stays */
+        fault("map_shape_set", "map shape", (unsigned)shape, MAP_SHAPES);
+        return;
+    }
+    to = &map_sizes[shape];
     if (shape == map_shape)
         return;
     while (tr < to->rows) {
@@ -246,19 +242,19 @@ npce_map_entry map_get(unsigned column, unsigned row)
 /* ---- the tiles ---- */
 
 /* The word `word` of the tiles from tile `tile` on (`word` may pass 15, on into the next tiles): the tile must be inside the store
-   (TILE_COUNT tiles), or the run stops, naming the routine. */
+   (TILE_COUNT tiles); one past it is a fault, naming the routine, and the word is tile 0's. */
 static uint16_t *store_word(const char *routine, unsigned tile, unsigned word)
 {
-    unsigned t = tile + word / TILE_WORDS;
+    unsigned t = fault_index(routine, "tile", tile + word / TILE_WORDS, TILE_COUNT);
 
-    if (t >= TILE_COUNT)
-        video_stop(routine, "tile", t, TILE_COUNT);
     return &tile_store[t].word[word % TILE_WORDS];
 }
 
 static void tile_changed(unsigned tile, unsigned word)
 {
-    tile_dirty[tile + word / TILE_WORDS] = 1;       /* the tile was checked by store_word */
+    unsigned t = tile + word / TILE_WORDS;
+
+    tile_dirty[t < TILE_COUNT ? t : 0] = 1;         /* a tile past the store was a fault in store_word, which wrote tile 0 */
 }
 
 /*
@@ -322,10 +318,9 @@ void copy_step_words(const CopyStep *step, unsigned count)
         return;
     }
     /* A step with one side tile words and the other map entries does not exist: tablegen vram.c tg_check_copy_step makes a step with one
-       side from $1000 up (pattern words) a copy of pattern words on both sides, and fails on any other that crosses. */
-    fprintf(stderr, "rondo: copy_step_words: a copy step from %s to %s: the tables have none that crosses the map and the tile store\n",
-            step->from_tiles ? "tile words" : "map entries", step->to_tiles ? "tile words" : "map entries");
-    exit(1);
+       side from $1000 up (pattern words) a copy of pattern words on both sides, and fails on any other that crosses. One is a fault,
+       and copies nothing. */
+    fault("copy_step_words", "copy step crossing the map and the tile store (words)", count, 0);
 }
 
 /* ---- the palette ---- */
@@ -333,10 +328,12 @@ void copy_step_words(const CopyStep *step, unsigned count)
 void palette_write(uint16_t first, uint16_t count, const uint16_t *grb9)
 {
     /* every caller's run ends inside the 512 colours, from its own data: system/reset.c (colours 0 and $100), stage_effects.c (colour_index
-       checks, gen data proof in its comment; 0..255, $180..$1FF and 0..511 constants), menu/effects.c (palette_place stops first), menu/title.c
-       (palettes 0 to 3 of 16), raster_more.c ($101 + 15). A run past the end stops the run. */
-    if ((unsigned)first + count > PALETTE_COLOURS)
-        video_stop("palette_write", "palette colour run end", (unsigned)first + count, PALETTE_COLOURS);
+       checks, gen data proof in its comment; 0..255, $180..$1FF and 0..511 constants), menu/effects.c (palette_place keeps its runs inside),
+       menu/title.c (palettes 0 to 3 of 16), raster_more.c ($101 + 15). A run past the end is a fault, and is cut at the palette's end. */
+    if ((unsigned)first + count > PALETTE_COLOURS) {
+        fault("palette_write", "palette colour run end", (unsigned)first + count, PALETTE_COLOURS);
+        count = first < PALETTE_COLOURS ? (uint16_t)(PALETTE_COLOURS - first) : 0;
+    }
     for (uint16_t i = 0; i < count; i++)
         palette[first + i] = grb9[i] & 0x1FFu;
     palette_dirty = 1;
@@ -344,8 +341,14 @@ void palette_write(uint16_t first, uint16_t count, const uint16_t *grb9)
 
 void palette_read(uint16_t first, uint16_t count, uint16_t *out)
 {
-    if ((unsigned)first + count > PALETTE_COLOURS)
-        video_stop("palette_read", "palette colour run end", (unsigned)first + count, PALETTE_COLOURS);
+    if ((unsigned)first + count > PALETTE_COLOURS) {    /* a fault: the colours past the palette's end read as 0 */
+        uint16_t inside = first < PALETTE_COLOURS ? (uint16_t)(PALETTE_COLOURS - first) : 0;
+
+        fault("palette_read", "palette colour run end", (unsigned)first + count, PALETTE_COLOURS);
+        for (uint16_t i = inside; i < count; i++)
+            out[i] = 0;
+        count = inside;
+    }
     for (uint16_t i = 0; i < count; i++)
         out[i] = palette[first + i];
 }
@@ -403,8 +406,10 @@ void display_off(void)
 void screen_mode_set(uint8_t m)
 {
     /* every caller passes 0 (system/reset.c:35, system/start.c:57: the only two calls in src/), the tables hold SCREEN_MODES = 2 */
-    if (m >= SCREEN_MODES)
-        video_stop("screen_mode_set", "screen mode", m, SCREEN_MODES);
+    if (m >= SCREEN_MODES) {            /* a fault: the mode stays */
+        fault("screen_mode_set", "screen mode", m, SCREEN_MODES);
+        return;
+    }
     mode = m;
 }
 
@@ -605,7 +610,7 @@ void video_draw(void)
     }
     if (map_dirty) {
         /* The picture's form of the grid is the grid itself: every entry's tile is one of the engine's (0 to TILE_COUNT - 1). The data
-           gives no tile number with bit 11 (tablegen gen_camera.c, vram.c classify), so one here is a writer's fault and stops. */
+           gives no tile number with bit 11 (tablegen gen_camera.c, vram.c classify), so one here is a writer's fault, shown as tile 0. */
         static npce_map_entry shown[64 * 64];
         const MapSize *size = &map_sizes[map_shape];
 
@@ -613,8 +618,7 @@ void video_draw(void)
             for (unsigned c = 0; c < size->columns; c++) {
                 npce_map_entry e = *grid_cell(map_shape, c, r);
 
-                if (e.tile >= TILE_COUNT)
-                    video_stop("video_draw", "map entry tile", e.tile, TILE_COUNT);
+                e.tile = (uint16_t)fault_index("video_draw", "map entry tile", e.tile, TILE_COUNT);
                 shown[r * size->columns + c] = e;
             }
         }

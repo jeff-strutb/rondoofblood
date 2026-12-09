@@ -1,43 +1,29 @@
 /*
  * stage9_tables.c: the readers of stage 9's objects' tables (stage9_tables.h), over the tables as the game holds them
  * (stage9_data.h, written by tools/tablegen). A table that held a count of its own is read by an index checked against that count:
- * an index past it stops the run with a message naming the reader, the index and the count.
+ * an index past it is a fault (system/fault.h) naming the reader, and the reader reads the table's first entry.
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "data/stage9_data.h"
 #include "data/stage9_tables.h"
 #include "data/data_internal.h"
+#include "system/fault.h"
 
-/* A list a pick reaches that the tables have none for: a pick no code of the game gives (tools/tablegen gen_stage9.c names the
-   picks each list is written for). */
-static FrameList present(FrameList list, const char *what, unsigned index)
-{
-    if (!list) {
-        fprintf(stderr, "rondo: stage 9 has no %s list %u\n", what, index);
-        exit(1);
-    }
-    return list;
-}
-
-/* An index past a table's own entries: the original has no entry there. Say which reader, the index and the entry count, and stop. */
-static unsigned within(const char *reader, unsigned index, unsigned count)
-{
-    if (index >= count) {
-        fprintf(stderr, "rondo: %s: index %u is past the table's %u entries\n", reader, index, count);
-        exit(1);
-    }
-    return index;
-}
+/* The list a reader gives for one the tables have none of: no pairs, so it ends at its first step. */
+static const FrameListData no_list[1] = { { NULL, 0, NULL, 0 } };
 
 #define COUNT(a) ((unsigned)(sizeof(a) / sizeof((a)[0])))
-#define AT(reader, array, index) (stage9_data.array[within(reader, (index), COUNT(stage9_data.array))])
+#define AT(reader, array, index) (stage9_data.array[fault_index(reader, #array, (index), COUNT(stage9_data.array))])
 
 /* The list the toss table's word for the piece's list byte (0 to 3) names. */
 FrameList stage9_toss_list(unsigned index)
 {
-    return present(AT("stage9_toss_list", toss_lists, index), "toss", index);
+    FrameList found = AT("stage9_toss_list", toss_lists, index);
+
+    if (!found) {
+        fault("stage9_toss_list", "toss list", index, COUNT(stage9_data.toss_lists));
+        found = no_list;
+    }
+    return found;
 }
 
 FrameList stage9_chain_hang_list(void) { return stage9_data.chain_hang_list; }
@@ -99,11 +85,8 @@ uint8_t stage9_rider_act(unsigned sixteenths) { return stage9_data.rider_acts[da
    plus four bytes an act. */
 static const Stage9Speed *rider_speed(unsigned facing_left, unsigned act)
 {
-    if (act >= STAGE9_RIDER_ACTS) {
-        fprintf(stderr, "rondo: stage 9's rider has no act %u\n", act);
-        exit(1);
-    }
-    within("stage9_rider_vx/vy", facing_left, COUNT(stage9_data.rider_speeds));
+    act = fault_index("rider_speed", "act", act, STAGE9_RIDER_ACTS);
+    facing_left = fault_index("rider_speed", "facing", facing_left, COUNT(stage9_data.rider_speeds));
     return &stage9_data.rider_speeds[facing_left][act];
 }
 
@@ -127,7 +110,18 @@ int16_t stage9_diver_turn_speed(unsigned facing_left) { return AT("stage9_diver_
 int16_t stage9_diver_hop_speed(unsigned step) { return AT("stage9_diver_hop_speed", diver_hop_speeds, step); }
 int16_t stage9_diver_dive_speed(unsigned frame_step) { return AT("stage9_diver_dive_speed", diver_dive_speeds, frame_step); }
 int16_t stage9_diver_drift_speed(unsigned side) { return AT("stage9_diver_drift_speed", diver_drift_speeds, side); }
-FrameList stage9_diver_list(unsigned pick) { return present(stage9_data.diver_lists[pick & 3u], "diver", pick); }
+
+FrameList stage9_diver_list(unsigned pick)
+{
+    FrameList found = stage9_data.diver_lists[pick & 3u];
+
+    if (!found) {
+        fault("stage9_diver_list", "diver list", pick, 4u);
+        found = no_list;
+    }
+    return found;
+}
+
 uint8_t stage9_diver_wait(unsigned throws) { return stage9_data.diver_waits[throws & 0x03u]; }
 int16_t stage9_diver_leap_speed(unsigned half) { return stage9_data.diver_leap_speeds[data_index(half, 2u, __func__)]; }
 
@@ -150,7 +144,13 @@ uint8_t stage9_hopper_phase(unsigned pick) { return stage9_data.hopper_phases[pi
 
 FrameList stage9_hopper_air_list(unsigned hop)
 {
-    return present(AT("stage9_hopper_air_list", hopper_air_lists, hop), "hopper air", hop);
+    FrameList found = AT("stage9_hopper_air_list", hopper_air_lists, hop);
+
+    if (!found) {
+        fault("stage9_hopper_air_list", "hopper air list", hop, COUNT(stage9_data.hopper_air_lists));
+        found = no_list;
+    }
+    return found;
 }
 
 FrameList stage9_hopper_rest_list(unsigned which) { return stage9_data.hopper_rest_lists[which ? 1 : 0]; }
@@ -163,7 +163,13 @@ Stage9Spark stage9_swooper_spark(unsigned spark)
 
 FrameList stage9_swooper_list(unsigned pick)
 {
-    return present(AT("stage9_swooper_list", swooper_lists, pick), "swooper", pick);
+    FrameList found = AT("stage9_swooper_list", swooper_lists, pick);
+
+    if (!found) {
+        fault("stage9_swooper_list", "swooper list", pick, COUNT(stage9_data.swooper_lists));
+        found = no_list;
+    }
+    return found;
 }
 
 /* The original masks here: object/calls_b7.c:820 (the distance sum is masked to its low four bits). */
@@ -210,10 +216,7 @@ uint8_t stage9_switch_release_by_item(unsigned holds_item_7) { return stage9_dat
 /* A column of a set (object/stage9_water.c: 23 columns in the first set, 20 in the second, the bound of every loop over them). */
 static const Stage9Ripple *ripple_column(bool second_set, unsigned column)
 {
-    if (column >= (second_set ? STAGE9_RIPPLE_SET_B : STAGE9_RIPPLE_SET_A)) {
-        fprintf(stderr, "rondo: stage 9's ripple set has no column %u\n", column);
-        exit(1);
-    }
+    column = fault_index("ripple_column", "column", column, second_set ? STAGE9_RIPPLE_SET_B : STAGE9_RIPPLE_SET_A);
     return second_set ? &stage9_data.ripple_b[column] : &stage9_data.ripple_a[column];
 }
 
@@ -237,16 +240,23 @@ unsigned stage9_ripple_cells(bool second_set, bool up, unsigned column, uint16_t
 uint16_t stage9_message_text(uint8_t arg)
 {
     if (!AT("stage9_message_text", message_texts, arg).codes) {
-        fprintf(stderr, "rondo: stage 9 has no message text %u\n", (unsigned)arg);
-        exit(1);
+        fault("stage9_message_text", "message text", arg, COUNT(stage9_data.message_texts));
+        return 0;
     }
     return (uint16_t)arg;
 }
 
-/* The pair at glyph `glyph` of the text: the caller stops at the pair whose high byte is 0, which the text holds last. */
+/* The pair at glyph `glyph` of the text: the caller stops at the pair whose high byte is 0, which the text holds last. A text with
+   no pairs is a fault and gives that end pair at once. */
 uint16_t stage9_message_code(unsigned text, unsigned glyph)
 {
-    return AT("stage9_message_code", message_texts, text).codes[glyph];
+    const uint16_t *codes = AT("stage9_message_code", message_texts, text).codes;
+
+    if (!codes) {
+        fault("stage9_message_code", "message text", text, COUNT(stage9_data.message_texts));
+        return 0;
+    }
+    return codes[glyph];
 }
 
 TileWord stage9_message_glyph_place(uint8_t glyph) { return AT("stage9_message_glyph_place", message_glyph_places, glyph); }

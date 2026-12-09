@@ -3,9 +3,6 @@
  * things an enemy drops, the debris, the thrown item, the score marker), the stage objects that wait for a hit, and the stage's
  * own kinds.
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "object/object.h"
 #include "object/stage2.h"
 #include "object/stage4.h"
@@ -15,6 +12,7 @@
 #include "object/stage4_s4.h"
 #include "object/stage4_a.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 
 /*
  * @routine 07D9:313 DispatchByKind07D9 (kind 0 does nothing)
@@ -100,9 +98,8 @@ static void dispatch(unsigned slot)
     /* The original's table ends at entry 0x4D (77 entries); a kind whose wrapped entry is 0x4E to 0x80 indexes code bytes past the
      * table there, so the original has no handler for it. The stage's stream starts no such kind. */
     default:
-        fprintf(stderr, "rondo: DispatchByKind07D9: object kind 0x%02X (table entry 0x%02X) is past the table's last entry 0x4D\n",
-                kind, entry);
-        exit(1);
+        fault("DispatchByKind07D9", "table entry", entry, 0x4E);
+        break;
     }
 }
 

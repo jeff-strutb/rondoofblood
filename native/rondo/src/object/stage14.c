@@ -1,7 +1,7 @@
 /*
  * stage14.c: zStage 14's main route's object set: the dispatch by kind (kinds $01 to $55), which names the same common objects as stage 10's,
  * the gate, the stage objects that wait for a hit, and the stage's own kinds (stage14_*.c). A kind past the table's last entry ($55)
- * stops the run with a message.
+ * is a fault (system/fault.h).
  *
  * The stage's own kinds (kind, the record's routine where the record names it):
  *   $20  StartFrameByArg161F   $21  JumpByStateTable161E257
@@ -20,8 +20,6 @@
  *   $52  CopySlotsFlipped161F      $53  LoadRecordThenDriftAndCount $54  ExitByDoor161F
  *   $55  SwoopingBird161E
  */
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "object/gate.h"
 #include "object/object.h"
@@ -29,6 +27,7 @@
 #include "object/stage14.h"
 #include "object/stage2.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 
 #define LAST_ENTRY 0x55u   /* the table holds 85 words, kinds $01 to $55; the next words are $0060 and $0100, not code */
 
@@ -109,8 +108,8 @@ static void dispatch(unsigned slot)
     case 0x55: stage14_kind_55(slot); break;
     default:
         /* entry $56 and up: the table (kinds $01 to $55) ends at kind $55, and the words after it are not code */
-        fprintf(stderr, "rondo: stage 14 dispatch: kind $%02X (table entry $%02X) is past the table's last entry $%02X\n", kind, entry, LAST_ENTRY);
-        exit(1);
+        fault("stage 14 dispatch", "kind's table entry", entry, LAST_ENTRY + 1u);
+        break;
     }
 }
 

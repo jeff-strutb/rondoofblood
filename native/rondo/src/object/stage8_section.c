@@ -21,9 +21,7 @@
 #define TRIGGER_FLAG 0x80u              /* added to the hit box byte */
 #define KIND_TRIGGER 0xBB               /* past $80 the dispatch goes round: kind $3B's trigger (stage2_kind_27) */
 
-/* Kind $57's own state: the frames to its next leaper. */
-typedef OBJECT_OWN_VIEW { uint8_t wait; } Stage8Sender;
-OBJECT_OWN_FITS(Stage8Sender);
+#include "object/stage8_section_own.h"   /* its own state's view: Stage8Sender */
 
 /*
  * @routine 0D5B:0E6 BuildSection2AndClear0D5B

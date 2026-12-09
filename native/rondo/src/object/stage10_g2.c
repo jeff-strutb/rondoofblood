@@ -8,8 +8,6 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage10_g2_tables.h"
@@ -18,6 +16,7 @@
 #include "object/stage10_g2.h"
 #include "player/player.h"
 #include "player/player_terrain.h"
+#include "system/fault.h"
 
 #define HIT_DEAD 0x80u                  /* hit_status bit 7: the object has been hit dead */
 #define ATTR_FRONT 0x10u                /* sprite_attr bit 4 */
@@ -28,13 +27,6 @@
 static int free_slot(void)
 {
     return object_find_free(SLOT_FIRST_FREE, SLOT_END_FREE);
-}
-
-/* A state or substate the routine has no handler for stops the run with a message. */
-static void stop_unhandled(const char *routine, const char *what, unsigned value, unsigned limit)
-{
-    fprintf(stderr, "rondo: %s: %s %u has no handler (the table has entries up to %u)\n", routine, what, value, limit);
-    exit(1);
 }
 
 static void restart_animation(Object *o)
@@ -57,12 +49,7 @@ static void move_with_scroll_y(unsigned slot)
 
 /* ======================================== kind $2F: the walking shooter ======================================== */
 
-/* Kind $2F's own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* frames it waits before it fires (counted down while it stands) */
-    uint8_t cycle;                      /* counted on each time it picks its next act, the low three bits the pick */
-} Stage10Shooter;
-OBJECT_OWN_FITS(Stage10Shooter);
+#include "object/stage10_g2_own.h"   /* its own state's views: Stage10Shooter, Stage10RowPiece, Stage10Shot, Stage10Drifter, Stage10Waver, Stage10Starter, Stage10Crosser, Stage10Segment */
 
 enum ShooterState { SHOOTER_LOAD, SHOOTER_FACE, SHOOTER_WALK, SHOOTER_FIRE, SHOOTER_ROW };
 enum ShooterFire { FIRE_PICK, FIRE_TWICE, FIRE_END, FIRE_FRAME };
@@ -79,13 +66,6 @@ enum ShooterFire { FIRE_PICK, FIRE_TWICE, FIRE_END, FIRE_FRAME };
 #define ROW_KIND 0x25
 #define ROW_PIECES 8
 #define ROW_FRAME_BASE 0x8C
-
-/* Kind $25's own state, the one place (work_e) this kind sets it: the frame its start argument counts up from. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t unused_0;
-    uint8_t frame_base;                 /* work_e */
-} Stage10RowPiece;
-OBJECT_OWN_FITS(Stage10RowPiece);
 
 /*
  * @routine 101C:2AE HitSoundToState4_101C
@@ -355,7 +335,8 @@ void stage10_kind_2f(unsigned slot)
             break;
         default:
             /* JumpByPhaseTable101C381's table at $BB93 on the disc: four words ($BB9B $BBDA $BC6F $BCC6, the four handlers), then $089E */
-            stop_unhandled("stage10_kind_2f", "fire substate", o->substate, FIRE_FRAME);
+            fault("stage10_kind_2f", "fire substate", o->substate, FIRE_FRAME + 1u);
+            break;
         }
         break;
     case SHOOTER_ROW:
@@ -363,17 +344,12 @@ void stage10_kind_2f(unsigned slot)
         break;
     default:
         /* CheckedJump101C289's table at $BAA4: five words (states 0 to 4), then $A0BD, which is not a handler of this kind */
-        stop_unhandled("stage10_kind_2f", "state", o->state, SHOOTER_ROW);
+        fault("stage10_kind_2f", "state", o->state, SHOOTER_ROW + 1u);
+        break;
     }
 }
 
 /* ======================================== kind $30: the shot ======================================== */
-
-/* Kind $30's own state (the original's column $34B8). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t follow;                     /* work_d: frames it follows the player once struck */
-} Stage10Shot;
-OBJECT_OWN_FITS(Stage10Shot);
 
 enum ShotState { SHOT_LOAD, SHOT_FLY, SHOT_FOLLOW, SHOT_FALL };
 
@@ -504,17 +480,12 @@ void stage10_kind_30(unsigned slot)
         break;
     default:
         /* JumpByStateTable101C52B's table at $BD3D: four words (states 0 to 3), then $D220, which is not a handler of this kind */
-        stop_unhandled("stage10_kind_30", "state", o->state, SHOT_FALL);
+        fault("stage10_kind_30", "state", o->state, SHOT_FALL + 1u);
+        break;
     }
 }
 
 /* ======================================== kinds $31 and $32: the drifting background pieces ======================================== */
-
-/* Kind $31's own state (the original's column $34B8). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t pick;                       /* work_d: its slot's low two bits, which pick its X speed */
-} Stage10Drifter;
-OBJECT_OWN_FITS(Stage10Drifter);
 
 #define DRIFT_ATTR 0x10
 #define DRIFT_FLIP 0x80
@@ -587,16 +558,6 @@ void stage10_kind_32(unsigned slot)
 }
 
 /* ======================================== kinds $33 and $34: the rising waver and its starter ======================================== */
-
-/* Kind $33's own state (the original's columns $34B8 to $36C8). Kind $34 sets `pick` and `mode` when it starts one. */
-typedef OBJECT_OWN_VIEW {
-    uint16_t angle;                     /* work_d (high) and work_e (low): the angle its X speed waves by */
-    uint8_t list;                       /* work_f: the number of its frame list */
-    uint8_t pick;                       /* work_g: the starter's count, its low three bits pick its list, place and angle step */
-    uint8_t mode;                       /* work_h: the starter's low nibble; 0 it clears itself on a solid tile; bit 0 it waits to rise past Y $58 */
-    uint16_t step;                      /* work_i (low) and work_j (high): the angle's step */
-} Stage10Waver;
-OBJECT_OWN_FITS(Stage10Waver);
 
 #define WAVER_FLIP 0x80
 #define WAVER_Y 0xDC
@@ -680,14 +641,6 @@ void stage10_kind_33(unsigned slot)
     (void)object_play_list(slot, stage10_g2_waver_list(w->list));     /* JSR $40A8, RTS (1020:0B8): its list only, no drift */
 }
 
-/* Kind $34's own state (the original's columns $34B8 to $3568). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t delay;                      /* work_d: frames before it starts the next piece */
-    uint8_t mode;                       /* work_e: the start argument's low nibble, which the pieces take */
-    uint8_t started;                    /* work_f: pieces started, which the pieces take */
-} Stage10Starter;
-OBJECT_OWN_FITS(Stage10Starter);
-
 #define STARTER_SUB_MODE 0x03           /* in this game sub-mode it does nothing */
 #define STARTER_PIECE_KIND 0xB3         /* kind $33 with bit 7 set */
 #define STARTER_DELAY_BASE 0x10
@@ -743,14 +696,6 @@ void stage10_kind_34(unsigned slot)
 }
 
 /* ======================================== kind $37: the crossing flyer ======================================== */
-
-/* Kind $37's own state (the original's columns $34B8 and $3568). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t count;                      /* work_d: crossings to make before it goes on ($10 to $13) */
-    uint8_t unused_1;
-    uint8_t list;                       /* work_f: the number of its frame list */
-} Stage10Crosser;
-OBJECT_OWN_FITS(Stage10Crosser);
 
 enum CrosserState { CROSS_LOAD, CROSS_RUN, CROSS_TURN };
 
@@ -816,22 +761,6 @@ void stage10_kind_37(unsigned slot)
 }
 
 /* ======================================== kind $36: the boss's segments ======================================== */
-
-/* Kind $36's own state (the original's columns $34B8 to $3828). Slot $11 is the master: it signals which segment (by start
-   argument) is to come down; the others carry out the signal. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t heading;                    /* work_d: the angle it flies along */
-    uint16_t speed;                     /* work_e (high) and work_f (low): its speed while it homes */
-    uint8_t point;                      /* work_g: which of eight points it circles toward */
-    uint8_t count;                      /* work_h: frames left on the point it circles toward */
-    uint8_t timer;                      /* work_i: the master's frames to its next signal */
-    uint8_t wait;                       /* work_j: frames left of its gate's shutting or its homing */
-    uint8_t swell;                      /* work_k: the phase its circling speed swells by */
-    uint8_t step;                       /* work_l: the master's step in the signal table */
-    int8_t signal;                      /* work_m: the master's signal (-1 none, else the start argument that is to come down) */
-    uint8_t brought_down;               /* work_n: 1 once the master is hit: it rises instead of falling */
-} Stage10Segment;
-OBJECT_OWN_FITS(Stage10Segment);
 
 enum SegmentState { SEG_LOAD, SEG_GATE, SEG_CIRCLE, SEG_HOME, SEG_FALL };
 
@@ -978,7 +907,7 @@ static void segment_gate(Object *o, Stage10Segment *s)
 static void segment_circle(unsigned slot, Object *o, Stage10Segment *s)
 {
     const Object *master = &g.objects[SEG_MASTER];
-    int8_t signal = OBJECT_OWN(Stage10Segment, master)->signal;
+    int8_t signal = OBJECT_OWN(const Stage10Segment, master)->signal;
     Stage10G2Point point;
     uint16_t speed;
     uint8_t aim;
@@ -1103,6 +1032,7 @@ void stage10_kind_36(unsigned slot)
         break;
     default:
         /* CheckedJump101C76E's table at $BF86: five words (states 0 to 4), then $40BD, which is not a handler of this kind */
-        stop_unhandled("stage10_kind_36", "state", o->state, SEG_FALL);
+        fault("stage10_kind_36", "state", o->state, SEG_FALL + 1u);
+        break;
     }
 }

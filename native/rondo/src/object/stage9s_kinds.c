@@ -20,12 +20,7 @@
 #define DAMAGING_HIT 5
 #define SPARK_ATTR 0x10                 /* the sprite attribute its sparks and pieces take */
 
-/* the kinds here that step a list read it by their own place 0 (@routine 0F6B:711) and count with place 1 */
-typedef OBJECT_OWN_VIEW {
-    uint8_t list;                       /* place 0: the list (0 to 6) it steps */
-    uint8_t count;                      /* place 1: its wait */
-} Stage9sListed;
-OBJECT_OWN_FITS(Stage9sListed);
+#include "object/stage9s_kinds_own.h"   /* its own state's views: Stage9sListed, Stage9sParallax, Stage9sSway */
 
 static Stage9sListed *listed(unsigned slot)
 {
@@ -146,11 +141,6 @@ void stage9s_kind_25(unsigned slot)
     object_set_px_x(&g.objects[to], (uint16_t)((object_px_x(&g.objects[to]) + 0x100u) | 0x80u));
     object_clear(slot);
 }
-
-typedef OBJECT_OWN_VIEW {
-    uint16_t start_x;                   /* where it started on the screen (the original's places 0 and 1, low byte first) */
-} Stage9sParallax;
-OBJECT_OWN_FITS(Stage9sParallax);
 
 /* @routine 0F6B:0BF LoadRecordThenFollowScroll: kind $26. Its record, its start kept; then at its start moved by an eighth of the
    scroll's X (its first two screens), less the scroll. */
@@ -394,14 +384,6 @@ void stage9s_kind_31(unsigned slot)
     object_apply_velocity_y(slot);
     object_pull_down(o, 0x10, 3);       /* its fall held under 3 pixels a frame: at 3 or more, its whole part */
 }
-
-typedef OBJECT_OWN_VIEW {
-    uint8_t unused;                     /* place 0 */
-    uint8_t count;                      /* place 1: its wait */
-    uint8_t unused_2_to_7[6];
-    uint16_t angle;                     /* places 8 (high) and 9 (low): its sway's angle, 8.8 */
-} Stage9sSway;
-OBJECT_OWN_FITS(Stage9sSway);
 
 /* @routine 0F6D:382 RiseSwayThenGo0F6D: kind $30. Its record, sprite set 8, frame 4; it sinks ($80 a frame) swaying (its X speed the
    cosine of its angle, which turns on $0280 a frame) to Y $C4, where it rests with attribute $10 for $10 frames, then goes. */

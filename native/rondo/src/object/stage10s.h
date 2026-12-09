@@ -7,14 +7,7 @@
 
 #include "object/object.h"
 
-/* The riser's own state (kind $24); its spawner (kind $23) sets its pick. */
-typedef OBJECT_OWN_VIEW {
-    uint16_t sway;                      /* places 0 (angle) and 1 (fraction): its sway's angle, 8.8 */
-    uint8_t list;                       /* place 2: its list's number */
-    uint8_t pick;                       /* place 3: what its spawner gave it (its low 3 bits pick its list, offset and turn) */
-    uint16_t turn;                      /* places 4 (low) and 5 (high): what its sway turns by a frame */
-} Stage10sRiser;
-OBJECT_OWN_FITS(Stage10sRiser);
+#include "object/stage10s_h_own.h"   /* its own state's view: Stage10sRiser */
 
 /* stage10s_boss.c */
 void stage10s_kind_25(unsigned slot);

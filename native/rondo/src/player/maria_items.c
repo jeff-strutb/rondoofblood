@@ -17,6 +17,7 @@
 #include "object/object.h"
 #include "player/maria_d4.h"
 #include "player/maria_internal.h"
+#include "system/fault.h"
 
 /* Maria is object 0. */
 #define MARIA (&g.objects[0])
@@ -275,7 +276,8 @@ void maria_item3(unsigned slot)
     case 2: item3_rush(slot); break;
     default:
         /* MariaItem3States ($CF41) has three words (CF47 CF8F CFCA); the two after it are $D9A6 $8720, not code */
-        maria_stop_past_table("maria_item3", g.objects[slot].state, ITEM3_STATES);
+        fault("maria_item3", "state", g.objects[slot].state, ITEM3_STATES);
+        break;
     }
 }
 
@@ -477,10 +479,9 @@ void maria_item8(unsigned slot)
     o->vy = (int16_t)vy;
     maria_object_move(slot);
     /* the reference reads the hitbox column at hit_by_slot, a byte the hit test stored (maria_objects_items2.c:474-475); the column
-       is OBJECT_SLOTS long, so a larger value stops the run */
-    if (HIT_BY_SLOT(o) >= OBJECT_SLOTS)
-        maria_stop_past_table("maria_item8 hit_by_slot", HIT_BY_SLOT(o), OBJECT_SLOTS);
-    if (g.objects[HIT_BY_SLOT(o)].hitbox_on == STRUCK && (HIT_RESULT(o) == 1 || HIT_RESULT(o) == 2)) {
+       is OBJECT_SLOTS long, so a larger value is a fault and reads slot 0's */
+    if (g.objects[fault_index("maria_item8", "hit_by_slot", HIT_BY_SLOT(o), OBJECT_SLOTS)].hitbox_on == STRUCK
+        && (HIT_RESULT(o) == 1 || HIT_RESULT(o) == 2)) {
         ANIMATION_TIMER(o) = 1;
         HIT_RESULT(o) = 0;
         o->hitbox_on = 0;

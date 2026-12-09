@@ -3,7 +3,7 @@
  * There are eight channels; each holds a kind and runs once a frame, from the last down:
  *
  *   kind 1  plays a list of video-memory lists with a hold between them: no overlay of the front end starts one
- *           (tools/tablegen/gen_menu.c stops on one), so the channel stops the run with a message;
+ *           (tools/tablegen/gen_menu.c stops on one), so the channel is a fault;
  *   kind 3  steps a list of video-memory copies (the channel's word is its place in the list);
  *   any other kind runs one video-memory list and frees the channel.
  *
@@ -17,6 +17,7 @@
 #include "menu/menu.h"
 #include "menu/menu_internal.h"
 #include "menu/overlay_tables.h"
+#include "system/fault.h"
 #include "system/state.h"
 #include "video/video.h"
 
@@ -55,13 +56,16 @@ static void place_set(ListChannel *c, uint16_t place)
     c->word = place;
 }
 
-/* The channel's word (its step in its list of copies) set to the list's first. The set of tables holds no list of copies for an
-   overlay that starts no kind 3 channel; one that does start one is a missing table, and stops the run with a message. */
-static void load_copy_list(ListChannel *c)
+/* The channel's word (its step in its list of copies) set to the list's first; false when there is no list. The set of tables
+   holds no list of copies for an overlay that starts no kind 3 channel; one that does start one is a missing table, a fault. */
+static bool load_copy_list(ListChannel *c)
 {
-    if (tables->copy_list == 0)
-        menu_stop("load_copy_list", c->list, 0);
+    if (tables->copy_list == 0) {
+        fault("load_copy_list", "copy list (the set holds none)", c->list, 0);
+        return false;
+    }
     place_set(c, 0);
+    return true;
 }
 
 /* `count` words (0 is 256) of a step copied, in order, from its source to its destination: each side tile words or map entries by its own address. */
@@ -83,7 +87,10 @@ static void run_copies(ListChannel *c)
         return;
     if (c->place == 0) {
         c->place++;
-        load_copy_list(c);
+        if (!load_copy_list(c)) {               /* no list: the channel is freed, as at a list's end */
+            free_channel(c);
+            return;
+        }
     } else if (c->hold != 0) {
         c->hold--;
         return;
@@ -92,8 +99,11 @@ static void run_copies(ListChannel *c)
     for (;;) {
         const OverlayCopyStep *entry;
 
-        if (place_of(c) >= list->count)         /* the original's list ends at its end step; a place past the steps has none */
-            menu_stop("run_copies", place_of(c), list->count);
+        if (place_of(c) >= list->count) {       /* the original's list ends at its end step; a place past the steps has none */
+            fault("run_copies", "place", place_of(c), list->count);
+            free_channel(c);
+            return;
+        }
         entry = &list->steps[place_of(c)];
         if (entry->kind == COPY_STEP_END) {
             free_channel(c);
@@ -138,7 +148,7 @@ static void run_channel(ListChannel *c)
     if (c->kind == KIND_LISTS) {
         /* @routine 00C5:142 VramListFromTableA, @routine 00C5:151 VramListFromIndex: plays a list of video-memory lists with a hold
            between them. No overlay of the front end starts one (tools/tablegen/gen_menu.c stops on one), so it has no list. */
-        menu_stop("run_channel kind 1", c->list, 0);
+        fault("run_channel", "kind 1 list", c->list, 0);
     } else if (c->kind == KIND_COPIES) {
         run_copies(c);
     } else {

@@ -7,11 +7,9 @@
  * step 4, takes his facing and place and its speeds from the tables, and starts its flight; the other states are the flight, the
  * landing and the end.
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "audio/audio.h"
 #include "player/player_objects_internal.h"
+#include "system/fault.h"
 
 enum {
     /* kind 2 */
@@ -43,19 +41,8 @@ enum {
     SLOT_PAIR_NEXT = 1
 };
 
-/* The own state of kind 3, the boomerang. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t unused_0;
-    uint8_t boomerang_count;            /* steps counted; it is emptied at $FF */
-    uint8_t boomerang_trail;            /* frames since its last trail object */
-} BoomerangOwn;
-OBJECT_OWN_FITS(BoomerangOwn);
-/* The own state of kind 4, the flask, and of kind $0A, its flames. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t flask_marked;               /* kind 4: 1 once it landed on a marked floor */
-    uint8_t flask_flames;               /* the flames made so far in the line */
-} FlaskOwn;
-OBJECT_OWN_FITS(FlaskOwn);
+#include "player/player_items_objects_own.h"   /* its own state's views: BoomerangOwn, FlaskOwn */
+
 #define BOOMERANG_COUNT(o) (OBJECT_OWN(BoomerangOwn, o)->boomerang_count)
 #define BOOMERANG_TRAIL(o) (OBJECT_OWN(BoomerangOwn, o)->boomerang_trail)
 #define FLASK_MARKED(o) (OBJECT_OWN(FlaskOwn, o)->flask_marked)
@@ -340,8 +327,8 @@ void player_kind3_frame(unsigned slot)
     default:
         /* RichterKind3States (0xC653, sector $1BD off $653) has five words, states 0 to 4: C65D C68F C6C0 C729 C786; the words after
            them (D9A6, A8AD) are not handlers */
-        fprintf(stderr, "player_kind3_frame: state %u, the table has 5 states (0 to 4)\n", g.objects[slot].state);
-        exit(1);
+        fault("player_kind3_frame", "state", g.objects[slot].state, 5);
+        break;
     }
 }
 
@@ -495,8 +482,8 @@ void player_kind5_frame(unsigned slot)
     default:
         /* RichterKind5States (0xC85E, sector $1BE off $05E) has four words, states 0 to 3: C886 C8DF C952 C960; the words after them
            (0000, FEC0) are not handlers */
-        fprintf(stderr, "player_kind5_frame: state %u, the table has 4 states (0 to 3)\n", g.objects[slot].state);
-        exit(1);
+        fault("player_kind5_frame", "state", g.objects[slot].state, 4);
+        break;
     }
 }
 
@@ -529,8 +516,8 @@ void player_kind12_frame(unsigned slot)
     default:
         /* RichterKind12States (0xD065, sector $1BF off $065) has four words, states 0 to 3: D06D C8DF C952 C960; the words after them
            (D9A6, B620) are not handlers */
-        fprintf(stderr, "player_kind12_frame: state %u, the table has 4 states (0 to 3)\n", g.objects[slot].state);
-        exit(1);
+        fault("player_kind12_frame", "state", g.objects[slot].state, 4);
+        break;
     }
 }
 
@@ -789,8 +776,8 @@ void player_kind4_frame(unsigned slot)
     default:
         /* RichterKind4States (0xCB72, sector $1BE off $372) has six words, states 0 to 5: CB7E CBF1 CC55 CC92 CC9D CD31; the words
            after them (D9A6, A8AD) are not handlers */
-        fprintf(stderr, "player_kind4_frame: state %u, the table has 6 states (0 to 5)\n", g.objects[slot].state);
-        exit(1);
+        fault("player_kind4_frame", "state", g.objects[slot].state, 6);
+        break;
     }
 }
 
@@ -807,7 +794,7 @@ void player_kind10_frame(unsigned slot)
     default:
         /* RichterKind10States (0xCE19, sector $1BE off $619) has two words, states 0 and 1: CC9D CD31; the words after them (01A2,
            03E0) are not handlers */
-        fprintf(stderr, "player_kind10_frame: state %u, the table has 2 states (0 and 1)\n", g.objects[slot].state);
-        exit(1);
+        fault("player_kind10_frame", "state", g.objects[slot].state, 2);
+        break;
     }
 }

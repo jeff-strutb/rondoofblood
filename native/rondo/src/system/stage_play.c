@@ -5,9 +5,6 @@
  *
  * The sub-modes after the play are in stage_flow.c.
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "audio/audio.h"
 #include "hud/hud.h"
 #include "hud/hud_internal.h"
@@ -16,6 +13,7 @@
 #include "player/player_camera.h"
 #include "system/channels.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 #include "system/layers.h"
 #include "system/pad.h"
 #include "system/stage.h"
@@ -271,8 +269,8 @@ static void run_asked_step(void)
     default:
         /* StageSubStepPlay's table at $822D (sector 0x24D offset 0x22D) has 7 words, $823B $823C $823D $8260 $82A2 $82AD $82BA (0 and 1 a return, then
            sub-steps 2 to 6); the words after it, $6060 and $02A9, are not routines */
-        fprintf(stderr, "rondo: run_asked_step: sub-step %u is past the table's 7 steps\n", step);
-        exit(1);
+        fault("run_asked_step", "sub-step", step, 7);
+        break;
     }
 }
 
@@ -392,9 +390,10 @@ WaitRun stage_sub_play(void)
             return run;
         break;
     default:
-        /* `at` is this function's own resume point (0 to 8, set above); the original has no table for it */
-        fprintf(stderr, "rondo: stage_sub_play: resume point %u is past the last, 8\n", (unsigned)at);
-        exit(1);
+        /* `at` is this function's own resume point (0 to 8, set above); the original has no table for it. Past 8 the frame goes
+           on as after the player's move. */
+        fault("stage_sub_play", "resume point", at, 9);
+        break;
     }
     run_asked_step();
     at = 0;

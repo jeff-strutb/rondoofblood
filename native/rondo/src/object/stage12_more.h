@@ -20,18 +20,8 @@
 #ifndef RONDO_OBJECT_STAGE12_MORE_H
 #define RONDO_OBJECT_STAGE12_MORE_H
 
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "data/video_tables.h"
 #include "object/object.h"
-
-/* A state or substate past the last entry of the routine's jump table (the original runs the bytes after the table): the run stops. */
-static inline void stage12_stop_unhandled(const char *routine, const char *what, unsigned value, unsigned last)
-{
-    fprintf(stderr, "rondo: %s: %s %u has no handler (the table has entries up to %u)\n", routine, what, value, last);
-    exit(1);
-}
 
 /* stage12_more.c */
 void stage12_kind_23(unsigned slot);

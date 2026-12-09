@@ -10,7 +10,7 @@ What it links:
                  filed sector runs, from overlay_sectors.csv), fieldmap.gen.c (state_fields.csv as C)
   the traps      traps.gen.c: a function for every System Card entry the record calls and the machine does not define,
                  found from the linked objects' own undefined symbols (gen_traps.py), so none is stubbed by hand
-  the native     native/rondo/src/data, math and system/state.c (never main.c), with npce_shim.c for the three asset calls
+  the native     native/rondo/src/data, math, system/state.c and system/fault.c (never main.c), with npce_shim.c for the three asset calls
   the harness    unit_math.c, unit_proof.c, run.c
 
 It writes build/rondo/unit/unit_check. Every compile and link runs under the jobs `cpu-run` gave this command
@@ -125,7 +125,7 @@ def main():
     record = [s for s in record if os.sep + "include" + os.sep not in s]
     native = sorted(glob.glob(os.path.join(TOP, "native", "rondo", "src", "data", "*.c")) +
                     glob.glob(os.path.join(TOP, "native", "rondo", "src", "math", "*.c")) +
-                    [os.path.join(TOP, "native", "rondo", "src", "system", "state.c")])
+                    [os.path.join(TOP, "native", "rondo", "src", "system", f) for f in ("state.c", "fault.c")])
     harness = [os.path.join(HERE, f) for f in ("machine.c", "npce_shim.c", "unit_math.c", "unit_math_native.c", "unit_proof.c", "unit_proof_native.c", "run.c")]
     harness += [os.path.join(OUT, f) for f in ("routines.gen.c", "residency.gen.c", "fieldmap.gen.c")]
 

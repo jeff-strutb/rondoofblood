@@ -8,8 +8,6 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 #include "audio/audio.h"
@@ -20,16 +18,11 @@
 #include "object/stage10_g4.h"
 #include "player/player.h"
 #include "system/channels.h"
+#include "system/fault.h"
 #include "system/progress.h"
 
 #define HIT_DEAD 0x80u                  /* hit_status bit 7 */
 
-/* A state, substate or index the routine has no handler for stops the run with a message. */
-static void stop_unhandled(const char *routine, const char *what, unsigned value, unsigned limit)
-{
-    fprintf(stderr, "rondo: %s: %s %u is past the last handled one (%u)\n", routine, what, value, limit);
-    exit(1);
-}
 #define FREE_FIRST 0x30u                /* FindFreeSlotFrom30's range */
 #define FREE_END 0x40u
 
@@ -72,27 +65,7 @@ static void stop_unhandled(const char *routine, const char *what, unsigned value
 #define LEAD_MODE_FOLLOW 1              /* the pieces follow the trail */
 #define LEAD_MODE_LAUNCH 2              /* the pieces fly off on their own angles */
 
-/* The lead's own state (kind $41). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t angle;                      /* the angle it points; the trail's source */
-    uint16_t bob;                       /* its bob, 8.8; the whole part joins the angle in the trail */
-    uint8_t bob_phase;                  /* the angle its bob's cosine is taken of */
-    uint8_t frames;                     /* counted on each frame */
-    uint8_t way;                        /* which of the two walk speeds */
-    uint8_t count;                      /* frames to the next state 4; halved by a hard hit */
-    uint8_t mode;                       /* what the pieces do (LEAD_MODE_*; 0 they orbit) */
-    uint8_t turns;                      /* turns made; its low bit picks the aim's offset */
-} G4Lead;
-OBJECT_OWN_FITS(G4Lead);
-
-/* A piece's own state (kind $42). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t index;                      /* its number from 0, its lag in the trail and its frame */
-    uint8_t angle;                      /* the angle it flies along */
-    uint16_t speed;                     /* its speed, 8.8 */
-    uint8_t landed;                     /* 1 once piece $E has asked the ground */
-} G4Piece;
-OBJECT_OWN_FITS(G4Piece);
+#include "object/stage10_g4_own.h"   /* its own state's views: G4Lead, G4Piece, G4Spawner, G4Faller, G4Spill, G4Scout, G4ScoutRow */
 
 #define PIECE_TAIL_INDEX 0x0E           /* the piece that is hit-tested and that asks the ground */
 #define PIECE_SPEED 0x0500              /* 5 pixels a frame, 8.8 */
@@ -358,7 +331,8 @@ static void lead_turn_states(unsigned slot)
     case 2: lead_bob(slot); break;
     default:
         /* JumpByPhaseTable101E236's table at $CA48 on the disc: three words (substates 0 to 2), then $089E, which is no handler of this kind */
-        stop_unhandled("lead_turn_states", "state 4 substate", g.objects[slot].substate, 2);
+        fault("lead_turn_states", "state 4 substate", g.objects[slot].substate, 3);
+        break;
     }
 }
 
@@ -395,7 +369,8 @@ static void lead_states(unsigned slot)
     case LEAD_STATE_ROW: lead_row(slot); break;
     default:
         /* JumpByStateTable101E094's table at $C8A6: six words (states 0 to 5), then $D220, which is no handler of this kind */
-        stop_unhandled("lead_states", "state", g.objects[slot].state, LEAD_STATE_ROW);
+        fault("lead_states", "state", g.objects[slot].state, LEAD_STATE_ROW + 1u);
+        break;
     }
 }
 
@@ -496,9 +471,7 @@ static uint8_t piece_trail_angle(const G4Piece *p)
 {
     unsigned lag = g4_piece_lag(p->index);
 
-    if (lag >= TRAIL_BYTES)
-        stop_unhandled("piece_trail_angle", "lag", lag, TRAIL_BYTES - 1u);
-    return trail[lag];
+    return trail[fault_index("piece_trail_angle", "lag", lag, TRAIL_BYTES)];
 }
 
 /*
@@ -598,7 +571,8 @@ void stage10_kind_42(unsigned slot)
     case 3: piece_loop(slot); break;
     default:
         /* ByStateWhileSlot10IsC1_101E's table at $CBA7: four words (states 0 to 3), then $D220, which is no handler of this kind */
-        stop_unhandled("stage10_kind_42", "state", o->state, 3);
+        fault("stage10_kind_42", "state", o->state, 4);
+        break;
     }
 }
 
@@ -676,12 +650,6 @@ void stage10_kind_43(unsigned slot)
 #define SPAWN_WAIT_MASK 0x3Fu
 #define SPAWN_WAIT_STARTED_BASE 0x100u
 
-/* The spawner's own state (kind $44). */
-typedef OBJECT_OWN_VIEW {
-    uint16_t wait;                      /* places 0 and 1 (work_d, work_e): frames to its next try */
-} G4Spawner;
-OBJECT_OWN_FITS(G4Spawner);
-
 /*
  * @routine 101E:618 SpawnerPastStart101E
  * WHAT IT DOES: Kind $44. State 0 loads its record. Past the first $C0 of the level it counts its wait down; at 0 it starts a kind $45
@@ -734,16 +702,6 @@ void stage10_kind_44(unsigned slot)
 #define FALLER_LAST_SCREEN 1u           /* it is gone once its Y screen is this */
 #define FALLER_DROP_KIND 0x9D
 #define FALLER_DROP_BEAT 0x07u
-
-/* The faller's own state (kind $45). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t frames;                     /* counted on each frame */
-    uint8_t angle;                      /* the angle it flies along, in even values */
-    uint16_t speed;                     /* its speed, 8.8 */
-    uint8_t point;                      /* which of the eight points about the player it makes for */
-    uint8_t timer;                      /* frames left before it picks a point again */
-} G4Faller;
-OBJECT_OWN_FITS(G4Faller);
 
 /*
  * @routine 101E:68F HitToState2Frame101E
@@ -866,7 +824,8 @@ void stage10_kind_45(unsigned slot)
     case 2: faller_fall(slot); break;
     default:
         /* CheckedJump101E671's table at $CE89: three words (states 0 to 2), then $A8BD, which is no handler of this kind */
-        stop_unhandled("stage10_kind_45", "state", o->state, 2);
+        fault("stage10_kind_45", "state", o->state, 3);
+        break;
     }
 }
 
@@ -885,12 +844,6 @@ void stage10_kind_45(unsigned slot)
 #define SPILL_VY_BASE 0x20
 #define SPILL_VX_MASK 0x0Fu
 #define SPILL_VX_BASE (-0x18)
-
-/* The spill's own state (kind $48). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t count;                      /* frames of spilling left */
-} G4Spill;
-OBJECT_OWN_FITS(G4Spill);
 
 /*
  * @routine 101F:68F StateOnWhenSlot30Free101F
@@ -970,7 +923,8 @@ void stage10_kind_48(unsigned slot)
     case 3: spill_pour(slot); break;
     default:
         /* JumpByStateTable101F675's table at $D687: four words (states 0 to 3), then $6EAD, which is no handler of this kind */
-        stop_unhandled("stage10_kind_48", "state", o->state, 3);
+        fault("stage10_kind_48", "state", o->state, 4);
+        break;
     }
 }
 
@@ -1007,22 +961,6 @@ void stage10_kind_48(unsigned slot)
 #define SCOUT_ROWS 8u
 #define SCOUT_ROW_COUNT 0x8C
 #define SCOUT_CYCLE_MASK 0x07u
-
-/* The hopper's own state (kind $49). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t frames;                     /* counted on each frame */
-    uint8_t count;                      /* frames of a wait left */
-    uint8_t cycle;                      /* its turns made; picks the next by its low three bits */
-    bool kept;                          /* the start argument's bit 7, then true once its first wait is over */
-} G4Scout;
-OBJECT_OWN_FITS(G4Scout);
-
-/* The kind $25 objects it starts keep $8C where kind $25 reads its frame base (G1Piece in stage10_g1.c). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t unused_0;
-    uint8_t count;
-} G4ScoutRow;
-OBJECT_OWN_FITS(G4ScoutRow);
 
 static G4Scout *scout_of(unsigned slot)
 {
@@ -1142,17 +1080,19 @@ static void scout_wait_event(Object *o)
  * @routine 101C:6C0 FlyOffWhenSourceGone101C
  * WHAT IT DOES: State 1, substate 1. Once the slot its start argument names is empty it flies off at X speed -1 and Y speed -2 (turned
  * round when it faces left), frame $81, and the substate goes on. The reference reads the kind column at any start argument; a start
- * argument past the last slot has no slot here, and stops the run with a message. Kind $49 is started only by the stage's object
+ * argument past the last slot has no slot here: a fault, and it does not fly off. Kind $49 is started only by the stage's object
  * stream, which has three such records (gen/object_1019_data.c:202, :204, :205) with start arguments $18, $80 and $1A; scout_load
- * clears bit 7, so the arguments here are 24, 0 and 26, all below 88: the stop is not reachable from the disc's data.
+ * clears bit 7, so the arguments here are 24, 0 and 26, all below 88: the fault is not reachable from the disc's data.
  * WAITS: no.
  */
 static void scout_fly_off(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (o->start_arg >= OBJECT_SLOTS)
-        stop_unhandled("scout_fly_off", "start argument (a slot)", o->start_arg, OBJECT_SLOTS - 1u);
+    if (o->start_arg >= OBJECT_SLOTS) {
+        fault("scout_fly_off", "start argument (a slot)", o->start_arg, OBJECT_SLOTS);
+        return;
+    }
     if (g.objects[o->start_arg].kind != 0)
         return;
     o->vy = SCOUT_FLY_VY;
@@ -1218,7 +1158,8 @@ static void scout_wait(unsigned slot)
     case 3: scout_count_timer(slot); break;
     default:
         /* BySubstateUnlessWorkL101C's table at $BEA0: four words (substates 0 to 3), then $40BC, which is no handler of this kind */
-        stop_unhandled("scout_wait", "state 1 substate", o->substate, 3);
+        fault("scout_wait", "state 1 substate", o->substate, 4);
+        break;
     }
 }
 
@@ -1399,7 +1340,8 @@ static void scout_act(unsigned slot)
     case 3: scout_frame_list(slot); break;
     default:
         /* JumpByPhaseTable101C381's table at $BB93: four words (substates 0 to 3), then $089E, which is no handler of this kind */
-        stop_unhandled("scout_act", "state 3 substate", g.objects[slot].substate, 3);
+        fault("scout_act", "state 3 substate", g.objects[slot].substate, 4);
+        break;
     }
 }
 
@@ -1449,7 +1391,8 @@ void stage10_kind_49(unsigned slot)
     case SCOUT_STATE_ROW: scout_row(slot); break;
     default:
         /* CheckedJump101C64B's table at $BE66: five words (states 0 to 4), then $0720, which is no handler of this kind */
-        stop_unhandled("stage10_kind_49", "state", o->state, SCOUT_STATE_ROW);
+        fault("stage10_kind_49", "state", o->state, SCOUT_STATE_ROW + 1u);
+        break;
     }
 }
 

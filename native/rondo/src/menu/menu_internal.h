@@ -12,19 +12,10 @@
 #include "system/state.h"
 #include "video/video.h"
 
-
 /* ---- the file menu's cursor objects (file_cursor.c, name_entry.c) ---- */
 
-/* A cursor object's own state: the cursor value (on the name page, the grid column), whether it is on its way (CURSOR_MOVING),
-   the place it is sent to (X, Y) and the name page's grid row. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t value;
-    uint8_t on_its_way;
-    uint8_t target_x;
-    uint8_t target_y;
-    uint8_t row;
-} MenuCursor;
-OBJECT_OWN_FITS(MenuCursor);
+#include "menu/menu_internal_h_own.h"   /* its own state's views: MenuCursor, SceneObjectOwn */
+
 #define CURSOR_VALUE(o) (OBJECT_OWN(MenuCursor, o)->value)
 #define CURSOR_ROW(o) (OBJECT_OWN(MenuCursor, o)->row)
 #define CURSOR_TARGET_X(o) (OBJECT_OWN(MenuCursor, o)->target_x)
@@ -34,20 +25,6 @@ OBJECT_OWN_FITS(MenuCursor);
 
 /* ---- the scene objects (scene_objects.c, object.c) ---- */
 
-/* A scene object's own state. The frames it counts (its slide, hold or wait; the record names it the life timer). The character
-   page's objects (file_menu.c, file_pages.c): the character picture's start argument as last shown, and the flash beside it (0 at
-   rest, 2 to start its list afresh, 1 to go on). The glyph objects (scene object kind 1, glyph_objects.c), which the title's
-   script places (attract.c, ending.c, cutscene.c): the string it writes, the wait before its glide (one frame count), and the count of glyphs written and then of the glide's steps. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t timer;
-    uint8_t portrait_shown;
-    uint8_t flash_state;
-    uint8_t glyph_string;
-    uint16_t glyph_wait;                /* the frames left before the glide (columns 1 and 2) */
-    uint8_t glyph_count;
-    bool list_holds;                    /* a list-playing object (kind 2 of the cutscenes and the ending): its list's end leaves it where it is (the script's list number had bit 7) */
-} SceneObjectOwn;
-OBJECT_OWN_FITS(SceneObjectOwn);
 #define SCENE_OWN(o) OBJECT_OWN(SceneObjectOwn, o)
 #define PORTRAIT_SHOWN(o) (SCENE_OWN(o)->portrait_shown)
 #define FLASH_STATE(o) (SCENE_OWN(o)->flash_state)
@@ -65,10 +42,5 @@ void glyph_object_step(unsigned object);
 
 /* One frame of every scene object that has a kind (StepSceneObjects, @routine 00C2:16B). */
 void scene_objects_step(void);
-
-/* A value outside what a table, a dispatch or a list of the front end holds (`limit` entries): prints the routine, the value
-   and the limit to stderr and stops the run. */
-void menu_stop(const char *routine, unsigned value, unsigned limit) __attribute__((noreturn));
-
 
 #endif

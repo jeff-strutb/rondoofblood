@@ -13,6 +13,7 @@
 #include "object/terrain_grid.h"
 #include "player/player.h"
 #include "system/channels.h"
+#include "system/fault.h"
 #include "system/progress.h"
 #include "system/tile_script.h"
 #include "video/video.h"
@@ -31,13 +32,7 @@ static void add_vy(Object *o, int16_t add)
 
 /* ---- what the boss and others send ---- */
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t index;                      /* its frame less $12 */
-    uint8_t unused;
-    int16_t vx;                         /* its speeds after its first step (the original kept them high byte first) */
-    int16_t vy;
-} Stage6sScatterOwn;
-OBJECT_OWN_FITS(Stage6sScatterOwn);
+#include "object/stage6s_kinds_own.h"   /* its own state's views: Stage6sScatterOwn, Stage6sColumn, Stage6sWall, Stage6sGate, Stage6sRemains */
 
 /* @routine 0B4A:39F: up to 24 scatter pieces (kind $28) at its place from slot $20, each with its table entry. */
 void stage6s_send_scatter(unsigned slot)
@@ -104,12 +99,6 @@ void stage6s_kind_28(unsigned slot)
 
 /* ---- kind $29: the rising column ---- */
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t rises;
-    int8_t wait;                        /* frames to its next rise, counted down: below 0 once the count has run out */
-} Stage6sColumn;
-OBJECT_OWN_FITS(Stage6sColumn);
-
 /*
  * @routine 0B4A:4DC JumpByStateTable0B4A4DC
  * @routine 0B4A:4F4 LoadRecordFacingLeftRising
@@ -157,17 +146,11 @@ void stage6s_kind_29(unsigned slot)
         (void)record_object_event(slot);
         object_clear(slot);
         break;
-    default: stage6s_past_the_table("stage6s_kind_29", (unsigned)o->state, 3); break;
+    default: fault("stage6s_kind_29", "state", (unsigned)o->state, 3); break;
     }
 }
 
 /* ---- kind $2A: the cracked wall that holds the meat ---- */
-
-typedef OBJECT_OWN_VIEW {
-    uint8_t cracks;
-    uint8_t pieces_left;                /* (a thrown piece's) */
-} Stage6sWall;
-OBJECT_OWN_FITS(Stage6sWall);
 
 /* @routine 0B4A:608: eight wall pieces (thrown items, kind $9A) out to both sides, from its hitbox's height. */
 static void wall_pieces(unsigned slot)
@@ -251,7 +234,7 @@ void stage6s_kind_2a(unsigned slot)
         w->cracks = 3;
         o->state = 0;
         break;
-    default: stage6s_past_the_table("stage6s_kind_2a", (unsigned)o->state, 3); break;
+    default: fault("stage6s_kind_2a", "state", (unsigned)o->state, 3); break;
     }
 }
 
@@ -286,13 +269,6 @@ void stage6s_kind_31(unsigned slot)
 }
 
 /* ---- kind $23: the gate the boss bursts ---- */
-
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;
-    uint8_t place;                      /* the map row's place byte its burnt floor clears at */
-    uint8_t pushed;                     /* 1 once the boss has pushed it */
-} Stage6sGate;
-OBJECT_OWN_FITS(Stage6sGate);
 
 /* @routine 0B4A:752: four map entries, $10 apart, cleared from its place byte on. */
 static void burn_floor(const Object *o, Stage6sGate *gate)
@@ -544,7 +520,7 @@ void stage6s_kind_2e(unsigned slot)
         g.level_y_word = 0;
         object_clear(slot);
         break;
-    default: stage6s_past_the_table("stage6s_kind_2e", (unsigned)o->state, 3); break;
+    default: fault("stage6s_kind_2e", "state", (unsigned)o->state, 3); break;
     }
 }
 
@@ -581,17 +557,11 @@ void stage6s_kind_2c(unsigned slot)
         object_apply_gravity_unlimited(slot);
         object_apply_velocity(slot);
         break;
-    default: stage6s_past_the_table("stage6s_kind_2c", (unsigned)o->state, 4); break;
+    default: fault("stage6s_kind_2c", "state", (unsigned)o->state, 4); break;
     }
 }
 
 /* ---- kind $30: the boss's remains ---- */
-
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;
-    uint8_t dissolve;
-} Stage6sRemains;
-OBJECT_OWN_FITS(Stage6sRemains);
 
 /* @routine 0B4D:164 (and 0B4D:173, 0B4D:19E, 0B4D:1BD): of each of its seven patterns' 64 words, every fourth from the row the step's
    high bits name loses the bit its low bits name. */
@@ -640,6 +610,6 @@ void stage6s_kind_30(unsigned slot)
         r->dissolve = (uint8_t)((r->dissolve + 0x13u) & 0x3Fu);
         dissolve(r->dissolve);
         break;
-    default: stage6s_past_the_table("stage6s_kind_30", (unsigned)o->state, 2); break;
+    default: fault("stage6s_kind_30", "state", (unsigned)o->state, 2); break;
     }
 }

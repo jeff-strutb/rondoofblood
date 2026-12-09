@@ -15,6 +15,7 @@
 #include "menu/menu_internal.h"
 #include "system/channels.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 #include "system/state.h"
 #include "video/video.h"
 
@@ -84,10 +85,8 @@ STATE_KEEP(travel);
  */
 void menu_draw_slot_mark(void)
 {
-    unsigned mark = g.menu_slot_music[menu_chosen_slot()];
+    unsigned mark = fault_index("DrawSlotMark", "mark", g.menu_slot_music[menu_chosen_slot()], MUSIC_CHOICES);
 
-    if (mark >= MUSIC_CHOICES)
-        menu_stop("DrawSlotMark", mark, MUSIC_CHOICES);
     (void)menu_write_digits(MARK_NUMBER, mark + 1, MARK_DIGITS);
     menu_draw_file_text(file_menu_mark_text(mark));
 }
@@ -151,8 +150,10 @@ static MapPlace write_dim_digits(MapPlace at, uint32_t value, unsigned count)
     npce_map_entry entries[PRICE_DIGITS];
     uint32_t place = 1;
 
-    if (count > PRICE_DIGITS)
-        menu_stop("WriteDimHexByte", count, PRICE_DIGITS);
+    if (count > PRICE_DIGITS) {
+        fault("WriteDimHexByte", "digit count", count, PRICE_DIGITS);
+        count = PRICE_DIGITS;
+    }
     for (unsigned i = 1; i < count; i++)
         place *= 10u;
     for (unsigned i = 0; i < count; i++, place /= 10u)

@@ -15,6 +15,7 @@
 #include "player/maria_input.h"
 #include "player/maria_internal.h"
 #include "player/maria_twins.h"
+#include "system/fault.h"
 #include "video/picture_places.h"
 #include "video/video.h"
 
@@ -347,7 +348,8 @@ void maria_state_item4(void)
     default:
         /* MariaItem4Steps ($B6B7, read from the disc) has three words, $B6BD, $B76B and $B831; what follows ($3F20, $20BE) is not
            entries: a step from 3 on has no routine in the original */
-        maria_stop_past_table("maria_state_item4", SUBSTATE(maria()), STEP_COUNT);
+        fault("maria_state_item4", "step", SUBSTATE(maria()), STEP_COUNT);
+        break;
     }
 }
 

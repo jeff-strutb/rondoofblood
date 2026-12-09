@@ -6,8 +6,6 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage14_tables.h"
@@ -15,6 +13,7 @@
 #include "object/stage14.h"
 #include "object/stage5_level.h"
 #include "player/player.h"
+#include "system/fault.h"
 
 #define FIRST_SLOT_30 0x30u
 #define END_SLOT_30 0x40u
@@ -36,33 +35,7 @@
 #define SHOT_HEADINGS 3u                /* $C4A0: slots $12 to $14, then $C4A3 */
 #define BRUTE_PAIRS 2u                  /* $C6A2, $C789, $C7A2, $C7A6, $C4A3: by direction or facing */
 
-static void stop(const char *where, unsigned value, unsigned limit)
-{
-    fprintf(stderr, "rondo: stage14_boss.c %s: %u is past the %u entries of the table\n", where, value, limit);
-    exit(1);
-}
-
-static unsigned checked(const char *where, unsigned value, unsigned limit)
-{
-    if (value >= limit)
-        stop(where, value, limit);
-    return value;
-}
-
-/* Kind $4A's own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* place 0 (work_d): frames of what it is doing */
-    uint8_t frames;                     /* place 1 (work_e): counts every frame */
-    uint8_t angle;                      /* place 2 (work_f): the heading it flies on */
-    uint16_t speed;                     /* 8.8 */
-    uint8_t flight;                     /* place 7 (work_k): frames of its flight before it dives */
-    uint8_t near;                       /* place 8 (work_l): the slot of the strike it has found near it */
-    uint8_t attacks;                    /* place 9 (work_m): attacks begun */
-    uint8_t holding;                    /* place 10 (work_n): 1 once it holds the player */
-    int8_t held_dx;                     /* the player's offset from it in X while it holds him: the difference of the low bytes (stage0e_objects_c.c:1078-1081) */
-    int8_t held_dy;                     /* and in Y */
-} Stage14DragonOwn;
-OBJECT_OWN_FITS(Stage14DragonOwn);
+#include "object/stage14_boss_own.h"   /* its own state's views: Stage14DragonOwn, Stage14ShotOwn, Stage14BruteOwn */
 
 #define DRAGON_STATE_WAIT 1
 #define DRAGON_STATE_FLY 2
@@ -144,7 +117,7 @@ static void dragon_hold_player(unsigned slot)
     object_set_vx_whole(p, own->held_dx);
     object_set_vy_whole(p, own->held_dy);
     object_apply_velocity(PLAYER_SLOT);
-    off = (int8_t)(own->held_dx + stage14_hold_target(checked("hold target by its start argument", o->start_arg, HOLD_TARGETS)));
+    off = (int8_t)(own->held_dx + stage14_hold_target(fault_index("stage14_boss.c dragon_hold_player", "hold target by its start argument", o->start_arg, HOLD_TARGETS)));
     if (off != 0)
         own->held_dx = (int8_t)(own->held_dx + stage14_hold_step(off < 0 ? 1u : 0u));
     off = (int8_t)(own->held_dy - DRAGON_HELD_Y);
@@ -166,7 +139,7 @@ static void dragon_head_for_point(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Stage14DragonOwn *own = dragon_own(slot);
-    Stage14Point point = stage14_dragon_point(checked("point by its start argument", o->start_arg, DRAGON_ARGS));
+    Stage14Point point = stage14_dragon_point(fault_index("stage14_boss.c dragon_head_for_point", "point by its start argument", o->start_arg, DRAGON_ARGS));
     uint16_t point_x = point.x;
     uint16_t point_y = point.y;
     uint8_t aim, now;
@@ -355,7 +328,7 @@ static void dragon_rise_facing(unsigned slot)
 
     (void)object_play_list(slot, stage14_list(S14_LIST_DRAGON_SWOOP));
     dragon_hold_player(slot);
-    o->facing_left = stage14_dragon_facing(checked("facing by its start argument", o->start_arg, DRAGON_ARGS));
+    o->facing_left = stage14_dragon_facing(fault_index("stage14_boss.c dragon_rise_facing", "facing by its start argument", o->start_arg, DRAGON_ARGS));
     o->vy = -0x0100;
     object_apply_velocity_y(slot);
     if (--dragon_own(slot)->wait == 0) {
@@ -384,7 +357,7 @@ static void dragon_launch_player(unsigned slot)
     }
     if (step != FRAME_CHANGED || o->anim_step != DRAGON_TOSS_STEP)
         return;
-    p->vx = stage14_dragon_toss_vx(checked("toss speed by its start argument", o->start_arg, DRAGON_ARGS));
+    p->vx = stage14_dragon_toss_vx(fault_index("stage14_boss.c dragon_launch_player", "toss speed by its start argument", o->start_arg, DRAGON_ARGS));
     p->vy = DRAGON_TOSS_VY;
 }
 
@@ -398,7 +371,7 @@ static void dragon_attack(unsigned slot)
     case 4: dragon_three_shots(slot); break;
     case 5: dragon_rise_facing(slot); break;
     case 6: dragon_launch_player(slot); break;
-    default: stop("kind $4A attack substate", g.objects[slot].substate, DRAGON_ATTACK_SUBSTATES);
+    default: fault("stage14_boss.c dragon_attack", "kind $4A attack substate", g.objects[slot].substate, DRAGON_ATTACK_SUBSTATES); break;
     }
 }
 
@@ -417,7 +390,7 @@ static void dragon_aim(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Stage14DragonOwn *own = dragon_own(slot);
-    const Object *other = &g.objects[checked("the slot of the strike it found", own->near, DRAGON_NEAR_SLOT_END)];
+    const Object *other = &g.objects[fault_index("stage14_boss.c dragon_aim", "the slot of the strike it found", own->near, DRAGON_NEAR_SLOT_END)];
     uint8_t across = other->hitbox_dx;      /* added to the X as an unsigned byte (calls_b41.c:378-386) */
     uint16_t point_x;
     uint8_t aim;
@@ -448,7 +421,8 @@ static void dragon_aim(unsigned slot)
         o->state = DRAGON_STATE_FLY;
         break;
     default:
-        stop("kind $4A aim substate", o->substate, DRAGON_AIM_SUBSTATES);
+        fault("stage14_boss.c dragon_aim", "kind $4A aim substate", o->substate, DRAGON_AIM_SUBSTATES);
+        break;
     }
 }
 
@@ -523,9 +497,7 @@ static void dragon_check_strike(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (o->state >= DRAGON_STATE_FLAGS)
-        stop("kind $4A state against the strike table", o->state, DRAGON_STATE_FLAGS);
-    if (stage14_dragon_hit_allowed(o->state) == 0)
+    if (stage14_dragon_hit_allowed(fault_index("stage14_boss.c dragon_check_strike", "kind $4A state against the strike table", o->state, DRAGON_STATE_FLAGS)) == 0)
         return;
     if (object_px_x(o) >= 0x0100u || object_px_y(o) >= 0x0100u)    /* x_hi | y_hi != 0 (calls_b34.c:711-714) */
         return;
@@ -554,9 +526,7 @@ static void dragon_start_by_side(unsigned slot)
     } else if (player_x >= DRAGON_SIDE_UNTIL) {
         return;
     }
-    if (o->state >= DRAGON_STATE_FLAGS)
-        stop("kind $4A state against the side table", o->state, DRAGON_STATE_FLAGS);
-    if (stage14_dragon_side_allowed(o->state) == 0)
+    if (stage14_dragon_side_allowed(fault_index("stage14_boss.c dragon_start_by_side", "kind $4A state against the side table", o->state, DRAGON_STATE_FLAGS)) == 0)
         return;
     o->anim_step = 0;
     o->anim_timer = 0;
@@ -609,7 +579,7 @@ void stage14_kind_4a(unsigned slot)
     case DRAGON_STATE_ATTACK: dragon_attack(slot); break;
     case DRAGON_STATE_AIM: dragon_aim(slot); break;
     case DRAGON_STATE_FALL: dragon_fall(slot); break;
-    default: stop("kind $4A state", o->state, DRAGON_STATES);
+    default: fault("stage14_boss.c stage14_kind_4a", "kind $4A state", o->state, DRAGON_STATES); break;
     }
 }
 
@@ -638,14 +608,6 @@ void stage14_kind_4b(unsigned slot)
     object_set_velocity_from_angle(o, angle_between(object_px_x(o), object_px_y(o), object_px_x(p), object_px_y(p)), BAT_SPEED);
 }
 
-/* Kind $4C's own state: the shot that curves toward the player. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t heading;                    /* place 0 (work_d) */
-    uint16_t speed;                     /* 8.8 */
-    uint8_t life;                       /* place 3 (work_g): frames before it becomes kind $9C */
-} Stage14ShotOwn;
-OBJECT_OWN_FITS(Stage14ShotOwn);
-
 #define SHOT_SLOT_FIRST 0x12u
 #define SHOT_SPEED_START 0x0200u
 #define SHOT_LIFE 0xF0
@@ -669,8 +631,8 @@ void stage14_kind_4c(unsigned slot)
 
     if (o->state == 0) {
         (void)object_load_record(slot);
-        own->heading = (uint8_t)(stage14_bat_heading(checked("shot heading by its slot", slot - SHOT_SLOT_FIRST, SHOT_HEADINGS)) +
-                                stage14_bat_turn(checked("shot turn by its facing", o->facing_left, BRUTE_PAIRS)));
+        own->heading = (uint8_t)(stage14_bat_heading(fault_index("stage14_boss.c stage14_kind_4c", "shot heading by its slot", slot - SHOT_SLOT_FIRST, SHOT_HEADINGS)) +
+                                stage14_bat_turn(fault_index("stage14_boss.c stage14_kind_4c", "shot turn by its facing", o->facing_left, BRUTE_PAIRS)));
         own->speed = SHOT_SPEED_START;
         own->life = SHOT_LIFE;
         return;
@@ -689,15 +651,6 @@ void stage14_kind_4c(unsigned slot)
     own->heading = turn_angle_toward(own->heading, angle_between(object_px_x(o), object_px_y(o), object_px_x(p), object_px_y(p)),
                                      SHOT_TURN_STEP);
 }
-
-/* Kind $4D's own state: the brute. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t direction;                  /* place 1 (work_e): the pick of its walk's X speed: 0 right, 1 left */
-    uint8_t frames;                     /* place 2 (work_f): counts every frame */
-    uint8_t acts;                       /* place 3 (work_g): counts its acts: picks the count of its walk and its next act */
-    uint8_t walk;                       /* place 4 (work_h): frames of its walk before it turns to the other state */
-} Stage14BruteOwn;
-OBJECT_OWN_FITS(Stage14BruteOwn);
 
 #define BRUTE_STATE_LOAD 0
 #define BRUTE_STATE_WAKE 1
@@ -751,7 +704,7 @@ static void brute_walk(unsigned slot)
     Object *o = &g.objects[slot];
 
     (void)object_play_list(slot, stage14_list(S14_LIST_BRUTE_WALK));
-    o->vx = stage14_brute_walk_vx(checked("walk speed by its direction", OBJECT_OWN(Stage14BruteOwn, o)->direction, BRUTE_PAIRS));
+    o->vx = stage14_brute_walk_vx(fault_index("stage14_boss.c brute_walk", "walk speed by its direction", OBJECT_OWN(Stage14BruteOwn, o)->direction, BRUTE_PAIRS));
     (void)object_bounce_at_walls(slot, BRUTE_WALK_HEIGHT);
 }
 
@@ -837,7 +790,7 @@ static void brute_lunge(unsigned slot)
         sound_play(BRUTE_LUNGE_SOUND);
         object_sound_if_on_first_screen(BRUTE_LUNGE_SOUND_B, slot);
     }
-    o->vx = stage14_brute_lunge_vx(checked("lunge speed by its facing", o->facing_left, BRUTE_PAIRS));
+    o->vx = stage14_brute_lunge_vx(fault_index("stage14_boss.c brute_lunge", "lunge speed by its facing", o->facing_left, BRUTE_PAIRS));
     (void)object_bounce_at_walls(slot, BRUTE_WALK_HEIGHT);
 }
 
@@ -846,7 +799,7 @@ static void brute_speed(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    o->vx = stage14_brute_slide_vx(checked("slide speed by its facing", o->facing_left, BRUTE_PAIRS));
+    o->vx = stage14_brute_slide_vx(fault_index("stage14_boss.c brute_speed", "slide speed by its facing", o->facing_left, BRUTE_PAIRS));
     o->substate++;
 }
 
@@ -872,7 +825,7 @@ static void brute_slide(unsigned slot)
         o->vx = 0;
         return;
     }
-    o->vx = (int16_t)(o->vx + stage14_brute_slide_ease(checked("slide ease by its facing", o->facing_left, BRUTE_PAIRS)));
+    o->vx = (int16_t)(o->vx + stage14_brute_slide_ease(fault_index("stage14_boss.c brute_slide", "slide ease by its facing", o->facing_left, BRUTE_PAIRS)));
 }
 
 /*
@@ -887,7 +840,7 @@ static void brute_act(unsigned slot)
     case 1: brute_lunge(slot); break;
     case 2: brute_speed(slot); break;
     case 3: brute_slide(slot); break;
-    default: stop("kind $4D act substate", g.objects[slot].substate, BRUTE_ACT_SUBSTATES);
+    default: fault("stage14_boss.c brute_act", "kind $4D act substate", g.objects[slot].substate, BRUTE_ACT_SUBSTATES); break;
     }
 }
 
@@ -924,9 +877,7 @@ static void brute_face(unsigned slot)
 
     if ((OBJECT_OWN(Stage14BruteOwn, o)->frames & BRUTE_FACE_EVERY) != 0)
         return;
-    if (o->state >= BRUTE_FACE_STATES)
-        stop("kind $4D state against the facing table", o->state, BRUTE_FACE_STATES);
-    if (stage14_brute_face_state(o->state) == 0)
+    if (stage14_brute_face_state(fault_index("stage14_boss.c brute_face", "kind $4D state against the facing table", o->state, BRUTE_FACE_STATES)) == 0)
         return;
     o->facing_left = (uint8_t)(object_left_of_player(slot) ^ 1u);
 }
@@ -983,6 +934,6 @@ void stage14_kind_4d(unsigned slot)
     case BRUTE_STATE_BACK_OFF: brute_back_off(slot); break;
     case BRUTE_STATE_ACT: brute_act(slot); break;
     case BRUTE_STATE_BURST: brute_burst(slot); break;
-    default: stop("kind $4D state", o->state, BRUTE_STATES);
+    default: fault("stage14_boss.c stage14_kind_4d", "kind $4D state", o->state, BRUTE_STATES); break;
     }
 }

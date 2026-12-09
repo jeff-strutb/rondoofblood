@@ -11,6 +11,7 @@
 #include "math/math.h"
 #include "object/stage12_more.h"
 #include "player/player.h"
+#include "system/fault.h"
 
 #define HIT_DEAD 0x80u                  /* hit_status bit 7: it was hit */
 #define FREE_FIRST 0x30u                /* the free slots the kinds start things in: $30 to $3F */
@@ -34,22 +35,7 @@ static void restart_animation(Object *o)
 
 /* ---- kind $28: the first boss ---- */
 
-/* Its own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t angle;                      /* place 0 (work_d): the angle it flies at while it orbits */
-    uint8_t timer;                      /* place 1 (work_e): frames of a wait */
-    uint8_t frames;                     /* place 2 (work_f): counts every frame */
-    uint8_t shown;                      /* place 3 (work_g): the frame it shows when it is not flickered out */
-    uint8_t orbit;                      /* place 4 (work_h): frames of orbit left */
-    uint8_t cycle;                      /* place 5 (work_i): its next move's place in the cycle */
-} Stage12Boss;
-OBJECT_OWN_FITS(Stage12Boss);
-
-/* A piece a drip starts (kind $2B): its number is its first own byte, as stage12_kinds.c's. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t number;                     /* place 0 (work_d) */
-} Stage12DripPiece;
-OBJECT_OWN_FITS(Stage12DripPiece);
+#include "object/stage12_boss_own.h"   /* its own state's views: Stage12Boss, Stage12DripPiece, Stage12Debris */
 
 #define STATE_LOAD 0
 #define STATE_FLICKER 1
@@ -405,7 +391,7 @@ static void boss_moves(unsigned slot, Object *o)
     case 7: moves_drip(slot, o); break;
     case 8: moves_top(slot, o); break;
     case 9: moves_end(slot, o); break;
-    default: stage12_stop_unhandled("stage12 boss moves (JumpByPhaseTable12DB533)", "substate", o->substate, 9);
+    default: fault("stage12 boss moves (JumpByPhaseTable12DB533)", "substate", o->substate, 10); break;
     }
 }
 
@@ -500,7 +486,7 @@ static void boss_death(unsigned slot, Object *o)
     switch (o->substate) {
     case 0: death_stop(o); break;
     case 1: death_fall(slot, o); break;
-    default: stage12_stop_unhandled("stage12 boss death (JumpByPhaseTable12DB772)", "substate", o->substate, 1);
+    default: fault("stage12 boss death (JumpByPhaseTable12DB772)", "substate", o->substate, 2); break;
     }
 }
 
@@ -522,17 +508,11 @@ void stage12_kind_28(unsigned slot)
     case STATE_ORBIT: boss_orbit(slot, o); break;
     case STATE_MOVES: boss_moves(slot, o); break;
     case STATE_DEATH: boss_death(slot, o); break;
-    default: stage12_stop_unhandled("stage12_kind_28 (CheckedJump12DB418)", "state", o->state, 4);
+    default: fault("stage12_kind_28 (CheckedJump12DB418)", "state", o->state, 5); break;
     }
 }
 
 /* ---- kind $2A: the debris ---- */
-
-typedef OBJECT_OWN_VIEW {
-    uint8_t age;                        /* place 0 (work_d): counts every frame */
-    uint8_t wait;                       /* place 1 (work_e): frames it flies for */
-} Stage12Debris;
-OBJECT_OWN_FITS(Stage12Debris);
 
 #define DEBRIS_TOP_Y 0x18u              /* it ends at or above this Y on the first screen */
 
@@ -603,6 +583,6 @@ void stage12_kind_2a(unsigned slot)
     switch (o->state) {
     case 0: debris_load(slot, o); break;
     case 1: debris_fall(slot, o); break;
-    default: stage12_stop_unhandled("stage12_kind_2a (CheckedJump12DC0C8)", "state", o->state, 1);
+    default: fault("stage12_kind_2a (CheckedJump12DC0C8)", "state", o->state, 2); break;
     }
 }

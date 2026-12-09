@@ -5,9 +5,6 @@
  *
  * The kinds' own bytes are named by use below (PART_ANGLE and PART_WAIT, which kind $2B's swing uses, are in stage4_s2.h).
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "audio/audio.h"
 #include "data/object_tables.h"
 #include "data/stage4_s2_tables.h"
@@ -15,17 +12,12 @@
 #include "object/object.h"
 #include "object/stage4_s2.h"
 
-/* Kind $2C, the tail and the burning water: */
-typedef OBJECT_OWN_VIEW {
-    uint8_t ticks;                      /* frames it has run, counted up always: bit 2 picks the bob */
-    uint8_t wait;                       /* frames to its next state, or in the burning water to its counts */
-} Tail;
-OBJECT_OWN_FITS(Tail);
+#include "object/stage4_s2_d_own.h"   /* its own state's views: Tail, WalkerSpawner */
+#include "system/fault.h"
+
 #define TAIL_TICKS(o) (OBJECT_OWN(Tail, o)->ticks)
 #define TAIL_WAIT(o) (OBJECT_OWN(Tail, o)->wait)
-/* Kind $28, the walker spawner: frames to the next walker. */
-typedef OBJECT_OWN_VIEW { uint8_t wait; } WalkerSpawner;
-OBJECT_OWN_FITS(WalkerSpawner);
+
 #define SPAWN_WAIT(o) (OBJECT_OWN(WalkerSpawner, o)->wait)
 
 #define EMBER_FIRST 0x30u               /* FindFreeSlotFrom30: slots $30 to $3F */
@@ -206,8 +198,8 @@ void stage4_kind_2c(unsigned slot)
     /* The original's table has 5 entries (0 to 4), each named by a case above; a state past them indexes code bytes there, so the
      * original has no handler for it. */
     default:
-        fprintf(stderr, "rondo: stage4_kind_2c: state %u is past its table of 5 entries\n", (unsigned)(o->state));
-        exit(1);
+        fault("stage4_kind_2c", "state", o->state, 5);
+        break;
     }
 }
 
@@ -370,7 +362,7 @@ void stage4_kind_29(unsigned slot)
     /* The original's table has 4 entries (0 to 3), each named by a case above; a state past them indexes code bytes there, so the
      * original has no handler for it. */
     default:
-        fprintf(stderr, "rondo: stage4_kind_29: state %u is past its table of 4 entries\n", (unsigned)(g.objects[slot].state));
-        exit(1);
+        fault("stage4_kind_29", "state", g.objects[slot].state, 4);
+        break;
     }
 }

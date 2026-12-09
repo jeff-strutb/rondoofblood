@@ -145,7 +145,7 @@ uint32_t play_updates(uint32_t codes, uint32_t rate_mhz, uint32_t update_hz);
 uint32_t voice_frames(uint32_t codes, uint32_t rate_mhz);
 /* The rate a rate code plays at, in thousandths of a hertz. */
 uint32_t adpcm_rate_mhz(uint8_t rate);
-/* The rate code itself, which the unit takes in four bits: stops the run with a message for one over ADPCM_RATE_CODE_MAX. */
+/* The rate code itself, which the unit takes in four bits: is a fault (system/fault.h) for one over ADPCM_RATE_CODE_MAX. */
 #define ADPCM_RATE_CODE_MAX 15
 uint8_t adpcm_rate_code(uint8_t rate);
 

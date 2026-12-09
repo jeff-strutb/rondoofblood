@@ -18,12 +18,8 @@
 #include "video/video.h"
 
 #define GAUGE_OBJECT 85
-/* The gauge object's own state: the boss's life timer (not zero once the boss is done), and the flash's step. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t life_timer;
-    uint8_t flash_step;
-} GaugeOwn;
-OBJECT_OWN_FITS(GaugeOwn);
+#include "hud/gauge_own.h"   /* its own state's view: GaugeOwn */
+
 #define GAUGE_LIFE_TIMER(o) (OBJECT_OWN(GaugeOwn, o)->life_timer)
 #define FLASH_STEP(o) (OBJECT_OWN(GaugeOwn, o)->flash_step)
 #define TARGET_OBJECT 16

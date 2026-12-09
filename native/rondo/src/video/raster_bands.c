@@ -3,9 +3,8 @@
  * scroll is copied to the bands this frame's raster effect uses. It touches only the game's state, so the unit harness
  * links this file alone.
  */
-#include <stdio.h>
-#include <stdlib.h>
 
+#include "system/fault.h"
 #include "system/state.h"
 #include "video/video.h"
 
@@ -52,10 +51,7 @@ void bands_copy_start(uint8_t effect)
     };
 
     /* RasterEffects (disc sector 0x43 offset 0x4E9) holds 32 words, effects 0 to 31; the word after is code (01A2 F920) */
-    if (effect >= 32) {
-        fprintf(stderr, "rondo: bands_copy_start: raster effect %u, the table has 32\n", effect);
-        exit(1);
-    }
+    effect = (uint8_t)fault_index("bands_copy_start", "raster effect", effect, 32);
     for (unsigned row = first_row[effect]; row < COPY_ROWS; row++) {
         unsigned band = copies[row].band;
 

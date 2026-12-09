@@ -7,28 +7,15 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage11_more_tables.h"
 #include "math/math.h"
 #include "object/stage11.h"
 #include "object/stage11_more.h"
+#include "system/fault.h"
 
-/* The flyer's own state, at the original's places (work_d to work_k). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t unused_0;                   /* place 0 (work_d): not used by this kind */
-    uint8_t walk;                       /* place 1 (work_e): frames it turns for, then walks for */
-    uint16_t timer;                     /* places 2 and 3 (work_f, work_g): frames it walks and hops in state 5 before it is thrown up (state 8) */
-    uint8_t fade;                       /* place 4 (work_h): the frames its colour fades after its dive */
-    uint8_t phase;                      /* place 5 (work_i): the angle of its weave on Y */
-    uint8_t angle;                      /* place 6 (work_j): the angle of its sweep on X */
-    uint8_t bounces;                    /* place 7 (work_k): the bounces it has made */
-    uint8_t weave;                      /* frames it weaves for before it may dive: the original kept it in place 3 (work_g), where the timer takes
-                                           over at the dive; the two never live at once (the timer is read in state 5 only), so each is its own field */
-} Stage11Flyer;
-OBJECT_OWN_FITS(Stage11Flyer);
+#include "object/stage11_flyer_own.h"   /* its own state's view: Stage11Flyer */
 
 enum FlyerState { FLYER_START, FLYER_SWOOP, FLYER_WEAVE, FLYER_LAND, FLYER_TURN, FLYER_WALK, FLYER_SPIT, FLYER_BOUNCE, FLYER_THROW, FLYER_FALL };
 
@@ -66,13 +53,6 @@ enum FlyerState { FLYER_START, FLYER_SWOOP, FLYER_WEAVE, FLYER_LAND, FLYER_TURN,
 #define CLEAR_FAR_RIGHT 0x40u           /* when it stops off the screen: to the right from this X low byte on... */
 #define CLEAR_FAR_LEFT 0xC0u            /* ...or to the left below this one, it is gone */
 #define TERRAIN_REQUEST (PROBE_FLOOR | PROBE_WALL | PROBE_FLOOR_PUSH | PROBE_WALL_PUSH)
-
-/* A state the routine has no handler for stops the run with a message. */
-static void stop_unhandled(const char *routine, const char *what, unsigned value, unsigned limit)
-{
-    fprintf(stderr, "rondo: %s: %s %u has no handler (the table has entries up to %u)\n", routine, what, value, limit);
-    exit(1);
-}
 
 static Stage11Flyer *flyer_of(Object *o)
 {
@@ -523,6 +503,7 @@ void stage11_kind_25(unsigned slot)
     case FLYER_FALL: stage11_flash_fall_then_remove(slot); break;
     default:
         /* CheckedJump117C19B's table at $B9B3 on the disc (sector $1179): ten words ($BA19 .. $BE09), then the check's code */
-        stop_unhandled("stage11_kind_25", "state", o->state, FLYER_FALL);
+        fault("stage11_kind_25", "state", o->state, FLYER_FALL + 1u);
+        break;
     }
 }

@@ -14,12 +14,8 @@
 #include "object/stage5.h"
 #include "system/tile_script.h"
 
-/* Its own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t breaks;                     /* the breaks it has taken */
-    uint8_t piece;                      /* its record's number in the table (the start argument) */
-} BreakableTile;
-OBJECT_OWN_FITS(BreakableTile);
+#include "object/stage5_a_tile_own.h"   /* its own state's view: BreakableTile */
+
 #define BREAKS_TAKEN(o) (OBJECT_OWN(BreakableTile, o)->breaks)
 #define PIECE_NUMBER(o) (OBJECT_OWN(BreakableTile, o)->piece)
 
@@ -40,7 +36,7 @@ static uint8_t bit_mask(uint8_t index)
 /* The tile script the piece draws now: its record's script plus the breaks it has had. */
 static void draw_piece(const Object *o)
 {
-    draw_tile_script(o, (uint8_t)(stage5_tile_record(PIECE_NUMBER(o)).script + BREAKS_TAKEN(o)), 0);
+    draw_tile_script(o, (uint8_t)(stage5_tile_record(OBJECT_OWN(const BreakableTile, o)->piece).script + OBJECT_OWN(const BreakableTile, o)->breaks), 0);
 }
 
 /*

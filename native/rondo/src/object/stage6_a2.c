@@ -11,6 +11,7 @@
 #include "object/object.h"
 #include "object/stage5_level.h"
 #include "object/stage6.h"
+#include "system/fault.h"
 
 #define SOUND_BURST 0x19u
 #define SOUND_TURN 0x3Au
@@ -458,7 +459,7 @@ void stage6_kind_29(unsigned slot)
     case LEAPER_STATE_CHOOSE: stage6_face_player_then_choose(slot); break;
     case LEAPER_STATE_SPEED: stage6_set_speed_by_facing_and_step(slot); break;
     case LEAPER_STATE_FALL: stage6_fall_frame_then_land(slot); break;
-    default: stage6_past_the_table("stage6_kind_29", (unsigned)g.objects[slot].state, 6); break;
+    default: fault("stage6_kind_29", "state", (unsigned)g.objects[slot].state, 6); break;
     }
 }
 
@@ -540,7 +541,7 @@ void stage6_choose_by_player_distance(unsigned slot)
     case LEAPER_CHOICE_BY_CHANCE: stage6_pick_action_by_chance(slot); break;
     case LEAPER_CHOICE_BY_FACING: stage6_pick_action_by_chance_and_facing(slot); break;
     case LEAPER_CHOICE_LAST: stage6_set_work_d4(slot); break;
-    default: stage6_past_the_table("stage6_choose_by_player_distance", choice, 3); break;      /* the table holds only these three */
+    default: fault("stage6_choose_by_player_distance", "choice", choice, 3); break;      /* the table holds only these three */
     }
 }
 

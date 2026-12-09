@@ -3,13 +3,12 @@
  * and the read of his columns after the camera has moved him.
  */
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "player/player_internal.h"
 #include "player/player_state.h"
 #include "system/channels.h"
+#include "system/fault.h"
 
 enum {
     START_NEW_RUN = 0,                  /* g.stage_start: a new run: the item and the hearts too */
@@ -128,7 +127,8 @@ static void clear_keep_place(void)
  * $10 hearts), 1 the health ($5C), 3 the clear (his work and object cleared, kept where he is, live, hit timer 1), 2 the stand (the
  * item not yet used, standing), and each ends in the sound of the first frame. A value past 3 has no start: the table has four
  * words (PlayerStartHandlers, the disc at sector $1B9 offset $116: A14A A150 A167 A154, then 03F3 and C040, which are not
- * handlers), where the reference's C (richter_state.c RichterStart) takes anything past 2 as the clear.
+ * handlers), where the reference's C (richter_state.c RichterStart) takes anything past 2 as the clear. Here a value past 3 is a
+ * fault and takes the stand alone.
  * WAITS: no.
  */
 void player_start(void)
@@ -137,8 +137,8 @@ void player_start(void)
     uint8_t how = g.stage_start;
 
     if (how > START_CLEAR) {
-        fprintf(stderr, "player_start: stage start %u, the table has 4 starts (0 to 3)\n", (unsigned)how);
-        exit(1);
+        fault("player_start", "stage start", how, START_CLEAR + 1u);
+        how = START_STAND;
     }
     if (how == START_NEW_RUN) {
         ITEM_IN_HAND = 0;

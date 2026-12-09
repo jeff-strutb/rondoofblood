@@ -3,36 +3,16 @@
  * (stage4_a_data.h, written by tools/tablegen). Each indexes as the original's code did: in a byte where it took one, so a reader
  * gives what the original read for every index the game can pass.
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "data/stage4_a_data.h"
 #include "data/stage4_a_tables.h"
 #include "data/data_internal.h"
+#include "system/fault.h"
 
-/* A list a number reaches that the tables have none for: a number no table of the game gives (tools/tablegen gen_stage4.c names
-   the numbers each list is written for). */
-static FrameList present(FrameList list, const char *what, unsigned index)
-{
-    if (!list) {
-        fprintf(stderr, "rondo: stage 4 has no %s list %u\n", what, index);
-        exit(1);
-    }
-    return list;
-}
+/* The list a reader gives for one the tables have none of: no pairs, so it ends at its first step. A number no table of the game
+   gives (tools/tablegen gen_stage4.c names the numbers each list is written for) is a fault, and this list. */
+static const FrameListData no_list[1] = { { NULL, 0, NULL, 0 } };
 
 #define ENTRIES(table) (sizeof(table) / sizeof((table)[0]))
-
-/* An index past the table's entries: the tables hold the original's own entries (tools/tablegen gen_stage4.c says where each ends
-   and what the stream gives), so a bigger index is a fault of the caller. */
-static unsigned checked(const char *reader, unsigned index, unsigned entries)
-{
-    if (index >= entries) {
-        fprintf(stderr, "rondo: %s: index %u is past the table's %u entries\n", reader, index, entries);
-        exit(1);
-    }
-    return index;
-}
 
 /* Words by the count's low three bits, doubled in a byte. The original masks
  * the count inside the reading helper, `(count & 0x07) << 1`
@@ -58,35 +38,35 @@ Stage4Shard stage4_a_shard(unsigned shard)
 /* A word table at twice the number: six words. */
 FrameList stage4_a_fall_list(unsigned number)
 {
-    return stage4_a_data.fall_lists[checked("stage4_a_fall_list", number, ENTRIES(stage4_a_data.fall_lists))];
+    return stage4_a_data.fall_lists[fault_index("stage4_a_fall_list", "index", number, ENTRIES(stage4_a_data.fall_lists))];
 }
 
 FrameList stage4_a_arg_list(unsigned arg)
 {
-    return stage4_a_data.arg_lists[checked("stage4_a_arg_list", arg, ENTRIES(stage4_a_data.arg_lists))];
+    return stage4_a_data.arg_lists[fault_index("stage4_a_arg_list", "index", arg, ENTRIES(stage4_a_data.arg_lists))];
 }
 
 /* Two bytes an argument at twice the argument: four places. */
 Stage4LanternPlace stage4_a_lantern_place(unsigned arg)
 {
-    return stage4_a_data.lantern_places[checked("stage4_a_lantern_place", arg, ENTRIES(stage4_a_data.lantern_places))];
+    return stage4_a_data.lantern_places[fault_index("stage4_a_lantern_place", "index", arg, ENTRIES(stage4_a_data.lantern_places))];
 }
 
 /* Eight bytes a number at eight times the argument: four lanterns. */
 Stage4Lantern stage4_a_lantern(unsigned number)
 {
-    return stage4_a_data.lanterns[checked("stage4_a_lantern", number, ENTRIES(stage4_a_data.lanterns))];
+    return stage4_a_data.lanterns[fault_index("stage4_a_lantern", "index", number, ENTRIES(stage4_a_data.lanterns))];
 }
 
 uint8_t stage4_a_shard_frame(unsigned arg)
 {
-    return stage4_a_data.shard_frames[checked("stage4_a_shard_frame", arg, ENTRIES(stage4_a_data.shard_frames))];
+    return stage4_a_data.shard_frames[fault_index("stage4_a_shard_frame", "index", arg, ENTRIES(stage4_a_data.shard_frames))];
 }
 
 /* Four bytes an argument at four times the argument: four rows. */
 Stage4Velocity stage4_a_shard_speed(unsigned arg)
 {
-    return stage4_a_data.shard_speeds[checked("stage4_a_shard_speed", arg, ENTRIES(stage4_a_data.shard_speeds))];
+    return stage4_a_data.shard_speeds[fault_index("stage4_a_shard_speed", "index", arg, ENTRIES(stage4_a_data.shard_speeds))];
 }
 
 int16_t stage4_a_orbit_kick(unsigned side)
@@ -129,9 +109,11 @@ FrameList stage4_a_facing_list(unsigned number)
 {
     unsigned index = number;
 
-    if (index >= STAGE4_FACING_LISTS)
-        return present(NULL, "facing", index);
-    return present(stage4_a_data.facing_lists[index], "facing", index);
+    if (index >= STAGE4_FACING_LISTS || !stage4_a_data.facing_lists[index]) {
+        fault("stage4_a_facing_list", "facing list", index, STAGE4_FACING_LISTS);
+        return no_list;
+    }
+    return stage4_a_data.facing_lists[index];
 }
 
 /* The number is the entry of the word table. */
@@ -139,8 +121,10 @@ FrameList stage4_a_always_list(unsigned number)
 {
     unsigned index = number;
 
-    if (index >= STAGE4_ALWAYS_LISTS)
-        return present(NULL, "always-facing", index);
+    if (index >= STAGE4_ALWAYS_LISTS) {
+        fault("stage4_a_always_list", "always-facing list", index, STAGE4_ALWAYS_LISTS);
+        return no_list;
+    }
     return stage4_a_data.always_lists[index];
 }
 
@@ -152,7 +136,7 @@ int16_t stage4_a_charge_x(unsigned facing_left)
 /* A word at twice the argument's bits 1 to 7 over two: the caller has bit 7 clear, and the chargers' arguments are 0 and 2. */
 int16_t stage4_a_charge_y(unsigned arg)
 {
-    return stage4_a_data.charge_y[checked("stage4_a_charge_y", arg >> 1, ENTRIES(stage4_a_data.charge_y))];
+    return stage4_a_data.charge_y[fault_index("stage4_a_charge_y", "index", arg >> 1, ENTRIES(stage4_a_data.charge_y))];
 }
 
 /* Four bytes a row at four times the row, in a byte; the row is a nibble. */

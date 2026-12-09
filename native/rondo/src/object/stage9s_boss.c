@@ -17,6 +17,7 @@
 #include "player/player.h"
 #include "player/player_objects.h"
 #include "player/player_terrain.h"
+#include "system/fault.h"
 #include "system/pad.h"
 
 #define FLYER_SLOT 0x10u                /* the flyer, whose health the boss gauge shows */
@@ -790,7 +791,7 @@ void stage9s_kind_28(unsigned slot)
     case STATE_LUNGE: lunging(slot); break;
     case STATE_HURT: struck(slot); break;
     case STATE_DEAD: dead(slot); break;
-    default: stage9s_past_the_table("stage9s_kind_28", o->state, 15); break;   /* the table at $BBD2 has 15 entries */
+    default: fault("stage9s_kind_28", "state", o->state, 15); return;   /* the table at $BBD2 has 15 entries */
     }
     if (stage9s_boss_hittable(o->state) != 0)
         hitbox(slot);

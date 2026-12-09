@@ -2,13 +2,15 @@
  * cutscene_tables.c: the readers of the cutscene overlays' tables (cutscene_tables.h), over the tables as the game holds them
  * (cutscene_data.h, written by tools/tablegen). Each indexes as the original's code did.
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "data/cutscene_data.h"
 #include "data/cutscene_tables.h"
+#include "system/fault.h"
 
-/* A scene's place in the tables (cutscene_data.h): a scene that is not one of these is a fault of the caller. */
+/* The list a reader gives for one the tables have none of: no pairs, so it ends at its first step. */
+static const FrameListData no_list[1] = { { NULL, 0, NULL, 0 } };
+
+/* A scene's place in the tables (cutscene_data.h): a scene that is not one of these is a fault of the caller, and the first scene's
+   tables are read. */
 static const CutsceneSceneData *scene_of(unsigned scene)
 {
     switch (scene) {
@@ -23,8 +25,8 @@ static const CutsceneSceneData *scene_of(unsigned scene)
     case CUTSCENE_5C:
         return &cutscene_data.scenes[4];
     default:
-        fprintf(stderr, "cutscene: scene %02X has no overlay tables here\n", scene);
-        exit(1);
+        fault("cutscene_scene_of", "scene", scene, CUTSCENE_SCENES);
+        return &cutscene_data.scenes[0];
     }
 }
 
@@ -35,10 +37,7 @@ const CutsceneStep *cutscene_script(unsigned scene, unsigned index)
 
     if (s->scripts[1] == 0)
         return s->scripts[0];
-    if (index >= CUTSCENE_CHARACTERS) {
-        fprintf(stderr, "cutscene: scene %02X has no script for character %u\n", scene, index);
-        exit(1);
-    }
+    index = fault_index("cutscene_script", "character", index, CUTSCENE_CHARACTERS);
     return s->scripts[index];
 }
 
@@ -47,32 +46,23 @@ FrameList cutscene_frame_list(unsigned scene, unsigned list)
 {
     FrameList l;
 
-    if (list >= CUTSCENE_LISTS) {
-        fprintf(stderr, "rondo: scene %02X has no frame list %u (past its %u)\n", scene, list, CUTSCENE_LISTS);
-        exit(1);
-    }
+    list = fault_index("cutscene_frame_list", "frame list", list, CUTSCENE_LISTS);
     l = scene_of(scene)->lists[list];
     if (!l) {
-        fprintf(stderr, "rondo: scene %02X has no frame list %u\n", scene, list);
-        exit(1);
+        fault("cutscene_frame_list", "frame list", list, CUTSCENE_LISTS);
+        l = no_list;
     }
     return l;
 }
 
 int16_t cutscene_slide_speed(unsigned scene, unsigned axis, unsigned argument)
 {
-    if (argument >= CUTSCENE_SLIDE_ARGUMENTS) {
-        fprintf(stderr, "rondo: scene %02X has no slide for start argument %u\n", scene, argument);
-        exit(1);
-    }
+    argument = fault_index("cutscene_slide_speed", "start argument", argument, CUTSCENE_SLIDE_ARGUMENTS);
     return scene_of(scene)->slide_speeds[axis & 1u][argument];
 }
 
 uint8_t cutscene_5c_drifter(unsigned index)
 {
-    if (index >= CUTSCENE_DRIFTERS) {
-        fprintf(stderr, "rondo: scene $5C has no drifter %u\n", index);
-        exit(1);
-    }
+    index = fault_index("cutscene_5c_drifter", "drifter", index, CUTSCENE_DRIFTERS);
     return cutscene_data.drifters_5c[index];
 }

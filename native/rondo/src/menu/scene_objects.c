@@ -12,6 +12,7 @@
 #include "menu/menu.h"
 #include "menu/menu_internal.h"
 #include "system/channels.h"
+#include "system/fault.h"
 #include "system/pad.h"
 #include "system/reset.h"
 #include "system/state.h"
@@ -566,8 +567,10 @@ void scene_objects_step(void)
             continue;
         /* The kind table at 00C2:898A: 19 words, kind 1 first (0xA000 0x89B0 0x89C1 0x8A86 0x8AF0 0x8B19 0x8B85 0x8C6A 0x8C95 0x8D1C 0x8D81
            0x8DBB 0x8A1F 0x8A52 0x8E34 0x8E86 0x89EC 0x8A0E 0x8A6E); the words past it, 0xA8BD 0xD027, are the code of the first handler. */
-        if (kind > KINDS)
-            menu_stop("DispatchSceneObject", kind, KINDS);
+        if (kind > KINDS) {
+            fault("DispatchSceneObject", "kind", kind, KINDS);
+            continue;
+        }
         handlers[kind - 1](slot);
     }
 }

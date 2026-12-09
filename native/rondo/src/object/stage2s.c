@@ -15,14 +15,13 @@
  *   $28  CountFramesThenRunByState
  *   $29  LoadRecordRandomFlingOrFall
  */
-#include <stdio.h>
-#include <stdlib.h>
 #include "object/gate.h"
 #include "object/object.h"
 #include "object/secret_pickup.h"
 #include "object/stage2.h"
 #include "object/stage2s.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 
 /*
  * @routine 05C9:313 DispatchByKind05C9 (kind 0 does nothing)
@@ -84,8 +83,8 @@ static void dispatch(unsigned slot)
     case 0x28: stage2s_kind_28(slot); break;
     case 0x29: stage2s_kind_29(slot); break;
     default:
-        fprintf(stderr, "rondo: stage2s dispatch: kind $%02X (entry $%02X) is past the last of the overlay's 42 ($2A)\n", kind, entry);
-        exit(1);
+        fault("stage2s dispatch", "kind's table entry", entry, 0x2Bu);
+        break;
     }
 }
 

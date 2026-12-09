@@ -28,10 +28,7 @@ static uint8_t random_byte(void)
 
 /* ---- kind $22: the spewer ---- */
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t direction;                  /* place 0: counts its steps */
-} Stage12Spewer;
-OBJECT_OWN_FITS(Stage12Spewer);
+#include "object/stage12_kinds_own.h"   /* its own state's views: Stage12Spewer, Stage12Piece, Stage12Shield */
 
 #define SETTLE_X 0x020Cu                /* the level X it settles at */
 #define SETTLE_Y 0xA8u
@@ -118,11 +115,6 @@ void stage12_kind_26(unsigned slot)
 }
 
 /* ---- kind $2B: a piece thrown out by the shield's burst ---- */
-
-typedef OBJECT_OWN_VIEW {
-    uint8_t number;                     /* place 0: its number (0 to 7), which picks its speeds */
-} Stage12Piece;
-OBJECT_OWN_FITS(Stage12Piece);
 
 #define PIECE_FRAME 0x17u
 
@@ -378,11 +370,6 @@ void stage12_kind_3a(unsigned slot)
 #define SUB_MODE_OFF 0x04u
 #define BOUNCE_VY (-0x0200)             /* the player's Y speed when it throws him */
 #define BOUNCE_PAD_FRAMES 2u
-
-typedef OBJECT_OWN_VIEW {
-    uint8_t struck;                     /* place 0: 1 once struck lightly */
-} Stage12Shield;
-OBJECT_OWN_FITS(Stage12Shield);
 
 /*
  * @routine 12DE:783 ShieldOnSlot10_12DE

@@ -3,35 +3,22 @@
  * them (stage3s_data.h, written by tools/tablegen). Each reader indexes as the original's code did: an index in a byte where it
  * took one, so a reader gives what the original read for every index the game can pass.
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "data/stage3s_data.h"
 #include "data/stage3s_tables.h"
 #include "data/data_internal.h"
+#include "system/fault.h"
 
 #define ENTRIES(table) (sizeof(table) / sizeof((table)[0]))
-
-/* An index past the table's entries: the tables hold the original's own entries (tools/tablegen gen_stage3s.c says where each ends),
-   so a bigger index is a fault of the caller. */
-static unsigned checked(const char *reader, unsigned index, unsigned entries)
-{
-    if (index >= entries) {
-        fprintf(stderr, "rondo: %s: index %u is past the table's %u entries\n", reader, index, entries);
-        exit(1);
-    }
-    return index;
-}
 
 /* A word by the start argument (the original's word at twice it): kinds $27 and $28 are placed with the arguments 0 to 3. */
 uint16_t stage3s_rising_block_y(unsigned arg)
 {
-    return stage3s_data.rising_block_ys[checked("stage3s_rising_block_y", arg, ENTRIES(stage3s_data.rising_block_ys))];
+    return stage3s_data.rising_block_ys[fault_index("stage3s_rising_block_y", "index", arg, ENTRIES(stage3s_data.rising_block_ys))];
 }
 
 uint16_t stage3s_level_block_y(unsigned arg)
 {
-    return stage3s_data.level_block_ys[checked("stage3s_level_block_y", arg, ENTRIES(stage3s_data.level_block_ys))];
+    return stage3s_data.level_block_ys[fault_index("stage3s_level_block_y", "index", arg, ENTRIES(stage3s_data.level_block_ys))];
 }
 
 FrameList stage3s_rising_piece_list(void)
@@ -135,27 +122,27 @@ uint8_t stage3s_segment_lag(unsigned segment)
 {
     if (segment == ENTRIES(stage3s_data.segment_lags))
         return stage3s_data.segment_lags_past[0];
-    return stage3s_data.segment_lags[checked("stage3s_segment_lag", segment, ENTRIES(stage3s_data.segment_lags))];
+    return stage3s_data.segment_lags[fault_index("stage3s_segment_lag", "index", segment, ENTRIES(stage3s_data.segment_lags))];
 }
 
 uint8_t stage3s_segment_lag_short(unsigned segment)
 {
     if (segment == ENTRIES(stage3s_data.segment_lags_short))
         return stage3s_data.segment_lags_short_past[0];
-    return stage3s_data.segment_lags_short[checked("stage3s_segment_lag_short", segment, ENTRIES(stage3s_data.segment_lags_short))];
+    return stage3s_data.segment_lags_short[fault_index("stage3s_segment_lag_short", "index", segment, ENTRIES(stage3s_data.segment_lags_short))];
 }
 
 uint8_t stage3s_segment_frame(unsigned segment)
 {
-    return stage3s_data.segment_frames[checked("stage3s_segment_frame", segment, ENTRIES(stage3s_data.segment_frames))];
+    return stage3s_data.segment_frames[fault_index("stage3s_segment_frame", "index", segment, ENTRIES(stage3s_data.segment_frames))];
 }
 
 uint8_t stage3s_segment_half_size(unsigned frame_less_one)
 {
-    return stage3s_data.segment_half_sizes[checked("stage3s_segment_half_size", frame_less_one, ENTRIES(stage3s_data.segment_half_sizes))];
+    return stage3s_data.segment_half_sizes[fault_index("stage3s_segment_half_size", "index", frame_less_one, ENTRIES(stage3s_data.segment_half_sizes))];
 }
 
 int16_t stage3s_thrown_vx(unsigned n)
 {
-    return stage3s_data.thrown_vxs[checked("stage3s_thrown_vx", n, ENTRIES(stage3s_data.thrown_vxs))];
+    return stage3s_data.thrown_vxs[fault_index("stage3s_thrown_vx", "index", n, ENTRIES(stage3s_data.thrown_vxs))];
 }

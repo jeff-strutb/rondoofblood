@@ -3,14 +3,13 @@
  * the six states its table at $BADE names: src/rondo/object/enemies_l8_st13.c and stage_pickups.c). It flies at the player,
  * can be hit, and when it reaches the boss's slot ($19) hurts it; hit with the order 2 it goes to state 5, which slows and flies away.
  */
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/object_tables.h"
 #include "math/math.h"
 #include "object/object.h"
 #include "object/stage1_boss.h"
+#include "system/fault.h"
 
 #define BOSS_SLOT 0x19u
 #define BOSS_PIECE_SLOT 0x18u
@@ -200,8 +199,8 @@ static void state_4(unsigned slot)
     case 1: sub_1(slot); break;
     case 2: sub_2(slot); break;
     default:
-        fprintf(stderr, "rondo: state_4 (fireball): sub-state %u is outside 0 to 2\n", (unsigned)(g.objects[slot].substate));
-        exit(1);
+        fault("state_4", "substate", g.objects[slot].substate, 3);
+        break;
     }
 }
 
@@ -255,8 +254,8 @@ void object_kind_29(unsigned slot)
 
     sound_when_hurt(o);
     if (o->state >= 6) {
-        fprintf(stderr, "rondo: object_kind_29 (fireball): state %u is past its table of 6\n", (unsigned)(o->state));
-        exit(1);
+        fault("object_kind_29", "state", o->state, 6);
+        return;
     }
     states[o->state](slot);
 }

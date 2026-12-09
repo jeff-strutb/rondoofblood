@@ -4,8 +4,6 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage10s_tables.h"
@@ -13,14 +11,8 @@
 #include "object/stage10s.h"
 #include "player/player.h"
 #include "system/channels.h"
+#include "system/fault.h"
 #include "system/progress.h"
-
-/* A state past the last entry of the routine's jump table (the original runs the bytes after the table): the run stops. */
-static void stop_unhandled(const char *routine, unsigned state, unsigned last)
-{
-    fprintf(stderr, "rondo: %s: state %u has no handler (the table has entries up to %u)\n", routine, state, last);
-    exit(1);
-}
 
 #define SHAFT_STREAM 20u
 #define BOSS_SLOT 0x10u                 /* the boss, whose frame and state these follow */
@@ -82,16 +74,12 @@ void stage10s_kind_21(unsigned slot)
         object_clear(slot);
         break;
     default:
-        stop_unhandled("stage10s_kind_21 (JumpByStateTable10CD319, table $C32B)", o->state, 2);
+        fault("stage10s_kind_21 (JumpByStateTable10CD319, table $C32B)", "state", o->state, 3);
+        break;
     }
 }
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* place 0: frames before it may send again */
-    uint8_t unused_1;
-    uint8_t sent;                       /* place 2: sends made: each riser's pick */
-} Stage10sSpawner;
-OBJECT_OWN_FITS(Stage10sSpawner);
+#include "object/stage10s_kinds_own.h"   /* its own state's views: Stage10sSpawner, Stage10sBat, Stage10sFlash, Stage10sSeeker */
 
 /* @routine 10CD:39D RearmWhileLow10CD: kind $23. Its record; with the player at Y $F0 or lower (or on a lower screen) and its wait
    out, a riser (kind $24) in a free slot from $30, given its sends made and its facing its start argument; then a wait of 6 to 21.
@@ -170,13 +158,6 @@ void stage10s_kind_24(unsigned slot)
     r->sway = (uint16_t)(r->sway + r->turn);
 }
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t angle;                      /* place 0 */
-    uint16_t speed;                     /* places 1 (high) and 2 (low): 8.8 */
-    uint8_t count;                      /* place 3 */
-} Stage10sBat;
-OBJECT_OWN_FITS(Stage10sBat);
-
 /* A random angle on the player's side. */
 static uint8_t bat_angle_by_side(unsigned slot)
 {
@@ -252,7 +233,8 @@ void stage10s_kind_26(unsigned slot)
             object_clear(slot);
         break;
     default:
-        stop_unhandled("stage10s_kind_26 (JumpByStateTable10CD019, table $C02B)", o->state, 4);
+        fault("stage10s_kind_26 (JumpByStateTable10CD019, table $C02B)", "state", o->state, 5);
+        break;
     }
 }
 
@@ -320,12 +302,6 @@ void stage10s_kind_28(unsigned slot)
     object_apply_gravity(slot);
     object_apply_velocity(slot);
 }
-
-typedef OBJECT_OWN_VIEW {
-    uint8_t unused_0;
-    uint8_t count;                      /* place 1 */
-} Stage10sFlash;
-OBJECT_OWN_FITS(Stage10sFlash);
 
 /* @routine 10CC:74F LoadThenFallAndFlash: kind $2B. Its record in band 1, frame $59, drifting ($00C0, $0030); it falls ($08 a frame)
    for $34 frames, blinking in the last $10, and goes. */
@@ -413,12 +389,6 @@ void stage10s_kind_2d(unsigned slot)
     if (boss->frame == 0xA7)
         o->touch_hit = 3;
 }
-
-typedef OBJECT_OWN_VIEW {
-    uint8_t angle;                      /* place 0 */
-    uint16_t speed;                     /* places 1 (high) and 2 (low): 8.8 */
-} Stage10sSeeker;
-OBJECT_OWN_FITS(Stage10sSeeker);
 
 /* @routine 10CD:23E LoadArcBySlot10CD: kind $2E. Its record, a first step and angle by its slot (from $13), speed 3; then it flies
    on its list turning at the player 4 at a time: aimed within 8 it speeds up $10 a frame (held at $03C0), else slows $10 down to

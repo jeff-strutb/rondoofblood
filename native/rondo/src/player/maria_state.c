@@ -14,6 +14,7 @@
 #include "player/maria_input.h"
 #include "player/maria_internal.h"
 #include "player/maria_state.h"
+#include "system/fault.h"
 #include "system/wait.h"
 
 enum {
@@ -99,7 +100,8 @@ void maria_state_dispatch(void)
     default:
         /* the table (MariaStateHandlers $A2E3, read from the disc) has eighteen words, 0 to 17; the words after it are $9864 and
            $F7AD, which name no code of her overlay: a state from 18 on has no routine in the original */
-        maria_stop_past_table("maria_state_dispatch", o->state, MARIA_STATES);
+        fault("maria_state_dispatch", "state", o->state, MARIA_STATES);
+        break;
     }
 }
 

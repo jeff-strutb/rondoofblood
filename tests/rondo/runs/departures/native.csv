@@ -2,3 +2,7 @@
 # original does, on purpose (docs/rondo/native/DEPARTURES.md says why). One a line: the field (a name, or a pattern such
 # as obj_frame[*] or obj_*), the original's first and last logic frame it covers (blank: all), the reason.
 field,from_frame,to_frame,reason
+# DEPARTURES.md's seven entries change no traced field: the four bugs not reproduced (Maria's held landing, stage 5's two hit-box
+# reads and its group of zero, stage 7's column of zero) are cases the runs would show as a hang or a wreck in the original; the CD
+# pause and the bonus stage's cleared slots touch the CD track and the script slots and list channels, which no field holds.
+sound_command*,,,"the sound driver runs on the audio thread at the timer's rate (audio/driver.c, PLAN.md 'The sound driver'), so its channels are not game state at a logic frame's end"

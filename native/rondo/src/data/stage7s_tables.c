@@ -1,62 +1,66 @@
 /*
  * stage7s_tables.c: the readers of stage 7's secret route's objects' tables (stage7s_tables.h), over the tables as the game holds
  * them (stage7s_data.h, written by tools/tablegen). A table that held a count of its own is read by an index checked against that
- * count: an index past it stops the run with a message naming the reader, the index and the count.
+ * count: an index past it is a fault (system/fault.h) naming the reader, and the reader reads the table's first entry.
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "data/stage7s_data.h"
 #include "data/stage7s_tables.h"
 #include "data/data_internal.h"
+#include "system/fault.h"
 
-/* A list a number reaches that the tables have none for: a number no code of the game gives (tools/tablegen gen_stage7s.c names the
-   numbers each table is written for). */
-static FrameList present(FrameList list, const char *what, unsigned index)
-{
-    if (!list) {
-        fprintf(stderr, "rondo: stage 7's secret route has no %s list %u\n", what, index);
-        exit(1);
-    }
-    return list;
-}
+/* The list a reader gives for one the tables have none of: no pairs, so it ends at its first step. */
+static const FrameListData no_list[1] = { { NULL, 0, NULL, 0 } };
 
 FrameList stage7s_list(Stage7sList list)
 {
     return stage7s_data.lists[list];
 }
 
-/* An index past a table's own entries: the original has no entry there. Say which reader, the index and the entry count, and stop. */
-static unsigned within(const char *reader, unsigned index, unsigned count)
-{
-    if (index >= count) {
-        fprintf(stderr, "rondo: %s: index %u is past the table's %u entries\n", reader, index, count);
-        exit(1);
-    }
-    return index;
-}
-
 #define COUNT(a) ((unsigned)(sizeof(a) / sizeof((a)[0])))
-#define AT(reader, array, index) (stage7s_data.array[within(reader, (index), COUNT(stage7s_data.array))])
+#define AT(reader, array, index) (stage7s_data.array[fault_index(reader, #array, (index), COUNT(stage7s_data.array))])
 
 FrameList stage7s_sounded_list(unsigned n)
 {
-    return present(AT("stage7s_sounded_list", sounded_lists, n), "sounded", n);
+    FrameList found = AT("stage7s_sounded_list", sounded_lists, n);
+
+    if (!found) {
+        fault("stage7s_sounded_list", "sounded list", n, COUNT(stage7s_data.sounded_lists));
+        found = no_list;
+    }
+    return found;
 }
 
 FrameList stage7s_drifter_list(unsigned n)
 {
-    return present(AT("stage7s_drifter_list", drifter_lists, n), "drifter", n);
+    FrameList found = AT("stage7s_drifter_list", drifter_lists, n);
+
+    if (!found) {
+        fault("stage7s_drifter_list", "drifter list", n, COUNT(stage7s_data.drifter_lists));
+        found = no_list;
+    }
+    return found;
 }
 
 FrameList stage7s_ring_list(unsigned arg)
 {
-    return present(AT("stage7s_ring_list", ring_lists, arg), "ring", arg);
+    FrameList found = AT("stage7s_ring_list", ring_lists, arg);
+
+    if (!found) {
+        fault("stage7s_ring_list", "ring list", arg, COUNT(stage7s_data.ring_lists));
+        found = no_list;
+    }
+    return found;
 }
 
 FrameList stage7s_orbit_list(unsigned n)
 {
-    return present(AT("stage7s_orbit_list", orbit_lists, n), "orbit", n);
+    FrameList found = AT("stage7s_orbit_list", orbit_lists, n);
+
+    if (!found) {
+        fault("stage7s_orbit_list", "orbit list", n, COUNT(stage7s_data.orbit_lists));
+        found = no_list;
+    }
+    return found;
 }
 
 uint8_t stage7s_block_wait(unsigned arg) { return AT("stage7s_block_wait", block_waits, arg); }

@@ -13,6 +13,7 @@
 #include "math/math.h"
 #include "object/stage7s.h"
 #include "system/channels.h"
+#include "system/fault.h"
 
 #define GUARD_SLOT 0x12u
 #define KIND_GUARD 0x28
@@ -22,17 +23,7 @@
 #define STATE_ATTACK 4
 #define STATE_DEAD 7
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;
-    uint8_t angle;
-    uint16_t speed;                     /* 8.8 */
-    uint8_t frames;                     /* counts every frame */
-    uint8_t drifts;                     /* drifts made: picks the next's speed and slowing */
-    uint8_t drift_wait;                 /* frames before its next attack */
-    uint8_t attacks;                    /* attacks made: picks the next */
-    uint8_t bouncers;                   /* bouncers sent: picks the next's angle */
-} Stage7sBoss;
-OBJECT_OWN_FITS(Stage7sBoss);
+#include "object/stage7s_boss_own.h"   /* its own state's view: Stage7sBoss */
 
 static Stage7sBoss *own(unsigned slot)
 {
@@ -136,7 +127,7 @@ static void drift(unsigned slot)
             o->substate = 0;
         break;
     default:                            /* the table at $B41C has 3 entries */
-        stage7s_past_the_table("stage7s_boss_drift", o->substate, 3);
+        fault("stage7s_boss_drift", "substate", o->substate, 3);
         break;
     }
 }
@@ -334,7 +325,7 @@ static void attack(unsigned slot)
         back_to_drift(o);
         break;
     default:                            /* the table at $B4E9 has 16 entries */
-        stage7s_past_the_table("stage7s_boss_attack", o->substate, 16);
+        fault("stage7s_boss_attack", "substate", o->substate, 16);
         break;
     }
 }
@@ -456,7 +447,7 @@ static void dead(unsigned slot)
         break;
     }
     default:                            /* the table at $B849 has 8 entries */
-        stage7s_past_the_table("stage7s_boss_dead", o->substate, 8);
+        fault("stage7s_boss_dead", "substate", o->substate, 8);
         break;
     }
 }
@@ -517,7 +508,7 @@ static void run_state(unsigned slot)
             o->state++;
             break;
         default:                            /* the table at $B383 has 3 entries */
-            stage7s_past_the_table("stage7s_boss_slide", o->substate, 3);
+            fault("stage7s_boss_slide", "substate", o->substate, 3);
             break;
         }
         break;
@@ -562,7 +553,7 @@ static void run_state(unsigned slot)
         dead(slot);
         break;
     default:                            /* the table at $B2F4 has 8 entries */
-        stage7s_past_the_table("stage7s_kind_24", o->state, 8);
+        fault("stage7s_kind_24", "state", o->state, 8);
         break;
     }
 }

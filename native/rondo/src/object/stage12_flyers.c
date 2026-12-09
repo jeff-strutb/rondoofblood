@@ -28,12 +28,7 @@ static uint8_t angle_to_player(unsigned slot)
 
 /* ---- kind $29: the homing bit ---- */
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t angle;                      /* place 0 */
-    uint8_t frames;                     /* place 1: counts every frame */
-    uint16_t speed;                     /* places 2 (high) and 3 (low): 8.8 */
-} Stage12Bit;
-OBJECT_OWN_FITS(Stage12Bit);
+#include "object/stage12_flyers_own.h"   /* its own state's views: Stage12Bit, Stage12Scatter, Stage12Hover */
 
 #define LEADER_KIND_BITS 0x28u          /* the kind slot $10 holds while its bits fly */
 #define LEADER_STATE_END 0x04u          /* and the state it ends them in */
@@ -80,12 +75,6 @@ void stage12_kind_29(unsigned slot)
 }
 
 /* ---- kind $2E: a scatter from slot $10 ---- */
-
-typedef OBJECT_OWN_VIEW {
-    uint8_t angle;                      /* place 0: its heading */
-    uint16_t speed;                     /* place 1: its speed, 8.8, which falls by 1 whole pixel a frame to 0 */
-} Stage12Scatter;
-OBJECT_OWN_FITS(Stage12Scatter);
 
 #define SCATTER_VY_WHOLE (-0x18)        /* whole pixels a frame, up */
 #define SCATTER_SPEED_STEP 0x0100u
@@ -140,14 +129,6 @@ void stage12_kind_2e(unsigned slot)
 }
 
 /* ---- kind $30: the slow homing and bobbing flyer ---- */
-
-typedef OBJECT_OWN_VIEW {
-    uint8_t angle;                      /* place 0: its heading */
-    uint16_t speed;                     /* places 1 (high) and 2 (low): 8.8 */
-    uint8_t bob;                        /* place 3: its Y speed's angle */
-    uint8_t frames;                     /* place 4: counts every frame */
-} Stage12Hover;
-OBJECT_OWN_FITS(Stage12Hover);
 
 #define HOVER_START_VY (-0x0A00)
 #define HOVER_START_SPEED 0x0300u

@@ -13,6 +13,7 @@
 #include "object/stage8.h"
 #include "object/terrain_grid.h"
 #include "player/player.h"
+#include "system/fault.h"
 #include "system/progress.h"
 #include "video/video.h"
 
@@ -31,15 +32,7 @@
 
 /* ---- kind $59, the scene ---- */
 
-/* Its own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t list;                       /* the block list it draws next */
-    uint8_t frames;                     /* frames to the next list */
-    uint8_t count;                      /* the scene's count */
-    uint8_t debris;                     /* the start argument its next debris takes */
-    uint8_t started;                    /* set by kind $5B: the scene begins */
-} Stage8Scene;
-OBJECT_OWN_FITS(Stage8Scene);
+#include "object/stage8_bank0c_own.h"   /* its own state's views: Stage8Scene, Stage8WeakPoint, Stage8WallPiece */
 
 static Stage8Scene *scene(Object *o) { return OBJECT_OWN(Stage8Scene, o); }
 
@@ -187,18 +180,12 @@ static void kind_59(unsigned slot, Object *o)
         object_clear(slot);
         break;
     default:
-        stage8_stop("kind $59 (ActByKind59To5C0D6C)", "state", o->state, 4);
+        fault("kind $59 (ActByKind59To5C0D6C)", "state", o->state, 4);
+        break;
     }
 }
 
 /* ---- kind $5B, the wall's weak point ---- */
-
-/* Its own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t row;                        /* the row of the wall it eats away next */
-    uint8_t count;                      /* frames to the next row; then frames it throws debris */
-} Stage8WeakPoint;
-OBJECT_OWN_FITS(Stage8WeakPoint);
 
 #define WEAK_SPRITE_SET 6
 #define WEAK_FRAME 0x62
@@ -339,15 +326,12 @@ static void kind_5b(unsigned slot, Object *o)
         scene(&g.objects[SCENE_SLOT])->started = 1;
         break;
     default:
-        stage8_stop("kind $5B (ActByStateKind5B0D6C)", "state", o->state, 5);
+        fault("kind $5B (ActByStateKind5B0D6C)", "state", o->state, 5);
+        break;
     }
 }
 
 /* ---- kind $5C, a piece of the wall ---- */
-
-/* Its own state: frames it has left. */
-typedef OBJECT_OWN_VIEW { uint8_t frames; } Stage8WallPiece;
-OBJECT_OWN_FITS(Stage8WallPiece);
 
 #define PIECE_SPRITE_SET 3
 #define PIECE_FRAME 0x6A

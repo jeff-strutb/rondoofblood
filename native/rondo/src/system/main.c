@@ -9,6 +9,7 @@
 #include "system/dev_record.h"
 #include "system/dev_start.h"
 #include "system/dev_state.h"
+#include "system/dev_trace.h"
 #include "system/frame.h"
 #include "system/run_log.h"
 #include "system/start.h"
@@ -26,6 +27,7 @@ static void update(const npce_input *input)
 {
     static uint32_t updates;
 
+    input = dev_trace_input(input);     /* a recorded run's pads in place of the player's, when RONDO_TRACE_INPUT asks */
     dev_sub_step(++updates);            /* RONDO_DEV_SUB_STEP, a development aid */
     dev_state_update(input);            /* save states (key 1, RONDO_STATE) and invincibility (key 9), a development aid */
     frame_update(input);

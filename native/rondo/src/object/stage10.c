@@ -2,10 +2,8 @@
  * stage10.c: stage 10's object overlay (the record's sector 1019 set, loaded by scene $42): the dispatch by kind of its table at
  * $AB77 (kinds $01 to $4A), which names the same common objects as stage 9's (the same bytes but for the per-overlay table operands,
  * which the overlay's places give), the gate, the stage objects that wait for a hit, and the stage's own kinds. A kind past the table's
- * last entry stops the run with a message.
+ * last entry is a fault (system/fault.h).
  */
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "object/gate.h"
 #include "object/object.h"
@@ -16,6 +14,7 @@
 #include "object/stage10_g4.h"
 #include "object/stage2.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 
 #define STAGE10_LAST_KIND 0x4Au            /* the table at $AB77 has 74 entries, kinds $01 to $4A */
 
@@ -34,11 +33,7 @@ static void dispatch(unsigned slot)
     unsigned kind = g.objects[slot].kind;
     unsigned entry = kind == 0 ? 0 : ((kind - 1u) & 0x7Fu) + 1u;
 
-    if (entry > STAGE10_LAST_KIND) {
-        fprintf(stderr, "rondo: stage10 dispatch: object kind $%02X reads table entry %u, past the last (%u)\n", kind, entry,
-                (unsigned)STAGE10_LAST_KIND);
-        exit(1);
-    }
+    entry = fault_index("stage10 dispatch", "kind's table entry", entry, STAGE10_LAST_KIND + 1u);
 
     switch (entry) {
     case 0x00: break;

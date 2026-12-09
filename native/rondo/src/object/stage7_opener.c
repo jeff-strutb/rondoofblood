@@ -12,15 +12,10 @@
 #include "math/math.h"
 #include "object/stage7.h"
 #include "player/player.h"
+#include "system/fault.h"
 #include "system/progress.h"
 
-/* Its own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t angle;                      /* the angle it moves at */
-    uint16_t speed;                     /* its speed, 8.8 */
-    uint8_t count;                      /* the frames of a back-away or of its defeat */
-} Opener;
-OBJECT_OWN_FITS(Opener);
+#include "object/stage7_opener_own.h"   /* its own state's view: Opener */
 
 static Opener *opener(Object *o) { return OBJECT_OWN(Opener, o); }
 
@@ -257,7 +252,7 @@ static void defeat(unsigned slot, Object *o)
         object_clear(slot);
         break;
     default:
-        stage7_past_the_table("opener defeat", o->substate, 3);   /* the table at $B70E has 3 entries (substates 0 to 2) */
+        fault("opener defeat", "substate", o->substate, 3);   /* the table at $B70E has 3 entries (substates 0 to 2) */
         break;
     }
 }
@@ -275,8 +270,13 @@ static void open_when_guards_down(unsigned slot, Object *o)
         if (g.objects[guard].kind == KIND_GUARD && g.objects[guard].state != GUARD_DOWN_STATE)
             return;
     o->hitbox_on = 0;
-    for (unsigned after = 1; after <= 3; after++)
-        g.objects[stage7_slot(slot + after)].state++;
+    for (unsigned after = 1; after <= 3; after++) {
+        if (slot + after >= OBJECT_SLOTS) {
+            fault("open_when_guards_down", "slot", slot + after, OBJECT_SLOTS);
+            continue;
+        }
+        g.objects[slot + after].state++;
+    }
     o->state = STATE_DEFEAT;
     o->substate = 0;
 }
@@ -307,14 +307,19 @@ void stage7_kind_2c(unsigned slot)
     case STATE_STEER: steer_toward_player(slot, o); break;
     case STATE_BACK_AWAY: back_away_from_player(slot, o); break;
     case STATE_DEFEAT: defeat(slot, o); break;
-    default: stage7_past_the_table("stage7_kind_2c", o->state, 7); break;   /* the table at $B511 has 7 entries (states 0 to 6) */
+    default: fault("stage7_kind_2c", "state", o->state, 7); break;   /* the table at $B511 has 7 entries (states 0 to 6) */
     }
     if (o->state != STATE_STEER && o->state != STATE_BACK_AWAY)
         return;
     for (unsigned index = 0; index < GUARD_SLOTS; index++) {
-        unsigned guard = stage7_slot(slot - GUARD_SLOTS + index);
-        Object *held = &g.objects[guard];
+        unsigned guard = slot - GUARD_SLOTS + index;
+        Object *held;
 
+        if (guard >= OBJECT_SLOTS) {
+            fault("stage7_kind_2c", "slot", guard, OBJECT_SLOTS);
+            continue;
+        }
+        held = &g.objects[guard];
         if (held->kind != KIND_GUARD || held->state >= GUARD_DOWN_STATE)
             continue;
         object_copy_place(slot, guard);

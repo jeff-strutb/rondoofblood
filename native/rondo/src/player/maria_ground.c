@@ -21,6 +21,7 @@
 #include "player/maria_input.h"
 #include "player/maria_internal.h"
 #include "player/maria_state.h"
+#include "system/fault.h"
 
 /* The kind $9A objects of the burst: the value they were given, and their number in the burst (0 to 5). */
 #define BURST_VALUE(o) (MARIA_OBJECT_OWN(o)->burst_value)
@@ -277,7 +278,8 @@ void maria_state_crouch(void)
         /* MariaCrouchSteps ($A8A2, read from the disc) has five words, $A8AD, $A912, $A8AC, $A923 and $A93A; the table ends there:
            what follows is the code's own bytes ($2060, then $A8DD, the operand of a JSR), not entries, so a step from 5 on has no
            routine in the original */
-        maria_stop_past_table("maria_state_crouch", SUBSTATE(maria()), STEP_COUNT);
+        fault("maria_state_crouch", "step", SUBSTATE(maria()), STEP_COUNT);
+        break;
     }
 }
 

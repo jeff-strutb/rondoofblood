@@ -20,9 +20,8 @@
 #define SCROLL_ENTRY_WATER 6u           /* the scroll entry whose movement stirs the waves */
 #define SCROLL_ENTRY_CAMERA 4u          /* the scroll entry the object keeps its place from */
 
-/* The water object's own state: the camera entry's X low byte of the frame before (the wave place is picked from it). */
-typedef OBJECT_OWN_VIEW { uint8_t camera_x; } Water;
-OBJECT_OWN_FITS(Water);
+#include "object/stage2_b_water_own.h"   /* its own state's view: Water */
+
 #define WATER_CAMERA_X(o) (OBJECT_OWN(Water, o)->camera_x)
 
 /*

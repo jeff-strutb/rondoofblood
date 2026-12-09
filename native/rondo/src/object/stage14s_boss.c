@@ -7,14 +7,13 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage14s_tables.h"
 #include "math/math.h"
 #include "object/stage14s.h"
 #include "system/channels.h"
+#include "system/fault.h"
 #include "video/video.h"
 
 #define HELPER_SLOT 0x16u
@@ -40,12 +39,6 @@ enum { STATE_START, STATE_ENTER, STATE_FLY, STATE_CALL, STATE_RECOIL, STATE_DEAD
 static Stage14sBoss *own(unsigned slot)
 {
     return OBJECT_OWN(Stage14sBoss, &g.objects[slot]);
-}
-
-static void point_stop(const char *where, unsigned point, unsigned limit)
-{
-    fprintf(stderr, "rondo: stage14s_boss.c %s: point %u is past the table's %u entries\n", where, point, limit);
-    exit(1);
 }
 
 static void restart_list(Object *o)
@@ -143,8 +136,10 @@ static void fly(unsigned slot)
     Stage14sBoss *b = own(slot);
     uint8_t target;
 
-    if (b->point >= POINTS)
-        point_stop("fly", b->point, POINTS);
+    if (b->point >= POINTS) {
+        fault("stage14s_boss.c fly", "point", b->point, POINTS);
+        return;
+    }
     (void)step(slot, S14B_LIST_FLY);
     object_set_velocity_from_angle(o, b->angle, b->speed);
     object_apply_velocity(slot);
@@ -294,8 +289,8 @@ static void enter(unsigned slot)
         break;
     default:
         /* the substate table at $B238 holds 10 words, substates 0 to 9; the next words are $96AD, $0D3E, which are not code */
-        fprintf(stderr, "rondo: stage14s_boss.c enter: substate %u is past the 10 substates of the table\n", (unsigned)o->substate);
-        exit(1);
+        fault("stage14s_boss.c enter", "substate", o->substate, 10);
+        break;
     }
 }
 
@@ -330,9 +325,7 @@ static void call(unsigned slot)
     case 0: {                           /* @routine 16CB:54F */
         uint8_t kind;
 
-        if (b->point >= CALL_KINDS)
-            point_stop("call", b->point, CALL_KINDS);
-        kind = stage14s_boss_call_kind(b->point);
+        kind = stage14s_boss_call_kind(fault_index("stage14s_boss.c call", "point", b->point, CALL_KINDS));
         object_clear(HELPER_SLOT);
         object_start_at_place(kind, slot, HELPER_SLOT);
         b->point++;
@@ -344,8 +337,8 @@ static void call(unsigned slot)
         break;
     default:
         /* the substate table at $B54B holds 2 words, substates 0 and 1; the next words are $18BC, $B936, which are not code */
-        fprintf(stderr, "rondo: stage14s_boss.c call: substate %u is past the 2 substates of the table\n", (unsigned)o->substate);
-        exit(1);
+        fault("stage14s_boss.c call", "substate", o->substate, 2);
+        break;
     }
     if (b->wait >= 0x20 && (b->frames & 0x01u) == 0) {  /* @routine 16CB:58F */
         to = object_find_free(0x30, 0x40);
@@ -464,8 +457,8 @@ static void dead(unsigned slot)
         break;
     default:
         /* the substate table at $B634 holds 4 words, substates 0 to 3; the next word is $80A9, which is not code */
-        fprintf(stderr, "rondo: stage14s_boss.c dead: substate %u is past the 4 substates of the table\n", (unsigned)o->substate);
-        exit(1);
+        fault("stage14s_boss.c dead", "substate", o->substate, 4);
+        break;
     }
 }
 
@@ -498,7 +491,7 @@ void stage14s_kind_21(unsigned slot)
     case STATE_DEAD: dead(slot); break;
     default:
         /* the state table at $B169 holds 6 words, states 0 to 5; the next words are $A8BD, $C927, which are not code */
-        fprintf(stderr, "rondo: stage14s_boss.c kind $21: state %u is past the 6 states of the table\n", (unsigned)o->state);
-        exit(1);
+        fault("stage14s_boss.c kind $21", "state", o->state, 6);
+        break;
     }
 }

@@ -4,8 +4,6 @@
  * turns, jumps, sweeps (sending kind $25) and throws (kind $28 into slot $13); dead, it sinks throwing pieces (kind $9E), dissolves
  * and becomes the stage's pickup (kind $22).
  */
-#include <stdio.h>
-#include <stdlib.h>
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -14,6 +12,7 @@
 #include "math/math.h"
 #include "object/stage2s.h"
 #include "system/channels.h"
+#include "system/fault.h"
 #include "video/video.h"
 
 #define FOLLOWER_A 0x11u
@@ -35,15 +34,7 @@
 #define DISSOLVE_STEP 0x13u             /* the dissolve's phase moves on by this, round 64 phases */
 #define DISSOLVE_PHASES 0x40u
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t frames;                     /* counts every frame */
-    uint8_t count;                      /* the wait or count of the step it is in */
-    uint8_t attacks;                    /* attacks made: picks the next */
-    uint8_t quiet;                      /* 1 once it has sunk: its frames start no lists */
-    uint8_t turned_off_band;            /* it was away from the screen's middle as its walk began */
-    uint8_t dissolve;                   /* its dissolve's step (0 to $3F) */
-} Stage2sBoss;
-OBJECT_OWN_FITS(Stage2sBoss);
+#include "object/stage2s_boss_own.h"   /* its own state's view: Stage2sBoss */
 
 static Stage2sBoss *own(unsigned slot)
 {
@@ -165,8 +156,8 @@ static void enter(unsigned slot)
         o->substate = 0;
         break;
     default:
-        fprintf(stderr, "rondo: stage2s boss enter: sub-state %u is past the last (6)\n", (unsigned)o->substate);
-        exit(1);
+        fault("stage2s boss enter", "substate", o->substate, 7);
+        break;
     }
 }
 
@@ -263,8 +254,8 @@ static void walk(unsigned slot)
         o->substate = 0;
         break;
     default:
-        fprintf(stderr, "rondo: stage2s boss walk: sub-state %u is past the last (4)\n", (unsigned)o->substate);
-        exit(1);
+        fault("stage2s boss walk", "substate", o->substate, 5);
+        break;
     }
 }
 
@@ -352,8 +343,8 @@ static void attack(unsigned slot)
         g.objects[RUNNER_SLOT].facing_left = o->facing_left;
         break;
     default:
-        fprintf(stderr, "rondo: stage2s boss attack: sub-state %u is past the last (5)\n", (unsigned)o->substate);
-        exit(1);
+        fault("stage2s boss attack", "substate", o->substate, 6);
+        break;
     }
 }
 
@@ -497,8 +488,8 @@ static void dead(unsigned slot)
         o->kind = KIND_PICKUP;
         break;
     default:
-        fprintf(stderr, "rondo: stage2s boss dead: sub-state %u is past the last (6)\n", (unsigned)o->substate);
-        exit(1);
+        fault("stage2s boss dead", "substate", o->substate, 7);
+        break;
     }
 }
 
@@ -530,8 +521,8 @@ void stage2s_kind_24(unsigned slot)
     case 4: attack(slot); break;
     case STATE_DEAD: dead(slot); break;
     default:
-        fprintf(stderr, "rondo: stage2s_kind_24: state %u is past the last (5)\n", (unsigned)o->state);
-        exit(1);
+        fault("stage2s_kind_24", "state", o->state, 6);
+        break;
     }
     if (own(slot)->quiet != 0 || o->frame == 0)
         return;

@@ -10,14 +10,9 @@
 #include "data/stage9_tables.h"
 #include "object/stage9.h"
 #include "player/player.h"
+#include "system/fault.h"
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t ridden;                     /* place 0 (work_d): 1 while the player stands on it */
-    uint8_t wait;                       /* place 1 (work_e): frames before it carries him */
-    uint8_t steps;                      /* place 2 (work_f): its steps off (up to 4) */
-    uint8_t switches;                   /* place 3 (work_g): the times it was switched (up to 3), kind $4A's start argument */
-} Stage9Switch;
-OBJECT_OWN_FITS(Stage9Switch);
+#include "object/stage9_switch_own.h"   /* its own state's view: Stage9Switch */
 
 #define SWITCH_WIDTH 0x30u              /* its block for the player */
 #define SWITCH_HEIGHT 0x16u
@@ -250,7 +245,7 @@ void stage9_kind_48(unsigned slot)
             o->state = SW_WAIT_AGAIN;
         break;
     default:                            /* the table at $DBB5 has 7 entries */
-        stage9_past_the_table("stage9_kind_48", o->state, 7);
+        fault("stage9_kind_48", "state", o->state, 7);
         break;
     }
 }

@@ -3,9 +3,6 @@
  * src/rondo/object/stage04_objects_f.c, 07DE:134 to 07DE:28C). A segment follows its body, waits for it, then swings on a pendulum
  * out along the chain; the head takes the frame that looks at the player; the emitter starts one of eight kinds in turn.
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "data/stage4_s3_tables.h"
 #include "math/math.h"
 #include "object/stage4_s3.h"
@@ -35,12 +32,9 @@ static inline void object_set_segment_phase(Object *o, uint16_t phase) { OBJECT_
 static inline uint16_t object_segment_radius(const Object *o) { return OBJECT_OWN(const Stage4Segment, o)->radius; }
 static inline void object_set_segment_radius(Object *o, uint16_t radius) { OBJECT_OWN(Stage4Segment, o)->radius = radius; }
 #define SEGMENT_SWINGS(o) (OBJECT_OWN(Stage4Segment, o)->swings)
-/* Kind $37, the emitter. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* frames between emissions, counted down */
-    uint8_t count;                      /* the emissions made: its low three bits pick the kind */
-} ChainEmitter;
-OBJECT_OWN_FITS(ChainEmitter);
+#include "object/stage4_s3_chain_own.h"   /* its own state's view: ChainEmitter */
+#include "system/fault.h"
+
 #define EMITTER_WAIT(o) (OBJECT_OWN(ChainEmitter, o)->wait)
 #define EMITTER_COUNT(o) (OBJECT_OWN(ChainEmitter, o)->count)
 
@@ -131,8 +125,8 @@ void stage4_kind_35(unsigned slot)
     /* The original's table has 3 entries (0 to 2), each named by a case above; a state past them indexes code bytes there, so the
      * original has no handler for it. */
     default:
-        fprintf(stderr, "rondo: stage4_kind_35: state %u is past its table of 3 entries\n", (unsigned)(g.objects[slot].state));
-        exit(1);
+        fault("stage4_kind_35", "state", g.objects[slot].state, 3);
+        break;
     }
 }
 
@@ -173,8 +167,8 @@ void stage4_kind_34(unsigned slot)
     /* The original's table has 2 entries (0 to 1), each named by a case above; a state past them indexes code bytes there, so the
      * original has no handler for it. */
     default:
-        fprintf(stderr, "rondo: stage4_kind_34: state %u is past its table of 2 entries\n", (unsigned)(g.objects[slot].state));
-        exit(1);
+        fault("stage4_kind_34", "state", g.objects[slot].state, 2);
+        break;
     }
 }
 

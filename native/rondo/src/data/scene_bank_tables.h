@@ -4,7 +4,7 @@
  * with its own tables, over the title's: the original's effect step and list channels then ran that copy, so they read its
  * tables. They are generated per pair (tools/tablegen/gen_scene_bank.c into gen/scene_bank_data.c, schema scene_bank_data.h) and
  * picked by the scene the game holds (system/scene.c scene_number(): the pair's second scene). A list a pair does not start is
- * the caller's mistake: the reader ends the run with a message.
+ * the caller's mistake: the reader faults (system/fault.h).
  */
 #ifndef RONDO_SCENE_BANK_TABLES_H
 #define RONDO_SCENE_BANK_TABLES_H

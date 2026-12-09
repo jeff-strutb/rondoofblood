@@ -15,16 +15,7 @@
 #include "object/stage9.h"
 #include "object/terrain_grid.h"
 #include "player/player.h"
-#include <stdio.h>
-#include <stdlib.h>
-
-/* A state, substate or kind the routine has no case for stops the run with a message (it is not handled silently). */
-static void stop_unhandled(const char *routine, const char *what, unsigned value, unsigned limit)
-{
-    fprintf(stderr, "rondo: %s: %s %u is past the last handled one (%u)\n", routine, what, value, limit);
-    exit(1);
-}
-
+#include "system/fault.h"
 
 #define BELL_SECTION 4u                 /* the section whose lists it expands as it loads (as in stage 4's number) */
 #define RIDER_FACING 0x01u              /* raft_rider bit 0: his facing; bit 1: he rode the raft */
@@ -479,7 +470,7 @@ void stage9_kind_22(unsigned slot)
     case BELL_LOAD: bell_load(slot); break;
     case BELL_DROP: bell_drop(slot); break;
     case BELL_RUN: bell_run(slot); break;
-    default: stop_unhandled("stage9_kind_22", "state", g.objects[slot].state, BELL_RUN); break;
+    default: fault("stage9_kind_22", "state", g.objects[slot].state, BELL_RUN + 1u); break;
     }
 }
 
@@ -786,6 +777,6 @@ void stage9_kind_2a(unsigned slot)
     case HANG_RISE: hang_rise(slot); break;
     case HANG_SWING: hang_swing(slot); break;
     case HANG_DOWN: hang_down(slot); break;
-    default: stop_unhandled("stage9_kind_2a", "state", o->state, HANG_DOWN); break;
+    default: fault("stage9_kind_2a", "state", o->state, HANG_DOWN + 1u); break;
     }
 }

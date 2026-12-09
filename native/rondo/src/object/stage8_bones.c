@@ -8,13 +8,9 @@
 
 #include "data/stage8_tables.h"
 #include "object/stage8.h"
+#include "system/fault.h"
 
-/* Its own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t ticks;                      /* frames run, counted up */
-    bool walk_left;                     /* the way it walks */
-} Bones;
-OBJECT_OWN_FITS(Bones);
+#include "object/stage8_bones_own.h"   /* its own state's view: Bones */
 
 static Bones *bones(Object *o) { return OBJECT_OWN(Bones, o); }
 
@@ -192,6 +188,7 @@ void stage8_kind_3e(unsigned slot)
         down(slot, o);
         break;
     default:
-        stage8_stop("kind $3E (ActByStateAfterStruckCheck0D5E)", "state", o->state, BONES_DOWN + 1u);
+        fault("kind $3E (ActByStateAfterStruckCheck0D5E)", "state", o->state, BONES_DOWN + 1u);
+        break;
     }
 }

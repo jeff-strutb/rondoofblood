@@ -2,17 +2,15 @@
  * stage7.c: stage 7's object overlay (the record's sector 0BF9 set): the dispatch by kind of its table at $AB3A, which names the
  * same common objects as the other stages (the candle, the things an enemy drops, the debris, the thrown item, the score marker),
  * the gate, the stage objects that wait for a hit, and the stage's own kinds. A kind past the table's last entry (kind $52) has
- * no meaning: it stops the game with a message. The stage's own kinds are in the files stage7_*.c, one case each.
+ * no meaning: it is a fault. The stage's own kinds are in the files stage7_*.c, one case each.
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "object/object.h"
 #include "object/gate.h"
 #include "object/stage2.h"
 #include "object/stage7.h"
 #include "object/tile_piece.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 
 /*
  * @routine 0BF9:313 DispatchByKind0BF9 (the table is at $AB3A; kind 0 does nothing)
@@ -97,9 +95,8 @@ static void dispatch(unsigned slot)
     case 0x14: case 0x15: case 0x16: case 0x18: case 0x4A: case 0x4B:
         break;
     default:
-        fprintf(stderr, "rondo: object kind $%02X is past the end of stage 7's kind table (its last kind is $52)\n",
-                (unsigned)g.objects[slot].kind);
-        exit(1);
+        fault("DispatchByKind0BF9", "table entry", entry, 0x53);
+        break;
     }
 }
 

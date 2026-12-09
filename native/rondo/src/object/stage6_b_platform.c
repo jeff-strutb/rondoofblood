@@ -13,28 +13,15 @@
 #include "object/stage6_b.h"
 #include "system/progress.h"
 
-/* Kind $3F, the platforms (and their partner pair, whose slot a pair keeps in its start argument), and the rise that sounds with
-   them: their own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t freed;                      /* set once the pair may sink (the first pair's at its start; the other's by kind $43) */
-    uint8_t dipped;                     /* 1 once it has dipped under the player's landing */
-    uint8_t sound_on;                   /* 1 while the platform's sound plays (kinds $3F and the rise) */
-} Platform;
-OBJECT_OWN_FITS(Platform);
+#include "object/stage6_b_platform_own.h"   /* its own state's views: Platform, DroppingBlock, FallVoice */
+
 #define PLATFORM_FREED(o) (OBJECT_OWN(Platform, o)->freed)
 #define PLATFORM_DIPPED(o) (OBJECT_OWN(Platform, o)->dipped)
 #define SOUND_ON(o) (OBJECT_OWN(Platform, o)->sound_on)
-/* Kind $43, the block: */
-typedef OBJECT_OWN_VIEW {
-    uint8_t shake;                      /* frames it shakes before it drops */
-    uint8_t dropping;                   /* 1 once it falls */
-} DroppingBlock;
-OBJECT_OWN_FITS(DroppingBlock);
+
 #define BLOCK_SHAKE(o) (OBJECT_OWN(DroppingBlock, o)->shake)
 #define BLOCK_DROPPING(o) (OBJECT_OWN(DroppingBlock, o)->dropping)
-/* Kind $44: */
-typedef OBJECT_OWN_VIEW { uint8_t voice_stopped; /* 1 once the voice has been stopped */ } FallVoice;
-OBJECT_OWN_FITS(FallVoice);
+
 #define FALL_ADPCM_STOPPED(o) (OBJECT_OWN(FallVoice, o)->voice_stopped)
 /* A kind $C9 search, and the waiting slot's count (WaitForSlotThenFind): place 12 of its one caller's state, the steering kind's
    (stage6_a2.c). */

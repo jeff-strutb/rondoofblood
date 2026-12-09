@@ -3,34 +3,13 @@
  * them (stage5s_data.h, written by tools/tablegen). Each reader indexes as the original's code did: an index in a byte where it
  * took one, so a reader gives what the original read for every index the game can pass.
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "data/stage5s_data.h"
 #include "data/stage5s_tables.h"
 #include "data/data_internal.h"
+#include "system/fault.h"
 
-/* A list a phase reaches that the tables have none for: one the game never gives (tools/tablegen gen_stage5s.c names the phases the
-   swimmer has). */
-static FrameList present(FrameList list, const char *what, unsigned index)
-{
-    if (!list) {
-        fprintf(stderr, "rondo: stage 5's secret route has no %s list %u\n", what, index);
-        exit(1);
-    }
-    return list;
-}
-
-/* An index past the end of the table the reader reads: the original read the bytes after the table, which are another table's or
-   code; no object of the game does (the limit is the table's own extent in the original's overlay, STAGE5S_* in stage5s_data.h). */
-static unsigned inside(unsigned index, unsigned count, const char *reader)
-{
-    if (index >= count) {
-        fprintf(stderr, "rondo: %s: index %u, the table has %u entries\n", reader, index, count);
-        exit(1);
-    }
-    return index;
-}
+/* The list a reader gives for one the tables have none of: no pairs, so it ends at its first step. */
+static const FrameListData no_list[1] = { { NULL, 0, NULL, 0 } };
 
 FrameList stage5s_list(Stage5sList list)
 {
@@ -39,7 +18,7 @@ FrameList stage5s_list(Stage5sList list)
 
 Stage5sList stage5s_standing_list(uint8_t boss_state)
 {
-    return stage5s_data.standing_is_b[inside(boss_state, STAGE5S_STANDING_STATES, __func__)] == 0 ? S5_LIST_STANDING_A : S5_LIST_STANDING_B;
+    return stage5s_data.standing_is_b[fault_index("stage5s_standing_list", "index", boss_state, STAGE5S_STANDING_STATES)] == 0 ? S5_LIST_STANDING_A : S5_LIST_STANDING_B;
 }
 
 uint16_t stage5s_shake(unsigned phase)
@@ -50,40 +29,40 @@ uint16_t stage5s_shake(unsigned phase)
 /* Two bytes a start argument, at twice it in a byte. */
 int16_t stage5s_waker_vx(unsigned arg)
 {
-    return stage5s_data.waker_steps[inside(arg, STAGE5S_WAKER_STEPS, __func__)].vx;
+    return stage5s_data.waker_steps[fault_index("stage5s_waker_vx", "index", arg, STAGE5S_WAKER_STEPS)].vx;
 }
 
 int16_t stage5s_waker_vy(unsigned arg)
 {
-    return stage5s_data.waker_steps[inside(arg, STAGE5S_WAKER_STEPS, __func__)].vy;
+    return stage5s_data.waker_steps[fault_index("stage5s_waker_vy", "index", arg, STAGE5S_WAKER_STEPS)].vy;
 }
 
 /* Four bytes a start argument, at four times it in a byte. */
 Stage5sSwing stage5s_waker_swing(unsigned arg)
 {
-    return stage5s_data.waker_swings[inside(arg, STAGE5S_WAKER_SWINGS, __func__)];
+    return stage5s_data.waker_swings[fault_index("stage5s_waker_swing", "index", arg, STAGE5S_WAKER_SWINGS)];
 }
 
 int16_t stage5s_spark_vx(unsigned facing_left)
 {
-    return stage5s_data.spark_vxs[inside(facing_left, STAGE5S_SPARK_VXS, __func__)];
+    return stage5s_data.spark_vxs[fault_index("stage5s_spark_vx", "index", facing_left, STAGE5S_SPARK_VXS)];
 }
 
 /* The follower's hit box (FollowPlayerHitbox, @routine 09EB:7A4): its row offset is (frame - 5) << 2 in a byte, so the row is the frame less 5
    within 64 rows; the table has 33 ($BC8B to $BD0F, SubStepPickup09EC511's code follows), a row past them is code bytes there. */
 Stage5sHitbox stage5s_follower_hitbox(uint8_t frame_less_five)
 {
-    return stage5s_data.follower_hitboxes[inside(frame_less_five & 0x3Fu, STAGE5S_FOLLOWER_HITBOXES, __func__)];
+    return stage5s_data.follower_hitboxes[fault_index("stage5s_follower_hitbox", "index", frame_less_five & 0x3Fu, STAGE5S_FOLLOWER_HITBOXES)];
 }
 
 uint8_t stage5s_bubble_wait(unsigned n)
 {
-    return stage5s_data.bubble_waits[inside(n, STAGE5S_BUBBLE_WAITS, __func__)];
+    return stage5s_data.bubble_waits[fault_index("stage5s_bubble_wait", "index", n, STAGE5S_BUBBLE_WAITS)];
 }
 
 uint8_t stage5s_tail_wait(unsigned n)
 {
-    return stage5s_data.tail_waits[inside(n, STAGE5S_TAIL_WAITS, __func__)];
+    return stage5s_data.tail_waits[fault_index("stage5s_tail_wait", "index", n, STAGE5S_TAIL_WAITS)];
 }
 
 uint16_t stage5s_tail_turn(unsigned step)
@@ -93,40 +72,40 @@ uint16_t stage5s_tail_turn(unsigned step)
 
 int16_t stage5s_tail_lead_vx(unsigned facing_left)
 {
-    return stage5s_data.tail_lead_vxs[inside(facing_left, STAGE5S_TAIL_LEAD_VXS, __func__)];
+    return stage5s_data.tail_lead_vxs[fault_index("stage5s_tail_lead_vx", "index", facing_left, STAGE5S_TAIL_LEAD_VXS)];
 }
 
 /* Four bytes a part in the original. */
 Stage5sSpeed stage5s_tail_fall(unsigned n)
 {
-    return stage5s_data.tail_falls[inside(n, STAGE5S_TAIL_FALLS, __func__)];
+    return stage5s_data.tail_falls[fault_index("stage5s_tail_fall", "index", n, STAGE5S_TAIL_FALLS)];
 }
 
 int16_t stage5s_drop_vx(unsigned facing_left)
 {
-    return stage5s_data.drop_vxs[inside(facing_left, STAGE5S_DROP_VXS, __func__)];
+    return stage5s_data.drop_vxs[fault_index("stage5s_drop_vx", "index", facing_left, STAGE5S_DROP_VXS)];
 }
 
 uint8_t stage5s_bit_wait(unsigned n)
 {
-    return stage5s_data.bit_waits[inside(n, STAGE5S_BIT_WAITS, __func__)];
+    return stage5s_data.bit_waits[fault_index("stage5s_bit_wait", "index", n, STAGE5S_BIT_WAITS)];
 }
 
 /* Two bytes a shard in the original. */
 int16_t stage5s_shard_step_x(unsigned n)
 {
-    return stage5s_data.shard_steps[inside(n, STAGE5S_SHARD_STEPS, __func__)].vx;
+    return stage5s_data.shard_steps[fault_index("stage5s_shard_step_x", "index", n, STAGE5S_SHARD_STEPS)].vx;
 }
 
 int16_t stage5s_shard_step_y(unsigned n)
 {
-    return stage5s_data.shard_steps[inside(n, STAGE5S_SHARD_STEPS, __func__)].vy;
+    return stage5s_data.shard_steps[fault_index("stage5s_shard_step_y", "index", n, STAGE5S_SHARD_STEPS)].vy;
 }
 
 /* Four bytes a shard in the original. */
 Stage5sSpeed stage5s_shard_speed(unsigned n)
 {
-    return stage5s_data.shard_speeds[inside(n, STAGE5S_SHARD_SPEEDS, __func__)];
+    return stage5s_data.shard_speeds[fault_index("stage5s_shard_speed", "index", n, STAGE5S_SHARD_SPEEDS)];
 }
 
 Stage5sSpeed stage5s_scatter_speed(unsigned pick)
@@ -137,13 +116,19 @@ Stage5sSpeed stage5s_scatter_speed(unsigned pick)
 /* The list the word at twice the phase names. */
 FrameList stage5s_swimmer_list(unsigned phase)
 {
-    return present(stage5s_data.swimmer_lists[inside(phase, STAGE5S_SWIMMER_PHASES, __func__)], "swimmer", phase);
+    FrameList found = stage5s_data.swimmer_lists[fault_index("stage5s_swimmer_list", "index", phase, STAGE5S_SWIMMER_PHASES)];
+
+    if (!found) {
+        fault("stage5s_swimmer_list", "swimmer list", phase, STAGE5S_SWIMMER_PHASES);
+        found = no_list;
+    }
+    return found;
 }
 
 /* A word at four times the phase plus twice the facing in the original. */
 int16_t stage5s_swimmer_vx(unsigned phase, unsigned facing_left)
 {
-    return stage5s_data.swimmer_vxs[inside(((phase << 2) + (facing_left << 1)) >> 1, STAGE5S_SWIMMER_VXS, __func__)];
+    return stage5s_data.swimmer_vxs[fault_index("stage5s_swimmer_vx", "index", ((phase << 2) + (facing_left << 1)) >> 1, STAGE5S_SWIMMER_VXS)];
 }
 
 /* ---- the boss ---- */
@@ -155,27 +140,27 @@ FrameList stage5s_boss_list(Stage5sBossList list)
 
 uint8_t stage5s_boss_faces(uint8_t state)
 {
-    return stage5s_data.boss_faces[inside(state, STAGE5S_BOSS_FACES, __func__)];
+    return stage5s_data.boss_faces[fault_index("stage5s_boss_faces", "index", state, STAGE5S_BOSS_FACES)];
 }
 
 uint8_t stage5s_boss_hit_row(uint8_t state)
 {
-    return stage5s_data.boss_hit_rows[inside(state, STAGE5S_BOSS_HIT_ROWS, __func__)];
+    return stage5s_data.boss_hit_rows[fault_index("stage5s_boss_hit_row", "index", state, STAGE5S_BOSS_HIT_ROWS)];
 }
 
 uint8_t stage5s_boss_hit_state(uint8_t row)
 {
-    return stage5s_data.boss_hit_states[inside(row, STAGE5S_BOSS_HIT_STATES, __func__)];
+    return stage5s_data.boss_hit_states[fault_index("stage5s_boss_hit_state", "index", row, STAGE5S_BOSS_HIT_STATES)];
 }
 
 uint8_t stage5s_boss_health_mark(unsigned passed)
 {
-    return stage5s_data.boss_health_marks[inside(passed, STAGE5S_BOSS_HEALTH_MARKS, __func__)];
+    return stage5s_data.boss_health_marks[fault_index("stage5s_boss_health_mark", "index", passed, STAGE5S_BOSS_HEALTH_MARKS)];
 }
 
 uint8_t stage5s_boss_health_state(unsigned passed)
 {
-    return stage5s_data.boss_health_states[inside(passed, STAGE5S_BOSS_HEALTH_STATES, __func__)];
+    return stage5s_data.boss_health_states[fault_index("stage5s_boss_health_state", "index", passed, STAGE5S_BOSS_HEALTH_STATES)];
 }
 
 /* The boss's hit box (SetHitboxFromFrameFive, @routine 09EA:60E): its row offset is (frame - 5) << 2 in a byte, so the row is the frame less 5
@@ -187,7 +172,7 @@ Stage5sHitbox stage5s_boss_hitbox(uint8_t frame_less_five)
 
     if (row < STAGE5S_BOSS_HITBOXES)
         return stage5s_data.boss_hitboxes[row];
-    return stage5s_data.follower_hitboxes[inside(row - STAGE5S_BOSS_HITBOXES, STAGE5S_FOLLOWER_HITBOXES, __func__)];
+    return stage5s_data.follower_hitboxes[fault_index("stage5s_boss_hitbox", "index", row - STAGE5S_BOSS_HITBOXES, STAGE5S_FOLLOWER_HITBOXES)];
 }
 
 /* A pair a random bit: the state, then the sound. */

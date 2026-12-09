@@ -10,17 +10,9 @@
 #include "data/stage7_tables.h"
 #include "object/stage7.h"
 #include "player/player.h"
+#include "system/fault.h"
 
-/* Its own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* the frames of its guard, or of its flight once beaten */
-    uint8_t way;                        /* the way it steps: 0 right, 1 left */
-    uint8_t phase;                      /* its attacks counted: the low two bits pick the next */
-    uint8_t count;                      /* the steps before it attacks */
-    int16_t slide;                      /* its slide's speed, 8.8 */
-    uint8_t flight;                     /* the angle it flies at once beaten */
-} Knight;
-OBJECT_OWN_FITS(Knight);
+#include "object/stage7_knight_own.h"   /* its own state's view: Knight */
 
 static Knight *knight(Object *o) { return OBJECT_OWN(Knight, o); }
 
@@ -227,7 +219,7 @@ static void attack(unsigned slot, Object *o)
             o->substate++;
         break;
     default:
-        stage7_past_the_table("knight attack", o->substate, 11);   /* the table at $CD74 has 11 entries (substates 0 to 10) */
+        fault("knight attack", "substate", o->substate, 11);   /* the table at $CD74 has 11 entries (substates 0 to 10) */
         break;
     }
 }
@@ -255,8 +247,13 @@ static bool fly_on(unsigned slot, Object *o)
  */
 static void beaten(unsigned slot, Object *o)
 {
-    Object *weapon = &g.objects[stage7_slot(slot + 1u)];
+    Object *weapon;
 
+    if (slot + 1u >= OBJECT_SLOTS) {
+        fault("knight beaten", "slot", slot + 1u, OBJECT_SLOTS);
+        return;
+    }
+    weapon = &g.objects[slot + 1u];
     switch (o->substate) {
     case 0:
         o->hitbox_on = 0;
@@ -292,7 +289,7 @@ static void beaten(unsigned slot, Object *o)
         }
         break;
     default:
-        stage7_past_the_table("knight beaten", o->substate, 4);   /* the table at $CF7D has 4 entries (substates 0 to 3) */
+        fault("knight beaten", "substate", o->substate, 4);   /* the table at $CF7D has 4 entries (substates 0 to 3) */
         break;
     }
 }
@@ -311,8 +308,12 @@ static void beaten(unsigned slot, Object *o)
 void stage7_kind_46(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    unsigned next = stage7_slot(slot + 1u);
+    unsigned next = slot + 1u;
 
+    if (next >= OBJECT_SLOTS) {
+        fault("stage7_kind_46", "slot", next, OBJECT_SLOTS);
+        return;
+    }
     if (stage7_knight_faces_player(o->state))
         o->facing_left = object_left_of_player(slot);
     if ((o->hit_status & 0x80u) && o->state < STATE_BEATEN) {
@@ -343,7 +344,7 @@ void stage7_kind_46(unsigned slot)
     case STATE_BACK_OFF: walk(slot, o, false); break;
     case STATE_ATTACK: attack(slot, o); break;
     case STATE_BEATEN: beaten(slot, o); break;
-    default: stage7_past_the_table("stage7_kind_46", o->state, 7); break;   /* the table at $CC3D has 7 entries (states 0 to 6) */
+    default: fault("stage7_kind_46", "state", o->state, 7); break;   /* the table at $CC3D has 7 entries (states 0 to 6) */
     }
 }
 
@@ -361,10 +362,14 @@ void stage7_kind_46(unsigned slot)
 void stage7_kind_47(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    unsigned knight = stage7_slot(slot - 1u);
+    unsigned knight = slot - 1u;
     Stage7Box box;
     unsigned row;
 
+    if (knight >= OBJECT_SLOTS) {
+        fault("stage7_kind_47", "slot", knight, OBJECT_SLOTS);
+        return;
+    }
     if (o->state == 0) {
         (void)object_load_record(slot);
         return;

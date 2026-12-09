@@ -5,7 +5,7 @@
  * An array's length is every index its readers can be given: a byte the original indexed in (256), a mask or modulus the reader
  * applies, or the values the game's own objects and tables can pass where the index has no bound of its own. The reason is
  * written at each array; the generator (gen_maria.c) states the same and a _Static_assert in the generated file holds each length
- * to it. An index past an array ends the run with a message (maria_tables.c).
+ * to it. An index past an array is a fault (system/fault.h) (maria_tables.c).
  *
  * The facing of Maria and of her objects is 0 or 1: every writer in player/maria_*.c stores a constant 0 or 1, or the low bit of
  * a xor with 1, or a byte of MariaClimbTurnFacings, MariaClimbFacings or MariaPieceFacings (all 0 or 1: the generator checks

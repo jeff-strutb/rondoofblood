@@ -11,25 +11,10 @@
 #include "math/math.h"
 #include "object/stage9.h"
 #include "player/player.h"
+#include "system/fault.h"
 #include "system/progress.h"
-#include <stdio.h>
-#include <stdlib.h>
 
-/* A state, substate or kind the routine has no case for stops the run with a message (it is not handled silently). */
-static void stop_unhandled(const char *routine, const char *what, unsigned value, unsigned limit)
-{
-    fprintf(stderr, "rondo: %s: %s %u is past the last handled one (%u)\n", routine, what, value, limit);
-    exit(1);
-}
-
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* frames before it turns to throw */
-    uint8_t side;                       /* which way it drifts (0 right, 1 left) */
-    uint8_t throws;                     /* counted on as it throws; its low two bits pick its next wait */
-    uint8_t paces;                      /* its paces before it turns (with a start argument) */
-    uint8_t hop;                        /* its hop's step */
-} Stage9Diver;
-OBJECT_OWN_FITS(Stage9Diver);
+#include "object/stage9_diver_own.h"   /* its own state's view: Stage9Diver */
 
 #define DIVER_KIND 0x38
 #define HIT_DEAD 0x80u
@@ -205,8 +190,10 @@ static void diver_enter(unsigned slot)
         return;
     }
     /* the original's table at $CA22 has two entries (substates 0 and 1) */
-    if (o->substate != 1)
-        stop_unhandled("diver_enter", "substate", o->substate, 1);
+    if (o->substate != 1) {
+        fault("diver_enter", "substate", o->substate, 2);
+        return;
+    }
     if ((object_stop_on_landing(slot, LAND_HEIGHT, true, false) & 0x01u) == 0)
         return;
     o->state++;
@@ -341,7 +328,7 @@ static void diver_leap(unsigned slot)
         o->substate = 0;
         return;
     default:
-        stop_unhandled("diver_leap", "substate", o->substate, 2);
+        fault("diver_leap", "substate", o->substate, 3);
         return;
     }
 }
@@ -403,7 +390,7 @@ void stage9_kind_38(unsigned slot)
     case DIVER_THROW: diver_throw(slot); break;
     case DIVER_LEAP: diver_leap(slot); break;
     case DIVER_BURST: diver_burst(slot); break;
-    default: stop_unhandled("stage9_kind_38", "state", o->state, DIVER_BURST); break;
+    default: fault("stage9_kind_38", "state", o->state, DIVER_BURST + 1u); break;
     }
 }
 
@@ -488,7 +475,7 @@ void stage9_kind_44(unsigned slot)
         to_leap(o);
         break;
     default:
-        stop_unhandled("stage9_kind_44", "state", o->state, AMBUSH_WAIT);
+        fault("stage9_kind_44", "state", o->state, AMBUSH_WAIT + 1u);
         break;
     }
 }

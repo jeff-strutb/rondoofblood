@@ -13,6 +13,7 @@
 #include "object/stage8.h"
 #include "object/terrain_grid.h"
 #include "player/player.h"
+#include "system/fault.h"
 #include "system/progress.h"
 #include "video/video.h"
 
@@ -116,12 +117,7 @@ static void start_high_cart(unsigned slot, bool with_rider)
 
 /* ---- kind $3F, the carrier ---- */
 
-/* The carrier's own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t cart;                       /* the cart it waits for and takes */
-    uint8_t load;                       /* the rider it carries (0 none) */
-} Stage8Carrier;
-OBJECT_OWN_FITS(Stage8Carrier);
+#include "object/stage8_lift_own.h"   /* its own state's views: Stage8Carrier, Stage8Lift, Stage8Block */
 
 #define CARRIER_SPEED 0x0800            /* nothing else writes its vx: the fraction is 0 */
 #define CARRIER_BACK ((int16_t)0xF800)
@@ -246,19 +242,12 @@ void stage8_kind_3f(unsigned slot)
         start_high_cart(slot, c->load != 0);
         break;
     default:
-        stage8_stop("kind $3F (CarrierByState0D52)", "state", o->state, 6);
+        fault("kind $3F (CarrierByState0D52)", "state", o->state, 6);
+        break;
     }
 }
 
 /* ---- kind $47, the lift ---- */
-
-/* The lift's own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t angle;                      /* its swing's angle */
-    uint8_t playing;                    /* 1 while it plays its list after the swing */
-    uint8_t sent;                       /* 1 once it has sent a cart on its way down */
-} Stage8Lift;
-OBJECT_OWN_FITS(Stage8Lift);
 
 #define LIFT_FRAME 0x39
 /* The level Y's (the object's Y plus the scroll's, as one value: screen * $100 + line) its states test. */
@@ -387,7 +376,8 @@ void stage8_kind_47(unsigned slot)
         start_low_cart(slot);
         break;
     default:
-        stage8_stop("kind $47 (PlatformByState0D53)", "state", o->state, 4);
+        fault("kind $47 (PlatformByState0D53)", "state", o->state, 4);
+        break;
     }
 }
 
@@ -436,10 +426,6 @@ void stage8_kind_49(unsigned slot)
 }
 
 /* ---- kind $5D, the falling block ---- */
-
-/* The block's own state: the frames before it falls again. */
-typedef OBJECT_OWN_VIEW { uint8_t wait; } Stage8Block;
-OBJECT_OWN_FITS(Stage8Block);
 
 #define BLOCK_EVENT 0x7B
 #define BLOCK_SPRITE_SET 6
@@ -530,6 +516,7 @@ void stage8_kind_5d(unsigned slot)
     case 3:                             /* BlockDone0D53: nothing */
         break;
     default:
-        stage8_stop("kind $5D (BlockByState0D53)", "state", o->state, 4);
+        fault("kind $5D (BlockByState0D53)", "state", o->state, 4);
+        break;
     }
 }

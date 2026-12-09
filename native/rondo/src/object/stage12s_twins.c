@@ -6,14 +6,13 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage12s_tables.h"
 #include "math/math.h"
 #include "object/stage12s.h"
 #include "player/player.h"
+#include "system/fault.h"
 
 #define BOSS_SLOT 0x10u
 #define CORE_SLOT 0x13u
@@ -26,17 +25,7 @@
 
 enum { STATE_START, STATE_RISE, STATE_WANDER, STATE_ATTACK, STATE_DYING };
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t angle;                      /* place 0: its heading */
-    uint16_t speed;                     /* places 1 (high) and 2 (low): 8.8 */
-    uint8_t point;                      /* place 3: the point about the boss it wanders to */
-    uint8_t count;                      /* place 5: its waits */
-    uint16_t lunge_count;               /* its lunge's count ($0100 down) */
-    uint8_t wander;                     /* place 6: frames before it picks another point */
-    uint8_t phase;                      /* place 7: counts every frame */
-    uint8_t pick;                       /* place 8: the attack the boss's roar picked */
-} Stage12sTwin;
-OBJECT_OWN_FITS(Stage12sTwin);
+#include "object/stage12s_twins_own.h"   /* its own state's view: Stage12sTwin */
 
 /* What differs between the two. */
 typedef struct TwinSide {
@@ -282,8 +271,8 @@ static void attack(unsigned slot, const TwinSide *side)
         break;
     default:
         /* the substate table at $BBF1 (twin B: $C1F4) holds 10 words, substates 0 to 9; the next words are $089E, $9E34 (twin B: $E9A9, $1085), not code */
-        fprintf(stderr, "rondo: stage12s_twins.c attack: substate %u is past the 10 substates of the table\n", (unsigned)o->substate);
-        exit(1);
+        fault("stage12s_twins.c attack", "substate", o->substate, 10);
+        break;
     }
 }
 
@@ -337,8 +326,8 @@ static void dying(unsigned slot)
         break;
     default:
         /* the substate table at $BF8B holds 4 words, substates 0 to 3 ($BF93, $BFA5, $C05B, $C0E9); the next word is $509E, not code */
-        fprintf(stderr, "rondo: stage12s_twins.c dying: substate %u is past the 4 substates of the table\n", (unsigned)o->substate);
-        exit(1);
+        fault("stage12s_twins.c dying", "substate", o->substate, 4);
+        break;
     }
 }
 
@@ -436,8 +425,8 @@ static void twin_frame(unsigned slot, const TwinSide *side)
     case STATE_DYING: dying(slot); break;
     default:
         /* the state table at $B9E0 (twin B: $C13A) holds 5 words, states 0 to 4; the code follows at $B9EA ($C144), whose bytes are the words $70BD, $C92B (twin B: $D220, $A940) */
-        fprintf(stderr, "rondo: stage12s_twins.c twin_frame: state %u is past the 5 states of the table\n", (unsigned)o->state);
-        exit(1);
+        fault("stage12s_twins.c twin_frame", "state", o->state, 5);
+        break;
     }
 }
 

@@ -18,6 +18,7 @@
 #include "player/player_internal.h"
 #include "player/player_state.h"
 #include "player/player_terrain.h"
+#include "system/fault.h"
 
 enum {
     FACING_RIGHT = 0,
@@ -330,8 +331,8 @@ void player_state_stand(void)
     default:
         /* PlayerStandHandlers (0xA3DB, sector $1B9 off $3DB) has three words, steps 0 to 2: A3E1 A2FD A358; the word after them
          * (2320) is not code. */
-        fprintf(stderr, "player_state_stand: step %u, the table has 3 steps (0 to 2)\n", SUBSTATE(richter()));
-        exit(1);
+        fault("player_state_stand", "step", SUBSTATE(richter()), 3);
+        break;
     }
 }
 
@@ -560,7 +561,7 @@ void player_state_crouch(void)
     default:
         /* RichterCrouchHandlers (0xA864, sector $1BA off $064) has five words, steps 0 to 4: A86E A8C7 A8AA A907 A937; the word
          * after them (2320) is not code. */
-        fprintf(stderr, "player_state_crouch: step %u, the table has 5 steps (0 to 4)\n", SUBSTATE(richter()));
-        exit(1);
+        fault("player_state_crouch", "step", SUBSTATE(richter()), 5);
+        break;
     }
 }

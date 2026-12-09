@@ -3,28 +3,21 @@
  * system/stage_vram_mask.c, stage_mask.c): two objects (84 and 85, set up by the second spawn pair) step along tables of speeds and
  * times, and their sprite cells' patterns are faded out with random masks. Run each frame by the stage's frame.
  */
-#include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 #include "audio/audio.h"
 #include "data/system_tables.h"
 #include "object/object.h"
 #include "math/math.h"
+#include "system/fault.h"
 #include "system/stage.h"
 #include "system/state.h"
 #include "video/video.h"
 
 #define OBJECT_X 84
 #define OBJECT_Y 85
-/* The two objects' own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t step;                       /* the step in the tables of speeds and timers */
-    uint8_t timer;                      /* frames left of the step */
-    uint8_t blend;                      /* the fade's blend value, taken from the other object's timer */
-    uint8_t started;                    /* the first step has run (the track started again) */
-} StageEndingOwn;
-OBJECT_OWN_FITS(StageEndingOwn);
+#include "system/stage_ending_own.h"   /* its own state's view: StageEndingOwn */
+
 #define ENDING_STARTED(o) (OBJECT_OWN(StageEndingOwn, o)->started)
 #define ENDING_STEP(o) (OBJECT_OWN(StageEndingOwn, o)->step)
 #define ENDING_TIMER(o) (OBJECT_OWN(StageEndingOwn, o)->timer)
@@ -53,10 +46,10 @@ static void mask_row(unsigned x, unsigned from, uint8_t mask)
         unsigned source = cell + from;
 
         /* The table's offsets are 0 to $61 (gen/system_data.c mask_offsets), x is at most 2 * 14 (rows is at most 15 here), from at most 2:
-           cell is at most $7D and source at most $7F, inside the 128 cells; one outside stops the run */
+           cell is at most $7D and source at most $7F, inside the 128 cells; one outside is a fault and ends the row */
         if (source >= MASK_CELLS) {
-            fprintf(stderr, "rondo: mask_row: cell %u (from %u) is past the %u cells\n", cell, source, (unsigned)MASK_CELLS);
-            exit(1);
+            fault("mask_row", "cell", source, MASK_CELLS);
+            return;
         }
         g.stage_mask_buffer[cell] = (uint8_t)(g.stage_mask_buffer[source] & mask);
     }

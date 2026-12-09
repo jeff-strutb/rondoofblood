@@ -10,11 +10,9 @@
  * The lists are generated (scene_bank_data.h) for each pair, and picked by the scene the game holds (system/scene.c
  * scene_number(): the pair's second scene).
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "data/scene_bank_data.h"
 #include "data/scene_bank_tables.h"
+#include "system/fault.h"
 #include "system/scene.h"
 
 /* The pair the game holds: the pair whose second scene is the scene loaded last. */
@@ -25,22 +23,23 @@ static const SceneBankPair *held_pair(void)
     for (unsigned i = 0; i < SCENE_BANK_PAIRS; i++)
         if (SECOND[i] == scene_number())
             return &scene_bank_data.pairs[i];
-    fprintf(stderr, "rondo: the game holds scene %02X, which is not the second scene of a cutscene pair\n", scene_number());
-    exit(1);
+    fault("scene_bank_held_pair", "scene", scene_number(), SCENE_BANK_PAIRS);
+    return &scene_bank_data.pairs[0];
 }
 
-static void missing(const char *what, uint8_t list)
-{
-    fprintf(stderr, "rondo: scene %02X has no %s list %u\n", scene_number(), what, list);
-    exit(1);
-}
+/* The lists a reader gives for one the tables have none of: no entries. */
+static const EffectPaletteList no_effect_list = { 0 };
+static const EffectFadeList no_fade_list = { 0 };
+static const EffectShadeList no_shade_list = { 0 };
 
 const EffectPaletteList *scene_bank_effect_list(uint8_t list)
 {
     const EffectPaletteList *l = list < SCENE_BANK_LISTS ? held_pair()->effect_lists[list] : 0;
 
-    if (!l)
-        missing("palette effect", list);
+    if (!l) {
+        fault("scene_bank_effect_list", "palette effect list", list, SCENE_BANK_LISTS);
+        l = &no_effect_list;
+    }
     return l;
 }
 
@@ -48,8 +47,10 @@ const EffectFadeList *scene_bank_effect_fade_list(uint8_t list)
 {
     const EffectFadeList *l = list < SCENE_BANK_LISTS ? held_pair()->fade_lists[list] : 0;
 
-    if (!l)
-        missing("palette fade", list);
+    if (!l) {
+        fault("scene_bank_effect_fade_list", "palette fade list", list, SCENE_BANK_LISTS);
+        l = &no_fade_list;
+    }
     return l;
 }
 
@@ -57,8 +58,10 @@ const EffectShadeList *scene_bank_effect_shade_list(uint8_t list)
 {
     const EffectShadeList *l = list < SCENE_BANK_LISTS ? held_pair()->shade_lists[list] : 0;
 
-    if (!l)
-        missing("palette shade", list);
+    if (!l) {
+        fault("scene_bank_effect_shade_list", "palette shade list", list, SCENE_BANK_LISTS);
+        l = &no_shade_list;
+    }
     return l;
 }
 
@@ -69,7 +72,9 @@ VramPieceList scene_bank_vram_list(uint8_t number)
     l.busy = l.idle = 0;
     if (number < SCENE_BANK_LISTS)
         l = held_pair()->vram_lists[number];
-    if (!l.busy)
-        missing("video-memory", number);
+    if (!l.busy) {
+        fault("scene_bank_vram_list", "video-memory list", number, SCENE_BANK_LISTS);
+        l.idle = 0;                     /* no pieces: vram_pieces_run puts nothing */
+    }
     return l;
 }

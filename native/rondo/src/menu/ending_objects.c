@@ -12,6 +12,7 @@
 #include "menu/ending.h"
 #include "menu/menu_internal.h"
 #include "system/channels.h"
+#include "system/fault.h"
 #include "system/state.h"
 
 enum {
@@ -391,7 +392,8 @@ static void scroll_by_state(unsigned object)
         break;          /* 010D:5F2 EndingNothing: a bare return */
     default:
         /* The state table at 010D:853A: 7 words (0x8548 0x8565 0x8579 0x8598 0x85BF 0x85E2 0x85F2), then 0x13A9 0x4585, code bytes */
-        menu_stop("EndingScrollByState", g.objects[object].state, 7);
+        fault("EndingScrollByState", "state", g.objects[object].state, 7);
+        break;
     }
 }
 
@@ -684,9 +686,13 @@ void ending_object_step(unsigned kind, unsigned object)
     /* The kind table at 010D:81F9: 32 words, kind 1 first (0x0000 0x899C 0x89B2 0x8902 0x8887 0x8853 0x8876 0x881D 0x8720 0x8759 0x87A0
        0x8405 0x86E3 0x869A 0x8668 0x85FB 0x8528 0x850C 0x84DE 0x84BE 0x8484 0x8438 0x8418 0x84A1 0x83CE 0x836A 0x82E8 0x82E2 0x82DC
        0x8298 0x8239 0x87D6), then 0xA5DA 0x2932, which are not routine addresses. Kind 1's word is 0: no code. */
-    if (kind > ENDING_KINDS)
-        menu_stop("EndingDispatchKind", kind, ENDING_KINDS);
-    if (KINDS[kind] == 0)
-        menu_stop("EndingDispatchKind: kind 1, whose table word is 0", kind, ENDING_KINDS);
+    if (kind > ENDING_KINDS) {
+        fault("EndingDispatchKind", "kind", kind, ENDING_KINDS);
+        return;
+    }
+    if (KINDS[kind] == 0) {
+        fault("EndingDispatchKind", "kind whose table word is 0", kind, ENDING_KINDS);
+        return;
+    }
     KINDS[kind](object);
 }

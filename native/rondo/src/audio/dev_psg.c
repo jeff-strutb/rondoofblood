@@ -127,9 +127,9 @@ static void replay_read(void)
     if (!path || !*path || !(f = fopen(path, "rb")))
         return;
     while (fread(magic, 1, 4, f) == 4 && memcmp(magic, "PSGT", 4) == 0 && fread(&tick, 4, 1, f) == 1 && fread(&count, 1, 1, f) == 1) {
-        uint8_t c[256], plays;
+        uint8_t tick_commands[256], tick_plays;
 
-        if (fread(c, 1, count, f) != count || fread(&plays, 1, 1, f) != 1 || fseek(f, 5L * plays, SEEK_CUR) != 0)
+        if (fread(tick_commands, 1, count, f) != count || fread(&tick_plays, 1, 1, f) != 1 || fseek(f, 5L * tick_plays, SEEK_CUR) != 0)
             break;
         for (unsigned k = 0; k < count; k++) {
             if (replay_count == cap) {
@@ -141,7 +141,7 @@ static void replay_read(void)
             if (replay_count == 0)
                 first = tick;
             replay[replay_count].tick = tick - first;
-            replay[replay_count].command = c[k];
+            replay[replay_count].command = tick_commands[k];
             replay_count++;
         }
         for (unsigned k = 0; k < VOICES; k++)

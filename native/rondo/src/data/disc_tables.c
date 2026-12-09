@@ -3,11 +3,11 @@
  * gen_disc.c from the resident kernel), and the packaged sounds and sectors they name.
  */
 #include <stdio.h>
-#include <stdlib.h>
 
 #include "data/data.h"
 #include "data/data_internal.h"
 #include "data/disc_data.h"
+#include "system/fault.h"
 
 #define ADPCM_SECTOR_BYTES 2048u          /* a disc sector: the streams' lengths are counted in them */
 
@@ -17,8 +17,8 @@ static const DiscStage *stage_record(StageId stage)
     for (unsigned i = 0; i < STAGES + SECRET_STAGES; i++)
         if (stage_same_route(disc_data.stages[i].stage, stage))
             return &disc_data.stages[i];
-    fprintf(stderr, "data: stage %u%s%s is not a stage\n", (unsigned)stage.level, stage.route_second ? " (second route)" : "", stage.secret ? " (secret)" : "");
-    exit(1);
+    fault("stage_record", "level", stage.level, STAGES + SECRET_STAGES);
+    return &disc_data.stages[0];
 }
 
 #define STAGE_SECOND_SCENE 2u           /* the stage's second scene is the table's number plus this, whatever the character */
@@ -75,18 +75,15 @@ uint32_t adpcm_sound_read(unsigned sound, void *out, uint32_t max)
 
 unsigned adpcm_stream_bytes(unsigned sound)
 {
-    if (sound >= ADPCM_STREAMS) {
-        fprintf(stderr, "data: adpcm_stream_bytes: stream %u, the table has %u\n", sound, (unsigned)ADPCM_STREAMS);
-        exit(1);
-    }
+    sound = fault_index("adpcm_stream_bytes", "stream", sound, ADPCM_STREAMS);
     return disc_data.adpcm_stream_sectors[sound] * ADPCM_SECTOR_BYTES;
 }
 
 uint32_t adpcm_stream_read(unsigned sound, void *out, uint32_t max)
 {
     if (sound >= ADPCM_STREAMS) {
-        fprintf(stderr, "data: adpcm_stream_read: stream %u, the table has %u\n", sound, (unsigned)ADPCM_STREAMS);
-        exit(1);
+        fault("adpcm_stream_read", "stream", sound, ADPCM_STREAMS);
+        return 0;                       /* no bytes, as adpcm_read gives a sound past its table */
     }
     return adpcm_read("adpcm_stream", sound, ADPCM_STREAMS, out, max);
 }
@@ -95,10 +92,8 @@ uint32_t adpcm_fixed_read(void *out, uint32_t max)
 {
     uint32_t n = asset_load("data/adpcm_fixed.bin", out, max);
 
-    if (n == UINT32_MAX) {
-        fprintf(stderr, "data/adpcm_fixed.bin is not in the package: run tools/extract_assets.py again\n");
-        exit(1);
-    }
+    if (n == UINT32_MAX)
+        fault_fatal("data/adpcm_fixed.bin", "not in the package: run tools/extract_assets.py again");
     return n;
 }
 

@@ -22,7 +22,7 @@
 #define AFTER_TEXT_PLACES 6             /* a spawn cycle's phases */
 #define AFTER_LAYERS 5                  /* the scrolling layers' numbers (1 to 4 are used) */
 #define AFTER_LISTS 15                  /* the frame lists' word table: scene $58 $8722 to $8740 = 15 ($5A: $863D to $8659 = 14) */
-#define AFTER_TEXT_LINES 80             /* the lines' word table: $89E2 to the first line at $8A82 in scene $58, $88F4 to $8994 in $5A (80 words each); the cycles' steps reach $00 to $49, the rest stay NULL and stop loudly */
+#define AFTER_TEXT_LINES 80             /* the lines' word table: $89E2 to the first line at $8A82 in scene $58, $88F4 to $8994 in $5A (80 words each); the cycles' steps reach $00 to $49, the rest stay NULL and are faults */
 #define AFTER_TEXT_CODES 32             /* the pattern codes: $80 bytes each from $B000 to the end of the pattern bank at $C000 = 32 */
 #define AFTER_BLANK_GLYPH_BYTES 32
 #define AFTER_QUAKE_STEPS 16

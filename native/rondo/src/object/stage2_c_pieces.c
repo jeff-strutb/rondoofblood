@@ -8,23 +8,15 @@
 #include "object/object.h"
 #include "object/stage2_c.h"
 
-/* The own state of a piece and of a bubble. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t next;                       /* a piece: the tile script step; a bubble: its life */
-    uint8_t place;                      /* a piece: its record number (the start argument) */
-    uint16_t drift;                     /* a bubble: its drift to the left, 8.8, taken off X each frame */
-    uint8_t unused;
-    uint8_t swing_angle;                /* a bubble: the swing's angle */
-    uint16_t swing;                     /* a bubble: its swing's size, 8.8 */
-} Stage2Piece;
-OBJECT_OWN_FITS(Stage2Piece);
-#define PIECE_NEXT(o) (OBJECT_OWN(Stage2Piece, o)->next)
-#define PIECE_PLACE(o) (OBJECT_OWN(Stage2Piece, o)->place)
-#define RAIN_COUNT(o) (OBJECT_OWN(Stage2Piece, o)->swing_angle)
-static inline uint16_t bubble_drift(const Object *o) { return OBJECT_OWN(const Stage2Piece, o)->drift; }
-static inline void bubble_set_drift(Object *o, uint16_t drift) { OBJECT_OWN(Stage2Piece, o)->drift = drift; }
-static inline uint16_t bubble_swing(const Object *o) { return OBJECT_OWN(const Stage2Piece, o)->swing; }
-static inline void bubble_set_swing(Object *o, uint16_t size) { OBJECT_OWN(Stage2Piece, o)->swing = size; }
+#include "object/stage2_c_pieces_own.h"   /* its own state's view: Stage2cPiece */
+
+#define PIECE_NEXT(o) (OBJECT_OWN(Stage2cPiece, o)->next)
+#define PIECE_PLACE(o) (OBJECT_OWN(Stage2cPiece, o)->place)
+#define RAIN_COUNT(o) (OBJECT_OWN(Stage2cPiece, o)->swing_angle)
+static inline uint16_t bubble_drift(const Object *o) { return OBJECT_OWN(const Stage2cPiece, o)->drift; }
+static inline void bubble_set_drift(Object *o, uint16_t drift) { OBJECT_OWN(Stage2cPiece, o)->drift = drift; }
+static inline uint16_t bubble_swing(const Object *o) { return OBJECT_OWN(const Stage2cPiece, o)->swing; }
+static inline void bubble_set_swing(Object *o, uint16_t size) { OBJECT_OWN(Stage2cPiece, o)->swing = size; }
 
 #define SPRITE_SET_PIECES 6u
 #define PICTURE_FRAME 0x0Cu

@@ -19,6 +19,7 @@
 #include "object/object.h"
 #include "system/dev_record.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 #include "system/state.h"
 #include "video/video.h"
 
@@ -61,7 +62,7 @@ const uint8_t *menu_scene_glyph_buffer(unsigned *bytes)
 static TileWord glyph_place(unsigned scene, const Object *o, unsigned row, unsigned plane)
 {
     TileWord base = scene_after_text_place(scene, o->start_arg);
-    TileWord place = { base.tile + TEXT_GLYPH(o) * CELL_TILES, base.word + row + plane };
+    TileWord place = { base.tile + OBJECT_OWN(const AfterObject, o)->text_glyph * CELL_TILES, base.word + row + plane };
 
     return place;
 }
@@ -159,8 +160,11 @@ static void write_patterns(unsigned scene, Object *o, const AfterTextLine *line)
     const AfterPattern *pattern;
     TileWord place;
 
-    if (TEXT_GLYPH(o) >= line->count)
-        menu_stop("TextPatterns", TEXT_GLYPH(o), line->count);
+    if (TEXT_GLYPH(o) >= line->count) {       /* a fault: the line is done */
+        fault("TextPatterns", "glyph", TEXT_GLYPH(o), line->count);
+        line_done(o, line);
+        return;
+    }
     code = line->patterns[TEXT_GLYPH(o)];
     if (code == SPACE_CODE) {
         TEXT_GLYPH(o)++;
@@ -199,8 +203,11 @@ static void text_write(unsigned scene, Object *o)
         write_patterns(scene, o, line);
         return;
     }
-    if (TEXT_GLYPH(o) >= line->count)
-        menu_stop("TextWrite", TEXT_GLYPH(o), line->count);
+    if (TEXT_GLYPH(o) >= line->count) {       /* a fault: the line is done */
+        fault("TextWrite", "glyph", TEXT_GLYPH(o), line->count);
+        line_done(o, line);
+        return;
+    }
     code = line->glyphs[TEXT_GLYPH(o)];
     dev_record_glyph_writer(DEV_GLYPH_SCENE);
     if ((code >> 8) == BLANK_CODE) {
@@ -267,6 +274,7 @@ void after_text_object(unsigned scene, unsigned object)
         object_clear(object);
         break;
     default:
-        menu_stop("SceneTextObject", o->state, TEXT_STATES);
+        fault("SceneTextObject", "state", o->state, TEXT_STATES);
+        break;
     }
 }

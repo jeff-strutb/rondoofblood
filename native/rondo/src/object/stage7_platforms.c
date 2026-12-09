@@ -10,13 +10,7 @@
 #include "object/stage7.h"
 #include "player/player.h"
 
-/* The sinking top's own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t height;                     /* the height of the top the player stands on; it sinks while stood on */
-    uint8_t stood_on;                   /* 1 while the player stands on it */
-    uint8_t frames;                     /* the frames stood on, counted to the first eight */
-} SinkingTop;
-OBJECT_OWN_FITS(SinkingTop);
+#include "object/stage7_platforms_own.h"   /* its own state's view: SinkingTop */
 
 static SinkingTop *top(Object *o) { return OBJECT_OWN(SinkingTop, o); }
 

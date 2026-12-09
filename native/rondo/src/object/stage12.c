@@ -1,7 +1,7 @@
 /*
  * stage12.c: stage 12's object overlay (the record's sector 12D9 set): the dispatch by kind of its table at $ABAF (kinds $01 to $3C),
  * which names the same common objects as stages 9 and 10, the gate, and the stage's own kinds. A kind past the table's last entry
- * ($3C) stops the run with a message.
+ * ($3C) is a fault (system/fault.h).
  *
  * The stage's own kinds (kind, the handler's address in the overlay, the record's routine where the record names it):
  *   $20  $D087  StartFrameByArgSet6_12DF
@@ -33,8 +33,6 @@
  *   $3A  $CEB6  LoadAimFromAbove12DE
  *   $3B  $CF83  ShieldOnSlot10_12DE
  */
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "object/gate.h"
 #include "object/object.h"
@@ -44,6 +42,7 @@
 #include "object/stage2.h"
 #include "object/stage2s.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 
 #define LAST_ENTRY 0x3Cu   /* the table at $ABAF holds 60 words, kinds $01 to $3C (disc 12DA:3AF); the next words are $0060 and $0100, not code */
 
@@ -106,8 +105,8 @@ static void dispatch(unsigned slot)
     case 0x3B: stage12_kind_3b(slot); break;
     default:
         /* entry 0x3D and up: the table (kinds $01 to $3C) ends at kind $3C, and the words after it are not code */
-        fprintf(stderr, "rondo: stage 12 dispatch: kind $%02X (table entry $%02X) is past the table's last entry $%02X\n", kind, entry, LAST_ENTRY);
-        exit(1);
+        fault("stage 12 dispatch", "kind's table entry", entry, LAST_ENTRY + 1u);
+        break;
     }
 }
 

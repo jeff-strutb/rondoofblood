@@ -28,7 +28,10 @@ typedef struct StateEntry {
     const char *file;                   /* __FILE__ */
     const char *function;               /* "" at file scope */
     const char *name;
-    void *at;
+    union {
+        void *data;                     /* STATE_PLAIN and STATE_POINTER: the kept variable, written when a state is taken */
+        const void *target;             /* STATE_PLACE: a constant a kept pointer may point into, only read */
+    } at;
     uint64_t bytes;
     uint64_t kind;                      /* STATE_PLAIN, STATE_POINTER or STATE_PLACE */
 } StateEntry;
@@ -46,12 +49,12 @@ enum { STATE_PLAIN, STATE_POINTER, STATE_PLACE };
 #endif
 
 #ifdef STATE_SECTION
-#define STATE_ENTRY(v, function, kind) \
-    static const StateEntry state_entry_##v STATE_SECTION = { __FILE__, function, #v, (void *)&(v), sizeof(v), kind }
-#define STATE_KEEP(v) STATE_ENTRY(v, "", STATE_PLAIN)
-#define STATE_KEEP_LOCAL(v) STATE_ENTRY(v, __func__, STATE_PLAIN)
-#define STATE_KEEP_POINTER(v) STATE_ENTRY(v, "", STATE_POINTER)
-#define STATE_TARGET(v) STATE_ENTRY(v, "", STATE_PLACE)
+#define STATE_ENTRY(v, function, member, kind) \
+    static const StateEntry state_entry_##v STATE_SECTION = { __FILE__, function, #v, { .member = &(v) }, sizeof(v), kind }
+#define STATE_KEEP(v) STATE_ENTRY(v, "", data, STATE_PLAIN)
+#define STATE_KEEP_LOCAL(v) STATE_ENTRY(v, __func__, data, STATE_PLAIN)
+#define STATE_KEEP_POINTER(v) STATE_ENTRY(v, "", data, STATE_POINTER)
+#define STATE_TARGET(v) STATE_ENTRY(v, "", target, STATE_PLACE)
 #else                                   /* no section to gather them in: save states are off */
 #define STATE_KEEP(v) typedef int state_entry_##v
 #define STATE_KEEP_LOCAL(v) (void)0

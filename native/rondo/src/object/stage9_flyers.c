@@ -13,15 +13,7 @@
 #include "math/math.h"
 #include "object/stage9.h"
 #include "player/player.h"
-#include <stdio.h>
-#include <stdlib.h>
-
-/* A state, substate or kind the routine has no case for stops the run with a message (it is not handled silently). */
-static void stop_unhandled(const char *routine, const char *what, unsigned value, unsigned limit)
-{
-    fprintf(stderr, "rondo: %s: %s %u is past the last handled one (%u)\n", routine, what, value, limit);
-    exit(1);
-}
+#include "system/fault.h"
 
 /* ---- kind $3E: the spark ---- */
 
@@ -85,22 +77,14 @@ void stage9_kind_3e(unsigned slot)
         o->state = 0;
         break;
     default:
-        stop_unhandled("stage9_kind_3e", "state", o->state, SPARK_GONE_STATE);
+        fault("stage9_kind_3e", "state", o->state, SPARK_GONE_STATE + 1u);
         break;
     }
 }
 
 /* ---- kind $3D: the swooper ---- */
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t count;                      /* frames of its current run */
-    uint8_t courses;                    /* counted on with each new course */
-    uint8_t frames;                     /* counted on each frame */
-    uint8_t row;                        /* its course's row of speeds */
-    uint8_t climb_to;                   /* the Y it climbs to */
-    uint8_t facing_kept;                /* its facing as it turned back */
-} Stage9Swooper;
-OBJECT_OWN_FITS(Stage9Swooper);
+#include "object/stage9_flyers_own.h"   /* its own state's view: Stage9Swooper */
 
 #define HIT_DEAD 0x80u
 #define SWOOPER_HIT_SOUND 0xC7
@@ -376,7 +360,7 @@ static void swooper_course(unsigned slot)
         o->substate = 0;
         break;
     default:
-        stop_unhandled("swooper_course", "substate", o->substate, 3);
+        fault("swooper_course", "substate", o->substate, 4);
         break;
     }
 }
@@ -438,7 +422,7 @@ void stage9_kind_3d(unsigned slot)
         o->state = 0;
         break;
     default:
-        stop_unhandled("stage9_kind_3d", "state", o->state, SW_GONE);
+        fault("stage9_kind_3d", "state", o->state, SW_GONE + 1u);
         break;
     }
 }

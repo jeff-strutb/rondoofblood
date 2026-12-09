@@ -11,23 +11,8 @@
 #include "menu/menu_internal.h"
 #include "system/wait.h"
 
-/* The objects' own state: a spawn cycle's step and the text object's line (the first place, where the frames a slide moves, a
-   cycle waits or a sparkle waits are SCENE_TIMER); a frame-list object's list (and a list cycle's current list) or a spawn cycle's
-   wait in frames; the spawn cycle's place in the cycle of slots; the text object's glyph written and wait. */
-typedef OBJECT_OWN_VIEW {
-    union {
-        uint8_t cycle_step;
-        uint8_t text_line;
-    };
-    union {
-        uint8_t list;
-        uint8_t cycle_wait;
-    };
-    uint8_t cycle_phase;
-    uint8_t text_glyph;
-    uint8_t text_wait;
-} AfterObject;
-OBJECT_OWN_FITS(AfterObject);
+#include "menu/scene_after_h_own.h"   /* its own state's view: AfterObject */
+
 #define AFTER_LIST(o) (OBJECT_OWN(AfterObject, o)->list)
 #define CYCLE_WAIT(o) (OBJECT_OWN(AfterObject, o)->cycle_wait)
 #define CYCLE_PHASE(o) (OBJECT_OWN(AfterObject, o)->cycle_phase)

@@ -35,7 +35,7 @@ typedef struct MariaSlotPlace {
     int8_t down;
 } MariaSlotPlace;
 
-/* Her tables, each by what it holds. An index past a table's domain (maria_data.h says each) ends the run with a message. */
+/* Her tables, each by what it holds. An index past a table's domain (maria_data.h says each) is a fault (system/fault.h). */
 
 /* Frames, states, animations, ids, masks and counts (unsigned). */
 uint8_t maria_frame_sound_list(unsigned frame);               /* the list started on the player's channel, by her frame (MariaAnimationSound) */
@@ -112,11 +112,11 @@ typedef struct MariaAnimationList {
 } MariaAnimationList;
 
 /* The list of animation `animation` (her table of lists, MariaAnimationLists), and of her objects' animation (MariaObjectAnimations,
-   MariaObjectAnimationList): the same form. An animation the game never starts ends the run with a message. */
+   MariaObjectAnimationList): the same form. An animation the game never starts is a fault (system/fault.h). */
 MariaAnimationList maria_animation_list(unsigned animation);
 MariaAnimationList maria_object_animation_list(unsigned animation);
 
-/* Step `at` of a list, as the original's byte indexing took it: `at` modulo 128 (a step past `count` ends the run with a message). */
+/* Step `at` of a list, as the original's byte indexing took it: `at` modulo 128 (a step past `count` is a fault (system/fault.h)). */
 MariaAnimationStep maria_animation_step(MariaAnimationList list, unsigned at);
 
 #endif

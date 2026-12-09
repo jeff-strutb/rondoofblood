@@ -13,19 +13,8 @@
 
 #define KIND_CHAIN 0x39u
 
-/* A chain link's own state (kind $39). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t unused;
-    uint8_t radius;                     /* the whole pixels it swings out from its pivot */
-    uint8_t angle;                      /* the angle it swings at */
-    uint8_t pivot;                      /* the slot it swings about */
-    uint8_t count;                      /* frames of the delay before it swings, or of the shake, counted down */
-    uint8_t way;                        /* its way: 0 anchor, 1 still, 2 second link, 3 end, 4 the tail */
-    uint8_t last;                       /* the anchor's: the slot of the last link */
-    uint8_t frame;                      /* the end's: its frame count, raised at every sixteenth angle */
-    uint8_t base_y;                     /* from the swing on: the Y within the screen kept (state 4 puts its place within the screen back, less the shake) */
-} Stage4ChainLink;
-OBJECT_OWN_FITS(Stage4ChainLink);
+#include "object/stage4_s4_chain_own.h"   /* its own state's view: Stage4ChainLink */
+
 #define CHAIN_RADIUS(o) (OBJECT_OWN(Stage4ChainLink, o)->radius)
 #define CHAIN_ANGLE(o) (OBJECT_OWN(Stage4ChainLink, o)->angle)
 #define CHAIN_PIVOT(o) (OBJECT_OWN(Stage4ChainLink, o)->pivot)

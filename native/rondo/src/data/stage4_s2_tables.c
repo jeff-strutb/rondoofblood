@@ -3,25 +3,12 @@
  * (stage4_s2_data.h, written by tools/tablegen). A row a reader takes is the byte the original's caller computed (doubled for a
  * table of words); the reader gives the entry that byte names, for every value the callers can pass.
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "data/stage4_s2_data.h"
 #include "data/stage4_s2_tables.h"
 #include "data/data_internal.h"
+#include "system/fault.h"
 
 #define ENTRIES(table) (sizeof(table) / sizeof((table)[0]))
-
-/* An index past the table's entries: the tables hold the original's own entries (tools/tablegen gen_stage4.c says where each ends
-   and what the stream gives), so a bigger index is a fault of the caller. */
-static unsigned checked(const char *reader, unsigned index, unsigned entries)
-{
-    if (index >= entries) {
-        fprintf(stderr, "rondo: %s: index %u is past the table's %u entries\n", reader, index, entries);
-        exit(1);
-    }
-    return index;
-}
 
 uint16_t stage4_shot_level_speed(uint8_t number)
 {
@@ -31,7 +18,7 @@ uint16_t stage4_shot_level_speed(uint8_t number)
 /* The word of the distance's 32-pixel step; the distance is a byte, so eight. */
 uint16_t stage4_shot_hop_speed(unsigned step)
 {
-    return stage4_s2_data.shot_hop_speeds[checked("stage4_shot_hop_speed", step, ENTRIES(stage4_s2_data.shot_hop_speeds))];
+    return stage4_s2_data.shot_hop_speeds[fault_index("stage4_shot_hop_speed", "index", step, ENTRIES(stage4_s2_data.shot_hop_speeds))];
 }
 
 Stage4Speed stage4_shot_start(unsigned number)
@@ -56,7 +43,7 @@ int16_t stage4_leap_vx(uint8_t facing)
 
 uint16_t stage4_boss_place(unsigned entry)
 {
-    return stage4_s2_data.boss_places[checked("stage4_boss_place", entry, ENTRIES(stage4_s2_data.boss_places))];
+    return stage4_s2_data.boss_places[fault_index("stage4_boss_place", "index", entry, ENTRIES(stage4_s2_data.boss_places))];
 }
 
 FrameList stage4_circle_list(void)
@@ -81,7 +68,7 @@ FrameList stage4_water_list(void)
 
 uint16_t stage4_water_level(unsigned entry)
 {
-    return stage4_s2_data.water_levels[checked("stage4_water_level", entry, ENTRIES(stage4_s2_data.water_levels))];
+    return stage4_s2_data.water_levels[fault_index("stage4_water_level", "index", entry, ENTRIES(stage4_s2_data.water_levels))];
 }
 
 uint8_t stage4_tail_bob(uint8_t phase)
@@ -91,7 +78,7 @@ uint8_t stage4_tail_bob(uint8_t phase)
 
 uint16_t stage4_tail_speed(unsigned side)
 {
-    return stage4_s2_data.tail_speeds[checked("stage4_tail_speed", side, ENTRIES(stage4_s2_data.tail_speeds))];
+    return stage4_s2_data.tail_speeds[fault_index("stage4_tail_speed", "index", side, ENTRIES(stage4_s2_data.tail_speeds))];
 }
 
 FrameList stage4_tail_list(void)
@@ -106,7 +93,7 @@ FrameList stage4_burning_list(void)
 
 uint16_t stage4_burning_level(unsigned count)
 {
-    return stage4_s2_data.burning_levels[checked("stage4_burning_level", count, ENTRIES(stage4_s2_data.burning_levels))];
+    return stage4_s2_data.burning_levels[fault_index("stage4_burning_level", "index", count, ENTRIES(stage4_s2_data.burning_levels))];
 }
 
 uint8_t stage4_burning_time(uint8_t index)
@@ -122,32 +109,26 @@ Stage4Speed stage4_ember_speed(unsigned row)
 /* Four waits for each of the two arguments: the wait of the argument's pick (0 to 3). */
 uint8_t stage4_spawn_wait(unsigned argument, unsigned pick)
 {
-    if (pick >= 4u) {
-        fprintf(stderr, "rondo: stage4_spawn_wait: pick %u, the argument has four waits\n", pick);
-        exit(1);
-    }
-    return stage4_s2_data.spawn_waits[checked("stage4_spawn_wait", argument * 4u + pick, ENTRIES(stage4_s2_data.spawn_waits))];
+    pick = fault_index("stage4_spawn_wait", "pick", pick, 4u);
+    return stage4_s2_data.spawn_waits[fault_index("stage4_spawn_wait", "index", argument * 4u + pick, ENTRIES(stage4_s2_data.spawn_waits))];
 }
 
 /* Two words for each of the two arguments: the word of the argument's facing (0 or 1). */
 uint16_t stage4_enter_place(unsigned argument, unsigned facing)
 {
-    if (facing >= 2u) {
-        fprintf(stderr, "rondo: stage4_enter_place: facing %u, the argument has two words\n", facing);
-        exit(1);
-    }
-    return stage4_s2_data.enter_places[checked("stage4_enter_place", argument * 2u + facing, ENTRIES(stage4_s2_data.enter_places))];
+    facing = fault_index("stage4_enter_place", "facing", facing, 2u);
+    return stage4_s2_data.enter_places[fault_index("stage4_enter_place", "index", argument * 2u + facing, ENTRIES(stage4_s2_data.enter_places))];
 }
 
 uint16_t stage4_walk_speed(unsigned facing)
 {
-    return stage4_s2_data.walk_speeds[checked("stage4_walk_speed", facing, ENTRIES(stage4_s2_data.walk_speeds))];
+    return stage4_s2_data.walk_speeds[fault_index("stage4_walk_speed", "index", facing, ENTRIES(stage4_s2_data.walk_speeds))];
 }
 
 /* The list of the start argument. */
 FrameList stage4_walk_list(unsigned argument)
 {
-    return stage4_s2_data.walk_lists[checked("stage4_walk_list", argument, ENTRIES(stage4_s2_data.walk_lists))];
+    return stage4_s2_data.walk_lists[fault_index("stage4_walk_list", "index", argument, ENTRIES(stage4_s2_data.walk_lists))];
 }
 
 FrameList stage4_spark_list(void)
@@ -157,7 +138,7 @@ FrameList stage4_spark_list(void)
 
 uint16_t stage4_emit_wait(unsigned number)
 {
-    return stage4_s2_data.emit_waits[checked("stage4_emit_wait", number, ENTRIES(stage4_s2_data.emit_waits))];
+    return stage4_s2_data.emit_waits[fault_index("stage4_emit_wait", "index", number, ENTRIES(stage4_s2_data.emit_waits))];
 }
 
 FrameList stage4_step_list(void)
@@ -172,12 +153,12 @@ uint8_t stage4_chain_power(uint8_t link)
 
 uint8_t stage4_rider_place(uint8_t argument)
 {
-    return stage4_s2_data.rider_places[checked("stage4_rider_place", argument, ENTRIES(stage4_s2_data.rider_places))];
+    return stage4_s2_data.rider_places[fault_index("stage4_rider_place", "index", argument, ENTRIES(stage4_s2_data.rider_places))];
 }
 
 uint16_t stage4_bounce_speed(unsigned bounce)
 {
-    return stage4_s2_data.bounce_speeds[checked("stage4_bounce_speed", bounce, ENTRIES(stage4_s2_data.bounce_speeds))];
+    return stage4_s2_data.bounce_speeds[fault_index("stage4_bounce_speed", "index", bounce, ENTRIES(stage4_s2_data.bounce_speeds))];
 }
 
 FrameList stage4_raise_list(void)
@@ -197,7 +178,7 @@ uint8_t stage4_thrower_faces(uint8_t state)
 
 uint16_t stage4_thrower_walk_speed(unsigned way)
 {
-    return stage4_s2_data.thrower_walk_speeds[checked("stage4_thrower_walk_speed", way, ENTRIES(stage4_s2_data.thrower_walk_speeds))];
+    return stage4_s2_data.thrower_walk_speeds[fault_index("stage4_thrower_walk_speed", "index", way, ENTRIES(stage4_s2_data.thrower_walk_speeds))];
 }
 
 FrameList stage4_thrower_walk_list(void)
@@ -208,21 +189,15 @@ FrameList stage4_thrower_walk_list(void)
 /* Eight waits for each of the three numbers: the wait of the number's move (0 to 7). */
 uint8_t stage4_thrower_wait(unsigned number, unsigned move)
 {
-    if (move >= 8u) {
-        fprintf(stderr, "rondo: stage4_thrower_wait: move %u, the number has eight waits\n", move);
-        exit(1);
-    }
-    return stage4_s2_data.thrower_waits[checked("stage4_thrower_wait", number * 8u + move, ENTRIES(stage4_s2_data.thrower_waits))];
+    move = fault_index("stage4_thrower_wait", "move", move, 8u);
+    return stage4_s2_data.thrower_waits[fault_index("stage4_thrower_wait", "index", number * 8u + move, ENTRIES(stage4_s2_data.thrower_waits))];
 }
 
 /* Sixteen substates for each of the three numbers: the substate of the number's move (0 to 15). */
 uint8_t stage4_thrower_move(unsigned number, unsigned move)
 {
-    if (move >= 16u) {
-        fprintf(stderr, "rondo: stage4_thrower_move: move %u, the number has sixteen substates\n", move);
-        exit(1);
-    }
-    return stage4_s2_data.thrower_moves[checked("stage4_thrower_move", number * 16u + move, ENTRIES(stage4_s2_data.thrower_moves))];
+    move = fault_index("stage4_thrower_move", "move", move, 16u);
+    return stage4_s2_data.thrower_moves[fault_index("stage4_thrower_move", "index", number * 16u + move, ENTRIES(stage4_s2_data.thrower_moves))];
 }
 
 FrameList stage4_thrower_list(unsigned which)
@@ -237,7 +212,7 @@ FrameList stage4_thrower_dash_list(void)
 
 uint16_t stage4_thrower_dash_speed(unsigned facing)
 {
-    return stage4_s2_data.thrower_dash_speeds[checked("stage4_thrower_dash_speed", facing, ENTRIES(stage4_s2_data.thrower_dash_speeds))];
+    return stage4_s2_data.thrower_dash_speeds[fault_index("stage4_thrower_dash_speed", "index", facing, ENTRIES(stage4_s2_data.thrower_dash_speeds))];
 }
 
 uint16_t stage4_thrower_bounce(unsigned bounce)
@@ -263,5 +238,5 @@ Stage4Speed stage4_thrower_spark_speed(unsigned row)
 /* Two bytes a frame at twice the frame less 1, in a byte. */
 Stage4Speed stage4_thrower_throw_speed(unsigned frame_less_1)
 {
-    return stage4_s2_data.thrower_throws[checked("stage4_thrower_throw_speed", frame_less_1, ENTRIES(stage4_s2_data.thrower_throws))];
+    return stage4_s2_data.thrower_throws[fault_index("stage4_thrower_throw_speed", "index", frame_less_1, ENTRIES(stage4_s2_data.thrower_throws))];
 }

@@ -27,18 +27,8 @@
 #define LOOP_CARRIES_PLAYER 0x01u       /* loop_flags bit 0: the raft is moving the player with it */
 #define PUSH_CARRIED 0x10u              /* g.player_push bit 4: the player is pushed by the block's speed */
 
-/* The raft's own state. */
-typedef OBJECT_OWN_VIEW {
-    uint16_t swing_angle;               /* the swing's angle (a turn is $10000) */
-    uint16_t kept_x;                    /* its map X pixel, kept from its start: the swing's drift is corrected to it (its low byte alone is read) */
-    uint8_t unused;
-    uint8_t touching;                   /* 1 while the player touches it */
-    uint8_t bob;                        /* the step of the bob it sinks by (0 not bobbing, to BOB_END) */
-    uint8_t touch_began;                /* 1 for the frame a touch began */
-    uint8_t touched_before;             /* the touch of the frame before, or 1 on a column hit */
-    uint8_t pieces;                     /* the pieces thrown so far */
-} Raft;
-OBJECT_OWN_FITS(Raft);
+#include "object/stage2_b_raft_own.h"   /* its own state's view: Raft */
+
 #define RAFT_KEPT_X(o) (OBJECT_OWN(Raft, o)->kept_x)
 #define RAFT_TOUCHING(o) (OBJECT_OWN(Raft, o)->touching)
 #define RAFT_TOUCHED_BEFORE(o) (OBJECT_OWN(Raft, o)->touched_before)

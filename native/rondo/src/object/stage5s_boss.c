@@ -14,23 +14,13 @@
 #include "object/stage5s.h"
 #include "object/stage5_level.h"
 #include "system/channels.h"
-#include "object/stage5_stop.h"
+#include "system/fault.h"
 
 #define FREE_FIRST_SLOT 0x30u
 #define FREE_END_SLOT 0x40u
 #define PLAYER_PUSH_KEPT 0xF9u          /* player_push without bits 1 and 2 */
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;
-    uint8_t move_wait;                  /* frames to its next move on the shore */
-    uint8_t walk_dir;
-    uint8_t frames;                     /* counts every frame */
-    uint8_t marks_passed;               /* the health thresholds it has passed */
-    uint16_t wave_angle;                /* the angle of its swim's bob and its wave's sweep, 8.8 (angle_of, set_angle) */
-    uint8_t wave;                       /* the wave it sweeps (0 to 3) */
-    uint8_t next_sound;                 /* the angle at which its wave next sounds $A3; 0 none */
-} Stage5sBoss;
-OBJECT_OWN_FITS(Stage5sBoss);
+#include "object/stage5s_boss_own.h"   /* its own state's view: Stage5sBoss */
 
 static Stage5sBoss *own(unsigned slot)
 {
@@ -371,7 +361,7 @@ static void run_state(unsigned slot)
             swim_edge_check(slot);
             break;
         default:
-            stage5_stop("StepFacingAndJump", "substate", (unsigned)(o->substate), 5u);
+            fault("StepFacingAndJump", "substate", (unsigned)(o->substate), 5u);
             break;
         }
         break;
@@ -484,14 +474,14 @@ static void run_state(unsigned slot)
         case 2:                         /* the table's third word is $B4AA, an RTS (the last byte of RideWaterThrowing09EB, enemies_stage09_temp.s 09EB:465): nothing */
             break;
         default:
-            stage5_stop("JumpByPhaseTable09EB431", "substate", (unsigned)(o->substate), 3u);
+            fault("JumpByPhaseTable09EB431", "substate", (unsigned)(o->substate), 3u);
             break;
         }
         break;
     case 0x10:                          /* the table's 17th word is $AEA1, an RTS (the last byte of WalkTowardPlayer, 09EA:689): nothing */
         break;
     default:
-        stage5_stop("JumpByStateTableF", "state", (unsigned)(o->state), 17u);
+        fault("JumpByStateTableF", "state", (unsigned)(o->state), 17u);
         break;
     }
 }

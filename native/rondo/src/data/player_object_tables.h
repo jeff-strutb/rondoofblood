@@ -27,7 +27,7 @@ typedef struct PlayerKind6Timers {
 } PlayerKind6Timers;
 
 /* Each table is read by what it holds. A table has as many elements as the game can ask for (player_object_data.h says why for
-   each); an index past them ends the run with a message naming the table. */
+   each); an index past them is a fault (system/fault.h) naming the table. */
 
 /* RichterCompanionPlaces: a kind 4 companion's offsets from him, by the pair's number: (slot less 1) plus the state's place. */
 PlayerCompanionPlace player_object_companion_place(unsigned pair);
@@ -69,7 +69,7 @@ uint16_t player_object_kind14_drop_x(unsigned place);
 
 /* The list of animation `animation` of these objects (RichterObjectAnimations, a word each): steps of (frames to show, frame), to
    and with the first of $FF (stops) or $FE (starts over); see player_tables.h. A byte: the animations the objects start have
-   lists, no other does and one asked for ends the run with a message. */
+   lists, no other does and one asked for is a fault (system/fault.h). */
 PlayerAnimList player_object_animation_list(unsigned animation);
 
 /* One piece of kind $0D's blade: its Y offset, its X offset and its hitbox number. */
@@ -80,7 +80,7 @@ typedef struct Kind13Piece {
 } Kind13Piece;
 
 /* RichterKind13Lists: the pieces of kind $0D for element `index` (its frame less $6E, masked to 0 to $7F): `count` of them,
-   at least 1. Only the frames the blade shows have one; another ends the run with a message. */
+   at least 1. Only the frames the blade shows have one; another is a fault (system/fault.h). */
 typedef struct Kind13List {
     const Kind13Piece *pieces;
     unsigned count;

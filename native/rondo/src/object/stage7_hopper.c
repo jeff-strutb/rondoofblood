@@ -9,12 +9,9 @@
 #include "audio/audio.h"
 #include "data/stage7_tables.h"
 #include "object/stage7.h"
+#include "system/fault.h"
 
-/* Its own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t wobbles;                    /* the steps of its wobble left */
-} Hopper;
-OBJECT_OWN_FITS(Hopper);
+#include "object/stage7_hopper_own.h"   /* its own state's view: Hopper */
 
 static Hopper *hopper(Object *o) { return OBJECT_OWN(Hopper, o); }
 #define AWAKE_HITBOX 2
@@ -114,6 +111,6 @@ void stage7_kind_3b(unsigned slot)
     case STATE_WOBBLE: wobble_then_leap(slot, o); break;
     case STATE_AIR: animate_until_landed(slot, o); break;
     case STATE_BEATEN: debris_above_and_below(slot, o); break;
-    default: stage7_past_the_table("stage7_kind_3b", o->state, 5); break;   /* the table at $B3D2 has 5 entries (states 0 to 4) */
+    default: fault("stage7_kind_3b", "state", o->state, 5); break;   /* the table at $B3D2 has 5 entries (states 0 to 4) */
     }
 }

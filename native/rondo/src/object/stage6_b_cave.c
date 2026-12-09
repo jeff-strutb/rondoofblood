@@ -12,21 +12,10 @@
 #include "object/object.h"
 #include "object/stage6_b.h"
 #include "object/stage6_b_views.h"
+#include "system/fault.h"
 
-/* Kind $24, the cave object's own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t frames;                     /* frames it has run */
-    uint8_t beat;                       /* frames left before its walk turns round, counted down (from $B0) */
-    uint8_t wait;                       /* frames left of its state's wait, counted down */
-    uint8_t unused;
-    uint8_t way;                        /* the way it walks: a facing (1 left) */
-    uint8_t above;                      /* 1 when it is above the player: the list its shout plays */
-    uint8_t unused2;
-    uint8_t attack;                     /* the attack it chose: 1 when the player is near in Y, 2 near in X */
-    uint8_t broken_frames;              /* once broken: frames it has left, counted down */
-    uint8_t moves;                      /* moves chosen, counted up (its low three bits pick the next) */
-} Cave;
-OBJECT_OWN_FITS(Cave);
+#include "object/stage6_b_cave_own.h"   /* its own state's views: Cave, CaveStarter */
+
 #define CAVE_FRAMES(o) (OBJECT_OWN(Cave, o)->frames)
 #define CAVE_BEAT(o) (OBJECT_OWN(Cave, o)->beat)
 #define CAVE_WAIT(o) (OBJECT_OWN(Cave, o)->wait)
@@ -35,11 +24,7 @@ OBJECT_OWN_FITS(Cave);
 #define CAVE_ATTACK(o) (OBJECT_OWN(Cave, o)->attack)
 #define CAVE_BROKEN_FRAMES(o) (OBJECT_OWN(Cave, o)->broken_frames)
 #define CAVE_MOVES(o) (OBJECT_OWN(Cave, o)->moves)
-/* Kind $26, the starter of kind $27: its frames to the next start. */
-typedef OBJECT_OWN_VIEW {
-    uint16_t wait;
-} CaveStarter;
-OBJECT_OWN_FITS(CaveStarter);
+
 static inline uint16_t object_start_wait(Object *o) { return OBJECT_OWN(CaveStarter, o)->wait; }
 static inline void object_set_start_wait(Object *o, uint16_t wait) { OBJECT_OWN(CaveStarter, o)->wait = wait; }
 
@@ -550,7 +535,7 @@ void stage6_kind_24(unsigned slot)
     case 9: stage6_step_with_armor(slot); break;
     case 10: stage6_step_and_pounce(slot); break;
     case 11: stage6_flash_and_count(slot); break;
-    default: stage6_past_the_table("stage6_kind_24", (unsigned)o->state, 12); break;
+    default: fault("stage6_kind_24", "state", (unsigned)o->state, 12); break;
     }
 }
 

@@ -5,6 +5,7 @@
 #include "player/maria_internal.h"
 #include "player/maria_kinds.h"
 #include "player/player_internal.h"
+#include "system/fault.h"
 
 /* Maria's object columns by the use these kinds make of them. */
 #define HELD_X_OFFSET(o) (MARIA_OBJECT_OWN(o)->held_x_offset)  /* kind 12: her X less its own when it was caught above her */
@@ -117,7 +118,8 @@ void maria_item4_extra(unsigned slot)
         break;
     default:
         /* MariaItem4ExtraStates ($CDB6) has three words (CDBC CDDF CE41); the two after it are $D9A6 $A8AD, not code */
-        maria_stop_past_table("maria_item4_extra", g.objects[slot].state, ITEM4_EXTRA_STATES);
+        fault("maria_item4_extra", "state", g.objects[slot].state, ITEM4_EXTRA_STATES);
+        break;
     }
 }
 
@@ -240,6 +242,7 @@ void maria_sequence_object(unsigned slot)
         break;
     default:
         /* MariaSequenceObjectStates ($CE77) has four words (CE7F CEB7 CEEA CF22); the two after it are $D9A6 $8720, not code */
-        maria_stop_past_table("maria_sequence_object", g.objects[slot].state, SEQUENCE_STATES);
+        fault("maria_sequence_object", "state", g.objects[slot].state, SEQUENCE_STATES);
+        break;
     }
 }

@@ -9,14 +9,9 @@
 #include "data/stage7_tables.h"
 #include "object/lob.h"
 #include "object/stage7.h"
+#include "system/fault.h"
 
-/* Its own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* the steps it walks before it throws */
-    uint8_t way;                        /* the way it walks: 0 right, 1 left */
-    uint8_t turns;                      /* its throws counted; the low two bits pick its rest after one */
-} Stage7Thrower;
-OBJECT_OWN_FITS(Stage7Thrower);
+#include "object/stage7_thrower_own.h"   /* its own state's view: Stage7Thrower */
 
 static Stage7Thrower *thrower(Object *o) { return OBJECT_OWN(Stage7Thrower, o); }
 
@@ -168,7 +163,7 @@ static void leap(unsigned slot, Object *o)
         }
         break;
     default:
-        stage7_past_the_table("thrower leap", o->substate, 3);   /* the table at $BDDB has 3 entries */
+        fault("thrower leap", "substate", o->substate, 3);   /* the table at $BDDB has 3 entries */
         break;
     }
 }
@@ -242,6 +237,6 @@ void stage7_kind_38(unsigned slot)
     case STATE_THROW: throw_on_frame(slot, o); break;
     case STATE_LEAP: leap(slot, o); break;
     case STATE_BURST: burst(slot, o); break;
-    default: stage7_past_the_table("stage7_kind_38", o->state, 7); break;   /* the table at $BC59 has 7 entries (states 0 to 6) */
+    default: fault("stage7_kind_38", "state", o->state, 7); break;   /* the table at $BC59 has 7 entries (states 0 to 6) */
     }
 }

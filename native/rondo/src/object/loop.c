@@ -3,8 +3,6 @@
  * of it, one in each stage overlay, with the same bytes; they are this one function, given the overlay's tables and the
  * overlay's dispatch by kind (INVENTORY.md section 3, merges.csv).
  */
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "data/object_data.h"
 #include "data/object_tables.h"
@@ -12,6 +10,7 @@
 #include "object/stage10_g4.h"
 #include "system/channels.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 
 #define PACE_RUNS_WHEN_HURT 0x04u       /* pace bit 2: the object runs on the frames its hurt timer counts down */
 #define FLAG_STAYS_PUT 0x01u            /* loop_flags bit 0: no scroll */
@@ -104,11 +103,7 @@ void objects_run_with(const ObjectStage *stage)
                store to scroll_band in src/ writes a constant of 0 to 7 (bit 7 kept) or keeps the stream's bits */
             uint8_t band = o->scroll_band & OBJ_SCROLL_BAND_MASK;
 
-            if (band >= SCROLL_ENTRIES) {
-                fprintf(stderr, "rondo: objects_run_with: scroll band %u of slot %u is past the speed tables (%u entries)\n",
-                        (unsigned)band, slot, (unsigned)SCROLL_ENTRIES);
-                exit(1);
-            }
+            band = (uint8_t)fault_index("objects_run_with", "scroll band", band, SCROLL_ENTRIES);
 
             if ((o->loop_flags & FLAG_STAYS_PUT) == 0) {
                 scroll_axis(&o->x, g.speed_x[band]);
@@ -203,6 +198,9 @@ void objects_stage_bind(StageId stage)
             return;
         }
     }
-    fprintf(stderr, "rondo: level %u%s%s has no objects\n", (unsigned)stage.level, stage.route_second ? " second route" : "", stage.secret ? " (secret)" : "");
-    exit(1);
+    /* a stage with no objects: the first record's */
+    fault("objects_stage_bind", "level with no objects", (unsigned)stage.level, (unsigned)(sizeof stage_objects / sizeof stage_objects[0]));
+    if (stage_objects[0].prepare)
+        stage_objects[0].prepare();
+    objects_stage_set(stage_objects[0].objects);
 }

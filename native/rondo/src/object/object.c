@@ -1,12 +1,12 @@
 /*
  * object.c: emptying slots, moving objects, copying places, finding free slots and starting an object from its record.
  */
-#include <stdio.h>
 #include <stdlib.h>
 
 #include "data/object_tables.h"
 #include "math/math.h"
 #include "object/object.h"
+#include "system/fault.h"
 
 /*
  * @routine 0046:1ED ClearObject
@@ -131,7 +131,7 @@ void object_start_at_place(uint8_t kind, unsigned from, unsigned to)
  * WHAT IT DOES: Steps an object's animation list one frame. A list is pairs of frames to hold (0 ends it) and a graphic; the list
  * starts over from nothing after its end. Holds while the timer runs; at zero it reads the pair the object's step names, sets the
  * timer one short for the frame just used, and takes the graphic. The step is counted in a byte as the original's (step << 1) was,
- * so a step past 127 comes round to the list's start as it did; a step past the end mark that the list has no pair for stops the run.
+ * so a step past 127 comes round to the list's start as it did; a step past the end mark that the list has no pair for is a fault.
  * WAITS: no.
  */
 FrameStep object_play_list(unsigned slot, FrameList list)
@@ -144,12 +144,7 @@ FrameStep object_play_list(unsigned slot, FrameList list)
         o->anim_timer--;
         return FRAME_HELD;
     }
-    step = o->anim_step & 0x7Fu;
-    if (step > list->count + list->past_count) {
-        fprintf(stderr, "rondo: object kind 0x%02X is at step %u of a frame list of %u pairs\n", (unsigned)o->kind, step,
-                list->count);
-        exit(1);
-    }
+    step = fault_index("object_play_list", "frame list step", o->anim_step & 0x7Fu, list->count + list->past_count + 1u);
     at = step < list->count ? &list->pairs[step] : step == list->count ? NULL : &list->past[step - list->count - 1u];
     if (at == NULL || at->hold == 0) {
         o->anim_step = 0;

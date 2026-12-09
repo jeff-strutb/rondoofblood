@@ -20,6 +20,7 @@
 #include "system/channels.h"
 #include "system/dev_record.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 #include "system/reset.h"
 #include "system/state.h"
 
@@ -242,7 +243,8 @@ static WaitRun run_command(const CutsceneStep *c, bool *advance)
     default:
         /* The command table at 010D:806A: 16 words (0x8090 0x80AB 0x8067 0x80CD 0x80F6 0x80C2 0x80B2 0x80BA 0x80C5 0x8157 0x817E
            0x808A 0x80A4 0x80DC 0x810B 0x81A5), then 0x02A9 0x3185, which are code bytes. */
-        menu_stop("EndingScriptStep", command, 16);
+        fault("EndingScriptStep", "command", command, 16);
+        break;
     }
     return WAIT_DONE;
 }

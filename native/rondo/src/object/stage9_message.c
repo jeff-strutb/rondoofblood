@@ -12,12 +12,7 @@
 #include "object/stage9.h"
 #include "system/channels.h"
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t glyphs;                     /* place 0 (work_d): glyphs written, the next one's place */
-    uint16_t text;                      /* places 1 and 2 (work_e low, work_f high): its text's number (the original's place in it moved with `glyphs`) */
-    uint8_t end_wait;                   /* place 3 (work_g): frames it waits after its last glyph */
-} Stage9Message;
-OBJECT_OWN_FITS(Stage9Message);
+#include "object/stage9_message_own.h"   /* its own state's view: Stage9Message */
 
 #define MESSAGE_SPRITES 0x05
 #define MESSAGE_FRAME 0x19

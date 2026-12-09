@@ -181,7 +181,4 @@ void stage6_land_then_wipe(unsigned slot);                      /* @routine 0AA0
 void stage6_follow_two_back_or_hand_off(unsigned slot);         /* @routine 0AA0:2B4 */
 void stage6_bounce_to_rest(unsigned slot);                      /* @routine 0AA0:357 */
 
-/* A state, substate or kind past its table: prints the routine, the value and the table's entry count to stderr and exits. */
-void stage6_past_the_table(const char *routine, unsigned value, unsigned limit);
-
 #endif

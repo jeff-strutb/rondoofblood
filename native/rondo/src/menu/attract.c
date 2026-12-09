@@ -12,6 +12,7 @@
 #include "menu/menu_internal.h"
 #include "system/channels.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 #include "system/pad.h"
 #include "system/reset.h"
 #include "system/state.h"
@@ -225,7 +226,8 @@ static WaitRun script_command(uint8_t command, bool *advance)
     default:
         /* the original's table of handlers (00C2:8827) holds 16 words, commands 0 to 15; the two after it (0x01A9, 0x838D) are not
            code of the routine */
-        menu_stop("attract script_command", command, 16);
+        fault("attract script_command", "command", command, 16);
+        break;
     }
     return WAIT_DONE;
 }
@@ -425,6 +427,7 @@ WaitRun attract_frame(void)
         return WAIT_DONE;
     default:
         /* the original's table (00C1:870E) holds 6 words, sub-modes 0 to 5; the next two (0x0620, 0xA940) are not code of the routine */
-        menu_stop("attract_frame", g.game_sub_mode, 6);
+        fault("attract_frame", "sub-mode", g.game_sub_mode, 6);
+        return WAIT_DONE;
     }
 }

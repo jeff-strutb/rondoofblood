@@ -14,6 +14,7 @@
 #include "player/maria_input.h"
 #include "player/maria_internal.h"
 #include "player/maria_state.h"
+#include "system/fault.h"
 
 enum {
     FACING_RIGHT = 0,
@@ -228,6 +229,7 @@ void maria_state_stand(void)
     default:
         /* MariaStandSteps ($A5E7, read from the disc) has three words, $A61C, $A4C4 and $A4E7; the words after it are $3F20 and
            $20BE, which name no code of her overlay: a step from 3 on has no routine in the original */
-        maria_stop_past_table("maria_state_stand", SUBSTATE(maria()), STEP_COUNT);
+        fault("maria_state_stand", "step", SUBSTATE(maria()), STEP_COUNT);
+        break;
     }
 }

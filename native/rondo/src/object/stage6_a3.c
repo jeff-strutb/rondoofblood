@@ -10,6 +10,7 @@
 #include "math/math.h"
 #include "object/object.h"
 #include "object/stage6.h"
+#include "system/fault.h"
 
 #define KIND_SHARD_PIECE 0x2Eu
 #define KIND_FALLING_PIECE 0x9Bu
@@ -160,7 +161,7 @@ void stage6_kind_2c(unsigned slot)
     case 4: stage6_attack_list_spawn_2d(slot); break;
     case 5: stage6_kind_2c_run_by_substate(slot); break;
     case 6: stage6_burst_into_six_kind_2e(slot); break;
-    default: stage6_past_the_table("stage6_kind_2c", (unsigned)g.objects[slot].state, 7); break;
+    default: fault("stage6_kind_2c", "state", (unsigned)g.objects[slot].state, 7); break;
     }
 }
 
@@ -327,7 +328,7 @@ void stage6_kind_30(unsigned slot)
     case 2: stage6_play_alternate_list_then_state_1(slot); break;
     case 3: stage6_kind_30_run_by_substate(slot); break;
     case 4: stage6_renumber_kind_30_then_clear(slot); break;
-    default: stage6_past_the_table("stage6_kind_30", (unsigned)g.objects[slot].state, 5); break;
+    default: fault("stage6_kind_30", "state", (unsigned)g.objects[slot].state, 5); break;
     }
 }
 

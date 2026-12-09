@@ -3,8 +3,6 @@
  * still picture, kind $21 the watcher that opens the second screen, kind $26 the followers of slot $10 that take hold of the player,
  * kind $28 the runner that sends kind $29, and kind $29 the flung pieces. Written from the overlay's bytes on the disc.
  */
-#include <stdio.h>
-#include <stdlib.h>
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -13,6 +11,7 @@
 #include "math/math.h"
 #include "object/stage2s.h"
 #include "player/player.h"
+#include "system/fault.h"
 #include "system/progress.h"
 #include "system/tile_script.h"
 
@@ -80,12 +79,7 @@ void stage2s_kind_21(unsigned slot)
 #define THROW_VY (-0x0100)              /* the player's Y speed as it is thrown, 8.8 */
 #define THROW_PAD_FRAMES 2
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t aimed;                      /* 1 once it has taken its aim */
-    int8_t aim_x;                       /* the player's X and Y less its own when it took aim, worn towards 0 a frame */
-    int8_t aim_y;
-} Stage2sFollower;
-OBJECT_OWN_FITS(Stage2sFollower);
+#include "object/stage2s_kinds_own.h"   /* its own state's views: Stage2sFollower, Stage2sRunner */
 
 /* @routine 05CC:362 CarryIfOffSides05CC: whether it is off the first screen, or within 16 pixels of its sides. */
 static bool off_sides(const Object *o)
@@ -233,8 +227,8 @@ void stage2s_kind_25(unsigned slot)
             object_clear(slot);
         break;
     default:
-        fprintf(stderr, "rondo: stage2s_kind_25: state %u is past the last (3)\n", (unsigned)g.objects[slot].state);
-        exit(1);
+        fault("stage2s_kind_25", "state", g.objects[slot].state, 4);
+        break;
     }
 }
 
@@ -297,11 +291,6 @@ void stage2s_kind_27(unsigned slot)
 #define KIND_FLUNG 0x29
 #define FREE_FIRST_SLOT 0x30u
 #define FREE_END_SLOT 0x40u
-
-typedef OBJECT_OWN_VIEW {
-    uint8_t frames;                     /* counts every frame */
-} Stage2sRunner;
-OBJECT_OWN_FITS(Stage2sRunner);
 
 /* @routine 05CC:391 LoadRecordLaunchSideways: its record; a launch move by its facing at a Y speed of 8, then the X speed after it
    (the low byte 0) and a Y speed of 4. */
@@ -375,8 +364,8 @@ void stage2s_kind_28(unsigned slot)
     case 1: runner_fall(slot); break;
     case 2: runner_run(slot); break;
     default:
-        fprintf(stderr, "rondo: stage2s_kind_28: state %u is past the last (2)\n", (unsigned)g.objects[slot].state);
-        exit(1);
+        fault("stage2s_kind_28", "state", g.objects[slot].state, 3);
+        break;
     }
 }
 

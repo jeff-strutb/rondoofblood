@@ -4,8 +4,6 @@
  * lands, is taken or goes. Every stage overlay carries them at the same places in the objects' banks; what differs by stage is
  * the table of effects an item has when it is taken, which the stage's own file holds (stage1_items.c).
  */
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/object_tables.h"
@@ -13,6 +11,7 @@
 #include "object/item_views.h"
 #include "object/object.h"
 #include "system/channels.h"
+#include "system/fault.h"
 #include "system/progress.h"
 
 /* The score blend of the stage's rows (hud/number_blend.c: BlendStageScoreAddRows). */
@@ -37,13 +36,6 @@ void score_add_blend(void);
 #define HEARTS_MOST 99u
 #define PICKUP_SCORES 128u              /* item_pickup_score has 128 words (data/object_data.h); the original wraps the doubled marker value in a byte (a value of 128 or more wraps to value - 128: explicit branch in item_score_marker) */
 #define THROWN_ROWS 64u                 /* item_thrown_vx/vy have 64 rows; the rows written are 0 to 8 (stage files, grep THROWN_ROW) */
-
-/* A state past the last the handler table has: stops the run with the routine, the state and the limit. */
-static void item_state_stop(const char *routine, unsigned state, unsigned last)
-{
-    fprintf(stderr, "rondo: %s: state %u is past the last handled (%u)\n", routine, state, last);
-    exit(1);
-}
 
 /*
  * @routine 0519:46A EnterHurtStateOnHit
@@ -523,7 +515,7 @@ void item_run_state(unsigned slot, ItemHandler effect, ItemHandler last)
     case 4: item_land_then_clear(slot); break;
     case 5: if (effect) effect(slot); break;
     case 6: if (last) last(slot); break;
-    default: item_state_stop("item_run_state", g.objects[slot].state, 6); break;
+    default: fault("item_run_state", "state", g.objects[slot].state, 7); break;
     }
 }
 
@@ -544,7 +536,7 @@ void item_hurt_check_then_jump_by_state(unsigned slot, ItemHandler effect)
     case 3: item_fall_then_wait(slot); break;
     case 4: item_fall_then_clear(slot); break;
     case 5: if (effect) effect(slot); break;
-    default: item_state_stop("item_hurt_check_then_jump_by_state", g.objects[slot].state, 5); break;
+    default: fault("item_hurt_check_then_jump_by_state", "state", g.objects[slot].state, 6); break;
     }
 }
 
@@ -560,6 +552,6 @@ void item_score_marker(unsigned slot)
     case 0: item_start_score_pickup(slot); break;
     case 1: item_fall_then_state(slot); break;
     case 2: item_clear_when_count_ends(slot); break;
-    default: item_state_stop("item_score_marker", g.objects[slot].state, 2); break;
+    default: fault("item_score_marker", "state", g.objects[slot].state, 3); break;
     }
 }

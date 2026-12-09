@@ -12,7 +12,7 @@
 #include "object/stage5_b2.h"
 #include "object/stage5_c.h"
 #include "object/stage5_views.h"
-#include "object/stage5_stop.h"
+#include "system/fault.h"
 
 /* the pale enemy */
 #define PALE_ATTRIBUTE 0x8Du            /* the colour it is drawn in while it sleeps */
@@ -68,9 +68,8 @@
 #define DYING_COUNT 0x40u
 #define SPARK_ROWS 8u
 
-/* the flames */
-typedef OBJECT_OWN_VIEW { uint8_t number; /* its number in the volley (0 to 6) */ } VolleyFlame;
-OBJECT_OWN_FITS(VolleyFlame);
+#include "object/stage5_c_own.h"   /* its own state's view: VolleyFlame */
+
 #define FLAME_NUMBER(o) (OBJECT_OWN(VolleyFlame, o)->number)
 #define PAGE 0x100u                     /* a pixel position of this or more is off the first screen */
 #define BURST_BOX_ROWS 5u               /* the burst's last box row (the frames from $70; a later frame keeps the last) */
@@ -576,7 +575,7 @@ void stage5_state7_by_substate(unsigned slot)
     case 8: fly_until_edge(slot); break;
     case 9: spit_at_frame_6c(slot); break;
     default:
-        stage5_stop("BySubstate093ECADF", "substate", (unsigned)(o->substate), 10u);
+        fault("BySubstate093ECADF", "substate", (unsigned)(o->substate), 10u);
         break;
     }
 }
@@ -651,7 +650,7 @@ void stage5_state8_by_substate(unsigned slot)
     case 1: lunge_away(slot); break;
     case 2: count_then_state_3(o); break;
     default:
-        stage5_stop("BySubstate093ECD6B", "substate", (unsigned)(o->substate), 3u);
+        fault("BySubstate093ECD6B", "substate", (unsigned)(o->substate), 3u);
         break;
     }
 }
@@ -826,7 +825,7 @@ static void head_by_state(unsigned slot)
     case 4: stage5_by_substate_attack(slot); break;
     case 5: stage5_by_substate_rain(slot); break;
     default:
-        stage5_stop("ByState093ECFAB", "state", (unsigned)(g.objects[slot].state), 6u);
+        fault("ByState093ECFAB", "state", (unsigned)(g.objects[slot].state), 6u);
         break;
     }
 }

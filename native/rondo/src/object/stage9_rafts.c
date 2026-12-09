@@ -11,17 +11,7 @@
 #include "object/stage9.h"
 #include "player/player.h"
 
-typedef OBJECT_OWN_VIEW {
-    bool ridden;                        /* whether the player rides it this frame */
-    bool ridden_before;                 /* and the frame before (kind $43) */
-    bool dipping;                       /* its dip runs (kind $43) */
-    uint8_t dip_step;                   /* the dip's step */
-    uint16_t frames;                    /* its frames, counted on */
-    uint8_t wave;                       /* its wave's step (kind $23) */
-    uint16_t swing;                     /* its swing's angle and fraction, 8.8 (kind $43) */
-    uint16_t anchor_x;                  /* its X in the level, about which it swings */
-} Stage9Raft;
-OBJECT_OWN_FITS(Stage9Raft);
+#include "object/stage9_rafts_own.h"   /* its own state's view: Stage9Raft */
 
 #define RAFT_DRIFT 0x0100               /* kind $23 drifts right a pixel a frame */
 #define RAFT_WIDTH 0x20u                /* its block for the player */

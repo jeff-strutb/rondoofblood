@@ -12,6 +12,7 @@
 #include "data/file_menu_tables.h"
 #include "menu/file_menu.h"
 #include "menu/menu_internal.h"
+#include "system/fault.h"
 #include "system/pad.h"
 #include "system/state.h"
 #include "video/video.h"
@@ -38,12 +39,10 @@
 #define CHEAT_FLAGS_SIZE 4
 #define HIDDEN_ATTRIBUTE_CLEAR 0
 
-/* The name buffer's place the length names: the buffer is NAME_LENGTH long, so a length of 8 has no place. */
+/* The name buffer's place the length names: the buffer is NAME_LENGTH long, so a length of 8 has no place (a fault: the first). */
 static unsigned name_place(const char *routine, unsigned length)
 {
-    if (length >= NAME_LENGTH)
-        menu_stop(routine, length, NAME_LENGTH);
-    return length;
+    return fault_index(routine, "name length", length, NAME_LENGTH);
 }
 
 static const uint8_t cheat_fill[CHEAT_FLAGS_SIZE] = { 0xC5, 0xFF, 0x7F, 0x45 };
@@ -75,8 +74,10 @@ static void show_name_cursor(void)
 static void name_backspace(void)
 {
     name_tile_put(g.menu_name_length, TILE_ERASED);
-    if (g.menu_name_length == 0)
-        menu_stop("NameBackspace", g.menu_name_length, 1);
+    if (g.menu_name_length == 0) {
+        fault("NameBackspace", "name length", g.menu_name_length, 1);
+        return;
+    }
     g.menu_name_length--;
     g.menu_name[g.menu_name_length] = NAME_SPACE;
     show_name_cursor();
@@ -90,15 +91,17 @@ static void name_backspace(void)
 static void name_type_character(void)
 {
     const Object *cursor = &g.objects[NAME_OBJECT];
-    unsigned row = CURSOR_ROW(cursor);
+    unsigned row = OBJECT_OWN(const MenuCursor, cursor)->row;
     unsigned place = name_place("NameTypeCharacter", g.menu_name_length);
     uint8_t character;
 
     /* the grid is GRID_COLUMNS wide; its characters are the disc's first 32 bytes of the table (rows 0 to 3), the last row being
        the end key, which accepts the name instead of typing */
-    if (row >= LAST_ROW)
-        menu_stop("NameTypeCharacter", row, LAST_ROW);
-    character = file_menu_name_grid(row * GRID_COLUMNS + CURSOR_VALUE(cursor));
+    if (row >= LAST_ROW) {                  /* a fault: nothing is typed */
+        fault("NameTypeCharacter", "grid row", row, LAST_ROW);
+        return;
+    }
+    character = file_menu_name_grid(row * GRID_COLUMNS + OBJECT_OWN(const MenuCursor, cursor)->value);
 
     name_tile_put(place, TILE_TYPED | character);
     g.menu_name[place] = character;

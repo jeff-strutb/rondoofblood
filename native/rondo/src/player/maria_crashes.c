@@ -9,14 +9,15 @@
  * g.crash_meeting is the meeting of the crash and its object: the object sets it to 1 when it reaches her; her crash phase sets
  * it to 2; at 2 the object goes on.
  *
- * Each kind's handler runs the routine its state names (the states are numbered 0 up; a state past the table's last stops the run
- * with a message: the original would have jumped through the bytes after the table).
+ * Each kind's handler runs the routine its state names (the states are numbered 0 up; a state past the table's last is a fault and
+ * runs nothing: the original would have jumped through the bytes after the table).
  */
 #include "audio/audio.h"
 #include "data/maria_d4_tables.h"
 #include "object/object.h"
 #include "player/maria_d4.h"
 #include "player/maria_internal.h"
+#include "system/fault.h"
 
 /* Maria is object 0. */
 #define MARIA (&g.objects[0])
@@ -240,7 +241,8 @@ void maria_crash0_object(unsigned slot)
     case 4: crash0_leave(slot); break;
     default:
         /* MariaCrash0States ($D3D9) has five words (D3E6 D442 D498 D4C0 D4EC); the two after it are $544C $A640, not code */
-        maria_stop_past_table("maria_crash0_object", g.objects[slot].state, CRASH0_STATES);
+        fault("maria_crash0_object", "state", g.objects[slot].state, CRASH0_STATES);
+        break;
     }
 }
 
@@ -430,6 +432,7 @@ void maria_crash1_object(unsigned slot)
     case 4: crash1_go(slot); break;
     default:
         /* MariaCrash1States ($D279) has five words (D286 D307 D367 D367 D39A); the two after it are $544C $A640, not code */
-        maria_stop_past_table("maria_crash1_object", g.objects[slot].state, CRASH1_STATES);
+        fault("maria_crash1_object", "state", g.objects[slot].state, CRASH1_STATES);
+        break;
     }
 }

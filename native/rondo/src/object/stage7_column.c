@@ -11,21 +11,9 @@
 #include "math/math.h"
 #include "object/contact.h"
 #include "object/stage7.h"
+#include "system/fault.h"
 
-/* A column thrower's own state. Its last slot stands at the hit tests' hit-kind place, which it shares with them as the original
-   did. */
-typedef OBJECT_OWN_VIEW {
-    uint16_t wait;                      /* its frames before it next stands */
-    uint16_t steps;                     /* its frames before it next throws */
-    uint8_t round;                      /* its rounds of standing: bit 0 picks its lists */
-    uint8_t pick;                       /* the throw it picked */
-    uint8_t way;                        /* the way its throw goes: 0 as it faces, else 3 (the entries the turned lists are on) */
-    uint8_t repeats;                    /* the throws left of this pick */
-    uint8_t unused;
-    uint8_t leader;                     /* the first slot of its column */
-    uint8_t last;                       /* the last slot of its column */
-} ColumnThrower;
-OBJECT_OWN_FITS(ColumnThrower);
+#include "object/stage7_column_own.h"   /* its own state's view: ColumnThrower */
 
 static ColumnThrower *column(Object *o) { return OBJECT_OWN(ColumnThrower, o); }
 
@@ -90,11 +78,15 @@ static void start_column(unsigned slot, Object *o)
         column(o)->leader = (uint8_t)slot;
         column(o)->last = (uint8_t)(slot + o->start_arg);
         do {
-            unsigned at = stage7_slot(follower);
-            Object *f = &g.objects[at];
+            Object *f;
 
-            object_clear(at);
-            object_start_at_place(KIND_COLUMN, slot, at);
+            if (follower >= OBJECT_SLOTS) {
+                fault("start_column", "slot", follower, OBJECT_SLOTS);
+                continue;                   /* no follower past the table; the count still runs down */
+            }
+            f = &g.objects[follower];
+            object_clear(follower);
+            object_start_at_place(KIND_COLUMN, slot, follower);
             f->start_arg = number++;
             column(f)->leader = (uint8_t)slot;
             column(f)->last = column(o)->last;
@@ -216,7 +208,7 @@ static void throw(unsigned slot, Object *o)
         }
         break;
     default:
-        stage7_past_the_table("column throw", o->substate, 4);    /* the table at $C1B6 has 4 entries (substates 0 to 3) */
+        fault("column throw", "substate", o->substate, 4);    /* the table at $C1B6 has 4 entries (substates 0 to 3) */
         break;
     }
 }
@@ -233,8 +225,13 @@ static void leave_and_renumber(unsigned slot, Object *o)
     if (object_play_list(slot, stage7_column_leave_list(column(o)->round)) != FRAME_LIST_ENDED)
         return;
     for (unsigned part = column(o)->leader; part < (unsigned)(uint8_t)(column(o)->last + 1u); part++) {
-        Object *p = &g.objects[stage7_slot(part)];
+        Object *p;
 
+        if (part >= OBJECT_SLOTS) {
+            fault("leave_and_renumber", "slot", part, OBJECT_SLOTS);
+            break;
+        }
+        p = &g.objects[part];
         if (p->kind != KIND_COLUMN || p->state >= STATE_BEATEN)
             continue;
         if (number == 0)
@@ -326,6 +323,6 @@ void stage7_kind_3c(unsigned slot)
         break;
     case 3: throw(slot, o); break;
     case STATE_BEATEN: leave_and_renumber(slot, o); break;
-    default: stage7_past_the_table("stage7_kind_3c", o->state, 5); break;   /* the table at $BF84 has 5 entries (states 0 to 4) */
+    default: fault("stage7_kind_3c", "state", o->state, 5); break;   /* the table at $BF84 has 5 entries (states 0 to 4) */
     }
 }

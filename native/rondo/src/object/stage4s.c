@@ -21,9 +21,6 @@
  *   $2E  $C166  FlungObject088D
  *   $2F  $BBE6  LoadScriptInStageFiveClear088C
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "object/gate.h"
 #include "object/object.h"
 #include "object/secret_pickup.h"
@@ -31,6 +28,7 @@
 #include "object/stage2s.h"
 #include "object/stage4s.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 
 /*
  * @routine 0889:313 DispatchByKind0889 (the table is at $AA35; kind 0 does nothing)
@@ -98,9 +96,8 @@ static void dispatch(unsigned slot)
     /* The original's table has 47 entries (kinds 1 to $2F); a kind whose wrapped entry is 0x30 to 0x80 indexes code bytes past the
      * table there, so the original has no handler for it. The stage's stream starts no such kind. */
     default:
-        fprintf(stderr, "rondo: DispatchByKind0889: object kind 0x%02X (table entry 0x%02X) is past the table's last entry 0x2F\n",
-                kind, entry);
-        exit(1);
+        fault("DispatchByKind0889", "table entry", entry, 0x30);
+        break;
     }
 }
 

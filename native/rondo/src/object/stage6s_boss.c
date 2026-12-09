@@ -15,6 +15,7 @@
 #include "object/stage6s.h"
 #include "object/terrain_grid.h"
 #include "system/channels.h"
+#include "system/fault.h"
 #include "system/tile_script.h"
 #include "video/video.h"
 
@@ -369,7 +370,7 @@ static void run_state(unsigned slot)
             restart_list(o);
             o->state = 5;
             break;
-        default: stage6s_past_the_table("run_state (kind $24, state $0A)", (unsigned)o->substate, 3); break;
+        default: fault("run_state (kind $24, state $0A)", "substate", (unsigned)o->substate, 3); break;
         }
         break;
     case 0x0B:                          /* @routine 0B4B:99B: breathes fire: at frame $15 sound $20 and the flame in slot $51 */
@@ -434,7 +435,7 @@ static void run_state(unsigned slot)
             restart_list(o);
             o->state = 5;
             break;
-        default: stage6s_past_the_table("run_state (kind $24, state $0C)", (unsigned)o->substate, 4); break;
+        default: fault("run_state (kind $24, state $0C)", "substate", (unsigned)o->substate, 4); break;
         }
         break;
     case 0x0D:                          /* @routine 0B4C:304: the slam */
@@ -473,7 +474,7 @@ static void run_state(unsigned slot)
             restart_list(o);
             o->state = 5;
             break;
-        default: stage6s_past_the_table("run_state (kind $24, state $0E)", (unsigned)o->substate, 3); break;
+        default: fault("run_state (kind $24, state $0E)", "substate", (unsigned)o->substate, 3); break;
         }
         break;
     case STATE_DEAD:                    /* @routine 0B4C:4DB */
@@ -546,10 +547,10 @@ static void run_state(unsigned slot)
             if (b->struck != 2)
                 b->struck++;
             break;
-        default: stage6s_past_the_table("run_state (kind $24, state $0F)", (unsigned)o->substate, 5); break;
+        default: fault("run_state (kind $24, state $0F)", "substate", (unsigned)o->substate, 5); break;
         }
         break;
-    default: stage6s_past_the_table("run_state (state)", (unsigned)o->state, 16); break;
+    default: fault("run_state (state)", "state", (unsigned)o->state, 16); break;
     }
 }
 

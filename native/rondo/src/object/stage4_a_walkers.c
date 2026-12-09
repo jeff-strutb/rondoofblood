@@ -2,9 +2,6 @@
  * stage4_a_walkers.c: stage 4's kinds $20 (the bat that charges: the record's CountCheckThenByState07DB, 07DB:2EB, and what its seven
  * states and their substates call), $21 (the piece it throws, 07DB:6FC) and $22 (the walker that shoots and bursts, 07DB:78E).
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "audio/audio.h"
 #include "data/stage4_a_tables.h"
 #include "math/math.h"
@@ -22,33 +19,16 @@
 
 /* ---- the kinds' own state: one typed view a kind, each name below the view's field for the kinds' code ---- */
 
-/* Kind $20, the bat that charges. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* frames it waits or hovers */
-    uint8_t beats;                      /* the speeds it has taken (counted up; nothing reads it) */
-    uint8_t unused[2];
-    uint8_t ticks;                      /* frames it has run, counted up always; its low bits time the sound */
-    uint8_t speed_row;                  /* the row of the table its speeds come from (the distance sum's low nibble) */
-    uint8_t rise_to;                    /* the Y, in whole pixels, where it stops rising */
-    uint8_t facing_kept;                /* its facing when it sprang away */
-} ChargingBat;
-OBJECT_OWN_FITS(ChargingBat);
-OBJECT_OWN_PLACE(ChargingBat, ticks, 4);
+#include "object/stage4_a_walkers_own.h"   /* its own state's views: ChargingBat, Stage4Walker */
+#include "system/fault.h"
+
 #define BAT_WAIT(o) (OBJECT_OWN(ChargingBat, o)->wait)
 #define BAT_BEATS(o) (OBJECT_OWN(ChargingBat, o)->beats)
 #define BAT_TICKS(o) (OBJECT_OWN(ChargingBat, o)->ticks)
 #define BAT_SPEED_ROW(o) (OBJECT_OWN(ChargingBat, o)->speed_row)
 #define BAT_RISE_TO(o) (OBJECT_OWN(ChargingBat, o)->rise_to)
 #define BAT_FACING_KEPT(o) (OBJECT_OWN(ChargingBat, o)->facing_kept)
-/* Kind $21, the piece it throws, and kind $22, the walker: three counts each. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* the piece: frames it holds before it circles; the walker: frames to the next move */
-    uint8_t second;                     /* the piece: frames to its end, counted down from the start; the walker: which way it goes,
-                                           its facing or the other (indexes the speed tables) */
-    uint8_t third;                      /* the piece: the angle it circles at; the walker: the shots it has fired (the low two bits
-                                           pick the next wait) */
-} Stage4Walker;
-OBJECT_OWN_FITS(Stage4Walker);
+
 #define PIECE_WAIT(o) (OBJECT_OWN(Stage4Walker, o)->wait)
 #define PIECE_LIFE(o) (OBJECT_OWN(Stage4Walker, o)->second)
 #define PIECE_ANGLE(o) (OBJECT_OWN(Stage4Walker, o)->third)
@@ -193,7 +173,7 @@ static void throw_upward(Object *o)
 /* @routine 07DB:632 SoundEveryFourthFrameB: sound $22, on the first screen, on the frames when BAT_TICKS's low two bits are zero. */
 static void sound_every_fourth_frame(unsigned slot, const Object *o)
 {
-    if ((BAT_TICKS(o) & 0x03u) == 0)
+    if ((OBJECT_OWN(const ChargingBat, o)->ticks & 0x03u) == 0)
         object_sound_if_on_first_screen(0x22, slot);
 }
 
@@ -394,8 +374,8 @@ void stage4_kind_20(unsigned slot)
         /* The original's table has 4 entries (0 to 3), each named by a case above; a substate past them indexes code bytes there, so the
          * original has no handler for it. */
         default:
-            fprintf(stderr, "rondo: stage4_kind_20: substate %u is past its table of 4 entries\n", (unsigned)(o->substate));
-            exit(1);
+            fault("stage4_kind_20", "substate", o->substate, 4);
+            break;
         }
         break;
     case 5: wait_then_state_2(slot, o); break;
@@ -403,8 +383,8 @@ void stage4_kind_20(unsigned slot)
     /* The original's table has 7 entries (0 to 6), each named by a case above; a state past them indexes code bytes there, so the
      * original has no handler for it. */
     default:
-        fprintf(stderr, "rondo: stage4_kind_20: state %u is past its table of 7 entries\n", (unsigned)(o->state));
-        exit(1);
+        fault("stage4_kind_20", "state", o->state, 7);
+        break;
     }
 }
 
@@ -462,8 +442,8 @@ void stage4_kind_21(unsigned slot)
     /* The original's table has 5 entries (0 to 4), each named by a case above; a state past them indexes code bytes there, so the
      * original has no handler for it. */
     default:
-        fprintf(stderr, "rondo: stage4_kind_21: state %u is past its table of 5 entries\n", (unsigned)(o->state));
-        exit(1);
+        fault("stage4_kind_21", "state", o->state, 5);
+        break;
     }
 }
 
@@ -599,8 +579,8 @@ void stage4_kind_22(unsigned slot)
         /* The original's table has 3 entries (0 to 2), each named by a case above; a substate past them indexes code bytes there, so the
          * original has no handler for it. */
         default:
-            fprintf(stderr, "rondo: stage4_kind_22: substate %u is past its table of 3 entries\n", (unsigned)(o->substate));
-            exit(1);
+            fault("stage4_kind_22", "substate", o->substate, 3);
+            break;
         }
         break;
     case 6:
@@ -624,7 +604,7 @@ void stage4_kind_22(unsigned slot)
     /* The original's table has 7 entries (0 to 6), each named by a case above; a state past them indexes code bytes there, so the
      * original has no handler for it. */
     default:
-        fprintf(stderr, "rondo: stage4_kind_22: state %u is past its table of 7 entries\n", (unsigned)(o->state));
-        exit(1);
+        fault("stage4_kind_22", "state", o->state, 7);
+        break;
     }
 }

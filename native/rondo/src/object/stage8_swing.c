@@ -9,16 +9,9 @@
 
 #include "object/stage8.h"
 #include "player/player.h"
+#include "system/fault.h"
 
-/* A link's own state (the anchor's too, which uses only its role). Only this file reads it, so its fields need not stand at the
-   original's places; none is at the hit tests' places. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t role;                       /* 0 the anchor; 1 a link; 2 the end of the short chain; 3 the end of the long one */
-    uint8_t from;                       /* the slot it hangs from */
-    uint8_t length;                     /* its length from the one before, growing to $0F */
-    uint16_t angle;                     /* its angle, 8.8: the whole part is the heading it hangs at */
-} SwingLink;
-OBJECT_OWN_FITS(SwingLink);
+#include "object/stage8_swing_own.h"   /* its own state's view: SwingLink */
 
 static SwingLink *link_of(Object *o) { return OBJECT_OWN(SwingLink, o); }
 
@@ -151,8 +144,10 @@ static void start(unsigned slot, Object *o)
     link_of(&g.objects[link - 1u])->role = ROLE_LONG_END;
     link_of(&g.objects[(uint8_t)(link - count)])->from = (uint8_t)slot;
     for (; link != CLEARED_TO_SLOT; link++) {
-        if (link >= OBJECT_SLOTS)
-            stage8_stop("kind $2B (BuildChainOfKindBA0D5C)", "slot cleared", link, OBJECT_SLOTS);   /* the stream's anchors are in slot $20: the loop ends at $2C */
+        if (link >= OBJECT_SLOTS) {     /* the stream's anchors are in slot $20: the loop ends at $2C */
+            fault("kind $2B (BuildChainOfKindBA0D5C)", "slot cleared", link, OBJECT_SLOTS);
+            return;
+        }
         object_clear(link);
     }
 }
@@ -182,8 +177,10 @@ static void swing(unsigned slot, Object *o)
     }
     was_x = o->x;
     was_y = o->y;
-    if (l->from >= OBJECT_SLOTS)
-        stage8_stop("kind $3A (SwingAtAngle0D5C)", "hung-from slot", l->from, OBJECT_SLOTS);
+    if (l->from >= OBJECT_SLOTS) {
+        fault("kind $3A (SwingAtAngle0D5C)", "hung-from slot", l->from, OBJECT_SLOTS);
+        return;
+    }
     object_copy_place(l->from, slot);
     object_apply_velocity(slot);
     o->vx = (int16_t)((int32_t)o->x - (int32_t)was_x);   /* the speed is the move's low 16 bits: the reference subtracts the (low pixel byte, fraction) pairs, stage_unreached_c.c:1161-1172 */
@@ -255,7 +252,8 @@ void stage8_kind_2b(unsigned slot)
         }
         break;
     default:
-        stage8_stop("kind $2B (ActByState0D5C_542)", "state", o->state, 7);
+        fault("kind $2B (ActByState0D5C_542)", "state", o->state, 7);
+        break;
     }
     swing(slot, o);
 }

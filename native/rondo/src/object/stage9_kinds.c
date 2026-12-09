@@ -4,8 +4,6 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage9_tables.h"
@@ -17,15 +15,9 @@
 #include "player/player.h"
 #include "player/player_terrain.h"
 #include "system/channels.h"
+#include "system/fault.h"
 #include "system/pad.h"
 #include "system/progress.h"
-
-/* A state or substate the routine has no case for stops the run with a message (it is not handled silently). */
-static void stop_unhandled(const char *routine, const char *what, unsigned value, unsigned limit)
-{
-    fprintf(stderr, "rondo: %s: %s %u is past the last handled one (%u)\n", routine, what, value, limit);
-    exit(1);
-}
 
 #define BELL_SOUND 0x3A
 #define BELL_FALL_SOUND 0xCC
@@ -146,11 +138,7 @@ void stage9_kind_27(unsigned slot)
     object_set_px_x(t, x);                  /* the whole pixel, the fraction copied with the place kept */
 }
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t thrown[2];                  /* the thrown item's own (ItemOwn) */
-    uint8_t life;                       /* its frames left */
-} Stage9Tumble;
-OBJECT_OWN_FITS(Stage9Tumble);
+#include "object/stage9_kinds_own.h"   /* its own state's views: Stage9Tumble, Stage9Pieces, Stage9Flyer, Stage9RouteDoor, Stage9Weight, Stage9Hopper, Stage9StruckDoor, Stage9Lift */
 
 /*
  * @routine 0EBB:74C TumbleThenGone0EBB
@@ -490,11 +478,6 @@ void stage9_kind_41(unsigned slot)
     object_apply_velocity_x(slot);
 }
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* frames before the next piece */
-    uint8_t count;                      /* the pieces started, which pick the next kind */
-} Stage9Pieces;
-OBJECT_OWN_FITS(Stage9Pieces);
 #define PIECES_FIRST 4u
 #define PIECE_WAIT 0x80
 #define PIECE_FIRST_SLOT 0x20u          /* a piece goes in the first empty slot from $20 to $27 */
@@ -727,12 +710,6 @@ void stage9_kind_47(unsigned slot)
     sound_play(RING_SOUND);
 }
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* its frames before it sets off */
-    uint8_t frames;                     /* counted on each frame */
-    uint16_t arc;                       /* its flight's angle, 8.8 */
-} Stage9Flyer;
-OBJECT_OWN_FITS(Stage9Flyer);
 #define FLYER_START_X 0x0118u           /* above and right of the screen */
 #define FLYER_START_Y (-0x18)
 #define FLYER_START_ARC 0x5000u         /* its angle $50 */
@@ -858,16 +835,11 @@ void stage9_kind_2f(unsigned slot)
         stage9_fall_and_drop_embers(slot, f->frames);
         break;
     default:                            /* the table at $C5B1 (checked_jump_b.c:143) has entries for states 0 to 4 only */
-        stop_unhandled("stage9_kind_2f", "state", o->state, FLYER_FALL);
+        fault("stage9_kind_2f", "state", o->state, FLYER_FALL + 1u);
         break;
     }
 }
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* its drift's frames */
-    uint8_t caught;                     /* in section 3, set once it has caught the player's kind 7 */
-} Stage9RouteDoor;
-OBJECT_OWN_FITS(Stage9RouteDoor);
 #define ROUTE_DOOR_CATCH_SECTION 0x03   /* in this section it first waits for the player's kind 7 in slot 5 */
 #define ROUTE_DOOR_CATCH_SLOT 0x05u
 #define ROUTE_DOOR_CATCH_KIND 0x07
@@ -961,16 +933,11 @@ void stage9_kind_32(unsigned slot)
     case RDOOR_DONE:                    /* the table at $B075 (jump_tables_b.c:324) has an entry for state 6, which does nothing */
         break;
     default:                            /* the table has entries for states 0 to 6 only */
-        stop_unhandled("stage9_kind_32", "state", o->state, RDOOR_DONE);
+        fault("stage9_kind_32", "state", o->state, RDOOR_DONE + 1u);
         break;
     }
 }
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t stood_on;                   /* 1 while the player stands on it */
-    uint8_t rest_y;                     /* its Y low as it loaded */
-} Stage9Weight;
-OBJECT_OWN_FITS(Stage9Weight);
 #define WEIGHT_FRAME 0x06
 #define WEIGHT_EASE 0x0040              /* its Y speed eases by $40 a frame past its line */
 #define WEIGHT_DIP 0x01C0               /* stepped on at its line it dips at 1.75 */
@@ -1044,12 +1011,6 @@ void stage9_kind_39(unsigned slot)
         object_negate_velocity_x(slot);
 }
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t picks;                      /* counted on at each pick; its low four bits pick the next phase */
-    uint8_t wait;                       /* its rest after landing */
-    uint8_t hop;                        /* its hop, 0 far, 1 near */
-} Stage9Hopper;
-OBJECT_OWN_FITS(Stage9Hopper);
 #define HOPPER_FIRST_FRAME 0x45
 #define HOPPER_NEAR 0x60u
 #define HOPPER_HOP_NEAR_FROM 0x40u      /* within $40 it hops high and near */
@@ -1116,7 +1077,7 @@ void stage9_kind_3b(unsigned slot)
     case 2:
         break;
     default:                            /* the table at $CE67 (check_jump_b.c:339) has entries for states 0 to 2 only */
-        stop_unhandled("stage9_kind_3b", "state", o->state, 2);
+        fault("stage9_kind_3b", "state", o->state, 3);
         break;
     }
     switch (o->substate) {
@@ -1162,16 +1123,11 @@ void stage9_kind_3b(unsigned slot)
             o->substate = 0;
         break;
     default:                            /* the table at $CEEA (jump_tables_b.c:456) has entries for substates 0 to 5 only */
-        stop_unhandled("stage9_kind_3b", "substate", o->substate, HOP_LIST_B);
+        fault("stage9_kind_3b", "substate", o->substate, HOP_LIST_B + 1u);
         break;
     }
 }
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* frames of a step */
-    uint8_t steps;                      /* its steps after it is struck */
-} Stage9StruckDoor;
-OBJECT_OWN_FITS(Stage9StruckDoor);
 #define STRUCK_STEP 0x04
 #define STRUCK_STEPS 0x04u
 #define OTHER_ROUTE_FLAG 0x04u          /* progress_character bit 2: the character takes the other route */
@@ -1234,7 +1190,7 @@ void stage9_kind_50(unsigned slot)
     case 5:                             /* the table at $B166 (jump_tables_b.c:346) has an entry for state 5, which does nothing */
         break;
     default:                            /* the table has entries for states 0 to 5 only */
-        stop_unhandled("stage9_kind_50", "state", o->state, 5);
+        fault("stage9_kind_50", "state", o->state, 6);
         break;
     }
 }
@@ -1312,17 +1268,6 @@ void stage9_kind_4b(unsigned slot)
 #define LIFT_FRAMES 0x20
 #define LIFT_FRAME 0x05
 #define LIFT_ATTR 0x88
-
-/*
- * @routine 0EBB:1EB LiftWhenRoute0EBB
- * WHAT IT DOES: Kind $4F. Its record (the stage's VRAM buffer byte 2 $14, sprite set 6, frame 5, attribute $88); once a way out is
- * asked for, sound $C8; then 2 pixels down a frame, $21 frames, and it goes.
- * WAITS: no.
- */
-typedef OBJECT_OWN_VIEW {
-    int8_t count;                       /* its frames left, counted down to below 0 */
-} Stage9Lift;
-OBJECT_OWN_FITS(Stage9Lift);
 
 void stage9_kind_4f(unsigned slot)
 {

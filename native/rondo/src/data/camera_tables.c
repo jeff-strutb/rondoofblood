@@ -3,14 +3,13 @@
  * (camera_data.h, written by tools/tablegen for each stage the game runs). They are those of the stage the game holds: g.stage's
  * index and secret bit, as StageLoad takes them.
  */
-#include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 #include "data/camera_data.h"
 #include "data/camera_tables.h"
 #include "data/video_tables.h"
 #include "system/stage.h"
+#include "system/fault.h"
 #include "system/state.h"
 
 #define OFFSETS 2u                      /* the scroll offset words */
@@ -20,25 +19,19 @@ static const CameraStage *camera(void)
     for (unsigned i = 0; i < CAMERA_STAGES; i++)
         if (stage_same_route(camera_stages[i].stage, g.stage))
             return &camera_stages[i];
-    fprintf(stderr, "rondo: the camera has no tables for level %u%s%s\n", (unsigned)g.stage.level, g.stage.route_second ? " second route" : "", g.stage.secret ? " (secret)" : "");
-    exit(1);
+    fault("camera", "level", g.stage.level, CAMERA_STAGES);
+    return &camera_stages[0];
 }
 
 uint16_t camera_scroll_offset(unsigned index)
 {
-    if (index >= OFFSETS) {
-        fprintf(stderr, "rondo: the camera has no scroll offset %u\n", index);
-        exit(1);
-    }
+    index = fault_index("camera_scroll_offset", "scroll offset", index, OFFSETS);
     return camera()->offsets[index];
 }
 
 uint8_t camera_effect_blocks(unsigned effect)
 {
-    if (effect >= CAMERA_EFFECTS) {
-        fprintf(stderr, "rondo: the camera has no effect blocks for effect %u\n", effect);
-        exit(1);
-    }
+    effect = fault_index("camera_effect_blocks", "effect", effect, CAMERA_EFFECTS);
     return camera()->effect_blocks[effect];
 }
 
@@ -65,10 +58,7 @@ CameraBlockSet camera_block_set(uint8_t map)
 {
     const CameraStage *c = camera();
 
-    if (map >= c->block_set_count) {
-        fprintf(stderr, "rondo: the camera's block set %u of the stage is past its %u\n", map, c->block_set_count);
-        exit(1);
-    }
+    map = (uint8_t)fault_index("camera_block_set", "block set", map, c->block_set_count);
     return c->block_sets[map];
 }
 
@@ -76,9 +66,6 @@ void camera_block_entries(uint8_t block, unsigned bit, npce_map_entry entries[CA
 {
     const CameraStage *c = camera();
 
-    if (bit >= CAMERA_BANKS) {
-        fprintf(stderr, "rondo: the camera has no block graphics bank %u\n", bit);
-        exit(1);
-    }
+    bit = fault_index("camera_block_entries", "block graphics bank", bit, CAMERA_BANKS);
     memcpy(entries, c->banks[bit]->block[block], CAMERA_BLOCK_WORDS * sizeof entries[0]);
 }

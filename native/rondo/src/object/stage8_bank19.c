@@ -11,6 +11,7 @@
 #include "data/stage8_tables.h"
 #include "math/math.h"
 #include "object/stage8.h"
+#include "system/fault.h"
 #include "system/progress.h"
 
 /* ---- kinds $43 and $44, the swinging chain ---- */
@@ -28,14 +29,7 @@
 
 enum { CHAIN_START, CHAIN_FOLLOW, CHAIN_SWING };
 
-/* A link's (and the head's) own state. */
-typedef OBJECT_OWN_VIEW {
-    uint16_t angle;                     /* 8.8: the whole part is the angle it moves along */
-    uint8_t phase;                      /* the swing's phase, whose cosine moves the angle */
-    uint8_t link;                       /* 0 the bottom link to 7 the head */
-    uint8_t wait;                       /* frames it follows before it swings */
-} Stage8Chain;
-OBJECT_OWN_FITS(Stage8Chain);
+#include "object/stage8_bank19_own.h"   /* its own state's views: Stage8Chain, Stage8Hidden */
 
 static Stage8Chain *chain(Object *o) { return OBJECT_OWN(Stage8Chain, o); }
 
@@ -116,7 +110,7 @@ void stage8_kind_43(unsigned slot)
         break;
     case CHAIN_FOLLOW: follow(slot, o); break;
     case CHAIN_SWING: swing_on_link_below(slot, o, HEAD_SWING_SPEED); break;
-    default: stage8_stop("kind $43 (ActByState0D2D_3CF)", "state", o->state, 3); break;
+    default: fault("kind $43 (ActByState0D2D_3CF)", "state", o->state, 3); break;
     }
 }
 
@@ -157,7 +151,8 @@ void stage8_kind_44(unsigned slot)
         }
         break;
     default:
-        stage8_stop("kind $44 (ActByState0D2D_4D6)", "state", o->state, 3);
+        fault("kind $44 (ActByState0D2D_4D6)", "state", o->state, 3);
+        break;
     }
 }
 
@@ -170,13 +165,6 @@ void stage8_kind_44(unsigned slot)
 #define PLAYER_STANDING 0
 #define PLAYER_KNEELING 2
 #define FIRST_DAMAGING_HIT 5
-
-/* Its own state: the frames the player must stay, and the frames left (then of its rise). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;
-    uint8_t left;
-} Stage8Hidden;
-OBJECT_OWN_FITS(Stage8Hidden);
 
 /*
  * @routine 0D2D:29C SetUpByStartArg0D2D
@@ -283,6 +271,7 @@ void stage8_kind_5f(unsigned slot)
         o->vy = 0;
         break;
     default:
-        stage8_stop("kind $5F (ActByState0D2D_284)", "state", o->state, 3);
+        fault("kind $5F (ActByState0D2D_284)", "state", o->state, 3);
+        break;
     }
 }

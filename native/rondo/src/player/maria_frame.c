@@ -18,6 +18,7 @@
 #include "player/maria_internal.h"
 #include "player/maria_state.h"
 #include "system/channels.h"
+#include "system/fault.h"
 
 enum {
     LIST_CHANNEL_PLAYER = 7,            /* the list channel of the player's animation sounds */
@@ -95,7 +96,8 @@ void maria_start(void)
     case START_STAND:
         break;
     default:
-        maria_stop_past_table("maria_start", how, START_COUNT);
+        fault("maria_start", "start", how, START_COUNT);
+        break;
     }
     g.item_first_use = 1;
     maria_stand();

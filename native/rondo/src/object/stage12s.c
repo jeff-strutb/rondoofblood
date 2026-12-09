@@ -2,7 +2,7 @@
  * stage12s.c: zStage 12's secret route's object overlay (the record's sector 13F9 set): the dispatch by kind of its table at
  * $ABAF, which names the same common objects as the other stages' (the candle, the things an enemy drops, the debris, the
  * thrown item, the score marker, the gate and the tile piece) and the stage's own kinds. A kind past the table's last entry ($44)
- * stops the run with a message.
+ * is a fault (system/fault.h).
  *
  * The stage's own kinds (kind, the handler's address in the overlay, the record's routine where the record names it):
  *   $20  $C444  StartFrameByArgSet6_13FD
@@ -19,8 +19,6 @@
  *   $43  $AEE6  SubStepPickup13FA6E6
  *   $44  $B084  FlungObject13FB
  */
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "object/gate.h"
 #include "object/object.h"
@@ -29,6 +27,7 @@
 #include "object/stage2s.h"
 #include "object/stage12s.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 
 #define LAST_ENTRY 0x44u   /* the table at $ABAF holds 68 words, kinds $01 to $44; the next words are $0060 and $0100, not code */
 
@@ -96,8 +95,8 @@ static void dispatch(unsigned slot)
     case 0x44: secret_piece(slot, OBJECT_TABLES_STAGE12S); break;
     default:
         /* entry $45 and up: the table (kinds $01 to $44) ends at kind $44, and the words after it are not code */
-        fprintf(stderr, "rondo: stage 12 secret dispatch: kind $%02X (table entry $%02X) is past the table's last entry $%02X\n", kind, entry, LAST_ENTRY);
-        exit(1);
+        fault("stage 12 secret dispatch", "kind's table entry", entry, LAST_ENTRY + 1u);
+        break;
     }
 }
 

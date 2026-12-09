@@ -1,0 +1,533 @@
+/*
+ * object_own_views.h: every kind's own-state view, members of one union (Object.own), so that a kind reads and
+ * writes the thirteen bytes through its view as C allows, whatever kind wrote them last (C11 6.5.2.3). Each view is
+ * declared in the _own.h beside the file that uses it; OBJECT_OWN(Type, o) names its member.
+ */
+#ifndef RONDO_OBJECT_OWN_VIEWS_H
+#define RONDO_OBJECT_OWN_VIEWS_H
+
+#include <stdint.h>
+
+#include "object/object_own.h"
+#include "hud/gauge_own.h"
+#include "menu/continue_screen_own.h"
+#include "menu/file_notice_own.h"
+#include "menu/menu_internal_h_own.h"
+#include "menu/scene_02_own.h"
+#include "menu/scene_0a_own.h"
+#include "menu/scene_0e_own.h"
+#include "menu/scene_after_h_own.h"
+#include "object/chain_h_own.h"
+#include "object/chain_own.h"
+#include "object/gate_own.h"
+#include "object/item_views_h_own.h"
+#include "object/lob_h_own.h"
+#include "object/object_h_own.h"
+#include "object/secret_pickup_h_own.h"
+#include "object/secret_pickup_own.h"
+#include "object/stage10_g1_own.h"
+#include "object/stage10_g2_own.h"
+#include "object/stage10_g3_own.h"
+#include "object/stage10_g4_own.h"
+#include "object/stage10_kinds_own.h"
+#include "object/stage10s_boss_own.h"
+#include "object/stage10s_h_own.h"
+#include "object/stage10s_kinds_own.h"
+#include "object/stage11_bank4_own.h"
+#include "object/stage11_bat_own.h"
+#include "object/stage11_flyer_own.h"
+#include "object/stage11_misc_own.h"
+#include "object/stage11_more_boss_own.h"
+#include "object/stage11_more_own.h"
+#include "object/stage11_more_walker_own.h"
+#include "object/stage11_things_own.h"
+#include "object/stage12_boss_own.h"
+#include "object/stage12_flyers_own.h"
+#include "object/stage12_kinds_own.h"
+#include "object/stage12_lead_own.h"
+#include "object/stage12_more_own.h"
+#include "object/stage12_walker_own.h"
+#include "object/stage12s_h_own.h"
+#include "object/stage12s_kinds_own.h"
+#include "object/stage12s_twins_own.h"
+#include "object/stage14_blocks_own.h"
+#include "object/stage14_boss_own.h"
+#include "object/stage14_crawler_own.h"
+#include "object/stage14_spawn_own.h"
+#include "object/stage14_stage_own.h"
+#include "object/stage14_walker_own.h"
+#include "object/stage14s_h_own.h"
+#include "object/stage14s_kinds_own.h"
+#include "object/stage16_boss_h_own.h"
+#include "object/stage16_kinds_own.h"
+#include "object/stage16_shade_own.h"
+#include "object/stage1_boss_h_own.h"
+#include "object/stage1_end_own.h"
+#include "object/stage1_items_own.h"
+#include "object/stage1_kinds_own.h"
+#include "object/stage2_a_big_own.h"
+#include "object/stage2_a_h_own.h"
+#include "object/stage2_a_things_own.h"
+#include "object/stage2_a_walker_own.h"
+#include "object/stage2_b_h_own.h"
+#include "object/stage2_b_kinds_own.h"
+#include "object/stage2_b_raft_own.h"
+#include "object/stage2_b_water_own.h"
+#include "object/stage2_c_chain_own.h"
+#include "object/stage2_c_head_own.h"
+#include "object/stage2_c_misc_own.h"
+#include "object/stage2_c_pieces_own.h"
+#include "object/stage2_h_own.h"
+#include "object/stage2_tile_own.h"
+#include "object/stage2s_boss_own.h"
+#include "object/stage2s_kinds_own.h"
+#include "object/stage3s_chain_own.h"
+#include "object/stage4_a_own.h"
+#include "object/stage4_a_walkers_own.h"
+#include "object/stage4_h_own.h"
+#include "object/stage4_s2_b_own.h"
+#include "object/stage4_s2_c_own.h"
+#include "object/stage4_s2_d_own.h"
+#include "object/stage4_s2_e_own.h"
+#include "object/stage4_s2_h_own.h"
+#include "object/stage4_s3_chain_own.h"
+#include "object/stage4_s3_ghost_own.h"
+#include "object/stage4_s3_h_own.h"
+#include "object/stage4_s4_chain_own.h"
+#include "object/stage4_s4_own.h"
+#include "object/stage4s_boss_own.h"
+#include "object/stage4s_h_own.h"
+#include "object/stage4s_kinds_own.h"
+#include "object/stage5_a_own.h"
+#include "object/stage5_a_tile_own.h"
+#include "object/stage5_c_own.h"
+#include "object/stage5_e_own.h"
+#include "object/stage5_extra_own.h"
+#include "object/stage5_views_h_own.h"
+#include "object/stage5s_boss_own.h"
+#include "object/stage5s_kinds_own.h"
+#include "object/stage6_b_cave_own.h"
+#include "object/stage6_b_chain_own.h"
+#include "object/stage6_b_kinds_own.h"
+#include "object/stage6_b_platform_own.h"
+#include "object/stage6_b_views_h_own.h"
+#include "object/stage6_b_walker_own.h"
+#include "object/stage6_h_own.h"
+#include "object/stage6s_h_own.h"
+#include "object/stage6s_kinds_own.h"
+#include "object/stage7_blocks_own.h"
+#include "object/stage7_column_own.h"
+#include "object/stage7_crawlers_own.h"
+#include "object/stage7_guards_own.h"
+#include "object/stage7_h_own.h"
+#include "object/stage7_hopper_own.h"
+#include "object/stage7_knight_own.h"
+#include "object/stage7_opener_own.h"
+#include "object/stage7_platforms_own.h"
+#include "object/stage7_thrower_own.h"
+#include "object/stage7_walls_own.h"
+#include "object/stage7s_boss_own.h"
+#include "object/stage7s_h_own.h"
+#include "object/stage7s_kinds_own.h"
+#include "object/stage8_bank0c_own.h"
+#include "object/stage8_bank19_own.h"
+#include "object/stage8_blocks_own.h"
+#include "object/stage8_bones_own.h"
+#include "object/stage8_h_own.h"
+#include "object/stage8_leaper_own.h"
+#include "object/stage8_lift_own.h"
+#include "object/stage8_lobber_own.h"
+#include "object/stage8_nest_own.h"
+#include "object/stage8_pillar_own.h"
+#include "object/stage8_roamer_own.h"
+#include "object/stage8_section_own.h"
+#include "object/stage8_spawners_own.h"
+#include "object/stage8_still_own.h"
+#include "object/stage8_swing_own.h"
+#include "object/stage8_thrower_own.h"
+#include "object/stage8s_boss_own.h"
+#include "object/stage8s_kinds_own.h"
+#include "object/stage9_chain_own.h"
+#include "object/stage9_diver_own.h"
+#include "object/stage9_flyers_own.h"
+#include "object/stage9_h_own.h"
+#include "object/stage9_hover_own.h"
+#include "object/stage9_kinds_own.h"
+#include "object/stage9_message_own.h"
+#include "object/stage9_rafts_own.h"
+#include "object/stage9_riser_own.h"
+#include "object/stage9_switch_own.h"
+#include "object/stage9_walkers_own.h"
+#include "object/stage9s_flyer_own.h"
+#include "object/stage9s_h_own.h"
+#include "object/stage9s_kinds_own.h"
+#include "object/tile_piece_debris_own.h"
+#include "player/maria_h_own.h"
+#include "player/player_crashes_own.h"
+#include "player/player_h_own.h"
+#include "player/player_internal_h_own.h"
+#include "player/player_items_objects_own.h"
+#include "player/player_objects_internal_h_own.h"
+#include "system/stage_ending_own.h"
+#include "system/stage_flash_own.h"
+#include "system/stage_flow_own.h"
+#include "system/stage_start_own.h"
+#include "system/stage_tally_own.h"
+
+typedef union ObjectOwn {
+    uint8_t bytes[OBJECT_OWN_BYTES];   /* the thirteen bytes as they are (the lockstep record) */
+    GaugeOwn GaugeOwn;
+    ContinueObject ContinueObject;
+    NoticeFade NoticeFade;
+    MenuCursor MenuCursor;
+    SceneObjectOwn SceneObjectOwn;
+    Scene02Bob Scene02Bob;
+    Scene0AOrbit Scene0AOrbit;
+    Scene0EObject Scene0EObject;
+    AfterObject AfterObject;
+    ChainHead ChainHead;
+    ChainLink ChainLink;
+    ChainShot ChainShot;
+    Gate Gate;
+    ItemOwn ItemOwn;
+    Faller Faller;
+    ObjectHitOwn ObjectHitOwn;
+    SecretPickupOwn SecretPickupOwn;
+    SecretPickupPiece SecretPickupPiece;
+    G1Piece G1Piece;
+    G1Scatterer G1Scatterer;
+    G1Timer G1Timer;
+    G1Chaser G1Chaser;
+    G1Walker G1Walker;
+    G1Fish G1Fish;
+    Stage10Shooter Stage10Shooter;
+    Stage10RowPiece Stage10RowPiece;
+    Stage10Shot Stage10Shot;
+    Stage10Drifter Stage10Drifter;
+    Stage10Waver Stage10Waver;
+    Stage10Starter Stage10Starter;
+    Stage10Crosser Stage10Crosser;
+    Stage10Segment Stage10Segment;
+    Stage10RearmOwn Stage10RearmOwn;
+    Stage10FramesOwn Stage10FramesOwn;
+    Stage10GateOwn Stage10GateOwn;
+    Stage10MawOwn Stage10MawOwn;
+    Stage10SegmentOwn Stage10SegmentOwn;
+    G4Lead G4Lead;
+    G4Piece G4Piece;
+    G4Spawner G4Spawner;
+    G4Faller G4Faller;
+    G4Spill G4Spill;
+    G4Scout G4Scout;
+    G4ScoutRow G4ScoutRow;
+    Stage10BurstOwn Stage10BurstOwn;
+    Stage10ShiftOwn Stage10ShiftOwn;
+    Stage10sRiser Stage10sRiser;
+    Stage10sBoss Stage10sBoss;
+    Stage10sSpawner Stage10sSpawner;
+    Stage10sBat Stage10sBat;
+    Stage10sFlash Stage10sFlash;
+    Stage10sSeeker Stage10sSeeker;
+    Stage11Leaper Stage11Leaper;
+    Stage11Thrower Stage11Thrower;
+    Stage11Bat Stage11Bat;
+    Stage11BatPiece Stage11BatPiece;
+    Stage11Flyer Stage11Flyer;
+    Stage11Faller Stage11Faller;
+    Stage11Carrier Stage11Carrier;
+    Stage11Touch Stage11Touch;
+    Stage11Leap Stage11Leap;
+    Stage11Wave Stage11Wave;
+    Stage11Head Stage11Head;
+    Stage11Segment Stage11Segment;
+    Stage11Guard Stage11Guard;
+    Stage11Keeper Stage11Keeper;
+    Stage11CastLeap Stage11CastLeap;
+    Stage11Boss Stage11Boss;
+    Stage11Walker Stage11Walker;
+    Stage11Piece Stage11Piece;
+    Stage11Passer Stage11Passer;
+    Stage12Boss Stage12Boss;
+    Stage12DripPiece Stage12DripPiece;
+    Stage12Debris Stage12Debris;
+    Stage12Bit Stage12Bit;
+    Stage12Scatter Stage12Scatter;
+    Stage12Hover Stage12Hover;
+    Stage12Spewer Stage12Spewer;
+    Stage12Piece Stage12Piece;
+    Stage12Shield Stage12Shield;
+    Stage12Lead Stage12Lead;
+    Stage12Streamer Stage12Streamer;
+    Stage12Arena Stage12Arena;
+    Stage12Thrower Stage12Thrower;
+    Stage12Rush Stage12Rush;
+    Stage12Carrier Stage12Carrier;
+    Stage12Spinner Stage12Spinner;
+    Stage12Walker1 Stage12Walker1;
+    Stage12SmallPlatform Stage12SmallPlatform;
+    Stage12SpinnerStart Stage12SpinnerStart;
+    Stage12Walker2 Stage12Walker2;
+    Stage12ShieldStruck Stage12ShieldStruck;
+    Stage12sBoss Stage12sBoss;
+    Stage12sCore Stage12sCore;
+    Stage12sCry Stage12sCry;
+    Stage12sSpewer Stage12sSpewer;
+    Stage12sImage Stage12sImage;
+    Stage12sTwin Stage12sTwin;
+    Stage14BlockOwn Stage14BlockOwn;
+    Stage14CrystalOwn Stage14CrystalOwn;
+    Stage14ConveyorOwn Stage14ConveyorOwn;
+    Stage14LiftOwn Stage14LiftOwn;
+    Stage14DelayOwn Stage14DelayOwn;
+    Stage14DriftOwn Stage14DriftOwn;
+    Stage14BirdOwn Stage14BirdOwn;
+    Stage14DragonOwn Stage14DragonOwn;
+    Stage14ShotOwn Stage14ShotOwn;
+    Stage14BruteOwn Stage14BruteOwn;
+    Stage14TossOwn Stage14TossOwn;
+    Stage14CrawlerOwn Stage14CrawlerOwn;
+    Stage14SpawnerOwn Stage14SpawnerOwn;
+    Stage14FlierOwn Stage14FlierOwn;
+    Stage14RiderOwn Stage14RiderOwn;
+    Stage14PestOwn Stage14PestOwn;
+    Stage14DripOwn Stage14DripOwn;
+    Stage14HeadOwn Stage14HeadOwn;
+    Stage14WalkwayOwn Stage14WalkwayOwn;
+    Stage14RingOwn Stage14RingOwn;
+    Stage14CrushOwn Stage14CrushOwn;
+    Stage14DoorOwn Stage14DoorOwn;
+    Stage14ExitOwn Stage14ExitOwn;
+    Stage14WalkerOwn Stage14WalkerOwn;
+    Stage14SpitOwn Stage14SpitOwn;
+    Stage14sBoss Stage14sBoss;
+    Stage14sArm Stage14sArm;
+    Stage14sWait Stage14sWait;
+    Stage14sEye Stage14sEye;
+    Stage16Boss Stage16Boss;
+    Stage16Flicker Stage16Flicker;
+    Stage16Waver Stage16Waver;
+    Stage16Emitter Stage16Emitter;
+    Stage16Hopper Stage16Hopper;
+    Stage16Orbiter Stage16Orbiter;
+    Stage16ShadeOwn Stage16ShadeOwn;
+    Stage1Boss Stage1Boss;
+    Stage1Fireball Stage1Fireball;
+    Stage1BossPiece Stage1BossPiece;
+    Stage1Sequence Stage1Sequence;
+    Stage1Figure Stage1Figure;
+    ScreenFlash ScreenFlash;
+    Stage1Small Stage1Small;
+    Stage2Trigger Stage2Trigger;
+    Stage2Waiter Stage2Waiter;
+    Stage2Piece Stage2Piece;
+    BigOne BigOne;
+    Stage2Thing Stage2Thing;
+    Stage2Walker Stage2Walker;
+    BouncingBlock BouncingBlock;
+    Rubble Rubble;
+    WaitsOnce WaitsOnce;
+    Raft Raft;
+    Water Water;
+    Stage2Segment Stage2Segment;
+    WobblingShot WobblingShot;
+    Stage2Head Stage2Head;
+    Stage2Emitter Stage2Emitter;
+    Stage2Sinker Stage2Sinker;
+    Stage2cPiece Stage2cPiece;
+    Stage2TilePiece Stage2TilePiece;
+    Stage2sBoss Stage2sBoss;
+    Stage2sFollower Stage2sFollower;
+    Stage2sRunner Stage2sRunner;
+    Stage3sChainHead Stage3sChainHead;
+    Stage3sChainPart Stage3sChainPart;
+    Stage4Segment Stage4Segment;
+    Stage4Counts Stage4Counts;
+    Lantern Lantern;
+    SwingingBall SwingingBall;
+    ChargingBat ChargingBat;
+    Stage4Walker Stage4Walker;
+    Stage4Part Stage4Part;
+    Stage4Thrower Stage4Thrower;
+    Stage4Shot Stage4Shot;
+    Tail Tail;
+    WalkerSpawner WalkerSpawner;
+    Emitter Emitter;
+    Rider Rider;
+    Stage4Bat Stage4Bat;
+    ChainEmitter ChainEmitter;
+    Ghost Ghost;
+    Stage4Fixture Stage4Fixture;
+    Stage4ChainLink Stage4ChainLink;
+    Stage4sEcho Stage4sEcho;
+    Stage4sBoss Stage4sBoss;
+    Stage4sWaker Stage4sWaker;
+    Stage4sShard Stage4sShard;
+    Stage4sBobber Stage4sBobber;
+    Stage4sThrown Stage4sThrown;
+    Stage5Waiter Stage5Waiter;
+    CrumblingColumn CrumblingColumn;
+    Banner Banner;
+    WaterPlatform WaterPlatform;
+    BreakableTile BreakableTile;
+    VolleyFlame VolleyFlame;
+    Summoning Summoning;
+    Stage5OneByte Stage5OneByte;
+    FloatingPlatform FloatingPlatform;
+    Fish Fish;
+    Stage5Thrown Stage5Thrown;
+    Stage5GroupMark Stage5GroupMark;
+    Stage5Tossed Stage5Tossed;
+    Stage5Counter Stage5Counter;
+    Stage5Orbiter Stage5Orbiter;
+    Stage5Slasher Stage5Slasher;
+    Stage5Pale Stage5Pale;
+    Stage5Shed Stage5Shed;
+    Stage5Carrier Stage5Carrier;
+    Stage5sBoss Stage5sBoss;
+    Stage5sWaker Stage5sWaker;
+    Stage5sSwimmer Stage5sSwimmer;
+    Stage5sTail Stage5sTail;
+    Stage6Spawner Stage6Spawner;
+    Stage6RingPart Stage6RingPart;
+    Stage6Pushed Stage6Pushed;
+    Stage6Level Stage6Level;
+    Stage6Light Stage6Light;
+    Stage6Arc Stage6Arc;
+    Stage6Steerer Stage6Steerer;
+    Stage6HitSpawner Stage6HitSpawner;
+    Stage6Turner Stage6Turner;
+    Stage6Flier Stage6Flier;
+    Stage6SoundsOnce Stage6SoundsOnce;
+    Stage6Leaper Stage6Leaper;
+    Stage6ShardOwn Stage6ShardOwn;
+    Stage6Thrower Stage6Thrower;
+    Stage6Thrown Stage6Thrown;
+    Stage6LeapingWalker Stage6LeapingWalker;
+    Stage6Boss Stage6Boss;
+    Stage6Hand Stage6Hand;
+    Stage6Chaser Stage6Chaser;
+    Cave Cave;
+    CaveStarter CaveStarter;
+    ChainPart ChainPart;
+    LightCounter LightCounter;
+    BurstPiece BurstPiece;
+    Platform Platform;
+    DroppingBlock DroppingBlock;
+    FallVoice FallVoice;
+    Stage6Walker Stage6Walker;
+    ThrowerTimers ThrowerTimers;
+    Stage6sBoss Stage6sBoss;
+    Stage6sLeaper Stage6sLeaper;
+    Stage6sScatterOwn Stage6sScatterOwn;
+    Stage6sColumn Stage6sColumn;
+    Stage6sWall Stage6sWall;
+    Stage6sGate Stage6sGate;
+    Stage6sRemains Stage6sRemains;
+    Stage7Thrown Stage7Thrown;
+    ShovedBlock ShovedBlock;
+    SwingingPair SwingingPair;
+    ColumnThrower ColumnThrower;
+    Flier Flier;
+    CrawlerSpawner CrawlerSpawner;
+    CrawlerPiece CrawlerPiece;
+    Guard Guard;
+    OrbitGuard OrbitGuard;
+    Spawner Spawner;
+    Hopper Hopper;
+    Knight Knight;
+    Opener Opener;
+    SinkingTop SinkingTop;
+    Stage7Thrower Stage7Thrower;
+    SinkingBlock SinkingBlock;
+    SwappedTiles SwappedTiles;
+    StageFade StageFade;
+    Stage7sNumbered Stage7sNumbered;
+    Stage7sOrbiter Stage7sOrbiter;
+    Stage7sBoss Stage7sBoss;
+    Stage7sWait Stage7sWait;
+    Stage7sHunter Stage7sHunter;
+    Stage7sRing Stage7sRing;
+    Stage8Rider Stage8Rider;
+    Stage8Cart Stage8Cart;
+    Stage8Follower Stage8Follower;
+    Stage8Scene Stage8Scene;
+    Stage8WeakPoint Stage8WeakPoint;
+    Stage8WallPiece Stage8WallPiece;
+    Stage8Chain Stage8Chain;
+    Stage8Hidden Stage8Hidden;
+    Stage8SinkingBlock Stage8SinkingBlock;
+    MovingBlock MovingBlock;
+    EventBlock EventBlock;
+    Bones Bones;
+    Leaper Leaper;
+    Stage8Carrier Stage8Carrier;
+    Stage8Lift Stage8Lift;
+    Stage8Block Stage8Block;
+    Stage8Lobber Stage8Lobber;
+    Nest Nest;
+    Whip Whip;
+    Stage8Pillar Stage8Pillar;
+    Stage8Roamer Stage8Roamer;
+    Stage8RoamerPart Stage8RoamerPart;
+    Stage8Sender Stage8Sender;
+    Stage8Sender4F Stage8Sender4F;
+    Plank Plank;
+    SwingLink SwingLink;
+    Thrower Thrower;
+    Axe Axe;
+    Stage8sBoss Stage8sBoss;
+    Stage8sFlyer Stage8sFlyer;
+    Stage9Bell Stage9Bell;
+    Stage9HangingBell Stage9HangingBell;
+    Stage9Count Stage9Count;
+    Stage9Toss Stage9Toss;
+    Stage9Spark3E Stage9Spark3E;
+    Stage9Side Stage9Side;
+    Stage9Chain Stage9Chain;
+    Stage9ShardOwn Stage9ShardOwn;
+    Stage9Diver Stage9Diver;
+    Stage9Swooper Stage9Swooper;
+    Stage9Hoverer Stage9Hoverer;
+    Stage9Tumble Stage9Tumble;
+    Stage9Pieces Stage9Pieces;
+    Stage9Flyer Stage9Flyer;
+    Stage9RouteDoor Stage9RouteDoor;
+    Stage9Weight Stage9Weight;
+    Stage9Hopper Stage9Hopper;
+    Stage9StruckDoor Stage9StruckDoor;
+    Stage9Lift Stage9Lift;
+    Stage9Message Stage9Message;
+    Stage9Raft Stage9Raft;
+    Stage9Riser Stage9Riser;
+    Stage9Switch Stage9Switch;
+    Stage9Spawner Stage9Spawner;
+    Stage9Walker Stage9Walker;
+    Stage9Rider Stage9Rider;
+    Stage9sBoss Stage9sBoss;
+    Stage9sFlyer Stage9sFlyer;
+    Stage9sListed Stage9sListed;
+    Stage9sParallax Stage9sParallax;
+    Stage9sSway Stage9sSway;
+    TilePiece TilePiece;
+    MariaFlight MariaFlight;
+    MariaSwoop MariaSwoop;
+    MariaObjectOwn MariaObjectOwn;
+    PlayerOwn PlayerOwn;
+    CrashOwn CrashOwn;
+    WobbleOwn WobbleOwn;
+    ChainOwn ChainOwn;
+    LinkOwn LinkOwn;
+    PlayerObjectAngle PlayerObjectAngle;
+    BoomerangOwn BoomerangOwn;
+    FlaskOwn FlaskOwn;
+    RichterItemOwn RichterItemOwn;
+    RichterKind7Own RichterKind7Own;
+    RichterCompanionOwn RichterCompanionOwn;
+    StageEndingOwn StageEndingOwn;
+    StageFlash StageFlash;
+    AnnouncerFall AnnouncerFall;
+    AnchorOwn AnchorOwn;
+    TallyKept TallyKept;
+} ObjectOwn;
+
+#endif

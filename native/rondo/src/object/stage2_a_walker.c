@@ -2,14 +2,13 @@
  * stage2_a_walker.c: stage 2's kind $22 (the walker the spawner $21 starts: the record's 051B:2E7 and the routines its seven
  * states and their phases name) and kind $32 (the block that follows it, 051B:730).
  */
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage2_a_tables.h"
 #include "object/object.h"
 #include "object/stage2.h"
 #include "object/stage2_a.h"
+#include "system/fault.h"
 #include "system/progress.h"
 
 #define HEIGHT_PROBE 4u                 /* the probe the walker asks the ground with */
@@ -18,25 +17,13 @@
 #define SLOT_FIRST_FREE 0x30u
 #define SLOT_END_FREE 0x40u
 
-/* Kind $22's own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t hurt_count;                 /* state 6: frames to wait before its throwing list */
-    uint8_t unused;
-    uint8_t clock;                      /* frames it has run, counted up (wraps); its low bits time the walker's looks and turns */
-    uint8_t side;                       /* 0 or 1: the side it walks toward or turns to (xor its facing picks the turn's list) */
-    uint8_t throw_number;               /* state 6: the thrown object it has thrown so far (the tables' row) */
-} Stage2Walker;
-OBJECT_OWN_FITS(Stage2Walker);
+#include "object/stage2_a_walker_own.h"   /* its own state's views: Stage2Walker, BouncingBlock */
+
 #define WALK_CLOCK(o) (OBJECT_OWN(Stage2Walker, o)->clock)
 #define WALK_SIDE(o) (OBJECT_OWN(Stage2Walker, o)->side)
 #define HURT_COUNT(o) (OBJECT_OWN(Stage2Walker, o)->hurt_count)
 #define THROW_NUMBER(o) (OBJECT_OWN(Stage2Walker, o)->throw_number)
-/* Kind $32's own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t bounces;                    /* landings so far, to 5: the table row its speeds are */
-    uint8_t count;                      /* frames left once it is hit */
-} BouncingBlock;
-OBJECT_OWN_FITS(BouncingBlock);
+
 #define BLOCK_BOUNCES(o) (OBJECT_OWN(BouncingBlock, o)->bounces)
 #define BLOCK_COUNT(o) (OBJECT_OWN(BouncingBlock, o)->count)
 
@@ -258,8 +245,8 @@ static void state_4(unsigned slot, Object *o)
         o->substate = 0;
         break;
     default:
-        fprintf(stderr, "rondo: state_4 (kind $22): sub-state %u is outside 0 to 2\n", (unsigned)(o->substate));
-        exit(1);
+        fault("state_4 (kind $22)", "substate", o->substate, 3);
+        break;
     }
 }
 
@@ -311,8 +298,8 @@ static void state_5(unsigned slot, Object *o)
         o->substate = 0;
         break;
     default:
-        fprintf(stderr, "rondo: state_5 (kind $22): sub-state %u is outside 0 to 2\n", (unsigned)(o->substate));
-        exit(1);
+        fault("state_5 (kind $22)", "substate", o->substate, 3);
+        break;
     }
 }
 
@@ -366,8 +353,8 @@ static void state_6(unsigned slot, Object *o)
         THROW_NUMBER(o)++;
         break;
     default:
-        fprintf(stderr, "rondo: state_6 (kind $22): sub-state %u is outside 0 to 2\n", (unsigned)(o->substate));
-        exit(1);
+        fault("state_6 (kind $22)", "substate", o->substate, 3);
+        break;
     }
 }
 
@@ -398,8 +385,8 @@ void stage2_kind_22(unsigned slot)
     case 5: state_5(slot, o); break;
     case 6: state_6(slot, o); break;
     default:
-        fprintf(stderr, "rondo: stage2_kind_22: state %u is outside 0 to 6\n", (unsigned)(o->state));
-        exit(1);
+        fault("stage2_kind_22", "state", o->state, 7);
+        break;
     }
 }
 
@@ -494,7 +481,7 @@ void stage2_kind_32(unsigned slot)
         land_with_speeds(slot, o);
         break;
     default:
-        fprintf(stderr, "rondo: stage2_kind_32: state %u is outside 0 to 4\n", (unsigned)(o->state));
-        exit(1);
+        fault("stage2_kind_32", "state", o->state, 5);
+        break;
     }
 }

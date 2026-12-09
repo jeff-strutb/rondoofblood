@@ -6,8 +6,6 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage11_more_tables.h"
@@ -15,24 +13,9 @@
 #include "object/stage11.h"
 #include "object/stage11_more.h"
 #include "player/player.h"
+#include "system/fault.h"
 
-/* The walker's own state, at the original's places (work_d to work_i). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* place 0 (work_d): frames before it stops walking (set to $50, then from the table at $C093) */
-    uint8_t side;                       /* place 1 (work_e): the side it walks to (0 or 1: the index of its speed and of the wall it probes) */
-    uint8_t cycle;                      /* place 2 (work_f): counted on at each of its random moves; its low two bits pick the wait */
-    uint8_t count;                      /* place 3 (work_g): frames of the step it is in */
-    uint8_t ticks;                      /* place 4 (work_h): frames it has run (counted on; nothing reads it) */
-    uint8_t armed;                      /* place 5 (work_i): 1 once it has been hit or the player was near: a hard hit then sends it to state 6 */
-} Stage11Walker;
-OBJECT_OWN_FITS(Stage11Walker);
-
-/* The pieces it shatters into (kind $2D: stage11_misc.c's view of them) and the one it drops (kind $2E). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t picture;                    /* place 0 (work_d): its frame's entry */
-    uint8_t life;                       /* place 1 (work_e): frames before it becomes debris */
-} Stage11Piece;
-OBJECT_OWN_FITS(Stage11Piece);
+#include "object/stage11_more_walker_own.h"   /* its own state's views: Stage11Walker, Stage11Piece */
 
 enum WalkerState { WALKER_START, WALKER_WAIT, WALKER_FORWARD, WALKER_BACK, WALKER_HOP, WALKER_MOVE, WALKER_LAUNCH, WALKER_SHATTER };
 enum HopStep { HOP_LAUNCH, HOP_RISE, HOP_FALL, HOP_STAND };
@@ -71,13 +54,6 @@ enum MoveStep { MOVE_PICK, MOVE_WALK, MOVE_LEAP, MOVE_CROUCH, MOVE_LAND, MOVE_ST
 #define FLOOR_COLUMNS_ALL 0x01u
 #define WALL_BITS 0x02u
 #define FRAME_BASE 0x29u                /* its hit box's row is by its frame less this */
-
-/* A state or substate the routine has no handler for stops the run with a message. */
-static void stop_unhandled(const char *routine, const char *what, unsigned value, unsigned limit)
-{
-    fprintf(stderr, "rondo: %s: %s %u has no handler (the table has entries up to %u)\n", routine, what, value, limit);
-    exit(1);
-}
 
 static Stage11Walker *walker_of(Object *o)
 {
@@ -516,7 +492,8 @@ void stage11_kind_2b(unsigned slot)
         case HOP_STAND: countdown_stop_then_state_2(o); break;
         default:
             /* JumpByPhaseTable117C7E2's table at $BFF4 on the disc (sector $1179): four words ($BFFC $C020 $C029 $C041), then code */
-            stop_unhandled("stage11_kind_2b", "hop substate", o->substate, HOP_STAND);
+            fault("stage11_kind_2b", "hop substate", o->substate, HOP_STAND + 1u);
+            break;
         }
         break;
     case WALKER_MOVE:
@@ -529,13 +506,15 @@ void stage11_kind_2b(unsigned slot)
         case MOVE_STAND: countdown_stop_then_state_3(o); break;
         default:
             /* JumpByPhaseTable117D052's table at $C064 on the disc (sector $1179): six words ($C070 $C097 $C102 $C13E $C15A $C18B), then code */
-            stop_unhandled("stage11_kind_2b", "move substate", o->substate, MOVE_STAND);
+            fault("stage11_kind_2b", "move substate", o->substate, MOVE_STAND + 1u);
+            break;
         }
         break;
     case WALKER_LAUNCH: launch_at_player_side(slot, o); break;
     case WALKER_SHATTER: shatter_eight(slot, o); break;
     default:
         /* CheckedJump117C653's table at $BE74 on the disc (sector $1179): eight words ($BEF1 .. $C1E4), then code */
-        stop_unhandled("stage11_kind_2b", "state", o->state, WALKER_SHATTER);
+        fault("stage11_kind_2b", "state", o->state, WALKER_SHATTER + 1u);
+        break;
     }
 }

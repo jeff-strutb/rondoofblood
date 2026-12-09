@@ -3,7 +3,7 @@
  * typed readers.
  *
  * They are written at build time as typed arrays (data/maria_kinds_data.h, from tools/tablegen/gen_maria_kinds.c) and read by
- * maria_kinds_tables.c; an index past a table's domain ends the run with a message. Each table's comment names the record's
+ * maria_kinds_tables.c; an index past a table's domain is a fault (system/fault.h). Each table's comment names the record's
  * symbol (src/rondo/include/ram.h).
  */
 #ifndef RONDO_MARIA_KINDS_TABLES_H
@@ -23,7 +23,7 @@ typedef struct MariaKindsOffset {
     int16_t y;
 } MariaKindsOffset;
 
-/* Each table by what it holds (symbols of src/rondo/include/ram.h); an index past a table's domain ends the run with the table's name
+/* Each table by what it holds (symbols of src/rondo/include/ram.h); an index past a table's domain is a fault (system/fault.h) naming the table
    (data/maria_kinds_data.h gives the domains). */
 MariaKindsPlace maria_kind15_start_place(unsigned left, unsigned index);   /* MariaKind15StartPlaces / MariaKind15StartPlacesLeft: kind 15's place at its start (facing right, or left when `left`), by slot less 5 */
 int16_t maria_kind15_start_speed_x(unsigned index);     /* MariaKind15StartSpeedsX: kind 15's X speed at its start (8.8, signed), by slot less 5 */

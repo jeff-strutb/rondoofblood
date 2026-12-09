@@ -4,15 +4,13 @@
  * item, the score marker, the tile piece), the gate, the stage objects that wait for a hit, and the stage's own kinds. The stage's
  * own kinds are in stage9_*.c, one case each.
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "object/gate.h"
 #include "object/object.h"
 #include "object/stage2.h"
 #include "object/stage2s.h"
 #include "object/stage9.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 
 /*
  * @routine 0EB9:313 DispatchByKind0EB9 (the table is at $AB77; kind 0 does nothing)
@@ -93,8 +91,8 @@ static void dispatch(unsigned slot)
     case 0x50: stage9_kind_50(slot); break;
     default:
         /* the original's table has no entry past $51 within its 128 words: those run on past it */
-        fprintf(stderr, "rondo: stage 9 dispatch: kind $%02X (table entry $%02X) has no handler (last $50)\n", kind, entry);
-        exit(1);
+        fault("DispatchByKind0EB9", "table entry", entry, 0x52);
+        break;
     }
 }
 

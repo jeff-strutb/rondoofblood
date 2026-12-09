@@ -11,7 +11,7 @@
 #include "object/stage5s.h"
 #include "player/player.h"
 #include "system/channels.h"
-#include "object/stage5_stop.h"
+#include "system/fault.h"
 #include "system/progress.h"
 
 #define BOSS 0x10u
@@ -75,14 +75,7 @@ void stage5s_kind_22(unsigned slot)
 
 /* ---- kind $23: the wakers (the one in slot $10 becomes the boss) ---- */
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;
-    uint8_t speed;                      /* its swing: speed (whole pixels), angle, the speed's fall, the angle's step */
-    uint8_t angle;
-    uint8_t slow;
-    uint8_t turn;
-} Stage5sWaker;
-OBJECT_OWN_FITS(Stage5sWaker);
+#include "object/stage5s_kinds_own.h"   /* its own state's views: Stage5sWaker, Stage5sSwimmer, Stage5sTail */
 
 /*
  * @routine 09EB:578 LaunchOnTimer
@@ -168,7 +161,7 @@ static void waker_state(unsigned slot)
             object_clear(t);
         break;
     default:
-        stage5_stop("JumpByStateTableE", "state", (unsigned)(o->state), 7u);
+        fault("JumpByStateTableE", "state", (unsigned)(o->state), 7u);
         break;
     }
 }
@@ -231,15 +224,6 @@ void stage5s_kind_25(unsigned slot)
 }
 
 /* ---- kind $26: the swimmer ---- */
-
-typedef OBJECT_OWN_VIEW {
-    uint8_t heading;                    /* 1: it swims left */
-    uint8_t phase;                      /* its list and speed (0 to 2) */
-    uint8_t wait;
-    uint8_t base_y;
-    uint8_t angle;                      /* its bob's angle */
-} Stage5sSwimmer;
-OBJECT_OWN_FITS(Stage5sSwimmer);
 
 /* @routine 09EC:839: faces its heading and plays its phase's list. */
 static void swimmer_face(unsigned slot)
@@ -364,7 +348,7 @@ void stage5s_kind_26(unsigned slot)
         swimmer_swim(slot);
         break;
     default:
-        stage5_stop("JumpByStateTable", "state", (unsigned)(o->state), 5u);
+        fault("JumpByStateTable", "state", (unsigned)(o->state), 5u);
         break;
     }
 }
@@ -415,20 +399,12 @@ void stage5s_kind_28(unsigned slot)
             object_clear(slot);
         break;
     default:
-        stage5_stop("JumpByStateTable09EB7D3", "state", (unsigned)(o->state), 3u);
+        fault("JumpByStateTable09EB7D3", "state", (unsigned)(o->state), 3u);
         break;
     }
 }
 
 /* ---- kind $29: the boss's tail ---- */
-
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;
-    uint16_t angle;                     /* its high byte the angle it follows at (the original's high byte came first) */
-    uint16_t sway;                      /* its high byte the angle its sway's cosine is taken at */
-    uint8_t step;                       /* its sway's step (its low three bits pick the step's size) */
-} Stage5sTail;
-OBJECT_OWN_FITS(Stage5sTail);
 
 /* @routine 09EC:0F4: the first part keeps to the boss (offset by its facing, 8 down); each other part follows the one before at a
    speed of $0A along its angle. */
@@ -507,7 +483,7 @@ void stage5s_kind_29(unsigned slot)
         clear_off_screen(slot);
         break;
     default:
-        stage5_stop("CheckThenJump09EC03C", "state", (unsigned)(o->state), 4u);
+        fault("CheckThenJump09EC03C", "state", (unsigned)(o->state), 4u);
         break;
     }
 }
@@ -544,7 +520,7 @@ void stage5s_kind_2a(unsigned slot)
             object_clear(slot);
         break;
     default:
-        stage5_stop("JumpByStateTable09EC18D", "state", (unsigned)(o->state), 3u);
+        fault("JumpByStateTable09EC18D", "state", (unsigned)(o->state), 3u);
         break;
     }
 }
@@ -573,7 +549,7 @@ void stage5s_kind_2b(unsigned slot)
         clear_off_screen(slot);
         break;
     default:
-        stage5_stop("JumpByStateTable09EC223", "state", (unsigned)(o->state), 3u);
+        fault("JumpByStateTable09EC223", "state", (unsigned)(o->state), 3u);
         break;
     }
 }

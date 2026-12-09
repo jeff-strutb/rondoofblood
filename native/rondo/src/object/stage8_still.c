@@ -3,11 +3,13 @@
  * 0D5F): a still sprite whose frame its start argument names (kinds $20 and $4A), an animated decoration (kind $3C), a sagging
  * plank under another object (kind $3D) and a swaying one (kind $33), and one that only loads its record (kind $48).
  */
+#include <stddef.h>
 #include <stdint.h>
 
 #include "data/stage8_tables.h"
 #include "math/math.h"
-#include "object/object_own.h"
+#include "system/fault.h"
+#include "system/state.h"
 #include "object/stage8.h"
 
 #define SPRITE_SET_STAGE 6
@@ -44,13 +46,7 @@ void stage8_kind_3c(unsigned slot)
 
 /* ---- the sagging plank, kind $3D ---- */
 
-/* A plank's own state (kinds $3D and $33). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t held_rest;                  /* the held block's Y (pixel low byte) at rest */
-    uint8_t count;                      /* frames counted, wrapping */
-    uint16_t sag;                       /* the sagging plank's sag, 8.8 */
-} Plank;
-OBJECT_OWN_FITS(Plank);
+#include "object/stage8_still_own.h"   /* its own state's view: Plank */
 
 static Plank *plank_of(Object *o) { return OBJECT_OWN(Plank, o); }
 
@@ -59,11 +55,14 @@ static Plank *plank_of(Object *o) { return OBJECT_OWN(Plank, o); }
 #define PLANK_SAG_MOST 0x1F
 #define PLANK_FRAME 0x33                /* its frame at rest; it shows one less for each step of sag */
 
-/* The block the plank holds (its start argument names it): the event block, kind $35, which lets go once its event is marked. */
+/* The block the plank holds (its start argument names it): the event block, kind $35, which lets go once its event is marked. NULL,
+   after a fault, when the start argument is not a slot. */
 static Object *held_block(const Object *o)
 {
-    if (o->start_arg >= OBJECT_SLOTS)
-        stage8_stop("kind $3D/$33 (held block)", "start argument (slot)", o->start_arg, OBJECT_SLOTS);   /* the stream's records name slots $42 to $4D */
+    if (o->start_arg >= OBJECT_SLOTS) {
+        fault("kind $3D/$33 (held block)", "start argument (slot)", o->start_arg, OBJECT_SLOTS);   /* the stream's records name slots $42 to $4D */
+        return NULL;
+    }
     return &g.objects[o->start_arg];
 }
 
@@ -75,6 +74,8 @@ static void show_sag(Object *o, uint8_t sag)
 {
     Object *held = held_block(o);
 
+    if (held == NULL)
+        return;
     o->frame = (uint8_t)(PLANK_FRAME - sag);
     object_set_px_y_in_screen(held, (uint8_t)((sag << 1) + plank_of(o)->held_rest)); /* the held block's screen byte and fraction kept */
 }
@@ -89,17 +90,23 @@ void stage8_kind_3d(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Plank *p = plank_of(o);
+    const Object *held;
     uint8_t sag;
 
     if (o->state == 0) {
         (void)object_load_record(slot);
         o->sprite_set = SPRITE_SET_STAGE;
-        p->held_rest = (uint8_t)object_px_y(held_block(o));
+        held = held_block(o);
+        if (held != NULL)
+            p->held_rest = (uint8_t)object_px_y(held);
         return;
     }
     if (o->state != 1)
         return;
-    if (stage8_event_block_let_go(held_block(o))) {
+    held = held_block(o);
+    if (held == NULL)
+        return;
+    if (stage8_event_block_let_go(held)) {
         o->state++;
         return;
     }
@@ -135,17 +142,23 @@ void stage8_kind_33(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Plank *p = plank_of(o);
+    const Object *held;
     uint8_t swing;
 
     if (o->state == 0) {
         (void)object_load_record(slot);
         o->sprite_set = SPRITE_SET_STAGE;
-        p->held_rest = (uint8_t)object_px_y(held_block(o));
+        held = held_block(o);
+        if (held != NULL)
+            p->held_rest = (uint8_t)object_px_y(held);
         return;
     }
     if (o->state != 1)
         return;
-    if (stage8_event_block_let_go(held_block(o))) {
+    held = held_block(o);
+    if (held == NULL)
+        return;
+    if (stage8_event_block_let_go(held)) {
         o->state++;
         return;
     }

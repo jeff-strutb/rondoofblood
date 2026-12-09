@@ -14,14 +14,13 @@
  * Which effect a stage uses is the stage's own record: effect 12 is the first stage's (raster.c), 21 the second's; the rest are the later
  * stages' (their entry records name them: the effect byte of each section's record).
  * Effects 26 and 27 read a mark per step of g.raster_marks: $70 and $1C steps, the bytes stage 16's shade (kind $2B) marks and takes.
- * An effect number the table (RasterEffects, 32 words, effects 0 to 31) has but this file has no handler for stops the run.
+ * An effect number the table (RasterEffects, 32 words, effects 0 to 31) has but this file has no handler for is a fault: no bands.
  */
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "data/video_tables.h"
 #include "npce/npce.h"
+#include "system/fault.h"
 #include "system/state.h"
 #include "video/raster.h"
 #include "video/raster_more.h"
@@ -510,21 +509,13 @@ static void effect_24(uint32_t first)
 /* The mark of a step of the marked effects' table (see the file header). */
 static uint8_t mark_of(unsigned step)
 {
-    if (step >= RASTER_MARKS) {
-        fprintf(stderr, "rondo: mark_of: step %u, the marks table has %u\n", step, (unsigned)RASTER_MARKS);
-        exit(1);
-    }
-    return g.raster_marks[step];
+    return g.raster_marks[fault_index("mark_of", "step", step, RASTER_MARKS)];
 }
 
 /* Whether a step of the table is marked (the original's bit 7 of the same byte). */
 static bool marked_of(unsigned step)
 {
-    if (step >= RASTER_MARKS) {
-        fprintf(stderr, "rondo: marked_of: step %u, the marks table has %u\n", step, (unsigned)RASTER_MARKS);
-        exit(1);
-    }
-    return g.raster_marked[step];
+    return g.raster_marked[fault_index("marked_of", "step", step, RASTER_MARKS)];
 }
 
 /* Effects 26 and 27: a table of bands in RAM, each marked: bit 7 clear stands still, set follows the deep wave. Each step is a line or eight apart. */
@@ -674,7 +665,7 @@ void plan_more_effects(uint8_t effect, uint32_t first)
     case 30: effect_30(first); break;
     case 31: effect_31(first); break;
     default:
-        fprintf(stderr, "rondo: plan_more_effects: raster effect %u has no handler here\n", effect);
-        exit(1);
+        fault("plan_more_effects", "raster effect", effect, 32);
+        break;
     }
 }

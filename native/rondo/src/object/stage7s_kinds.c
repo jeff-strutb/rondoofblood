@@ -10,6 +10,7 @@
 #include "math/math.h"
 #include "object/stage7s.h"
 #include "object/terrain_grid.h"
+#include "system/fault.h"
 #include "system/progress.h"
 #include "system/tile_script.h"
 #include "video/video.h"
@@ -19,10 +20,7 @@
 #define SHAKE_FROM_SCROLL_X 0x80u       /* kind $22 shakes again once the scroll's pixel X within its screen is this or more */
 #define MARKER_SLOT 0x16u               /* the slot kind $2A moves to mark where it heads */
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* its frames to wait */
-} Stage7sWait;
-OBJECT_OWN_FITS(Stage7sWait);
+#include "object/stage7s_kinds_own.h"   /* its own state's views: Stage7sWait, Stage7sHunter, Stage7sRing */
 
 /* A speed of whole pixels a frame, 8.8. */
 static uint16_t whole_pixels(uint8_t pixels)
@@ -157,7 +155,7 @@ void stage7s_kind_23(unsigned slot)
         object_apply_velocity(slot);
         break;
     default:                            /* the table at $B141 has 3 entries */
-        stage7s_past_the_table("stage7s_kind_23", o->state, 3);
+        fault("stage7s_kind_23", "state", o->state, 3);
         break;
     }
 }
@@ -264,7 +262,7 @@ void stage7s_kind_27(unsigned slot)
         o->hitbox_half_h = stage7s_bouncer_half_h((uint8_t)(o->frame - 0x17u));
         break;
     default:                            /* the table at $BC8C has 3 entries */
-        stage7s_past_the_table("stage7s_kind_27", o->state, 3);
+        fault("stage7s_kind_27", "state", o->state, 3);
         break;
     }
 }
@@ -314,15 +312,6 @@ void stage7s_kind_29(unsigned slot)
 }
 
 /* ---- kind $2A: the hunter ---- */
-
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;
-    uint8_t angle;                      /* the angle it orbits the boss at */
-    uint8_t turn;                       /* its angle's step */
-    uint16_t speed;                     /* its speed, 8.8 */
-    uint8_t latched;                    /* 1 once it has met its mark */
-} Stage7sHunter;
-OBJECT_OWN_FITS(Stage7sHunter);
 
 /* @routine 0CAC:60A: slot $16 is put $30 out from the boss along its angle. Latched, or once within 8 pixels of it, it orbits there
    (its touch hurts: 2, worth $12, damage row 1); else it heads for it. */
@@ -390,7 +379,7 @@ void stage7s_kind_2a(unsigned slot)
         object_apply_velocity(slot);
         break;
     default:                            /* the table at $BDAF has 3 entries */
-        stage7s_past_the_table("stage7s_kind_2a", o->state, 3);
+        fault("stage7s_kind_2a", "state", o->state, 3);
         break;
     }
 }
@@ -398,13 +387,6 @@ void stage7s_kind_2a(unsigned slot)
 /* ---- kinds $2B and $2C: the rings about the screen's middle ---- */
 
 #define RING_LEAVES_AT_SPEED 0x5000u    /* kind $2B flies off once its speed (8.8) is this or more */
-
-typedef OBJECT_OWN_VIEW {
-    uint16_t speed;                     /* 8.8 */
-    uint8_t angle;
-    uint8_t wait;
-} Stage7sRing;
-OBJECT_OWN_FITS(Stage7sRing);
 
 /* @routine 0CAC:6C3 JumpByStateTable0CAC6C3: kind $2B. Its record, a wait of $80 and an angle by its start argument; then from X
    $80, Y $70 it spirals out, its speed growing $80 a frame and its angle turning one, until its speed passes $50, when it flies off
@@ -443,7 +425,7 @@ void stage7s_kind_2b(unsigned slot)
         object_apply_velocity(slot);
         break;
     default:                            /* the table at $BED5 has 4 entries */
-        stage7s_past_the_table("stage7s_kind_2b", o->state, 4);
+        fault("stage7s_kind_2b", "state", o->state, 4);
         break;
     }
 }
@@ -482,7 +464,7 @@ void stage7s_kind_2c(unsigned slot)
             object_clear(slot);
         break;
     default:                            /* the table at $BFD0 has 3 entries */
-        stage7s_past_the_table("stage7s_kind_2c", o->state, 3);
+        fault("stage7s_kind_2c", "state", o->state, 3);
         break;
     }
 }

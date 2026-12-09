@@ -12,6 +12,7 @@
 #include "math/math.h"
 #include "object/stage8s.h"
 #include "system/channels.h"
+#include "system/fault.h"
 #include "video/video.h"
 
 #define PARTNER_SLOT 0x11u
@@ -40,17 +41,7 @@ enum {
     STATE_START, STATE_WAIT, STATE_RISE, STATE_LAND, STATE_WALK_ON, STATE_WALK_BACK, STATE_ATTACK, STATE_DEAD,
 };
 
-/* The pickup it becomes reads its places 0 and 1 (count, direction) as it leaves them. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t count;                      /* the wait or count of the step it is in */
-    uint8_t direction;                  /* its walk's direction (0 right, 1 left) */
-    uint8_t frames;                     /* counts every frame */
-    uint8_t attacks;                    /* attacks picked: picks the next */
-    uint8_t walks;                      /* walk steps before its next attack */
-    uint8_t drops;                      /* stones dropped: picks the next's X */
-    uint8_t dissolve;                   /* its dissolve's step (0 to $3F) */
-} Stage8sBoss;
-OBJECT_OWN_FITS(Stage8sBoss);
+#include "object/stage8s_boss_own.h"   /* its own state's view: Stage8sBoss */
 
 static Stage8sBoss *own(unsigned slot)
 {
@@ -209,7 +200,8 @@ static void rise(unsigned slot)
         o->state++;
         break;
     default:                            /* the table JumpByPhaseTable0E0B16C (enemies_l6_tables.c:572) holds 3 words: $B17E to the routine at $B184 */
-        stage8s_stop("kind $23 (JumpByPhaseTable0E0B16C)", "substate", o->substate, 3);
+        fault("kind $23 (JumpByPhaseTable0E0B16C)", "substate", o->substate, 3);
+        break;
     }
 }
 
@@ -518,7 +510,8 @@ static void attack(unsigned slot)
     case 8: summon_end(slot); break;
     case 9: quake(slot); break;
     default:                            /* its table holds 10 words: $B39B to the routine at $B3AF */
-        stage8s_stop("kind $23 (JumpByPhaseTable0E0B389)", "substate", g.objects[slot].substate, 10);
+        fault("kind $23 (JumpByPhaseTable0E0B389)", "substate", g.objects[slot].substate, 10);
+        break;
     }
 }
 
@@ -645,7 +638,8 @@ static void dead(unsigned slot)
         o->state = 0;
         break;
     default:                            /* its table holds 7 words: $B6E9 to the routine at $B6F7 */
-        stage8s_stop("kind $23 (KeepLastPointLandSubstate0E0B)", "substate", o->substate, 7);
+        fault("kind $23 (KeepLastPointLandSubstate0E0B)", "substate", o->substate, 7);
+        break;
     }
 }
 
@@ -672,6 +666,7 @@ void stage8s_kind_23(unsigned slot)
     case STATE_ATTACK: attack(slot); break;
     case STATE_DEAD: dead(slot); break;
     default:                            /* the table at $B061 holds 8 words, to the routine at $B071 (CheckedJump0E0B040: checked_jump_b.c:84) */
-        stage8s_stop("kind $23 (CheckedJump0E0B040)", "state", g.objects[slot].state, 8);
+        fault("kind $23 (CheckedJump0E0B040)", "state", g.objects[slot].state, 8);
+        break;
     }
 }

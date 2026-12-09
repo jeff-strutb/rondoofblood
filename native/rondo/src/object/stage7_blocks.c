@@ -15,6 +15,7 @@
 #include "object/stage7.h"
 #include "player/player.h"
 #include "system/progress.h"
+#include "system/fault.h"
 #include "system/tile_script.h"
 
 #define HIT_DAMAGING 5                  /* a hit taken of this or more is a damaging one; 1 to 4 a light one */
@@ -63,7 +64,7 @@ void stage7_kind_26(unsigned slot)
     case 0: (void)object_load_record(slot); break;
     case 1: shove_to_edge_when_hit(slot); break;
     case 2: break;                      /* the table names a bare return for state 2 (the entry at $B24A is an RTS) */
-    default: stage7_past_the_table("stage7_kind_26", g.objects[slot].state, 3); break;   /* the table at $B1EB has 3 entries */
+    default: fault("stage7_kind_26", "state", g.objects[slot].state, 3); break;   /* the table at $B1EB has 3 entries */
     }
 }
 
@@ -78,11 +79,7 @@ void stage7_kind_26(unsigned slot)
 #define CARRY_PAD_FRAMES 0x10
 #define CARRY_POSE 2
 
-/* The shoved block's own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t carry_left;                 /* the frames the carry has left */
-} ShovedBlock;
-OBJECT_OWN_FITS(ShovedBlock);
+#include "object/stage7_blocks_own.h"   /* its own state's views: ShovedBlock, SwingingPair */
 
 static ShovedBlock *shoved(Object *o) { return OBJECT_OWN(ShovedBlock, o); }
 
@@ -136,9 +133,14 @@ void stage7_kind_27(unsigned slot)
 static void break_with_next_slot(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    unsigned next_slot = stage7_slot(slot + 1u);
-    Object *next = &g.objects[next_slot];
+    unsigned next_slot = slot + 1u;
+    Object *next;
 
+    if (next_slot >= OBJECT_SLOTS) {
+        fault("break_with_next_slot", "slot", next_slot, OBJECT_SLOTS);
+        return;
+    }
+    next = &g.objects[next_slot];
     if (o->hit_taken < HIT_DAMAGING)
         return;
     sound_play(SOUND_BREAK);
@@ -167,7 +169,7 @@ void stage7_kind_28(unsigned slot)
         break;
     case 1: break_with_next_slot(slot); break;
     case 2: break;                      /* the table names a bare return for state 2 (the entry at $B2ED is an RTS) */
-    default: stage7_past_the_table("stage7_kind_28", o->state, 3); break;   /* the table at $B2B7 has 3 entries */
+    default: fault("stage7_kind_28", "state", o->state, 3); break;   /* the table at $B2B7 has 3 entries */
     }
 }
 
@@ -206,7 +208,9 @@ static void fall_then_clear_low(unsigned slot)
     object_apply_velocity(slot);
     if (object_px_y(o) < FALL_CLEAR_FROM_Y || object_px_y(o) >= FALL_CLEAR_UNTIL_Y)
         return;
-    if (g.objects[stage7_slot(slot - 1u)].start_arg != 0)
+    if (slot - 1u >= OBJECT_SLOTS)
+        fault("fall_then_clear_low", "slot", slot - 1u, OBJECT_SLOTS);     /* no slot before it: no sound, and it goes */
+    else if (g.objects[slot - 1u].start_arg != 0)
         sound_play(SOUND_FALLEN);
     object_clear(slot);
 }
@@ -234,18 +238,11 @@ void stage7_kind_2a(unsigned slot)
         }
         break;
     case 2: fall_then_clear_low(slot); break;
-    default: stage7_past_the_table("stage7_kind_2a", o->state, 3); break;   /* the table at $B300 has 3 entries */
+    default: fault("stage7_kind_2a", "state", o->state, 3); break;   /* the table at $B300 has 3 entries */
     }
 }
 
 /* ---- kind $2B: the pair swung by a sine ---- */
-
-/* The swinging pair's own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t angle;                      /* the angle of the swing */
-    uint8_t ticks;                      /* a counter whose bit 4 picks the frame */
-} SwingingPair;
-OBJECT_OWN_FITS(SwingingPair);
 
 static SwingingPair *swinging(Object *o) { return OBJECT_OWN(SwingingPair, o); }
 #define SWING_FIRST_FRAME 0x0A
@@ -269,9 +266,13 @@ static void swing_slot(unsigned slot, int16_t speed)
 void stage7_kind_2b(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    unsigned before = stage7_slot(slot - 1u);
+    unsigned before = slot - 1u;
     int16_t speed;
 
+    if (before >= OBJECT_SLOTS) {
+        fault("stage7_kind_2b", "slot", before, OBJECT_SLOTS);
+        return;
+    }
     if (o->state == 0) {
         (void)object_load_record(slot);
         return;
@@ -279,7 +280,11 @@ void stage7_kind_2b(unsigned slot)
     swinging(o)->ticks = (uint8_t)(swinging(o)->ticks + stage7_swing_frame_step(SWING_PHASE));
     o->frame = (uint8_t)(((swinging(o)->ticks >> 4) & 1u) + SWING_FIRST_FRAME);
     speed = scale_by_sine(swinging(o)->angle, (uint16_t)(stage7_swing_scale(SWING_PHASE) << 8));
-    swing_slot(stage7_slot(slot - 2u), speed);
+    if (slot - 2u >= OBJECT_SLOTS) {
+        fault("stage7_kind_2b", "slot", slot - 2u, OBJECT_SLOTS);
+        return;
+    }
+    swing_slot(slot - 2u, speed);
     if (g.objects[before].state < SWING_CARRIED_STATES)
         swing_slot(before, speed);
     swinging(o)->angle = (uint8_t)(swinging(o)->angle + stage7_swing_angle_step(SWING_PHASE));

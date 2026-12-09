@@ -31,6 +31,7 @@
 #include <stdint.h>
 
 #include "data/stage_id.h"
+#include "object/object_own_views.h"
 #include "system/exit_route.h"
 
 #define OBJECT_SLOTS 88                 /* the object table's columns are 88 slots (hex 58) long */
@@ -56,7 +57,6 @@
    One record per slot; the original held each field as a column of OBJECT_SLOTS bytes, slot s at the column's address
    plus s. A kind's own state is Object.own, which each kind reads through its typed view (object/object_own.h).
    The stage HUD's state is not in these slots: it is g.hud (HudState). */
-#define OBJECT_OWN_BYTES 13             /* the kind's own state: the original's thirteen columns $34B8 to $38D8 */
 
 typedef struct Object {
     uint8_t kind;                      /* $2750 0 an empty slot; it picks the object's code */
@@ -91,9 +91,10 @@ typedef struct Object {
     uint8_t anim_step;                  /* $3408 the step in its frame list */
     uint8_t anim_timer;                 /* $3460 frames left on the step */
     /* $34B8 to $38D8: the kind's own state, thirteen of the original's columns. Each kind reads and writes it only through its
-       own typed view (object/object_own.h OBJECT_OWN), whose fields keep the original's places: byte 0 the column at $34B8,
-       byte 1 $3510 and so on to byte 12 at $38D8; a value the original split over two columns is one native field there. */
-    uint8_t own[OBJECT_OWN_BYTES];
+       own typed view (object/object_own.h OBJECT_OWN), a member of this union, whose fields keep the original's places: byte 0
+       the column at $34B8, byte 1 $3510 and so on to byte 12 at $38D8; a value the original split over two columns is one native
+       field there. */
+    ObjectOwn own;
     int8_t hitbox_dx;                   /* $3930 the hitbox centre's X offset, signed */
     uint8_t hitbox_half_w;              /* $3988 its half width; 0 with the half height: none */
     int8_t hitbox_dy;                   /* $39E0 the centre's Y offset, signed */

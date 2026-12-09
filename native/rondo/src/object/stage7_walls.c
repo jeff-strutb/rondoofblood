@@ -18,6 +18,7 @@
 #include "object/terrain_grid.h"
 #include "player/player.h"
 #include "system/channels.h"
+#include "system/fault.h"
 #include "system/progress.h"
 #include "system/save.h"
 #include "system/tile_script.h"
@@ -141,7 +142,7 @@ void stage7_kind_2f(unsigned slot)
     case 6:                             /* the table names a bare return for state 6 (the entry at $D481 is an RTS) */
         break;
     default:
-        stage7_past_the_table("stage7_kind_2f", o->state, 7);   /* the table at $D463 has 7 entries (states 0 to 6) */
+        fault("stage7_kind_2f", "state", o->state, 7);   /* the table at $D463 has 7 entries (states 0 to 6) */
         break;
     }
 }
@@ -168,7 +169,11 @@ static bool gate_may_open(const Object *o)
     terrain_anchor_clear();
     if (kind == GATE_WALL_KIND)
         return false;
-    return g.objects[stage7_slot(PARTNER(o))].kind == 0;
+    if (PARTNER(o) >= OBJECT_SLOTS) {
+        fault("gate_may_open", "slot", PARTNER(o), OBJECT_SLOTS);
+        return false;                   /* no partner: the gate stays shut */
+    }
+    return g.objects[PARTNER(o)].kind == 0;
 }
 
 /* The gate opened: the terrain attribute it rewrites cleared and its tiles drawn. */
@@ -264,7 +269,11 @@ void stage7_kind_31(unsigned slot)
         door_rest(o);
         break;
     case 1:
-        if (g.objects[stage7_slot(PARTNER(o))].state != PARTNER_READY_STATE)
+        if (PARTNER(o) >= OBJECT_SLOTS) {
+            fault("stage7_kind_31", "slot", PARTNER(o), OBJECT_SLOTS);
+            break;
+        }
+        if (g.objects[PARTNER(o)].state != PARTNER_READY_STATE)
             break;
         g.pieces_broken |= DOOR_READY_FLAG;
         o->state++;
@@ -286,11 +295,7 @@ void stage7_kind_31(unsigned slot)
 /* ---- kind $32: the block that sinks when stood on ---- */
 
 #define SINK_FRAME 0x11
-/* Its own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* its frames before it falls */
-} SinkingBlock;
-OBJECT_OWN_FITS(SinkingBlock);
+#include "object/stage7_walls_own.h"   /* its own state's views: SinkingBlock, SwappedTiles, StageFade */
 
 #define SINK_DELAY 0x20
 #define SINK_FALL 0x14
@@ -417,9 +422,13 @@ void stage7_kind_4f(unsigned slot)
  */
 static void sink_with_player(unsigned slot, Object *o)
 {
-    unsigned pit = stage7_slot(PIT(o));
+    unsigned pit = PIT(o);
     Object *player = &g.objects[PLAYER_SLOT];
 
+    if (pit >= OBJECT_SLOTS) {
+        fault("sink_with_player", "slot", pit, OBJECT_SLOTS);
+        return;
+    }
     object_apply_velocity_y(slot);
     object_apply_velocity_y(pit);
     player_force_pad(HELD_PAD_FRAMES, 0);
@@ -443,9 +452,13 @@ static void sink_with_player(unsigned slot, Object *o)
 void stage7_kind_44(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    unsigned pit = stage7_slot(PIT(o));
+    unsigned pit = PIT(o);
     uint8_t state = o->state;
 
+    if (pit >= OBJECT_SLOTS) {
+        fault("stage7_kind_44", "slot", pit, OBJECT_SLOTS);
+        return;
+    }
     if (state == 0) {
         (void)object_load_record(slot);
         o->facing_left = o->start_arg & 1u;
@@ -553,11 +566,6 @@ void stage7_kind_4c(unsigned slot)
 
 /* ---- kind $4E: tiles swapped when hit ---- */
 
-/* Its own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t held;                       /* 2 the frame of a hit, 1 while hit, 0 not */
-} SwappedTiles;
-OBJECT_OWN_FITS(SwappedTiles);
 #define SWAP_HIT_TILES 0x26             /* the tile items drawn while hit, and once the hits stop, by its start argument */
 #define SWAP_REST_TILES 0x1A
 #define SWAP_HITBOX_ALWAYS 0x80
@@ -598,11 +606,6 @@ void stage7_kind_4e(unsigned slot)
 
 /* ---- kind $50: the fade that ends the stage ---- */
 
-/* Its own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* its fade's frames, counted down by 2 */
-} StageFade;
-OBJECT_OWN_FITS(StageFade);
 #define FADE_FRAME 0x29
 #define FADE_PLAYER_Y 0xAA
 #define EVENT_STAGE_DONE 0x02           /* g.mode_events: the stage's mode is done */
@@ -655,8 +658,13 @@ void stage7_kind_51(unsigned slot)
     if (o->state != 0)
         return;
     (void)object_load_record(slot);
-    if (g.progress_character & PROGRESS_FLAGS_PARTNER)
-        OBJECT_OWN(Stage2Trigger, &g.objects[stage7_slot(PARTNER(o))])->number = PARTNER_FLAG;
+    if ((g.progress_character & PROGRESS_FLAGS_PARTNER) == 0)
+        return;
+    if (PARTNER(o) >= OBJECT_SLOTS) {
+        fault("stage7_kind_51", "slot", PARTNER(o), OBJECT_SLOTS);
+        return;
+    }
+    OBJECT_OWN(Stage2Trigger, &g.objects[PARTNER(o)])->number = PARTNER_FLAG;
 }
 
 /* ---- kind $4D: fifty hearts ---- */

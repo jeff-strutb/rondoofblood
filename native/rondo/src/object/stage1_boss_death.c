@@ -4,8 +4,6 @@
  * src/rondo/object/stage_pickups.c and enemies_l8_st13.c): the drop of the pickup, the flight, the spin out and the end of the
  * boss, which hands the stage on.
  */
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/object_tables.h"
@@ -13,6 +11,7 @@
 #include "object/object.h"
 #include "object/stage1_boss.h"
 #include "system/channels.h"
+#include "system/fault.h"
 
 #define PICKUP_SLOT 0x50u
 #define PICKUP_KIND 0x29u
@@ -302,8 +301,8 @@ void boss_substate(unsigned slot)
         sub_0, sub_1, sub_2, sub_3, sub_4, sub_5, sub_6, sub_7, sub_8, sub_9, sub_10, sub_11
     };
     if (g.objects[slot].substate >= 12) {
-        fprintf(stderr, "rondo: boss_substate: sub-state %u is past its table of 12\n", (unsigned)(g.objects[slot].substate));
-        exit(1);
+        fault("boss_substate", "substate", g.objects[slot].substate, 12);
+        return;
     }
     handlers[g.objects[slot].substate](slot);
 }

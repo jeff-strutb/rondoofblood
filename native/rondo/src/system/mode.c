@@ -4,12 +4,11 @@
  * their handlers in stage_modes.c and mode_screens.c.
  */
 #include <stdbool.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/system_tables.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 #include "system/mode.h"
 #include "system/mode_screens.h"
 #include "system/overlay.h"
@@ -249,9 +248,11 @@ WaitRun mode_run(void)
     }
     if (mode >= GAME_MODES) {
         /* GameModeHandlers ($510E, game_mode.c FrameModeDispatch) has 11 words, $5124 $514F $515E $51B6 $51DD $5265 $52FE $534E $5432
-           $544E $549A; the words after it, $0020 and $A580, are the first bytes of ModeBoot's code, not a mode */
-        fprintf(stderr, "rondo: mode_run: game mode %u is past the dispatch table's %u modes\n", (unsigned)mode, (unsigned)GAME_MODES);
-        exit(1);
+           $544E $549A; the words after it, $0020 and $A580, are the first bytes of ModeBoot's code, not a mode: a mode past them runs
+           no handler this frame */
+        fault("mode_run", "game mode", mode, GAME_MODES);
+        running = false;
+        return WAIT_DONE;
     }
     run = handlers[mode]();
     if (run == WAIT_ON)

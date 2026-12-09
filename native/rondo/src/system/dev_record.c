@@ -142,12 +142,12 @@ static uint8_t recorded_own(const Object *o, unsigned k)
     bool in_stage = g.game_mode >= MODE_STAGE_LOAD && g.game_mode <= MODE_GAME_OVER;
 
     if (!in_stage)
-        return o->own[k];
+        return o->own.bytes[k];
     if (k == 1 && (kind == 0x17 || (kind == 0x42 && stage == 2)))
-        return (uint8_t)(o->own[k] << 4);
+        return (uint8_t)(o->own.bytes[k] << 4);
     if (k == 6 && ((kind == 0x3C && stage == 7) || (kind == 0x52 && stage == 8) || (kind == 0x26 && stage == 5)))
-        return (uint8_t)(o->own[k] * 2u);
-    return o->own[k];
+        return (uint8_t)(o->own.bytes[k] * 2u);
+    return o->own.bytes[k];
 }
 
 static void objects(uint8_t *ram)

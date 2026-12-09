@@ -12,6 +12,7 @@
 #include "object/object.h"
 #include "object/stage5_level.h"
 #include "object/stage6.h"
+#include "system/fault.h"
 #include "video/video.h"
 
 #define KIND_BOSS 0x36u
@@ -391,7 +392,7 @@ void stage6_kind_3b(unsigned slot)
     case 2: stage6_play_list_then_arm(slot); break;
     case 3: stage6_turn_toward_player_speed_up(slot); break;
     case 4: stage6_back_away_from_player(slot); break;
-    default: stage6_past_the_table("stage6_kind_3b", (unsigned)g.objects[slot].state, 5); break;
+    default: fault("stage6_kind_3b", "state", (unsigned)g.objects[slot].state, 5); break;
     }
 }
 

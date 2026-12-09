@@ -5,8 +5,6 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage14_tables.h"
@@ -15,6 +13,7 @@
 #include "object/stage2.h"
 #include "player/player.h"
 #include "system/channels.h"
+#include "system/fault.h"
 #include "system/progress.h"
 
 #define LIFT_SPRITE_SET 6
@@ -30,24 +29,13 @@
 #define DOOR_STATES 6u                  /* $D5D2: $40D2 $D5DE $D627 $D631 $D650 $D674, then code */
 #define LIFT_ARGS 2u                    /* $D0EF: four words by start argument and half; $D0F7: two list pointers */
 
-static void stop(const char *where, unsigned value, unsigned limit)
-{
-    fprintf(stderr, "rondo: stage14_stage.c %s: %u is past the %u entries of the table\n", where, value, limit);
-    exit(1);
-}
-
 /* The push's Y high byte alone, its low byte kept (zPushYHi: calls_b34.c:1201, calls_b22.c:837). */
 static void push_y_set_whole(int8_t whole)
 {
     g.push_y = step_with_whole(g.push_y, whole);
 }
 
-/* Kind $24's own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t height;                     /* the height of its block the last frame it carried the player */
-    uint8_t carrying;                   /* 1 while it carries him */
-} Stage14WalkwayOwn;
-OBJECT_OWN_FITS(Stage14WalkwayOwn);
+#include "object/stage14_stage_own.h"   /* its own state's views: Stage14WalkwayOwn, Stage14RingOwn, Stage14CrushOwn, Stage14DoorOwn, Stage14ExitOwn */
 
 /*
  * @routine 161F:06A ConveyorLift161F
@@ -64,8 +52,10 @@ void stage14_kind_24(unsigned slot)
     Stage14WalkwayOwn *own = OBJECT_OWN(Stage14WalkwayOwn, o);
     uint8_t distance, height;
 
-    if (o->state != 0 && o->start_arg >= LIFT_ARGS)
-        stop("kind $24 push and list by its start argument", o->start_arg, LIFT_ARGS);
+    if (o->state != 0 && o->start_arg >= LIFT_ARGS) {
+        fault("stage14_stage.c stage14_kind_24", "kind $24 push and list by its start argument", o->start_arg, LIFT_ARGS);
+        return;
+    }
     if (o->state == 0) {
         (void)object_load_record(slot);
         o->sprite_set = LIFT_SPRITE_SET;
@@ -157,19 +147,6 @@ void stage14_kind_29(unsigned slot)
     list_channel_start(SCRIPT_CHANNEL, SCRIPT_KIND, (uint8_t)(((scroll_level_x(0) >> 3) & 0x0Fu) + SCRIPT_BASE));     /* the scroll's X low byte (calls_b37.c:418) */
 }
 
-/* Kind $2A's own state (kinds $2A and $AA): a ring of twelve links that swings; every link but the first follows the one before. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t role;                       /* 0 the head, 1 a link, 2 the last link (a block), 3 the one before it */
-    uint8_t count;                      /* the head's swing, counts every frame */
-    uint8_t follows;                    /* the slot of the link before it */
-    uint32_t x_before;                  /* its X before it moved */
-    uint8_t kept_angle;                 /* the angle it had before: its turn's */
-    uint8_t angle;                      /* the angle it moves along */
-    int16_t kept_vx;                    /* the X speed it had before */
-    int16_t kept_vy;                    /* the Y speed it had before */
-} Stage14RingOwn;
-OBJECT_OWN_FITS(Stage14RingOwn);
-
 #define RING_KIND 0xAA
 #define RING_PIECES 11
 #define RING_SHOW_FRAME 0x39
@@ -191,8 +168,6 @@ OBJECT_OWN_FITS(Stage14RingOwn);
 
 static Stage14RingOwn *ring_own(unsigned slot)
 {
-    if (slot >= OBJECT_SLOTS)
-        stop("ring slot", slot, OBJECT_SLOTS);
     return OBJECT_OWN(Stage14RingOwn, &g.objects[slot]);
 }
 
@@ -232,8 +207,10 @@ static void ring_start(unsigned slot)
     if (own->role != 0)
         return;
     own->count = RING_SWING_START;
-    if (o->start_arg >= OBJECT_SLOTS)
-        stop("ring head's other head", o->start_arg, OBJECT_SLOTS);
+    if (o->start_arg >= OBJECT_SLOTS) {
+        fault("stage14_stage.c ring_start", "ring head's other head", o->start_arg, OBJECT_SLOTS);
+        return;
+    }
     other = &g.objects[o->start_arg];
     if (other->kind == RING_KIND) {
         own->count = (uint8_t)(ring_own(o->start_arg)->count ^ 0x80u);
@@ -245,6 +222,10 @@ static void ring_start(unsigned slot)
         object_start_at_place(RING_KIND, slot, to);
         t->start_arg = (uint8_t)slot;
         object_set_px_x(t, (uint16_t)(object_px_x(t) + (slot == RING_FIRST_HEAD ? 0x0100 : -0x0100)));     /* x_hi one more or less (calls_b35.c:462-465) */
+    }
+    if (slot + RING_PIECES >= OBJECT_SLOTS) {
+        fault("stage14_stage.c ring_start", "ring head's links", slot + RING_PIECES, OBJECT_SLOTS);
+        return;
     }
     for (unsigned link = slot + 1u; link <= slot + RING_PIECES; link++) {
         object_clear(link);
@@ -298,8 +279,10 @@ static void ring_follow(unsigned slot)
         return;
     }
     own->x_before = o->x;
-    if (own->follows >= OBJECT_SLOTS)
-        stop("ring link it follows", own->follows, OBJECT_SLOTS);
+    if (own->follows >= OBJECT_SLOTS) {
+        fault("stage14_stage.c ring_follow", "ring link it follows", own->follows, OBJECT_SLOTS);
+        return;
+    }
     before = &g.objects[own->follows];
     o->vx = before->vx;
     o->vy = before->vy;
@@ -346,7 +329,7 @@ void stage14_kind_2a(unsigned slot)
     else if (state < RING_STATES)
         ring_follow(slot);
     else
-        stop("kind $2A state", state, RING_STATES);
+        fault("stage14_stage.c stage14_kind_2a", "kind $2A state", state, RING_STATES);
 }
 
 #define CRUSH_WIDTH 0x11
@@ -354,13 +337,6 @@ void stage14_kind_2a(unsigned slot)
 #define CRUSH_PUSH_BIT 0x20u
 #define CRUSH_SIDE_BITS 0xF9u
 #define CRUSH_PUSH_Y 0x01
-
-/* Kind $41's own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t height;                     /* the height of its block */
-    uint8_t pressed;                    /* 1 while he stands on it */
-} Stage14CrushOwn;
-OBJECT_OWN_FITS(Stage14CrushOwn);
 
 /*
  * @routine 161F:21E CrushingPlatform161F
@@ -405,14 +381,6 @@ void stage14_kind_41(unsigned slot)
 #define DOOR_CHARACTER_BIT 0x08
 #define DOOR_ARG_MASK 0x0F
 #define DOOR_ARG_CHARACTER 0xC0
-
-/* Kind $43's own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* frames of its waits */
-    uint8_t laps;                       /* its waits counted */
-    bool struck;                        /* once kind 7 (the thrown item) caught it */
-} Stage14DoorOwn;
-OBJECT_OWN_FITS(Stage14DoorOwn);
 
 /*
  * @routine 161F:5DE BreakableDoor161F
@@ -496,7 +464,8 @@ void stage14_kind_43(unsigned slot)
     case 5:
         break;
     default:
-        stop("kind $43 state", o->state, DOOR_STATES);
+        fault("stage14_stage.c stage14_kind_43", "kind $43 state", o->state, DOOR_STATES);
+        break;
     }
 }
 
@@ -551,12 +520,6 @@ void stage14_kind_46(unsigned slot)
 #define EXIT_EVENT_MASK 0xF8u
 #define EXIT_MODE_DONE 0x02
 #define EXIT_ENTRY_AFTER 0x08
-
-/* Kind $54's own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t count;                      /* place 0 (work_d): frames to the end, 2 a frame */
-} Stage14ExitOwn;
-OBJECT_OWN_FITS(Stage14ExitOwn);
 
 /*
  * @routine 161F:675 ExitByDoor161F

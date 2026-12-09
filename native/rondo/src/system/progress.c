@@ -1,10 +1,8 @@
 /*
  * progress.c: the score and the events the save remembers (src/rondo/system/progress.c), and the extra life.
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "audio/audio.h"
+#include "system/fault.h"
 #include "system/progress.h"
 #include "system/state.h"
 
@@ -31,8 +29,8 @@ static unsigned thousands_mark_class(uint32_t score)
     case 8: case 9:
         return 2;
     default:
-        fprintf(stderr, "rondo: thousands_mark_class: digit %u is past the 10 digits\n", (unsigned)((score / 1000u) % 10u));
-        exit(1);
+        fault("thousands_mark_class", "digit", (unsigned)((score / 1000u) % 10u), 10);
+        return 0;
     }
 }
 
@@ -60,14 +58,10 @@ void give_extra_life(void)
 }
 
 /* The byte of the event bit set holding an event: event / 8. An event is a uint8_t, so this is at most 31 and event_flags has 32 bytes
-   (state.h); the check stops the run if either ever changes. */
-static uint8_t *event_byte(const char *routine, uint8_t event)
+   (state.h); if either ever changes, a byte past them is a fault and gives byte 0. */
+static uint8_t *event_byte(uint8_t event)
 {
-    if ((unsigned)(event >> 3) >= sizeof g.event_flags) {
-        fprintf(stderr, "rondo: %s: event %u is past the %u events\n", routine, (unsigned)event, (unsigned)(8 * sizeof g.event_flags));
-        exit(1);
-    }
-    return &g.event_flags[event >> 3];
+    return &g.event_flags[fault_index("event_byte", "event byte", (unsigned)(event >> 3), sizeof g.event_flags)];
 }
 
 /*
@@ -77,7 +71,7 @@ static uint8_t *event_byte(const char *routine, uint8_t event)
  */
 void record_event(uint8_t event)
 {
-    *event_byte("record_event", event) |= (uint8_t)(1u << (event & 7u));
+    *event_byte(event) |= (uint8_t)(1u << (event & 7u));
 }
 
 /*
@@ -86,7 +80,7 @@ void record_event(uint8_t event)
  */
 bool event_recorded(uint8_t event)
 {
-    return (*event_byte("event_recorded", event) & (1u << (event & 7u))) != 0;
+    return (*event_byte(event) & (1u << (event & 7u))) != 0;
 }
 
 /*
@@ -99,8 +93,8 @@ bool record_object_event(unsigned slot)
     const Object *o;
 
     if (slot >= OBJECT_SLOTS) {
-        fprintf(stderr, "rondo: record_object_event: object slot %u is past the %u slots\n", slot, (unsigned)OBJECT_SLOTS);
-        exit(1);
+        fault("record_object_event", "object slot", slot, OBJECT_SLOTS);
+        return false;
     }
     o = &g.objects[slot];
 

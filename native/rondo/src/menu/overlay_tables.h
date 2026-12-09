@@ -2,7 +2,7 @@
  * overlay_tables.h: the tables the palette effects and the list channels read, as one set the caller chooses: the title's
  * (data/menu_tables.h) or another overlay's, whose bank holds the same code with its own tables (the cutscenes': data/
  * scene_bank_tables.h; the ending's: data/ending_tables.h). A reader a set does not have is 0: the effect or the channel kind that
- * needs it stops the run with a message (menu_stop). Every table is typed (data/effect_lists.h, data/vram_list.h, data/menu_tables.h's lists of
+ * needs it is a fault (system/fault.h). Every table is typed (data/effect_lists.h, data/vram_list.h, data/menu_tables.h's lists of
  * copies); no set has a kind 1 list channel's list, as no overlay of the front end starts a kind 1 channel.
  */
 #ifndef RONDO_OVERLAY_TABLES_H

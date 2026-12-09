@@ -10,16 +10,9 @@
 #include "data/stage6_b_tables.h"
 #include "object/object.h"
 #include "object/stage6_b.h"
+#include "system/fault.h"
 
-/* A chain part's own state (kind $2B; stage6.h's Stage6RingPart is part A's view of the same places). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* state 1: frames it waits, counted down */
-    uint16_t direction;                 /* the direction it moves along, 8.8: the whole part is the angle */
-    uint16_t swing;                     /* the step added to its direction each frame */
-    uint8_t index;                      /* its place in the chain, 0 to 5 (the last is 5) */
-    uint8_t last_wait;                  /* the last part: frames before it may split off a walker */
-} ChainPart;
-OBJECT_OWN_FITS(ChainPart);
+#include "object/stage6_b_chain_own.h"   /* its own state's view: ChainPart */
 
 #define PART_WAIT(o) (OBJECT_OWN(ChainPart, o)->wait)
 #define PART_INDEX(o) (OBJECT_OWN(ChainPart, o)->index)
@@ -64,7 +57,7 @@ void stage6_kind_2b(unsigned slot)
         o->kind = KIND_DEBRIS;
         o->state = 0;
         break;
-    default: stage6_past_the_table("stage6_kind_2b", (unsigned)o->state, 4); break;
+    default: fault("stage6_kind_2b", "state", (unsigned)o->state, 4); break;
     }
 }
 

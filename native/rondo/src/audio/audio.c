@@ -6,7 +6,6 @@
  * unit became is counted here, in updates, from the length and rate of each play.
  */
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 #include "audio/audio.h"
@@ -14,6 +13,7 @@
 #include "data/data.h"
 #include "system/dev_record.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 #include "system/state.h"
 
 #define MUSIC_QUEUE_BYTES 4096          /* room for the messages of the updates the audio thread has not yet taken */
@@ -22,7 +22,7 @@
 #define FADE_SHORT_MS 2500              /* the fade's short time, milliseconds */
 #define FADE_LONG_MS 6000
 /* The buffer a stream is read into: the longest stream is 319 sectors (adpcm_stream_bytes) of 2,048 bytes,
-   653,312 bytes, and this is that rounded up; stream_sample stops the run with a message for a stream over it. */
+   653,312 bytes, and this is that rounded up; a stream over it is a fault in stream_sample, which reads the buffer's worth. */
 #define STREAM_BYTES_MAX 0xA0000u
 #define CODES_PER_BYTE 2
 
@@ -467,11 +467,8 @@ static uint32_t stream_sample(uint8_t sound)
     if (streams[sound].id == 0) {
         uint32_t bytes;
 
-        if (adpcm_stream_bytes(sound) > sizeof stream_bytes) {
-            fprintf(stderr, "rondo: stream_sample: stream %u is %u bytes, over the buffer's %u\n", (unsigned)sound,
-                    (unsigned)adpcm_stream_bytes(sound), (unsigned)sizeof stream_bytes);
-            exit(1);
-        }
+        if (adpcm_stream_bytes(sound) > sizeof stream_bytes)      /* a fault: the read stops at the buffer's end */
+            fault("stream_sample", "stream bytes", adpcm_stream_bytes(sound), sizeof stream_bytes);
         bytes = adpcm_stream_read(sound, stream_bytes, sizeof stream_bytes);
 
         streams[sound] = npce_sample_load(stream_bytes, bytes, NPCE_SAMPLE_ADPCM);

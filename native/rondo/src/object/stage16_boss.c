@@ -8,14 +8,13 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage16_boss_tables.h"
 #include "math/math.h"
 #include "object/stage16_boss.h"
 #include "system/channels.h"
+#include "system/fault.h"
 #include "system/progress.h"
 
 #define KIND_SHIELD 0x25
@@ -82,19 +81,6 @@
 #define FACINGS 2u                      /* $B4AB, $B6F6 and $B6FA: a word for each facing */
 #define CYCLE_MASK 0x0Fu                /* the original takes the cycle count's low four bits (calls_b4.c:475, calls_b11.c:345) */
 #define CHOICE_MASK 0x07u               /* and the choice count's low three (calls_b20.c:622) */
-
-static void stop(const char *where, unsigned value, unsigned limit)
-{
-    fprintf(stderr, "rondo: stage16_boss.c %s: %u is past the %u entries of the table\n", where, value, limit);
-    exit(1);
-}
-
-static unsigned checked(const char *where, unsigned value, unsigned limit)
-{
-    if (value >= limit)
-        stop(where, value, limit);
-    return value;
-}
 
 enum {
     STATE_START, STATE_ENTER, STATE_STIR, STATE_LEAP, STATE_ARM, STATE_PACE, STATE_HOP, STATE_WALK, STATE_DYING
@@ -168,7 +154,7 @@ static void health_by_first_hit(unsigned slot)
         if (hit == 0)
             continue;
         if (hit >= 5)
-            g.objects[slot].hurt_timer = (uint8_t)(stage16_boss_hit_time(checked("hit time by the hit taken", hit, HIT_TIMES)) >> 1);
+            g.objects[slot].hurt_timer = (uint8_t)(stage16_boss_hit_time(fault_index("stage16_boss.c health_by_first_hit", "hit time by the hit taken", hit, HIT_TIMES)) >> 1);
         return;
     }
 }
@@ -297,7 +283,7 @@ static void enter(unsigned slot)
     case 1: enter_raster(slot); break;
     case 2: enter_look(slot); break;
     case 3: enter_music(slot); break;
-    default: stop("state 1 substate", g.objects[slot].substate, ENTER_SUBSTATES);
+    default: fault("stage16_boss.c enter", "state 1 substate", g.objects[slot].substate, ENTER_SUBSTATES); break;
     }
 }
 
@@ -516,7 +502,7 @@ static void stir(unsigned slot)
     case 4: stir_spit(slot); break;
     case 5: stir_restart(slot); break;
     case 6: stir_emit(slot); break;
-    default: stop("state 2 substate", o->substate, STIR_SUBSTATES);
+    default: fault("stage16_boss.c stir", "state 2 substate", o->substate, STIR_SUBSTATES); break;
     }
 }
 
@@ -535,7 +521,7 @@ static void leap_launch(unsigned slot)
     restart_list(o);
     o->frame = 0x11;
     own(slot)->wait = 0x20;
-    o->vx = stage16_boss_launch_vx(checked("launch speed by its facing", o->facing_left, FACINGS));
+    o->vx = stage16_boss_launch_vx(fault_index("stage16_boss.c leap_launch", "launch speed by its facing", o->facing_left, FACINGS));
     o->substate++;
 }
 
@@ -668,7 +654,7 @@ static void leap(unsigned slot)
     case 4: leap_top(slot); break;
     case 5: leap_script(slot); break;
     case 6: leap_channel(slot); break;
-    default: stop("state 3 substate", g.objects[slot].substate, LEAP_SUBSTATES);
+    default: fault("stage16_boss.c leap", "state 3 substate", g.objects[slot].substate, LEAP_SUBSTATES); break;
     }
 }
 
@@ -754,7 +740,7 @@ static void arm(unsigned slot)
     case 0: arm_raise(slot); break;
     case 1: arm_wait(slot); break;
     case 2: arm_sink(slot); break;
-    default: stop("state 4 substate", g.objects[slot].substate, ARM_SUBSTATES);
+    default: fault("stage16_boss.c arm", "state 4 substate", g.objects[slot].substate, ARM_SUBSTATES); break;
     }
 }
 
@@ -803,7 +789,7 @@ static void hop(unsigned slot)
         o->facing_left = object_left_of_player(slot);
         if (step(slot, S16B_LIST_HOP_RISE) != FRAME_LIST_ENDED)
             return;
-        o->vx = stage16_boss_hop_vx(checked("hop speed by its facing", o->facing_left, FACINGS));
+        o->vx = stage16_boss_hop_vx(fault_index("stage16_boss.c hop", "hop speed by its facing", o->facing_left, FACINGS));
         o->vy = -0x0500;
         o->substate++;
         return;
@@ -923,7 +909,7 @@ static void walk_along(unsigned slot)
 
     if (object_px_x(o) >= WALK_FROM && object_px_x(o) < WALK_TO) {  /* X high byte 0 and X low byte $40 to $BF (calls_b19.c:517-520) */
         (void)step(slot, S16B_LIST_PACE);
-        o->vx = stage16_boss_walk_vx(checked("walk speed by its facing", o->facing_left, FACINGS));
+        o->vx = stage16_boss_walk_vx(fault_index("stage16_boss.c walk_along", "walk speed by its facing", o->facing_left, FACINGS));
         object_apply_velocity_x(slot);
         return;
     }
@@ -1001,7 +987,7 @@ static void walk(unsigned slot)
     case 5: walk_throw_second(slot); break;
     case 6: walk_hopper(slot); break;
     case 7: walk_end(slot); break;
-    default: stop("state 7 substate", g.objects[slot].substate, WALK_SUBSTATES);
+    default: fault("stage16_boss.c walk", "state 7 substate", g.objects[slot].substate, WALK_SUBSTATES); break;
     }
 }
 
@@ -1116,7 +1102,7 @@ static void dying(unsigned slot)
     case 3: dying_outburst(slot); break;
     case 4: dying_burst(slot); break;
     case 5: break;                      /* the table's sixth entry is a bare return (jump_tables_b.c:2040) */
-    default: stop("state 8 substate", g.objects[slot].substate, DYING_SUBSTATES);
+    default: fault("stage16_boss.c dying", "state 8 substate", g.objects[slot].substate, DYING_SUBSTATES); break;
     }
 }
 
@@ -1164,10 +1150,10 @@ void stage16_kind_24(unsigned slot)
     case STATE_HOP: hop(slot); break;
     case STATE_WALK: walk(slot); break;
     case STATE_DYING: dying(slot); break;
-    default: stop("state", o->state, BOSS_STATES);
+    default: fault("stage16_boss.c stage16_kind_24", "state", o->state, BOSS_STATES); break;
     }
     if (b->throwing || o->frame < FRAME_CUE_FIRST)
         return;
     list_channel_start(CHANNEL_CUE, LIST_KIND,
-                       stage16_boss_channel(checked("cue list by its frame", (uint8_t)(o->frame - FRAME_CUE_FIRST), CUE_CHANNELS)));
+                       stage16_boss_channel(fault_index("stage16_boss.c stage16_kind_24", "cue list by its frame", (uint8_t)(o->frame - FRAME_CUE_FIRST), CUE_CHANNELS)));
 }

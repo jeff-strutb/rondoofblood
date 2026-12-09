@@ -3,14 +3,13 @@
  * 0250:2C4 and stage_attack.c 0250:1EF). A door the player goes through: it waits shut (state 1) until he touches it ready, sets the
  * stage's way out, waits for the room (state 2), opens a step every four frames (3), advances (4) and closes (5).
  */
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/gate_tables.h"
 #include "object/gate.h"
 #include "object/object.h"
 #include "system/channels.h"
+#include "system/fault.h"
 
 #define STATE_SHOW 0u
 #define STATE_DOOR 1u
@@ -29,12 +28,8 @@
 #define SUB_STEP_LEAVE 3u
 #define STAGE_ROOM_READY 2u             /* the stage's step 2: the room is up */
 
-/* The gate's own state: the frames before its next step, and the step of its opening, 0 to 3 (the fall counts it down through 0 to -1). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;
-    int8_t step;
-} Gate;
-OBJECT_OWN_FITS(Gate);
+#include "object/gate_own.h"   /* its own state's view: Gate */
+
 #define GATE_WAIT(o) (OBJECT_OWN(Gate, o)->wait)
 #define GATE_STEP(o) (OBJECT_OWN(Gate, o)->step)
 
@@ -188,8 +183,7 @@ void object_kind_19(unsigned slot)
     case STATE_FALL: gate_fall(slot); break;
     case STATE_OVER: break;                 /* entry 6 is STAGE_GATE_NOTHING: StageGateByStateAt (stage00_objects_a.c:51-70) runs no handler */
     default:
-        fprintf(stderr, "rondo: object_kind_19: gate state %u is past the table (entries 0 to %u)\n",
-                (unsigned)g.objects[slot].state, STATE_OVER);
-        exit(1);
+        fault("object_kind_19", "gate state", g.objects[slot].state, STATE_OVER + 1u);
+        break;
     }
 }

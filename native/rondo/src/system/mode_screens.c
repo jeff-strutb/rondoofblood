@@ -5,12 +5,11 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/data.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 #include "system/mode.h"
 #include "system/mode_screens.h"
 #include "system/overlay.h"
@@ -36,14 +35,15 @@
 #define SCREEN_BONUS 4
 #define SCREEN_STAGE 5
 
-/* The slot in use. A slot number past SAVE_SLOTS (3, state.h) stops the run: the original's file has those three slots and no wrap. */
+/* The slot in use. No slot chosen, or a slot number past SAVE_SLOTS (3, state.h), is a fault and gives slot 0: the original's file
+   has those three slots and no wrap. */
 static SaveSlot *slot_in_use(void)
 {
-    if (!g.save_slot.chosen || g.save_slot.index >= SAVE_SLOTS) {
-        fprintf(stderr, "rondo: mode_screens: save slot %d is not one of the %u slots\n", g.save_slot.chosen ? (int)g.save_slot.index : -1, (unsigned)SAVE_SLOTS);
-        exit(1);
+    if (!g.save_slot.chosen) {
+        fault("slot_in_use", "save slot, none chosen", SAVE_SLOTS, SAVE_SLOTS);
+        return &g.save_file.slots[0];
     }
-    return &g.save_file.slots[g.save_slot.index];
+    return &g.save_file.slots[fault_index("slot_in_use", "save slot", g.save_slot.index, SAVE_SLOTS)];
 }
 
 /* The continue screen's frame (menu/continue_screen.c): one call a frame, g.mode_done set when it is done. */

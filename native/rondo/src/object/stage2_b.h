@@ -9,9 +9,8 @@
 #include "object/object.h"
 
 /* ---- the kinds' own state, shared by the files of the slice ---- */
-/* Kind $4F, the rubble (the big walker starts two): frames it has left, counted down; the walker gives each its count. */
-typedef OBJECT_OWN_VIEW { uint8_t count; } Rubble;
-OBJECT_OWN_FITS(Rubble);
+#include "object/stage2_b_h_own.h"   /* its own state's view: Rubble */
+
 #define RUBBLE_COUNT(o) (OBJECT_OWN(Rubble, o)->count)
 
 void stage2_kind_20(unsigned slot);     /* @routine 051D:40D LoadPictureByStartArg051B */

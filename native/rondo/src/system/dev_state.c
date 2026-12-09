@@ -96,7 +96,7 @@ static const StateEntry *entry_holding(const void *pointer, uint64_t *offset)
     const uint8_t *p = pointer;
 
     for (size_t i = 0; i < count; i++) {
-        const uint8_t *at = e[i].at;
+        const uint8_t *at = e[i].kind == STATE_PLACE ? e[i].at.target : e[i].at.data;
 
         if (e[i].kind != STATE_POINTER && p >= at && p <= at + e[i].bytes) {
             *offset = (uint64_t)(p - at);
@@ -152,14 +152,17 @@ static bool state_gather(Buffer *b)
     for (size_t i = 0; ok && i < count; i++) {
         entry_key(&e[i], key, sizeof key);
         if (e[i].kind == STATE_PLAIN) {
-            ok = put_record(b, key, RECORD_PLAIN, e[i].at, (uint32_t)e[i].bytes);
+            ok = put_record(b, key, RECORD_PLAIN, e[i].at.data, (uint32_t)e[i].bytes);
         } else if (e[i].kind == STATE_POINTER) {
-            const void *pointer = *(const void *const *)e[i].at;
+            const void *pointer;
             uint8_t data[KEY_BYTES_MAX + sizeof(uint16_t) + sizeof(uint64_t)];
             uint16_t place_bytes = 0;
             uint64_t offset = 0;
-            const StateEntry *place = pointer ? entry_holding(pointer, &offset) : NULL;
+            const StateEntry *place;
             char place_key[KEY_BYTES_MAX] = "";
+
+            memcpy(&pointer, e[i].at.data, sizeof pointer);     /* the kept pointer, whatever it points to */
+            place = pointer ? entry_holding(pointer, &offset) : NULL;
 
             if (pointer && !place)
                 fprintf(stderr, "rondo: state: %s points at no kept place: saved as none\n", key);
@@ -238,7 +241,7 @@ static bool state_apply(const uint8_t *bytes, size_t size, const char *path)
                 refused++;
                 continue;
             }
-            memcpy(e->at, data, n);
+            memcpy(e->at.data, data, n);
             taken++;
         } else if (kind == RECORD_POINTER && e->kind == STATE_POINTER && n >= sizeof(uint16_t)) {
             uint16_t place_bytes;
@@ -255,7 +258,9 @@ static bool state_apply(const uint8_t *bytes, size_t size, const char *path)
             place_key[place_bytes] = '\0';
             memcpy(&offset, data + sizeof place_bytes + place_bytes, sizeof offset);
             if (place_bytes == 0) {
-                *(void **)e->at = NULL;
+                const void *none = NULL;
+
+                memcpy(e->at.data, &none, sizeof none);
                 taken++;
                 continue;
             }
@@ -266,7 +271,11 @@ static bool state_apply(const uint8_t *bytes, size_t size, const char *path)
                 refused++;
                 continue;
             }
-            *(void **)e->at = (uint8_t *)place->at + offset;
+            {
+                const void *into = (const uint8_t *)(place->kind == STATE_PLACE ? place->at.target : place->at.data) + offset;
+
+                memcpy(e->at.data, &into, sizeof into);     /* the kept pointer, whatever it points to */
+            }
             taken++;
         } else {
             fprintf(stderr, "rondo: state: %s is of another kind here: not taken\n", key);

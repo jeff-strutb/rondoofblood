@@ -5,8 +5,6 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 #include "audio/audio.h"
@@ -15,6 +13,7 @@
 #include "object/stage12_more.h"
 #include "player/player.h"
 #include "system/channels.h"
+#include "system/fault.h"
 
 #define LEAD_SLOT 0x10u                 /* the lead's slot */
 #define LEAD_KIND 0x2Cu
@@ -37,32 +36,7 @@
 #define STATE_CHARGE 5
 #define STATE_DEAD 6
 
-/* The lead's own state (kind $2C in slot $10); the streamers read its angle and its mode. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t angle;                      /* place 0 (work_d): the angle it points; the trail's source */
-    uint16_t bob;                       /* places 1 and 2 (work_e high, work_f low): its bob, 8.8; the whole part joins the angle in the trail */
-    uint8_t phase;                      /* place 3 (work_g): the angle its bob's cosine is taken of */
-    uint8_t frames;                     /* place 4 (work_h): counts every frame */
-    uint8_t way;                        /* place 5 (work_i): which of the two walk speeds */
-    uint8_t unused_6;                   /* place 6 (work_j) */
-    uint8_t count;                      /* place 7 (work_k): frames to the next turn; halved by a charge */
-    uint8_t steps;                      /* place 8 (work_l): a count of the turn's moves, then of its death */
-    uint8_t mode;                       /* place 9 (work_m): 1 while it aims, 0 otherwise: the streamers go on by it */
-    uint8_t moves;                      /* place 10 (work_n): the moves its turns have made: picks the next */
-    uint8_t dissolve;                   /* place 11 (work_o): its dissolve's step */
-    uint8_t hits;                       /* place 12 (work_p): the charges it has made */
-} Stage12Lead;
-OBJECT_OWN_FITS(Stage12Lead);
-
-/* A streamer's own state (kind $2D). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t index;                      /* place 0 (work_d): its number, 0 to 7 */
-    uint8_t angle;                      /* place 1 (work_e): the angle it flies along */
-    uint8_t unused_2_3[2];              /* places 2 and 3 (work_f, work_g) */
-    uint8_t count;                      /* place 4 (work_h): frames of its turn */
-    uint16_t speed;                     /* place 5 (work_i): its speed in pixels a frame, 8.8 (wraps at 256 pixels as the original's byte did) */
-} Stage12Streamer;
-OBJECT_OWN_FITS(Stage12Streamer);
+#include "object/stage12_lead_own.h"   /* its own state's views: Stage12Lead, Stage12Streamer */
 
 /* A scatterer of kind $30 (slot $30 on) takes its number as its start argument; nothing else of its own is set here. */
 
@@ -504,7 +478,7 @@ static void lead_moves(unsigned slot, Object *o)
     case 5: moves_aim_fall(slot, o); break;
     case 6: moves_launch(o); break;
     case 7: moves_bob_fall(slot, o); break;
-    default: stage12_stop_unhandled("stage12 lead moves (JumpByPhaseTable12DC526)", "substate", o->substate, 7);
+    default: fault("stage12 lead moves (JumpByPhaseTable12DC526)", "substate", o->substate, 8); break;
     }
 }
 
@@ -637,7 +611,7 @@ static void lead_dead(unsigned slot, Object *o)
     case 0: dead_fall(slot, o); break;
     case 1: dead_scripts(slot, o); break;
     case 2: dead_dissolve(slot); break;
-    default: stage12_stop_unhandled("stage12 lead dead (TurnThenSubstate12DC)", "substate", o->substate, 2);
+    default: fault("stage12 lead dead (TurnThenSubstate12DC)", "substate", o->substate, 3); break;
     }
 }
 
@@ -696,7 +670,7 @@ static void lead_states(unsigned slot, Object *o)
     case STATE_TURN: lead_moves(slot, o); break;
     case STATE_CHARGE: lead_charge(slot, o); break;
     case STATE_DEAD: lead_dead(slot, o); break;
-    default: stage12_stop_unhandled("stage12 lead states (JumpByStateTable12DC388)", "state", o->state, 6);
+    default: fault("stage12 lead states (JumpByStateTable12DC388)", "state", o->state, 7); break;
     }
 }
 
@@ -758,10 +732,7 @@ static void streamer_follow(unsigned slot, Object *o, unsigned table)
     unsigned index = streamer_of(slot)->index * 4u + lead->facing_left;
 
     /* the tables hold four entries a streamer, eight streamers: 32 (the streamer's number is 0 to 7 and the facing 0 or 1) */
-    if (index >= STREAMER_ENTRIES) {
-        fprintf(stderr, "rondo: stage12_lead.c streamer_follow: entry %u is outside the %u entries of the streamer tables\n", index, STREAMER_ENTRIES);
-        exit(1);
-    }
+    index = fault_index("stage12_lead.c streamer_follow", "streamer table entry", index, STREAMER_ENTRIES);
 
     o->sprite_attr = lead->sprite_attr;
     o->hitbox_on = lead->hitbox_on;
@@ -795,10 +766,7 @@ static void streamer_orbit(unsigned slot, Object *o)
 
     streamer_follow(slot, o, 0);
     lag = stage12_streamer_lag(s->index);
-    if (lag >= TRAIL_BYTES) {
-        fprintf(stderr, "rondo: stage12_lead.c streamer_orbit: lag %u is outside the trail of %u angles\n", (unsigned)lag, TRAIL_BYTES);
-        exit(1);
-    }
+    lag = fault_index("stage12_lead.c streamer_orbit", "lag", lag, TRAIL_BYTES);
     s->angle = trail[lag];
     object_set_velocity_from_angle(o, s->angle, s->speed);
     object_apply_velocity(slot);
@@ -845,7 +813,7 @@ void stage12_kind_2d(unsigned slot)
     case 0: streamer_load(slot, o); break;
     case 1: streamer_orbit(slot, o); break;
     case 2: streamer_turn(slot, o); break;
-    default: stage12_stop_unhandled("stage12_kind_2d (StateWhileOwner12DD)", "state", o->state, 2);
+    default: fault("stage12_kind_2d (StateWhileOwner12DD)", "state", o->state, 3); break;
     }
 }
 
@@ -897,6 +865,6 @@ void stage12_kind_2f(unsigned slot)
     case 0: (void)object_load_record(slot); break;
     case 1: spit_launch(slot, o); break;
     case 2: spit_fly(slot); break;
-    default: stage12_stop_unhandled("stage12_kind_2f (JumpByStateTable12DD199)", "state", o->state, 2);
+    default: fault("stage12_kind_2f (JumpByStateTable12DD199)", "state", o->state, 3); break;
     }
 }

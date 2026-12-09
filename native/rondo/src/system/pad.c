@@ -7,6 +7,7 @@
 #include <stdlib.h>
 
 #include "system/dev_state.h"
+#include "system/fault.h"
 #include "system/pad.h"
 #include "system/state.h"
 
@@ -117,31 +118,33 @@ void pad_read(const npce_input *input)
     }
 }
 
-/* A pad number past PADS stops the run: every caller passes 0 or a constant below PADS, and a wrong number must not read another pad. */
-static void pad_check(const char *routine, unsigned pad)
-{
-    if (pad >= PADS) {
-        fprintf(stderr, "rondo: %s: pad %u is past the %u pads\n", routine, pad, (unsigned)PADS);
-        exit(1);
-    }
-}
-
+/* A pad number past PADS is a fault: every caller passes 0 or a constant below PADS, and a wrong number must not read or write
+   another pad, so it reads as no buttons and writes nothing. */
 uint8_t pad_held(unsigned pad)
 {
-    pad_check("pad_held", pad);
+    if (pad >= PADS) {
+        fault("pad_held", "pad", pad, PADS);
+        return 0;
+    }
     return now[pad];
 }
 
 uint8_t pad_pressed(unsigned pad)
 {
-    pad_check("pad_pressed", pad);
+    if (pad >= PADS) {
+        fault("pad_pressed", "pad", pad, PADS);
+        return 0;
+    }
     return pressed[pad];
 }
 
 /* A demo's record gives the pad for this frame in place of what the player's buttons read. */
 void pad_override(unsigned pad, uint8_t held, uint8_t newly)
 {
-    pad_check("pad_override", pad);
+    if (pad >= PADS) {
+        fault("pad_override", "pad", pad, PADS);
+        return;
+    }
     now[pad] = held;
     pressed[pad] = newly;
 }

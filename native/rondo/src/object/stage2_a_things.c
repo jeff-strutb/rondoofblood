@@ -3,8 +3,6 @@
  * drops), $45 and $46 (the one that flies in and its spawner) and $48 (the scene's timers): the record's stage02_objects_a.c
  * (051C:071 on), stage02_objects_b.c and enemies_l6_stage04.c.
  */
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage2_a_tables.h"
@@ -12,22 +10,13 @@
 #include "object/object.h"
 #include "object/stage2.h"
 #include "object/stage2_a.h"
+#include "system/fault.h"
 
 #define SLOT_FIRST_FREE 0x30u
 #define SLOT_END_FREE 0x40u
 
-/* Kind $24's own state; kind $25 (its count of frames to its end), kind $46 (its angle on its bob) and kind $48 (its count of frames
-   to the stage's end) keep their one byte at its first place, and kind $25 its clock as kind $24 does. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t first;                      /* kind $24: state 3: frames left of the sinking */
-    uint8_t attack_wait;                /* cleared at each attack's end */
-    uint8_t attack_next;                /* the attacks it has made: the order's place */
-    uint8_t sway_moves;                 /* sideways moves made in this direction, to $20 */
-    uint8_t sway_side;                  /* 0 or 1: the direction (the row of the sway speeds) */
-    uint8_t unused;
-    uint8_t clock;                      /* frames it has run, counted up (wraps) */
-} Stage2Thing;
-OBJECT_OWN_FITS(Stage2Thing);
+#include "object/stage2_a_things_own.h"   /* its own state's view: Stage2Thing */
+
 #define THING_CLOCK(o) (OBJECT_OWN(Stage2Thing, o)->clock)
 #define SWAY_MOVES(o) (OBJECT_OWN(Stage2Thing, o)->sway_moves)
 #define SWAY_SIDE(o) (OBJECT_OWN(Stage2Thing, o)->sway_side)
@@ -180,8 +169,8 @@ static void attacks(unsigned slot, Object *o)
         sound_play(0x1A);
         break;
     default:
-        fprintf(stderr, "rondo: attacks (kind $24): sub-state %u is outside 0 to 4\n", (unsigned)(o->substate));
-        exit(1);
+        fault("attacks (kind $24)", "substate", o->substate, 5);
+        break;
     }
 }
 
@@ -271,8 +260,8 @@ void stage2_kind_24(unsigned slot)
     case 2: attacks(slot, o); break;
     case 3: sinking(slot, o); break;
     default:
-        fprintf(stderr, "rondo: stage2_kind_24: state %u is outside 0 to 3\n", (unsigned)(o->state));
-        exit(1);
+        fault("stage2_kind_24", "state", o->state, 4);
+        break;
     }
 }
 
@@ -323,8 +312,8 @@ void stage2_kind_25(unsigned slot)
             object_clear(slot);
         break;
     default:
-        fprintf(stderr, "rondo: stage2_kind_25: state %u is outside 0 to 2\n", (unsigned)(o->state));
-        exit(1);
+        fault("stage2_kind_25", "state", o->state, 3);
+        break;
     }
 }
 
@@ -369,8 +358,8 @@ void stage2_kind_43(unsigned slot)
             object_clear(slot);
         break;
     default:
-        fprintf(stderr, "rondo: stage2_kind_43: state %u is outside 0 to 2\n", (unsigned)(o->state));
-        exit(1);
+        fault("stage2_kind_43", "state", o->state, 3);
+        break;
     }
 }
 
@@ -511,7 +500,7 @@ void stage2_kind_48(unsigned slot)
         g.hit_attack_flags = 0;
         break;
     default:
-        fprintf(stderr, "rondo: stage2_kind_48: state %u is outside 0 to 2\n", (unsigned)(o->state));
-        exit(1);
+        fault("stage2_kind_48", "state", o->state, 3);
+        break;
     }
 }

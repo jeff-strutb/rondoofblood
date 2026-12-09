@@ -7,8 +7,6 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/maria_kinds_tables.h"
@@ -16,6 +14,7 @@
 #include "object/object.h"
 #include "player/maria_internal.h"
 #include "player/maria_objects_kind19.h"
+#include "system/fault.h"
 #include "system/state.h"
 
 /* ---- the object's columns by their use on these kinds ---- */
@@ -204,9 +203,8 @@ static uint8_t kind19_fall_animation(uint8_t animation)
     case 0x10: return 0x0D;
     case 0x11: return 0x0E;
     default:
-        fprintf(stderr, "rondo: kind19_fall_animation is given animation $%02X, which is not one of kind 19's ($0F to $11)\n",
-                (unsigned)animation);
-        exit(1);
+        fault("kind19_fall_animation", "animation (kind 19's are $0F to $11)", animation, 0x12);
+        return 0x0C;
     }
 }
 
@@ -284,6 +282,7 @@ void maria_kind19(unsigned slot)
     default:
         /* MariaKind19States ($DA83, read from the disc) has six words, $DA8F, $DAD0, $DB0C, $DB2D, $DB51 and $DB5D; what follows
            ($D9A6, $05E0) is not entries: a state from 6 on has no routine in the original */
-        maria_stop_past_table("maria_kind19", g.objects[slot].state, KIND19_STATES);
+        fault("maria_kind19", "state", g.objects[slot].state, KIND19_STATES);
+        break;
     }
 }

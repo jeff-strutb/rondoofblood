@@ -11,14 +11,9 @@
 #include "data/stage8_tables.h"
 #include "object/lob.h"
 #include "object/stage8.h"
+#include "system/fault.h"
 
-/* Its own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* the steps it walks before it throws */
-    uint8_t way;                        /* the way it walks: 0 right, 1 left */
-    uint8_t throws;                     /* its throws counted; the low two bits pick its steps after one */
-} Stage8Lobber;
-OBJECT_OWN_FITS(Stage8Lobber);
+#include "object/stage8_lobber_own.h"   /* its own state's view: Stage8Lobber */
 
 static Stage8Lobber *lobber(Object *o) { return OBJECT_OWN(Stage8Lobber, o); }
 
@@ -175,7 +170,8 @@ static void leap(unsigned slot, Object *o)
         o->substate = 0;
         break;
     default:
-        stage8_stop("kind $40 (leap)", "substate", o->substate, 3);
+        fault("kind $40 (leap)", "substate", o->substate, 3);
+        break;
     }
 }
 
@@ -234,6 +230,6 @@ void stage8_kind_40(unsigned slot)
     case STATE_THROW: throw_lob(slot, o); break;
     case STATE_LEAP: leap(slot, o); break;
     case STATE_BURST: burst(slot, o); break;
-    default: stage8_stop("kind $40", "state", o->state, STATE_BURST + 1u); break;
+    default: fault("kind $40", "state", o->state, STATE_BURST + 1u); break;
     }
 }

@@ -1,15 +1,13 @@
 /*
  * stage8_tables.c: the readers of stage 8's objects' tables (stage8_tables.h), over the tables as the game holds them
  * (stage8_data.h, written by tools/tablegen). A table that held a count of its own is read by an index checked against that count:
- * an index past it stops the run with a message naming the reader, the index and the count. A table whose index the original
- * masked to its size (a count of two, four, eight or sixteen) keeps the mask.
+ * an index past it is a fault (system/fault.h) naming the reader, and the reader reads the table's first entry. A table whose
+ * index the original masked to its size (a count of two, four, eight or sixteen) keeps the mask.
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "data/stage8_data.h"
 #include "data/stage8_tables.h"
 #include "data/data_internal.h"
+#include "system/fault.h"
 
 #define LEAPS 5
 #define CARRIER_LISTS 4
@@ -23,18 +21,8 @@
 #define THROWER_PART_FIRST_FRAME 0x1Eu
 #define PILLAR_FIRST_FRAME 0x8Au
 
-/* An index past a table's own entries: the original has no entry there. Say which reader, the index and the entry count, and stop. */
-static unsigned within(const char *reader, unsigned index, unsigned count)
-{
-    if (index >= count) {
-        fprintf(stderr, "rondo: %s: index %u is past the table's %u entries\n", reader, index, count);
-        exit(1);
-    }
-    return index;
-}
-
 #define COUNT(a) ((unsigned)(sizeof(a) / sizeof((a)[0])))
-#define AT(reader, array, index) (stage8_data.array[within(reader, (index), COUNT(stage8_data.array))])
+#define AT(reader, array, index) (stage8_data.array[fault_index(reader, #array, (index), COUNT(stage8_data.array))])
 
 /* ---- the leaper ---- */
 
@@ -293,11 +281,13 @@ uint8_t stage8_roamer_part_delay(unsigned part)
    program loads one for are $3F, $47 and $49 (object/stage8_lift.c load_own_record), each with or without bit 7. */
 Stage8OwnRecord stage8_own_record(uint8_t kind)
 {
-    unsigned index = within("stage8_own_record", (kind - 1u) & 0x7Fu, COUNT(stage8_data.own_records));
+    unsigned index = fault_index("stage8_own_record", "kind less 1", (kind - 1u) & 0x7Fu, COUNT(stage8_data.own_records));
 
     if (!stage8_data.own_records[index].present) {
-        fprintf(stderr, "rondo: stage 8 has no lift program record for kind $%02X\n", kind);
-        exit(1);
+        Stage8OwnRecord none = { 0 };   /* a record of zeros: no health and no hitbox */
+
+        fault("stage8_own_record", "kind less 1", index, COUNT(stage8_data.own_records));
+        return none;
     }
     return stage8_data.own_records[index].record;
 }

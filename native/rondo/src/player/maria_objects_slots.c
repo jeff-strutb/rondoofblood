@@ -7,6 +7,7 @@
  */
 #include "player/maria_e2.h"
 #include "player/maria_objects_internal.h"
+#include "system/fault.h"
 
 /* The flash of kinds 1 and 2 (her companions): the rows it has risen, and its index into the companion offsets tables. */
 #define COMPANION_ROWS(o) (MARIA_OBJECT_OWN(o)->companion_rows)
@@ -205,7 +206,8 @@ void maria_run_companions(void)
         default:
             /* MariaCompanionHandlers ($C6F7, read from the disc) has six words, $C703, $C58D, $C58D, $C645, $C67A and $C67A; what
                follows ($D9A6, $DA60) is not entries: a kind from 6 on has no routine in the original */
-            maria_stop_past_table("maria_run_companions", g.objects[slot].kind, COMPANION_KINDS);
+            fault("maria_run_companions", "kind", g.objects[slot].kind, COMPANION_KINDS);
+            break;
         }
     }
 }

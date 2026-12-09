@@ -8,10 +8,8 @@
  * 4 the flask, 5 and $0C the axe's arcs, 6 and $10 the crashes of the stopwatch kind, 7 held items, 8 the chain, 9 a trail of
  * kind 3, $0A a flame, $0B and $0D to $14 the other crashes, $16 the whip's spark.
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "player/player_objects_internal.h"
+#include "system/fault.h"
 
 enum {
     COMPANIONS_END = 3,                 /* slots 1 and 2 */
@@ -185,9 +183,8 @@ void player_companion_by_kind(unsigned slot)
     default:
         /* RichterCompanionKinds (0xC340, sector $1BD off $340) has five words, kinds 0 to 4: C409 C241 C241 C2F7 C34A; the words after
            them (D9A6, A8BD) are not companion handlers */
-        fprintf(stderr, "player_companion_by_kind: kind %u (entry %u) in slot %u, the table has %u kinds (0 to 4)\n",
-                (unsigned)g.objects[slot].kind, (unsigned)(g.objects[slot].kind & KIND_ENTRY_MASK), slot, (unsigned)COMPANION_KINDS);
-        exit(1);
+        fault("player_companion_by_kind", "kind", g.objects[slot].kind & KIND_ENTRY_MASK, COMPANION_KINDS);
+        break;
     }
 }
 
@@ -241,9 +238,8 @@ static void object_by_kind(unsigned slot)
         /* RichterObjectKinds (0xC3BE, sector $1BD off $3BE) has 23 words, kinds 0 to $16: C409 C40C C57C C64D CB6C C858 C991 CB01
            D0BA C83B CE13 CF0C D05F D2DE D41A D4DA D5AD D6A5 D6EC D86F D945 DA3D C56E; the words after them (EFA9, 183D) are not
            handlers */
-        fprintf(stderr, "player_objects: kind %u (entry %u) in slot %u, the table has %u kinds (0 to $16)\n",
-                (unsigned)g.objects[slot].kind, (unsigned)(g.objects[slot].kind & KIND_ENTRY_MASK), slot, (unsigned)OBJECT_KINDS);
-        exit(1);
+        fault("player_objects", "kind", g.objects[slot].kind & KIND_ENTRY_MASK, OBJECT_KINDS);
+        break;
     }
 }
 

@@ -10,6 +10,7 @@
 #include "data/stage8_tables.h"
 #include "object/stage8.h"
 #include "player/player_terrain.h"
+#include "system/fault.h"
 
 #define FREE_ROLLER 0x80u               /* start argument bit 7: not cleared far off screen, no floor or walls read */
 #define TURNED 0x01u                    /* start argument bit 0: it rolls left */
@@ -193,8 +194,10 @@ static void ride(unsigned slot, Object *o)
     const Object *owner;
     uint32_t x_before = o->x, y_before = o->y;
 
-    if (cart(o)->owner >= OBJECT_SLOTS)   /* the reference reads its work byte H as a slot: past the slots it reads other memory */
-        stage8_stop("kind $45 (RideSlotAndCarryPlayer0D60)", "owner slot", cart(o)->owner, OBJECT_SLOTS);
+    if (cart(o)->owner >= OBJECT_SLOTS) {   /* the reference reads its work byte H as a slot: past the slots it reads other memory */
+        fault("kind $45 (RideSlotAndCarryPlayer0D60)", "owner slot", cart(o)->owner, OBJECT_SLOTS);
+        return;
+    }
     owner = &g.objects[cart(o)->owner];
 
     /* The reference (stage08_more_c.c:2613-2644) copies the owner's X pixel and Y fraction, keeps its own X fraction, and takes the
@@ -302,6 +305,7 @@ void stage8_kind_45(unsigned slot)
             o->state = STATE_ROLL_TO_END;
         break;
     default:
-        stage8_stop("kind $45 (ActByState0D60)", "state", o->state, STATE_SHAKE + 1u);
+        fault("kind $45 (ActByState0D60)", "state", o->state, STATE_SHAKE + 1u);
+        break;
     }
 }

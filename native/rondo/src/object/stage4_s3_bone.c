@@ -2,12 +2,10 @@
  * stage4_s3_bone.c: stage 4's bat (kind $2E, its first and last states; the middle two are slice 4's) and the bone the ghoul throws
  * (kind $2F); the record's src/rondo/object/stage04_objects_g.c, 07DE:758 to 07DE:7E2.
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "data/stage4_s3_tables.h"
 #include "math/math.h"
 #include "object/stage4_s3.h"
+#include "system/fault.h"
 
 #define SOUND_BONE 0x25u
 #define BONE_RISE 0xF500u               /* the bone starts a step up: a Y speed of -$0B00 for one move */
@@ -110,7 +108,7 @@ void stage4_kind_2e(unsigned slot)
     /* The original's table has 4 entries (0 to 3), each named by a case above; a state past them indexes code bytes there, so the
      * original has no handler for it. */
     default:
-        fprintf(stderr, "rondo: stage4_kind_2e: state %u is past its table of 4 entries\n", (unsigned)(g.objects[slot].state));
-        exit(1);
+        fault("stage4_kind_2e", "state", g.objects[slot].state, 4);
+        break;
     }
 }

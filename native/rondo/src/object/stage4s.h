@@ -6,17 +6,13 @@
 #define RONDO_OBJECT_STAGE4S_H
 
 #include "object/object.h"
-#include "object/object_own.h"
+#include "system/state.h"
 
 /* The boss's echoes (kind $26) in slots $12 to $15: their mode (the boss sets it) and their number. */
 #define STAGE4S_ECHO_FIRST 0x12u
 #define STAGE4S_ECHO_END 0x16u
 enum { STAGE4S_ECHO_HIDDEN, STAGE4S_ECHO_COPY, STAGE4S_ECHO_SHADOW };
-typedef OBJECT_OWN_VIEW {
-    uint8_t mode;
-    uint8_t n;
-} Stage4sEcho;
-OBJECT_OWN_FITS(Stage4sEcho);
+#include "object/stage4s_h_own.h"   /* its own state's view: Stage4sEcho */
 
 /* stage4s_boss.c */
 void stage4s_kind_20(unsigned slot);

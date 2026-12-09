@@ -3,7 +3,7 @@
  * (items 3, 6 and 8, kind 9's pieces, item 6's pieces), as typed readers.
  *
  * They are written at build time as typed arrays (data/maria_d4_data.h, from tools/tablegen/gen_maria_d4.c) and read by
- * maria_d4_tables.c; the code asks for a table by what it is, and an index past a table's domain ends the run with a message.
+ * maria_d4_tables.c; the code asks for a table by what it is, and an index past a table's domain is a fault (system/fault.h).
  * Each table's comment names the record's symbol (src/rondo/include/ram.h).
  */
 #ifndef RONDO_MARIA_D4_TABLES_H
@@ -17,7 +17,7 @@ typedef struct MariaCrash0PiecePlace {
     uint16_t x;
 } MariaCrash0PiecePlace;
 
-/* Each table by what it holds (symbols of src/rondo/include/ram.h); an index past a table's domain ends the run with the table's name
+/* Each table by what it holds (symbols of src/rondo/include/ram.h); an index past a table's domain is a fault (system/fault.h) naming the table
    (data/maria_d4_data.h gives the domains). */
 uint8_t maria_crash0_piece_frame(unsigned index);       /* MariaCrash0PieceFrames (4): the frames of crash kind 0's pieces */
 uint8_t maria_crash1_sound(unsigned way);               /* MariaCrash1Sounds (2): the sound crash kind 1's object enters with, by the way it moves */

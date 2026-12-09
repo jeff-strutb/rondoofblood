@@ -3,7 +3,7 @@
  * which tools/tablegen/gen_player_object.c writes from the disc (the player overlay, which the extraction readers load
  * themselves: scene 0's first read). data/player_object_tables.c reads them for the rest of the game
  * (player_object_tables.h says what each is). An array's length is every index the game can give its reader, and the reason is
- * written at each; a reader ends the run with a message for an index past it.
+ * written at each; a reader is a fault (system/fault.h) for an index past it.
  *
  * Domains used below (each from the code that reads the table):
  *   state: Richter's state is 0 to 12 (see player_data.h).

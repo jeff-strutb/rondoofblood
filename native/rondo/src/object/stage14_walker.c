@@ -5,14 +5,13 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage14_tables.h"
 #include "math/math.h"
 #include "object/stage14.h"
 #include "player/player.h"
+#include "system/fault.h"
 
 #define FIRST_SLOT_30 0x30u
 #define END_SLOT_30 0x40u
@@ -28,36 +27,7 @@
 #define WALKER_LISTS 2u                 /* $BC61: two list pointers */
 #define SHARD_PICKS 9u                  /* $BEB0 and $BF20: nine entries each, then code */
 
-static void stop(const char *where, unsigned value, unsigned limit)
-{
-    fprintf(stderr, "rondo: stage14_walker.c %s: %u is past the %u entries of the table\n", where, value, limit);
-    exit(1);
-}
-
-static unsigned checked(const char *where, unsigned value, unsigned limit)
-{
-    if (value >= limit)
-        stop(where, value, limit);
-    return value;
-}
-
-/* Kind $47's own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* frames of its stepping before it acts */
-    uint8_t side;                       /* the X speed's pick: 1 when it steps right */
-    uint8_t alternate;                  /* counts its acts: the low bit picks the act (stage0e_objects_c.c:654) */
-    uint8_t frames;                     /* counts every frame */
-    uint8_t spat;                       /* what it has spat, counted on; its low three bits are the spit's number (calls_b31.c:139-141) */
-    uint8_t turn_wait;                  /* frames before it may turn at the screen's edge */
-    uint8_t row;                        /* the row of pieces it starts (0 or 1), and its hit's sound */
-} Stage14WalkerOwn;
-OBJECT_OWN_FITS(Stage14WalkerOwn);
-
-/* What kind $47 starts in kinds $49: the number of the spit. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t number;
-} Stage14SpitOwn;
-OBJECT_OWN_FITS(Stage14SpitOwn);
+#include "object/stage14_walker_own.h"   /* its own state's views: Stage14WalkerOwn, Stage14SpitOwn */
 
 #define WALKER_STATE_LOAD 0
 #define WALKER_STATE_PACE 2
@@ -98,7 +68,7 @@ static void walker_hit(unsigned slot)
 
     if ((o->hit_status & HIT_DEAD) == 0 || o->state >= WALKER_STATE_ROW)
         return;
-    object_sound_if_on_first_screen(stage14_walker_sound(checked("sound by its row", OBJECT_OWN(Stage14WalkerOwn, o)->row, WALKER_FACINGS)), slot);
+    object_sound_if_on_first_screen(stage14_walker_sound(fault_index("stage14_walker.c walker_hit", "sound by its row", OBJECT_OWN(Stage14WalkerOwn, o)->row, WALKER_FACINGS)), slot);
     o->hitbox_on = 0;
     o->anim_step = 0;
     o->anim_timer = 0;
@@ -146,7 +116,7 @@ static void walker_load(unsigned slot)
     object_start_at_place(WALKER_PARTNER_KIND, slot, WALKER_PARTNER(slot));
     o->facing_left = object_left_of_player(slot);
     own->wait = WALKER_START_WAIT;
-    o->health = stage14_walker_health(checked("health by its start argument", o->start_arg >> WALKER_HEALTH_SHIFT, WALKER_HEALTHS));
+    o->health = stage14_walker_health(fault_index("stage14_walker.c walker_load", "health by its start argument", o->start_arg >> WALKER_HEALTH_SHIFT, WALKER_HEALTHS));
     if ((o->start_arg & 0x01u) == 0)
         return;
     own->row = 1;
@@ -176,7 +146,7 @@ static void walker_pace(unsigned slot)
     }
     (void)object_play_list(slot, stage14_list(S14_LIST_PACE));
     /* The reference writes the X speed's high byte alone (calls_b24.c:278). */
-    object_set_vx_whole(o, (int8_t)(stage14_pace_speed(checked("pace speed by its facing", o->facing_left, WALKER_FACINGS)) >> 8));
+    object_set_vx_whole(o, (int8_t)(stage14_pace_speed(fault_index("stage14_walker.c walker_pace", "pace speed by its facing", o->facing_left, WALKER_FACINGS)) >> 8));
     if (!object_bounce_at_walls(slot, WALKER_PACE_HEIGHT)) {
         if (own->turn_wait != 0) {
             own->turn_wait--;
@@ -200,9 +170,10 @@ static void walker_step_list(unsigned slot)
     Object *o = &g.objects[slot];
     Stage14WalkerOwn *own = OBJECT_OWN(Stage14WalkerOwn, o);
 
-    if (object_play_list(slot, stage14_walk_list(checked("walk list by its state", o->state - WALKER_STATE_TOWARD, WALKER_LISTS))) != FRAME_CHANGED)
+    if (object_play_list(slot, stage14_walk_list(fault_index("stage14_walker.c walker_step_list", "walk list by its state", o->state - WALKER_STATE_TOWARD, WALKER_LISTS))) != FRAME_CHANGED)
         return;
-    object_set_vx_whole(o, (int8_t)(stage14_walk_speed(checked("walk speed by its side", own->side, WALKER_FACINGS)) >> 8));      /* the high byte alone (calls_b8.c:507) */
+    /* the high byte alone (calls_b8.c:507) */
+    object_set_vx_whole(o, (int8_t)(stage14_walk_speed(fault_index("stage14_walker.c walker_step_list", "walk speed by its side", own->side, WALKER_FACINGS)) >> 8));
     (void)object_bounce_at_walls(slot, WALKER_STEP_HEIGHT);
 }
 
@@ -335,7 +306,7 @@ static void walker_act(unsigned slot)
         break;
     case 1: walker_strike(slot); break;
     case 2: walker_spit(slot); break;
-    default: stop("kind $47 substate", o->substate, WALKER_SUBSTATES);
+    default: fault("stage14_walker.c walker_act", "kind $47 substate", o->substate, WALKER_SUBSTATES); break;
     }
 }
 
@@ -348,7 +319,7 @@ static void walker_act(unsigned slot)
 static void walker_start_row(unsigned slot)
 {
     const Object *o = &g.objects[slot];
-    Stage14Row row = stage14_row(checked("row of pieces", OBJECT_OWN(Stage14WalkerOwn, o)->row, WALKER_ROWS));
+    Stage14Row row = stage14_row(fault_index("stage14_walker.c walker_start_row", "row of pieces", OBJECT_OWN(const Stage14WalkerOwn, o)->row, WALKER_ROWS));
     unsigned count = (unsigned)(row.end - row.first);       /* 4 for $05 to $09, 5 for $00 to $05 (the reference's loop runs while the number is under the end, calls_b12.c:664-675) */
 
     object_clear(WALKER_PARTNER(slot));
@@ -394,7 +365,7 @@ void stage14_kind_47(unsigned slot)
     case WALKER_STATE_AWAY: walker_away(slot); break;
     case WALKER_STATE_ACT: walker_act(slot); break;
     case WALKER_STATE_ROW: walker_start_row(slot); break;
-    default: stop("kind $47 state", o->state, WALKER_STATES);
+    default: fault("stage14_walker.c stage14_kind_47", "kind $47 state", o->state, WALKER_STATES); break;
     }
 }
 
@@ -455,7 +426,7 @@ void stage14_kind_49(unsigned slot)
     }
     (void)object_load_record(slot);
     /* The reference writes the speeds' high bytes alone first and last, the X speed whole between (calls_b39.c:532-540). */
-    object_set_vx_whole(o, (int8_t)(stage14_hop_step(checked("hop step by its facing", o->facing_left, WALKER_FACINGS)) >> 8));
+    object_set_vx_whole(o, (int8_t)(stage14_hop_step(fault_index("stage14_walker.c stage14_kind_49", "hop step by its facing", o->facing_left, WALKER_FACINGS)) >> 8));
     object_set_vy_whole(o, HOP_STEP_UP_WHOLE);
     object_apply_velocity(slot);
     o->vx = stage14_hop_vx(next_random(&g.random) & HOP_PICKS);
@@ -489,7 +460,7 @@ void stage14_kind_51(unsigned slot)
         o->sprite_set = SHARD_SPRITE_SET;
         o->sprite_attr = SHARD_ATTR;
         o->frame = (uint8_t)(o->start_arg + SHARD_FRAME_BASE);
-        o->vx = stage14_shard_vx(checked("shard speeds by its start argument", o->start_arg, SHARD_PICKS));
+        o->vx = stage14_shard_vx(fault_index("stage14_walker.c stage14_kind_51", "shard speeds by its start argument", o->start_arg, SHARD_PICKS));
         o->vy = stage14_shard_vy(o->start_arg);
         if (o->facing_left != 0)
             object_negate_velocity_x(slot);
@@ -508,8 +479,10 @@ void stage14_kind_51(unsigned slot)
         object_start_at_place(SHED_KIND, slot, (unsigned)to);
         piece = &g.objects[to];
         piece->facing_left = o->facing_left;
-        if (o->start_arg >= SHARD_PICKS)
-            stop("shed speeds by its start argument", o->start_arg, SHARD_PICKS);
+        if (o->start_arg >= SHARD_PICKS) {
+            fault("stage14_walker.c stage14_kind_51", "shed speeds by its start argument", o->start_arg, SHARD_PICKS);
+            return;
+        }
         /* The reference writes the speeds' high bytes alone (calls_b40.c:538-540). */
         object_set_vx_whole(piece, (int8_t)(stage14_shed_vx(o->start_arg) >> 8));
         object_set_vy_whole(piece, (int8_t)(stage14_shed_vy(o->start_arg) >> 8));

@@ -4,8 +4,6 @@
  * glowing core.
  */
 #include <stdbool.h>
-#include <stdio.h>
-#include <stdlib.h>
 #include <stdint.h>
 
 #include "audio/audio.h"
@@ -15,15 +13,9 @@
 #include "object/stage12s.h"
 #include "player/player.h"
 #include "system/channels.h"
+#include "system/fault.h"
 #include "system/progress.h"
 #include "system/tile_script.h"
-
-/* A state past the last entry of the routine's jump table (the original runs the bytes after the table): the run stops. */
-static void stop_unhandled(const char *routine, unsigned state, unsigned last)
-{
-    fprintf(stderr, "rondo: %s: state %u has no handler (the table has entries up to %u)\n", routine, state, last);
-    exit(1);
-}
 
 #define LEAD_SLOT 0x10u                 /* the boss whose place, facing and frame these follow */
 #define TWIN_A_SLOT 0x11u
@@ -40,10 +32,7 @@ static uint8_t angle_to_player(unsigned slot)
     return angle_between(object_px_x(o), object_px_y(o), object_px_x(p), object_px_y(p));
 }
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* place 0 */
-} Stage12sCry;
-OBJECT_OWN_FITS(Stage12sCry);
+#include "object/stage12s_kinds_own.h"   /* its own state's views: Stage12sCry, Stage12sSpewer, Stage12sImage */
 
 /* @routine 13FD:46A, @routine 12DF:038 RandomTimerC0, @routine 12DF:03B TimerFromA_C0: its next wait, $C0 or more at random. */
 static void cry_wait(Stage12sCry *c)
@@ -80,11 +69,6 @@ void stage12s_kind_21(unsigned slot)
     }
     list_channel_start(4, LIST_KIND_COPIES, (uint8_t)((scroll_px_in_screen(g.scroll_x[0]) >> 1) & 0x07u));
 }
-
-typedef OBJECT_OWN_VIEW {
-    uint8_t direction;                  /* place 0: counts its steps */
-} Stage12sSpewer;
-OBJECT_OWN_FITS(Stage12sSpewer);
 
 /* @routine 13FA:636 SpewAndSettle13FA: kind $22. Its record; then it steps round a star, a thrown item (kind $9A, number 1, a random
    row) at each point into every free slot from $30; with none free it becomes an item (kind $88) from its start at the level's X
@@ -157,7 +141,8 @@ void stage12s_kind_24(unsigned slot)
         object_apply_velocity_y(slot);
         break;
     default:
-        stop_unhandled("stage12s_kind_24 (JumpByStateTable13FB13D, table $B14F)", o->state, 2);
+        fault("stage12s_kind_24 (JumpByStateTable13FB13D, table $B14F)", "state", o->state, 3);
+        break;
     }
 }
 
@@ -206,11 +191,6 @@ void stage12s_kind_3e(unsigned slot)
     }
     object_apply_velocity_y(slot);
 }
-
-typedef OBJECT_OWN_VIEW {
-    uint8_t count;                      /* place 0 */
-} Stage12sImage;
-OBJECT_OWN_FITS(Stage12sImage);
 
 /* @routine 13FD:289 AfterImage13FD: kind $41. Its record, $18 frames; every fourth it takes slot $10's facing and frame, between
    them it shows nothing; then it goes. */
@@ -320,6 +300,7 @@ void stage12s_kind_42(unsigned slot)
         object_clear(slot);
         break;
     default:
-        stop_unhandled("stage12s_kind_42 (JumpByStateTable13FD2B6, table $C2C8)", o->state, 5);
+        fault("stage12s_kind_42 (JumpByStateTable13FD2B6, table $C2C8)", "state", o->state, 6);
+        break;
     }
 }

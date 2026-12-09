@@ -132,8 +132,6 @@ typedef struct ProbeBox {
 /* Reads the map at the four columns of probe `probe` of the stage's table around object `object` into g.tile_hit, g.tile_depth_x
    and g.tile_depth_y (the 13 ProbeBoxes* routines; tagged in player_probe_boxes.c). */
 void terrain_probe_boxes(const ProbeBox *probes, unsigned probe, unsigned object);
-/* The 13 ProbeBoxesFlagged* routines: terrain_probe_boxes, then a second look 8 pixels above each column that found floor. */
-void terrain_probe_boxes_flagged(const ProbeBox *probes, unsigned probe, unsigned object);
 
 /* @routine 05C0:191 ProbeTileRead9991: the map at the point (x, y), for the stages of those 13 overlays: see stage_tile_read. */
 TerrainPoint probe_tile_read(uint16_t x, uint16_t y);

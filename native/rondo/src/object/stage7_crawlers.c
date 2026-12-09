@@ -10,14 +10,11 @@
 #include "math/math.h"
 #include "object/stage7.h"
 #include "player/player.h"
+#include "system/fault.h"
 
 /* ---- kind $34: the flier from a screen edge ---- */
 
-/* The flier's own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t swing;                      /* the angle of its swing, 2 a frame */
-} Flier;
-OBJECT_OWN_FITS(Flier);
+#include "object/stage7_crawlers_own.h"   /* its own state's views: Flier, CrawlerSpawner, CrawlerPiece */
 
 static Flier *flier(Object *o) { return OBJECT_OWN(Flier, o); }
 #define EDGE_LEFT_X 0xFFE0u             /* the place just off the left edge it starts at, and the one off the right */
@@ -103,7 +100,7 @@ void stage7_kind_34(unsigned slot)
     switch (o->state) {
     case 0: start_from_screen_edge(slot, o); break;
     case 1: swing_on_cosine(slot, o); break;
-    default: stage7_past_the_table("stage7_kind_34", o->state, 2); break;   /* the table at $B93D has 2 entries */
+    default: fault("stage7_kind_34", "state", o->state, 2); break;   /* the table at $B93D has 2 entries */
     }
 }
 
@@ -112,12 +109,6 @@ void stage7_kind_34(unsigned slot)
 #define KIND_CRAWLER 0x36
 #define CRAWLER_FIRST_SLOT 0x1C
 #define CRAWLER_END_SLOT 0x20
-
-/* The crawler spawner's own state. */
-typedef OBJECT_OWN_VIEW {
-    uint16_t wait;                      /* its frames to the next crawler */
-} CrawlerSpawner;
-OBJECT_OWN_FITS(CrawlerSpawner);
 
 /*
  * @routine 0BFC:1FF CountTimerPairDownThenSpawn36
@@ -148,11 +139,6 @@ void stage7_kind_35(unsigned slot)
 
 /* ---- kind $36: the crawler, and kind $37: its pieces ---- */
 
-/* A crawler piece's own state, which the crawler sets. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t number;                     /* 0 to 7: its row of starts */
-} CrawlerPiece;
-OBJECT_OWN_FITS(CrawlerPiece);
 #define KIND_CRAWLER_PIECE 0x37
 #define CRAWLER_PIECES 8
 #define PIECE_FIRST_SLOT 0x30
@@ -276,7 +262,7 @@ void stage7_kind_36(unsigned slot)
         o->state = 0;
         break;
     default:
-        stage7_past_the_table("stage7_kind_36", o->state, 5);   /* the table at $BA72 has 5 entries (states 0 to 4) */
+        fault("stage7_kind_36", "state", o->state, 5);   /* the table at $BA72 has 5 entries (states 0 to 4) */
         break;
     }
 }

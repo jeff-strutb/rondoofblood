@@ -12,6 +12,7 @@
 #include "menu/file_menu.h"
 #include "menu/menu_internal.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 #include "system/state.h"
 
 #define EVENT_BYTES 32
@@ -29,12 +30,10 @@ static uint8_t cleared[DISPLAYED_ITEMS + 1];
 STATE_KEEP(cleared);
 
 /* The event's byte in the flags. The original's event number is a byte, so its byte index is under 32 (EVENT_BYTES); a number
-   past 255 is a caller's mistake and stops the run. */
+   past 255 is a fault, and its byte is the first. */
 static unsigned event_byte(const char *routine, unsigned event)
 {
-    if (event >= EVENT_BYTES * BITS_PER_BYTE)
-        menu_stop(routine, event, EVENT_BYTES * BITS_PER_BYTE);
-    return event >> 3;
+    return fault_index(routine, "event", event, EVENT_BYTES * BITS_PER_BYTE) >> 3;
 }
 
 /*
@@ -68,17 +67,18 @@ void menu_events_clear(void)
 unsigned menu_slot_index(unsigned slot)
 {
     /* The original indexes its slot tables by the slot number (a slot's file bytes by the number times $30) with no wrap; a
-       number past the file's three slots (or $FF, none) would read other bytes, so it stops the run. */
-    if (slot >= MENU_SLOTS)
-        menu_stop("menu slot", slot, MENU_SLOTS);
-    return slot;
+       number past the file's three slots (or $FF, none) would read other bytes: it is a fault, and the slot is the first. */
+    return fault_index("menu_slot_index", "slot", slot, MENU_SLOTS);
 }
 
-/* The chosen save slot's index (g.save_slot). Reading it with no slot chosen stops the run, as an index past the file's slots does. */
+/* The chosen save slot's index (g.save_slot). Reading it with no slot chosen is a fault, as an index past the file's slots is,
+   and gives the first slot. */
 unsigned menu_chosen_slot(void)
 {
-    if (!g.save_slot.chosen)
-        menu_stop("menu slot", 0xFFu, MENU_SLOTS);
+    if (!g.save_slot.chosen) {
+        fault("menu_chosen_slot", "slot (none chosen)", 0xFFu, MENU_SLOTS);
+        return 0;
+    }
     return menu_slot_index(g.save_slot.index);
 }
 
@@ -188,7 +188,5 @@ bool menu_slot_cleared(unsigned item)
 {
     /* The map's neighbour tables hold items 0 to 13 (gen/file_menu_data.c map_neighbours, largest $0D) and the cursor
        and mark items are the 13 marks; an item past 13 would read the bytes after the table. */
-    if (item > DISPLAYED_ITEMS)
-        menu_stop("SlotClearedFlags", item, DISPLAYED_ITEMS + 1);
-    return cleared[item] != 0;
+    return cleared[fault_index("SlotClearedFlags", "item", item, DISPLAYED_ITEMS + 1)] != 0;
 }

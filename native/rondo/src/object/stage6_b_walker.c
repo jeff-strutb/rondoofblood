@@ -11,16 +11,12 @@
 #include "object/stage6.h"
 #include "object/stage6_b.h"
 #include "object/stage6_b_views.h"
+#include "system/fault.h"
 
 /* The walker (kinds $2C and $2D; stage6_b_views.h has the bytes the files of the stage share): */
 #define WALKER_REPEATS(o) (OBJECT_OWN(Stage6Walker, o)->repeats)
-/* The thrower of knives (kind $30), and the group of knives it starts: its timers (stage6.h's Stage6Thrower names its throws, and
-   the same first and last slots of its group). */
-typedef OBJECT_OWN_VIEW {
-    uint16_t timer;                     /* frames to its next move */
-    uint16_t angle_wait;                /* frames to its next turn */
-} ThrowerTimers;
-OBJECT_OWN_FITS(ThrowerTimers);
+#include "object/stage6_b_walker_own.h"   /* its own state's view: ThrowerTimers */
+
 static inline uint16_t object_thrower_timer(Object *o) { return OBJECT_OWN(ThrowerTimers, o)->timer; }
 static inline void object_set_thrower_timer(Object *o, uint16_t timer) { OBJECT_OWN(ThrowerTimers, o)->timer = timer; }
 static inline uint16_t object_thrower_angle_wait(Object *o) { return OBJECT_OWN(ThrowerTimers, o)->angle_wait; }
@@ -222,7 +218,7 @@ void stage6_kind_2c_run_by_substate(unsigned slot)
     case 0: stage6_jump_after_list(slot); break;
     case 1: stage6_land_then_substate_on(slot); break;
     case 2: stage6_list_then_state_3(slot); break;
-    default: stage6_past_the_table("stage6_kind_2c_run_by_substate", (unsigned)g.objects[slot].substate, 3); break;
+    default: fault("stage6_kind_2c_run_by_substate", "substate", (unsigned)g.objects[slot].substate, 3); break;
     }
 }
 
@@ -459,7 +455,7 @@ void stage6_kind_30_run_by_substate(unsigned slot)
     case 1: stage6_throw_picked_kind(slot); break;
     case 2: stage6_play_list_by_work_ij(slot); break;
     case 3: stage6_repeat_or_stand(slot); break;
-    default: stage6_past_the_table("stage6_kind_30_run_by_substate", (unsigned)g.objects[slot].substate, 4); break;
+    default: fault("stage6_kind_30_run_by_substate", "substate", (unsigned)g.objects[slot].substate, 4); break;
     }
 }
 

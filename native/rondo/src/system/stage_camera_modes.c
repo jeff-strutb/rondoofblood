@@ -8,10 +8,9 @@
  * they draw by (the record's ColumnDue and RowDueAt, Y).
  */
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "math/math.h"
+#include "system/fault.h"
 #include "system/layers.h"
 #include "system/state.h"
 
@@ -595,11 +594,11 @@ void stage_camera_mode_other(unsigned mode)
     case 0x1D: camera_mode_1d(); break;
     case 0x0D: case 0x0F: case 0x11:
         /* in the table ($A0E6: $3EB, $3C5, $38D) but held by player_stage_camera.c, which never passes them on */
-        fprintf(stderr, "rondo: stage_camera_mode_other: camera mode %02X is player_stage_camera.c's\n", mode);
-        exit(1);
+        fault("stage_camera_mode_other", "camera mode of player_stage_camera.c", mode, 0x1E);
+        break;
     default:
         /* StageCameraModeDispatch's table at $A0E6 has 30 words, modes 0 to $1D; the words after it ($B8AD, $8D3E) are code bytes, not a mode */
-        fprintf(stderr, "rondo: stage_camera_mode_other: camera mode %02X is past the table's %u modes\n", mode, 0x1Eu);
-        exit(1);
+        fault("stage_camera_mode_other", "camera mode", mode, 0x1E);
+        break;
     }
 }

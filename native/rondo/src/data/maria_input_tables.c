@@ -1,26 +1,16 @@
 /*
  * maria_input_tables.c: the readers of Maria's pad, item, animation and turn tables (maria_input_tables.h), over the tables as the
- * game holds them (maria_input_data.h, written by tools/tablegen/gen_maria_input.c). An index past a table's domain ends the run
- * with the table's name.
+ * game holds them (maria_input_data.h, written by tools/tablegen/gen_maria_input.c). An index past a table's domain is a fault
+ * (system/fault.h), and the reader reads the table's first entry.
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "data/maria_input_data.h"
 #include "data/maria_input_tables.h"
-
-static void no_element(const char *table, unsigned index)
-{
-    fprintf(stderr, "rondo: Maria's input table %s has no element %u\n", table, index);
-    exit(1);
-}
+#include "system/fault.h"
 
 #define TABLE(type, name, field) \
     type name(unsigned index) \
     { \
-        if (index >= sizeof maria_input_data.field / sizeof maria_input_data.field[0]) \
-            no_element(#field, index); \
-        return maria_input_data.field[index]; \
+        return maria_input_data.field[fault_index(#name, #field, index, sizeof maria_input_data.field / sizeof maria_input_data.field[0])]; \
     }
 
 TABLE(uint8_t, maria_pad_sequence_direction, pad_sequence)

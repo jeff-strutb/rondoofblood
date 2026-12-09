@@ -5,14 +5,13 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage14_tables.h"
 #include "math/math.h"
 #include "object/stage14.h"
 #include "player/player.h"
+#include "system/fault.h"
 
 #define FIRST_SLOT_30 0x30u
 #define END_SLOT_30 0x40u
@@ -21,26 +20,7 @@
 #define THROW_WAITS 4u                  /* $B930: four bytes, then the next table */
 #define LEAP_HALF 0x80u                 /* the half of the screen by bit 7 of its X low byte (calls_b16.c:863) */
 
-static void stop(const char *where, unsigned value, unsigned limit)
-{
-    fprintf(stderr, "rondo: stage14_crawler.c %s: %u is past the %u entries of the table\n", where, value, limit);
-    exit(1);
-}
-
-/* Kind $37's own state: the piece of the crawler that falls. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t list;                       /* place 0 (work_d): its list (stage14_toss_list) */
-    uint8_t frames;                     /* place 1 (work_e): its frames before it becomes debris */
-} Stage14TossOwn;
-OBJECT_OWN_FITS(Stage14TossOwn);
-
-/* Kind $35's own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* place 0 (work_d): frames it goes on before it stops, set after a throw */
-    uint8_t side;                       /* place 1 (work_e): which way it drifts: 1 when it is left of the player, 0 right */
-    uint8_t throws;                     /* place 2 (work_f): throws made */
-} Stage14CrawlerOwn;
-OBJECT_OWN_FITS(Stage14CrawlerOwn);
+#include "object/stage14_crawler_own.h"   /* its own state's views: Stage14TossOwn, Stage14CrawlerOwn */
 
 #define CRAWLER_START_WAIT 0x50
 #define CRAWLER_STATE_FAR 2             /* it comes toward the player */
@@ -229,7 +209,8 @@ static void crawler_leap_across(unsigned slot)
         o->substate = 0;
         break;
     default:
-        stop("kind $35 leap substate", o->substate, LEAP_SUBSTATES);
+        fault("stage14_crawler.c crawler_leap_across", "kind $35 leap substate", o->substate, LEAP_SUBSTATES);
+        break;
     }
 }
 
@@ -295,7 +276,7 @@ void stage14_kind_35(unsigned slot)
     case 4: crawler_throw_then_wait(slot); break;
     case 5: crawler_leap_across(slot); break;
     case 6: crawler_break_into_six(slot); break;
-    default: stop("kind $35 state", o->state, CRAWLER_STATES);
+    default: fault("stage14_crawler.c stage14_kind_35", "kind $35 state", o->state, CRAWLER_STATES); break;
     }
 }
 

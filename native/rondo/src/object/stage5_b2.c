@@ -10,7 +10,7 @@
 #include "object/object.h"
 #include "object/stage5_b2.h"
 #include "object/stage5_views.h"
-#include "object/stage5_stop.h"
+#include "system/fault.h"
 
 #define PROBE_HEIGHT 6u                 /* the height of the probes every handler here asks with */
 #define STATE_HIT 6u                    /* kind $2C: the state a hit sends it to (it hops) */
@@ -252,7 +252,7 @@ void stage5_kind_2b(unsigned slot)
     case 3: orbit_step_forward(slot); break;
     case 4: change_to_type_9b(o); break;
     default:
-        stage5_stop("CountThenByState093D1BF", "state", (unsigned)(o->state), 5u);
+        fault("CountThenByState093D1BF", "state", (unsigned)(o->state), 5u);
         break;
     }
 }
@@ -396,7 +396,7 @@ static void state_4_by_substate(unsigned slot)
     case 2: land_then_frame_39(slot); break;
     case 3: count_then_state_2(o); break;
     default:
-        stage5_stop("BySubstate093DC420", "substate", (unsigned)(o->substate), 4u);
+        fault("BySubstate093DC420", "substate", (unsigned)(o->substate), 4u);
         break;
     }
 }
@@ -489,7 +489,7 @@ static void state_5_by_substate(unsigned slot)
     case 4: land_then_wait(slot); break;
     case 5: stage5_countdown_stop_then_state3(slot); break;
     default:
-        stage5_stop("BySubstate093DC48D", "substate", (unsigned)(g.objects[slot].substate), 6u);
+        fault("BySubstate093DC48D", "substate", (unsigned)(g.objects[slot].substate), 6u);
         break;
     }
 }
@@ -555,7 +555,7 @@ void stage5_kind_2c(unsigned slot)
     case 6: hop_at_player(slot); break;
     case 7: stage5_burst_into_eight_pieces(slot); break;
     default:
-        stage5_stop("ChecksThenByState093D251", "state", (unsigned)(o->state), 8u);
+        fault("ChecksThenByState093D251", "state", (unsigned)(o->state), 8u);
         break;
     }
 }
@@ -687,7 +687,7 @@ void stage5_kind_2e(unsigned slot)
     case 8: stage5_state8_by_substate(slot); break;
     case 9: stage5_die_with_sparks(slot); break;
     default:
-        stage5_stop("ChecksThenByState093D7C7", "state", (unsigned)(o->state), 10u);
+        fault("ChecksThenByState093D7C7", "state", (unsigned)(o->state), 10u);
         break;
     }
 }

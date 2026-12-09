@@ -31,17 +31,7 @@
 #define HIT_FRAMES(o) (OBJECT_OWN(PlayerOwn, o)->hit_frames)
 #define KNOCK_RIGHT(o) (OBJECT_OWN(PlayerOwn, o)->knock_right)
 
-/* An object's angle in Richter's objects' use (the flames of the flask, the leaves' nudge): a 16.8 value (24 bits), one native field at the
-   original's column $3568, which the original split over $3568 (the whole part's low byte), $35C0 and $3618 (the fraction). The field is
-   four bytes and reaches the column $3670. Used only by kinds 4 and $0A (the flask and its flames) and the leaves' nudge; the views
-   those kinds use are ThrownItemOwn (player_items_objects.c: columns 0 to 2; kind 4 and $0A use the first two, the third is kind 3's)
-   and ObjectHitOwn (columns $3828 to $38D8): nothing of them is at $3670. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t unused[2];
-    uint32_t angle;                     /* 24 bits: bits 8 to 23 the whole part, bits 0 to 7 the fraction */
-} PlayerObjectAngle;
-OBJECT_OWN_FITS(PlayerObjectAngle);
-OBJECT_OWN_PLACE(PlayerObjectAngle, angle, 2);
+#include "player/player_internal_h_own.h"   /* its own state's view: PlayerObjectAngle */
 
 static inline uint32_t object_angle(Object *o)
 {

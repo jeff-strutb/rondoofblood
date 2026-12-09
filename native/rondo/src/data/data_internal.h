@@ -7,23 +7,17 @@
 
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "data/video_tables.h"
+#include "system/fault.h"
 
 /* The whole of one packaged file into `out` (at most `max` bytes); returns the bytes read, or UINT32_MAX when the file
    is not in the package. */
 uint32_t asset_load(const char *path, void *out, uint32_t max);
 
-/* A reader's index checked against its table's entries: a value outside prints the reader, the value and the limit and ends the run. */
+/* A reader's index checked against its table's entries: `index` when inside, else a fault (system/fault.h) and the first entry. */
 static inline unsigned data_index(unsigned index, unsigned count, const char *reader)
 {
-    if (index >= count) {
-        fprintf(stderr, "rondo: %s: index %u, the table has %u entries\n", reader, index, count);
-        exit(1);
-    }
-    return index;
+    return fault_index(reader, "index", index, count);
 }
 
 #endif

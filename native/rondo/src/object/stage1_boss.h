@@ -8,26 +8,11 @@
 
 #include <stdint.h>
 
-#include "object/object_own.h"
 #include "player/player.h"
 #include "system/state.h"
 
-/* The boss's own state. */
-typedef OBJECT_OWN_VIEW {
-    uint16_t timer;                     /* frames left of the phase (BOSS_COUNT: always set whole before it is counted down, never below
-                                           0 before it is tested), and the 16-bit countdowns of states 1 and 9 and of the death's sub-state 8 */
-    uint8_t clock;                      /* counted up every frame; its low five bits time the random script */
-    uint8_t angle;                      /* the angle of its circle */
-    uint8_t swing_angle;                /* the angle its swing in Y takes the cosine of */
-    uint8_t mode;                       /* which of its shapes it is in; the object that follows it picks its frame by it */
-    uint8_t phase_count;                /* frames left of its spin phase (the fireball's hit sets it from a table) */
-    uint8_t scripts_on;                 /* not zero: it starts scripts at random */
-    uint8_t pushes;                     /* not zero: it pushes the player */
-    uint8_t spawn_held;                 /* not zero: it drops no new pickup (OBJ_SPAWN_HELD) */
-    uint8_t piece_count;                /* frames left of the pieces it sheds when hit */
-    uint16_t radius;                    /* the radius of its spiral out, 8.8 */
-} Stage1Boss;
-OBJECT_OWN_FITS(Stage1Boss);
+#include "object/stage1_boss_h_own.h"   /* its own state's views: Stage1Boss, Stage1Fireball, Stage1BossPiece, Stage1Sequence */
+
 #define BOSS_COUNT(o) (OBJECT_OWN(Stage1Boss, o)->timer)
 #define BOSS_CLOCK(o) (OBJECT_OWN(Stage1Boss, o)->clock)
 #define BOSS_ANGLE(o) (OBJECT_OWN(Stage1Boss, o)->angle)
@@ -43,30 +28,10 @@ static inline void boss_set_timer(Object *o, uint16_t timer) { OBJECT_OWN(Stage1
 static inline uint16_t boss_radius(Object *o) { return OBJECT_OWN(Stage1Boss, o)->radius; }
 static inline void boss_set_radius(Object *o, uint16_t radius) { OBJECT_OWN(Stage1Boss, o)->radius = radius; }
 
-/* The fireball (kind $29): frames left of its flight toward the player, and then of its wait; the order the boss gives it (1 new,
-   2 again: it flies away). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t unused;
-    uint8_t count;
-    uint8_t order;
-} Stage1Fireball;
-OBJECT_OWN_FITS(Stage1Fireball);
 #define FIREBALL_ORDER(o) (OBJECT_OWN(Stage1Fireball, o)->order)
-/* A piece the boss throws (kinds $2A, $2F): its number, which picks its speed or its flash. */
-typedef OBJECT_OWN_VIEW { uint8_t number; } Stage1BossPiece;
-OBJECT_OWN_FITS(Stage1BossPiece);
+
 #define PIECE_NUMBER(o) (OBJECT_OWN(Stage1BossPiece, o)->number)
-/* The sequence object (kind $20): the frames of the phase, the fall of the scroll it just made (the objects that sink read it),
-   its step in the scroll's table, and whether the boss's arrival has begun. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t timer;
-    int8_t fall;
-    uint8_t step;
-    uint8_t unused[2];
-    uint8_t arrived;
-} Stage1Sequence;
-OBJECT_OWN_FITS(Stage1Sequence);
-OBJECT_OWN_PLACE(Stage1Sequence, arrived, 5);
+
 #define SEQUENCE_TIMER(o) (OBJECT_OWN(Stage1Sequence, o)->timer)
 #define SEQUENCE_FALL(o) (OBJECT_OWN(Stage1Sequence, o)->fall)
 #define SEQUENCE_STEP(o) (OBJECT_OWN(Stage1Sequence, o)->step)

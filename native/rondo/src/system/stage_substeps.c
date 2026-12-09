@@ -15,10 +15,9 @@
 #include "player/player_internal.h"
 #include "system/channels.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 #include "system/layers.h"
 #include "system/stage.h"
-#include <stdio.h>
-#include <stdlib.h>
 #include "system/state.h"
 
 #define KIND_SLOTS_FIRST 1              /* the objects the walk waits to be gone: slots $50 down to 1 */
@@ -355,10 +354,12 @@ static WaitRun cleared_way(const Step *steps, uint8_t *at)
             return run;
         position = 2;
     }
-    /* the step tables $8465 (walk) and $8682 (door) each hold 5 words, then code (disc sector 0x24D): a step of 5 or more has no entry */
+    /* the step tables $8465 (walk) and $8682 (door) each hold 5 words, then code (disc sector 0x24D): a step of 5 or more has no
+       entry, and is a fault that ends the way's frame */
     if (g.exit_step >= 5) {
-        fprintf(stderr, "rondo: cleared_way: exit step %u, the tables have 5 entries\n", (unsigned)g.exit_step);
-        exit(1);
+        fault("cleared_way", "exit step", g.exit_step, 5);
+        *at = 0;
+        return WAIT_DONE;
     }
     before = g.exit_step;
     *at = position;

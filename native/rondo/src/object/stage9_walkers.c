@@ -6,31 +6,20 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "data/stage9_tables.h"
 #include "math/math.h"
 #include "object/stage9.h"
 #include "player/player.h"
 
-/* A state or substate the routine has no case for stops the run with a message (it is not handled silently). */
-static void stop_unhandled(const char *routine, const char *what, unsigned value, unsigned limit)
-{
-    fprintf(stderr, "rondo: %s: %s %u is past the last handled one (%u)\n", routine, what, value, limit);
-    exit(1);
-}
-
 #define HIT_DEAD 0x80u
 #define HIT_FRAME 0x05
 
 /* ---- kind $2B: the spawner ---- */
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* frames before it starts the next */
-    uint8_t aim;                        /* from $80 it starts no group */
-} Stage9Spawner;
-OBJECT_OWN_FITS(Stage9Spawner);
+#include "object/stage9_walkers_own.h"   /* its own state's views: Stage9Spawner, Stage9Walker, Stage9Rider */
+#include "system/fault.h"
+
 #define SPAWNER_GATE_SLOT 0x54u         /* while the object at slot $54 shows frame 4 it starts nothing */
 #define SPAWNER_GATE_FRAME 0x04
 #define WALKER_KIND 0x2C
@@ -115,13 +104,6 @@ void stage9_kind_2b(unsigned slot)
 
 /* ---- kind $2C: the walker ---- */
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t frames;                     /* counted on each frame */
-    uint8_t rider;                      /* the rider's slot */
-    bool noted;                         /* the player came within $30 */
-    bool let_go;                        /* its rider was let go (it no longer notes the player) */
-} Stage9Walker;
-OBJECT_OWN_FITS(Stage9Walker);
 #define RIDER_KIND 0x2D
 #define WALKER_NEAR 0x30u
 #define WALKER_MIDDLE_FROM 0x40u        /* with the player between X low $40 and $C0 its side is random */
@@ -224,17 +206,13 @@ void stage9_kind_2c(unsigned slot)
         stage9_fall_and_drop_embers(slot, w->frames);
         break;
     default:                            /* the table at $C443 (checked_jump_b.c:120) has entries for states 0 to 4 only */
-        stop_unhandled("stage9_kind_2c", "state", o->state, WALKER_FALL);
+        fault("stage9_kind_2c", "state", o->state, WALKER_FALL + 1u);
         break;
     }
 }
 
 /* ---- kind $2D: the rider ---- */
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t act;                        /* its hop, 0 to 4, the row of its speeds */
-} Stage9Rider;
-OBJECT_OWN_FITS(Stage9Rider);
 #define RIDER_ATTR 0x8C
 #define RIDER_NEAR 0x60u
 #define RIDER_BELOW_SPEED 0x1400        /* it rides 20 below its walker (its Y speed, one step) */
@@ -293,7 +271,7 @@ static uint8_t choose_act(unsigned slot)
     case 0: return choose_by_distance(slot);
     case 1: return choose_by_distance_and_facing(slot);
     case 2: return RIDER_FAR_ACT;      /* the table at $C8BD names $C901 for act 2 */
-    default: stage9_past_the_table("choose_act", act, 3); return 0;   /* the table at $C8BD has 3 entries */
+    default: fault("choose_act", "act", act, 3); return 0;   /* the table at $C8BD has 3 entries */
     }
 }
 
@@ -361,7 +339,7 @@ void stage9_kind_2d(unsigned slot)
         o->substate = 0;
         break;
     default:                            /* the table at $C809 has 6 entries */
-        stage9_past_the_table("stage9_kind_2d", o->state, 6);
+        fault("stage9_kind_2d", "state", o->state, 6);
         break;
     }
 }

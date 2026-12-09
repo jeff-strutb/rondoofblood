@@ -4,8 +4,6 @@
  * objects (its state says how far the stage's opening has gone and its SEQUENCE_FALL is a fall they follow); the record does not
  * name it, and neither do these.
  */
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/object_tables.h"
@@ -13,18 +11,13 @@
 #include "object/object.h"
 #include "object/stage1_boss.h"
 #include "system/channels.h"
+#include "system/fault.h"
 
 #define WATCHED_SLOT 0x10u              /* the stage object these kinds follow (the record's slot $10) */
 #define WATCHED_STATE_STARTED 4u        /* its state from which the lists change */
 
-/* The own state of the stage's small kinds: one byte, and kind $25's and $2A's second. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t first;                      /* kinds $22 and $25: 1 once the list has been switched (kind $25: the slow list is running);
-                                           kind $26: 1 once it has waited its one round; kind $28: the boss's mode its frame was last
-                                           picked for */
-    uint8_t second;                     /* kind $25: frames left of its wait (state 2); kind $2A: frames left of its flight */
-} Stage1Small;
-OBJECT_OWN_FITS(Stage1Small);
+#include "object/stage1_kinds_own.h"   /* its own state's view: Stage1Small */
+
 #define LIST_SWITCHED(o) (OBJECT_OWN(Stage1Small, o)->first)
 #define WAIT_COUNT(o) (OBJECT_OWN(Stage1Small, o)->second)
 #define DRIFT_STARTED(o) (OBJECT_OWN(Stage1Small, o)->first)
@@ -398,8 +391,8 @@ void object_kind_2a(unsigned slot)
             object_apply_velocity(slot);
         break;
     default:
-        fprintf(stderr, "rondo: object_kind_2a: state %u is outside 0 to 2\n", (unsigned)(o->state));
-        exit(1);
+        fault("object_kind_2a", "state", o->state, 3);
+        break;
     }
 }
 

@@ -8,13 +8,12 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage11_tables.h"
 #include "math/math.h"
 #include "object/stage11.h"
+#include "system/fault.h"
 
 #define SLOT_FIRST_FREE 0x30u
 #define SLOT_END_FREE 0x40u
@@ -26,32 +25,7 @@
 #define BAT_SPEED_X_MAX 0x0200          /* its X speed is held within -2 to 2 pixels a frame; its rise slower than -2 is cut */
 #define BAT_RISE_CAP (-0x0300)
 
-/* The bat's own state, at the original's places (work_d to work_k). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* place 0 (work_d): frames it waits or flies */
-    uint8_t beats;                      /* place 1 (work_e): the speeds it has taken (counted up; nothing reads it) */
-    uint8_t unused_2_3[2];
-    uint8_t ticks;                      /* place 4 (work_h): frames it has run, counted up always; its low bits time the wing sound */
-    uint8_t speed_row;                  /* place 5 (work_i): the row of the table its speeds come from */
-    uint8_t rise_to;                    /* place 6 (work_j): the low byte of Y where it stops rising */
-    uint8_t facing_kept;                /* place 7 (work_k): its facing when it turned away */
-} Stage11Bat;
-OBJECT_OWN_FITS(Stage11Bat);
-
-/* The piece it throws (kind $24): the bat's pieces start with the first two bytes of a row of the table. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* place 0 (work_d): frames before it moves on its circle */
-    uint8_t life;                       /* place 1 (work_e): frames before it becomes debris */
-    uint8_t angle;                      /* place 2 (work_f): its angle on the circle */
-} Stage11BatPiece;
-OBJECT_OWN_FITS(Stage11BatPiece);
-
-/* A state or substate the routine has no handler for stops the run with a message. */
-static void stop_unhandled(const char *routine, const char *what, unsigned value, unsigned limit)
-{
-    fprintf(stderr, "rondo: %s: %s %u has no handler (the table has entries up to %u)\n", routine, what, value, limit);
-    exit(1);
-}
+#include "object/stage11_bat_own.h"   /* its own state's views: Stage11Bat, Stage11BatPiece */
 
 enum BatState { BAT_LOAD, BAT_CHARGE, BAT_PICK, BAT_WALK, BAT_COURSE, BAT_WAIT, BAT_BECOME };
 enum BatCourse { COURSE_TURN, COURSE_FLY, COURSE_SWOOP, COURSE_LEVEL };
@@ -407,7 +381,8 @@ void stage11_kind_23(unsigned slot)
         case COURSE_LEVEL: fly_till_level(slot, o); break;
         default:
             /* JumpByPhaseTable117B673's table at $B685 on the disc (sector $1179): four words ($B68D $B737 $B761 $B80E), then code */
-            stop_unhandled("stage11_kind_23", "course substate", o->substate, COURSE_LEVEL);
+            fault("stage11_kind_23", "course substate", o->substate, COURSE_LEVEL + 1u);
+            break;
         }
         break;
     case BAT_WAIT: wait_then_state_2(slot, o); break;
@@ -415,7 +390,8 @@ void stage11_kind_23(unsigned slot)
     default:
         /* CheckedJump117B515's table at $B52D on the disc (sector $1179): seven words ($40D2 $B5AE $B63D $B84A $B673 $B89D $B8BB), then
            the check's code at $B53B */
-        stop_unhandled("stage11_kind_23", "state", o->state, BAT_BECOME);
+        fault("stage11_kind_23", "state", o->state, BAT_BECOME + 1u);
+        break;
     }
 }
 
@@ -482,6 +458,7 @@ void stage11_kind_24(unsigned slot)
     default:
         /* CheckThenJump117C0CB's table at $B8E0 on the disc (sector $1179): five words ($B8F5 $B901 $B90A $B92F $B954), then the check's
            code at $B8EA */
-        stop_unhandled("stage11_kind_24", "state", o->state, 4);
+        fault("stage11_kind_24", "state", o->state, 5);
+        break;
     }
 }

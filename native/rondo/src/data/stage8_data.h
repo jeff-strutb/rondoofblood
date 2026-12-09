@@ -2,7 +2,7 @@
  * stage8_data.h: zStage 8's objects' tables as the game holds them: the schema of gen/stage8_data.c, which tools/tablegen writes
  * from the disc. data/stage8_tables.c reads them for the rest of the game (stage8_tables.h says what each is). An array's length
  * is the table's own: the entries the disc has between its start and where the next table or the code begins. A reader checks its
- * index against that length and stops the run with a message past it.
+ * index against that length and is a fault (system/fault.h) past it.
  */
 #ifndef RONDO_STAGE8_DATA_H
 #define RONDO_STAGE8_DATA_H

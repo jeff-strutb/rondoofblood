@@ -8,8 +8,6 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage10_g1_tables.h"
@@ -17,6 +15,7 @@
 #include "object/object.h"
 #include "object/stage10_g1.h"
 #include "player/player.h"
+#include "system/fault.h"
 #include "system/pad.h"
 #include "system/progress.h"
 
@@ -24,13 +23,6 @@
 #define FIRST_FREE 0x30u                /* the free slots the pieces go in: $30 to $3F */
 #define END_FREE 0x40u
 #define LAND_HEIGHT 0x04u               /* the probe height of every landing here */
-
-/* A state or substate the routine has no handler for stops the run with a message. */
-static void stop_unhandled(const char *routine, const char *what, unsigned value, unsigned limit)
-{
-    fprintf(stderr, "rondo: %s: %s %u has no handler (the table has entries up to %u)\n", routine, what, value, limit);
-    exit(1);
-}
 
 static void restart_animation(Object *o)
 {
@@ -49,26 +41,7 @@ static uint16_t player_level_x(void)
 
 /* ---- kind $23: the walker that scatters ---- */
 
-/* Kind $25's own state, which kind $23 sets as it starts the piece. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t unused_0[1];
-    uint8_t frame_base;                 /* place 1 (work_e): added to its start argument for its frame */
-} G1Piece;
-OBJECT_OWN_FITS(G1Piece);
-OBJECT_OWN_PLACE(G1Piece, frame_base, 1);
-
-typedef OBJECT_OWN_VIEW {
-    uint8_t unused_0[1];
-    uint8_t side;                       /* place 1 (work_e): 0 or 1, the walk's direction (the speed table's index) */
-    uint8_t unused_2;
-    uint8_t wait;                       /* frames to wait before the next state */
-    uint8_t unused_5[3];
-    uint8_t steps;                      /* place 8 (work_l): steps left before it turns */
-} G1Scatterer;
-OBJECT_OWN_FITS(G1Scatterer);
-OBJECT_OWN_PLACE(G1Scatterer, side, 1);
-OBJECT_OWN_PLACE(G1Scatterer, wait, 3);
-OBJECT_OWN_PLACE(G1Scatterer, steps, 7);
+#include "object/stage10_g1_own.h"   /* its own state's views: G1Piece, G1Scatterer, G1Timer, G1Chaser, G1Walker, G1Fish */
 
 #define BOX_KIND 0x24
 #define PIECE_KIND 0x25
@@ -202,7 +175,8 @@ void stage10_kind_23(unsigned slot)
     default:
         /* the dispatcher's table (CheckedJump101B066, at $B07E on the disc) has five entries, states 0 to 4; the word after is $A0BD, code
            outside this kind's handlers */
-        stop_unhandled("stage10_kind_23", "state", o->state, STATE_SCATTER);
+        fault("stage10_kind_23", "state", o->state, STATE_SCATTER + 1u);
+        break;
     }
 }
 
@@ -286,11 +260,6 @@ void stage10_kind_25(unsigned slot)
 
 /* ---- kind $27: the timer that starts the chasers ---- */
 
-typedef OBJECT_OWN_VIEW {
-    uint16_t timer;                     /* places 0 and 1 (work_d high, work_e low): frames to wait before the next chaser */
-} G1Timer;
-OBJECT_OWN_FITS(G1Timer);
-
 #define CHASER_KIND 0x28
 #define CHASER_FIRST_SLOT 0x18u         /* a chaser goes in the first empty of slots $18 to $1B */
 #define CHASER_END_SLOT 0x1Cu
@@ -328,15 +297,6 @@ void stage10_kind_27(unsigned slot)
 }
 
 /* ---- kind $28: the chaser ---- */
-
-typedef OBJECT_OWN_VIEW {
-    uint8_t angle;                      /* place 0 (work_d): the angle it flies at, even */
-    uint16_t speed;                     /* places 1 and 2 (work_e high, work_f low): its speed, 8.8 */
-    uint8_t pick;                       /* place 3 (work_g): which of the eight offsets round the player it aims at */
-    uint8_t wait;                       /* place 4 (work_h): frames before it picks again */
-    uint8_t settled;                    /* place 5 (work_i): 1 once it has come down the first row */
-} G1Chaser;
-OBJECT_OWN_FITS(G1Chaser);
 
 #define CHASER_START_X 0x0020u
 #define CHASER_START_Y 0x0110u
@@ -430,17 +390,6 @@ void stage10_kind_28(unsigned slot)
 }
 
 /* ---- kind $2C: the big walker ---- */
-
-typedef OBJECT_OWN_VIEW {
-    uint8_t piece_place;                /* place 1 (work_e): the row of its speeds, before the player's side is mixed in */
-    uint8_t charge;                     /* place 2 (work_f): frames it waits out */
-} G1Walker;
-OBJECT_OWN_FITS(G1Walker);
-
-typedef OBJECT_OWN_VIEW {
-    uint8_t timer;                      /* place 0 (work_d): frames it lives */
-} G1Fish;
-OBJECT_OWN_FITS(G1Fish);
 
 #define FISH_KIND 0x2D
 #define STATE_LOAD 0
@@ -965,7 +914,7 @@ void stage10_kind_2c(unsigned slot)
         else if (o->substate == 2)
             land_then_choose(slot, o);
         else
-            stop_unhandled("stage10_kind_2c", "state 2 substate", o->substate, 2); /* JumpByPhaseTable101B662: $B674, three words */
+            fault("stage10_kind_2c", "state 2 substate", o->substate, 3); /* JumpByPhaseTable101B662: $B674, three words */
         break;
     case STATE_STAND: stand(slot, o); break;
     case STATE_WATCH:
@@ -974,7 +923,7 @@ void stage10_kind_2c(unsigned slot)
         else if (o->substate == 1)
             land_then_restart(slot, o);
         else
-            stop_unhandled("stage10_kind_2c", "state 4 substate", o->substate, 1); /* JumpByPhaseTable101B76D: $B77F, two words */
+            fault("stage10_kind_2c", "state 4 substate", o->substate, 2); /* JumpByPhaseTable101B76D: $B77F, two words */
         break;
     case STATE_DECIDE: pounce_choice(slot, o); break;
     case STATE_LEAP_LOW: leap(slot, o, ROW_LEAP_LOW); break;
@@ -986,7 +935,8 @@ void stage10_kind_2c(unsigned slot)
     default:
         /* CheckedJump101B43C's table at $B454 has twelve words, states 0 to 11; state 1's word is $0000 (no handler, the state is never
            entered); the word after the table is $A8BD, outside this kind's handlers */
-        stop_unhandled("stage10_kind_2c", "state", o->state, STATE_SPLIT);
+        fault("stage10_kind_2c", "state", o->state, STATE_SPLIT + 1u);
+        break;
     }
 }
 

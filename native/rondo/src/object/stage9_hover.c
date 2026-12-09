@@ -11,16 +11,6 @@
 #include "math/math.h"
 #include "object/stage9.h"
 #include "player/player.h"
-#include <stdio.h>
-#include <stdlib.h>
-
-/* A state, substate or kind the routine has no case for stops the run with a message (it is not handled silently). */
-static void stop_unhandled(const char *routine, const char *what, unsigned value, unsigned limit)
-{
-    fprintf(stderr, "rondo: %s: %s %u is past the last handled one (%u)\n", routine, what, value, limit);
-    exit(1);
-}
-
 
 #define FALL_CLEAR_ATTR 0x8B
 
@@ -46,10 +36,8 @@ void stage9_sound_then_debris(unsigned slot)
     start_debris_burst(slot, 0);
 }
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t phase;                      /* place 0 (work_d): its bob's angle, one on a frame */
-} Stage9Hoverer;
-OBJECT_OWN_FITS(Stage9Hoverer);
+#include "object/stage9_hover_own.h"   /* its own state's view: Stage9Hoverer */
+#include "system/fault.h"
 
 #define HIT_DEAD 0x80u
 #define HOVER_FALL_STATE 3
@@ -128,7 +116,7 @@ void stage9_kind_40(unsigned slot)
         stage9_fall_list_then_clear(slot);
         break;
     default:
-        stop_unhandled("stage9_kind_40", "state", o->state, HOVER_FALL_STATE);
+        fault("stage9_kind_40", "state", o->state, HOVER_FALL_STATE + 1u);
         break;
     }
 }

@@ -8,6 +8,7 @@
 #include "audio/audio.h"
 #include "data/stage8_tables.h"
 #include "object/stage8.h"
+#include "system/fault.h"
 
 #define FLAME_FIRST_SLOT 0x50u          /* FindFreeSlotFrom50: slots $50 to $53 */
 #define FLAME_END_SLOT 0x54u
@@ -97,7 +98,8 @@ void stage8_kind_53(unsigned slot)
             o->vy = (int16_t)(o->vy + FLIER_FALL);
         break;
     default:
-        stage8_stop("kind $53 (ActByState0D5F_54A)", "state", o->state, 3);
+        fault("kind $53 (ActByState0D5F_54A)", "state", o->state, 3);
+        break;
     }
 }
 
@@ -160,7 +162,8 @@ void stage8_kind_54(unsigned slot)
             object_clear(slot);
         break;
     default:
-        stage8_stop("kind $54 (ActByState0D5F_630)", "state", o->state, 3);
+        fault("kind $54 (ActByState0D5F_630)", "state", o->state, 3);
+        break;
     }
     stage8_keep_owner_y(slot);
 }

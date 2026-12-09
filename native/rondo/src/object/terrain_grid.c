@@ -1,7 +1,6 @@
 /*
  * terrain_grid.c: the stage's terrain cells (terrain_grid.h).
  */
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -9,6 +8,7 @@
 #include "data/terrain_tables.h"
 #include "object/terrain_grid.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 #include "system/state.h"
 
 #define RING 64u                        /* the picture's map ring: the columns and rows a ring place names */
@@ -31,12 +31,6 @@ static uint8_t blank_kind;                /* the kind of the empty screen */
 STATE_KEEP(blank_kind);
 static unsigned record_now;               /* the record of the stage lists whose values are loaded */
 STATE_KEEP(record_now);
-
-static void stop(const char *what, unsigned a, unsigned b)
-{
-    fprintf(stderr, "rondo: terrain grid: %s %u, limit %u\n", what, a, b);
-    exit(1);
-}
 
 void terrain_record_load(unsigned record)
 {
@@ -66,7 +60,7 @@ static void screen_fill(const TerrainRoute *route, unsigned row, unsigned column
    table has the route's `set_count` sets of 64 bytes and the bank-bit table of 8 bytes a set follows at once (stage $0C: numbers at
    $AD75, bank bits at $AEF5, 6 sets; stage $88: $A9EC and $AB2C, 5 sets). The layouts store map byte 6 in sections 1 and 2 of stages
    $0C and $8C and map byte 5 in section 0 of stage $88. The stage's data gives such a screen no terrain, so it reads as the empty
-   screen does (a screen the layout does not store); the camera stops loudly on a draw of it (camera_block_set). */
+   screen does (a screen the layout does not store); a draw of it is a fault (camera_block_set). */
 static void screen_blank(const TerrainRoute *route, unsigned row, unsigned column)
 {
     for (unsigned r = 0; r < CELLS_PER_SCREEN; r++)
@@ -78,14 +72,17 @@ void terrain_layout_load(unsigned section)
 {
     const TerrainRoute *route = terrain_route_of(g.stage);
     const TerrainSection *s = terrain_section(route, section);
+    unsigned rows = s->rows;
 
-    if (s->rows * s->columns * CELLS_PER_SCREEN * CELLS_PER_SCREEN > TERRAIN_GRID_CELLS)
-        stop("section cells", s->rows * s->columns * CELLS_PER_SCREEN * CELLS_PER_SCREEN, TERRAIN_GRID_CELLS);
+    if (rows * s->columns * CELLS_PER_SCREEN * CELLS_PER_SCREEN > TERRAIN_GRID_CELLS) {     /* the rows that fit the grid */
+        fault("terrain_layout_load", "section cells", rows * s->columns * CELLS_PER_SCREEN * CELLS_PER_SCREEN, TERRAIN_GRID_CELLS);
+        rows = TERRAIN_GRID_CELLS / (s->columns * CELLS_PER_SCREEN * CELLS_PER_SCREEN);
+    }
     box.column = s->origin_column * CELLS_PER_SCREEN;
     box.row = s->origin_row * CELLS_PER_SCREEN;
     box.columns = s->columns * CELLS_PER_SCREEN;
-    box.rows = s->rows * CELLS_PER_SCREEN;
-    for (unsigned r = 0; r < s->rows; r++)
+    box.rows = rows * CELLS_PER_SCREEN;
+    for (unsigned r = 0; r < rows; r++)
         for (unsigned c = 0; c < s->columns; c++) {
             uint8_t map = s->screens[r * s->columns + c];
 
@@ -101,10 +98,14 @@ void terrain_rewrite_at(TerrainRewriter rewriter, unsigned first, const uint8_t 
     const TerrainRoute *route = terrain_route_of(g.stage);
     const TerrainRecord *r = terrain_record(route, record_now);
 
-    if (route->rewriter != rewriter)
-        stop("rewriter", (unsigned)rewriter, (unsigned)route->rewriter);
-    if (first + count > route->rewrite_slots)
-        stop("rewrite slots", first + count, route->rewrite_slots);
+    if (route->rewriter != rewriter) {      /* another route's rewrite: nothing is written */
+        fault("terrain_rewrite_at", "rewriter", (unsigned)rewriter, (unsigned)route->rewriter);
+        return;
+    }
+    if (first + count > route->rewrite_slots) {     /* the slots the route has */
+        fault("terrain_rewrite_at", "rewrite slots", first + count, route->rewrite_slots);
+        count = first < route->rewrite_slots ? route->rewrite_slots - first : 0;
+    }
     for (unsigned i = 0; i < r->slot_count; i++)
         if (r->slots[i].slot >= first && r->slots[i].slot < first + count)
             value[r->slots[i].kind] = values[r->slots[i].slot - first];
@@ -115,7 +116,7 @@ void terrain_rewrite(TerrainRewriter rewriter, const uint8_t *values, unsigned c
     const TerrainRoute *route = terrain_route_of(g.stage);
 
     if (count != route->rewrite_slots)
-        stop("rewrite slots", count, route->rewrite_slots);
+        fault("terrain_rewrite", "rewrite slots", count, route->rewrite_slots);
     terrain_rewrite_at(rewriter, 0, values, count);
 }
 
@@ -123,14 +124,25 @@ void terrain_screen_set(unsigned row, unsigned column, uint8_t map)
 {
     const TerrainRoute *route = terrain_route_of(g.stage);
 
-    if (row >= WORLD_SCREENS)
-        stop("screen row", row, WORLD_SCREENS);
-    if (column >= WORLD_SCREENS)
-        stop("screen column", column, WORLD_SCREENS);
-    if (row * CELLS_PER_SCREEN < box.row || row * CELLS_PER_SCREEN >= box.row + box.rows)
-        stop("screen row outside the section's box", row, box.row / CELLS_PER_SCREEN + box.rows / CELLS_PER_SCREEN);
-    if (column * CELLS_PER_SCREEN < box.column || column * CELLS_PER_SCREEN >= box.column + box.columns)
-        stop("screen column outside the section's box", column, box.column / CELLS_PER_SCREEN + box.columns / CELLS_PER_SCREEN);
+    /* a screen outside the world or the section's box: nothing is set */
+    if (row >= WORLD_SCREENS) {
+        fault("terrain_screen_set", "screen row", row, WORLD_SCREENS);
+        return;
+    }
+    if (column >= WORLD_SCREENS) {
+        fault("terrain_screen_set", "screen column", column, WORLD_SCREENS);
+        return;
+    }
+    if (row * CELLS_PER_SCREEN < box.row || row * CELLS_PER_SCREEN >= box.row + box.rows) {
+        fault("terrain_screen_set", "screen row outside the section's box", row,
+              box.row / CELLS_PER_SCREEN + box.rows / CELLS_PER_SCREEN);
+        return;
+    }
+    if (column * CELLS_PER_SCREEN < box.column || column * CELLS_PER_SCREEN >= box.column + box.columns) {
+        fault("terrain_screen_set", "screen column outside the section's box", column,
+              box.column / CELLS_PER_SCREEN + box.columns / CELLS_PER_SCREEN);
+        return;
+    }
     screen_fill(route, row, column, map);
 }
 
@@ -200,7 +212,8 @@ void terrain_anchor_clear(void)
 /* The cell a ring column or row (0 to 63) of a script's or list's place names, within the section's box (origin, span in cells): the ring
    place stands for every 64th cell of the axis, and the writer's place says which one. With the writer's place: the one of them nearest
    to it. Without it: the one the box holds, when the box holds only one (a section of two screens or less along the axis, or a place
-   the rest of the box lacks); the box holding several is a stop. -1 where the box holds none (there is no terrain there). */
+   the rest of the box lacks); the box holding several is a fault, and the first of them. -1 where the box holds none (there is no
+   terrain there). */
 static int cell_in_box(unsigned ring, int origin, int span, int anchor_pixel, const char *axis)
 {
     int first = origin + (int)((ring + RING - (unsigned)(((origin % (int)RING) + (int)RING) % (int)RING)) % RING);
@@ -211,8 +224,8 @@ static int cell_in_box(unsigned ring, int origin, int span, int anchor_pixel, co
         if (best < 0 || (anchored && abs(terrain_cell_of(anchor_pixel) - c) < abs(terrain_cell_of(anchor_pixel) - best)))
             best = c;
     }
-    if (found > 1 && !anchored)
-        stop(axis, ring, (unsigned)found);
+    if (found > 1 && !anchored)     /* the first of them */
+        fault("cell_in_box", axis, ring, (unsigned)found);
     return best;
 }
 

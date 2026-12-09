@@ -6,8 +6,6 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage14_tables.h"
@@ -16,6 +14,7 @@
 #include "object/terrain_grid.h"
 #include "player/player.h"
 #include "system/channels.h"
+#include "system/fault.h"
 #include "system/progress.h"
 #include "system/save.h"
 #include "system/tile_script.h"
@@ -34,22 +33,7 @@
 #define PARTNER_BOXES 8u                /* the partner box table's entries ($C8B5, then a pointer word) */
 #define BLOCK_HEIGHTS 5u                /* the shed heights' entries ($CBD4, then code) */
 
-static void stop(const char *where, unsigned value, unsigned limit)
-{
-    fprintf(stderr, "rondo: stage14_blocks.c %s: %u is past the %u entries of the table\n", where, value, limit);
-    exit(1);
-}
-
-/* Kind $21's own state: a column of four blocks (kinds $21 and $A1 in four slots) that sinks one after the other. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t picture;                    /* its place in the column (0 to 3) */
-    int8_t count;                       /* the count that goes down through 0 in states 2 and 5 (and its 0 / 1 flag in state 3) */
-    uint8_t clock;                      /* the frames counted up in states 4 and 6 */
-    uint8_t argument;                   /* its start argument as it was given (its low nibble kept in the start argument) */
-    uint8_t started;                    /* 1 once its first frames have run */
-    uint8_t drawn;                      /* 1 once its column has been drawn in this life (the original's mark $13 in the column's first cell) */
-} Stage14BlockOwn;
-OBJECT_OWN_FITS(Stage14BlockOwn);
+#include "object/stage14_blocks_own.h"   /* its own state's views: Stage14BlockOwn, Stage14CrystalOwn, Stage14ConveyorOwn, Stage14LiftOwn, Stage14DelayOwn, Stage14DriftOwn, Stage14BirdOwn */
 
 static Stage14BlockOwn *block_own(unsigned slot)
 {
@@ -206,9 +190,9 @@ static void block_shed(unsigned slot)
     if (to < 0)
         return;
     object_start_at_place(BLOCK_SHED_KIND, slot, (unsigned)to);
-    if ((unsigned)(block_own(slot)->count >> 3) >= BLOCK_HEIGHTS)
-        stop("shed height by its count", (unsigned)(block_own(slot)->count >> 3), BLOCK_HEIGHTS);
-    object_set_px_y_in_screen(&g.objects[to], stage14_block_height((unsigned)(block_own(slot)->count >> 3)));    /* y_lo alone (stage0e_objects_c.c:1313) */
+    /* y_lo alone (stage0e_objects_c.c:1313) */
+    object_set_px_y_in_screen(&g.objects[to], stage14_block_height(fault_index("stage14_blocks.c block_shed", "shed height by its count",
+                                                                               (unsigned)(block_own(slot)->count >> 3), BLOCK_HEIGHTS)));
 }
 
 /*
@@ -475,7 +459,8 @@ void stage14_kind_21(unsigned slot)
     case BLOCK_STATE_SPAWN_SINK: block_spawn_sink(slot); break;
     default:
         /* the state table at $CA69 holds 7 words, states 0 to 6; the next word is $10DE, which is not code */
-        stop("kind $21 state", g.objects[slot].state, 7);
+        fault("stage14_blocks.c stage14_kind_21", "kind $21 state", g.objects[slot].state, 7);
+        break;
     }
 }
 
@@ -516,12 +501,6 @@ void stage14_kind_22(unsigned slot)
 #define CRYSTAL_KIND 0xC0
 #define CRYSTAL_SPRITE_SET 6
 #define CRYSTAL_SCRIPT 0x0F
-
-/* Kind $3F's own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t cells;                      /* place 0 (work_d): pairs of cells drawn so far */
-} Stage14CrystalOwn;
-OBJECT_OWN_FITS(Stage14CrystalOwn);
 
 /*
  * @routine 161E:799 HitCountdownThenTileRows161E
@@ -619,12 +598,6 @@ void stage14_kind_40(unsigned slot)
     (void)object_play_list(slot, stage14_list(S14_LIST_CRYSTAL_UP));
 }
 
-/* Kind $42's own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t side;                       /* 0 while it does not push; else 1 (right of him) or 2 (left of him): the push table's word */
-} Stage14ConveyorOwn;
-OBJECT_OWN_FITS(Stage14ConveyorOwn);
-
 #define CONVEYOR_HEIGHT 0x1E
 #define CONVEYOR_PUSH_BIT 0x10u
 
@@ -678,14 +651,6 @@ void stage14_kind_42(unsigned slot)
     g.player_push |= CONVEYOR_PUSH_BIT;
     g.push_x = stage14_conveyor_push(own->side);
 }
-
-/* Kind $45's own state. */
-typedef OBJECT_OWN_VIEW {
-    bool going_down;
-    uint8_t position;                   /* how far it has gone (0 to $A0) */
-    bool counting;                      /* turns over each frame: it counts every other frame */
-} Stage14LiftOwn;
-OBJECT_OWN_FITS(Stage14LiftOwn);
 
 #define LIFT_START_POSITION 0x50
 #define LIFT_POSITION_END 0xA0
@@ -774,9 +739,7 @@ void stage14_kind_4e(unsigned slot)
         (void)object_load_record(slot);
         return;
     }
-    if (frame_less >= PARTNER_BOXES)
-        stop("partner box by the frame before", frame_less, PARTNER_BOXES);
-    box = stage14_block_partner_box(frame_less);
+    box = stage14_block_partner_box(fault_index("stage14_blocks.c stage14_kind_4e", "partner box by the frame before", frame_less, PARTNER_BOXES));
     object_copy_place(slot - 1u, slot);
     o->facing_left = before->facing_left;
     o->hitbox_dx = box.dx;
@@ -784,12 +747,6 @@ void stage14_kind_4e(unsigned slot)
     o->hitbox_half_w = box.half_w;
     o->hitbox_half_h = box.half_h;
 }
-
-/* Kind $4F's own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* place 0 (work_d): frames before it falls */
-} Stage14DelayOwn;
-OBJECT_OWN_FITS(Stage14DelayOwn);
 
 #define DELAY_ATTR 0x10
 #define DELAY_FRAME_BASE 0x74
@@ -839,13 +796,6 @@ void stage14_kind_4f(unsigned slot)
     object_apply_velocity((unsigned)to);
 }
 
-/* Kind $53's own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* counted down; each time it passes through $FF a lap is gone */
-    int8_t laps;                        /* $10 at the start, counted down at each pass of the wait through $FF */
-} Stage14DriftOwn;
-OBJECT_OWN_FITS(Stage14DriftOwn);
-
 #define DRIFT_SPRITE_SET 6
 #define DRIFT_FRAME 0x45
 #define DRIFT_LAPS 0x10
@@ -883,12 +833,6 @@ void stage14_kind_53(unsigned slot)
         return;
     o->state++;
 }
-
-/* Kind $55's own state. */
-typedef OBJECT_OWN_VIEW {
-    uint16_t phase;                     /* the angle of its swoop (its high byte) and the fraction of it: grows by $0280 */
-} Stage14BirdOwn;
-OBJECT_OWN_FITS(Stage14BirdOwn);
 
 #define BIRD_BELOW_PLAYER 0x0C
 #define BIRD_SIDE_SPLIT 0x80

@@ -5,14 +5,13 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage1_end_tables.h"
 #include "object/object.h"
 #include "player/player.h"
 #include "system/channels.h"
+#include "system/fault.h"
 #include "system/pad.h"
 
 #define FIGURE_LEAD 4                   /* the figure whose scripts and waits close the stage */
@@ -20,11 +19,7 @@
 #define KIND_TRAIL 0x30
 #define TRAIL_SLOT 0x19u
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* place 0 */
-    uint8_t rounds;                     /* place 1 */
-} Stage1Figure;
-OBJECT_OWN_FITS(Stage1Figure);
+#include "object/stage1_end_own.h"   /* its own state's view: Stage1Figure */
 
 /*
  * @routine 025B:36F (the stage's close)
@@ -182,7 +177,7 @@ void stage1_kind_2d(unsigned slot)
         shed(slot);
         break;
     default:
-        fprintf(stderr, "rondo: stage1_kind_2d: state %u is outside 0 to 3\n", (unsigned)(o->state));
-        exit(1);
+        fault("stage1_kind_2d", "state", o->state, 4);
+        break;
     }
 }

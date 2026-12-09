@@ -2,8 +2,6 @@
  * video_tables.c: the screen timing tables of the resident kernel. VceControlTable, VdcHsrTable and VdcHdrTable are the
  * original's names (config/rondo/symbols.csv); a table's place is written here and nowhere else.
  */
-#include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 #include "data/data_internal.h"
@@ -11,6 +9,7 @@
 #include "data/sprite_data.h"
 #include "data/video_data.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 
 
 
@@ -21,10 +20,7 @@
  */
 ScreenSetup screen_setup(unsigned mode)
 {
-    if (mode >= SCREEN_MODES) {
-        fprintf(stderr, "rondo: screen mode %u is not one of the timing tables' %u\n", mode, SCREEN_MODES);
-        exit(1);
-    }
+    mode = fault_index("screen_setup", "screen mode", mode, SCREEN_MODES);
     return video_data.screens[mode];
 }
 
@@ -46,19 +42,12 @@ uint16_t map_entry_word(npce_map_entry entry)
     return (uint16_t)((entry.tile & MAP_WORD_TILE_MASK) | (unsigned)entry.palette << MAP_WORD_PALETTE_SHIFT);
 }
 
-static RasterStep raster_step_of(const RasterStep *steps, unsigned last, unsigned step, const char *effect)
-{
-    if (step < 1u || step > last) {
-        fprintf(stderr, "rondo: raster effect %s table read at step %u, outside its steps 1 to %u\n", effect, step, last);
-        exit(1);
-    }
-    return steps[step - 1u];
-}
-
+/* A raster effect's table read at its steps 1 to its last; a step outside them is a fault, and the first step. */
 #define RASTER_STEP_ACCESSOR(n) \
     RasterStep raster_step_effect##n(unsigned step) \
     { \
-        return raster_step_of(video_data.effect##n, sizeof video_data.effect##n / sizeof video_data.effect##n[0], step, #n); \
+        return video_data.effect##n[fault_index("raster_step_effect" #n, "step less 1", step - 1u, \
+                                                sizeof video_data.effect##n / sizeof video_data.effect##n[0])]; \
     }
 
 RASTER_STEP_ACCESSOR(6)
@@ -98,10 +87,7 @@ STATE_KEEP(sprite_loaded);
 
 void sprite_tables_scene_loaded(uint8_t scene, unsigned character)
 {
-    if (character > 1u) {
-        fprintf(stderr, "rondo: scene %u loaded for character %u, which is not a character\n", scene, character);
-        exit(1);
-    }
+    character = fault_index("sprite_tables_scene_loaded", "character", character, 2u);
     if (scene < SPRITE_SCENES && sprite_tables_by_scene[scene][0]) {
         sprite_scene = scene;
         sprite_character = (uint8_t)character;
@@ -111,15 +97,17 @@ void sprite_tables_scene_loaded(uint8_t scene, unsigned character)
 
 static const SpriteTables *sprite_tables(void)
 {
-    if (!sprite_loaded) {
-        fprintf(stderr, "rondo: the sprite tables are read before any scene that holds them was loaded\n");
-        exit(1);
+    if (!sprite_loaded) {               /* read before any scene that holds them was loaded: the first scene's that does */
+        fault("sprite_tables", "tables loaded", sprite_loaded, 1u);
+        for (unsigned scene = 0; scene < SPRITE_SCENES; scene++)
+            if (sprite_tables_by_scene[scene][0])
+                return sprite_tables_by_scene[scene][0];
     }
     return sprite_tables_by_scene[sprite_scene][sprite_character];
 }
 
-/* The frame `frame` of set `set` (the set at twice it, in a byte); NULL where the set has no frame table. Stops on an entry the
-   scene's load did not write. */
+/* The frame `frame` of set `set` (the set at twice it, in a byte); NULL where the set has no frame table. An entry the scene's load
+   did not write is a fault, and NULL (no frame). */
 static const SpriteFrame *sprite_frame(uint8_t set, uint8_t frame)
 {
     const SpriteTables *t = sprite_tables();
@@ -127,15 +115,15 @@ static const SpriteFrame *sprite_frame(uint8_t set, uint8_t frame)
     const SpriteFrame *f;
 
     if (!t->set_known[s]) {
-        fprintf(stderr, "rondo: sprite set %u is read after scene %u, which did not write its pointer\n", s, sprite_scene);
-        exit(1);
+        fault("sprite_frame", "sprite set the scene did not write", s, SPRITE_SETS);
+        return NULL;
     }
     if (!t->sets[s])
         return NULL;
     f = &t->sets[s][frame];
     if (!f->known) {
-        fprintf(stderr, "rondo: frame %u of sprite set %u is read after scene %u, which did not write it\n", frame, s, sprite_scene);
-        exit(1);
+        fault("sprite_frame", "frame the scene did not write", frame, 0x100u);
+        return NULL;
     }
     return f;
 }
@@ -152,27 +140,23 @@ SpritePart sprite_frame_part(uint8_t set, uint8_t frame, unsigned index)
     const SpriteFrame *f = sprite_frame(set, frame);
 
     if (!f || index >= f->count) {
-        fprintf(stderr, "rondo: part %u of frame %u of sprite set %u is past its parts\n", index, frame, set);
-        exit(1);
+        SpritePart none = { 0 };
+
+        fault("sprite_frame_part", "part", index, f ? f->count : 0u);
+        return f && f->count != 0 ? f->parts[0] : none;
     }
     return f->parts[index];
 }
 
 uint8_t sprite_mirror_x(unsigned wide)
 {
-    if (wide > 1u) {
-        fprintf(stderr, "rondo: sprite width %u is not narrow or wide\n", wide);
-        exit(1);
-    }
+    wide = fault_index("sprite_mirror_x", "width", wide, 2u);
     return sprite_tables()->mirror_x[wide];
 }
 
 uint8_t sprite_least_x(unsigned wide)
 {
-    if (wide > 1u) {
-        fprintf(stderr, "rondo: sprite width %u is not narrow or wide\n", wide);
-        exit(1);
-    }
+    wide = fault_index("sprite_least_x", "width", wide, 2u);
     return sprite_tables()->least_x[wide];
 }
 
@@ -181,10 +165,9 @@ bool sprite_draw_order(uint8_t value, uint8_t order[SPRITE_ORDER_ENTRIES])
 {
     const SpriteOrder *o = &sprite_tables()->orders[value & (SPRITE_ORDERS - 1u)];
 
-    if (!o->known) {
-        fprintf(stderr, "rondo: draw order %u is read after scene %u, which did not write it\n", value & (SPRITE_ORDERS - 1u),
-                sprite_scene);
-        exit(1);
+    if (!o->known) {                    /* an order the scene did not write: none */
+        fault("sprite_draw_order", "draw order the scene did not write", value & (SPRITE_ORDERS - 1u), SPRITE_ORDERS);
+        return false;
     }
     if (!o->order)
         return false;

@@ -24,6 +24,7 @@
 #include "object/stage2s.h"
 #include "object/stage8s.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 
 /*
  * @routine 0E09:313 DispatchByKind0E09 (the table is at $AAAA; kind 0 does nothing)
@@ -83,7 +84,7 @@ static void dispatch(unsigned slot)
     case 0x29: stage8s_kind_29(slot); break;
     case 0x2A: stage8s_kind_2a(slot); break;
     case 0x2B: stage8s_kind_2b(slot); break;
-    default: stage8s_stop("stage 8 secret dispatch", "entry", entry, 0x2C); break;   /* the table ends at kind $2B */
+    default: fault("stage 8 secret dispatch", "entry", entry, 0x2C); break;   /* the table ends at kind $2B */
     }
 }
 

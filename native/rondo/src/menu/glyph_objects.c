@@ -18,6 +18,7 @@
 #include "system/channels.h"
 #include "system/dev_record.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 #include "system/state.h"
 #include "video/video.h"
 
@@ -125,7 +126,7 @@ static void or_words(TileWord at, int low_at, int high_at)
  */
 static void overlay_rows(const Object *o, unsigned column, unsigned half)
 {
-    unsigned glyph = menu_glyph_number(GLYPH_COUNT(o));
+    unsigned glyph = menu_glyph_number(OBJECT_OWN(const SceneObjectOwn, o)->glyph_count);
 
     or_words(glyph_place(o, glyph, column, half), 0, -1);
     or_words(glyph_place(o, glyph + 1, column, half), -1, 1);
@@ -140,7 +141,7 @@ static void overlay_rows(const Object *o, unsigned column, unsigned half)
  */
 static void overlay_rows_both(const Object *o, unsigned column, unsigned half)
 {
-    unsigned glyph = menu_glyph_number(GLYPH_COUNT(o));
+    unsigned glyph = menu_glyph_number(OBJECT_OWN(const SceneObjectOwn, o)->glyph_count);
 
     or_words(glyph_place(o, glyph, column, half), 1, 0);
 }
@@ -153,7 +154,7 @@ static void overlay_rows_both(const Object *o, unsigned column, unsigned half)
  */
 static void glyph_pass_by_step(const Object *o)
 {
-    unsigned step = GLYPH_COUNT(o) & 3;
+    unsigned step = OBJECT_OWN(const SceneObjectOwn, o)->glyph_count & 3;
     void (*rows)(const Object *, unsigned, unsigned) = (step == 1 || step == 2) ? overlay_rows_both : overlay_rows;
 
     rows(o, 0, NO_HALF);
@@ -198,7 +199,7 @@ static void glyph_reveal_next(unsigned object)
     GLYPH_COUNT(o) = GLIDE_STEPS;
     /* All 25 waits of the scripts (gen/menu_data.c title operands) have a nonzero low byte; a zero one is not modelled (see wait_then_start_glide). */
     if ((uint8_t)GLYPH_WAIT(o) == 0)
-        menu_stop("WaitThenStartGlide", GLYPH_WAIT(o), 0);
+        fault("WaitThenStartGlide", "wait with a low byte of 0", GLYPH_WAIT(o), 0);
     if (object == OBJECT_FIRST_TITLE)
         script_slot_start(SCRIPT_SLOT_GLIDE, 3, 1);
     o->state++;
@@ -232,7 +233,8 @@ static void wait_then_start_glide(unsigned object)
     /* The original counted a low byte down and, each time it reached 0, a high byte, and left when the high byte went negative
        (reference WaitThenStartGlide). For a nonzero low byte L and high byte H that is L + 256 * H frames, which is this 16-bit
        count's decrement to 0. For a low byte of 0 the original's first decrement wraps to $FF without a borrow from the high
-       byte (256 * (H + 1) frames), which the 16-bit count does not do: glyph_reveal_next stops on such a wait. */
+       byte (256 * (H + 1) frames), which the 16-bit count does not do: such a wait is a fault in glyph_reveal_next, and runs as
+       the 16-bit count. */
     if (--GLYPH_WAIT(o) != 0)
         return;
     if (object == OBJECT_FIRST_TITLE)
@@ -284,6 +286,7 @@ void glyph_object_step(unsigned object)
         break;
     default:
         /* The state table at 00DD:A012: 5 words (0xA01C 0xA049 0xA1E3 0xA1F5 0xA215), then 0x40BD 0x0A30, the code of the first handler */
-        menu_stop("GlyphObjectByState", o->state, 5);
+        fault("GlyphObjectByState", "state", o->state, 5);
+        break;
     }
 }

@@ -7,8 +7,6 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 #include "audio/audio.h"
@@ -16,6 +14,7 @@
 #include "math/math.h"
 #include "object/stage4s.h"
 #include "system/channels.h"
+#include "system/fault.h"
 #include "video/video.h"
 
 #define HELPER_FIRST 0x11u
@@ -38,18 +37,7 @@
 #define LIST_KIND_FRAME LIST_KIND_ONCE
 #define LIST_FRAME_ONE 0x85             /* the list the boss's frame 1 starts; frame n starts this plus n less 1 */
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* frames to its next move */
-    uint8_t count;                      /* the step it is in's count */
-    uint8_t land_wait;
-    uint8_t dash_frames;                /* its fast flight's frames left */
-    uint8_t direction;                  /* its walk's direction */
-    uint8_t moves;                      /* moves made: picks the next wait */
-    uint8_t frames;                     /* counts every frame */
-    uint8_t erase_step;                 /* its graphics' erasure step */
-    uint8_t quiet;                      /* 1 once it is eaten away: its frames start no lists */
-} Stage4sBoss;
-OBJECT_OWN_FITS(Stage4sBoss);
+#include "object/stage4s_boss_own.h"   /* its own state's view: Stage4sBoss */
 
 static Stage4sBoss *own(unsigned slot)
 {
@@ -262,8 +250,8 @@ static void bounce(unsigned slot)
     /* The original's table has 5 entries (0 to 4), each named by a case above; a bounce choice past them indexes code bytes there, so the
      * original has no handler for it. */
     default:
-        fprintf(stderr, "rondo: bounce: bounce choice %u is past its table of 5 entries\n", (unsigned)pick);
-        exit(1);
+        fault("bounce", "bounce choice", pick, 5);
+        break;
     }
 }
 
@@ -503,8 +491,8 @@ static void run_state(unsigned slot)
         /* The original's table has 3 entries (0 to 2), each named by a case above; a substate past them indexes code bytes there, so the
          * original has no handler for it. */
         default:
-            fprintf(stderr, "rondo: stage4s_kind_20 (state 8): substate %u is past its table of 3 entries\n", (unsigned)(o->substate));
-            exit(1);
+            fault("stage4s_kind_20 (state 8)", "substate", o->substate, 3);
+            break;
         }
         break;
     case 9:                             /* @routine 088B:0D3: a random flight with its echoes following */
@@ -661,8 +649,8 @@ static void run_state(unsigned slot)
         /* The original's table has 5 entries (0 to 4), each named by a case above; a substate past them indexes code bytes there, so the
          * original has no handler for it. */
         default:
-            fprintf(stderr, "rondo: stage4s_kind_20 (state $10): substate %u is past its table of 5 entries\n", (unsigned)(o->substate));
-            exit(1);
+            fault("stage4s_kind_20 (state $10)", "substate", o->substate, 5);
+            break;
         }
         break;
     case STATE_STRUCK:                  /* @routine 088B:584: sound $9B, thrown back from the player */
@@ -724,15 +712,15 @@ static void run_state(unsigned slot)
         /* The original's table has 5 entries (0 to 4), each named by a case above; a substate past them indexes code bytes there, so the
          * original has no handler for it. */
         default:
-            fprintf(stderr, "rondo: stage4s_kind_20 (state $12): substate %u is past its table of 5 entries\n", (unsigned)(o->substate));
-            exit(1);
+            fault("stage4s_kind_20 (state $12)", "substate", o->substate, 5);
+            break;
         }
         break;
     /* The original's table (088A:661, at $AE73) has 19 entries (0 to $12), each named by a case above; a state past them indexes code
      * bytes there, so the original has no handler for it. */
     default:
-        fprintf(stderr, "rondo: stage4s_kind_20: state %u is past its table of 19 entries\n", (unsigned)o->state);
-        exit(1);
+        fault("stage4s_kind_20", "state", o->state, 19);
+        break;
     }
 }
 

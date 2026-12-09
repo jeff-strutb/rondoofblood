@@ -4,8 +4,6 @@
  * places give), the gate, the stage objects that wait for a hit, and the stage's own kinds. A kind past the table's last entry stops
  * the run with a message.
  */
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "object/gate.h"
 #include "object/object.h"
@@ -14,6 +12,7 @@
 #include "object/stage2.h"
 #include "object/stage4_a.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 
 #define STAGE11_LAST_KIND 0x40u            /* the table at $AB77 has 64 entries, kinds $01 to $40 */
 
@@ -30,11 +29,7 @@ static void dispatch(unsigned slot)
 
     /* The table has the entries for kinds $01 to $40 (64 words on the disc, sector $1179 at $AB77: $A329 .. $AEFC); it ends at $ABF7, where
        the overlay's empty handler (an RTS) begins, and the words past it ($A960, $1804) are that code's bytes, not handlers. */
-    if (entry > STAGE11_LAST_KIND) {
-        fprintf(stderr, "rondo: stage11 dispatch: object kind $%02X reads table entry %u, past the last (%u)\n", kind, entry,
-                (unsigned)STAGE11_LAST_KIND);
-        exit(1);
-    }
+    entry = fault_index("stage11 dispatch", "kind's table entry", entry, STAGE11_LAST_KIND + 1u);
 
     switch (entry) {
     case 0x00: break;

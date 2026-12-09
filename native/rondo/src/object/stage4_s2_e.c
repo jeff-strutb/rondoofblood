@@ -6,9 +6,6 @@
  * The kinds' own bytes are named by use below (a segment's, kind $35's, SEGMENT_PARENT, SEGMENT_NUMBER and SEGMENT_DELAY, are in
  * stage4.h; its attack power is HIT_KIND).
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "audio/audio.h"
 #include "data/stage4_s2_tables.h"
 #include "math/math.h"
@@ -16,24 +13,12 @@
 #include "object/stage4_s2.h"
 #include "player/player.h"
 
-/* Kind $30, the emitter: its wait. */
-typedef OBJECT_OWN_VIEW { uint16_t wait; } Emitter;
-OBJECT_OWN_FITS(Emitter);
+#include "object/stage4_s2_e_own.h"   /* its own state's views: Emitter, Rider */
+#include "system/fault.h"
+
 static inline uint16_t object_emit_wait(Object *o) { return OBJECT_OWN(Emitter, o)->wait; }
 static inline void object_set_emit_wait(Object *o, uint16_t wait) { OBJECT_OWN(Emitter, o)->wait = wait; }
-/* Kind $31, the part that enters, and kind $33, the rider. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t angle;                      /* the part: the angle whose cosine it bobs on; the rider: the angle it bobs on, then the angle
-                                           it homes along (starts at $F0) */
-    uint8_t wait;                       /* the rider: frames to its end (state 4) */
-    uint8_t unused[2];
-    uint8_t pulse;                      /* the rider: the angle of the cosine its homing speed pulses on, up by 2 a frame */
-    uint8_t unused2;
-    uint8_t bounces;                    /* the rider: the bounces it has taken, 0 to 3 */
-} Rider;
-OBJECT_OWN_FITS(Rider);
-OBJECT_OWN_PLACE(Rider, pulse, 4);
-OBJECT_OWN_PLACE(Rider, bounces, 6);
+
 #define ENTER_ANGLE(o) (OBJECT_OWN(Rider, o)->angle)
 #define RIDER_ANGLE(o) (OBJECT_OWN(Rider, o)->angle)
 #define RIDER_WAIT(o) (OBJECT_OWN(Rider, o)->wait)
@@ -189,8 +174,8 @@ void stage4_kind_31(unsigned slot)
     /* The original's table has 2 entries (0 to 1), each named by a case above; a state past them indexes code bytes there, so the
      * original has no handler for it. */
     default:
-        fprintf(stderr, "rondo: stage4_kind_31: state %u is past its table of 2 entries\n", (unsigned)(g.objects[slot].state));
-        exit(1);
+        fault("stage4_kind_31", "state", g.objects[slot].state, 2);
+        break;
     }
 }
 
@@ -432,8 +417,8 @@ static void by_substate(unsigned slot)
     /* The original's table has 3 entries (0 to 2), each named by a case above; a substate past them indexes code bytes there, so the
      * original has no handler for it. */
     default:
-        fprintf(stderr, "rondo: by_substate: substate %u is past its table of 3 entries\n", (unsigned)(g.objects[slot].substate));
-        exit(1);
+        fault("by_substate", "substate", g.objects[slot].substate, 3);
+        break;
     }
 }
 
@@ -462,7 +447,7 @@ void stage4_kind_33(unsigned slot)
     /* The original's table has 6 entries (0 to 5), each named by a case above; a state past them indexes code bytes there, so the
      * original has no handler for it. */
     default:
-        fprintf(stderr, "rondo: stage4_kind_33: state %u is past its table of 6 entries\n", (unsigned)(o->state));
-        exit(1);
+        fault("stage4_kind_33", "state", o->state, 6);
+        break;
     }
 }

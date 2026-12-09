@@ -7,14 +7,9 @@
 #define RONDO_OBJECT_SECRET_PICKUP_H
 
 #include "object/object.h"
-#include "object/object_own.h"
+#include "system/state.h"
 
-/* The own state of a piece it sends: the pickup's slot (the pickup sets it), and the frames before the piece flies. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t pickup;
-    uint8_t wait;
-} SecretPickupPiece;
-OBJECT_OWN_FITS(SecretPickupPiece);
+#include "object/secret_pickup_h_own.h"   /* its own state's view: SecretPickupPiece */
 
 /* One frame of the pickup in `slot`, with the numbers of `stage` (the secret route's objects' overlay). */
 void secret_pickup(unsigned slot, ObjectTablesStage stage);

@@ -4,9 +4,6 @@
  * lanterns ($42), the palette swap ($44), the swinging ball and its chain ($47, $48), the rising and sinking pictures ($49), the
  * scene that waits for the player and ends the stage ($4A) and the one that expands the lists of part 3 ($4D).
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "audio/audio.h"
 #include "data/stage4_a_tables.h"
 #include "math/math.h"
@@ -15,6 +12,7 @@
 #include "object/stage4.h"
 #include "object/stage4_a.h"
 #include "system/channels.h"
+#include "system/fault.h"
 #include "system/progress.h"
 
 #define SLOT_FIRST_FREE_20 0x20u
@@ -24,17 +22,8 @@
 
 /* ---- the kinds' own state: one typed view a kind, each name below the view's field for the kinds' code ---- */
 
-/* The kinds that keep one or two counts: kind $3E, the scene of the shattering (frames left of the wait the state counts down);
-   kind $3F, a shard that falls after a wait (the list it steps and falls by, frames it waits before it falls); kind $44, the
-   palette swap (frames to the next swap, and bit 0: which of the two scripts runs); kind $45, a shard of the scene (frames it waits
-   before it goes on); kind $48, a link of the swinging ball's chain (the angle it is placed at from the link below, and its number
-   in the chain, 0 the lowest); kind $49, the picture that bobs (the angle whose cosine moves it); kind $4A, the end of the stage
-   (its wait, counted down by two). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t first;
-    uint8_t second;
-} Stage4Counts;
-OBJECT_OWN_FITS(Stage4Counts);
+#include "object/stage4_a_own.h"   /* its own state's views: Stage4Counts, Lantern, SwingingBall */
+
 #define SCENE_WAIT(o) (OBJECT_OWN(Stage4Counts, o)->first)
 #define FALL_LIST(o) (OBJECT_OWN(Stage4Counts, o)->first)
 #define FALL_WAIT(o) (OBJECT_OWN(Stage4Counts, o)->second)
@@ -45,26 +34,11 @@ OBJECT_OWN_FITS(Stage4Counts);
 #define LINK_NUMBER(o) (OBJECT_OWN(Stage4Counts, o)->second)
 #define BOB_ANGLE(o) (OBJECT_OWN(Stage4Counts, o)->first)
 #define END_WAIT(o) (OBJECT_OWN(Stage4Counts, o)->first)
-/* Kind $42, the floating lanterns. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t number;                     /* its number in the speed table: the start argument's low five bits (the original kept the
-                                           argument times 8 in a byte) */
-    uint16_t home_x;                    /* the whole pixel X it returns to */
-    uint16_t home_y;                    /* the whole pixel Y it returns to (above the first screen) */
-} Lantern;
-OBJECT_OWN_FITS(Lantern);
+
 #define LANTERN_NUMBER(o) (OBJECT_OWN(Lantern, o)->number)
 #define LANTERN_HOME_X(o) (OBJECT_OWN(Lantern, o)->home_x)
 #define LANTERN_HOME_Y(o) (OBJECT_OWN(Lantern, o)->home_y)
-/* Kind $47, the swinging ball. */
-typedef OBJECT_OWN_VIEW {
-    uint16_t phase;                     /* its angle, 8.8 */
-    int16_t speed;                      /* its swing's speed, 8.8 */
-    uint8_t side_before;                /* 1 when the swing speed of the frame before was negative (its sign; the original kept the speed's high byte and read only that) */
-    uint8_t easing;                     /* what is taken off the speed's turn each frame (0 none; from $0A after a hit) */
-    uint8_t passed_bottom;              /* 1 while the angle is on the far side of the bottom ($40) */
-} SwingingBall;
-OBJECT_OWN_FITS(SwingingBall);
+
 static inline uint16_t object_swing_phase(const Object *o) { return OBJECT_OWN(const SwingingBall, o)->phase; }
 static inline void object_set_swing_phase(Object *o, uint16_t phase) { OBJECT_OWN(SwingingBall, o)->phase = phase; }
 static inline int16_t object_swing_speed(Object *o) { return OBJECT_OWN(SwingingBall, o)->speed; }
@@ -187,8 +161,8 @@ void stage4_kind_3e(unsigned slot)
     /* The original's table has 4 entries (0 to 3), each named by a case above; a state past them indexes code bytes there, so the
      * original has no handler for it. */
     default:
-        fprintf(stderr, "rondo: stage4_kind_3e: state %u is past its table of 4 entries\n", (unsigned)(o->state));
-        exit(1);
+        fault("stage4_kind_3e", "state", o->state, 4);
+        break;
     }
 }
 
@@ -317,8 +291,8 @@ void stage4_kind_45(unsigned slot)
     /* The original's table has 3 entries (0 to 2), each named by a case above; a state past them indexes code bytes there, so the
      * original has no handler for it. */
     default:
-        fprintf(stderr, "rondo: stage4_kind_45: state %u is past its table of 3 entries\n", (unsigned)(o->state));
-        exit(1);
+        fault("stage4_kind_45", "state", o->state, 3);
+        break;
     }
 }
 
@@ -486,8 +460,8 @@ void stage4_kind_49(unsigned slot)
     /* The original's table has 4 entries (0 to 3), each named by a case above; a state past them indexes code bytes there, so the
      * original has no handler for it. */
     default:
-        fprintf(stderr, "rondo: stage4_kind_49: state %u is past its table of 4 entries\n", (unsigned)(o->state));
-        exit(1);
+        fault("stage4_kind_49", "state", o->state, 4);
+        break;
     }
 }
 
@@ -533,8 +507,8 @@ void stage4_kind_4a(unsigned slot)
     /* The original's table has 4 entries (0 to 3), each named by a case above; a state past them indexes code bytes there, so the
      * original has no handler for it. */
     default:
-        fprintf(stderr, "rondo: stage4_kind_4a: state %u is past its table of 4 entries\n", (unsigned)(o->state));
-        exit(1);
+        fault("stage4_kind_4a", "state", o->state, 4);
+        break;
     }
 }
 

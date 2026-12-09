@@ -4,7 +4,7 @@
  * The original read these from the overlay it loaded for the scene (scene 4's reads, from the disc's sector $C1) by address. They
  * are generated at build time (tools/tablegen/gen_menu.c into gen/menu_data.c, schema menu_data.h) and the game asks for what a
  * table holds. Each reader's comment names the routine of the record that read it; menu_data.h says how each table's index range
- * was found. An index outside it is the caller's mistake: the reader ends the run with a message.
+ * was found. An index outside it is the caller's mistake: the reader faults (system/fault.h).
  */
 #ifndef RONDO_MENU_TABLES_H
 #define RONDO_MENU_TABLES_H

@@ -4,8 +4,6 @@
  * and enemies_l8_st27.c). Its state picks the handler (table $AF0E, read from the disc: ten entries). It is the object in slot
  * $10 the stage's other objects watch. The scroll bytes it moves are the second entry of the scroll's columns.
  */
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/object_tables.h"
@@ -13,6 +11,7 @@
 #include "object/object.h"
 #include "object/stage1_boss.h"
 #include "system/channels.h"
+#include "system/fault.h"
 #include "system/stage.h"
 
 #define SCROLL_B 1u                     /* the second scroll entry (the record's ScrollXLo+1 and the like) */
@@ -349,8 +348,8 @@ void object_kind_20(unsigned slot)
         state_0, state_1, state_2, state_3, state_4, state_5, state_6, state_7, state_8, state_9
     };
     if (g.objects[slot].state >= 10) {
-        fprintf(stderr, "rondo: object_kind_20 (sequence): state %u is past its table of 10\n", (unsigned)(g.objects[slot].state));
-        exit(1);
+        fault("object_kind_20", "state", g.objects[slot].state, 10);
+        return;
     }
     handlers[g.objects[slot].state](slot);
 }

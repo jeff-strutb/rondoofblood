@@ -6,14 +6,13 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 #include "audio/audio.h"
 #include "data/stage3s_tables.h"
 #include "math/math.h"
 #include "object/stage3s.h"
+#include "system/fault.h"
 #include "system/progress.h"
 #include "video/video.h"
 
@@ -36,26 +35,7 @@
 #define DISSOLVE_STEP 0x13u             /* the dissolve advances by this each time, of DISSOLVE_PHASES */
 #define DISSOLVE_PHASES 0x40u
 
-/* The head's own state (its places 10 and 11 are the ones the hit code otherwise keeps the hit's kind and slot in). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t frames;                     /* counts every frame */
-    uint8_t thrown;                     /* pieces thrown in this throw */
-    uint8_t unused[3];
-    uint8_t mode;                       /* how its segments move (0 to 7) */
-    uint8_t count;                      /* the wait of the step it is in */
-    uint8_t picks;                      /* moves made: picks the next */
-    uint8_t angle;                      /* its orbit's angle */
-    uint8_t side;                       /* the side it came on from (0 or 1) */
-    uint8_t layer_mask;                 /* bit 0: behind the background falling, bit 1: rising (in the band its segments test) */
-    uint8_t dissolve;                   /* its dissolve's step (0 to $3F) */
-} Stage3sChainHead;
-OBJECT_OWN_FITS(Stage3sChainHead);
-
-/* A segment's and a thrown piece's own state: its number. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t index;
-} Stage3sChainPart;
-OBJECT_OWN_FITS(Stage3sChainPart);
+#include "object/stage3s_chain_own.h"   /* its own state's views: Stage3sChainHead, Stage3sChainPart */
 
 static Stage3sChainHead *head_own(unsigned slot)
 {
@@ -333,8 +313,8 @@ static void attack(unsigned slot)
             o->substate = 0;
         break;
     default:    /* the original's table at $B816 has the entries 0 to 10 */
-        fprintf(stderr, "rondo: stage3s attack: substate %u is past the last (10)\n", (unsigned)o->substate);
-        exit(1);
+        fault("stage3s attack", "substate", o->substate, 11);
+        break;
     }
 }
 
@@ -441,8 +421,8 @@ static void dead(unsigned slot)
         o->kind = KIND_PICKUP;
         break;
     default:    /* the original's table at $BB74 has the entries 0 to 4 */
-        fprintf(stderr, "rondo: stage3s dead: substate %u is past the last (4)\n", (unsigned)o->substate);
-        exit(1);
+        fault("stage3s dead", "substate", o->substate, 5);
+        break;
     }
 }
 
@@ -475,8 +455,8 @@ void stage3s_kind_24(unsigned slot)
     case 2: attack(slot); break;
     case STATE_DEAD: dead(slot); break;
     default:    /* the original's table at $B41F has the entries 0 to 3 */
-        fprintf(stderr, "rondo: stage3s_kind_24: state %u is past the last (3)\n", (unsigned)o->state);
-        exit(1);
+        fault("stage3s_kind_24", "state", o->state, 4);
+        break;
     }
     memmove(&g.chain_vx_history[1], &g.chain_vx_history[0], (HISTORY - 1u) * sizeof g.chain_vx_history[0]);
     memmove(&g.chain_vy_history[1], &g.chain_vy_history[0], (HISTORY - 1u) * sizeof g.chain_vy_history[0]);
@@ -495,10 +475,8 @@ static void follow_history(unsigned slot, uint8_t lag)
     Object *o = &g.objects[slot];
     unsigned at = (unsigned)lag + 4u;
 
-    if (at >= HISTORY) {        /* the original wraps the index in a byte; the lags are at most 21 * 4 (stage3s_tables) */
-        fprintf(stderr, "rondo: stage3s follow_history: lag %u + 4 is past the history's last entry (%u)\n", (unsigned)lag, HISTORY - 1u);
-        exit(1);
-    }
+    /* the original wraps the index in a byte; the lags are at most 21 * 4 (stage3s_tables) */
+    at = fault_index("stage3s follow_history", "history index (lag + 4)", at, HISTORY);
     o->vx = g.chain_vx_history[at];
     o->vy = g.chain_vy_history[at];
     object_apply_velocity(slot);
@@ -547,8 +525,8 @@ void stage3s_kind_25(unsigned slot)
         return;
     }
     if (o->state != 1) {        /* the original's table at $BDA3 has the states 0 and 1 */
-        fprintf(stderr, "rondo: stage3s_kind_25: state %u is past the last (1)\n", (unsigned)o->state);
-        exit(1);
+        fault("stage3s_kind_25", "state", o->state, 2);
+        return;
     }
     switch (head_own(HEAD)->mode) {
     case 0:
@@ -592,8 +570,8 @@ void stage3s_kind_25(unsigned slot)
             object_clear(slot);
         break;
     default:    /* the original's table at $BDBD has the modes 0 to 7 */
-        fprintf(stderr, "rondo: stage3s_kind_25: head mode %u is past the last (7)\n", (unsigned)head_own(HEAD)->mode);
-        exit(1);
+        fault("stage3s_kind_25", "head mode", head_own(HEAD)->mode, 8);
+        break;
     }
 }
 
@@ -646,7 +624,7 @@ void stage3s_kind_26(unsigned slot)
         object_apply_velocity(slot);
         break;
     default:    /* the original's table at $BF75 has the states 0 to 2 */
-        fprintf(stderr, "rondo: stage3s_kind_26: state %u is past the last (2)\n", (unsigned)o->state);
-        exit(1);
+        fault("stage3s_kind_26", "state", o->state, 3);
+        break;
     }
 }

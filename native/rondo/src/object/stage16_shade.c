@@ -6,12 +6,11 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "math/math.h"
 #include "object/stage16.h"
 #include "system/channels.h"
+#include "system/fault.h"
 
 #define BOSS_SLOT 0x10
 #define MARKS_FIRST 1u                  /* the first byte of the table is never read by the effects' step 0 */
@@ -24,11 +23,7 @@
 #define DONE_SCRIPT_SLOT 0x0B
 #define HOLD_FRAMES 0x40
 
-/* Kind $2B's own state: the frames of a hold. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t hold;
-} Stage16ShadeOwn;
-OBJECT_OWN_FITS(Stage16ShadeOwn);
+#include "object/stage16_shade_own.h"   /* its own state's view: Stage16ShadeOwn */
 
 static uint8_t *mark(unsigned index)
 {
@@ -188,7 +183,7 @@ void stage16_kind_2b(unsigned slot)
         break;
     default:
         /* the state table at $C146 holds 9 words, states 0 to 8 ($C158 $C164 $C165 $C173 $C1DF $C1EA $C16D $C1AD $C164); the next word is $D220, not a handler */
-        fprintf(stderr, "rondo: stage16_shade.c stage16_kind_2b: state %u is past the 9 states of the table\n", (unsigned)o->state);
-        exit(1);
+        fault("stage16_kind_2b", "state", o->state, 9);
+        break;
     }
 }

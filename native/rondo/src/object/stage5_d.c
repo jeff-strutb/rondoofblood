@@ -13,8 +13,8 @@
 #include "object/stage5_d.h"
 #include "object/stage5_views.h"
 #include "system/channels.h"
+#include "system/fault.h"
 #include "video/video.h"
-#include "object/stage5_stop.h"
 
 /* Kind $38's own state (kind $3C uses its count alone). */
 #define COUNT(o) (OBJECT_OWN(Stage5Carrier, o)->count)
@@ -402,7 +402,7 @@ void stage5_by_substate_attack(unsigned slot)
     case ATTACK_THROW: throw_repeatedly(slot); break;
     case ATTACK_END: end_attack(&g.objects[slot]); break;
     default:
-        stage5_stop("BySubstate093FD184", "substate", (unsigned)(g.objects[slot].substate), 6u);
+        fault("BySubstate093FD184", "substate", (unsigned)(g.objects[slot].substate), 6u);
         break;
     }
 }
@@ -525,7 +525,7 @@ void stage5_by_substate_rain(unsigned slot)
     case 1: rain_down(slot); break;
     case 2: dissolve_then_burst(o); break;
     default:
-        stage5_stop("BySubstate093FD344", "substate", (unsigned)(o->substate), 3u);
+        fault("BySubstate093FD344", "substate", (unsigned)(o->substate), 3u);
         break;
     }
 }
@@ -619,7 +619,7 @@ void stage5_kind_39(unsigned slot)
     case STATE_HOP_IDLE: break;       /* the table's second word is $D564, an RTS (ByState093FD526, stage05_objects_d.c:760): nothing */
     case STATE_HOP: hop_from_facing(slot); break;
     default:
-        stage5_stop("ByState093FD526", "state", (unsigned)(g.objects[slot].state), 3u);
+        fault("ByState093FD526", "state", (unsigned)(g.objects[slot].state), 3u);
         break;
     }
 }
@@ -723,7 +723,7 @@ void stage5_kind_3c(unsigned slot)
     case STATE_WALKER_PAUSE: walk_and_pause(slot); break;
     case STATE_WALKER_SUMMON: stage5_by_substate_summon(slot); break;
     default:
-        stage5_stop("ByState093FD745", "state", (unsigned)(g.objects[slot].state), 4u);
+        fault("ByState093FD745", "state", (unsigned)(g.objects[slot].state), 4u);
         break;
     }
 }

@@ -14,6 +14,7 @@
 #include "object/terrain_grid.h"
 #include "player/player.h"
 #include "system/channels.h"
+#include "system/fault.h"
 #include "system/progress.h"
 #include "system/save.h"
 #include "system/tile_script.h"
@@ -31,10 +32,7 @@ static void restart_animation(Object *o)
 
 /* ---- kind $23: the arena's start ---- */
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* place 0 (work_d): frames to wait before it fires */
-} Stage12Arena;
-OBJECT_OWN_FITS(Stage12Arena);
+#include "object/stage12_more_own.h"   /* its own state's views: Stage12Arena, Stage12Thrower, Stage12Rush, Stage12Carrier, Stage12Spinner */
 
 #define ARENA_HOLD_FRAMES 3u            /* the player's pad is held three frames at a time, with nothing pressed */
 #define ARENA_START_POSE 2
@@ -155,17 +153,11 @@ void stage12_kind_23(unsigned slot)
     case 2: arena_shoot(slot, o); break;
     case 3: arena_fire(slot, o); break;
     case 4: object_apply_velocity_y(slot); break;
-    default: stage12_stop_unhandled("stage12_kind_23 (JumpByStateTable12DB120)", "state", o->state, 4);
+    default: fault("stage12_kind_23 (JumpByStateTable12DB120)", "state", o->state, 5); break;
     }
 }
 
 /* ---- kind $25: the thrower ---- */
-
-typedef OBJECT_OWN_VIEW {
-    uint8_t angle;                      /* place 0 (work_d): the angle it circles by, opening to $8E */
-    uint8_t wait;                       /* place 1 (work_e): frames to wait, and later the count its throws are taken from */
-} Stage12Thrower;
-OBJECT_OWN_FITS(Stage12Thrower);
 
 #define THROWER_SCRIPT 0x8Au
 #define THROWER_RISE_VY (-0x2000)         /* a step up of $20 whole pixels */
@@ -286,16 +278,11 @@ void stage12_kind_25(unsigned slot)
     case 1: thrower_count(o); break;
     case 2: thrower_spiral(slot, o); break;
     case 3: thrower_throw(slot, o); break;
-    default: stage12_stop_unhandled("stage12_kind_25 (JumpByStateTable12DB2AC)", "state", o->state, 3);
+    default: fault("stage12_kind_25 (JumpByStateTable12DB2AC)", "state", o->state, 4); break;
     }
 }
 
 /* ---- kind $27: the boss rush's sequencer ---- */
-
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* place 0 (work_d) */
-} Stage12Rush;
-OBJECT_OWN_FITS(Stage12Rush);
 
 #define RUSH_FIRST_WAIT 0xA0u
 #define RUSH_CUE_SOUND 0x47u
@@ -464,18 +451,11 @@ void stage12_kind_27(unsigned slot)
     case 3: rush_mark(o); break;
     case 4: rush_next(o); break;
     case 5: rush_end(slot); break;
-    default: stage12_stop_unhandled("stage12_kind_27 (JumpByStateTable12DA793)", "state", o->state, 5);
+    default: fault("stage12_kind_27 (JumpByStateTable12DA793)", "state", o->state, 6); break;
     }
 }
 
 /* ---- kind $34: a platform that rises and carries the player ---- */
-
-typedef OBJECT_OWN_VIEW {
-    uint8_t mirrored;                   /* place 0 (work_d): 1 for the kind's mirrored places (its creator sets the facing here) */
-    uint8_t wait;                       /* place 1 (work_e): frames to rise, then to wait */
-    uint8_t carried;                    /* place 2 (work_f): frames left of the carry's pause after the player left it */
-} Stage12Carrier;
-OBJECT_OWN_FITS(Stage12Carrier);
 
 #define CARRIER_WIDTH 0x17u
 #define CARRIER_HEIGHT 0x24u
@@ -606,20 +586,11 @@ void stage12_kind_34(unsigned slot)
     case 1: carrier_rise(slot, o); break;
     case 2: carrier_wait(slot, o); break;
     case 3: object_apply_velocity_x(slot); break;
-    default: stage12_stop_unhandled("stage12_kind_34 (CarryThenByState12DD)", "state", o->state, 3);
+    default: fault("stage12_kind_34 (CarryThenByState12DD)", "state", o->state, 4); break;
     }
 }
 
 /* ---- kind $35: the spinning shot ---- */
-
-typedef OBJECT_OWN_VIEW {
-    uint8_t angle;                      /* place 0 (work_d): the angle it flies at; its bits 4 to 6 pick its frame list */
-    uint8_t wait;                       /* place 1 (work_e): frames it drifts across for */
-    uint16_t speed;                     /* places 2 and 3 (work_f high, work_g low): its speed, 8.8 */
-    uint8_t target;                     /* place 4 (work_h): the angle it turns toward */
-    uint8_t turn;                       /* place 5 (work_i): 0 or 1, the half turn it turns by (its creator sets it) */
-} Stage12Spinner;
-OBJECT_OWN_FITS(Stage12Spinner);
 
 #define SPINNER_LIST_MASK 0x70u
 #define SPINNER_LIST_SHIFT 5u
@@ -738,6 +709,6 @@ void stage12_kind_35(unsigned slot)
     case 2: spinner_drift(slot, o); break;
     case 3: spinner_home(slot, o); break;
     case 4: spinner_leave(slot, o); break;
-    default: stage12_stop_unhandled("stage12_kind_35 (AnimateByWorkDThenState12DE)", "state", o->state, 4);
+    default: fault("stage12_kind_35 (AnimateByWorkDThenState12DE)", "state", o->state, 5); break;
     }
 }

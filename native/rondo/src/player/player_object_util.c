@@ -7,12 +7,11 @@
  * (animation), the step in its list, and the frames left on the step (hurt_timer), as Richter himself does (player_input.c).
  */
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "math/math.h"
 #include "player/player_objects_internal.h"
+#include "system/fault.h"
 
 enum {
     ANIMATION_STOPPED = 0xFF,
@@ -428,10 +427,10 @@ static bool read_entry(Object *o)
             return true;
         }
         /* a list is started over at its first step; a list whose first step is the loop mark would start over for ever (the original
-           would too) */
+           would too): it is a fault, and taken as the end mark */
         if (ANIMATION_AT(o) == 0) {
-            fprintf(stderr, "player_object_animation: animation %u starts with the loop mark\n", (unsigned)o->animation);
-            exit(1);
+            fault("read_entry", "animation starting with the loop mark", o->animation, 0);
+            return false;
         }
         ANIMATION_AT(o) = 0;
     }

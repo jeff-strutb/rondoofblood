@@ -2,10 +2,9 @@
  * sense.c: what an object can tell about the player (slot 0): how far on each axis, which side, and the sum the item
  * drops use as a roll (src/rondo/object/sensing.c, camera.c).
  */
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "object/object.h"
+#include "system/fault.h"
 
 /* |object - player| on one axis as a byte, or FAR_AWAY when either is outside the first 256 pixels. */
 static ObjectDistance axis_distance(uint16_t pixel, uint16_t player_pixel)
@@ -124,11 +123,8 @@ static uint8_t distance_sum(unsigned slot, unsigned far_distance)
     uint32_t sum = d.far ? far_distance : (uint32_t)d.distance + (d.further ? 1u : 0u);
     const Object *s = g.objects;
 
-    if (far_distance != OBJECT_FAR_AWAY && far_distance != OBJECT_FAR_AWAY_CARRIED) {
-        fprintf(stderr, "rondo: object_player_distance_sum: far distance %u is not %u or %u\n", far_distance, OBJECT_FAR_AWAY,
-                OBJECT_FAR_AWAY_CARRIED);
-        exit(1);
-    }
+    if (far_distance != OBJECT_FAR_AWAY && far_distance != OBJECT_FAR_AWAY_CARRIED)
+        fault("object_player_distance_sum", "far distance", far_distance, OBJECT_FAR_AWAY_CARRIED + 1u);
     const uint8_t terms[SUM_TERMS] = {
         s[0x10].anim_step,
         s[0x20].anim_timer,

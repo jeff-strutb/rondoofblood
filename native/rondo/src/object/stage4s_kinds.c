@@ -6,14 +6,13 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage4s_tables.h"
 #include "math/math.h"
 #include "object/stage4s.h"
 #include "system/channels.h"
+#include "system/fault.h"
 #include "system/stage.h"
 #include "system/tile_script.h"
 
@@ -147,8 +146,8 @@ void stage4s_kind_24(unsigned slot)
     /* The original's table has 3 entries (0 to 2), each named by a case above; a state past them indexes code bytes there, so the
      * original has no handler for it. */
     default:
-        fprintf(stderr, "rondo: stage4s_kind_24: state %u is past its table of 3 entries\n", (unsigned)(o->state));
-        exit(1);
+        fault("stage4s_kind_24", "state", o->state, 3);
+        break;
     }
 }
 
@@ -172,17 +171,7 @@ void stage4s_kind_25(unsigned slot)
 #define KIND_SHARD 0x28
 #define SHARD_FRAME 0x47
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;
-    uint8_t warned;                     /* 1 once its wait ran out and sound $99 played */
-} Stage4sWaker;
-OBJECT_OWN_FITS(Stage4sWaker);
-
-typedef OBJECT_OWN_VIEW {
-    uint8_t n;                          /* its number (0 to 2) */
-    uint8_t wait;
-} Stage4sShard;
-OBJECT_OWN_FITS(Stage4sShard);
+#include "object/stage4s_kinds_own.h"   /* its own state's views: Stage4sWaker, Stage4sShard, Stage4sBobber, Stage4sThrown */
 
 /* @routine 088A:4B9: three shards (kind $28, sprite set 7, numbered 0 to 2 at frames $47 on) in slots $16 to $18 at slot $3E's place,
    and slot $3E cleared. */
@@ -257,8 +246,8 @@ void stage4s_kind_27(unsigned slot)
     /* The original's table has 5 entries (0 to 4), each named by a case above; a state past them indexes code bytes there, so the
      * original has no handler for it. */
     default:
-        fprintf(stderr, "rondo: stage4s_kind_27: state %u is past its table of 5 entries\n", (unsigned)(o->state));
-        exit(1);
+        fault("stage4s_kind_27", "state", o->state, 5);
+        break;
     }
 }
 
@@ -300,8 +289,8 @@ void stage4s_kind_28(unsigned slot)
     /* The original's table has 3 entries (0 to 2), each named by a case above; a state past them indexes code bytes there, so the
      * original has no handler for it. */
     default:
-        fprintf(stderr, "rondo: stage4s_kind_28: state %u is past its table of 3 entries\n", (unsigned)(o->state));
-        exit(1);
+        fault("stage4s_kind_28", "state", o->state, 3);
+        break;
     }
 }
 
@@ -358,8 +347,8 @@ void stage4s_kind_26(unsigned slot)
     /* The original's table by this value (088B:6BF) has 3 entries (0 to 2), each named by a case above; a mode past them indexes code
      * bytes there, so the original has no handler for it. */
     default:
-        fprintf(stderr, "rondo: stage4s_kind_26: echo mode %u is past its table of 3 entries\n", (unsigned)e->mode);
-        exit(1);
+        fault("stage4s_kind_26", "echo mode", e->mode, 3);
+        break;
     }
 }
 
@@ -399,13 +388,6 @@ void stage4s_kind_29(unsigned slot)
 
 /* ---- kind $2B: the bobbers ---- */
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t n;                          /* its number, which its sender sets */
-    uint8_t angle;
-    uint8_t wait;
-} Stage4sBobber;
-OBJECT_OWN_FITS(Stage4sBobber);
-
 /*
  * @routine 088B:7FF JumpByStateTable088B7FF
  * @routine 088C:035 CountDown088C_035
@@ -442,15 +424,10 @@ void stage4s_kind_2b(unsigned slot)
     /* The original's table has 3 entries (0 to 2), each named by a case above; a state past them indexes code bytes there, so the
      * original has no handler for it. */
     default:
-        fprintf(stderr, "rondo: stage4s_kind_2b: state %u is past its table of 3 entries\n", (unsigned)(o->state));
-        exit(1);
+        fault("stage4s_kind_2b", "state", o->state, 3);
+        break;
     }
 }
-
-typedef OBJECT_OWN_VIEW {
-    uint8_t n;                          /* its number, which its sender sets */
-} Stage4sThrown;
-OBJECT_OWN_FITS(Stage4sThrown);
 
 /* @routine 088C:070 LoadSpeedThenFall088C: kind $2C. Its record and the speeds its number gives; then its list plays and it falls
    (no limit) and moves. */

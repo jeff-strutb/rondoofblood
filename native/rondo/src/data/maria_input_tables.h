@@ -2,7 +2,7 @@
  * maria_input_tables.h: the tables of Maria's overlay that her pad, item, animation and turn routines read, as typed readers.
  *
  * Maria's overlay tables are written at build time as typed arrays (data/maria_input_data.h, from
- * tools/tablegen/gen_maria_input.c) and read by maria_input_tables.c; an index past a table's domain ends the run with a message.
+ * tools/tablegen/gen_maria_input.c) and read by maria_input_tables.c; an index past a table's domain is a fault (system/fault.h).
  */
 #ifndef RONDO_MARIA_INPUT_TABLES_H
 #define RONDO_MARIA_INPUT_TABLES_H
@@ -11,7 +11,7 @@
 
 #include "data/maria_tables.h"
 
-/* Each table by what it holds; an index past a table's domain ends the run with the table's name (data/maria_input_data.h gives the
+/* Each table by what it holds; an index past a table's domain is a fault (system/fault.h) naming the table (data/maria_input_data.h gives the
    domains). */
 uint8_t maria_pad_sequence_direction(unsigned index);   /* her pad sequence's directions: two bytes (by facing) a step */
 uint8_t maria_turn_state_ready(unsigned state);         /* RichterTurnStates at her address: whether a state lets her turn at the screen's middle (a flag) */

@@ -24,7 +24,7 @@ typedef struct PlayerProbeOffset {
 } PlayerProbeOffset;
 
 /* The tables of Richter (slot 0), each read by what it holds and by what it is indexed. A table has as many elements as the game
-   can ask for (player_data.h says why for each); an index past them ends the run with a message naming the table. Each comment
+   can ask for (player_data.h says why for each); an index past them is a fault (system/fault.h) naming the table. Each comment
    names the record's symbol (src/rondo/include/ram.h). */
 
 /* ---- by state ---- */

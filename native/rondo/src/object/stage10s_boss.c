@@ -8,8 +8,6 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage10s_tables.h"
@@ -18,6 +16,7 @@
 #include "object/stage5_level.h"
 #include "player/player.h"
 #include "system/channels.h"
+#include "system/fault.h"
 #include "video/video.h"
 
 #define KIND_SELF_CUEING 0xA5           /* the kind byte whose frames cue channel 5 */
@@ -47,32 +46,11 @@
 
 enum { STATE_START, STATE_RISE, STATE_FLY, STATE_DIVE, STATE_DESCEND, STATE_GROUND, STATE_DEAD };
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t frames;                     /* counts every frame */
-    uint8_t wait;
-    uint8_t count;                      /* its cue count while rising; its walk's count on the ground */
-    uint8_t angle;                      /* its heading in flight; its sway on the ground */
-    uint16_t speed;                     /* its flight's speed, 8.8 */
-    uint8_t target;                     /* the point (0 to 7) it flies at */
-    uint8_t retarget;                   /* frames before it picks another */
-    uint8_t quiet;                      /* 1 once dying: its frames cue nothing */
-    uint8_t bat_wait;
-    uint8_t zone;                       /* where it stands on the level: 0 the middle, 1 near an edge, 2 at one */
-    uint8_t side;                       /* which half of the level (1 the right) */
-    uint8_t dissolve;                   /* its dissolve's step (0 to $3F) */
-} Stage10sBoss;
-OBJECT_OWN_FITS(Stage10sBoss);
+#include "object/stage10s_boss_own.h"   /* its own state's view: Stage10sBoss */
 
 static Stage10sBoss *own(unsigned slot)
 {
     return OBJECT_OWN(Stage10sBoss, &g.objects[slot]);
-}
-
-/* A state or substate the routine has no handler for stops the run with a message. */
-static void stop_unhandled(const char *routine, const char *what, unsigned value, unsigned limit)
-{
-    fprintf(stderr, "rondo: %s: %s %u has no handler (the table has entries up to %u)\n", routine, what, value, limit);
-    exit(1);
 }
 
 static void restart_list(Object *o)
@@ -249,7 +227,8 @@ static void rise(unsigned slot)
     default:
         /* JumpByPhaseTable10CB2AB's table at $B2BD on the disc (sector $10C9): seven words ($B2CB $B2E0 $B304 $B3BE $B415 $B45F $B4A9), the
            first handler's code follows */
-        stop_unhandled("stage10s_kind_25", "rise substate", o->substate, 6);
+        fault("stage10s_kind_25", "rise substate", o->substate, 7);
+        break;
     }
 }
 
@@ -456,7 +435,8 @@ static void descend(unsigned slot)
         break;
     default:
         /* JumpByPhaseTable10CB65E's table at $B670 on the disc: eight words ($B680 .. $B8C9), the first handler's code follows */
-        stop_unhandled("stage10s_kind_25", "descend substate", o->substate, 7);
+        fault("stage10s_kind_25", "descend substate", o->substate, 8);
+        break;
     }
 }
 
@@ -671,7 +651,8 @@ static void ground(unsigned slot)
         break;
     default:
         /* CheckThenJump10CC10D's table at $B922 on the disc: ten words ($B9C0 .. $BC68), the check's code at $B936 follows */
-        stop_unhandled("stage10s_kind_25", "ground substate", o->substate, 9);
+        fault("stage10s_kind_25", "ground substate", o->substate, 10);
+        break;
     }
 }
 
@@ -763,7 +744,8 @@ static void dead(unsigned slot)
         break;
     default:
         /* JumpByPhaseTable10CC4E1's table at $BCF3 on the disc: five words ($BCFD $BD12 $BD39 $BD50 $BDBA), the first handler's code follows */
-        stop_unhandled("stage10s_kind_25", "dead substate", o->substate, 4);
+        fault("stage10s_kind_25", "dead substate", o->substate, 5);
+        break;
     }
 }
 
@@ -799,7 +781,8 @@ void stage10s_kind_25(unsigned slot)
     case STATE_DEAD: dead(slot); break;
     default:
         /* JumpByStateTable10CB26D's table at $B27F on the disc: seven words ($B28D .. $BCE1), the first handler's code follows */
-        stop_unhandled("stage10s_kind_25", "state", o->state, STATE_DEAD);
+        fault("stage10s_kind_25", "state", o->state, STATE_DEAD + 1u);
+        break;
     }
     if (o->kind != KIND_SELF_CUEING || b->quiet != 0 || o->frame == 0)
         return;

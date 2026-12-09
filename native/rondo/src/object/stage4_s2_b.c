@@ -4,9 +4,6 @@
  *
  * The kind's own bytes are named by use below; start_arg (the number, 0 to 2) picks its table rows.
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "audio/audio.h"
 #include "data/stage4_s2_tables.h"
 #include "object/object.h"
@@ -30,16 +27,9 @@
 #define FLIP_MASK_WALK 0x06u
 #define THROW_STEP 5u
 
-/* Kind $25's own state (the shot's number is stage4_s2.h's). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* frames to its next attack; burning, frames to its end (and to the sparks) */
-    uint8_t unused;
-    uint8_t way;                        /* the way it walks: its facing, or the other (indexes the speed table) */
-    uint8_t ticks;                      /* frames it has run, counted up always */
-    uint8_t bounces;                    /* burning: the bounces taken, 0 to 6 (indexes the table of bounce speeds) */
-    uint8_t moves;                      /* the moves it has chosen: its low bits pick the wait and the move */
-} Stage4Thrower;
-OBJECT_OWN_FITS(Stage4Thrower);
+#include "object/stage4_s2_b_own.h"   /* its own state's view: Stage4Thrower */
+#include "system/fault.h"
+
 #define THROWER_WAIT(o) (OBJECT_OWN(Stage4Thrower, o)->wait)
 #define THROWER_WAY(o) (OBJECT_OWN(Stage4Thrower, o)->way)
 #define THROWER_TICKS(o) (OBJECT_OWN(Stage4Thrower, o)->ticks)
@@ -289,8 +279,8 @@ static void attack_by_substate(unsigned slot)
     /* The original's table has 5 entries (0 to 4), each named by a case above; a substate past them indexes code bytes there, so the
      * original has no handler for it. */
     default:
-        fprintf(stderr, "rondo: attack_by_substate: substate %u is past its table of 5 entries\n", (unsigned)(g.objects[slot].substate));
-        exit(1);
+        fault("attack_by_substate", "substate", g.objects[slot].substate, 5);
+        break;
     }
 }
 
@@ -308,7 +298,7 @@ static void spark_by_count(unsigned slot)
         Object *spark;
         Stage4Speed speed = stage4_thrower_spark_speed(row);
 
-        if (THROWER_WAIT(o) != stage4_thrower_spark_time(row))
+        if (OBJECT_OWN(const Stage4Thrower, o)->wait != stage4_thrower_spark_time(row))
             continue;
         found = object_find_free(SHOT_FIRST, SHOT_END);
         if (found < 0)
@@ -373,8 +363,8 @@ static void by_state(unsigned slot)
     /* The original's table has 6 entries (0 to 5), each named by a case above; a state past them indexes code bytes there, so the
      * original has no handler for it. */
     default:
-        fprintf(stderr, "rondo: by_state: state %u is past its table of 6 entries\n", (unsigned)(o->state));
-        exit(1);
+        fault("by_state", "state", o->state, 6);
+        break;
     }
 }
 

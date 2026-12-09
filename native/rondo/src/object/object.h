@@ -12,7 +12,6 @@
 #include <stdint.h>
 
 #include "data/object_tables.h"
-#include "object/object_own.h"
 #include "system/state.h"
 #include "system/wait.h"
 
@@ -95,21 +94,8 @@ static inline void object_pull_down(Object *o, uint16_t pull, int top)
         o->vy = (int16_t)(o->vy & ~0xFF);
 }
 
-/* The hit tests' places in an object's own state, which they write whatever the kind (the original's columns $3828, $3880 and
-   $38D8): on an object that hits (the player's attacks, the enemies' shots), the kind of hit it gives (from 1; 0 none); on the
-   object hit, the slot of the object whose hit test found it; on an attack object, the side its hit report counts (1 or 2), which
-   the stage's hit handler then turns into what it made of the strike (1 hit, 2 deflected). A kind that keeps its own state there
-   shares those places with them. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t unused[10];
-    uint8_t hit_kind;
-    uint8_t hit_by_slot;
-    uint8_t strike_report;
-} ObjectHitOwn;
-OBJECT_OWN_FITS(ObjectHitOwn);
-OBJECT_OWN_PLACE(ObjectHitOwn, hit_kind, 10);
-OBJECT_OWN_PLACE(ObjectHitOwn, hit_by_slot, 11);
-OBJECT_OWN_PLACE(ObjectHitOwn, strike_report, 12);
+#include "object/object_h_own.h"   /* its own state's view: ObjectHitOwn */
+
 _Static_assert(sizeof(ObjectHitOwn) == OBJECT_OWN_BYTES, "the hit tests' places end the own state");
 static inline ObjectHitOwn *object_hit_own(Object *o) { return OBJECT_OWN(ObjectHitOwn, o); }
 
@@ -162,7 +148,6 @@ int object_find_free(unsigned first, unsigned end);
 bool object_load_record(unsigned slot);
 /* The start of most kinds: loads the record when the object has no state yet; true when it did (the object is new). */
 bool object_load_if_new(unsigned slot);
-
 
 /* ---- the common items (items.c): the objects of the objects' overlay every stage carries ---- */
 typedef void (*ItemHandler)(unsigned slot);
@@ -325,6 +310,8 @@ void object_kind_30(unsigned slot);   /* @routine 025D:0C0 LoadRecordRandomLiftT
 void object_kind_2e(unsigned slot);   /* @routine 025A:6CF StartAtX120OrApplyVelocity */
 void object_kind_31(unsigned slot);   /* @routine 025B:182 LoadRecordAtPlayerPlace */
 void object_kind_29(unsigned slot);   /* @routine 025C:2C9 SoundWhenHurtThenByStateBADE (the boss's fireball) */
+void stage1_kind_2b(unsigned slot);   /* @routine 025B:36F (the stage's close; object/stage1_end.c) */
+void stage1_kind_2d(unsigned slot);   /* @routine 025C:6B9 (a flyer; object/stage1_end.c) */
 void object_kind_2a(unsigned slot);   /* @routine 025C:534 LoadRecordThrowByNumber (and states 1 and 2) */
 void object_kind_debris(unsigned slot);   /* @routine 0519:36D StepFallingItem (kinds $9B on: what an enemy turns into) */
 void object_kind_2c(unsigned slot);   /* @routine 025A:6BA LoadRecordOrCapPlayerX */

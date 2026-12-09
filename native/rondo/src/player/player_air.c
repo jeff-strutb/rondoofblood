@@ -9,8 +9,6 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "object/item_views.h"
@@ -18,6 +16,7 @@
 #include "player/player_camera.h"
 #include "player/player_internal.h"
 #include "player/player_state.h"
+#include "system/fault.h"
 
 enum {
     FRAME_AIR_ATTACK_END = 0x12,        /* the frame he shows when an attack in the air ends */
@@ -717,8 +716,8 @@ void player_state_air(void)
     default:
         /* RichterAirSteps (the disc, sector $1BA offset $3C3, richter_fall.c RichterStateAir) has four words, ABE6 AA56 AA9E
            AAB5 (steps 0 to 3: air_step0, 1, 2, 3); the word after them is 88AD, not code of the overlay. */
-        fprintf(stderr, "player_state_air: step %u, the table has 4 steps (0 to 3)\n", (unsigned)SUBSTATE(richter()));
-        exit(1);
+        fault("player_state_air", "step", SUBSTATE(richter()), 4);
+        break;
     }
 }
 

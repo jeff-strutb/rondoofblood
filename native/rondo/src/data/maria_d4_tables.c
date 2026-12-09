@@ -1,26 +1,16 @@
 /*
  * maria_d4_tables.c: the readers of the tables of Maria's crash and item objects (maria_d4_tables.h), over the tables as the game
- * holds them (maria_d4_data.h, written by tools/tablegen/gen_maria_d4.c). An index past a table's domain ends the run with the
- * table's name.
+ * holds them (maria_d4_data.h, written by tools/tablegen/gen_maria_d4.c). An index past a table's domain is a fault
+ * (system/fault.h), and the reader reads the table's first entry.
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "data/maria_d4_data.h"
 #include "data/maria_d4_tables.h"
-
-static void no_element(const char *table, unsigned index)
-{
-    fprintf(stderr, "rondo: Maria's crash and item table %s has no element %u\n", table, index);
-    exit(1);
-}
+#include "system/fault.h"
 
 #define TABLE(type, name, field) \
     type name(unsigned index) \
     { \
-        if (index >= sizeof maria_d4_data.field / sizeof maria_d4_data.field[0]) \
-            no_element(#field, index); \
-        return maria_d4_data.field[index]; \
+        return maria_d4_data.field[fault_index(#name, #field, index, sizeof maria_d4_data.field / sizeof maria_d4_data.field[0])]; \
     }
 
 TABLE(uint8_t, maria_crash0_piece_frame, crash0_piece_frames)

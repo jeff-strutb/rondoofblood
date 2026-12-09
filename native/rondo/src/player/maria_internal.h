@@ -16,8 +16,6 @@
 
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "data/maria_tables.h"
 #include "object/object.h"
@@ -52,14 +50,6 @@ typedef enum MariaState {
 static inline Object *maria(void)
 {
     return &g.objects[PLAYER_SLOT];
-}
-
-/* A state, step or kind past the end of the table the original's routine dispatches by: the original has no routine there (its table ends),
-   so the run stops with the routine's name, the value and the table's word count. */
-static inline __attribute__((noreturn)) void maria_stop_past_table(const char *routine, unsigned value, unsigned words)
-{
-    fprintf(stderr, "rondo: %s is given %u, but its table has %u words\n", routine, value, words);
-    exit(1);
 }
 
 /* The reference tests an object's Y high byte against 1 (past the bottom of the first screen down) and $FF (above the top): the

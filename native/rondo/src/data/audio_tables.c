@@ -1,40 +1,30 @@
 /*
  * audio_tables.c: the readers of the sound driver's tables and songs (audio_tables.h), over the tables as the game holds them
- * (audio_data.h, written by tools/tablegen). An index outside what a table holds is a driver's misuse: the run ends with a
- * message.
+ * (audio_data.h, written by tools/tablegen). An index outside what a table holds is a driver's misuse: a fault (system/fault.h),
+ * and the reader reads the table's first entry.
  */
-#include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 #include "data/audio_data.h"
 #include "data/audio_tables.h"
 #include "data/data_internal.h"
-
-static void outside(const char *what, unsigned index)
-{
-    fprintf(stderr, "rondo: the sound driver read %s %u, outside its table\n", what, index);
-    exit(1);
-}
+#include "system/fault.h"
 
 const SongCommand *song_command(SongPos at)
 {
-    if (at >= audio_data.song_command_count)
-        outside("song command", at);
+    at = (SongPos)fault_index("song_command", "song command", at, audio_data.song_command_count);
     return &audio_data.song_commands[at];
 }
 
 uint16_t period_word(unsigned note)
 {
-    if (note >= AUDIO_PERIODS)
-        outside("period", note);
+    note = fault_index("period_word", "period", note, AUDIO_PERIODS);
     return audio_data.periods[note];
 }
 
 uint16_t modulation_word(unsigned step)
 {
-    if (step >= AUDIO_MODULATION_WORDS)
-        outside("modulation word", step);
+    step = fault_index("modulation_word", "modulation word", step, AUDIO_MODULATION_WORDS);
     return audio_data.modulation[step];
 }
 
@@ -47,49 +37,43 @@ uint8_t pan_balance(bool second, unsigned pan)
 {
     unsigned index = (second ? BALANCES_PER_SET : 0u) + pan;
 
-    if (index >= AUDIO_BALANCE_BYTES)
-        outside("balance", index);
+    index = fault_index("pan_balance", "balance", index, AUDIO_BALANCE_BYTES);
     return audio_data.balances[index];
 }
 
 AttackPreset attack_preset(unsigned preset)
 {
-    if (preset >= AUDIO_ATTACK_PRESETS)
-        outside("attack preset", preset);
+    preset = fault_index("attack_preset", "attack preset", preset, AUDIO_ATTACK_PRESETS);
     return audio_data.attack_presets[preset];
 }
 
 uint8_t decay_rate_preset(unsigned index)
 {
-    if (index >= AUDIO_DECAY_RATES)
-        outside("decay rate", index);
+    index = fault_index("decay_rate_preset", "decay rate", index, AUDIO_DECAY_RATES);
     return audio_data.decay_rates[index];
 }
 
 void wave_steps(uint8_t wave, uint8_t steps[32])
 {
-    if (wave >= AUDIO_WAVES)
-        outside("waveform", wave);
+    wave = (uint8_t)fault_index("wave_steps", "waveform", wave, AUDIO_WAVES);
     memcpy(steps, audio_data.waves[wave], 32);
 }
 
 EffectEntry effect_entry(unsigned command)
 {
-    if (command >= AUDIO_EFFECTS)
-        outside("effect", command);
+    command = fault_index("effect_entry", "effect", command, AUDIO_EFFECTS);
     return audio_data.effects[command];
 }
 
 SongPos music_sequence(unsigned music, unsigned channel)
 {
-    if (music >= AUDIO_MUSICS || channel >= AUDIO_MUSIC_CHANNELS)
-        outside("music", music);
+    music = fault_index("music_sequence", "music", music, AUDIO_MUSICS);
+    channel = fault_index("music_sequence", "channel", channel, AUDIO_MUSIC_CHANNELS);
     return audio_data.music[music][channel];
 }
 
 VoiceEntry voice_entry(bool second, unsigned index)
 {
-    if (index >= (second ? AUDIO_VOICES_SECOND : AUDIO_VOICES_FIRST))
-        outside(second ? "second voice" : "first voice", index);
+    index = fault_index("voice_entry", second ? "second voice" : "first voice", index, second ? AUDIO_VOICES_SECOND : AUDIO_VOICES_FIRST);
     return second ? audio_data.voices_second[index] : audio_data.voices_first[index];
 }

@@ -11,6 +11,7 @@
 #include "audio/audio.h"
 #include "menu/menu.h"
 #include "menu/menu_internal.h"
+#include "system/fault.h"
 #include "system/state.h"
 #include "system/wait.h"
 #include "system/channels.h"
@@ -300,8 +301,10 @@ WaitRun title_frame(void)
     }
     /* the original's table (00C1:802E) holds 13 words, sub-modes 0 to 12; the two words after it (0x1E20, 0x2040) are the bytes of
        the next code */
-    if (g.game_sub_mode >= sizeof steps / sizeof steps[0])
-        menu_stop("title_frame", g.game_sub_mode, sizeof steps / sizeof steps[0]);
+    if (g.game_sub_mode >= sizeof steps / sizeof steps[0]) {
+        fault("title_frame", "sub-mode", g.game_sub_mode, sizeof steps / sizeof steps[0]);
+        return WAIT_DONE;
+    }
     steps[g.game_sub_mode]();
     return WAIT_DONE;
 }

@@ -4,8 +4,6 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/standins_done_tables.h"
@@ -16,6 +14,7 @@
 #include "object/terrain_grid.h"
 #include "player/player_objects.h"
 #include "player/player_state.h"
+#include "system/fault.h"
 #include "system/stage.h"
 #include "system/state.h"
 #include "video/video.h"
@@ -59,8 +58,8 @@ static void and_tile_word(unsigned tile, unsigned word, uint16_t mask)
     uint16_t value;
 
     if (tile >= TILE_COUNT) {
-        fprintf(stderr, "rondo: stage_clear_bit_rows: tile %u, the store has %u\n", tile, (unsigned)TILE_COUNT);
-        exit(1);
+        fault("and_tile_word", "tile", tile, TILE_COUNT);
+        return;
     }
     value = (uint16_t)(tile_word(tile, word) & mask);
     tile_words_put(tile, word, &value, 1);

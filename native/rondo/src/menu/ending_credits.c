@@ -10,6 +10,7 @@
 #include "menu/ending.h"
 #include "menu/menu_internal.h"
 #include "system/channels.h"
+#include "system/fault.h"
 #include "system/state.h"
 
 enum {
@@ -42,11 +43,13 @@ enum {
 /* The original's rising objects of kinds $0A and $20 add a delay to the byte at $345F plus their own number, which is the
    animation timer of the object before them (the column of animation timers starts at $3460). For object 0 that address is the
    byte before the column, the last slot's animation step, which is no timer: the only objects of these kinds are 3 (kind $0A)
-   and 5 (kind $20) (the ending's place commands, gen/ending_data.c), so object 0 stops the run. */
+   and 5 (kind $20) (the ending's place commands, gen/ending_data.c), so object 0 is a fault and gets its own timer. */
 static uint8_t *timer_before(unsigned object)
 {
-    if (object == 0)
-        menu_stop("EndingRiseFrame32: the animation timer before object 0", object, 0);
+    if (object == 0) {
+        fault("EndingRiseFrame32", "object (the animation timer before object 0)", object, 0);
+        return &g.objects[0].anim_timer;
+    }
     return &g.objects[object - 1].anim_timer;
 }
 

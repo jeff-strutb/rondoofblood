@@ -2,10 +2,8 @@
  * stage10s.c: zStage 10's secret route's object overlay (the record's sector 10C9 set): the dispatch by kind of its table at
  * $AB4A (kinds $01 to $30), which names the same common objects as the other stages' (the candle, the things an enemy drops, the
  * debris, the thrown item, the score marker, the gate and the tile piece) and the stage's own kinds. A kind past the table's last
- * entry stops the run with a message.
+ * entry is a fault (system/fault.h).
  */
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "object/gate.h"
 #include "object/object.h"
@@ -14,6 +12,7 @@
 #include "object/stage2s.h"
 #include "object/stage10s.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 
 #define STAGE10S_LAST_KIND 0x30u           /* the table at $AB4A has 48 entries, kinds $01 to $30 */
 
@@ -30,11 +29,7 @@ static void dispatch(unsigned slot)
 
     /* the table has the entries for kinds $01 to $30 (48 words on the disc, sector $10C9 at $AB4A: $A329 .. $BE6C); the two words past
      * them are $0060 and $0100, which name no code in the overlay */
-    if (entry > STAGE10S_LAST_KIND) {
-        fprintf(stderr, "rondo: stage10s dispatch: object kind $%02X reads table entry %u, past the last (%u)\n", kind, entry,
-                (unsigned)STAGE10S_LAST_KIND);
-        exit(1);
-    }
+    entry = fault_index("stage10s dispatch", "kind's table entry", entry, STAGE10S_LAST_KIND + 1u);
 
     switch (entry) {
     case 0x00: break;

@@ -8,6 +8,10 @@
 
 #include "object/object.h"
 
+/* ---- stage5_extra.c ---- */
+void stage5_kind_27(unsigned slot);     /* @routine 093C:3FF */
+void stage5_kind_2d(unsigned slot);     /* @routine 093D:6A4 */
+
 /* ---- stage5_e.c: the drops, doors, lift platform, fish and summoner ---- */
 void stage5_kind_30(unsigned slot);     /* @routine 0940:1AC ByState0940D9AC (the lift platform) */
 void stage5_kind_3d(unsigned slot);     /* @routine 0940:0CB SplashOfDrop0940 */

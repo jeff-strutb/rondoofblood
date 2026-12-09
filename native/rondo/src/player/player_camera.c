@@ -9,11 +9,10 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "data/player_camera_tables.h"
 #include "player/player_camera_internal.h"
+#include "system/fault.h"
 
 enum {
     LEVEL_END_FROM_X = 0xC0,            /* in the last stretch of the screen at the level's end: $C0 up to $EB */
@@ -202,8 +201,8 @@ static void camera_mode_run(void)
         /* CameraModeHandlers (the disc, sector $47 offset $689, object/camera.c CameraModeDispatch) has 30 words, 678E 6A0F 678E 678E
            6722 ... 66C5 6A0F ... 678E (modes 0 to 29, each one of the four handlers); the two after them are 7E9C and 9C3E, which
            are not handlers, so a mode of 30 or more (its bit 7 falls off, as the original doubled the mode in a byte) has none. */
-        fprintf(stderr, "camera_mode_run: camera mode %u, the table has 30 modes (0 to 29)\n", (unsigned)(g.camera_mode & 0x7Fu));
-        exit(1);
+        fault("camera_mode_run", "camera mode", g.camera_mode & 0x7Fu, 30);
+        break;
     }
 }
 
@@ -227,12 +226,8 @@ WaitRun player_camera_frame(void)
         o->vx = (int16_t)(o->vx + g.push_x);
     if (g.player_push & PUSH_ADDS_Y) {
         o->vy = (int16_t)(o->vy + g.push_y);
-        if (g.anchor_object >= OBJECT_END) {
-            fprintf(stderr, "player_camera_frame: anchor object %u, the objects are 0 to %u\n", (unsigned)g.anchor_object, OBJECT_END - 1u);
-            exit(1);
-        }
         /* The anchor's Y fraction, taken by him and by the scroll (the reference: OBJ_Y_FRAC + anchor into OBJ_Y_FRAC and ScrollYFrac). */
-        set_fraction(&o->y, (uint8_t)g.objects[g.anchor_object].y);
+        set_fraction(&o->y, (uint8_t)g.objects[fault_index("player_camera_frame", "anchor object", g.anchor_object, OBJECT_END)].y);
         set_fraction(&g.scroll_y[0], (uint8_t)o->y);
     }
     if (g.player_push & PUSH_LIFTS_SCROLL) {

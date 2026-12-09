@@ -6,14 +6,13 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage3s_tables.h"
 #include "math/math.h"
 #include "object/stage3s.h"
 #include "system/channels.h"
+#include "system/fault.h"
 #include "system/progress.h"
 
 /*
@@ -136,8 +135,8 @@ void stage3s_kind_29(unsigned slot)
             o->state--;
         break;
     default:     /* the original's table at $B1C3 has the three states (ref enemies_l6_tables.c:417) */
-        fprintf(stderr, "rondo: stage3s_kind_29: state %u is past the last (2)\n", (unsigned)o->state);
-        exit(1);
+        fault("stage3s_kind_29", "state", o->state, 3);
+        break;
     }
 }
 
@@ -167,8 +166,8 @@ void stage3s_kind_2a(unsigned slot)
             o->state--;
         break;
     default:     /* the original's table at $B25E has the three states (ref enemies_l6_tables.c:448) */
-        fprintf(stderr, "rondo: stage3s_kind_2a: state %u is past the last (2)\n", (unsigned)o->state);
-        exit(1);
+        fault("stage3s_kind_2a", "state", o->state, 3);
+        break;
     }
 }
 

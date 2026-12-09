@@ -12,40 +12,22 @@
 #include "object/stage2.h"
 #include "object/stage5.h"
 #include "player/player.h"
-#include "object/stage5_stop.h"
+#include "system/fault.h"
 
-/* The summoner (kind $3C) and its minions. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t summoner;                   /* a minion: the slot of the summoner that started it */
-    uint8_t pick;                       /* the summoner: which of two minions it summons */
-    uint8_t minion;                     /* the summoner: the slot of the minion it started */
-} Summoning;
-OBJECT_OWN_FITS(Summoning);
+#include "object/stage5_e_own.h"   /* its own state's views: Summoning, Stage5OneByte, FloatingPlatform, Fish */
+
 #define SUMMON_PICK(o) (OBJECT_OWN(Summoning, o)->pick)
 #define SUMMON_MINION(o) (OBJECT_OWN(Summoning, o)->minion)
 #define MINION_SUMMONER(o) (OBJECT_OWN(Summoning, o)->summoner)
-/* Kind $3F, the drip emitter, and kind $45, the fish spawner: frames to the next; kinds $3D and $3E: the slot of the drop they
-   follow. */
-typedef OBJECT_OWN_VIEW { uint8_t first; } Stage5OneByte;
-OBJECT_OWN_FITS(Stage5OneByte);
+
 #define DRIP_WAIT(o) (OBJECT_OWN(Stage5OneByte, o)->first)
 #define DROP_SLOT(o) (OBJECT_OWN(Stage5OneByte, o)->first)
 #define SPAWN_WAIT(o) (OBJECT_OWN(Stage5OneByte, o)->first)
-/* Kind $30, the platform. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t stood_on;                   /* 1 while the player has been on it */
-    uint8_t wait;                       /* frames it floats before it carries the player */
-    uint8_t turns;                      /* the turns its drift has made */
-} FloatingPlatform;
-OBJECT_OWN_FITS(FloatingPlatform);
+
 #define PLATFORM_STOOD_ON(o) (OBJECT_OWN(FloatingPlatform, o)->stood_on)
 #define PLATFORM_WAIT(o) (OBJECT_OWN(FloatingPlatform, o)->wait)
 #define PLATFORM_TURNS(o) (OBJECT_OWN(FloatingPlatform, o)->turns)
-/* Kind $46, the fish. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t paling;                     /* frames its paling has left (only this file reads or writes it; the fish's state 0 sets it) */
-} Fish;
-OBJECT_OWN_FITS(Fish);
+
 #define FISH_PALING(o) (OBJECT_OWN(Fish, o)->paling)
 
 #define FIND_DROP_FIRST 0x30u           /* the drip emitter's slots $30 to $33 */
@@ -115,7 +97,7 @@ void stage5_by_substate_summon(unsigned slot)
             end_summon(o);
         break;
     default:
-        stage5_stop("BySubstate0940D81C", "substate", (unsigned)(o->substate), 3u);
+        fault("BySubstate0940D81C", "substate", (unsigned)(o->substate), 3u);
         break;
     }
 }
@@ -410,7 +392,7 @@ void stage5_kind_30(unsigned slot)
     case 2: float_then_next(slot); break;
     case 3: ride_and_carry_player(slot); break;
     default:
-        stage5_stop("ByState0940D9AC", "state", (unsigned)(g.objects[slot].state), 4u);
+        fault("ByState0940D9AC", "state", (unsigned)(g.objects[slot].state), 4u);
         break;
     }
 }

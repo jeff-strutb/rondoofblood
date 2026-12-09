@@ -10,6 +10,7 @@
 #include "player/maria_e2.h"
 #include "player/maria_kinds.h"
 #include "player/maria_objects_internal.h"
+#include "system/fault.h"
 
 enum { MARIA_OBJECT_KINDS = 25 };       /* the words of MariaObjectHandlers */
 
@@ -52,7 +53,8 @@ static void run_object_slot(unsigned slot)
     default:
         /* MariaObjectHandlers ($C73B, read from the disc) has 25 words, kind 0 ($C703, MariaObjectSlot) to kind 24 ($DD13); what
            follows ($E420, $7CC4) is not entries: a kind from 25 on has no routine in the original */
-        maria_stop_past_table("maria_run_object_slot", g.objects[slot].kind, MARIA_OBJECT_KINDS);
+        fault("maria_run_object_slot", "kind", g.objects[slot].kind, MARIA_OBJECT_KINDS);
+        break;
     }
 }
 

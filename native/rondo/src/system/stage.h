@@ -43,6 +43,13 @@ const uint16_t *stage_kept_vram(void);
 struct Overlay;
 const struct Overlay *stage_overlay(void);
 
+/* The stage frame's sub-modes 0 to 4 (system/stage_frame.c dispatches by g.game_sub_mode). Each is a routine that can wait. */
+WaitRun stage_sub_start(void);          /* @routine 024D:02D StageStart (system/stage_start.c) */
+WaitRun stage_sub_play(void);           /* @routine 024D:1BA StageSubStepPlay (system/stage_play.c) */
+WaitRun stage_sub_entrance(void);       /* @routine 024D:2E5 StageEntranceStep (system/stage_flow.c) */
+WaitRun stage_sub_cleared(void);        /* @routine 024D:400 StageClearedByKind (system/stage_flow.c) */
+WaitRun stage_sub_death(void);          /* @routine 024D:7A1 StageDeathByStep (system/stage_flow.c) */
+
 /* ---- from the areas that own them ---- */
 /* From the object system: @routine 0259:000 RunObjects: the frame's objects; @routine 024E:... StepStageEnding. */
 WaitRun objects_run(void);

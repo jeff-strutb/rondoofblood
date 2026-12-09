@@ -3,15 +3,13 @@
  * frame (5), the stage cleared (6), back to the title. The modes of death, game over, the screens and the ending are
  * in mode_screens.c.
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "audio/audio.h"
 #include "data/data.h"
 #include "data/system_tables.h"
 #include "system/channels.h"
 #include "system/dev_start.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 #include "system/mode.h"
 #include "system/overlay.h"
 #include "system/reset.h"
@@ -65,10 +63,10 @@ static void mark_stage(uint8_t *table)
 
     stage_clear_bit(&byte, &bit);
     /* byte is level / 2 + 5 for the second character: the game's levels are 0 to 8, so byte is at most 4 + 5 = 9, inside the
-       10 bytes of the table; a level of 10 or more would write past it, and stops the run */
+       10 bytes of the table; a level of 10 or more would write past it: it is a fault, and nothing is marked */
     if (byte >= SAVE_STAGE_BYTES) {
-        fprintf(stderr, "rondo: mark_stage: stage level %u marks byte %u, past the table's %u bytes\n", (unsigned)g.stage.level, byte, (unsigned)SAVE_STAGE_BYTES);
-        exit(1);
+        fault("mark_stage", "byte", byte, SAVE_STAGE_BYTES);
+        return;
     }
     table[byte] |= bit;
 }
@@ -168,11 +166,8 @@ static WaitRun stage_done(void)
         sound_stop_all();
         if (g.save_slot.chosen) {
             (void)save_progress();
-            if (g.save_slot.index >= SAVE_SLOTS) {   /* the slot is not "none" here: the original's file has those three slots and no wrap */
-                fprintf(stderr, "rondo: stage_done: save slot %d is past the %u slots\n", (int)g.save_slot.index, (unsigned)SAVE_SLOTS);
-                exit(1);
-            }
-            if (g.save_file.slots[g.save_slot.index].bonus_seen != 0) {
+            /* the slot is not "none" here: the original's file has those three slots and no wrap */
+            if (g.save_file.slots[fault_index("stage_done", "save slot", g.save_slot.index, SAVE_SLOTS)].bonus_seen != 0) {
                 (void)mode_next();
                 return WAIT_DONE;
             }

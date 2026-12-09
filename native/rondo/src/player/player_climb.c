@@ -9,13 +9,12 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "player/player_air.h"
 #include "player/player_camera.h"
 #include "player/player_internal.h"
 #include "player/player_state.h"
+#include "system/fault.h"
 
 enum {
     FIRST_CLIMB_STATE = 5, FIRST_HIGH_CLIMB_STATE = 7,
@@ -362,8 +361,8 @@ void player_state_climb_low(void)
     default:
         /* RichterClimbLowSteps (the disc, sector $1BA offset $75A) has six words, B043 B0C6 B0E5 B151 B1AA B1B3 (steps 0 to 5); the
            two after them are C020 and ADA4, not handlers. */
-        fprintf(stderr, "player_state_climb_low: step %u, the table has 6 steps (0 to 5)\n", (unsigned)SUBSTATE(richter()));
-        exit(1);
+        fault("player_state_climb_low", "step", SUBSTATE(richter()), 6);
+        break;
     }
 }
 
@@ -394,7 +393,7 @@ void player_state_climb_high(void)
     default:
         /* RichterClimbHighSteps (the disc, sector $1BB offset $1BC) has six words, B1C8 B0C6 B0E5 B1B3 B1AA B1B3 (steps 0 to 5); the
            two after them are 6620 and 20AF, not handlers. */
-        fprintf(stderr, "player_state_climb_high: step %u, the table has 6 steps (0 to 5)\n", (unsigned)SUBSTATE(richter()));
-        exit(1);
+        fault("player_state_climb_high", "step", SUBSTATE(richter()), 6);
+        break;
     }
 }

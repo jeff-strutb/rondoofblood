@@ -12,6 +12,7 @@
 #include "menu/menu_internal.h"
 #include "system/channels.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 #include "system/pad.h"
 #include "system/reset.h"
 #include "system/stage.h"
@@ -155,7 +156,8 @@ WaitRun title_screen_frame(void)
         break;
     default:
         /* the original's table (00C1:81FF) holds 3 words, sub-modes 0 to 2; the next two (0x0920, 0x9C40) are not code of the routine */
-        menu_stop("title_screen_frame", g.game_sub_mode, 3);
+        fault("title_screen_frame", "sub-mode", g.game_sub_mode, 3);
+        break;
     }
     return WAIT_DONE;
 }

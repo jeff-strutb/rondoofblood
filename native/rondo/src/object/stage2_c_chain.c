@@ -22,26 +22,14 @@
 #define POOL_END 0x29u
 #define FLICKER 0x10u                   /* sprite attribute bit 4 */
 
-/* A segment's own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t angle;                      /* the segment's angle on the creature */
-    int16_t swing_speed;                /* 8.8 signed, in angle steps a frame; negative when swinging back */
-    uint8_t head_list;                  /* the head's list number (0 to 2); the flying head's swing size */
-    uint8_t remains_count;              /* pieces thrown so far */
-} Stage2Segment;
-OBJECT_OWN_FITS(Stage2Segment);
+#include "object/stage2_c_chain_own.h"   /* its own state's views: Stage2Segment, WobblingShot */
+
 #define ANGLE(o) (OBJECT_OWN(Stage2Segment, o)->angle)
 #define HEAD_LIST(o) (OBJECT_OWN(Stage2Segment, o)->head_list)
 #define REMAINS_COUNT(o) (OBJECT_OWN(Stage2Segment, o)->remains_count)
 static inline int16_t chain_swing_speed(const Object *o) { return OBJECT_OWN(const Stage2Segment, o)->swing_speed; }
 static inline void chain_set_swing_speed(Object *o, int16_t speed) { OBJECT_OWN(Stage2Segment, o)->swing_speed = speed; }
-/* The wobbling shot's (kind $3B) own state. */
-typedef OBJECT_OWN_VIEW {
-    int16_t drift;                      /* its drift down, 8.8 signed, added to Y each frame */
-    uint8_t flip;                       /* flips between $00 and $80 each frame */
-    uint8_t wobble_angle;               /* the angle of its sine wobble */
-} WobblingShot;
-OBJECT_OWN_FITS(WobblingShot);
+
 static inline int16_t shot_drift(const Object *o) { return OBJECT_OWN(const WobblingShot, o)->drift; }
 static inline void shot_set_drift(Object *o, uint16_t drift) { OBJECT_OWN(WobblingShot, o)->drift = (int16_t)drift; }
 #define SHOT_WOBBLE_ANGLE(o) (OBJECT_OWN(WobblingShot, o)->wobble_angle)

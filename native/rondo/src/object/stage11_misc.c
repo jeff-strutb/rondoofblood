@@ -67,12 +67,7 @@ void stage11_kind_2c(unsigned slot)
     o->facing_left = lead->facing_left;
 }
 
-/* Kind $2D's own state: the picture it shows, then the frames it falls for. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t picture;                    /* place 0 (work_d): its frame's entry (0 to 4) */
-    uint8_t life;                       /* place 1 (work_e): frames before it becomes debris */
-} Stage11Faller;
-OBJECT_OWN_FITS(Stage11Faller);
+#include "object/stage11_misc_own.h"   /* its own state's view: Stage11Faller */
 
 #define FALLER_DEBRIS_KIND 0x9B
 #define FALLER_LAND_ROW 0xD0u
@@ -220,7 +215,6 @@ void stage11_kind_37(unsigned slot)
     o->facing_left = lead->facing_left;
     o->hitbox_on = lead->hitbox_on;
 }
-
 
 /*
  * @routine 117B:3C0 CopyRowsThenClear117B

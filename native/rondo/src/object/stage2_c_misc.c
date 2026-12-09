@@ -15,20 +15,11 @@
 #define SPAWN_END 0x40u
 #define SPAWNED_KIND 0xAF               /* what the emitter starts */
 
-/* The emitter's own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t timer;
-    uint8_t point;                      /* the emitter's point counter */
-} Stage2Emitter;
-OBJECT_OWN_FITS(Stage2Emitter);
+#include "object/stage2_c_misc_own.h"   /* its own state's views: Stage2Emitter, Stage2Sinker */
+
 #define TIMER(o) (OBJECT_OWN(Stage2Emitter, o)->timer)
 #define POINT(o) (OBJECT_OWN(Stage2Emitter, o)->point)
 
-/* The sinking object's (kind $2D) own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t rest_row;                   /* the row within its screen it starts at and returns to when its list ends */
-} Stage2Sinker;
-OBJECT_OWN_FITS(Stage2Sinker);
 #define REST_ROW(o) (OBJECT_OWN(Stage2Sinker, o)->rest_row)
 
 /*

@@ -189,7 +189,7 @@ static void use_item_eight(void)
  * @routine 01BC:134 RichterUseItemPaid
  * WHAT IT DOES: The use of the item in hand from the hearts on: with the hearts the item costs, the item's own way of being
  * used (thrown, or items 6, 7 and 8); too few hearts, or an item that is the whip (0 and 1), and he attacks with the whip
- * (an item past 8 stops the run in player_item_use_cost). In every case he attacks: g.attack_kind says with what.
+ * (an item past 8 is a fault in player_item_use_cost). In every case he attacks: g.attack_kind says with what.
  * WAITS: no.
  */
 void player_use_item_paid(void)

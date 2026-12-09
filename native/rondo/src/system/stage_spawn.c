@@ -3,11 +3,10 @@
  * spawn tables names an object slot, which is emptied and given the row's frame, sprite set and position low bytes (the tables are
  * read by data/system_tables.h).
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "data/system_tables.h"
+#include "hud/hud.h"
 #include "object/object.h"
+#include "system/fault.h"
 #include "system/stage.h"
 #include "system/state.h"
 
@@ -25,8 +24,8 @@ void object_spawn_stage_row(unsigned row)
         return;
     s = slot;
     if (s >= OBJECT_SLOTS) {           /* the table's slot is a byte; the object columns have OBJECT_SLOTS (88) slots */
-        fprintf(stderr, "rondo: object_spawn_stage_row: row %u names slot %u, past the %u slots\n", row, s, (unsigned)OBJECT_SLOTS);
-        exit(1);
+        fault("object_spawn_stage_row", "slot", s, OBJECT_SLOTS);
+        return;
     }
     object_clear(s);       /* @routine 0046:1E7 ClearObjectInY: the slot emptied */
     g.objects[s].frame = frame;

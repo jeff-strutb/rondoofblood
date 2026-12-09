@@ -10,6 +10,7 @@
 #include "object/stage8.h"
 #include "object/tile_piece.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 
 /*
  * @routine 0D59:313 DispatchByKind0D59 (the table is at $AB77; kind 0 does nothing)
@@ -98,7 +99,7 @@ static void dispatch(unsigned slot)
     case 0x25: stage8_kind_25(slot); break;
     case 0x26: stage8_kind_26(slot); break;
     case 0x27: stage8_kind_27(slot); break;
-    default: stage8_stop("stage 8 dispatch", "entry", entry, 0x60); break;   /* the table ends at kind $5F; the original reads code bytes past it */
+    default: fault("stage 8 dispatch", "entry", entry, 0x60); break;   /* the table ends at kind $5F; the original reads code bytes past it */
     }
 }
 

@@ -4,12 +4,10 @@
  * the disc and written here; and its frame lists, the piece's speeds and the pattern table, over the tables as the game holds them
  * (secret_pickup_data.h, written by tools/tablegen).
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "data/secret_pickup_data.h"
 #include "data/secret_pickup_tables.h"
 #include "data/data_internal.h"
+#include "system/fault.h"
 
 typedef struct PickupPlaces {
     bool present;
@@ -43,8 +41,8 @@ const SecretPickup *secret_pickup_of(ObjectTablesStage stage)
 static const SecretPickupTables *tables(ObjectTablesStage stage)
 {
     if ((unsigned)stage >= OBJECT_TABLES_STAGES || !secret_pickup_tables[stage]) {
-        fprintf(stderr, "rondo: %s has no secret pickup tables\n", object_tables_stage_name(stage));
-        exit(1);
+        fault("secret_pickup_tables", "stage", (unsigned)stage, OBJECT_TABLES_STAGES);
+        return secret_pickup_tables[OBJECT_TABLES_STAGE2S];     /* the first stage that has them */
     }
     return secret_pickup_tables[stage];
 }
@@ -101,9 +99,6 @@ int16_t secret_piece_vy(ObjectTablesStage stage, unsigned pick)
    @routine 18DA:29F ErodeVramWords18DA29F */
 TileWord secret_pickup_pattern_word(ObjectTablesStage stage, unsigned pattern, unsigned word)
 {
-    if (word >= SECRET_PICKUP_PATTERN_WORDS) {
-        fprintf(stderr, "rondo: the pickup's pattern has no word %u\n", word);
-        exit(1);
-    }
+    word = fault_index("secret_pickup_pattern_word", "word", word, SECRET_PICKUP_PATTERN_WORDS);
     return tables(stage)->pattern_words[pattern & 7u][word];
 }

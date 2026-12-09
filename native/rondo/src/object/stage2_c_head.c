@@ -6,26 +6,16 @@
  * The head's states: 0 sets it up, 1 aims it, 2 swells the swing, 3 shrinks it, 4 falls. The swing is two sizes
  * (head_size_x and head_size_y) the body is placed at, at the angle ANGLE.
  */
-#include <stdio.h>
-#include <stdlib.h>
 #include "audio/audio.h"
 #include "data/stage2_c_tables.h"
 #include "math/math.h"
 #include "object/object.h"
 #include "object/stage2_c.h"
+#include "system/fault.h"
 #include "system/progress.h"
 
-/* The head's own state. */
-typedef OBJECT_OWN_VIEW {
-    uint16_t turn;                      /* the body's angle on the swing, 8.8 (the step adds to the whole word, the carry running up) */
-    uint16_t size_x;                    /* the swing's size along X, 8.8 */
-    uint16_t size_y;                    /* the swing's size along Y, 8.8 */
-    uint8_t aim_angle;                  /* the angle from the body to the player, when the head is aimed */
-    uint8_t count;
-    uint8_t saved_substate;
-    uint8_t angle_step;                 /* how far the angle steps a frame */
-} Stage2Head;
-OBJECT_OWN_FITS(Stage2Head);
+#include "object/stage2_c_head_own.h"   /* its own state's view: Stage2Head */
+
 #define ANGLE(o) ((uint8_t)(OBJECT_OWN(Stage2Head, o)->turn >> 8))      /* the whole part of the turn: the angle */
 #define AIM_ANGLE(o) (OBJECT_OWN(Stage2Head, o)->aim_angle)
 #define SAVED_SUBSTATE(o) (OBJECT_OWN(Stage2Head, o)->saved_substate)
@@ -338,8 +328,8 @@ void stage2_kind_49(unsigned slot)
     case 3: flying_head_shrink(slot); break;
     case 4: flying_head_fall(slot); break;
     default:
-        fprintf(stderr, "rondo: stage2_kind_49: state %u is past the last (4)\n", (unsigned)g.objects[slot].state);
-        exit(1);
+        fault("stage2_kind_49", "state", g.objects[slot].state, 5);
+        break;
     }
 }
 

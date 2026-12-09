@@ -6,17 +6,17 @@
  *   kind 3  steps a list of video-memory copies (the channel's word is its place in the list: the step's number);
  *   any other kind runs one video-memory list and frees the channel.
  *
- * The original's kind 1 (a list of video-memory lists with a hold between them) has no native form: a channel of that kind stops the run.
+ * The original's kind 1 (a list of video-memory lists with a hold between them) has no native form: a channel of that kind is a fault,
+ * and the channel is freed.
  */
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "data/system_lists_tables.h"
 #include "data/video_tables.h"
 #include "object/terrain_grid.h"
 #include "system/channels.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 #include "system/stage.h"
 #include "system/state.h"
 #include "video/video.h"
@@ -51,8 +51,8 @@ STATE_KEEP(list_anchor_y);
 void list_channel_anchor(uint8_t channel, int x, int y)
 {
     if (channel >= LIST_CHANNELS) {
-        fprintf(stderr, "rondo: list_channel_anchor: channel %u\n", (unsigned)channel);
-        exit(1);
+        fault("list_channel_anchor", "channel", channel, LIST_CHANNELS);
+        return;
     }
     list_anchor_x[channel] = x;
     list_anchor_y[channel] = y;
@@ -179,8 +179,9 @@ static void run_channel(ListChannel *c)
     if (c->kind == KIND_LIST_OF_LISTS) {
         /* The original's kind 1 plays a list of VRAM lists with a hold between them, from the overlay's table of channel lists at $9800
            (menu/list_channels_census.c run_list_channel); the stage's data has no such lists, so there is nothing to play */
-        fprintf(stderr, "rondo: stage_channels_frame: list channel kind 1 (a list of VRAM lists) has no native form (list %u)\n", (unsigned)c->list);
-        exit(1);
+        fault("run_channel", "list channel kind 1 (a list of VRAM lists), list", c->list, 0);
+        free_channel(c);
+        return;
     }
     if (c->kind == KIND_COPIES) {
         run_copies(c);

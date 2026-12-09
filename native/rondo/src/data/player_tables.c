@@ -1,23 +1,15 @@
 /*
  * player_tables.c: Richter's tables (player_tables.h), over the tables as the game holds them (player_data.h, written by
  * tools/tablegen/gen_player.c from the player overlay). This file knows no address and no place on the disc: it reads each table
- * as the type it holds, and an index past the array's end (an index the game cannot give; see player_data.h) ends the run.
+ * as the type it holds, and an index past the array's end (an index the game cannot give; see player_data.h) is a fault
+ * (system/fault.h), named by the table, and the reader reads the table's first element.
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "data/player_data.h"
 #include "data/player_tables.h"
-
-static void outside(const char *name, unsigned index, unsigned count)
-{
-    fprintf(stderr, "rondo: Richter's table %s has %u elements, none at %u (tools/tablegen/gen_player.c says which the game gives)\n",
-            name, count, index);
-    exit(1);
-}
+#include "system/fault.h"
 
 #define ELEMENTS(field) (unsigned)(sizeof player_data.field / sizeof player_data.field[0])
-#define AT(field, index) player_data.field[(index) < ELEMENTS(field) ? (index) : (outside(#field, (index), ELEMENTS(field)), 0u)]
+#define AT(field, index) player_data.field[fault_index(#field, "index", (index), ELEMENTS(field))]
 
 /* One reader per table: the element `index`, in the table's own type. */
 #define TABLE(type, name, field) type name(unsigned index) { return AT(field, index); }
@@ -101,7 +93,7 @@ TABLE(uint8_t, player_charge_colour, charge_colours)
 /* RichterObjectFlash (@routine 01BD:49F, rondoofblood object/richter_objects.c:396) reads RichterFlashFlags ($C4F9, include/ram.h:760) at the
    byte (count - $0E), and a charged object's count is $0C or more: counts $0C and $0D give 254 and 255, the two bytes before the table. Those
    are the last two entries of the charge colours table, which ends at $C4F8 (gen_player.c: charge_colours, 12 entries from $C4ED). Any other
-   index past the table's 12 stops. */
+   index past the table's 12 is a fault, and the first entry. */
 uint8_t player_flash_flags(unsigned index)
 {
     const unsigned before = 2u;                  /* the bytes before the table that a charged object's count reaches */
@@ -129,17 +121,14 @@ PlayerAnimList player_animation_list(unsigned animation)
     for (unsigned i = 0; i < player_data.animation_count; i++)
         if (player_data.animations[i].number == animation)
             return player_data.animations[i].list;
-    fprintf(stderr, "rondo: Richter has no animation %u (tools/tablegen/gen_player.c names those the game starts)\n", animation);
-    exit(1);
+    fault("player_animation_list", "animation", animation, player_data.animation_count);
+    return player_data.animations[0].list;
 }
 
 PlayerAnimStep player_animation_step(PlayerAnimList list, unsigned at)
 {
     unsigned step = at & (PLAYER_ANIMATION_STEPS - 1u);         /* the original read it at twice the step, in a byte */
 
-    if (step >= list.count) {
-        fprintf(stderr, "rondo: an animation of Richter's has %u steps, none at %u\n", list.count, step);
-        exit(1);
-    }
+    step = fault_index("player_animation_step", "step", step, list.count);
     return list.steps[step];
 }

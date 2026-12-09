@@ -9,25 +9,10 @@
 #include "data/stage9_tables.h"
 #include "math/math.h"
 #include "object/stage9.h"
+#include "system/fault.h"
 #include "system/pad.h"
-#include <stdio.h>
-#include <stdlib.h>
 
-/* A state, substate or kind the routine has no case for stops the run with a message (it is not handled silently). */
-static void stop_unhandled(const char *routine, const char *what, unsigned value, unsigned limit)
-{
-    fprintf(stderr, "rondo: %s: %s %u is past the last handled one (%u)\n", routine, what, value, limit);
-    exit(1);
-}
-
-typedef OBJECT_OWN_VIEW {
-    uint16_t anchor_y;                  /* 18 pixels above the slot before's Y */
-    uint16_t anchor_x;                  /* the slot before's X */
-    int32_t offset_y : 24;              /* its Y from the anchor, while it falls, signed 16.8 */
-    int32_t offset_x : 24;              /* its X from the anchor, as it swings, signed 16.8 */
-    uint8_t wait;                       /* frames before it sets off */
-} Stage9Chain;
-OBJECT_OWN_FITS(Stage9Chain);
+#include "object/stage9_chain_own.h"   /* its own state's views: Stage9Chain, Stage9ShardOwn */
 
 #define CHAIN_FOLLOWER 0x36             /* the kind it sets in the slot after it */
 #define CHAIN_WAIT 0x10
@@ -280,12 +265,6 @@ static int clear_first_empty(void)
     return -1;
 }
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t choice;                     /* its frame by stage9_shard_frame */
-    uint8_t life;                       /* its frames before it becomes debris */
-} Stage9ShardOwn;
-OBJECT_OWN_FITS(Stage9ShardOwn);
-
 /*
  * @routine 0EBD:000 ShatterEleven0EBD
  * WHAT IT DOES: Clears the slots after and before it; puts up to 11 shards (kind $37, its facing, each its choice, frames and speeds)
@@ -352,7 +331,7 @@ void stage9_kind_35(unsigned slot)
     case CHAIN_END: chain_end(slot); break;
     case CHAIN_IDLE: break;
     case CHAIN_SHATTER: chain_shatter(slot); break;
-    default: stop_unhandled("stage9_kind_35", "state", o->state, CHAIN_SHATTER); break;
+    default: fault("stage9_kind_35", "state", o->state, CHAIN_SHATTER + 1u); break;
     }
 }
 

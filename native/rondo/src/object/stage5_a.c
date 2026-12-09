@@ -20,42 +20,24 @@
 #include "object/stage5_views.h"
 #include "object/stage5_level.h"
 #include "system/channels.h"
+#include "system/fault.h"
 #include "system/progress.h"
 #include "system/tile_script.h"
 #include "video/picture_places.h"
 #include "video/video.h"
-#include "object/stage5_stop.h"
 
-/* Kind $3A, the breakable wall; kind $32, the one that carries a child: one count each. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* the wall: frames it waits broken before it falls; the carrier: frames it falls before it clears */
-} Stage5Waiter;
-OBJECT_OWN_FITS(Stage5Waiter);
+#include "object/stage5_a_own.h"   /* its own state's views: Stage5Waiter, CrumblingColumn, Banner, WaterPlatform */
+
 #define WALL_WAIT(o) (OBJECT_OWN(Stage5Waiter, o)->wait)
 #define CARRIER_WAIT(o) (OBJECT_OWN(Stage5Waiter, o)->wait)
-/* Kind $22, the crumbling column. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t pieces;                     /* pieces it has left */
-    uint8_t wait;                       /* frames to its next crumble */
-} CrumblingColumn;
-OBJECT_OWN_FITS(CrumblingColumn);
+
 #define COLUMN_PIECES(o) (OBJECT_OWN(CrumblingColumn, o)->pieces)
 #define COLUMN_WAIT(o) (OBJECT_OWN(CrumblingColumn, o)->wait)
-/* Kind $33, the banner. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t glyphs;                     /* glyphs written (the glyph's place, and the glyph of its text it writes next) */
-    uint8_t text;                       /* its text's number (stage5_banner_text) */
-    uint8_t end_wait;                   /* frames it waits after its last glyph */
-} Banner;
-OBJECT_OWN_FITS(Banner);
+
 #define BANNER_GLYPHS(o) (OBJECT_OWN(Banner, o)->glyphs)
 #define BANNER_TEXT(o) (OBJECT_OWN(Banner, o)->text)
 #define BANNER_END_WAIT(o) (OBJECT_OWN(Banner, o)->end_wait)
-/* Kind $40, the platform on water. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t stood_on;                   /* 1 while the player has been on it */
-} WaterPlatform;
-OBJECT_OWN_FITS(WaterPlatform);
+
 #define PLATFORM_STOOD_ON(o) (OBJECT_OWN(WaterPlatform, o)->stood_on)
 
 #define WAVE_HALF_PIXEL 0x0080u           /* half a pixel in the 8.8 scroll */
@@ -98,7 +80,6 @@ OBJECT_OWN_FITS(WaterPlatform);
 #define GLYPH_WORDS 64u
 #define GLYPH_CANVAS 32u
 #define FONT_DOTS 12                    /* the font's size the card was asked for (the banner's size byte 1) */
-
 
 /*
  * @routine 093A:689 PictureByArgument093A
@@ -764,7 +745,7 @@ void stage5_kind_32(unsigned slot)
     case 1: throw_when_struck(slot); break;
     case 2: fall_carrying_then_burst(slot); break;
     default:
-        stage5_stop("stage5_kind_32 (093B:3D7)", "state", (unsigned)(g.objects[slot].state), 3u);
+        fault("stage5_kind_32 (093B:3D7)", "state", (unsigned)(g.objects[slot].state), 3u);
         break;
     }
 }

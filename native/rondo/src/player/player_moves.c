@@ -6,14 +6,13 @@
  * His speeds are set here; his motion is made by the camera later in the frame (docs/rondo/native/FRAME.md).
  */
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "player/player_internal.h"
 #include "player/player_camera.h"
 #include "player/player_state.h"
 #include "player/player_terrain.h"
+#include "system/fault.h"
 
 enum {
     FACING_RIGHT = 0,
@@ -333,7 +332,7 @@ static void react_fill_slots(uint8_t kind)
  * @routine 01B9:67F RichterReact13
  * WHAT IT DOES: What a hurt jump starts, by the item in hand: item 0 fills the slots from 5 with object $0D; items 1 and 2 with
  * $0B; item 3 puts object $12 in slot 5; item 4 $0E; item 6 $10; item 7 puts $11 in slot 5, sets him hit-testable and his hit
- * timer to $60; item 5 the crash; item 8 $13; an item past 8 stops the run.
+ * timer to $60; item 5 the crash; item 8 $13; an item past 8 is a fault and starts nothing.
  * WAITS: no.
  */
 static void hurt_air_reaction(uint8_t item)
@@ -371,8 +370,8 @@ static void hurt_air_reaction(uint8_t item)
     default:
         /* HitReactionHandlers (0xA621, sector $1B9 off $621) has nine words, items 0 to 8: A633 A640 A640 A67B A661 A644 A677 A667
          * A67F; the words after them (0DA9 05A0) are not code. */
-        fprintf(stderr, "player_to_hurt_air: item in hand %u, the table has 9 reactions (0 to 8)\n", item);
-        exit(1);
+        fault("hurt_air_reaction", "item in hand", item, 9);
+        break;
     }
 }
 
@@ -623,7 +622,7 @@ void player_end_item_crash(void)
 uint8_t player_crash_frame(void)
 {
     /* richter_state.c RichterCrashFrame: the pair of states is ((state less 5) & $FE) << 1 as a byte, then the attack's kind is added;
-     * the reader ends the run for an entry past the eight. */
+     * the reader faults on an entry past the eight and reads the first. */
     uint8_t pair = (uint8_t)(((uint8_t)(richter()->state - CRASH_FIRST_STATE) & 0xFE) << 1);
 
     return player_crash_frame_at((uint8_t)(pair + g.attack_kind));

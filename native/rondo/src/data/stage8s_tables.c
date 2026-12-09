@@ -1,32 +1,20 @@
 /*
  * stage8s_tables.c: the readers of stage 8's secret route's objects' tables (stage8s_tables.h), over the tables as the game holds
  * them (stage8s_data.h, written by tools/tablegen). A table that held a count of its own is read by an index checked against that
- * count: an index past it stops the run with a message naming the reader, the index and the count.
+ * count: an index past it is a fault (system/fault.h) naming the reader, and the reader reads the table's first entry.
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "data/stage8s_data.h"
 #include "data/stage8s_tables.h"
 #include "data/data_internal.h"
+#include "system/fault.h"
 
 FrameList stage8s_list(Stage8sList list)
 {
     return stage8s_data.lists[list];
 }
 
-/* An index past a table's own entries: the original has no entry there. Say which reader, the index and the entry count, and stop. */
-static unsigned within(const char *reader, unsigned index, unsigned count)
-{
-    if (index >= count) {
-        fprintf(stderr, "rondo: %s: index %u is past the table's %u entries\n", reader, index, count);
-        exit(1);
-    }
-    return index;
-}
-
 #define COUNT(a) ((unsigned)(sizeof(a) / sizeof((a)[0])))
-#define AT(reader, array, index) (stage8s_data.array[within(reader, (index), COUNT(stage8s_data.array))])
+#define AT(reader, array, index) (stage8s_data.array[fault_index(reader, #array, (index), COUNT(stage8s_data.array))])
 
 int16_t stage8s_swing_step(unsigned facing_left) { return AT("stage8s_swing_step", swing_steps, facing_left); }
 int16_t stage8s_swing_vx(unsigned facing_left) { return AT("stage8s_swing_vx", swing_vx, facing_left); }

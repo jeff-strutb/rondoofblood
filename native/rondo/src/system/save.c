@@ -3,12 +3,11 @@
  * compatibility with the console's 2 KB format). BackupFormat and BackupFailed have no native form: a missing file reads as zero bytes,
  * and a refused write is reported to the caller, which goes on.
  */
-#include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 #include "npce/npce.h"
 #include "data/data.h"
+#include "system/fault.h"
 #include "system/save.h"
 #include "system/state.h"
 
@@ -128,14 +127,15 @@ static bool save_slot_progress(SaveSlot *slot)
     return save_write();
 }
 
-/* The slot in use. A slot number past SAVE_SLOTS (3, state.h) stops the run: the original's file has those three slots and no wrap. */
-static SaveSlot *slot_in_use(const char *routine)
+/* The slot in use. No slot chosen, or a slot number past SAVE_SLOTS (3, state.h), is a fault and gives slot 0: the original's file
+   has those three slots and no wrap. */
+static SaveSlot *slot_in_use(void)
 {
-    if (!g.save_slot.chosen || g.save_slot.index >= SAVE_SLOTS) {
-        fprintf(stderr, "rondo: %s: save slot %d is not one of the %u slots\n", routine, g.save_slot.chosen ? (int)g.save_slot.index : -1, (unsigned)SAVE_SLOTS);
-        exit(1);
+    if (!g.save_slot.chosen) {
+        fault("slot_in_use", "save slot, none chosen", SAVE_SLOTS, SAVE_SLOTS);
+        return &g.save_file.slots[0];
     }
-    return &g.save_file.slots[g.save_slot.index];
+    return &g.save_file.slots[fault_index("slot_in_use", "save slot", g.save_slot.index, SAVE_SLOTS)];
 }
 
 /*
@@ -146,7 +146,7 @@ static SaveSlot *slot_in_use(const char *routine)
 bool save_progress(void)
 {
     (void)save_read();
-    return save_slot_progress(slot_in_use("save_progress"));
+    return save_slot_progress(slot_in_use());
 }
 
 /*
@@ -155,7 +155,7 @@ bool save_progress(void)
  */
 bool save_score(void)
 {
-    SaveSlot *slot = slot_in_use("save_score");
+    SaveSlot *slot = slot_in_use();
     uint32_t sum;
 
     (void)save_read();

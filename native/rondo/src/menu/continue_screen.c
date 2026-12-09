@@ -24,6 +24,7 @@
 #include "menu/menu_internal.h"
 #include "object/object.h"
 #include "system/channels.h"
+#include "system/fault.h"
 #include "system/pad.h"
 #include "system/stage.h"
 #include "system/state.h"
@@ -93,15 +94,8 @@ enum {
     PAD_MOVES = PAD_UP | PAD_DOWN | PAD_SELECT
 };
 
-/* The objects' own state: a letter's count (steps it has written or turned, or, for Richter's, waits left); object 0's, the
-   screen's: the fade's steps left, and its timer in frames and in rounds; the cursor's step in the blink. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t letter_count;               /* the letters' objects (0 to 7) */
-    uint8_t fade_count;                 /* object 0 only, once the message is done */
-    uint8_t blink_step;                 /* the cursor's object only */
-    uint16_t screen_frames;             /* the screen's timer in frames (the original's frame and round counters, columns 1 and 2) */
-} ContinueObject;
-OBJECT_OWN_FITS(ContinueObject);
+#include "menu/continue_screen_own.h"   /* its own state's view: ContinueObject */
+
 #define LETTER_COUNT(o) (OBJECT_OWN(ContinueObject, o)->letter_count)
 #define SCREEN_FRAMES(o) (OBJECT_OWN(ContinueObject, o)->screen_frames)
 #define FADE_COUNT(o) (OBJECT_OWN(ContinueObject, o)->fade_count)
@@ -143,7 +137,6 @@ static void set_screen_timer(uint8_t frames)
     SCREEN_FRAMES(screen_object()) = frames != 0 ? frames : 0x100;
 }
 
-
 /*
  * @routine 004D:0F2 WriteLetterColumn
  * WHAT IT DOES: Writes one word of a stepping letter: at the letter's first word plus the column less its step count, the word
@@ -157,8 +150,7 @@ static void write_letter_word(unsigned letter, const uint16_t *pattern, unsigned
     /* The original takes (column - count) in a byte and doubles it into a byte offset in the pattern (WriteLetterColumn). A
        letter writes only while its count is under RICHTER_LAST_STEP ($10) and the columns are $0F, $1F, $2F and $3F, so the
        difference is $0F - $0F = 0 at the least and $3F - 0 at the most: always one of the pattern's CONTINUE_LETTER_WORDS. */
-    if (index < 0 || index >= (int)CONTINUE_LETTER_WORDS)
-        menu_stop("WriteLetterColumn", (unsigned)index, CONTINUE_LETTER_WORDS);
+    index = (int)fault_index("WriteLetterColumn", "pattern word", (unsigned)index, CONTINUE_LETTER_WORDS);
     word = pattern[index];
     tile_words_put(letter_tile(letter), index, &word, 1);
 }
@@ -664,10 +656,11 @@ WaitRun continue_screen_frame(void)
         menu();
         break;
     case CONTINUE_STEP_NONE:
-        /* Loud stop: the original indexes ContinueStepsRichter (004D:800B) and ContinueStepsMaria (004D:801A) by the doubled
+        /* The original indexes ContinueStepsRichter (004D:800B) and ContinueStepsMaria (004D:801A) by the doubled
            sub-mode. Disc words, sector $4D: Richter 803B 8074 8330 83D8 841C 843E, then 1A7C 4A80; Maria 814A 8187 8330 83D8 841C
            843E, then 61A9 1B20. Six entries each; the words past them are code bytes, not routine addresses. */
-        menu_stop("ContinueFrame", g.game_sub_mode, CONTINUE_STEP_ENTRIES);
+        fault("ContinueFrame", "sub-mode", g.game_sub_mode, CONTINUE_STEP_ENTRIES);
+        break;
     }
     return WAIT_DONE;
 }

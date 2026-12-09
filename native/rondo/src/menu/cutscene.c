@@ -17,6 +17,7 @@
 #include "system/channels.h"
 #include "system/dev_record.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 #include "system/pad.h"
 #include "system/reset.h"
 #include "system/state.h"
@@ -84,19 +85,22 @@ WaitRun cutscene_step(const CutsceneScene *scene)
         return frame(scene);
     case SUB_MODE_WAIT_FOR_RUN:
         /* @routine 267B:032 Scene58WaitForRun: after the script ends, the mode is done when RUN is newly pressed. */
-        if (!scene->wait_for_run)
-            menu_stop("SceneStep", g.game_sub_mode, SUB_MODES);
+        if (!scene->wait_for_run) {
+            fault("SceneStep", "sub-mode", g.game_sub_mode, SUB_MODES);
+            return WAIT_DONE;
+        }
         if ((pad_pressed(0) & PAD_RUN) != 0)
             g.mode_done++;
         return WAIT_DONE;
     default:
         break;
     }
-    /* Loud stop: the original's step jumps through a table of the sub-mode's handlers at $8007 (the overlays of scenes $02, $0A,
+    /* The original's step jumps through a table of the sub-mode's handlers at $8007 (the overlays of scenes $02, $0A,
        $0C, $0E, $5C) or $800E (the overlays of the scenes after a stage, $58 and $5A). Disc words: $5C 800B 801F, $02 800B 8027,
        $0E 800B 8031, $0C 800B 8035, $0A 800B 8031, then 0620 (code bytes): two entries; $58 8014 8028 8032 and $5A 8014 8028 8032,
        then 0620: three. */
-    menu_stop("SceneStep", g.game_sub_mode, SUB_MODES);
+    fault("SceneStep", "sub-mode", g.game_sub_mode, SUB_MODES);
+    return WAIT_DONE;
 }
 
 /*
@@ -359,11 +363,12 @@ static WaitRun run_command(const CutsceneScene *s, const CutsceneStep *c, bool *
         g.scroll_y[0] = scroll_with_screen(g.scroll_y[0], (uint8_t)(c->operand & 0x0F));
         break;
     default:
-        /* Loud stop: the original's command table (25D3:806B, and the same in each cutscene overlay) holds one routine for each
+        /* The original's command table (25D3:806B, and the same in each cutscene overlay) holds one routine for each
            command. Disc words, $5C: 80A5 80C0 8068 80E8 8111 80D8 80C8 80D0 80E0 8172 8199 808D 80B9 80F7 8126 81C0 8093, then
            02A9 3185 (code bytes): 17 entries, as the overlays of $02, $0A, $0C, $0E and $5A; $58's has 19 (commands 17 and 18
            are handled by its hook above) and then 02A9 3185. */
-        menu_stop("SceneScriptStep", command, s->command_count);
+        fault("SceneScriptStep", "command", command, s->command_count);
+        break;
     }
     return WAIT_DONE;
 }
@@ -421,7 +426,7 @@ static void objects_step(const CutsceneScene *s)
 
         if (kind == 0)
             continue;
-        /* Loud stop: the original dispatches through the overlay's table of kind routines (kind 1 first), at $8214 plus the
+        /* The original dispatches through the overlay's table of kind routines (kind 1 first), at $8214 plus the
            overlay's shift. Disc words: $5C 0000 8293 82A9 8249 8226 8220 then 10A9 (6 entries); $02 0000 82DE 82F4 8274 8226 then
            A8BD (5); $0E 0000 83F4 840A 837E 8312 82BA 8236 825F then A8BD (8); $0C 0000 828F 82A5 8232 then A8BD (4); $0A
            0000 83A6 83BC 0000 835E 8234 82AE then A8BD (7); $5A (from $822E) 86BD 85BC 85D2 85B3 8586 8558 84CE 853A 848F 8391
@@ -429,10 +434,14 @@ static void objects_step(const CutsceneScene *s)
            828B then A8BD (14). The words past each table are code bytes. A word 0000 (kind 1 of $5C $02 $0E $0C $0A, kind 4 of $0A)
            names no routine; no script of those overlays places those kinds (gen/cutscene_data.c: kinds placed by command 3
            are 2 to 8 only, commands 13 and 14 place kinds 2 and 3, commands 9 and 10 are not in them). */
-        if (kind >= s->kind_count)
-            menu_stop("SceneDispatchKind", kind, s->kind_count - 1);
-        if (s->kinds[kind] == 0)
-            menu_stop("SceneDispatchKind (the table's word is 0000)", kind, s->kind_count - 1);
+        if (kind >= s->kind_count) {
+            fault("SceneDispatchKind", "kind", kind, s->kind_count - 1);
+            continue;
+        }
+        if (s->kinds[kind] == 0) {
+            fault("SceneDispatchKind", "kind whose table word is 0000", kind, s->kind_count - 1);
+            continue;
+        }
         s->kinds[kind](slot);
     }
 }

@@ -6,14 +6,13 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage11_tables.h"
 #include "math/math.h"
 #include "object/stage11.h"
 #include "player/player.h"
+#include "system/fault.h"
 
 #define LAUNCH_SOUND 0x25
 #define LAUNCH_VY_WHOLE (-0x0B)         /* its Y speed's whole part (the reference stores the high byte only) */
@@ -40,11 +39,7 @@ void stage11_kind_27(unsigned slot)
     o->vx = stage11_launch_speed(o->facing_left);
 }
 
-/* Kind $2A's own state: the angle of its swing. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t swing;                      /* place 0 (work_d): the angle its Y speed's cosine takes, turned on by 2 a frame */
-} Stage11Passer;
-OBJECT_OWN_FITS(Stage11Passer);
+#include "object/stage11_things_own.h"   /* its own state's view: Stage11Passer */
 
 #define PASS_LEFT_X 0xFFE0u             /* it starts at the left edge, a little off the screen... */
 #define PASS_RIGHT_X 0x0120u            /* ...or the right */
@@ -109,8 +104,8 @@ void stage11_kind_2a(unsigned slot)
     case 1: swing_on_cosine(slot, o); break;
     default:
         /* CheckThenJump117D39D's table at $C3B2 on the disc (sector $1179): two words ($C3CB $C41F), then the check's code at $C3B6 */
-        fprintf(stderr, "rondo: stage11_kind_2a: state %u has no handler (the table has entries up to 1)\n", o->state);
-        exit(1);
+        fault("stage11_kind_2a", "state", o->state, 2);
+        break;
     }
 }
 

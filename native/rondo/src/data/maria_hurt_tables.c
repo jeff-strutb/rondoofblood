@@ -3,12 +3,10 @@
  * (maria_hurt_data.h, written by tools/tablegen/gen_maria_hurt.c). The two dispatch tables of the original hold the addresses of
  * its routines; the generator turned each into the choice it stands for, so no address is kept.
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "data/maria_hurt_data.h"
 #include "data/maria_hurt_tables.h"
 #include "data/data_internal.h"
+#include "system/fault.h"
 
 MariaHurtReaction maria_hurt_reaction(unsigned state)
 {
@@ -20,13 +18,10 @@ MariaHurtStepKind maria_hurt_step_kind(unsigned step)
     return maria_hurt_data.step_kinds[data_index(step, MARIA_HURT_STEPS, __func__)];
 }
 
-/* By the state she was hit in, 0 to 17: a state past that ends the run. */
+/* By the state she was hit in, 0 to 17: a state past that is a fault, and the first entry. */
 uint8_t maria_hurt_throw_kind(unsigned state)
 {
-    if (state >= MARIA_HURT_STATES) {
-        fprintf(stderr, "rondo: Maria has no throw kind for state %u\n", state);
-        exit(1);
-    }
+    state = fault_index("maria_hurt_throw_kind", "state", state, MARIA_HURT_STATES);
     return maria_hurt_data.throw_kinds[state];
 }
 

@@ -2,25 +2,12 @@
  * stage4_s4_tables.c: the readers of stage 4's fourth slice's tables (stage4_s4_tables.h), over the tables as the game holds them
  * (stage4_s4_data.h, written by tools/tablegen). Each indexes as the original's code did.
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "data/stage4_s4_data.h"
 #include "data/stage4_s4_tables.h"
 #include "data/data_internal.h"
+#include "system/fault.h"
 
 #define ENTRIES(table) (sizeof(table) / sizeof((table)[0]))
-
-/* An index past the table's entries: the tables hold the original's own entries (tools/tablegen gen_stage4.c says where each ends
-   and what the stream gives), so a bigger index is a fault of the caller. */
-static unsigned checked(const char *reader, unsigned index, unsigned entries)
-{
-    if (index >= entries) {
-        fprintf(stderr, "rondo: %s: index %u is past the table's %u entries\n", reader, index, entries);
-        exit(1);
-    }
-    return index;
-}
 
 FrameList stage4_s4_list(Stage4S4List which)
 {
@@ -35,33 +22,33 @@ Stage4Dive stage4_dive_speed(unsigned dive)
 
 uint8_t stage4_break_frame(uint8_t arg)
 {
-    return stage4_s4_data.break_frames[checked("stage4_break_frame", arg, ENTRIES(stage4_s4_data.break_frames))];
+    return stage4_s4_data.break_frames[fault_index("stage4_break_frame", "index", arg, ENTRIES(stage4_s4_data.break_frames))];
 }
 
 uint8_t stage4_break_wait(uint8_t arg)
 {
-    return stage4_s4_data.break_waits[checked("stage4_break_wait", arg, ENTRIES(stage4_s4_data.break_waits))];
+    return stage4_s4_data.break_waits[fault_index("stage4_break_wait", "index", arg, ENTRIES(stage4_s4_data.break_waits))];
 }
 
 uint8_t stage4_break_load_wait(uint8_t arg)
 {
-    return stage4_s4_data.break_load_waits[checked("stage4_break_load_wait", arg, ENTRIES(stage4_s4_data.break_load_waits))];
+    return stage4_s4_data.break_load_waits[fault_index("stage4_break_load_wait", "index", arg, ENTRIES(stage4_s4_data.break_load_waits))];
 }
 
 uint8_t stage4_break_become_kind(uint8_t arg)
 {
-    return stage4_s4_data.break_become_kinds[checked("stage4_break_become_kind", arg, ENTRIES(stage4_s4_data.break_become_kinds))];
+    return stage4_s4_data.break_become_kinds[fault_index("stage4_break_become_kind", "index", arg, ENTRIES(stage4_s4_data.break_become_kinds))];
 }
 
 /* Two bytes an argument. */
 Stage4BreakBox stage4_break_size(unsigned arg)
 {
-    return stage4_s4_data.break_sizes[checked("stage4_break_size", arg, ENTRIES(stage4_s4_data.break_sizes))];
+    return stage4_s4_data.break_sizes[fault_index("stage4_break_size", "index", arg, ENTRIES(stage4_s4_data.break_sizes))];
 }
 
 Stage4BreakOffset stage4_break_offset(unsigned arg)
 {
-    return stage4_s4_data.break_offsets[checked("stage4_break_offset", arg, ENTRIES(stage4_s4_data.break_offsets))];
+    return stage4_s4_data.break_offsets[fault_index("stage4_break_offset", "index", arg, ENTRIES(stage4_s4_data.break_offsets))];
 }
 
 uint8_t stage4_torch_script(uint8_t index)

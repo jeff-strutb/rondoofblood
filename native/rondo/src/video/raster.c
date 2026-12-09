@@ -6,15 +6,14 @@
  * run when the frame starts.
  *
  * Effects 1, 2, 12, 18 and 21 are here (effect 0 only ends the interrupt: no band); 3 to 11, 13 to 17, 19, 20 and 22 to 31 are in
- * raster_more.c (plan_more_effects). An effect number of 32 or more stops the run: the original's table (RasterEffects, 32 words, disc
- * sector 0x43 offset 0x4E9) ends at effect 31 and the word after it is code (01A2 F920).
+ * raster_more.c (plan_more_effects). An effect number of 32 or more is a fault, and plans no bands: the original's table (RasterEffects,
+ * 32 words, disc sector 0x43 offset 0x4E9) ends at effect 31 and the word after it is code (01A2 F920).
  */
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "npce/npce.h"
 #include "data/video_tables.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 #include "system/state.h"
 #include "video/raster.h"
 #include "video/raster_more.h"
@@ -83,24 +82,14 @@ static void work_y_in_screen(uint8_t low)
 /* @routine 0043:2F9 WriteBandScroll, from a handler: band `band`'s scroll holds from picture line `line` on. */
 static void band_from(uint32_t line, unsigned band)
 {
-    if (plan_count >= PLAN_MAX) {
-        fprintf(stderr, "rondo: band_from: band %u of the plan, the limit is %u\n", plan_count + 1u, (unsigned)PLAN_MAX);
-        exit(1);
+    if (plan_count >= PLAN_MAX) {       /* a fault: the plan keeps the bands it has */
+        fault("band_from", "plan band", plan_count + 1u, PLAN_MAX);
+        return;
     }
     plan[plan_count].line = line + RASTER_SCROLL_LAG;     /* `line` is N, the compare less 64; the scroll is drawn from N+1 (raster.h) */
     plan[plan_count].x = band_scroll_x(band);
     plan[plan_count].y = band_scroll_y(band);
     plan_count++;
-}
-
-/* A band number of the scroll tables: SCROLL_BANDS of them, so one past stops the run. */
-static unsigned band_checked(const char *routine, unsigned band)
-{
-    if (band >= SCROLL_BANDS) {
-        fprintf(stderr, "rondo: %s: band %u, the limit is %u\n", routine, band, (unsigned)SCROLL_BANDS);
-        exit(1);
-    }
-    return band;
 }
 
 /*
@@ -224,8 +213,8 @@ void split_plan_begin(uint8_t effect, uint8_t first_line)
         break;
     default:
         if (effect >= RASTER_EFFECTS) {
-            fprintf(stderr, "rondo: split_plan_begin: raster effect %u, the table has %u\n", effect, (unsigned)RASTER_EFFECTS);
-            exit(1);
+            fault("split_plan_begin", "raster effect", effect, RASTER_EFFECTS);
+            break;
         }
         plan_more_effects(effect, first_line);
         break;
@@ -247,20 +236,20 @@ void split_plan_send(void)
 
 void split_band_from(uint32_t line, unsigned band)
 {
-    band_from(line, band_checked("split_band_from", band));
+    band_from(line, fault_index("split_band_from", "band", band, SCROLL_BANDS));
 }
 
 void split_work_band(unsigned x_from_band, uint16_t y)
 {
-    work_x(band_checked("split_work_band", x_from_band));
+    work_x(fault_index("split_work_band", "band", x_from_band, SCROLL_BANDS));
     work_y(y);
 }
 
 void split_line_event(uint32_t line, int field, int32_t value)
 {
-    if (event_count >= EVENT_MAX) {
-        fprintf(stderr, "rondo: split_line_event: event %u of the plan, the limit is %u\n", event_count + 1u, (unsigned)EVENT_MAX);
-        exit(1);
+    if (event_count >= EVENT_MAX) {     /* a fault: the plan keeps the events it has */
+        fault("split_line_event", "plan event", event_count + 1u, EVENT_MAX);
+        return;
     }
     events[event_count].line = line;
     events[event_count].field = field;

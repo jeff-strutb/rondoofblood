@@ -2,7 +2,7 @@
  * stage4s_data.h: the tables of stage 4's secret route's objects as the game holds them: the schema of gen/stage4s_data.c, which
  * tools/tablegen writes from the disc. data/stage4s_tables.c reads them for the rest of the game (stage4s_tables.h says what each
  * is). An array's length is the table's own entry count on the disc (tools/tablegen/gen_stage4s.c gives the extent of each, from where
- * the next table or code begins); a reader checks its index against it and stops loudly past it.
+ * the next table or code begins); a reader checks its index against it and faults past it (system/fault.h).
  */
 #ifndef RONDO_STAGE4S_DATA_H
 #define RONDO_STAGE4S_DATA_H

@@ -2,12 +2,13 @@
  * ending_tables.c: the readers of the ending's overlay's tables (ending_tables.h), over the tables as the game holds them
  * (ending_data.h, written by tools/tablegen). Each indexes as the original's code did.
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "data/ending_data.h"
 #include "data/ending_tables.h"
 #include "data/data_internal.h"
+#include "system/fault.h"
+
+/* The list a reader gives for one the tables have none of: no pairs, so it ends at its first step. */
+static const FrameListData no_list[1] = { { NULL, 0, NULL, 0 } };
 
 /* ---- the generated tables ---- */
 
@@ -21,14 +22,11 @@ FrameList ending_frame_list(unsigned list)
 {
     FrameList l;
 
-    if ((list) >= ENDING_LISTS) {
-        fprintf(stderr, "rondo: the ending has no frame list %u (past its %u)\n", list, ENDING_LISTS);
-        exit(1);
-    }
+    list = fault_index("ending_frame_list", "frame list", list, ENDING_LISTS);
     l = ending_data.lists[list];
     if (!l) {
-        fprintf(stderr, "rondo: the ending has no frame list %u\n", list);
-        exit(1);
+        fault("ending_frame_list", "frame list", list, ENDING_LISTS);
+        l = no_list;
     }
     return l;
 }
@@ -36,83 +34,59 @@ FrameList ending_frame_list(unsigned list)
 /* A byte pair for each state of the credit object, 1 to 9. */
 uint8_t ending_credit_scroll_x(unsigned state)
 {
-    if (state < 1 || state > ENDING_CREDIT_STATES) {
-        fprintf(stderr, "rondo: the ending has no credit scroll for state %u\n", state);
-        exit(1);
-    }
-    return ending_data.credit_scroll_x[state - 1];
+    return ending_data.credit_scroll_x[fault_index("ending_credit_scroll_x", "state less 1", state - 1u, ENDING_CREDIT_STATES)];
 }
 
 uint8_t ending_credit_scroll_y(unsigned state)
 {
-    if (state < 1 || state > ENDING_CREDIT_STATES) {
-        fprintf(stderr, "rondo: the ending has no credit scroll for state %u\n", state);
-        exit(1);
-    }
-    return ending_data.credit_scroll_y[state - 1];
+    return ending_data.credit_scroll_y[fault_index("ending_credit_scroll_y", "state less 1", state - 1u, ENDING_CREDIT_STATES)];
 }
 
 /* The falling pieces are the objects the script places with kind $1E: objects 0 to 4. */
 int16_t ending_piece_speed(unsigned object)
 {
-    if (object >= ENDING_FALLING_PIECES) {
-        fprintf(stderr, "rondo: the ending has no falling piece %u\n", object);
-        exit(1);
-    }
+    object = fault_index("ending_piece_speed", "falling piece", object, ENDING_FALLING_PIECES);
     return ending_data.piece_speeds[object];
 }
 
 uint8_t ending_piece_attribute(unsigned index)
 {
-    if (index >= 2u) {
-        fprintf(stderr, "rondo: the ending has no falling piece attribute %u\n", index);
-        exit(1);
-    }
+    index = fault_index("ending_piece_attribute", "falling piece attribute", index, 2u);
     return ending_data.piece_attributes[index];
 }
 
 /* The scattered pieces are the objects $10 to $2E. */
 uint8_t ending_scatter_x(unsigned piece)
 {
-    if (piece < ENDING_PIECE_FIRST || piece - ENDING_PIECE_FIRST >= ENDING_PIECES) {
-        fprintf(stderr, "rondo: the ending has no scattered piece %u\n", piece);
-        exit(1);
-    }
-    return ending_data.scatter_x[piece - ENDING_PIECE_FIRST];
+    return ending_data.scatter_x[fault_index("ending_scatter_x", "piece less $10", piece - ENDING_PIECE_FIRST, ENDING_PIECES)];
 }
 
 uint8_t ending_scatter_y(unsigned piece)
 {
-    if (piece < ENDING_PIECE_FIRST || piece - ENDING_PIECE_FIRST >= ENDING_PIECES) {
-        fprintf(stderr, "rondo: the ending has no scattered piece %u\n", piece);
-        exit(1);
-    }
-    return ending_data.scatter_y[piece - ENDING_PIECE_FIRST];
+    return ending_data.scatter_y[fault_index("ending_scatter_y", "piece less $10", piece - ENDING_PIECE_FIRST, ENDING_PIECES)];
 }
 
 int16_t ending_fly_speed(unsigned axis, unsigned argument)
 {
-    if (argument >= ENDING_FLY_ARGUMENTS) {
-        fprintf(stderr, "rondo: the ending has no fly-off for start argument %u\n", argument);
-        exit(1);
-    }
+    argument = fault_index("ending_fly_speed", "start argument", argument, ENDING_FLY_ARGUMENTS);
     return ending_data.fly_speeds[data_index(axis, 2u, __func__)][argument];
 }
 
 /* ---- the palette effects' lists and the video-memory lists ---- */
 
-static void missing(const char *what, uint8_t list)
-{
-    fprintf(stderr, "rondo: the ending has no %s list %u\n", what, list);
-    exit(1);
-}
+/* The lists a reader gives for one the tables have none of: no entries. */
+static const EffectPaletteList no_effect_list = { 0 };
+static const EffectFadeList no_fade_list = { 0 };
+static const OverlayCopyList no_copy_list = { 0 };
 
 const EffectPaletteList *ending_effect_list(uint8_t list)
 {
     const EffectPaletteList *l = list < ENDING_EFFECT_LISTS ? ending_data.effect_lists[list] : 0;
 
-    if (!l)
-        missing("palette effect", list);
+    if (!l) {
+        fault("ending_effect_list", "palette effect list", list, ENDING_EFFECT_LISTS);
+        l = &no_effect_list;
+    }
     return l;
 }
 
@@ -120,8 +94,10 @@ const EffectFadeList *ending_effect_fade_list(uint8_t list)
 {
     const EffectFadeList *l = list < ENDING_EFFECT_LISTS ? ending_data.fade_lists[list] : 0;
 
-    if (!l)
-        missing("palette fade", list);
+    if (!l) {
+        fault("ending_effect_fade_list", "palette fade list", list, ENDING_EFFECT_LISTS);
+        l = &no_fade_list;
+    }
     return l;
 }
 
@@ -136,8 +112,10 @@ VramPieceList ending_vram_list(uint8_t number)
     l.busy = l.idle = 0;
     if (number < ENDING_EFFECT_LISTS)
         l = ending_data.vram_lists[number];
-    if (!l.busy)
-        missing("video-memory", number);
+    if (!l.busy) {
+        fault("ending_vram_list", "video-memory list", number, ENDING_EFFECT_LISTS);
+        l.idle = 0;                     /* no pieces: vram_pieces_run puts nothing */
+    }
     return l;
 }
 
@@ -149,7 +127,9 @@ const OverlayCopyList *ending_copy_list(uint8_t list)
 {
     const OverlayCopyList *l = list < ENDING_COPY_LISTS ? ending_data.copy_lists[list] : 0;
 
-    if (!l)
-        missing("copy", list);
+    if (!l) {
+        fault("ending_copy_list", "copy list", list, ENDING_COPY_LISTS);
+        l = &no_copy_list;
+    }
     return l;
 }

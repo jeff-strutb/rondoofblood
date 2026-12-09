@@ -19,6 +19,7 @@
 #include "player/maria_input.h"
 #include "player/maria_internal.h"
 #include "player/maria_twins.h"
+#include "system/fault.h"
 
 enum {
     FIRST_CLIMB_STATE = 5, FIRST_BEHIND_STATE = 7,
@@ -409,7 +410,8 @@ void maria_state_climb_low(void)
     default:
         /* MariaClimbLowSteps ($AD20, read from the disc) has six words, $AE08, $AE71, $AE77, $AEE2, $AF31 and $A4E7 (the item
            crash, step 5); what follows ($6720, $ADA8) is not entries: a step from 6 on has no routine in the original */
-        maria_stop_past_table("maria_state_climb_low", SUBSTATE(maria()), 6);
+        fault("maria_state_climb_low", "step", SUBSTATE(maria()), 6);
+        break;
     }
 }
 
@@ -439,6 +441,7 @@ void maria_state_climb_high(void)
     default:
         /* MariaClimbHighSteps ($AF40, read from the disc) has six words, $AF4C, $AE71, $AE77, $AE71, $AE71 and $A4E7 (the item
            crash, step 5); what follows ($2C20, $20AD) is not entries: a step from 6 on has no routine in the original */
-        maria_stop_past_table("maria_state_climb_high", SUBSTATE(maria()), 6);
+        fault("maria_state_climb_high", "step", SUBSTATE(maria()), 6);
+        break;
     }
 }

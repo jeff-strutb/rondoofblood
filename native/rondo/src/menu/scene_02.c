@@ -9,6 +9,7 @@
 #include "math/math.h"
 #include "menu/cutscene.h"
 #include "menu/menu_internal.h"
+#include "system/fault.h"
 #include "system/reset.h"
 #include "system/state.h"
 
@@ -45,9 +46,8 @@ static WaitRun begin(void)
     return WAIT_DONE;
 }
 
-/* The second object's bob phase: its count of frames, doubled to the sine's angle. */
-typedef OBJECT_OWN_VIEW { uint8_t bob_phase; } Scene02Bob;
-OBJECT_OWN_FITS(Scene02Bob);
+#include "menu/scene_02_own.h"   /* its own state's view: Scene02Bob */
+
 #define BOB_PHASE(o) (OBJECT_OWN(Scene02Bob, o)->bob_phase)
 
 /* An object's Y (16 bits) one up. */
@@ -92,7 +92,8 @@ static void steps_a(unsigned object)
     case 2:
         break;                          /* the table's words $8273: a return */
     default:
-        menu_stop("Scene02StepsA", o->state, STEPS_A_STATES);
+        fault("Scene02StepsA", "state", o->state, STEPS_A_STATES);
+        break;
     }
 }
 
@@ -137,7 +138,8 @@ static void steps_b(unsigned object)
     case 4:
         break;                          /* the table's word $82A4: a return */
     default:
-        menu_stop("Scene02StepsB", o->state, STEPS_B_STATES);
+        fault("Scene02StepsB", "state", o->state, STEPS_B_STATES);
+        break;
     }
 }
 

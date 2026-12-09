@@ -1,29 +1,20 @@
 /*
  * maria_tables.c: the readers of Maria's overlay tables (maria_tables.h), over the tables as the game holds them (maria_data.h,
  * written by tools/tablegen/gen_maria.c). Each table is a typed array whose length is the indices the game can give it; an
- * index past it ends the run with a message, as does the list of an animation the game never starts.
+ * index past it, or the list of an animation the game never starts, is a fault (system/fault.h), and the reader reads the table's
+ * first entry.
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "data/maria_data.h"
 #include "data/maria_tables.h"
+#include "system/fault.h"
 
 #define COUNT(field) (sizeof maria_data.field / sizeof maria_data.field[0])
 
-static void no_element(const char *table, unsigned index)
-{
-    fprintf(stderr, "rondo: Maria's table %s has no element %u\n", table, index);
-    exit(1);
-}
-
-/* One reader: `type name(index)` over the field's array, ending the run on an index past it. */
+/* One reader: `type name(index)` over the field's array, an index past it a fault and the first entry. */
 #define READER(type, name, field)                                                                                              \
     type name(unsigned index)                                                                                                  \
     {                                                                                                                          \
-        if (index >= COUNT(field))                                                                                             \
-            no_element(#field, index);                                                                                         \
-        return maria_data.field[index];                                                                                        \
+        return maria_data.field[fault_index(#name, #field, index, COUNT(field))];                                              \
     }
 
 READER(uint8_t, maria_frame_sound_list, animation_sounds)
@@ -68,15 +59,15 @@ READER(MariaSlotPlace, maria_slot_place, slot_places)
 READER(uint8_t, maria_slot_place_start, slot_place_by_state)
 READER(uint8_t, maria_attack_angle, attack_angles)
 /* Indexes 0 and 1 are the table; 2 to 7 are the six bytes after it on the disc (the next routine's code), which the original
-   reads for those frames; 8 and up ends the run. */
+   reads for those frames; 8 and up is a fault, and the table's first entry. */
 uint8_t maria_object_frame_for(unsigned index)
 {
     if (index < COUNT(frame_by_player_frame))
         return maria_data.frame_by_player_frame[index];
     if (index - COUNT(frame_by_player_frame) < COUNT(frame_by_player_frame_past))
         return maria_data.frame_by_player_frame_past[index - COUNT(frame_by_player_frame)];
-    no_element("frame_by_player_frame", index);
-    return 0;
+    fault("maria_object_frame_for", "frame_by_player_frame", index, COUNT(frame_by_player_frame) + COUNT(frame_by_player_frame_past));
+    return maria_data.frame_by_player_frame[0];
 }
 READER(int16_t, maria_wall_lift, wall_lifts)
 READER(int16_t, maria_walk_speed, walk_speeds)
@@ -93,40 +84,33 @@ int8_t maria_column_across(unsigned column, unsigned facing)
 {
     unsigned index = column * 2u + facing;
 
-    if (index >= COUNT(column_offsets))
-        no_element("column_offsets", index);
+    index = fault_index("maria_column_across", "column_offsets", index, COUNT(column_offsets));
     return maria_data.column_offsets[index];
-}
-
-static MariaAnimationList present(MariaAnimationList list, unsigned count, const char *what, unsigned animation)
-{
-    if (animation >= count || !list.steps) {
-        fprintf(stderr, "rondo: Maria has no %s animation list %u\n", what, animation);
-        exit(1);
-    }
-    return list;
 }
 
 MariaAnimationList maria_animation_list(unsigned animation)
 {
-    return present(animation < MARIA_ANIMATIONS ? maria_data.animations[animation] : (MariaAnimationList){ 0 }, MARIA_ANIMATIONS,
-                   "player", animation);
+    if (animation >= MARIA_ANIMATIONS || !maria_data.animations[animation].steps) {
+        fault("maria_animation_list", "animation", animation, MARIA_ANIMATIONS);
+        return maria_data.animations[0];
+    }
+    return maria_data.animations[animation];
 }
 
 MariaAnimationList maria_object_animation_list(unsigned animation)
 {
-    return present(animation < MARIA_OBJECT_ANIMATIONS ? maria_data.object_animations[animation] : (MariaAnimationList){ 0 },
-                   MARIA_OBJECT_ANIMATIONS, "object", animation);
+    if (animation >= MARIA_OBJECT_ANIMATIONS || !maria_data.object_animations[animation].steps) {
+        fault("maria_object_animation_list", "animation", animation, MARIA_OBJECT_ANIMATIONS);
+        return maria_data.object_animations[0];
+    }
+    return maria_data.object_animations[animation];
 }
 
 /* The list ends with its $FF or $FE record and no read goes past it (maria_input.c and maria_e2_objects.c stop or start over at
-   that record); a read past it ends the run. */
+   that record); a read past it is a fault, and the list's first step. */
 MariaAnimationStep maria_animation_step(MariaAnimationList list, unsigned at)
 {
     at &= MARIA_ANIMATION_STEPS - 1u;           /* the step doubled in a byte (MariaAnimationPoint) */
-    if (at >= list.count) {                     /* an object list past its end record: gen_maria.c proves none is read */
-        fprintf(stderr, "rondo: Maria's animation list has no step %u\n", at);
-        exit(1);
-    }
+    at = fault_index("maria_animation_step", "step", at, list.count);   /* an object list past its end record: gen_maria.c proves none is read */
     return list.steps[at];
 }

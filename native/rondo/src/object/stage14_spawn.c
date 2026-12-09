@@ -5,8 +5,6 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage14_tables.h"
@@ -15,6 +13,7 @@
 #include "object/stage5_level.h"
 #include "player/player.h"
 #include "system/channels.h"
+#include "system/fault.h"
 
 #define FIRST_SLOT_30 0x30u             /* FindFreeSlotFrom30: slots $30 to $3F */
 #define END_SLOT_30 0x40u
@@ -28,12 +27,6 @@
 #define HEAD_STATES 4u                  /* $B61D: $B63D $B646 $B68D $B71E, then code */
 #define FACINGS 2u                      /* $B58D, $B58F, $B591: a byte a facing, then the next table */
 #define PIECE_PICKS 8u                  /* $B773: four bytes a pick, eight picks */
-
-static void stop(const char *where, unsigned value, unsigned limit)
-{
-    fprintf(stderr, "rondo: stage14_spawn.c %s: %u is past the %u entries of the table\n", where, value, limit);
-    exit(1);
-}
 
 /* The first slot from `first` to `end` with no kind, as the original's own scans find it: not emptied. -1 when there is none. */
 static int first_empty(unsigned first, unsigned end)
@@ -60,12 +53,7 @@ static void cap_player_x_on_screen_1(void)
     object_set_px_x_in_screen(p, 0x36);
 }
 
-/* Kind $2B's own state: the frames it waits before the next, and the number it gives the next it starts. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* place 0 (work_d) */
-    uint8_t count;                      /* place 1 (work_e): counts the objects of kind $2C it has started */
-} Stage14SpawnerOwn;
-OBJECT_OWN_FITS(Stage14SpawnerOwn);
+#include "object/stage14_spawn_own.h"   /* its own state's views: Stage14SpawnerOwn, Stage14FlierOwn, Stage14RiderOwn, Stage14PestOwn, Stage14DripOwn, Stage14HeadOwn */
 
 #define SPAWNER_LIST_CHANNEL 3u
 #define SPAWNER_LIST 0x8D
@@ -143,18 +131,6 @@ void stage14_kind_2b(unsigned slot)
     object_start_at_place(DIVER_KIND, slot, (unsigned)to);
     own->wait = DIVER_WAIT;
 }
-
-/* Kind $2C's own state: the flier that comes in from a side. Its rider (kind $2D) is started with its owner's slot at place 0. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t phase;                      /* the angle of its bob, 2 more a frame */
-    uint8_t wait;                       /* frames it bobs before it goes on */
-} Stage14FlierOwn;
-OBJECT_OWN_FITS(Stage14FlierOwn);
-
-typedef OBJECT_OWN_VIEW {
-    uint8_t owner;                      /* place 0 (work_d): the slot of the flier it rides */
-} Stage14RiderOwn;
-OBJECT_OWN_FITS(Stage14RiderOwn);
 
 #define FLIER_BOX_DY 0x04
 #define FLIER_FROM_LEFT_X ((uint16_t)-0x10)
@@ -262,7 +238,7 @@ void stage14_kind_2c(unsigned slot)
     case 0: flier_load(slot); break;
     case 1: flier_bob_until_random(slot); break;
     case 2: flier_bob_and_count(slot); break;
-    default: stop("kind $2C state", g.objects[slot].state, FLIER_STATES);
+    default: fault("stage14_spawn.c stage14_kind_2c", "kind $2C state", g.objects[slot].state, FLIER_STATES); break;
     }
 }
 
@@ -292,8 +268,10 @@ void stage14_kind_2d(unsigned slot)
         break;
     case 1:
         owner = OBJECT_OWN(Stage14RiderOwn, o)->owner;
-        if (owner >= OBJECT_SLOTS)
-            stop("kind $2D owner slot", owner, OBJECT_SLOTS);
+        if (owner >= OBJECT_SLOTS) {
+            fault("stage14_spawn.c stage14_kind_2d", "kind $2D owner slot", owner, OBJECT_SLOTS);
+            break;
+        }
         source = &g.objects[owner];
         object_copy_place(owner, slot);
         if (source->kind == 0) {
@@ -308,21 +286,10 @@ void stage14_kind_2d(unsigned slot)
         object_apply_velocity_y(slot);
         break;
     default:
-        stop("kind $2D state", o->state, RIDER_STATES);
+        fault("stage14_spawn.c stage14_kind_2d", "kind $2D state", o->state, RIDER_STATES);
+        break;
     }
 }
-
-/* Kind $2E's own state: the flying pest that heads for points, spits and drops. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* place 0 (work_d): frames of the spit's rest, then of its spit */
-    uint8_t frames;                     /* place 1 (work_e): counts every frame */
-    uint8_t angle;                      /* place 2 (work_f): the heading it flies on */
-    uint16_t speed;                     /* 8.8 */
-    uint8_t point;                      /* the point it heads for (0 to 7) */
-    uint8_t point_wait;                 /* place 6 (work_j): frames before it picks another point */
-    uint8_t flight;                     /* place 7 (work_k): frames before it spits */
-} Stage14PestOwn;
-OBJECT_OWN_FITS(Stage14PestOwn);
 
 #define PEST_FLIGHT_START 0x80
 #define PEST_HIT_PIECE_KIND 0x92
@@ -516,7 +483,7 @@ void stage14_kind_2e(unsigned slot)
     case 2: pest_head_for_random_point(slot); break;
     case 3: pest_spit_then_rest(slot); break;
     case 4: pest_fall(slot); break;
-    default: stop("kind $2E state", o->state, PEST_STATES);
+    default: fault("stage14_spawn.c stage14_kind_2e", "kind $2E state", o->state, PEST_STATES); break;
     }
 }
 
@@ -542,8 +509,10 @@ void stage14_kind_2f(unsigned slot)
         return;
     }
     (void)object_load_record(slot);
-    if (o->facing_left >= FACINGS)
-        stop("kind $2F scatter by its facing", o->facing_left, FACINGS);
+    if (o->facing_left >= FACINGS) {
+        fault("stage14_spawn.c stage14_kind_2f", "kind $2F scatter by its facing", o->facing_left, FACINGS);
+        return;
+    }
     /* The reference writes the X speed's high byte alone (calls_b36.c:443). */
     object_set_vx_whole(o, (int8_t)(stage14_scatter_step(o->facing_left) >> 8));
     object_apply_velocity_x(slot);
@@ -552,12 +521,6 @@ void stage14_kind_2f(unsigned slot)
     object_apply_velocity(slot);
     object_set_velocity_from_angle(o, stage14_scatter_heading(o->facing_left), SCATTER_SPEED_AWAY);
 }
-
-/* Kind $31's own state: its wait, one 16-bit count. */
-typedef OBJECT_OWN_VIEW {
-    uint16_t wait;
-} Stage14DripOwn;
-OBJECT_OWN_FITS(Stage14DripOwn);
 
 #define DRIP_FIRST 0x1Cu
 #define DRIP_KIND 0x32
@@ -603,15 +566,6 @@ void stage14_kind_31(unsigned slot)
     object_start_at_place(DRIP_KIND, slot, (unsigned)drip);
     own->wait = (uint16_t)(DRIP_AGAIN + (next_random(&g.random) & DRIP_WAIT_MASK));
 }
-
-/* Kind $32's own state: the drip that becomes a homing head (the kind $2C, $2E and $34 fall about it). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t angle;                      /* the heading it homes on */
-    uint16_t speed;                     /* 8.8 */
-    uint8_t wait;                       /* frames it is shown or held */
-    uint8_t frames;                     /* counts every frame */
-} Stage14HeadOwn;
-OBJECT_OWN_FITS(Stage14HeadOwn);
 
 #define HEAD_WAIT_LOAD 0x40
 #define HEAD_WAIT_HIT 0x20
@@ -761,7 +715,7 @@ void stage14_kind_32(unsigned slot)
     case 1: head_spawn_while_waiting(slot); break;
     case 2: head_home(slot); break;
     case 3: head_break_into_five(slot); break;
-    default: stop("kind $32 state", o->state, HEAD_STATES);
+    default: fault("stage14_spawn.c stage14_kind_32", "kind $32 state", o->state, HEAD_STATES); break;
     }
 }
 
@@ -790,8 +744,10 @@ void stage14_kind_34(unsigned slot)
     }
     (void)object_load_record(slot);
     o->frame = (uint8_t)((next_random(&g.random) & PIECE_FRAME_MASK) + PIECE_FRAME_BASE);
-    if (o->start_arg >= PIECE_PICKS)
-        stop("kind $34 speeds by its start argument", o->start_arg, PIECE_PICKS);
+    if (o->start_arg >= PIECE_PICKS) {
+        fault("stage14_spawn.c stage14_kind_34", "kind $34 speeds by its start argument", o->start_arg, PIECE_PICKS);
+        return;
+    }
     o->vx = stage14_piece_vx(o->start_arg);
     o->vy = stage14_piece_vy(o->start_arg);
 }

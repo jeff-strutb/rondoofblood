@@ -16,14 +16,8 @@ void stage2_kind_17(unsigned slot);     /* @routine 051A:01D TilePieceObject051A
 
 #include "system/tile_script.h"
 
-/* stage2_triggers.c: the stage objects that wait for a hit. Their own state, split from the record's byte (or set by the object
-   that becomes one: stage 8's kind $58). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t count;                      /* the first trigger's pad override's place */
-    uint8_t number;                     /* the number the stage is given */
-    uint8_t angle;                      /* the second number the stage is given */
-} Stage2Trigger;
-OBJECT_OWN_FITS(Stage2Trigger);
+#include "object/stage2_h_own.h"   /* its own state's view: Stage2Trigger */
+
 void stage2_kind_27(unsigned slot);     /* @routine 050E:2A4 StageTriggerObject */
 void stage2_kind_28(unsigned slot);     /* @routine 092E:2FC StageTriggerObjectB */
 

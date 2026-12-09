@@ -4,8 +4,6 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 #include "audio/audio.h"
@@ -17,6 +15,7 @@
 #include "object/terrain_grid.h"
 #include "player/player.h"
 #include "system/channels.h"
+#include "system/fault.h"
 #include "system/progress.h"
 #include "system/tile_script.h"
 
@@ -154,12 +153,7 @@ void stage10_kind_47(unsigned slot)
     object_clear(slot);
 }
 
-/* Kind $2A's own state: the bursts left, then the frames of the scatter (the original's columns $34B8 and $3510). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t bursts_left;
-    uint8_t scatter_frames;
-} Stage10BurstOwn;
-OBJECT_OWN_FITS(Stage10BurstOwn);
+#include "object/stage10_kinds_own.h"   /* its own state's views: Stage10BurstOwn, Stage10ShiftOwn */
 
 #define BURST_HITS 0x10
 #define BURST_DAMAGING_HIT 0x05
@@ -270,15 +264,6 @@ void stage10_kind_2a(unsigned slot)
     o->invuln_timer = BECOME_INVULN;
 }
 
-/* Kind $3B's own state: the frames the player has stood in place, its shifts made, its first tile script (the original's columns
-   $34B8, $3510 and $3568). Its neighbours in the row of blocks (the slots either side) are kind $3B too and keep the same view. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t held_frames;
-    uint8_t shifts;
-    uint8_t first_script;
-} Stage10ShiftOwn;
-OBJECT_OWN_FITS(Stage10ShiftOwn);
-
 #define SHIFT_LEFT_EDGE (-0x40)         /* an X from -$40 on is near enough to draw */
 #define SHIFT_NEAR_Y 0x10
 #define SHIFT_NEAR_X_FROM 0x46
@@ -293,12 +278,16 @@ OBJECT_OWN_FITS(Stage10ShiftOwn);
 
 static Stage10ShiftOwn *shift_own(unsigned slot)
 {
-    if (slot >= OBJECT_SLOTS) {
-        /* the neighbours of a shifting block are the slots next to it (slot - 1 .. slot + 2): one past the table is no object */
-        fprintf(stderr, "rondo: stage10 shift block: slot %u is past the object table (%u slots)\n", slot, (unsigned)OBJECT_SLOTS);
-        exit(1);
-    }
     return OBJECT_OWN(Stage10ShiftOwn, &g.objects[slot]);
+}
+
+/* Whether the blocks a shift moves, from the slot before this one to `after` slots after it, lie in the object table; else a fault. */
+static bool shift_neighbours_in_table(unsigned slot, unsigned after)
+{
+    if (slot != 0 && slot + after < OBJECT_SLOTS)
+        return true;
+    fault("stage10_kind_3b", "slot", slot, OBJECT_SLOTS - after);
+    return false;
 }
 
 /* @routine 101F:047's tile script: item first_script plus shifts. */
@@ -362,7 +351,7 @@ void stage10_kind_3b(unsigned slot)
     if (++own->held_frames != SHIFT_HOLD)
         return;
     if (o->start_arg != 0) {
-        if (own->shifts != 0) {
+        if (own->shifts != 0 && shift_neighbours_in_table(slot, 1)) {
             own->shifts--;
             shift_own(slot + 1)->shifts--;
             o->vx = SHIFT_SPEED_LEFT;         /* kind $3B only ever sets this byte, in a slot the stream emptied: its low byte is 0 */
@@ -379,12 +368,12 @@ void stage10_kind_3b(unsigned slot)
                 object_apply_velocity_x(slot + 1);
             }
         }
-    } else {
+    } else if (shift_neighbours_in_table(slot, 0)) {
         unsigned row = shift_own(slot - 1)->held_frames;
 
         if (g.pieces_broken & SHIFT_FLAG_LIMIT)
             row = SHIFT_ROW_MOST;
-        if (own->shifts < stage10_shift_limit(row)) {
+        if (own->shifts < stage10_shift_limit(row) && shift_neighbours_in_table(slot, 2)) {
             own->shifts++;
             shift_own(slot + 1)->shifts++;
             shift_own(slot + 2)->shifts++;

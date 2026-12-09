@@ -3,25 +3,12 @@
  * (stage2_data.h, written by tools/tablegen). Each reader indexes as the original's code did: an index in a byte where it took
  * one, so a reader gives what the original read for every index the game can pass.
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "data/stage2_a_tables.h"
 #include "data/stage2_data.h"
 #include "data/data_internal.h"
+#include "system/fault.h"
 
 #define ENTRIES(table) (sizeof(table) / sizeof((table)[0]))
-
-/* An index past the table's entries: the tables hold the original's own entries (tools/tablegen gen_stage2.c says where each ends
-   and what the game passes), so a bigger index is a fault of the caller. */
-static unsigned checked(const char *reader, unsigned index, unsigned entries)
-{
-    if (index >= entries) {
-        fprintf(stderr, "rondo: %s: index %u is past the table's %u entries\n", reader, index, entries);
-        exit(1);
-    }
-    return index;
-}
 
 FrameList stage2_a_list(Stage2AList list)
 {
@@ -30,13 +17,13 @@ FrameList stage2_a_list(Stage2AList list)
 
 FrameList stage2_a_fall_list(unsigned number)
 {
-    return stage2_data.a_fall_lists[checked("stage2_a_fall_list", number, ENTRIES(stage2_data.a_fall_lists))];
+    return stage2_data.a_fall_lists[fault_index("stage2_a_fall_list", "index", number, ENTRIES(stage2_data.a_fall_lists))];
 }
 
 /* Four bytes a row at the number doubled twice, in a byte: the X speed word, then the Y speed word. */
 Stage2ASpeed stage2_a_release_speed(unsigned number)
 {
-    return stage2_data.a_release_speeds[checked("stage2_a_release_speed", number, ENTRIES(stage2_data.a_release_speeds))];
+    return stage2_data.a_release_speeds[fault_index("stage2_a_release_speed", "index", number, ENTRIES(stage2_data.a_release_speeds))];
 }
 
 Stage2ASpeed stage2_a_bounce_speed(unsigned pick)
@@ -51,7 +38,7 @@ uint16_t stage2_a_spawn_timer(unsigned pick)
 
 FrameList stage2_a_turn_list(unsigned way)
 {
-    return stage2_data.a_turn_lists[checked("stage2_a_turn_list", way, ENTRIES(stage2_data.a_turn_lists))];
+    return stage2_data.a_turn_lists[fault_index("stage2_a_turn_list", "index", way, ENTRIES(stage2_data.a_turn_lists))];
 }
 
 int16_t stage2_a_side_speed(unsigned side)
@@ -68,25 +55,19 @@ int16_t stage2_a_walk_near_speed(unsigned side)
    under that, the walker cleared when the list ends. */
 uint8_t stage2_a_throw_kind(unsigned throw_number)
 {
-    if (throw_number >= STAGE2_A_THROWS) {
-        fprintf(stderr, "rondo: stage 2's walker has no throw %u\n", throw_number);
-        exit(1);
-    }
+    throw_number = fault_index("stage2_a_throw_kind", "throw number", throw_number, STAGE2_A_THROWS);
     return stage2_data.a_throw_kinds[throw_number];
 }
 
 Stage2APair stage2_a_throw_speed(unsigned throw_number)
 {
-    if (throw_number >= STAGE2_A_THROWS) {
-        fprintf(stderr, "rondo: stage 2's walker has no throw %u\n", throw_number);
-        exit(1);
-    }
+    throw_number = fault_index("stage2_a_throw_speed", "throw number", throw_number, STAGE2_A_THROWS);
     return stage2_data.a_throw_speeds[throw_number];
 }
 
 Stage2ASpeed stage2_a_land_speed(unsigned bounces)
 {
-    return stage2_data.a_land_speeds[checked("stage2_a_land_speed", bounces, ENTRIES(stage2_data.a_land_speeds))];
+    return stage2_data.a_land_speeds[fault_index("stage2_a_land_speed", "index", bounces, ENTRIES(stage2_data.a_land_speeds))];
 }
 
 uint8_t stage2_a_sway_speed(unsigned side)
@@ -113,12 +94,12 @@ Stage2APair stage2_a_drip_speed(unsigned row)
    three bits. */
 uint16_t stage2_a_water_level(unsigned entry)
 {
-    return stage2_data.a_water_levels[checked("stage2_a_water_level", entry, ENTRIES(stage2_data.a_water_levels))];
+    return stage2_data.a_water_levels[fault_index("stage2_a_water_level", "index", entry, ENTRIES(stage2_data.a_water_levels))];
 }
 
 uint8_t stage2_a_launch_angle(uint8_t start_arg)
 {
-    return stage2_data.a_launch_angles[checked("stage2_a_launch_angle", start_arg, ENTRIES(stage2_data.a_launch_angles))];
+    return stage2_data.a_launch_angles[fault_index("stage2_a_launch_angle", "index", start_arg, ENTRIES(stage2_data.a_launch_angles))];
 }
 
 Stage2ABurst stage2_a_burst(unsigned piece)
@@ -129,7 +110,7 @@ Stage2ABurst stage2_a_burst(unsigned piece)
 /* The word at (side xor place) doubled, in a byte. */
 int16_t stage2_a_player_side_speed(unsigned side_xor_place)
 {
-    return stage2_data.a_player_side_speeds[checked("stage2_a_player_side_speed", side_xor_place, ENTRIES(stage2_data.a_player_side_speeds))];
+    return stage2_data.a_player_side_speeds[fault_index("stage2_a_player_side_speed", "index", side_xor_place, ENTRIES(stage2_data.a_player_side_speeds))];
 }
 
 int16_t stage2_a_slow_step(unsigned facing)
@@ -145,9 +126,9 @@ int16_t stage2_a_leap_speed(unsigned side)
 /* The row the frame less $29 picks (a byte), then the hit box and the record's first two bytes of that row (a byte). */
 Stage2ABox stage2_a_box_by_frame(uint8_t frame)
 {
-    unsigned row = checked("stage2_a_box_by_frame (frame less $29)", (uint8_t)(frame - 0x29u), ENTRIES(stage2_data.a_box_rows));
+    unsigned row = fault_index("stage2_a_box_by_frame", "frame less $29", (uint8_t)(frame - 0x29u), ENTRIES(stage2_data.a_box_rows));
 
-    return stage2_data.a_boxes[checked("stage2_a_box_by_frame (box row)", stage2_data.a_box_rows[row], ENTRIES(stage2_data.a_boxes))];
+    return stage2_data.a_boxes[fault_index("stage2_a_box_by_frame", "box row", stage2_data.a_box_rows[row], ENTRIES(stage2_data.a_boxes))];
 }
 
 /* The list words of the original's table by half the number a state names: the numbers the kind $4E's states name are the
@@ -156,9 +137,6 @@ FrameList stage2_a_number_list(unsigned number)
 {
     unsigned half = number >> 1;
 
-    if (half >= STAGE2_A_NUMBER_LISTS) {
-        fprintf(stderr, "rondo: stage 2's big walker has no list number %u\n", number);
-        exit(1);
-    }
+    half = fault_index("stage2_a_number_list", "half", half, STAGE2_A_NUMBER_LISTS);
     return stage2_data.a_number_lists[half];
 }

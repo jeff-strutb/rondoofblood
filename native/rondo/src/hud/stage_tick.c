@@ -1,8 +1,6 @@
 /*
  * stage_tick.c: one tick of a stage (the record's stage_tick.c: StepStageFrame, StageScriptByWave, SetHealthBarAddress).
  */
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/hud_tables.h"
@@ -10,6 +8,7 @@
 #include "hud/hud_internal.h"
 #include "object/object.h"
 #include "system/channels.h"
+#include "system/fault.h"
 #include "system/stage.h"
 #include "video/picture_places.h"
 #include "video/video.h"
@@ -145,11 +144,12 @@ static void frame_object_set(void)
 WaitRun stage_tick(void)
 {
     /* Slots 86 and 87 hold no object (the stage spawn rows set no kind, and no kind's spawn range reaches them: NOTES fix5_state item 2); the
-       original kept the HUD's state in their own columns, so a kind there would have overwritten it, which g.hud cannot follow. */
-    if (g.objects[HUD_SLOT_SHOWN].kind != 0 || g.objects[HUD_SLOT_SEQUENCE].kind != 0) {
-        fprintf(stderr, "rondo: stage_tick: an object kind in slot %u or %u, which held the HUD's state in the original\n", HUD_SLOT_SHOWN, HUD_SLOT_SEQUENCE);
-        exit(1);
-    }
+       original kept the HUD's state in their own columns, so a kind there would have overwritten it, which g.hud cannot follow: a
+       fault, and the tick goes on with g.hud as it is. */
+    if (g.objects[HUD_SLOT_SHOWN].kind != 0)
+        fault("stage_tick", "object kind in HUD slot 86", g.objects[HUD_SLOT_SHOWN].kind, 1);
+    if (g.objects[HUD_SLOT_SEQUENCE].kind != 0)
+        fault("stage_tick", "object kind in HUD slot 87", g.objects[HUD_SLOT_SEQUENCE].kind, 1);
     if (g.objects[FRAME_OBJECT_NEXT].frame == 0)
         return WAIT_DONE;
     if ((g.paused & PAUSED_SEQUENCE) || (STOCK_TIMER != 0 && --STOCK_TIMER == 0)) {

@@ -4,14 +4,12 @@
  * the death (4). Sub-mode 6 is a return in this overlay. Written for the first stage's overlay: the tables it reads lie in
  * its overlay, which data/ reads (data/system_tables.h).
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "audio/audio.h"
 #include "data/system_tables.h"
 #include "object/object.h"
 #include "player/player_camera.h"
 #include "player/player_internal.h"
+#include "system/fault.h"
 #include "system/layers.h"
 #include "system/pad.h"
 #include "system/reset.h"
@@ -38,13 +36,8 @@
 #define SCROLL_END_SCREEN 7
 #define WALK_ON_X 0xF0
 #define SOUND_LEAVE 0x8C
-/* The announcer object's own state: the pull (8.8) on its Y speed; its low byte is 0 once it has settled. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t unused[4];
-    uint16_t fall_pull;
-} AnnouncerFall;
-OBJECT_OWN_FITS(AnnouncerFall);
-OBJECT_OWN_PLACE(AnnouncerFall, fall_pull, 4);
+#include "system/stage_flow_own.h"   /* its own state's view: AnnouncerFall */
+
 #define FALL_PULL_LOW(o) ((uint8_t)OBJECT_OWN(AnnouncerFall, o)->fall_pull)
 
 /* @routine 024D:66A StageSectionNext: the stage on to its next section: g.section_index counted on and g.section_entry from the order.
@@ -200,8 +193,8 @@ WaitRun stage_sub_entrance(void)
         break;
     default:
         /* StageEntranceByKind's table at $8315 (sector 0x24D offset 0x315) has 4 words, $831D $8340 $8361 $83B0; then $EC20 $A988 are not routines */
-        fprintf(stderr, "rondo: stage_sub_entrance: entrance kind %u is past the table's 4 kinds\n", (unsigned)g.entrance_kind);
-        exit(1);
+        fault("stage_sub_entrance", "entrance kind", g.entrance_kind, 4);
+        return WAIT_DONE;
     }
     if (run == WAIT_ON)
         return run;
@@ -360,8 +353,8 @@ static WaitRun cleared_finish(void)
         break;
     default:
         /* StageClearedFinishByStep's table at $85E8 (sector 0x24D offset 0x5E8) has 3 words, $85EE $861E $8638; then $4820 $2084 are code bytes */
-        fprintf(stderr, "rondo: cleared_finish: exit step %u is past the table's 3 steps\n", (unsigned)g.exit_step);
-        exit(1);
+        fault("cleared_finish", "exit step", g.exit_step, 3);
+        break;
     }
     at = 0;
     return WAIT_DONE;
@@ -421,8 +414,8 @@ WaitRun stage_sub_cleared(void)
         return stage_cleared_door();
     default:
         /* StageClearedByKind's table at $8409 (sector 0x24D offset 0x409) has 5 words, $8413 $8458 $85DB $8675 $870A; then $0920 $2040 are not routines */
-        fprintf(stderr, "rondo: stage_sub_cleared: clear kind %u is past the table's 5 kinds\n", (unsigned)g.clear_kind);
-        exit(1);
+        fault("stage_sub_cleared", "clear kind", g.clear_kind, 5);
+        return WAIT_DONE;
     }
 }
 
@@ -513,8 +506,8 @@ WaitRun stage_sub_death(void)
             return run;
         break;
     default:
-        fprintf(stderr, "rondo: stage_sub_death: resume point %u is past the 3 points\n", (unsigned)at);
-        exit(1);
+        fault("stage_sub_death", "resume point", at, 3);
+        break;
     }
     at = 0;
     counted = 0;
@@ -562,8 +555,8 @@ WaitRun stage_sub_death(void)
         break;
     default:
         /* StageDeathByStep's table at $87C7 (sector 0x24D offset 0x7C7) has 7 words, $87D5 $87DE $87F3 $8823 $882B $8802 $8819; then $0C20 $20A0 are code bytes */
-        fprintf(stderr, "rondo: stage_sub_death: step %u is past the table's 7 steps\n", (unsigned)g.mode_step);
-        exit(1);
+        fault("stage_sub_death", "step", g.mode_step, 7);
+        break;
     }
     return WAIT_DONE;
 }

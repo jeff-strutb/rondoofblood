@@ -10,6 +10,7 @@
 #include "math/math.h"
 #include "menu/cutscene.h"
 #include "menu/menu_internal.h"
+#include "system/fault.h"
 #include "system/reset.h"
 #include "system/state.h"
 
@@ -42,13 +43,8 @@ enum {
     STEPS_STATES = 3                    /* the disc's StepsA ($8271) and StepsB ($82CC) tables: three words each, the third a return */
 };
 
-/* The scene's objects' own state. The two pieces: the frames they have left to swing. The raster bands' object: its hold in
-   frames. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t piece_count;
-    uint16_t hold;
-} Scene0EObject;
-OBJECT_OWN_FITS(Scene0EObject);
+#include "menu/scene_0e_own.h"   /* its own state's view: Scene0EObject */
+
 #define PIECE_COUNT(o) (OBJECT_OWN(Scene0EObject, o)->piece_count)
 #define HOLD(o) (OBJECT_OWN(Scene0EObject, o)->hold)
 
@@ -109,7 +105,6 @@ static void piece_start(Object *o, unsigned wait)
     o->state++;
 }
 
-
 /*
  * @routine 1E61:280 Scene0EPieceSwingA
  * @routine 1E61:2DB Scene0EPieceSwingB
@@ -152,7 +147,7 @@ static void steps_a(unsigned object)
     else if (o->state == 1)
         piece_swing(o, PIECE_LIMIT_A, PIECE_Y_A, true);
     else if (o->state != 2)
-        menu_stop("Scene0EStepsA", o->state, STEPS_STATES);     /* state 2: the table's word $82B9, a return */
+        fault("Scene0EStepsA", "state", o->state, STEPS_STATES);     /* state 2: the table's word $82B9, a return */
 }
 
 /*
@@ -168,7 +163,7 @@ static void steps_b(unsigned object)
     else if (o->state == 1)
         piece_swing(o, PIECE_LIMIT_B, PIECE_Y_B, false);
     else if (o->state != 2)
-        menu_stop("Scene0EStepsB", o->state, STEPS_STATES);     /* state 2: the table's word $8311, a return */
+        fault("Scene0EStepsB", "state", o->state, STEPS_STATES);     /* state 2: the table's word $8311, a return */
 }
 
 /*

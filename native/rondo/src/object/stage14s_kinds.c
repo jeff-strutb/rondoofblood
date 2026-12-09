@@ -4,8 +4,6 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage14s_tables.h"
@@ -13,6 +11,7 @@
 #include "object/item_views.h"
 #include "object/stage14s.h"
 #include "player/player.h"
+#include "system/fault.h"
 
 #define HEAD_SLOT 0x16u
 #define KIND_HEAD 0x23
@@ -30,18 +29,6 @@
 #define ARM_STEPS 10u                   /* the first segment's Y steps by the head's frame less $0C ($B95B, then code) */
 #define SHARD_ARGS 6u                   /* the shards' start arguments (frames $BD2A, speeds $BD30, then code) */
 #define FIRST_ARM_FRAME 0x0Cu
-
-static void table_stop(const char *where, unsigned index, unsigned limit)
-{
-    fprintf(stderr, "rondo: stage14s_kinds.c %s: index %u is past the table's %u entries\n", where, index, limit);
-    exit(1);
-}
-
-static void state_stop(const char *where, unsigned state, unsigned limit)
-{
-    fprintf(stderr, "rondo: stage14s_kinds.c %s: %u is past the %u entries of the table\n", where, state, limit);
-    exit(1);
-}
 
 static Stage14sArm *arm(unsigned slot)
 {
@@ -82,10 +69,7 @@ void stage14s_kind_22(unsigned slot)
     object_apply_velocity_y(slot);
 }
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* place 0 */
-} Stage14sWait;
-OBJECT_OWN_FITS(Stage14sWait);
+#include "object/stage14s_kinds_own.h"   /* its own state's views: Stage14sWait, Stage14sEye */
 
 /* @routine 16CC:02E: every fourth count sound $19 and a thrown item (kind $9A, number 1, a random row) 16 above the floor, with a
    random step along X; with no free slot from $30 it goes into slot $40, as the original's finder left it (calls_b43.c:1336-1337). */
@@ -148,7 +132,8 @@ void stage14s_kind_27(unsigned slot)
         break;
     default:
         /* the state table at $B77C holds 3 words, states 0 to 2; the next word is $D220, which is not code */
-        state_stop("kind $27", o->state, 3);
+        fault("stage14s_kinds.c stage14s_kind_27", "kind $27 state", o->state, 3);
+        break;
     }
 }
 
@@ -163,9 +148,7 @@ static void arm_follow(void)
             object_copy_place(HEAD_SLOT, s);
             unsigned step = (uint8_t)(g.objects[HEAD_SLOT].frame - FIRST_ARM_FRAME);   /* the original's byte index (check_jump_b.c:219) */
 
-            if (step >= ARM_STEPS)
-                table_stop("arm step by the head's frame", step, ARM_STEPS);
-            object_set_vy_whole(seg, (int8_t)stage14s_arm_step(step));
+            object_set_vy_whole(seg, (int8_t)stage14s_arm_step(fault_index("stage14s_kinds.c arm_follow", "arm step by the head's frame", step, ARM_STEPS)));
         } else {
             object_copy_place(s + 1u, s);
             object_set_vy_whole(seg, 0x08);
@@ -261,12 +244,14 @@ void stage14s_kind_23(unsigned slot)
             break;
         default:
             /* the substate table at $B97A holds 5 words, substates 0 to 4; the next words are $01A9, $1085, which are not code */
-            state_stop("head substate", o->substate, 5);
+            fault("stage14s_kinds.c stage14s_kind_23", "head substate", o->substate, 5);
+            break;
         }
         break;
     default:
         /* the state table at $B880 holds 3 words, states 0 to 2; the next word is $D220, which is not code */
-        state_stop("kind $23", o->state, 3);
+        fault("stage14s_kinds.c stage14s_kind_23", "kind $23 state", o->state, 3);
+        break;
     }
 }
 
@@ -327,8 +312,7 @@ void stage14s_kind_24(unsigned slot)
     case 0: {
         unsigned n = (uint8_t)(slot - FIRST_SEGMENT);   /* the original's byte index (calls_b14.c:430) */
 
-        if (n >= SEGMENTS)
-            table_stop("segment by its slot", n, SEGMENTS);
+        n = fault_index("stage14s_kinds.c stage14s_kind_24", "segment by its slot", n, SEGMENTS);
         (void)object_load_record(slot);
         a->wait = stage14s_segment_wait(n);
         o->frame = stage14s_segment_frame(n);
@@ -345,7 +329,8 @@ void stage14s_kind_24(unsigned slot)
         break;
     default:
         /* the state table at $BA58 holds 3 words, states 0 to 2; the next word is $D220, which is not code */
-        state_stop("kind $24", o->state, 3);
+        fault("stage14s_kinds.c stage14s_kind_24", "kind $24 state", o->state, 3);
+        break;
     }
 }
 
@@ -368,9 +353,7 @@ void stage14s_kind_25(unsigned slot)
     {
         unsigned n = (uint8_t)(slot - FIRST_HAND);      /* the original's byte index (calls_b42.c:118) */
 
-        if (n >= HANDS)
-            table_stop("hand step by its slot", n, HANDS);
-        object_set_vx_whole(o, step_whole(stage14s_hand_step(n)));      /* vx_hi alone (calls_b42.c:119) */
+        object_set_vx_whole(o, step_whole(stage14s_hand_step(fault_index("stage14s_kinds.c stage14s_kind_25", "hand step by its slot", n, HANDS))));      /* vx_hi alone (calls_b42.c:119) */
     }
     object_apply_velocity(slot);
     grab(slot);
@@ -416,15 +399,10 @@ void stage14s_kind_26(unsigned slot)
         break;
     default:
         /* the state table at $BB7F holds 3 words, states 0 to 2; the next word is $D220, which is not code */
-        state_stop("kind $26", o->state, 3);
+        fault("stage14s_kinds.c stage14s_kind_26", "kind $26 state", o->state, 3);
+        break;
     }
 }
-
-typedef OBJECT_OWN_VIEW {
-    uint16_t speed;                     /* 8.8 */
-    uint8_t angle;
-} Stage14sEye;
-OBJECT_OWN_FITS(Stage14sEye);
 
 /* @routine 16CC:3F4 JumpByStateTable16CC3F4: kind $28, an eye. Its record at a random place in the screen's upper part; it opens
    (hittable), then flies at the player speeding up 8 a frame. */
@@ -457,7 +435,8 @@ void stage14s_kind_28(unsigned slot)
         break;
     default:
         /* the state table at $BC06 holds 3 words, states 0 to 2; the next word is $D220, which is not code */
-        state_stop("kind $28", o->state, 3);
+        fault("stage14s_kinds.c stage14s_kind_28", "kind $28 state", o->state, 3);
+        break;
     }
 }
 
@@ -514,8 +493,10 @@ void stage14s_kind_2c(unsigned slot)
     case 0:
         (void)object_load_record(slot);
         o->sprite_attr = 0x10;
-        if (o->start_arg >= SHARD_ARGS)
-            table_stop("shard by its start argument", o->start_arg, SHARD_ARGS);
+        if (o->start_arg >= SHARD_ARGS) {
+            fault("stage14s_kinds.c stage14s_kind_2c", "shard by its start argument", o->start_arg, SHARD_ARGS);
+            break;
+        }
         o->frame = stage14s_shard_frame(o->start_arg);
         o->vx = stage14s_shard_vx(o->start_arg);
         o->vy = stage14s_shard_vy(o->start_arg);

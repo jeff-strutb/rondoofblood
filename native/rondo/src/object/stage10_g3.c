@@ -6,8 +6,6 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/stage10_g3_tables.h"
@@ -15,15 +13,9 @@
 #include "object/stage10_g3.h"
 #include "player/player.h"
 #include "system/channels.h"
+#include "system/fault.h"
 
 #define HIT_DEAD 0x80u                  /* hit_status bit 7 */
-
-/* A state or substate the routine has no handler for stops the run with a message. */
-static void stop_unhandled(const char *routine, const char *what, unsigned value, unsigned limit)
-{
-    fprintf(stderr, "rondo: %s: %s %u has no handler (the table has entries up to %u)\n", routine, what, value, limit);
-    exit(1);
-}
 
 /*
  * @routine 101F:6F7 RearmWhenAllStarted101F
@@ -35,11 +27,7 @@ static void stop_unhandled(const char *routine, const char *what, unsigned value
 #define REARM_KIND 0xB7
 #define REARM_SLOTS 3u
 
-/* Kind $38's own state: the wait (the original's column $34B8). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;
-} Stage10RearmOwn;
-OBJECT_OWN_FITS(Stage10RearmOwn);
+#include "object/stage10_g3_own.h"   /* its own state's views: Stage10RearmOwn, Stage10FramesOwn, Stage10GateOwn, Stage10MawOwn, Stage10SegmentOwn */
 
 /*
  * @routine 101F:721 StartInNextThree101F
@@ -76,12 +64,6 @@ void stage10_kind_38(unsigned slot)
     if (own->wait != 0)
         own->wait--;
 }
-
-/* Kind $39's own state (and kind $BA's below the same column): the frames left of its last state (the original's column $34B8). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t frames;
-} Stage10FramesOwn;
-OBJECT_OWN_FITS(Stage10FramesOwn);
 
 #define SHOT_HIT_FRAME 0xAA             /* the frame it shows when hit */
 #define SHOT_HIT_FRAMES 0x40
@@ -210,7 +192,8 @@ void stage10_kind_39(unsigned slot)
     case 3: shot_spill(slot); break;
     default:
         /* CheckThenJump101D285's table at $C29A on the disc: four words (states 0 to 3), then $A0BD, which is not a handler of this kind */
-        stop_unhandled("stage10_kind_39", "state", g.objects[slot].state, 3);
+        fault("stage10_kind_39", "state", g.objects[slot].state, 4);
+        break;
     }
 }
 
@@ -253,13 +236,6 @@ void stage10_kind_3a(unsigned slot)
 #define GATE_SHIFTS_DONE 3
 #define GATE_DROPPED_SCREEN 2           /* its Y's screen from which it has fallen */
 
-/* Kind $3C's own state: the shifts the row's blocks have made (the original's column $3510, which kind $3B's blocks count). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t unused_d;
-    uint8_t shifts;
-} Stage10GateOwn;
-OBJECT_OWN_FITS(Stage10GateOwn);
-
 /*
  * @routine 101E:7F5 GateStates101E
  * @routine 101F:027 GateLaterStates101F
@@ -301,16 +277,6 @@ void stage10_kind_3c(unsigned slot)
         return;
     o->state++;
 }
-
-/* Kind $3D's own state: the angle it orbits at, the radius (the original's two columns $3510 high and $3568 low), the frames its shove
-   lasts and the side of the player it was on (columns $34B8, $3510 and $3568, $35C0, $3618). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t angle;
-    uint16_t radius;
-    uint8_t count;
-    uint8_t side;
-} Stage10MawOwn;
-OBJECT_OWN_FITS(Stage10MawOwn);
 
 enum {
     MAW_NEW, MAW_DOOR, MAW_ORBIT, MAW_SHOVE, MAW_SWALLOW, MAW_BURST
@@ -588,7 +554,7 @@ void stage10_kind_3d(unsigned slot)
         else if (o->substate == DOOR_LIST_PLAYING)
             maw_open(slot);
         else
-            stop_unhandled("stage10_kind_3d", "state 1 substate", o->substate, DOOR_LIST_PLAYING);   /* JumpByPhaseTable101D46A: $C47C, two words */
+            fault("stage10_kind_3d", "state 1 substate", o->substate, DOOR_LIST_PLAYING + 1u);   /* JumpByPhaseTable101D46A: $C47C, two words */
         break;
     case MAW_ORBIT: maw_orbit(slot); break;
     case MAW_SHOVE: maw_shove_away(slot); break;
@@ -596,7 +562,8 @@ void stage10_kind_3d(unsigned slot)
     case MAW_BURST: maw_burst(slot); break;
     default:
         /* CheckedJump101D3EB's table at $C403: six words (states 0 to 5), then $A8BD, which is not a handler of this kind */
-        stop_unhandled("stage10_kind_3d", "state", o->state, MAW_BURST);
+        fault("stage10_kind_3d", "state", o->state, MAW_BURST + 1u);
+        break;
     }
 }
 
@@ -643,12 +610,6 @@ void stage10_kind_3e(unsigned slot)
 #define SEGMENT_WAIT_PER 8
 #define SEGMENT_WAIT_FROM 0x10
 #define SEGMENT_FRAME_FROM 0x29
-
-/* Kind $3F's own state: the frames it waits before it falls (the original's column $34B8). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;
-} Stage10SegmentOwn;
-OBJECT_OWN_FITS(Stage10SegmentOwn);
 
 /*
  * @routine 101D:7A3 SegmentBySlot101D

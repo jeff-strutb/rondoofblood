@@ -12,17 +12,9 @@
 #include "math/math.h"
 #include "object/stage9.h"
 #include "player/player.h"
+#include "system/fault.h"
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t walk;                       /* frames of its walk */
-    uint16_t long_wait;                 /* from its dive: frames before it hops (state 5) */
-    uint8_t glow;                       /* frames its attribute fades after its dive */
-    uint8_t weave_y;                    /* its weave's angle along Y */
-    uint8_t sway;                       /* its sway's angle along X */
-    uint8_t bounces;                    /* its bounces after a leap */
-    uint8_t weave;                      /* frames of its weave */
-} Stage9Riser;
-OBJECT_OWN_FITS(Stage9Riser);
+#include "object/stage9_riser_own.h"   /* its own state's view: Stage9Riser */
 
 #define HIT_DEAD 0x80u
 #define RISER_ATTR 0x8F
@@ -353,7 +345,7 @@ void stage9_kind_3f(unsigned slot)
         stage9_fall_list_then_clear(slot);
         break;
     default:                            /* the table at $D5AA has 10 entries */
-        stage9_past_the_table("stage9_kind_3f", o->state, 10);
+        fault("stage9_kind_3f", "state", o->state, 10);
         break;
     }
 }

@@ -3,8 +3,6 @@
  * states name, in src/rondo/object/enemies_l8_st12.c, enemies_l8_st24.c and enemies_l8_st27.c). Its state picks the code of the
  * frame; its tables and animation lists are the overlay's (data/object_tables.h).
  */
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/object_tables.h"
@@ -12,6 +10,7 @@
 #include "object/object.h"
 #include "object/stage1_boss.h"
 #include "system/channels.h"
+#include "system/fault.h"
 
 #define STATE_ENTERED_WHEN_HIT 0x0Bu    /* the state the object goes to when it is flagged hit */
 #define WATCHED_SLOT 0x10u              /* the stage's sequence object (kind $20) */
@@ -54,7 +53,7 @@ static void enter_state_0b_when_flagged(Object *o)
  */
 static void start_random_script_when_flagged(const Object *o)
 {
-    if (BOSS_SCRIPTS_ON(o) == 0 || (BOSS_CLOCK(o) & 0x1F) != 0)
+    if (OBJECT_OWN(const Stage1Boss, o)->scripts_on == 0 || (OBJECT_OWN(const Stage1Boss, o)->clock & 0x1F) != 0)
         return;
     if ((next_random(&g.random) & 0x07) >= 3)
         return;
@@ -68,7 +67,7 @@ static void start_random_script_when_flagged(const Object *o)
  */
 static void push_player_when_flagged(const Object *o)
 {
-    if (BOSS_PUSHES(o) == 0)
+    if (OBJECT_OWN(const Stage1Boss, o)->pushes == 0)
         return;
     g.player_push = 0x10;
     g.push_x = -0x00A0;
@@ -426,8 +425,8 @@ void object_kind_27(unsigned slot)
     push_player_when_flagged(o);
     hit_sound_then_spawn_pieces(slot);
     if (o->state >= 12) {
-        fprintf(stderr, "rondo: object_kind_27 (boss): state %u is past its table of 12\n", (unsigned)(o->state));
-        exit(1);
+        fault("object_kind_27", "state", o->state, 12);
+        return;
     }
     states[o->state](slot);
 }

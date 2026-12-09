@@ -17,6 +17,7 @@
 #include "player/maria_internal.h"
 #include "player/maria_objects_kind15.h"
 #include "system/channels.h"
+#include "system/fault.h"
 #include "system/state.h"
 
 /* ---- the object's columns by their use on these kinds (the fly angle and the swoop speed are maria.h's) ---- */
@@ -214,7 +215,8 @@ void maria_kind16(unsigned slot)
         break;
     default:
         /* MariaKind16States ($D603) has five words (D610 D666 D682 D69E D6D9); the two after it are $544C $A640, not code */
-        maria_stop_past_table("maria_kind16", g.objects[slot].state, KIND16_STATES);
+        fault("maria_kind16", "state", g.objects[slot].state, KIND16_STATES);
+        break;
     }
 }
 
@@ -418,10 +420,8 @@ static void kind15_ride(unsigned slot)
 
     if (slot == SLOT_FIRST) {
         /* the reference (maria_objects_kind15.c:662-663) reads the hitbox and health columns at hit_by_slot, a byte the hit
-           test stored; the columns are OBJECT_SLOTS long, so a larger value stops the run */
-        if (HIT_BY_SLOT(o) >= OBJECT_SLOTS)
-            maria_stop_past_table("maria_kind15 hit_by_slot", HIT_BY_SLOT(o), OBJECT_SLOTS);
-        hitter = &g.objects[HIT_BY_SLOT(o)];
+           test stored; the columns are OBJECT_SLOTS long, so a larger value is a fault and reads slot 0's */
+        hitter = &g.objects[fault_index("kind15_ride", "hit_by_slot", HIT_BY_SLOT(o), OBJECT_SLOTS)];
         if (hitter->hitbox_on >= HITBOX_STRIKING && !object_health_none(hitter)) {
             o->anim_timer = KIND15_RIDE_WAIT;
             maria_object_stop(slot);
@@ -524,6 +524,7 @@ void maria_kind15(unsigned slot)
         break;
     default:
         /* MariaKind15States ($D783) has six words (D792 D817 D859 D89B D913 D938); the two after it are $544C $A640, not code */
-        maria_stop_past_table("maria_kind15", g.objects[slot].state, KIND15_STATES);
+        fault("maria_kind15", "state", g.objects[slot].state, KIND15_STATES);
+        break;
     }
 }

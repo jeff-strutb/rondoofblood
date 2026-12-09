@@ -20,6 +20,7 @@
 #include "menu/menu_internal.h"
 #include "system/channels.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 #include "system/pad.h"
 #include "system/reset.h"
 #include "system/save.h"
@@ -587,8 +588,8 @@ static void animate_character_portrait(unsigned object)
     if (arg != PORTRAIT_SHOWN(o)) {
         o->anim_timer = 0;
         o->anim_step = 0;
-        if (arg + PORTRAIT_TURN > UINT8_MAX)
-            menu_stop("AnimateCharacterPortrait", arg, UINT8_MAX - PORTRAIT_TURN + 1u);    /* the start argument is a byte */
+        if (arg + PORTRAIT_TURN > UINT8_MAX)    /* the start argument is a byte: past it, the sum wraps as the original's */
+            fault("AnimateCharacterPortrait", "start argument", arg, UINT8_MAX - PORTRAIT_TURN + 1u);
         arg = (uint8_t)(arg + PORTRAIT_TURN);
         PORTRAIT_SHOWN(o) = arg;
         o->start_arg = arg;
@@ -729,8 +730,10 @@ static const Step copy_steps[] = { copy_pick_from, copy_draw_rows, copy_pick_to,
 static WaitRun copy_page(void)
 {
     menu_cursor_jitter();
-    if (g.mode_step >= sizeof copy_steps / sizeof copy_steps[0])
-        menu_stop("FileMenuCopyPage", g.mode_step, sizeof copy_steps / sizeof copy_steps[0]);
+    if (g.mode_step >= sizeof copy_steps / sizeof copy_steps[0]) {
+        fault("FileMenuCopyPage", "step", g.mode_step, sizeof copy_steps / sizeof copy_steps[0]);
+        return WAIT_DONE;
+    }
     return copy_steps[g.mode_step]();
 }
 
@@ -821,11 +824,15 @@ WaitRun stage_load_frame(void)
     }
     /* the disc's page table (the words after FileMenuFrame's call) holds the 17 pages; a step table's words end at its page's
        code, so a step past them would run that code */
-    if (page >= sizeof pages / sizeof pages[0])
-        menu_stop("FileMenuFrame", page, sizeof pages / sizeof pages[0]);
+    if (page >= sizeof pages / sizeof pages[0]) {
+        fault("FileMenuFrame", "page", page, sizeof pages / sizeof pages[0]);
+        return WAIT_DONE;
+    }
     if (pages[page].one_routine)
         return pages[page].steps[0]();
-    if (step >= pages[page].count)
-        menu_stop("MenuStepDispatch", step, pages[page].count);
+    if (step >= pages[page].count) {
+        fault("MenuStepDispatch", "step", step, pages[page].count);
+        return WAIT_DONE;
+    }
     return pages[page].steps[step]();
 }

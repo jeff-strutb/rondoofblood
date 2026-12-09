@@ -9,7 +9,8 @@
 
 #include "audio/audio.h"
 #include "data/stage8_tables.h"
-#include "object/object_own.h"
+#include "system/fault.h"
+#include "system/state.h"
 #include "object/stage8.h"
 #include "player/player.h"
 #include "system/progress.h"
@@ -17,28 +18,9 @@
 #define SPRITE_SET_STAGE 6
 #define SOUND_PRESSED 0xC5
 
-/* The own state of a block that moves to a Y (kinds $2F and $30). */
-typedef OBJECT_OWN_VIEW {
-    uint16_t rest;                      /* the Y pixel it sinks to */
-    int8_t travel;                      /* the switch's frames of sinking left, below 0 when they are done */
-} SinkingBlock;
-OBJECT_OWN_FITS(SinkingBlock);
+#include "object/stage8_blocks_own.h"   /* its own state's views: Stage8SinkingBlock, MovingBlock, EventBlock */
 
-/* The own state of a block that moves for a count of frames (kinds $31 and $32). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t frames;
-    uint8_t ride_dx, ride_dy;           /* the slider's offset from the player as it rides with him (pixel low bytes; the original
-                                           kept them in its speeds' low bytes, which riding does not move it by) */
-} MovingBlock;
-OBJECT_OWN_FITS(MovingBlock);
-
-/* The event block's own state (kind $35). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t let_go;                     /* stepped on once its event is marked */
-} EventBlock;
-OBJECT_OWN_FITS(EventBlock);
-
-static SinkingBlock *sinking(Object *o) { return OBJECT_OWN(SinkingBlock, o); }
+static Stage8SinkingBlock *sinking(Object *o) { return OBJECT_OWN(Stage8SinkingBlock, o); }
 static MovingBlock *moving(Object *o) { return OBJECT_OWN(MovingBlock, o); }
 
 /* Kinds $2F and $30 are placed only by stage 8's stream, at Y $98, $A8, $B8 or $D0 on screen 0 with no fraction (sections 13, 14,
@@ -112,8 +94,10 @@ void stage8_kind_2e(unsigned slot)
     }
     (void)object_play_list(slot, stage8_rider_list());
     owner = OBJECT_OWN(Stage8Rider, o)->owner;
-    if (owner >= OBJECT_SLOTS)
-        stage8_stop("kind $2E (RideAboveOwner0D60)", "owner slot", owner, OBJECT_SLOTS);
+    if (owner >= OBJECT_SLOTS) {
+        fault("kind $2E (RideAboveOwner0D60)", "owner slot", owner, OBJECT_SLOTS);
+        return;
+    }
     w = &g.objects[owner];
     if (w->kind == KIND_CART) {
         object_set_px_x(o, object_px_x(w));
@@ -287,8 +271,8 @@ void stage8_kind_30(unsigned slot)
         }
         other = o->start_arg;
         if (other >= OBJECT_SLOTS)
-            stage8_stop("kind $30 (SwitchPressedByStanding0D5D)", "slot", other, OBJECT_SLOTS);
-        if (other != 0)
+            fault("kind $30 (SwitchPressedByStanding0D5D)", "slot", other, OBJECT_SLOTS);
+        else if (other != 0)
             g.objects[other].state++;
         o->state++;
         sound_play(SOUND_PRESSED);
@@ -381,9 +365,10 @@ static void wake_named(const Object *o)
 {
     unsigned other = o->start_arg & 0x7Fu;
 
-    if (other >= OBJECT_SLOTS)
-        stage8_stop("kind $32 (WakeSlotInStartArg0D5D)", "slot", other, OBJECT_SLOTS);
-
+    if (other >= OBJECT_SLOTS) {
+        fault("kind $32 (WakeSlotInStartArg0D5D)", "slot", other, OBJECT_SLOTS);
+        return;
+    }
     if (other != 0 && g.objects[other].state == SLIDER_ASLEEP)
         g.objects[other].state = SLIDER_WOKEN;
 }
@@ -437,8 +422,8 @@ void stage8_kind_32(unsigned slot)
                 break;
             other = o->start_arg & 0x7Fu;
             if (other >= OBJECT_SLOTS)
-                stage8_stop("kind $32 (SlideInThenRideOrFall0D5D)", "slot", other, OBJECT_SLOTS);
-            if (other != 0)
+                fault("kind $32 (SlideInThenRideOrFall0D5D)", "slot", other, OBJECT_SLOTS);
+            else if (other != 0)
                 g.objects[other].state++;
             break;
         }
@@ -474,7 +459,7 @@ void stage8_kind_32(unsigned slot)
 
 bool stage8_event_block_let_go(const Object *block)
 {
-    return ((const EventBlock *)block->own)->let_go != 0;
+    return ((const EventBlock *)&block->own)->let_go != 0;
 }
 
 /*

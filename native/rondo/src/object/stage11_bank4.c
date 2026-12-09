@@ -7,32 +7,21 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "data/stage11_more_tables.h"
 #include "math/math.h"
 #include "object/stage11.h"
 #include "object/stage11_more.h"
 #include "player/player.h"
+#include "system/fault.h"
 
 #define SPECIAL_SLOT 0x54u              /* the object in slot $54: while its frame is 4 the thrower waits */
 #define SPECIAL_FRAME 0x04u
 #define HIT_DEAD 0x80u
 
-/* A state or start argument the routine has no handler for stops the run with a message. */
-static void stop_unhandled(const char *routine, const char *what, unsigned value, unsigned limit)
-{
-    fprintf(stderr, "rondo: %s: %s %u has no handler (the table has entries up to %u)\n", routine, what, value, limit);
-    exit(1);
-}
-
 /* ---- kind $26: the leaper ---- */
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t angle;                      /* place 0 (work_d): the angle of its swing (its first random byte) */
-} Stage11Leaper;
-OBJECT_OWN_FITS(Stage11Leaper);
+#include "object/stage11_bank4_own.h"   /* its own state's views: Stage11Leaper, Stage11Thrower */
 
 enum LeaperState { LEAPER_START, LEAPER_SWING, LEAPER_FALL, LEAPER_KNOCKED };
 
@@ -149,17 +138,12 @@ void stage11_kind_26(unsigned slot)
     case LEAPER_KNOCKED: stage11_flash_fall_then_remove(slot); break;
     default:
         /* RunLeaperByState1171's table at $9262 on the disc (sector $1171 maps at $8000): four words ($9299 $92E0 $936F $BE09), then code */
-        stop_unhandled("stage11_kind_26", "state", o->state, LEAPER_KNOCKED);
+        fault("stage11_kind_26", "state", o->state, LEAPER_KNOCKED + 1u);
+        break;
     }
 }
 
 /* ---- kind $28: the thrower ---- */
-
-typedef OBJECT_OWN_VIEW {
-    uint16_t wait;                      /* places 0 and 1 (work_d, work_e): frames until its next act (counted down) */
-    uint8_t pieces;                     /* place 2 (work_f): the pieces it has started, whose kind the table at $9204 picks by its low bits */
-} Stage11Thrower;
-OBJECT_OWN_FITS(Stage11Thrower);
 
 #define PLAYER_LOW_Y 0x70u              /* the player's Y low byte from which the thrower throws */
 #define PIECE_FIRST_SLOT 0x28u
@@ -259,7 +243,8 @@ static void wait_then_throw_by_arg(unsigned slot, Object *o)
     default:
         /* WaitThenThrowByArg1171's table at $91CC on the disc (sector $1171 maps at $8000): five words ($91D6 $920C $922A $922A $920C),
            then code */
-        stop_unhandled("stage11_kind_28", "start argument", o->start_arg, 4);
+        fault("stage11_kind_28", "start argument", o->start_arg, 5);
+        break;
     }
 }
 

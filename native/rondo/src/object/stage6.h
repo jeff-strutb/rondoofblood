@@ -16,136 +16,46 @@
 /* ---- the own state of the first part's kinds: one typed view a kind, its fields at the original's places; each name below is the
    view's field for the kinds' code ---- */
 
-/* Kind $2F, which starts kind $2A when seven slots in a row are empty. */
-typedef OBJECT_OWN_VIEW { uint8_t wait; /* frames to its next try */ } Stage6Spawner;
-OBJECT_OWN_FITS(Stage6Spawner);
+#include "object/stage6_h_own.h"   /* its own state's views: Stage6Spawner, Stage6RingPart, Stage6Pushed, Stage6Level, Stage6Light, Stage6Arc, Stage6Steerer, Stage6HitSpawner, Stage6Turner, Stage6Flier, Stage6SoundsOnce, Stage6Leaper, Stage6ShardOwn, Stage6Thrower, Stage6Thrown, Stage6LeapingWalker, Stage6Boss, Stage6Hand, Stage6Chaser */
+
 #define SPAWNER_WAIT(o) (OBJECT_OWN(Stage6Spawner, o)->wait)
 
-/* Kind $2B, a part of the ring kind $2A starts. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t phase;                      /* how far along the ring its swing is (the parts' are four apart) */
-    uint8_t unused;
-    uint8_t direction;                  /* the direction it moves along: its top four bits pick the frame, bit 7 reverses it */
-    uint8_t unused2[2];
-    uint8_t number;                     /* its place in the ring, 0 to 5; the last (5) turns on the player and drops */
-    uint8_t last_pick;                  /* the last part's pick at random */
-} Stage6RingPart;
-OBJECT_OWN_FITS(Stage6RingPart);
-OBJECT_OWN_PLACE(Stage6RingPart, number, 5);
-OBJECT_OWN_PLACE(Stage6RingPart, last_pick, 6);
 #define RING_PHASE(o) (OBJECT_OWN(Stage6RingPart, o)->phase)
 #define RING_DIRECTION(o) (OBJECT_OWN(Stage6RingPart, o)->direction)
 #define RING_NUMBER(o) (OBJECT_OWN(Stage6RingPart, o)->number)
 #define RING_LAST_PICK(o) (OBJECT_OWN(Stage6RingPart, o)->last_pick)
 
-/* Kind $45, which waits to be pushed. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* frames it waits once pushed, counted down */
-    uint8_t side;                       /* the side of it the player pushed from: picks the list it plays */
-} Stage6Pushed;
-OBJECT_OWN_FITS(Stage6Pushed);
 #define PUSHED_WAIT(o) (OBJECT_OWN(Stage6Pushed, o)->wait)
 #define PUSHED_SIDE(o) (OBJECT_OWN(Stage6Pushed, o)->side)
 
-/* Kind $3D, which sets the level's Y word step by step. */
-typedef OBJECT_OWN_VIEW { uint8_t step; /* the step it is at, 0 to 3; at 4 it removes itself */ } Stage6Level;
-OBJECT_OWN_FITS(Stage6Level);
 #define LEVEL_STEP(o) (OBJECT_OWN(Stage6Level, o)->step)
 
-/* Kind $4D, the light the player lights. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t hold;                       /* frames it waits */
-    uint8_t rise;                       /* frames it rises before it becomes what it holds */
-} Stage6Light;
-OBJECT_OWN_FITS(Stage6Light);
 #define LIGHT_HOLD(o) (OBJECT_OWN(Stage6Light, o)->hold)
 #define LIGHT_RISE(o) (OBJECT_OWN(Stage6Light, o)->rise)
 
-/* Kind $4A, the piece that arcs and sheds. */
-typedef OBJECT_OWN_VIEW { uint8_t pick; /* which arc: its frame and its speeds */ } Stage6Arc;
-OBJECT_OWN_FITS(Stage6Arc);
 #define ARC_PICK(o) (OBJECT_OWN(Stage6Arc, o)->pick)
 
-/* Kind $4B, the one that steers round a slot. The object it circles is its start argument. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t angle;                      /* the angle it moves along, turned toward its point by $10 a frame */
-    uint16_t speed;                     /* its speed, 8.8 */
-    uint8_t point;                      /* which of the eight points round the object it steers at */
-    uint8_t wait;                       /* frames to its next point */
-    uint8_t unused_5, unused_6, unused_7, unused_8, unused_9, unused_10, unused_11;
-    uint8_t find_wait;                  /* place 12: WaitForSlotThenFind's count before it looks for a kind $C9 */
-} Stage6Steerer;
-OBJECT_OWN_FITS(Stage6Steerer);
 #define STEER_ANGLE(o) (OBJECT_OWN(Stage6Steerer, o)->angle)
 #define STEER_POINT(o) (OBJECT_OWN(Stage6Steerer, o)->point)
 #define STEER_WAIT(o) (OBJECT_OWN(Stage6Steerer, o)->wait)
 static inline uint16_t object_steer_speed(Object *o) { return OBJECT_OWN(Stage6Steerer, o)->speed; }
 static inline void object_set_steer_speed(Object *o, uint16_t speed) { OBJECT_OWN(Stage6Steerer, o)->speed = speed; }
 
-/* Kind $23, which waits for hits and spawns what comes next. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t unused;
-    uint8_t hits;                       /* the hits it had when it was struck enough; $FF spawns the shard kind */
-} Stage6HitSpawner;
-OBJECT_OWN_FITS(Stage6HitSpawner);
 #define SPAWN_HITS(o) (OBJECT_OWN(Stage6HitSpawner, o)->hits)
 
-/* Kind $3C, the one that turns when hit. */
-typedef OBJECT_OWN_VIEW { uint8_t wait; /* frames it waits turned round */ } Stage6Turner;
-OBJECT_OWN_FITS(Stage6Turner);
 #define TURNER_WAIT(o) (OBJECT_OWN(Stage6Turner, o)->wait)
 
-/* Kind $27, the flier that bobs. The angle it bobs on runs on by $0280 a frame. */
-typedef OBJECT_OWN_VIEW {
-    uint16_t phase;                     /* the angle it bobs on, 8.8 */
-    uint8_t variant;                    /* 1 for the one in the other colour */
-} Stage6Flier;
-OBJECT_OWN_FITS(Stage6Flier);
 #define FLIER_VARIANT(o) (OBJECT_OWN(Stage6Flier, o)->variant)
 static inline uint16_t object_flier_phase(Object *o) { return OBJECT_OWN(Stage6Flier, o)->phase; }
 static inline void object_set_flier_phase(Object *o, uint16_t phase) { OBJECT_OWN(Stage6Flier, o)->phase = phase; }
 
-/* Kinds that sound once (kind $3F, the pair that sinks, and its neighbours). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t unused[2];
-    uint8_t sound_made;                 /* 1 once the sound has been made */
-} Stage6SoundsOnce;
-OBJECT_OWN_FITS(Stage6SoundsOnce);
-OBJECT_OWN_PLACE(Stage6SoundsOnce, sound_made, 2);
 #define SOUND_MADE(o) (OBJECT_OWN(Stage6SoundsOnce, o)->sound_made)
 
-/* Kind $29, the leaper. */
-typedef OBJECT_OWN_VIEW { uint8_t action; /* the action it picked: which speeds its leap takes */ } Stage6Leaper;
-OBJECT_OWN_FITS(Stage6Leaper);
 #define LEAPER_ACTION(o) (OBJECT_OWN(Stage6Leaper, o)->action)
 
-/* Kind $2E, a piece kind $2C bursts into. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t pick;                       /* which list it plays */
-    uint8_t life;                       /* frames it lives */
-} Stage6ShardOwn;
-OBJECT_OWN_FITS(Stage6ShardOwn);
 #define SHARD_PICK(o) (OBJECT_OWN(Stage6ShardOwn, o)->pick)
 #define SHARD_LIFE(o) (OBJECT_OWN(Stage6ShardOwn, o)->life)
 
-/* Kind $30, the thrower of knives; its last slot stands at the hit tests' hit-kind place, which it shares with them. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t unused[4];
-    uint8_t round;                      /* throws begun: its bit 0 picks the list of its walk */
-    uint8_t pick;                       /* what it throws: its list and the kind thrown */
-    uint8_t set;                        /* 0, or 6 when it throws reversed: the offset of the lists it plays */
-    uint8_t repeats;                    /* throws it makes */
-    uint8_t unused2;
-    uint8_t first;                      /* the first slot of its pack */
-    uint8_t last;                       /* the last slot of its pack */
-} Stage6Thrower;
-OBJECT_OWN_FITS(Stage6Thrower);
-OBJECT_OWN_PLACE(Stage6Thrower, round, 4);
-OBJECT_OWN_PLACE(Stage6Thrower, pick, 5);
-OBJECT_OWN_PLACE(Stage6Thrower, set, 6);
-OBJECT_OWN_PLACE(Stage6Thrower, repeats, 7);
-OBJECT_OWN_PLACE(Stage6Thrower, first, 9);
-OBJECT_OWN_PLACE(Stage6Thrower, last, 10);
 #define THROWER_ROUND(o) (OBJECT_OWN(Stage6Thrower, o)->round)
 #define THROWER_PICK(o) (OBJECT_OWN(Stage6Thrower, o)->pick)
 #define THROWER_SET(o) (OBJECT_OWN(Stage6Thrower, o)->set)
@@ -153,47 +63,18 @@ OBJECT_OWN_PLACE(Stage6Thrower, last, 10);
 #define THROWER_FIRST(o) (OBJECT_OWN(Stage6Thrower, o)->first)
 #define THROWER_LAST(o) (OBJECT_OWN(Stage6Thrower, o)->last)
 
-/* What kind $30 throws (kinds $31, $32, $BD, $70, $36, $0A and $18 by pick), and the flames, kinds $31, $32 and $33, which follow the
-   slot of the object that threw them in Y. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t pick;                       /* the pick it was thrown by; the flames' flight or list */
-    uint8_t wait;                       /* the flames' frames of waiting or of life */
-    uint8_t thrower;                    /* the slot of the object that threw it */
-} Stage6Thrown;
-OBJECT_OWN_FITS(Stage6Thrown);
 #define THROWN_PICK(o) (OBJECT_OWN(Stage6Thrown, o)->pick)
 #define THROWN_THROWER(o) (OBJECT_OWN(Stage6Thrown, o)->thrower)
 #define OWNER_SLOT(o) (OBJECT_OWN(Stage6Thrown, o)->thrower)
 #define FLAME_PICK(o) (OBJECT_OWN(Stage6Thrown, o)->pick)
 #define FLAME_WAIT(o) (OBJECT_OWN(Stage6Thrown, o)->wait)
 
-/* Kind $34, the walker that leaps. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t row;                        /* the row of the walk's speeds */
-    uint8_t carried;                    /* the slot of the object it carries, 0 for none */
-    uint8_t steps;                      /* steps of its walk it has left */
-    uint8_t beat;                       /* frames it has run: it picks a new row when the low seven bits are 0 */
-    uint8_t round;                      /* cleared when it lands */
-} Stage6LeapingWalker;
-OBJECT_OWN_FITS(Stage6LeapingWalker);
 #define WALKER_ROW(o) (OBJECT_OWN(Stage6LeapingWalker, o)->row)
 #define WALKER_CARRIED(o) (OBJECT_OWN(Stage6LeapingWalker, o)->carried)
 #define WALKER_STEPS(o) (OBJECT_OWN(Stage6LeapingWalker, o)->steps)
 #define WALKER_BEAT(o) (OBJECT_OWN(Stage6LeapingWalker, o)->beat)
 #define WALKER_ROUND(o) (OBJECT_OWN(Stage6LeapingWalker, o)->round)
 
-/* Kind $36, the stage's boss. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* frames of a wait, counted down */
-    uint8_t round_wait;                 /* the wait its round takes */
-    uint8_t bounce_side;                /* the side of its bounce: picks its X speed */
-    uint8_t round;                      /* rounds begun */
-    uint8_t unused;
-    uint8_t beat;                       /* frames: it faces the player every sixteen (it turns to the player when the low four bits are 0) */
-    uint8_t wipe_step;                  /* the step of the wipe, counted on a frame */
-    uint8_t pattern_step;               /* the step of its eight-step pattern, counted up */
-} Stage6Boss;
-OBJECT_OWN_FITS(Stage6Boss);
 #define BOSS_WAIT(o) (OBJECT_OWN(Stage6Boss, o)->wait)
 #define BOSS_ROUND_WAIT(o) (OBJECT_OWN(Stage6Boss, o)->round_wait)
 #define BOSS_ROUND(o) (OBJECT_OWN(Stage6Boss, o)->round)
@@ -202,23 +83,9 @@ OBJECT_OWN_FITS(Stage6Boss);
 #define BOSS_BOUNCE_SIDE(o) (OBJECT_OWN(Stage6Boss, o)->bounce_side)
 #define BOSS_PATTERN_STEP(o) (OBJECT_OWN(Stage6Boss, o)->pattern_step)
 
-/* Kind $39, the boss's hand. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t bounce;                     /* the bounce it is at (0 to 6) */
-    uint8_t time;                       /* frames it lives; when it bounces: the frames it bounces for */
-} Stage6Hand;
-OBJECT_OWN_FITS(Stage6Hand);
 #define HAND_TIME(o) (OBJECT_OWN(Stage6Hand, o)->time)
 #define HAND_BOUNCE(o) (OBJECT_OWN(Stage6Hand, o)->bounce)
 
-/* Kind $3B, the one that chases and backs away. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t unused;
-    uint8_t angle;                      /* the angle it moves along */
-    uint16_t speed;                     /* its speed, 8.8 */
-    uint8_t frames;                     /* frames it backs away for */
-} Stage6Chaser;
-OBJECT_OWN_FITS(Stage6Chaser);
 #define CHASE_ANGLE(o) (OBJECT_OWN(Stage6Chaser, o)->angle)
 #define CHASE_FRAMES(o) (OBJECT_OWN(Stage6Chaser, o)->frames)
 static inline uint16_t object_chase_speed(Object *o) { return OBJECT_OWN(Stage6Chaser, o)->speed; }
@@ -379,8 +246,5 @@ void stage6_start_knife_thrower(unsigned slot);                 /* @routine 0A9E
 void stage6_count_both_waits(unsigned slot);                    /* @routine 0A9E:5EE CountBothWaits */
 void stage6_kind_30_run_by_substate(unsigned slot);                 /* @routine 0A9E:684 RunBySubstate0A9E_684 */
 void stage6_state_on_at_column(unsigned slot);                  /* @routine 0AA0:4F3 StateOnAtColumn0AA0 */
-
-/* A state, substate or kind past its table: prints the routine, the value and the table's entry count to stderr and exits. */
-void stage6_past_the_table(const char *routine, unsigned value, unsigned limit);
 
 #endif

@@ -19,25 +19,8 @@
 /* ---- the object's columns by their use on Richter's objects ---- */
 #define HIT_RESULT(o) (object_hit_own(o)->strike_report)       /* what the stage's hit handler made of its strike: 1 hit, 2 deflected */
 
-/* The own state of the whip and the thrown items (kinds 1 to 5 and $0C: charged by holding the attack). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t out_count;                  /* frames out, the charge's count */
-    uint8_t unused_1;
-    uint8_t charged;                    /* 1 once the pad's press has charged it */
-    uint8_t quickened;                  /* 1 once its frame was made longer (player_object_quicken) */
-} RichterItemOwn;
-OBJECT_OWN_FITS(RichterItemOwn);
-/* Kind 7 (held out while he attacks). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t struck;                     /* 1 once an enemy's striking hitbox tested it */
-} RichterKind7Own;
-OBJECT_OWN_FITS(RichterKind7Own);
-/* The flash companions of slots 1 and 2 (kinds 1 and 2). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t rise;                       /* frames it has risen */
-    uint8_t companion_place;            /* its place's index in the tables (bit 1 of the frame count, the slot less 1) */
-} RichterCompanionOwn;
-OBJECT_OWN_FITS(RichterCompanionOwn);
+#include "player/player_objects_internal_h_own.h"   /* its own state's views: RichterItemOwn, RichterKind7Own, RichterCompanionOwn */
+
 #define OUT_COUNT(o) (OBJECT_OWN(RichterItemOwn, o)->out_count)
 #define CHARGED(o) (OBJECT_OWN(RichterItemOwn, o)->charged)
 #define QUICKENED(o) (OBJECT_OWN(RichterItemOwn, o)->quickened)

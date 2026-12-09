@@ -4,13 +4,13 @@
  * update it runs out in goes on with the logic chain from where it stopped.
  */
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "math/math.h"
 #include "system/dev_start.h"
 #include "system/dev_state.h"
+#include "system/dev_trace.h"
+#include "system/fault.h"
 #include "system/overlay.h"
 #include "system/frame.h"
 #include "system/mode.h"
@@ -28,6 +28,8 @@ static uint8_t logic_at;                /* where the logic chain stopped (0 on a
 STATE_KEEP(logic_at);
 static bool random_done;                /* this frame's random step has run */
 STATE_KEEP(random_done);
+static bool in_logic;                   /* a frame's logic has begun and not yet ended (the original's zFrameBusy) */
+STATE_KEEP(in_logic);
 
 WaitRun wait_frames(unsigned frames)
 {
@@ -93,9 +95,10 @@ static WaitRun frame_logic(void)
         object_sprites_write();         /* the frame's last call: the sprite writer's bank is mapped for it, in every scene and stage */
         break;
     default:
-        /* `logic_at` is this function's own resume point (0 to 3, set above); the original has no table for it */
-        fprintf(stderr, "rondo: frame_logic: resume point %u is past the last, 3\n", (unsigned)logic_at);
-        exit(1);
+        /* `logic_at` is this function's own resume point (0 to 3, set above); the original has no table for it. Past 3 the frame's
+           logic ends here, as after the sprites, and the next frame starts at resume point 0. */
+        fault("frame_logic", "resume point", logic_at, 4);
+        break;
     }
     logic_at = 0;
     random_done = false;
@@ -115,7 +118,14 @@ void frame_update(const npce_input *input)
         run_log_frame(logic_at, wait_left);
         return;                         /* a wait goes on: this frame's logic is lost, as LateFrame's was */
     }
-    (void)frame_logic();
+    if (!in_logic) {
+        in_logic = true;
+        dev_trace_logic_begins();       /* the recorded run's test mode (off unless RONDO_TRACE_INPUT is set) */
+    }
+    if (frame_logic() == WAIT_DONE) {
+        in_logic = false;
+        dev_trace_logic_ends();
+    }
     audio_update();
     run_log_frame(logic_at, wait_left);
 }
@@ -126,4 +136,5 @@ void frame_reset(void)
     wait_left = 0;
     logic_at = 0;
     random_done = false;
+    in_logic = false;
 }

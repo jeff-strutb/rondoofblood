@@ -31,7 +31,7 @@
 #include "object/stage2s.h"
 #include "object/stage5s.h"
 #include "system/dev_state.h"
-#include "object/stage5_stop.h"
+#include "system/fault.h"
 
 /*
  * @routine 09E9:313 DispatchByKind09E9 (the table is at $AB3A; kind 0 does nothing)
@@ -99,7 +99,7 @@ static void dispatch(unsigned slot)
     case 0x2F: stage5s_kind_2f(slot); break;
     case 0x30: stage5s_kind_30(slot); break;
     default:     /* the table's addresses end at entry $32: a later entry would run bytes that are not code */
-        stage5_stop("DispatchByKind09E9", "table entry", entry, 50u);
+        fault("DispatchByKind09E9", "table entry", entry, 50u);
         break;
     }
 }

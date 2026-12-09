@@ -1,32 +1,20 @@
 /*
  * stage7_tables.c: the readers of zStage 7's objects' tables (stage7_tables.h), over the tables as the game holds them
  * (stage7_data.h, written by tools/tablegen). A table that held a count of its own is read by an index checked against that
- * count: an index past it stops the run with a message naming the reader, the index and the count. A table whose index the
- * original masked to its size (a count of two, four or eight) keeps the mask.
+ * count: an index past it is a fault (system/fault.h) naming the reader, and the reader reads the table's first entry. A table
+ * whose index the original masked to its size (a count of two, four or eight) keeps the mask.
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "data/stage7_data.h"
 #include "data/stage7_tables.h"
 #include "data/data_internal.h"
+#include "system/fault.h"
 
 #define CRAWLER_FIRST_BOX_FRAME 0x2Au
 #define COLUMN_FIRST_BOX_FRAME 0x5Cu
 #define BOXED_FIRST_FRAME 0x6Eu
 
-/* An index past a table's own entries: the original has no entry there. Say which reader, the index and the entry count, and stop. */
-static unsigned within(const char *reader, unsigned index, unsigned count)
-{
-    if (index >= count) {
-        fprintf(stderr, "rondo: %s: index %u is past the table's %u entries\n", reader, index, count);
-        exit(1);
-    }
-    return index;
-}
-
 #define COUNT(a) ((unsigned)(sizeof(a) / sizeof((a)[0])))
-#define AT(reader, array, index) (stage7_data.array[within(reader, (index), COUNT(stage7_data.array))])
+#define AT(reader, array, index) (stage7_data.array[fault_index(reader, #array, (index), COUNT(stage7_data.array))])
 
 uint8_t stage7_sink_full_height(unsigned arg)
 {

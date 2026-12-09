@@ -8,16 +8,12 @@
 
 #include "data/stage8_tables.h"
 #include "math/math.h"
-#include "object/object_own.h"
+#include "system/fault.h"
+#include "system/state.h"
 #include "object/stage8.h"
 #include "player/player.h"
 
-/* Its own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t leap;                       /* the leap it takes next, 0 to 4 */
-    uint8_t wait;                       /* its frames of waiting */
-} Leaper;
-OBJECT_OWN_FITS(Leaper);
+#include "object/stage8_leaper_own.h"   /* its own state's view: Leaper */
 
 static Leaper *leaper(Object *o) { return OBJECT_OWN(Leaper, o); }
 
@@ -181,6 +177,6 @@ void stage8_kind_21(unsigned slot)
     case STATE_LEAP: leap(o); break;
     case STATE_AIR: in_air(slot, o); break;
     case STATE_RISE: rise(slot, o); break;
-    default: stage8_stop("kind $21 (StepByState)", "state", o->state, STATE_RISE + 1u); break;
+    default: fault("kind $21 (StepByState)", "state", o->state, STATE_RISE + 1u); break;
     }
 }

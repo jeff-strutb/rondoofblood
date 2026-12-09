@@ -4,13 +4,12 @@
  * is one entry of the sprite list (video.h), built from the part's data with its position, size, cell, palette, flips and
  * priority as fields.
  */
-#include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 #include "data/video_tables.h"
 #include "object/object.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 #include "system/state.h"
 #include "video/object_sprites.h"
 #include "video/video.h"
@@ -22,14 +21,10 @@
 #define X_LIMIT 0x120
 #define SKIP_ALTERNATE_FRAMES 0x10      /* an object whose attribute has this bit shows on alternate frames */
 
-/* The object a draw-order entry names: the table's entries are slot numbers, so one past the slots stops the run. */
+/* The object a draw-order entry names: the table's entries are slot numbers, so one past the slots is a fault (slot 0). */
 static const Object *drawn_object(unsigned object)
 {
-    if (object >= OBJECT_SLOTS) {
-        fprintf(stderr, "rondo: object_sprites_write: draw order names slot %u, the limit is %u\n", object, (unsigned)OBJECT_SLOTS);
-        exit(1);
-    }
-    return &g.objects[object];
+    return &g.objects[fault_index("object_sprites_write", "draw order slot", object, OBJECT_SLOTS)];
 }
 
 /* One object's parts; true when the room for sprites ran out. */

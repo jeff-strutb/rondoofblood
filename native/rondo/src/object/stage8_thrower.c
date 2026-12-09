@@ -11,6 +11,7 @@
 #include "data/stage8_tables.h"
 #include "object/stage8.h"
 #include "player/player.h"
+#include "system/fault.h"
 
 #define KIND_AXE 0x37
 #define KIND_PART 0x38
@@ -22,24 +23,7 @@
 
 /* ---- the thrower, kind $36 ---- */
 
-/* The thrower's own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t wait;                       /* its wait on its pattern; dying, its frames left */
-    uint8_t unused;
-    uint8_t walk_left;                  /* the way it walks, 0 right or 1 left */
-    uint8_t ticks;                      /* frames run, counted up */
-    uint8_t bounces;                    /* dying, its bounces */
-    uint8_t count;                      /* its step in its patterns */
-} Thrower;
-OBJECT_OWN_FITS(Thrower);
-
-/* The axe's own state, which the thrower sets (its throw). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t left;                       /* 1 when thrown left */
-    uint8_t throw_kind;                 /* how it was thrown: 0 and 1 straight, 2 a lob */
-    uint8_t frames;                     /* its frames of straight flight */
-} Axe;
-OBJECT_OWN_FITS(Axe);
+#include "object/stage8_thrower_own.h"   /* its own state's views: Thrower, Axe */
 
 static Thrower *thrower(Object *o) { return OBJECT_OWN(Thrower, o); }
 static Axe *axe_of(Object *o) { return OBJECT_OWN(Axe, o); }
@@ -86,9 +70,10 @@ static void start(unsigned slot, Object *o)
 {
     unsigned part = slot - 1u;
 
-    if (slot == 0)
-        stage8_stop("kind $36 (StartWithKind38Below0D5D)", "slot (no slot below)", slot, 1);
-
+    if (slot == 0) {
+        fault("kind $36 (StartWithKind38Below0D5D)", "slot (no slot below)", slot, 1);
+        return;
+    }
     (void)object_load_record(slot);
     o->facing_left = object_left_of_player(slot);
     thrower(o)->wait = FIRST_WAIT;
@@ -283,8 +268,10 @@ void stage8_kind_36(unsigned slot)
     Object *part;
     Stage8Kick kick;
 
-    if (slot == 0)
-        stage8_stop("kind $36 (ActAndThrowPartBelow0D5D)", "slot (no slot below)", slot, 1);
+    if (slot == 0) {
+        fault("kind $36 (ActAndThrowPartBelow0D5D)", "slot (no slot below)", slot, 1);
+        return;
+    }
     part = &g.objects[at];
 
     thrower(o)->ticks++;
@@ -317,11 +304,11 @@ void stage8_kind_36(unsigned slot)
         case MOVE_THROW_B: throw_axe(slot, o, STAGE8_THROWER_THROW_B); break;
         case MOVE_THROW_C: throw_axe(slot, o, STAGE8_THROWER_THROW_C); break;
         case MOVE_STRIDE: stride(slot, o); break;
-        default: stage8_stop("kind $36 (ActBySubstate0D5D)", "substate", o->substate, MOVE_STRIDE + 1u); break;
+        default: fault("kind $36 (ActBySubstate0D5D)", "substate", o->substate, MOVE_STRIDE + 1u); break;
         }
         break;
     case THROWER_DYING: dying(slot, o); break;
-    default: stage8_stop("kind $36 (ActByState0D5D_45C)", "state", o->state, THROWER_DYING + 1u); break;
+    default: fault("kind $36 (ActByState0D5D_45C)", "state", o->state, THROWER_DYING + 1u); break;
     }
     if (part->kind != KIND_PART || part->state >= PART_KICKED_BELOW_STATE)
         return;
@@ -408,7 +395,8 @@ void stage8_kind_37(unsigned slot)
     case 3:                             /* FlyWithList0D5E ($C898): only the list and move done above (table word [3]) */
         break;
     default:
-        stage8_stop("kind $37 (ActByState0D5D_776)", "state", o->state, 4);
+        fault("kind $37 (ActByState0D5D_776)", "state", o->state, 4);
+        break;
     }
 }
 
@@ -433,8 +421,10 @@ void stage8_kind_38(unsigned slot)
     Object *o = &g.objects[slot];
     Object *thrower;
 
-    if (slot + 1u >= OBJECT_SLOTS)
-        stage8_stop("kind $38 (ActByState0D5E_0A6)", "slot above", slot + 1u, OBJECT_SLOTS);
+    if (slot + 1u >= OBJECT_SLOTS) {
+        fault("kind $38 (ActByState0D5E_0A6)", "slot above", slot + 1u, OBJECT_SLOTS);
+        return;
+    }
     thrower = &g.objects[slot + 1u];
 
     switch (o->state) {
@@ -460,6 +450,7 @@ void stage8_kind_38(unsigned slot)
         object_apply_velocity(slot);
         break;
     default:
-        stage8_stop("kind $38 (ActByState0D5E_0A6)", "state", o->state, 4);
+        fault("kind $38 (ActByState0D5E_0A6)", "state", o->state, 4);
+        break;
     }
 }

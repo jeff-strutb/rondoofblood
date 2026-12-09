@@ -14,11 +14,7 @@
 #include "object/stage5_c.h"
 #include "object/stage5_d.h"
 #include "system/dev_state.h"
-#include "object/stage5_stop.h"
-
-/* stage5_extra.c */
-void stage5_kind_27(unsigned slot);
-void stage5_kind_2d(unsigned slot);
+#include "system/fault.h"
 
 /*
  * @routine 0939:313 DispatchByKind0939 (the table is at $AB3A in every copy; kind 0 does nothing)
@@ -96,7 +92,7 @@ static void dispatch(unsigned slot)
     /* the overlay's empty handler: the table names $ABCC, an RTS (the byte after the table): nothing */
     case 0x14: case 0x15: case 0x16: case 0x18: break;
     default:     /* the table's addresses end at entry $49: a later entry would run bytes that are not code */
-        stage5_stop("DispatchByKind0939", "table entry", entry, 73u);
+        fault("DispatchByKind0939", "table entry", entry, 73u);
         break;
     }
 }

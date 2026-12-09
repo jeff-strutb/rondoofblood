@@ -19,6 +19,7 @@
 #include "menu/menu_internal.h"
 #include "menu/overlay_tables.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 #include "system/state.h"
 #include "video/video.h"
 
@@ -91,11 +92,13 @@ static unsigned down(unsigned component, unsigned amount)
  */
 /* A colour address and the colours from it, which must lie in the palette's 512. The addresses of the lists the game holds are
    all inside it (every list of gen/menu_data.c, scene_bank_data.c and ending_data.c was checked: first + 8 * blocks and
-   first + 16 are at most 512), so a colour past the end stops the run with a message. */
+   first + 16 are at most 512). A run past the end is a fault, and the run is moved back to end at the palette's last colour. */
 static unsigned palette_place(const char *routine, unsigned first, unsigned count)
 {
-    if (first + count > COLOURS)
-        menu_stop(routine, first + count, COLOURS);
+    if (first + count > COLOURS) {
+        fault(routine, "palette colour run end", first + count, COLOURS);
+        return COLOURS - count;
+    }
     return first;
 }
 
@@ -189,8 +192,10 @@ static void effect_shade(ScriptSlot *s)
     const EffectShadeList *list;
     unsigned at, step;
 
-    if (tables->effect_shade_list == 0)         /* the set holds no list for kind 3: the original's effect has nothing to read here */
-        menu_stop("effect_shade", s->script, 0);
+    if (tables->effect_shade_list == 0) {       /* the set holds no list for kind 3: the original's effect has nothing to read here */
+        fault("effect_shade", "list (the set holds none)", s->script, 0);
+        return;
+    }
     if (s->timer != 0) {
         s->timer--;
         return;
@@ -229,11 +234,14 @@ static void effect_colour(ScriptSlot *s)
     const EffectColour *entry;
     uint16_t colour;
 
-    if (tables->effect_colour == 0)             /* the set holds no colour for kind 4 */
-        menu_stop("effect_colour", s->script, 0);
+    if (tables->effect_colour == 0) {           /* the set holds no colour for kind 4 */
+        fault("effect_colour", "colour list (the set holds none)", s->script, 0);
+        return;
+    }
     entry = tables->effect_colour(s->script);
-    if (entry->colour >= COLOURS_LIMIT)         /* a colour is nine bits; every colour of the lists is under $200 (all of gen/) */
-        menu_stop("effect_colour", entry->colour, COLOURS_LIMIT);
+    /* a colour is nine bits; every colour of the lists is under $200 (all of gen/), and palette_write keeps a colour's low nine */
+    if (entry->colour >= COLOURS_LIMIT)
+        fault("effect_colour", "colour", entry->colour, COLOURS_LIMIT);
     colour = entry->colour;
     palette_write(palette_place("effect_colour", entry->at, 1), 1, &colour);
     clear_slot(s);
@@ -254,8 +262,10 @@ static void effect_flash(ScriptSlot *s)
     uint16_t fill[PALETTE_SIZE];
     OverlayFlashPalettes palettes;
 
-    if (tables->flash_palettes == 0 || tables->flash_colour == 0)       /* the set holds no tables for kind 5 */
-        menu_stop("effect_flash", s->script, 0);
+    if (tables->flash_palettes == 0 || tables->flash_colour == 0) {     /* the set holds no tables for kind 5 */
+        fault("effect_flash", "flash tables (the set holds none)", s->script, 0);
+        return;
+    }
     g.fade_active = 1;
     if (s->rounds == 0) {
         palette_read(0, BACKGROUND_COLOURS, saved_background);
@@ -317,8 +327,10 @@ static void effect_dispatch(unsigned slot)
 
     /* the original's table of handlers (the title overlay's, 00C5:839C) has 7 words, for kinds 1 to 7; the two words after them
        (0x30BD, 0xF03C) are the bytes of the first handler's code, and a kind of 0 reads the word before the table */
-    if (s->kind < 1 || s->kind > sizeof effects / sizeof effects[0])
-        menu_stop("effect_dispatch", s->kind, sizeof effects / sizeof effects[0]);
+    if (s->kind < 1 || s->kind > sizeof effects / sizeof effects[0]) {
+        fault("effect_dispatch", "kind", s->kind, sizeof effects / sizeof effects[0]);
+        return;
+    }
     effects[s->kind - 1](s);
 }
 

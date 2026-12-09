@@ -7,8 +7,6 @@
  * player_stand.c (stand, walk, crouch) and in the other areas (air, fall, climb, hurt).
  */
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "player/player_internal.h"
@@ -16,6 +14,7 @@
 #include "player/player_state.h"
 #include "player/player_terrain.h"
 #include "system/channels.h"
+#include "system/fault.h"
 
 enum {
     SCRIPT_SLOT_PLAYER = 7,             /* the script slot of the player's own scripts */
@@ -279,8 +278,8 @@ static void run_state_handler(void)
     default:
         /* PlayerStateHandlers (the disc, sector $1B9 offset $27E) has thirteen words, A3D6 A739 A85E ABBD A963 AF54 AF54 B1B6 B1B6
            B227 AE5E ABBD ABBD; the word after them is 9864, outside the overlay's code, so a state of 13 or more has no handler. */
-        fprintf(stderr, "run_state_handler: state %u, the table has 13 states (0 to 12)\n", (unsigned)richter()->state);
-        exit(1);
+        fault("run_state_handler", "state", richter()->state, 13);
+        break;
     }
 }
 

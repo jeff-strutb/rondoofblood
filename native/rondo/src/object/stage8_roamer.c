@@ -11,6 +11,7 @@
 #include "data/stage8_tables.h"
 #include "math/math.h"
 #include "object/stage8.h"
+#include "system/fault.h"
 
 #define KIND_ROAMER 0x4F
 #define KIND_PART 0x50
@@ -28,32 +29,19 @@
 #define PART_WAIT_STEP 4
 #define FALL_SOUND 0x11
 
-/* The roamer's own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t angle;
-    uint8_t point;                      /* which of the eight points near the player it turns toward */
-    uint8_t frames;                     /* frames before it picks another */
-} Stage8Roamer;
-OBJECT_OWN_FITS(Stage8Roamer);
-
-/* A part's own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t part;                       /* 0 to 6 */
-    uint8_t owner;                      /* the roamer's slot */
-    uint8_t wait;                       /* frames before it falls away, once the roamer is gone */
-} Stage8RoamerPart;
-OBJECT_OWN_FITS(Stage8RoamerPart);
+#include "object/stage8_roamer_own.h"   /* its own state's views: Stage8Roamer, Stage8RoamerPart */
 
 /* The history a roamer keeps, by its start argument. The original had two 64-byte windows, one for each start argument: 0 and 1, the
    only ones the roamer is given (its sender stage8_kind_51 sets 0 or 1, and the stream's kind $4F record has $80, which start_roamer
    drops to 0). */
-static void check_window(uint8_t arg)
+static int16_t *vx_history(uint8_t arg)
 {
-    if (arg >= 2)
-        stage8_stop("kind $4F (speed history)", "start argument", arg, 2);
+    return g.roamer_vx_history[fault_index("kind $4F (speed history)", "start argument", arg, 2)];
 }
-static int16_t *vx_history(uint8_t arg) { check_window(arg); return g.roamer_vx_history[arg]; }
-static int16_t *vy_history(uint8_t arg) { check_window(arg); return g.roamer_vy_history[arg]; }
+static int16_t *vy_history(uint8_t arg)
+{
+    return g.roamer_vy_history[fault_index("kind $4F (speed history)", "start argument", arg, 2)];
+}
 
 /*
  * @routine 0D5E:77E StartOrRoamNearPlayer0D5E (state 0)
@@ -170,6 +158,7 @@ void stage8_kind_50(unsigned slot)
         o->state = 0;
         break;
     default:
-        stage8_stop("kind $50 (ActByState0D5F_083)", "state", o->state, 3);
+        fault("kind $50 (ActByState0D5F_083)", "state", o->state, 3);
+        break;
     }
 }

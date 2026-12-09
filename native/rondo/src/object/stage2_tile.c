@@ -20,12 +20,8 @@
 #define DRAWN_ABOVE 0x40                /* it is also drawn this many pixels above the first screen's top */
 #define DRAWN_BELOW 0x40                /* and this many below its bottom */
 
-/* The tile piece's own state. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t breaks;                     /* the breaks it has had */
-    uint8_t record;                     /* its record's number in tile_piece_record: the start argument */
-} Stage2TilePiece;
-OBJECT_OWN_FITS(Stage2TilePiece);
+#include "object/stage2_tile_own.h"   /* its own state's view: Stage2TilePiece */
+
 #define PIECE_RECORD(o) (OBJECT_OWN(Stage2TilePiece, o)->record)
 #define PIECE_BREAKS(o) (OBJECT_OWN(Stage2TilePiece, o)->breaks)
 /* The pieces (kind $9A, the thrown item) it throws out: item_views.h's ItemOwn, the value it is given (1) its number and its own
@@ -43,7 +39,7 @@ static uint8_t bit_mask(uint8_t index)
 /* The tile script the piece draws now: its record's script plus the breaks it has had (PIECE_BREAKS). */
 static void draw_piece(const Object *o)
 {
-    draw_tile_script(o, (uint8_t)(tile_piece_record(PIECE_RECORD(o)).script + PIECE_BREAKS(o)), 0);
+    draw_tile_script(o, (uint8_t)(tile_piece_record(OBJECT_OWN(const Stage2TilePiece, o)->record).script + OBJECT_OWN(const Stage2TilePiece, o)->breaks), 0);
 }
 
 /*

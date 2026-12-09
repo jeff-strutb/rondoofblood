@@ -7,10 +7,9 @@
  * keeps the animation in play, its step, and the frames left on the step (player_internal.h).
  */
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "player/player_internal.h"
+#include "system/fault.h"
 #include "system/pad.h"
 
 enum {
@@ -198,13 +197,12 @@ void player_check_item_hearts(void)
 /* Hearts less a cost (both numbers 0 to 99). Richter's callers pay only after their own check that the hearts are at least the cost
    (player_items.c: HEARTS >= cost before the crash's pay, HEARTS < player_item_use_cost(item) returning before use_item_pay),
    so a cost above the hearts is not reached from them; if a caller ever does reach it
-   (Maria's two callers in maria_input.c are another file's) the run stops here. */
+   (Maria's two callers in maria_input.c are another file's) it is a fault and the hearts go to 0. */
 uint8_t player_hearts_subtract(uint8_t hearts, uint8_t cost)
 {
     if (hearts < cost) {
-        fprintf(stderr, "player_hearts_subtract: hearts %u less than the cost %u (a caller paid without its check)\n",
-                (unsigned)hearts, (unsigned)cost);
-        exit(1);
+        fault("player_hearts_subtract", "cost above the hearts", cost, hearts + 1u);
+        return 0;
     }
     return (uint8_t)(hearts - cost);
 }

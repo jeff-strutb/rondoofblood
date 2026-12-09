@@ -35,11 +35,8 @@ static const uint8_t PORTRAIT_FRAME[2] = { 2, 1 };    /* the frames of the two p
 #define SCRIPT_NOTICE_B 0x0F
 #define EVENT_INTRO 0x08
 #define FADE_OBJECT 0x10                /* FADE_COUNT: the fade's steps left; FADE_FRAMES_LEFT: frames to the next */
-typedef OBJECT_OWN_VIEW {
-    uint8_t count;
-    uint8_t frames_left;
-} NoticeFade;
-OBJECT_OWN_FITS(NoticeFade);
+#include "menu/file_notice_own.h"   /* its own state's view: NoticeFade */
+
 #define FADE_COUNT(o) (OBJECT_OWN(NoticeFade, o)->count)
 #define FADE_FRAMES_LEFT(o) (OBJECT_OWN(NoticeFade, o)->frames_left)
 #define FADE_STEPS 9

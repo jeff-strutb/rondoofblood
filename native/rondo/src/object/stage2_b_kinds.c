@@ -30,9 +30,8 @@
 #define SPRITE_SET_PICTURES 6u
 #define SPRITE_FLIP_PLAYER 0xC0u        /* both flips, for the player's sprite while the scene runs */
 
-/* Kinds $3E and $41's own state: nonzero once they have done what they wait for. */
-typedef OBJECT_OWN_VIEW { uint8_t done; } WaitsOnce;
-OBJECT_OWN_FITS(WaitsOnce);
+#include "object/stage2_b_kinds_own.h"   /* its own state's view: WaitsOnce */
+
 #define DONE_FLAG(o) (OBJECT_OWN(WaitsOnce, o)->done)
 
 /*

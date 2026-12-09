@@ -12,6 +12,7 @@
 #include "object/stage12_more.h"
 #include "player/player.h"
 #include "system/channels.h"
+#include "system/fault.h"
 
 #define HIT_DEAD 0x80u                  /* hit_status bit 7: it was hit */
 #define FREE_FIRST 0x30u                /* the free slots the kinds start things in: $30 to $3F */
@@ -29,15 +30,7 @@ static void restart_animation(Object *o)
 
 /* ---- kind $31: the walker with the arms ---- */
 
-typedef OBJECT_OWN_VIEW {
-    uint8_t frames;                     /* place 0 (work_d): counts every frame */
-    uint8_t way;                        /* place 1 (work_e): which of the two walk speeds */
-    uint8_t rest;                       /* place 2 (work_f): frames of walking before its next move */
-    uint8_t unused_3;                   /* place 3 (work_g) */
-    uint8_t cycle;                      /* place 4 (work_h): its next move's place in the cycle */
-    uint8_t shake;                      /* place 5 (work_i): frames of the shake a hit starts */
-} Stage12Walker1;
-OBJECT_OWN_FITS(Stage12Walker1);
+#include "object/stage12_walker_own.h"   /* its own state's views: Stage12Walker1, Stage12SmallPlatform, Stage12SpinnerStart, Stage12Walker2, Stage12ShieldStruck */
 
 #define W1_STATE_LOAD 0
 #define W1_STATE_ARMS 1
@@ -80,20 +73,6 @@ OBJECT_OWN_FITS(Stage12Walker1);
 #define W1_SHOT_SLOT 0x30u
 #define W1_SHOT_VY (-0x0400)
 #define LEADER_SLOT 0x10u
-
-/* What the walker sets of the objects it starts: a kind $34's mirror (its first own byte) and a kind $35's turn (its sixth), as
-   stage12_more.c's views of them. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t mirrored;                   /* place 0 (work_d) */
-} Stage12SmallPlatform;
-OBJECT_OWN_FITS(Stage12SmallPlatform);
-
-typedef OBJECT_OWN_VIEW {
-    uint8_t unused_0_4[5];       /* places 0 to 4 */
-    uint8_t turn;                       /* place 5 (work_i) */
-} Stage12SpinnerStart;
-OBJECT_OWN_FITS(Stage12SpinnerStart);
-OBJECT_OWN_PLACE(Stage12SpinnerStart, turn, 5);
 
 /*
  * @routine 12DD:37F DropAndShake12DD
@@ -403,7 +382,7 @@ static void w1_moves(unsigned slot, Object *o)
     case 3: w1_raster(o); break;
     case 4: w1_small(slot, o); break;
     case 5: w1_big(slot, o); break;
-    default: stage12_stop_unhandled("stage12 walker 1 moves (JumpByPhaseTable12DD534)", "substate", o->substate, 5);
+    default: fault("stage12 walker 1 moves (JumpByPhaseTable12DD534)", "substate", o->substate, 6); break;
     }
 }
 
@@ -443,30 +422,11 @@ void stage12_kind_31(unsigned slot)
     case W1_STATE_FAR: w1_far(slot, o); break;
     case W1_STATE_MOVES: w1_moves(slot, o); break;
     case W1_STATE_SHOOT: w1_shoot(slot); break;
-    default: stage12_stop_unhandled("stage12_kind_31 (CheckedJump12DD358)", "state", o->state, 5);
+    default: fault("stage12_kind_31 (CheckedJump12DD358)", "state", o->state, 6); break;
     }
 }
 
 /* ---- kind $37: the walker with the shield ---- */
-
-typedef OBJECT_OWN_VIEW {
-    uint8_t frames;                     /* place 0 (work_d): counts every frame */
-    uint8_t way;                        /* place 1 (work_e): which of the two walk speeds */
-    uint8_t rest;                       /* place 2 (work_f): frames of walking before its next move */
-    uint8_t wait;                       /* place 3 (work_g): frames of a move */
-    uint8_t cycle;                      /* place 4 (work_h): its next move's place in the cycle */
-    uint8_t unused_5;                   /* place 5 (work_i) */
-    uint8_t drip_at;                    /* place 6 (work_j): which of the sixteen places the next drop falls at */
-    uint8_t drip_wait;                  /* place 7 (work_k): frames to the next drop */
-    uint8_t dissolve;                   /* place 8 (work_l): its dissolve's step */
-} Stage12Walker2;
-OBJECT_OWN_FITS(Stage12Walker2);
-
-/* The shield (kind $3B in slot $11) keeps whether it has been struck as its first own byte (stage12_kinds.c's Stage12Shield). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t struck;                     /* place 0 */
-} Stage12ShieldStruck;
-OBJECT_OWN_FITS(Stage12ShieldStruck);
 
 #define W2_STATE_LOAD 0
 #define W2_STATE_LAND 1
@@ -875,7 +835,7 @@ static void w2_moves(unsigned slot, Object *o)
     case 4: w2_crash(slot, o); break;
     case 5: w2_quake(slot, o); break;
     case 6: w2_shoot(slot, o); break;
-    default: stage12_stop_unhandled("stage12 walker 2 moves (JumpByPhaseTable12DE3D2)", "substate", o->substate, 6);
+    default: fault("stage12 walker 2 moves (JumpByPhaseTable12DE3D2)", "substate", o->substate, 7); break;
     }
 }
 
@@ -951,7 +911,7 @@ static void w2_dying(unsigned slot, Object *o)
     case 0: w2_dead_fall(slot, o); break;
     case 1: w2_dead_dissolve_first(o); break;
     case 2: w2_dead_dissolve_last(slot, o); break;
-    default: stage12_stop_unhandled("stage12 walker 2 dying (JumpByPhaseTable12DE5E8)", "substate", o->substate, 2);
+    default: fault("stage12 walker 2 dying (JumpByPhaseTable12DE5E8)", "substate", o->substate, 3); break;
     }
 }
 
@@ -975,6 +935,6 @@ void stage12_kind_37(unsigned slot)
     case W2_STATE_FAR: w2_far(slot, o); break;
     case W2_STATE_MOVES: w2_moves(slot, o); break;
     case W2_STATE_DYING: w2_dying(slot, o); break;
-    default: stage12_stop_unhandled("stage12_kind_37 (CheckedJump12DE24C)", "state", o->state, 5);
+    default: fault("stage12_kind_37 (CheckedJump12DE24C)", "state", o->state, 6); break;
     }
 }

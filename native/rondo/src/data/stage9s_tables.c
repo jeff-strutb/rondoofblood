@@ -1,42 +1,28 @@
 /*
  * stage9s_tables.c: the readers of stage 9's secret route's objects' tables (stage9s_tables.h), over the tables as the game holds
- * them (stage9s_data.h, written by tools/tablegen). Each reader checks its index against the table's own entry count and stops with
- * a message past it.
+ * them (stage9s_data.h, written by tools/tablegen). Each reader checks its index against the table's own entry count; an index
+ * past it is a fault (system/fault.h), and the reader reads the table's first entry.
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "data/stage9s_data.h"
 #include "data/stage9s_tables.h"
+#include "system/fault.h"
 
-/* A list a number reaches that the tables have none for: a number no code of the game gives (tools/tablegen gen_stage9s.c names the
-   numbers each table is written for). */
-static FrameList present(FrameList list, const char *what, unsigned index)
-{
-    if (!list) {
-        fprintf(stderr, "rondo: stage 9's secret route has no %s list %u\n", what, index);
-        exit(1);
-    }
-    return list;
-}
-
-/* An index past a table's own entries: the original has no entry there. Say which reader, the index and the entry count, and stop. */
-static unsigned within(const char *reader, unsigned index, unsigned count)
-{
-    if (index >= count) {
-        fprintf(stderr, "rondo: %s: index %u is past the table's %u entries\n", reader, index, count);
-        exit(1);
-    }
-    return index;
-}
+/* The list a reader gives for one the tables have none of: no pairs, so it ends at its first step. */
+static const FrameListData no_list[1] = { { NULL, 0, NULL, 0 } };
 
 #define COUNT(a) ((unsigned)(sizeof(a) / sizeof((a)[0])))
-#define AT(reader, array, index) (stage9s_data.array[within(reader, (index), COUNT(stage9s_data.array))])
+#define AT(reader, array, index) (stage9s_data.array[fault_index(reader, #array, (index), COUNT(stage9s_data.array))])
 
 /* The kinds' list table (the table at $BA0A, lists 0 to 6). */
 FrameList stage9s_list(unsigned index)
 {
-    return present(AT("stage9s_list", lists, index), "kind", index);
+    FrameList found = AT("stage9s_list", lists, index);
+
+    if (!found) {
+        fault("stage9s_list", "kind list", index, COUNT(stage9s_data.lists));
+        found = no_list;
+    }
+    return found;
 }
 
 Stage9sSpeed stage9s_break_speed(unsigned piece) { return AT("stage9s_break_speed", break_speeds, piece); }
@@ -59,7 +45,13 @@ Stage9sSpeed stage9s_rising_speed(unsigned pick) { return AT("stage9s_rising_spe
 
 FrameList stage9s_boss_list(unsigned index)
 {
-    return present(AT("stage9s_boss_list", boss_lists, index), "boss", index);
+    FrameList found = AT("stage9s_boss_list", boss_lists, index);
+
+    if (!found) {
+        fault("stage9s_boss_list", "boss list", index, COUNT(stage9s_data.boss_lists));
+        found = no_list;
+    }
+    return found;
 }
 
 uint8_t stage9s_boss_hittable(unsigned state) { return AT("stage9s_boss_hittable", boss_hittable, state); }

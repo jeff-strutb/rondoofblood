@@ -10,6 +10,7 @@
 #include "data/stage8_tables.h"
 #include "math/math.h"
 #include "object/stage8.h"
+#include "system/fault.h"
 
 #define KIND_PILLAR 0x52
 #define FOLLOWER_ARGS 0x81u             /* the heads above the first are numbered from here; bit 7: not a first head */
@@ -31,20 +32,7 @@
 
 enum { STATE_START, STATE_WAIT, STATE_TURN, STATE_BREATHE, STATE_DYING };
 
-/* A head's own state. The first head's slot and the last head's slot are at the places the original kept them, the last at the
-   hit tests' place for the kind of hit an attacker gives, which a head never uses as one. */
-typedef OBJECT_OWN_VIEW {
-    uint16_t wait;                      /* frames to its next turn */
-    uint16_t breath_wait;               /* frames to its next breath, counted while it is on the first screen */
-    uint8_t turns;                      /* its turns counted: bit 0 picks its turning list, its dying list and its breath's variant */
-    uint8_t breath;                     /* the breath it chose: 0 to 2 */
-    uint8_t variant;                    /* the breath's variant: 0, or 3 (the entries the turned lists are on) turned the other way */
-    uint8_t repeats;                    /* the breaths it has left this time */
-    uint8_t unused;
-    uint8_t first;                      /* the first head's slot */
-    uint8_t last;                       /* the last head's slot */
-} Stage8Pillar;
-OBJECT_OWN_FITS(Stage8Pillar);
+#include "object/stage8_pillar_own.h"   /* its own state's view: Stage8Pillar */
 
 static Stage8Pillar *pillar(Object *o) { return OBJECT_OWN(Stage8Pillar, o); }
 
@@ -269,7 +257,8 @@ static void breathing(unsigned slot, Object *o)
         back_to_wait(o);
         break;
     default:
-        stage8_stop("kind $52 (ActBySubstate0D5F)", "substate", o->substate, 4);
+        fault("kind $52 (ActBySubstate0D5F)", "substate", o->substate, 4);
+        break;
     }
 }
 
@@ -329,6 +318,6 @@ void stage8_kind_52(unsigned slot)
     case STATE_TURN: turn(slot, o); break;
     case STATE_BREATHE: breathing(slot, o); break;
     case STATE_DYING: dying(slot, o); break;
-    default: stage8_stop("kind $52 (ActByState)", "state", o->state, STATE_DYING + 1u); break;
+    default: fault("kind $52 (ActByState)", "state", o->state, STATE_DYING + 1u); break;
     }
 }

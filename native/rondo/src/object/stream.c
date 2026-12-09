@@ -5,14 +5,13 @@
  * address in the stream's banks, a record ten bytes on). The section is stream_section_number.
  */
 #include <stdbool.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/object_tables.h"
 #include "object/object.h"
 #include "system/channels.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 #include "system/progress.h"
 
 #define AXIS_VERTICAL 1u                /* level_axis: the level runs vertically */
@@ -38,10 +37,9 @@ static const StreamRecord *record_at(unsigned index)
 {
     StreamSection s = stream_section(stream_section_number);
 
-    if (index >= s.count) {
-        fprintf(stderr, "rondo: the object stream of section %u has no record %u (it ends at %u)\n", stream_section_number, index,
-                s.count);
-        exit(1);
+    if (index >= s.count) {     /* the end mark, where the walks turn back (they walk only a section with records) */
+        fault("record_at", "stream record", index, s.count);
+        return &s.records[s.count - 1u];
     }
     return &s.records[index];
 }
@@ -183,18 +181,17 @@ static void run_record(const StreamRecord *r)
                 object_add_px_x_in_screen(&g.objects[0x41], 8);
             break;
         case STREAM_CALL_UNKNOWN:       /* no record of handler 6 in the generated sections carries it */
-            fprintf(stderr, "rondo: run_record: a stream record of handler 6 names no call\n");
-            exit(1);
+            fault("run_record", "stream call (none named)", r->call, STREAM_CALL_MARIA_NUDGE_41 + 1u);
+            return;
         default:
-            fprintf(stderr, "rondo: run_record: stream call %u is past the last (%u)\n", (unsigned)r->call,
-                    (unsigned)STREAM_CALL_MARIA_NUDGE_41);
-            exit(1);
+            fault("run_record", "stream call", r->call, STREAM_CALL_MARIA_NUDGE_41 + 1u);
+            return;
         }
         record_if_marked(r);
         break;
     default:                            /* the reference's table has the seven handlers 0 to 6; past it the bytes after it run (RunStreamRecord's default) */
-        fprintf(stderr, "rondo: run_record: a stream record names handler %u (the table has 0 to 6)\n", r->handler);
-        exit(1);
+        fault("run_record", "handler", r->handler, 7);
+        break;
     }
 }
 

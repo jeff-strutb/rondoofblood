@@ -7,17 +7,15 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include "audio/audio.h"
 #include "data/tally_tables.h"
 #include "hud/hud.h"
 #include "math/math.h"
 #include "object/object.h"
-#include "object/object_own.h"
 #include "player/player.h"
 #include "system/channels.h"
+#include "system/fault.h"
 #include "system/progress.h"
 #include "system/reset.h"
 #include "system/stage.h"
@@ -55,11 +53,7 @@
 #define WAIT_PRESS_END 0x20
 #define WAIT_STOCK_BONUS 0x80
 
-/* Slot $55's place 0, where the board keeps the hearts it counts away (TallyBoard12CF stores, TallyEnd12CF gives them back). */
-typedef OBJECT_OWN_VIEW {
-    uint8_t hearts_kept;
-} TallyKept;
-OBJECT_OWN_FITS(TallyKept);
+#include "system/stage_tally_own.h"   /* its own state's view: TallyKept */
 
 static uint8_t *cells(void)
 {
@@ -419,8 +413,8 @@ WaitRun stage_sub_tally(void)
     case 3:
         break;
     default:
-        fprintf(stderr, "rondo: stage_sub_tally: piece %u, there are 4\n", (unsigned)at);
-        exit(1);
+        fault("stage_sub_tally", "resume point", at, 4);
+        break;
     }
     switch (g.mode_step) {
     case 0:
@@ -453,8 +447,8 @@ WaitRun stage_sub_tally(void)
         break;
     default:
         /* StageSubModeTally12CFSteps $934E (disc sector 1471 offset 0x34E, and the same in every long build): 8 words, then code (20B5 95A5) */
-        fprintf(stderr, "rondo: stage_sub_tally: step %u, the table has 8 entries\n", (unsigned)g.mode_step);
-        exit(1);
+        fault("stage_sub_tally", "step", g.mode_step, 8);
+        break;
     }
     at = 0;
     return WAIT_DONE;

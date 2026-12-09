@@ -6,14 +6,9 @@
 #define RONDO_OBJECT_LOB_H
 
 #include "data/object_tables.h"
-#include "object/object_own.h"
+#include "system/state.h"
 
-/* The faller's own state, which its spawner sets. */
-typedef OBJECT_OWN_VIEW {
-    uint8_t list;                       /* the pick of its list */
-    uint8_t wait;                       /* frames to its end: at 0 it becomes debris */
-} Faller;
-OBJECT_OWN_FITS(Faller);
+#include "object/lob_h_own.h"   /* its own state's view: Faller */
 
 void object_lob(unsigned slot, ObjectTablesStage stage);
 void object_faller(unsigned slot, ObjectTablesStage stage);

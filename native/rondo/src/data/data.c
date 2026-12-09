@@ -9,6 +9,7 @@
 #include "data/data.h"
 #include "data/data_internal.h"
 #include "system/dev_state.h"
+#include "system/fault.h"
 
 /* cdda/tracks.csv, parsed at load: entry,start_lba,end_lba,track,file,start_frame_in_file (blank fields: unused). */
 static CdTrack cd_tracks[CD_TRACKS];
@@ -16,10 +17,13 @@ STATE_KEEP(cd_tracks);
 static bool cd_track_used[CD_TRACKS];
 STATE_KEEP(cd_track_used);
 
-static void die(const char *what, const char *path)
+/* Missing or damaged package data: the run ends (system/fault.h fault_fatal). */
+static _Noreturn void die(const char *what, const char *path)
 {
-    fprintf(stderr, "%s: %s: run tools/extract_assets.py on your disc and System Card again\n", path, what);
-    exit(1);
+    char message[256];
+
+    snprintf(message, sizeof message, "%s: run tools/extract_assets.py on your disc and System Card again", what);
+    fault_fatal(path, message);
 }
 
 uint32_t asset_load(const char *path, void *out, uint32_t max)

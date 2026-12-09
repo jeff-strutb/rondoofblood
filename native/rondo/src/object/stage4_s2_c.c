@@ -5,23 +5,16 @@
  *
  * The kinds' own bytes are named by use below (the record's piece_next, piece_place and swoop_speed_lo are the same bytes).
  */
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "audio/audio.h"
 #include "data/stage4_s2_tables.h"
 #include "math/math.h"
 #include "object/object.h"
 #include "object/stage4_s2.h"
+#include "system/fault.h"
 #include "system/progress.h"
 
-/* Kind $26, the shot (SHOT_NUMBER, set by the thrower, is in stage4_s2.h): */
-typedef OBJECT_OWN_VIEW {
-    uint8_t steer_row;                  /* 1 when it was launched facing left: the row of the steering table */
-    uint8_t number;                     /* stage4_s2.h's SHOT_NUMBER */
-    uint8_t life;                       /* frames of flight left before it steers back */
-} Stage4Shot;
-OBJECT_OWN_FITS(Stage4Shot);
+#include "object/stage4_s2_c_own.h"   /* its own state's view: Stage4Shot */
+
 #define SHOT_STEER_ROW(o) (OBJECT_OWN(Stage4Shot, o)->steer_row)
 #define SHOT_LIFE(o) (OBJECT_OWN(Stage4Shot, o)->life)
 /* Kinds $2A and $2B, the boss's parts: PART_ANGLE and PART_WAIT, in stage4_s2.h. */
@@ -133,8 +126,8 @@ void stage4_kind_26(unsigned slot)
     /* The original's table has 4 entries (0 to 3), each named by a case above; a state past them indexes code bytes there, so the
      * original has no handler for it. */
     default:
-        fprintf(stderr, "rondo: stage4_kind_26: state %u is past its table of 4 entries\n", (unsigned)(g.objects[slot].state));
-        exit(1);
+        fault("stage4_kind_26", "state", g.objects[slot].state, 4);
+        break;
     }
 }
 
@@ -185,8 +178,8 @@ void stage4_kind_27(unsigned slot)
     /* The original's table has 4 entries (0 to 3), each named by a case above; a state past them indexes code bytes there, so the
      * original has no handler for it. */
     default:
-        fprintf(stderr, "rondo: stage4_kind_27: state %u is past its table of 4 entries\n", (unsigned)(o->state));
-        exit(1);
+        fault("stage4_kind_27", "state", o->state, 4);
+        break;
     }
 }
 
@@ -341,8 +334,8 @@ void stage4_kind_2a(unsigned slot)
     /* The original's table has 4 entries (0 to 3), each named by a case above; a state past them indexes code bytes there, so the
      * original has no handler for it. */
     default:
-        fprintf(stderr, "rondo: stage4_kind_2a: state %u is past its table of 4 entries\n", (unsigned)(g.objects[slot].state));
-        exit(1);
+        fault("stage4_kind_2a", "state", g.objects[slot].state, 4);
+        break;
     }
 }
 
@@ -411,7 +404,7 @@ void stage4_kind_2b(unsigned slot)
     /* The original's table has 5 entries (0 to 4), each named by a case above; a state past them indexes code bytes there, so the
      * original has no handler for it. */
     default:
-        fprintf(stderr, "rondo: stage4_kind_2b: state %u is past its table of 5 entries\n", (unsigned)(o->state));
-        exit(1);
+        fault("stage4_kind_2b", "state", o->state, 5);
+        break;
     }
 }

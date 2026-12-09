@@ -8,6 +8,7 @@
  */
 #include "player/maria_e2.h"
 #include "player/maria_objects_internal.h"
+#include "system/fault.h"
 
 enum {
     ITEM5_FIRST = 5, ITEM5_SECOND = 8, KIND_ITEM5 = 5,
@@ -136,7 +137,8 @@ void maria_attack_object(unsigned slot)
     default:
         /* MariaAttackStates ($C773, read from the disc) has four words, $C77B, $C7DA, $C7FF and $C825; what follows ($D9A6, $8720)
            is not entries: a state from 4 on has no routine in the original */
-        maria_stop_past_table("maria_attack_object", g.objects[slot].state, OBJECT_STATES);
+        fault("maria_attack_object", "state", g.objects[slot].state, OBJECT_STATES);
+        break;
     }
 }
 
@@ -181,6 +183,7 @@ void maria_item5(unsigned slot)
     default:
         /* MariaItem5States ($C8E5, read from the disc) has four words, $C8F6, $C934, $C945 and $C948; what follows ($A9E8, $9D05) is
            not entries: a state from 4 on has no routine in the original */
-        maria_stop_past_table("maria_item5", g.objects[slot].state, OBJECT_STATES);
+        fault("maria_item5", "state", g.objects[slot].state, OBJECT_STATES);
+        break;
     }
 }

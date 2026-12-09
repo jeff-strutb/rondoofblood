@@ -7,8 +7,6 @@
  * twins live, rises glowing, dissolves and becomes the stage's pickup (kind $43).
  */
 #include <stdbool.h>
-#include <stdio.h>
-#include <stdlib.h>
 #include <stdint.h>
 
 #include "audio/audio.h"
@@ -18,14 +16,8 @@
 #include "object/stage5_level.h"
 #include "player/player.h"
 #include "system/channels.h"
+#include "system/fault.h"
 #include "video/video.h"
-
-/* A state or substate past the last entry of the routine's jump table (the original runs the bytes after the table): the run stops. */
-static void stop_unhandled(const char *routine, const char *what, unsigned value, unsigned last)
-{
-    fprintf(stderr, "rondo: %s: %s %u has no handler (the table has entries up to %u)\n", routine, what, value, last);
-    exit(1);
-}
 
 #define KIND_SELF_CUEING 0xBC           /* the kind byte whose frames cue channel 5 */
 #define KIND_FOLLOWER 0x3D
@@ -237,7 +229,8 @@ static void enter(unsigned slot)
         to_state(o, STATE_PACE);
         break;
     default:
-        stop_unhandled("stage12s_boss enter (JumpByPhaseTable13FB3A0, table $B3B2)", "substate", o->substate, 4);
+        fault("stage12s_boss enter (JumpByPhaseTable13FB3A0, table $B3B2)", "substate", o->substate, 5);
+        break;
     }
 }
 
@@ -363,7 +356,8 @@ static void leap(unsigned slot)
             to_state(o, STATE_PACE);
         break;
     default:
-        stop_unhandled("stage12s_boss leap (BySubstate13FB, table $B592)", "substate", o->substate, 6);
+        fault("stage12s_boss leap (BySubstate13FB, table $B592)", "substate", o->substate, 7);
+        break;
     }
 }
 
@@ -510,7 +504,8 @@ static void dead(unsigned slot)
         o->state = 0;
         break;
     default:
-        stop_unhandled("stage12s_boss dead (table $B7C4)", "substate", o->substate, 4);
+        fault("stage12s_boss dead (table $B7C4)", "substate", o->substate, 5);
+        break;
     }
 }
 
@@ -540,7 +535,7 @@ void stage12s_kind_3c(unsigned slot)
     case STATE_LEAP: leap(slot); break;
     case STATE_ROAR: roar(slot); break;
     case STATE_DEAD: dead(slot); break;
-    default: stop_unhandled("stage12s_boss (JumpByStateTable13FB366, table $B378)", "state", o->state, 5);
+    default: fault("stage12s_boss (JumpByStateTable13FB366, table $B378)", "state", o->state, 6); break;
     }
     if (o->kind != KIND_SELF_CUEING || b->quiet != 0 || o->frame == 0)
         return;

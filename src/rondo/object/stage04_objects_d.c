@@ -157,14 +157,13 @@ void abi_DropWithoutBase07DD(void)
  */
 void TailByBodyState07DD(uint8_t slot)
 {
-    uint8_t body = (uint8_t)(slot - 1), head = (uint8_t)(slot - 2);
     uint8_t phase, row, y = 0;
 
     (void)step_list_high_first(slot, TailByBodyState07DAList, &y, 0xC317);
-    if (RD8(OBJ->kind[head]) != 0xAA || RD8(OBJ->state[head]) >= 0x02) {
+    if (RD8_IDX(COL(OBJ->kind) - 2, slot) != 0xAA || RD8_IDX(COL(OBJ->state) - 2, slot) >= 0x02) {   /* -2,X */
         WR8(OBJ->frame[slot], 0x59);
     }
-    if (RD8(OBJ->state[body]) != 0x01) {
+    if (RD8_IDX(COL(OBJ->state) - 1, slot) != 0x01) {    /* OBJ_STATE-1,X */
         WR8(OBJ->y_lo[slot], 0x8E);
         return;
     }

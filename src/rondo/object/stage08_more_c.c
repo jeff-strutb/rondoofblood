@@ -51,11 +51,18 @@ static void restart_animation(uint8_t slot)
 /* JMP (ZeroPage) through a table of handlers by the object's OBJ_START_ARG, the object in X. */
 static void jump_by_arg(uint8_t slot, uint16_t table)
 {
-    uint8_t index = (uint8_t)(RD8(OBJ->start_arg[slot]) << 1);
+    uint8_t arg = RD8(OBJ->start_arg[slot]);
+    uint8_t index = (uint8_t)(arg << 1);
+    uint8_t high;
 
     WR8(ZP->temp00, rd8((uint16_t)(table + index)));
-    WR8(ZP->temp01, rd8((uint16_t)(table + 1 + index)));
+    high = rd8((uint16_t)(table + 1 + index));
+    WR8(ZP->temp01, high);
     cpu.x = slot;
+    cpu.y = index;                                      /* ASL, TAY: the handler is entered with them */
+    cpu.a = high;
+    abi_nz(high);
+    abi_flag(P_C, (arg & 0x80) != 0);
     run_routine(RD16_LH2(ZP->temp00, ZP->temp01));
 }
 

@@ -14,8 +14,8 @@ DrawScriptBThenClear025A:
 ; @routine 025A:540 StartNextUnlessTaken025A
 ; @run 70:AD40
 ; WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
-; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
-; 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
+; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with A
+; the object's own slot (TXA before the TAY and INY that name the next slot). In any other state does nothing. It lies before the hidden object (RunRevealObject).
 ; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
 ; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
@@ -43,8 +43,8 @@ StartNextUnlessTaken025A_at0:
 ; @routine 032A:612 StartNextUnlessTaken032A
 ; @run 74:AE12
 ; WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
-; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
-; 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
+; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with A
+; the object's own slot (TXA before the TAY and INY that name the next slot). In any other state does nothing. It lies before the hidden object (RunRevealObject).
 ; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
 ; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
@@ -72,8 +72,8 @@ StartNextUnlessTaken032A_at0:
 ; @routine 044A:646 StartNextUnlessTaken044A
 ; @run 74:AE46
 ; WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
-; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
-; 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
+; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with A
+; the object's own slot (TXA before the TAY and INY that name the next slot). In any other state does nothing. It lies before the hidden object (RunRevealObject).
 ; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
 ; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
@@ -101,8 +101,8 @@ StartNextUnlessTaken044A_at0:
 ; @routine 051A:673 StartNextUnlessTaken051A
 ; @run 70:AE73
 ; WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
-; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
-; 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
+; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with A
+; the object's own slot (TXA before the TAY and INY that name the next slot). In any other state does nothing. It lies before the hidden object (RunRevealObject).
 ; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
 ; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
@@ -130,8 +130,8 @@ StartNextUnlessTaken051A_at0:
 ; @routine 05CA:50E StartNextUnlessTaken05CA
 ; @run 70:AD0E
 ; WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
-; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
-; 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
+; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with A
+; the object's own slot (TXA before the TAY and INY that name the next slot). In any other state does nothing. It lies before the hidden object (RunRevealObject).
 ; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
 ; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
@@ -159,8 +159,8 @@ StartNextUnlessTaken05CA_at0:
 ; @routine 072A:542 StartNextUnlessTaken072A
 ; @run 70:AD42
 ; WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
-; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
-; 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
+; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with A
+; the object's own slot (TXA before the TAY and INY that name the next slot). In any other state does nothing. It lies before the hidden object (RunRevealObject).
 ; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
 ; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
@@ -650,8 +650,8 @@ FallToB4ThenOn0B4D_at0:
 ; @routine 0BFA:6E4 StartNextUnlessTaken0BFA
 ; @run 70:AEE4
 ; WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
-; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
-; 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
+; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with A
+; the object's own slot (TXA before the TAY and INY that name the next slot). In any other state does nothing. It lies before the hidden object (RunRevealObject).
 ; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
 ; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
@@ -679,8 +679,8 @@ StartNextUnlessTaken0BFA_at0:
 ; @routine 0CAA:54A StartNextUnlessTaken0CAA
 ; @run 70:AD4A
 ; WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
-; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
-; 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
+; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with A
+; the object's own slot (TXA before the TAY and INY that name the next slot). In any other state does nothing. It lies before the hidden object (RunRevealObject).
 ; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
 ; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
@@ -929,8 +929,8 @@ ApplyVelocityOnly0EBE:
 ; @routine 0F6A:46A StartNextUnlessTaken0F6A
 ; @run 70:AC6A
 ; WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
-; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
-; 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
+; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with A
+; the object's own slot (TXA before the TAY and INY that name the next slot). In any other state does nothing. It lies before the hidden object (RunRevealObject).
 ; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
 ; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
@@ -958,8 +958,8 @@ StartNextUnlessTaken0F6A_at0:
 ; @routine 101A:6C4 StartNextUnlessTaken101A
 ; @run 70:AEC4
 ; WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
-; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
-; 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
+; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with A
+; the object's own slot (TXA before the TAY and INY that name the next slot). In any other state does nothing. It lies before the hidden object (RunRevealObject).
 ; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
 ; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
@@ -1123,8 +1123,8 @@ FallDroppingKind9D101E_at1:
 ; @routine 10CA:5A1 StartNextUnlessTaken10CA
 ; @run 70:ADA1
 ; WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
-; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
-; 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
+; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with A
+; the object's own slot (TXA before the TAY and INY that name the next slot). In any other state does nothing. It lies before the hidden object (RunRevealObject).
 ; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
 ; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
@@ -1152,8 +1152,8 @@ StartNextUnlessTaken10CA_at0:
 ; @routine 117A:720 StartNextUnlessTaken117A
 ; @run 70:AF20
 ; WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
-; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
-; 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
+; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with A
+; the object's own slot (TXA before the TAY and INY that name the next slot). In any other state does nothing. It lies before the hidden object (RunRevealObject).
 ; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
 ; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
@@ -1208,8 +1208,8 @@ ReturnOnly117F763:
 ; @routine 123B:044 StartNextUnlessTaken123B
 ; @run 74:B044
 ; WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
-; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
-; 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
+; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with A
+; the object's own slot (TXA before the TAY and INY that name the next slot). In any other state does nothing. It lies before the hidden object (RunRevealObject).
 ; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
 ; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
@@ -1237,8 +1237,8 @@ StartNextUnlessTaken123B_at0:
 ; @routine 12EA:507 StartNextUnlessTaken12EA
 ; @run 74:AD07
 ; WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
-; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
-; 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
+; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with A
+; the object's own slot (TXA before the TAY and INY that name the next slot). In any other state does nothing. It lies before the hidden object (RunRevealObject).
 ; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
 ; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
@@ -1827,8 +1827,8 @@ MaybeStartKind9C13FD_at0:
 ; @routine 143A:537 StartNextUnlessTaken143A
 ; @run 74:AD37
 ; WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
-; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
-; 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
+; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with A
+; the object's own slot (TXA before the TAY and INY that name the next slot). In any other state does nothing. It lies before the hidden object (RunRevealObject).
 ; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
 ; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
@@ -1856,8 +1856,8 @@ StartNextUnlessTaken143A_at0:
 ; @routine 161A:750 StartNextUnlessTaken161A
 ; @run 70:AF50
 ; WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
-; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
-; 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
+; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with A
+; the object's own slot (TXA before the TAY and INY that name the next slot). In any other state does nothing. It lies before the hidden object (RunRevealObject).
 ; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
 ; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
@@ -1898,8 +1898,8 @@ CountWorkHThenClear161B_at0:
 ; @routine 16CA:52A StartNextUnlessTaken16CA
 ; @run 70:AD2A
 ; WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
-; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
-; 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
+; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with A
+; the object's own slot (TXA before the TAY and INY that name the next slot). In any other state does nothing. It lies before the hidden object (RunRevealObject).
 ; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
 ; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
@@ -1927,8 +1927,8 @@ StartNextUnlessTaken16CA_at0:
 ; @routine 18DA:532 StartNextUnlessTaken18DA
 ; @run 70:AD32
 ; WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
-; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
-; 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
+; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with A
+; the object's own slot (TXA before the TAY and INY that name the next slot). In any other state does nothing. It lies before the hidden object (RunRevealObject).
 ; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
 ; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
@@ -1956,8 +1956,8 @@ StartNextUnlessTaken18DA_at0:
 ; @routine 1A3B:72C StartNextUnlessTaken1A3B
 ; @run 74:B72C
 ; WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
-; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
-; 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
+; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with A
+; the object's own slot (TXA before the TAY and INY that name the next slot). In any other state does nothing. It lies before the hidden object (RunRevealObject).
 ; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
 ; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.
@@ -1985,8 +1985,8 @@ StartNextUnlessTaken1A3B_at0:
 ; @routine 1CFA:7FC StartNextUnlessTaken1CFA
 ; @run 74:AFFC
 ; WHAT IT DOES: In state 0 loads the record, takes the frame a table gives for OBJ_START_ARG and, unless bit
-; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with the A the mask test left,
-; 0. In any other state does nothing. It lies before the hidden object (RunRevealObject).
+; OBJ_START_ARG of zField91 is set, clears the next slot and starts an object there with A
+; the object's own slot (TXA before the TAY and INY that name the next slot). In any other state does nothing. It lies before the hidden object (RunRevealObject).
 ; HOW: LoadObjectRecord, a table read, BitMaskFromIndex (the program's copy, at $A855 or $A959), an AND with
 ; zField91, ClearObjectInY and StartObjectAtPlace. The $A959 programs are ones nothing loads.
 ; WAITS: no.

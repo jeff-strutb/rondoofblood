@@ -322,9 +322,10 @@ void ShedAndBurst0F6D(uint8_t slot)
         clear_slot(0x16, 0xC2DA);
         start_at_place(0x22, slot, 0x16, 0xC2DF);
         ClearObject(slot);
+        cpu.x = slot;                                   /* the PLX: its callers go on with X the object */
         return;
     }
-    (void)pull8();
+    cpu.x = pull8();                                    /* PLX */
 }
 
 void abi_ShedAndBurst0F6D(void)

@@ -587,6 +587,8 @@ void GateStates101E(uint8_t slot)
 
     if (RD8(OBJ->state[slot]) != 0) {
         cpu.x = slot;
+        cpu.a = RD8(OBJ->state[slot]);                    /* the LDA before the BNE: GateLaterStates101F takes it */
+        abi_nz(cpu.a);
         run_routine(0xD027);
         return;
     }

@@ -41,6 +41,9 @@ static void by_state(uint8_t slot, uint16_t table)
     WR8(ZP->temp01, hi);
     cpu.x = slot;
     cpu.y = at;
+    cpu.a = hi;                                         /* the second load: A the entry's high byte, N and Z from it */
+    abi_nz(hi);
+    abi_flag(P_C, (RD8(OBJ->state[slot]) & 0x80) != 0);    /* the ASL */
     run_routine((uint16_t)(lo | (hi << 8)));
 }
 

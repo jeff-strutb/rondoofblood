@@ -274,7 +274,8 @@ static void land_on_mark(void)
 
     if (RD8(OBJ->vy_hi[OBJECT_PLAYER]) == LANDING_SPEED_TOP) {
         JSR_AT(0xAB19, MariaReplaceSlotsOneTwoKind5());
-        JSR_AT(0xAB1E, (void)SoundCommand(SOUND_LANDED, 0, 0));
+        /* X 2 and Y 5 as MariaReplaceSlotsOneTwoKind5 leaves them (its INX to slot 2, the kind): the driver keeps them */
+        JSR_AT(0xAB1E, (void)SoundCommand(SOUND_LANDED, 2, 5));
     }
     WR8(PVARS->may_leave_top, 1);
     JSR_AT(0xAB26, MariaStopMoving());

@@ -47,10 +47,15 @@ static void text_exit_shim(SceneTextExit e)
 }
 
 /* The registers a state's step is entered with by the jump: X the object, Y the state doubled. */
-static void state_entry_shim(uint8_t slot, uint8_t index)
+/* The registers the state's step is entered with: X the object, Y the doubled state (TAY), A the entry's high byte with
+   N and Z from it, C the state's bit 7 (the ASL). */
+static void state_entry_shim(uint8_t slot, uint8_t index, uint8_t high, bool carry)
 {
     cpu.x = slot;
     cpu.y = index;
+    cpu.a = high;
+    abi_nz(high);
+    abi_flag(P_C, carry);
 }
 
 /* A table word at a byte index, low byte first, each byte stored as it is read. */
@@ -70,14 +75,15 @@ enum {
 
 void SceneTextObjectAt(uint16_t at, uint8_t slot)
 {
-    uint8_t index = (uint8_t)(RD8(OBJ->state[slot]) << 1);
+    uint8_t state = RD8(OBJ->state[slot]);
+    uint8_t index = (uint8_t)(state << 1);
     uint8_t step;
 
     step = rd8((uint16_t)(at + SceneTextObjectStates + index));
     WR8(ZP->temp00, step);
     step = rd8((uint16_t)(at + SceneTextObjectStates + 1 + index));
     WR8(ZP->temp01, step);
-    state_entry_shim(slot, index);
+    state_entry_shim(slot, index, step, (state & 0x80) != 0);
     run_routine(RD16_LH2(ZP->temp00, ZP->temp01));
 }
 

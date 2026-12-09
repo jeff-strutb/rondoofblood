@@ -487,7 +487,7 @@ void abi_State3AtListEnd07DB(void)
  */
 uint8_t ThrowFromHandAndMove07DB(uint8_t slot)
 {
-    uint8_t held, before, row, speed;
+    uint8_t held, row, speed;
 
     INC8(OBJ->work_g[slot]);
     CALL(0xBA97, FacePlayerInSomeStates07DB(slot));
@@ -496,7 +496,7 @@ uint8_t ThrowFromHandAndMove07DB(uint8_t slot)
     CALL(0xBAA0, ByState07DABB44(slot));
     slot = cpu.x;                                         /* the state's handler leaves X, and the bytes go on with it */
     held = (uint8_t)(slot - 1);
-    if (RD8(OBJ->kind[held]) != 0x27 || RD8(OBJ->state[held]) >= 0x02) {
+    if (RD8_IDX(COL(OBJ->kind) - 1, slot) != 0x27 || RD8_IDX(COL(OBJ->state) - 1, slot) >= 0x02) {   /* -1,X */
         return slot;
     }
     jsr_push(0xBAB4);
@@ -507,9 +507,8 @@ uint8_t ThrowFromHandAndMove07DB(uint8_t slot)
     WR8(OBJ->vx_hi[held], rd8((uint16_t)(ThrowFromHandAndMove07DASpeeds + row)));
     WR8(OBJ->vy_hi[held], rd8((uint16_t)(ThrowFromHandAndMove07DASpeeds + 1 + row)));
     slot = RD8(ZP->climb_step_before);
-    before = (uint8_t)(slot - 1);                         /* OBJ_FACING_LEFT-1,X with the X read back */
     speed = RD8(OBJ->facing_left[slot]);
-    WR8(OBJ->facing_left[before], speed);
+    WR8_IDX(COL(OBJ->facing_left) - 1, slot, speed);
     if (speed != 0) {
         WR8(OBJ->vx_hi[held], (uint8_t)-RD8(OBJ->vx_hi[held]));
     }

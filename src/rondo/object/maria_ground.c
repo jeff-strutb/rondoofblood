@@ -464,7 +464,7 @@ void abi_MariaStandUp(void)
  * HOW: Y 5, then a branch into MariaReplaceSlotsOneTwo past its LDY: OBJ_KIND compared with 1 and 2; a BSR to
  * MariaClearSlotAsKind for slot 1, a run on into it for slot 2.
  * WAITS: no.
- * Entry: nothing. Exit: nothing its callers read (each loads A next).
+ * Entry: nothing. Exit: X 2, Y 5; MariaLandOnMarked's SoundCommand takes them (the driver keeps X and Y).
  */
 void MariaReplaceSlotsOneTwoKind5(void)
 {

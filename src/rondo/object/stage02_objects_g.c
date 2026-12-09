@@ -504,14 +504,14 @@ void abi_SplashBesideBody051B(void)
  */
 void ClearWhenSlotBelowGone051B(uint8_t slot)
 {
-    uint8_t below = (uint8_t)(slot - 1), nz;
+    uint8_t nz;
     bool carry;
 
     if (RD8(OBJ->state[slot]) == 0) {
         (void)LoadObjectRecord(slot, &nz, &carry);
         return;
     }
-    if (RD8(OBJ->kind[below]) == 0) {
+    if (RD8_IDX(COL(OBJ->kind) - 1, slot) == 0) {         /* OBJ_KIND-1,X: the byte before the column for slot 0 */
         ClearObject(slot);
     }
 }

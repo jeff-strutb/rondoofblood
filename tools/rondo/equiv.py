@@ -52,11 +52,14 @@ CARD = os.path.join(TOP, "build", "syscard", "image.bin")
 CC = os.environ.get("CC", "cc")
 INCLUDE = os.path.join(TOP, "src", "rondo", "include")
 CARD_INCLUDE = os.path.join(TOP, "syscard", "include")
-STATES = 48
+STATES = int(os.environ.get("EQUIV_STATES", "48"))   # starting states per routine (EQUIV_STATES to try more)
 RUN = re.compile(r"@run\s+([0-9A-Fa-f]{2}):([0-9A-Fa-f]{4})")
 ABI = re.compile(r"^(static\s+)?void\s+(abi_\w+)\s*\(\s*void\s*\)\s*\{", re.M)
 ABI_MACRO = re.compile(r"^#define\s+(\w+)\(name\)\s+void\s+abi_##name\s*\(\s*void\s*\)", re.M)
 RAM_BANK = 0xF8
+# A routine whose header says it is entered with X an object's slot is tried only with X a slot, $00 to $57: the
+# objects' columns are $58 bytes, and the game's object loop gives no other X.
+X_SLOT = re.compile(r"Entry:[^.;]*(?:\bX (?:the |an? )?(?:object|slot)\b|\b(?:object|slot) \(X\))", re.I)
 ZRAM_BASE_BANK = 0x68                                   # what the boot program stores in zRamBaseBank
 
 # Banks the game maps at run time over what its load list had mapped while reading the code, by (memory, bank of
@@ -213,7 +216,7 @@ CORE = r"""
 #include "machine.h"
 
 typedef struct { uint8_t bank; int64_t base; uint16_t lo, hi; } Unit;
-typedef struct { uint16_t run, len; uint8_t bank; uint32_t disc; const char *name; void (*abi)(void); uint16_t mem; uint8_t mpr[8]; uint16_t ends; } Routine;
+typedef struct { uint16_t run, len; uint8_t bank; uint32_t disc; const char *name; void (*abi)(void); uint16_t mem; uint8_t mpr[8]; uint16_t ends; uint16_t ninsn; uint8_t x_slot; } Routine;
 #include "tables.inc"
 
 enum { END_RET = 1, END_WAIT, END_CAP, END_BAD, END_CRASH, END_ABORT };
@@ -235,6 +238,7 @@ static long accesses;
 static uint32_t spin_a[2] = {0xFFFFFFFFu, 0xFFFFFFFFu};
 static int spin_n;
 static int in_c, tracing, side;
+static uint8_t cov[8192], rdmap[1024];            /* this run, the assembly's: instructions run (by pc), work RAM bytes read */
 static uint32_t ends_at = 0x10000u;
 static uint8_t ends_s;
 enum { WMAX = 1 << 21 };
@@ -298,6 +302,8 @@ static uint8_t bus_rd(uint16_t a)
         return v;
     }
     v = mem_rd(a);
+    if (!in_c && side == 0 && mpr[a >> 13] == 0xF8)
+        rdmap[(a & 0x1FFF) >> 3] |= (uint8_t)(1 << (a & 7));
     /* The C writes a wait for the interrupt as a loop that reads one or two
        places and does nothing else; the assembly side ends at the same loop. */
     if (in_c) {
@@ -336,7 +342,7 @@ static void bus_wr(uint16_t a, uint8_t value)
         {
             int32_t at = src_of[s][a & 0x1FFF];
             /* a filed instruction's first byte written over: if it is run, the run has broken its own code */
-            src_of[s][a & 0x1FFF] = at >= 0 && (disc_starts[at >> 3] >> (at & 7) & 1) ? -2 : -1;
+            src_of[s][a & 0x1FFF] = at == -2 || (at >= 0 && (disc_starts[at >> 3] >> (at & 7) & 1)) ? -2 : -1;   /* once overwritten, still */
         }
     }
     if (!(b == 0xF8 && (a & 0x1F00) == 0x0100))    /* the stack page is left out of the list of writes */
@@ -508,6 +514,8 @@ static int run6280(uint16_t pc, uint8_t stop_s)
         if (tracing)
             printf("  %02X:%04X  A=%02X X=%02X Y=%02X S=%02X P=%02X  %02X %02X %02X\n", mpr[pc >> 13], pc, A, X, Y, S, P,
                    mem_rd(pc), mem_rd((uint16_t)(pc + 1)), mem_rd((uint16_t)(pc + 2)));
+        if (!in_c && side == 0)
+            cov[pc >> 3] |= (uint8_t)(1 << (pc & 7));
         op = F8();
         P &= (uint8_t)~P_T;
         switch (op) {
@@ -626,6 +634,12 @@ static int resident(uint16_t run)
 
         if (!n || mpr[run >> 13] != r->bank)
             continue;
+        {                                          /* the copy whose own disc bytes were loaded here: that one */
+            int s = slot_of[mpr[run >> 13]];
+
+            if (s >= 0 && r->abi && src_of[s][run & 0x1FFF] == (int32_t)r->disc)
+                return by_run[lo];
+        }
         for (i = 0; i < n; i++)
             if (mem_rd((uint16_t)(run + i)) != disc[r->disc + i])
                 break;
@@ -726,6 +740,8 @@ static void lay_out(const Routine *r, int state)
     }
     cpu.a = (uint8_t)(rng() >> 8) & mask;
     cpu.x = (uint8_t)(rng() >> 8) & mask & 0x7F;
+    if (r->x_slot && cpu.x >= 0x58)
+        cpu.x = (uint8_t)(cpu.x - 0x58);
     cpu.y = (uint8_t)(rng() >> 8) & mask;
     cpu.p = (uint8_t)((rng() >> 8) & mask & P_C);
     cpu.s = 0xDF;
@@ -755,6 +771,12 @@ static void keep(Result *out, int end)
 
 /* Runs both sides on one state. Returns 0 inconclusive, 1 equal, 2 equal but for registers, 3 different; why in text. */
 static int try_state_(const Routine *r, int state, int reg, int value, char *text, size_t size);
+
+/* Mutations laid over a state (fuzzing): a work RAM offset 0-$1FFF, or $FFFA-$FFFD for A, X, Y, P. */
+typedef struct { uint16_t at; uint8_t value; } Mut;
+enum { MUTS = 24 };
+static Mut muts[MUTS];
+static int nmuts;
 
 static int try_state(const Routine *r, int state, int reg, int value, char *text, size_t size)
 {
@@ -791,6 +813,24 @@ static int try_state_(const Routine *r, int state, int reg, int value, char *tex
                                      0x84, 0x85, 0x86, 0x87 };
 
     lay_out(r, state);
+    {
+        int m;
+
+        for (m = 0; m < nmuts; m++) {
+            if (muts[m].at < 0x2000)
+                ram[slot_of[0xF8]][muts[m].at] = muts[m].value;
+            else if (muts[m].at == 0xFFFA)
+                cpu.a = muts[m].value;
+            else if (muts[m].at == 0xFFFB)
+                cpu.x = r->x_slot ? (uint8_t)(muts[m].value % 0x58) : muts[m].value;
+            else if (muts[m].at == 0xFFFC)
+                cpu.y = muts[m].value;
+            else if (muts[m].at == 0xFFFD)                     /* only the flags a caller leaves: never D, T or I */
+                cpu.p = (uint8_t)(muts[m].value & (P_C | P_Z | P_N | P_V));
+        }
+    }
+    memset(cov, 0, sizeof cov);
+    memset(rdmap, 0, sizeof rdmap);
     if (reg == 0)
         cpu.a = (uint8_t)value;
     else if (reg == 1)
@@ -896,11 +936,23 @@ static int try_state_(const Routine *r, int state, int reg, int value, char *tex
 int main(int argc, char **argv)
 {
     int first = atoi(argv[1]), last = atoi(argv[2]), states = atoi(argv[3]), i, fd;
+    int fuzz = getenv("EQUIV_FUZZ") ? atoi(getenv("EQUIV_FUZZ")) : 0;   /* mutated states per routine after the plain ones */
     const int signals[] = { SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGABRT, SIGALRM, SIGTRAP };
     struct stat st;
     FILE *f;
 
     tracing = argc > 6 ? atoi(argv[6]) : 0;
+    if (getenv("EQUIV_MUTS")) {                   /* a fuzzed state's mutations, for --trace */
+        const char *p = getenv("EQUIV_MUTS");
+        unsigned at, v;
+        int used;
+
+        while (nmuts < MUTS && sscanf(p, "%x=%x%n", &at, &v, &used) == 2) {
+            muts[nmuts].at = (uint16_t)at;
+            muts[nmuts++].value = (uint8_t)v;
+            p += used;
+        }
+    }
     memset(slot_of, -1, sizeof slot_of);
     slot_of[0xF7] = 0;
     slot_of[0xF8] = slot_of[0xF9] = slot_of[0xFA] = slot_of[0xFB] = 1;
@@ -941,8 +993,8 @@ int main(int argc, char **argv)
 
     for (i = first; i < last; i++) {
         const Routine *r = &routines[i];
-        int equal = 0, regs = 0, differ = 0, none = 0, k, first_state = tracing ? states : 0;
-        char text[512] = "", why[512] = "", regs_text[512] = "", none_text[512] = "";
+        int equal = 0, regs = 0, differ = 0, none = 0, k, first_state = tracing ? states : 0, covered = -1;
+        char text[512] = "", why[1024] = "", regs_text[512] = "", none_text[512] = "";
         unsigned regs_mask = 0;
 
         if (!r->abi) {
@@ -968,6 +1020,97 @@ int main(int argc, char **argv)
                 strcpy(none_text, text);
             if (tracing)
                 printf("verdict for this state: %s %s\n", got == 1 ? "equal" : got == 2 ? "registers" : got == 3 ? "different" : "inconclusive", text);
+        }
+        if (fuzz > 0 && !tracing) {
+            /* Coverage-guided: mutate the work RAM bytes the assembly read and the registers, keep a state that runs
+               an instruction no kept state ran, and compare the sides on every one. */
+            enum { CORPUS = 256 };
+            static Mut corpus[CORPUS][MUTS];
+            static int corpus_n[CORPUS], corpus_state[CORPUS];
+            static uint8_t all[8192], allrd[1024];
+            static const uint8_t PICK[] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 0x0A, 0x0C, 0x10, 0x20, 0x40, 0x7F, 0x80, 0x81, 0xFE, 0xFF };
+            int nc = 0, it, b;
+            uint32_t seed = 0x2545F491u ^ (uint32_t)i;
+
+            memset(all, 0, sizeof all);
+            memset(allrd, 0, sizeof allrd);
+            for (k = 0; k < states && nc < CORPUS; k++) {     /* the plain states start the corpus */
+                nmuts = 0;
+                (void)try_state(r, k, -1, 0, text, sizeof text);
+                for (b = 0; b < 8192; b++)
+                    all[b] |= cov[b];
+                for (b = 0; b < 1024; b++)
+                    allrd[b] |= rdmap[b];
+                corpus_n[nc] = 0;
+                corpus_state[nc++] = k;
+            }
+            for (it = 0; it < fuzz; it++) {
+                int c, add, got, fresh = 0;
+
+                seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
+                c = (int)(seed % (uint32_t)nc);
+                nmuts = corpus_n[c];
+                memcpy(muts, corpus[c], sizeof muts);
+                for (add = 1 + (int)((seed >> 8) % 3); add > 0 && nmuts < MUTS; add--) {
+                    uint16_t at;
+                    int tries;
+
+                    seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
+                    if ((seed & 7) == 0)
+                        at = (uint16_t)(0xFFFA + ((seed >> 3) & 3));
+                    else {
+                        at = 0;
+                        for (tries = 0; tries < 64; tries++) {  /* a work RAM byte the assembly has read */
+                            uint16_t t = (uint16_t)((seed >> 5) + (uint32_t)tries * 2654435761u) & 0x1FFF;
+
+                            if ((allrd[t >> 3] >> (t & 7) & 1) && t != 0xDB) {   /* not zRamBaseBank: set at boot, never changed */
+                                at = t;
+                                break;
+                            }
+                        }
+                        if (tries == 64)
+                            continue;
+                    }
+                    muts[nmuts].at = at;
+                    muts[nmuts++].value = (seed >> 16) & 1 ? PICK[(seed >> 20) % sizeof PICK] : (uint8_t)(seed >> 24);
+                }
+                got = try_state(r, corpus_state[c], -1, 0, text, sizeof text);
+                for (b = 0; b < 8192; b++)
+                    if (cov[b] & ~all[b]) {
+                        fresh = 1;
+                        all[b] |= cov[b];
+                    }
+                for (b = 0; b < 1024; b++)
+                    allrd[b] |= rdmap[b];
+                if (fresh && nc < CORPUS) {
+                    corpus_n[nc] = nmuts;
+                    memcpy(corpus[nc], muts, sizeof muts);
+                    corpus_state[nc++] = corpus_state[c];
+                }
+                if (got == 1)
+                    equal++;
+                else if (got == 2) {
+                    regs_mask |= regs_differ;
+                    if (!regs++)
+                        strcpy(regs_text, text);
+                } else if (got == 3) {
+                    if (!differ++) {                   /* with the mutations, to replay it: EQUIV_MUTS="at=v ..." --trace */
+                        int m, n = snprintf(why, sizeof why, "fuzzed %s; EQUIV_MUTS=\"", text);
+
+                        for (m = 0; m < nmuts && n < (int)sizeof why - 12; m++)
+                            n += snprintf(why + n, sizeof why - (size_t)n, "%s%X=%X", m ? " " : "", muts[m].at, muts[m].value);
+                        snprintf(why + n, sizeof why - (size_t)n, "\" state %d", corpus_state[c]);
+                    }
+                }
+            }
+            nmuts = 0;
+            {                                          /* the routine's own instructions any state ran */
+                unsigned run_n = 0, pc;
+
+                for (pc = r->run; pc < (unsigned)r->run + r->len && pc < 0x10000; pc++)
+                    run_n += all[pc >> 3] >> (pc & 7) & 1;
+                covered = run_n;
+            }
         }
         if (differ && !tracing) {
             /* The C may take as given a register value its callers always pass (a script command entered with Y 3).
@@ -1008,8 +1151,11 @@ int main(int argc, char **argv)
             snprintf(text, sizeof text, "%s; %s", head, regs_text);
             strcpy(regs_text, text);
         }
-        printf("%d\t%s\t%d\t%d\t%s\n", i, differ ? "DIFFERENT" : regs ? "REGISTERS" : equal ? "EQUIVALENT" : "UNTESTED",
+        printf("%d\t%s\t%d\t%d\t%s", i, differ ? "DIFFERENT" : regs ? "REGISTERS" : equal ? "EQUIVALENT" : "UNTESTED",
                equal + regs + differ, differ, differ ? why : regs ? regs_text : equal ? "" : none_text);
+        if (covered >= 0)                          /* fuzzed: how much of its own code the assembly ran */
+            printf(" {ran %d of %u instructions}", covered, r->ninsn);
+        printf("\n");
         fflush(stdout);
     }
     return 0;
@@ -1037,6 +1183,8 @@ def load_routines():
         r["targets"] = [ins[5] for ins in span if ins[5] is not None and ins[2] in ("jsr", "jmp", "bsr")]
         r["falls"] = bool(span) and span[-1][2] not in ("rts", "rti", "jmp", "bra")   # runs on into the next bytes
         r["calls"] = [ins[5] for ins in span if ins[2] in ("jsr", "jmp") and ins[3] == "abs" and ins[5] is not None]
+        r["exits"] = [ins[5] for ins in span if ins[3] in ("rel", "zrel") and ins[5] is not None
+                      and not r["run"] <= ins[5] < r["run"] + r["len"]]          # branches out into another routine
         r["base"] = r["disc"] - (r["run"] & 0x1FFF)
         r["i"] = i
     return routines, buf
@@ -1120,7 +1268,7 @@ def plan_memory(routines):
             seen, queue, found = {r["i"]}, [r], False
             while queue and not found and len(seen) < 300:
                 q = queue.pop(0)
-                for t in q["calls"] + ([q["run"] + q["len"]] if q.get("falls") else []):
+                for t in q["calls"] + q.get("exits", []) + ([q["run"] + q["len"]] if q.get("falls") else []):
                     if 0x8006 <= t < 0x8020 or 0xA000 <= t < 0xA030:
                         found = True
                         break
@@ -1164,7 +1312,7 @@ def plan_memory(routines):
                 holds.append({})
             r["mem"] = alone[key]
             r["loaded"] = "no load list"
-        mpr = [0xFF, 0xF8, 0x69, 0x6A, 0x6C, 0x6D, 0x6E, 0x00]
+        mpr = [0xFF, 0xF8, 0x69, 0x6A, 0x6B, 0x6D, 0x6E, 0x00]   # $8000: the bank the frame interrupt maps for the mode logic
         fixed = {0, 1, 2, 3, 7, r["run"] >> 13}
         loaded_only = set()                             # pages whose bank is taken from the load list alone
         if r["run"] >= 0x8000:                          # the banks its load list mapped when it read this code
@@ -1174,6 +1322,8 @@ def plan_memory(routines):
                     loaded_only = {4, 5, 6} - fixed
                     fixed |= {4, 5, 6}
                     break
+            else:                                       # no load list read it: $8000 as the frame interrupt maps it
+                fixed.add(4)
         elif r["bank"] != RAM_BANK:                   # the kernel (no load list maps it): what the frame interrupt
             for page, bank in RUNTIME_BANKS[(None, None)].items():   # maps for the mode logic it serves
                 mpr[page] = bank
@@ -1189,6 +1339,7 @@ def plan_memory(routines):
             for page, bank in RUNTIME_BANKS.get(key, {}).items():
                 if page in r["loaded_only"]:
                     r["mpr"][page] = bank
+                    r["fixed"].add(page)            # what the game maps there when it runs: no callee overrides it
 
     for r in routines:
         mpr, fixed = r["mpr"], r["fixed"]
@@ -1239,7 +1390,7 @@ def write_tables(routines, units, plans, spans, abi):
     for r in routines:
         fn = "abi_" + r["name"] if "abi_" + r["name"] in abi else "0"
         mpr = ", ".join(f"0x{v:02X}" for v in r["mpr"])
-        out.append(f'    {{ 0x{r["run"]:04X}, {min(r["len"], 0xFFFF)}, 0x{r["bank"]:02X}, {r["disc"]}, "{r["name"]}", {fn}, {r["mem"]}, {{ {mpr} }}, 0x{r["ends"]:04X} }},')
+        out.append(f'    {{ 0x{r["run"]:04X}, {min(r["len"], 0xFFFF)}, 0x{r["bank"]:02X}, {r["disc"]}, "{r["name"]}", {fn}, {r["mem"]}, {{ {mpr} }}, 0x{r["ends"]:04X}, {len(r["starts"])}, {1 if X_SLOT.search(" ".join(r["header"])) else 0} }},')
     out.append("};")
     order = sorted(range(len(routines)), key=lambda i: routines[i]["run"])
     out.append(f"enum {{ NBYRUN = {len(order)} }};")

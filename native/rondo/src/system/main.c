@@ -23,7 +23,7 @@ static void init(void)
     game_start();
 }
 
-static void update(const npce_input *input)
+static void one_update(const npce_input *input)
 {
     static uint32_t updates;
 
@@ -32,6 +32,14 @@ static void update(const npce_input *input)
     dev_state_update(input);            /* save states (key 1, RONDO_STATE) and invincibility (key 9), a development aid */
     frame_update(input);
     dev_record_frame();                 /* the lockstep record, when RONDO_DEV_RECORD asks for it */
+}
+
+static void update(const npce_input *input)
+{
+    one_update(input);
+    if (dev_trace_fast_start())         /* RONDO_TRACE_FAST: a recorded run played as fast as it runs, a development aid */
+        while (dev_trace_fast_more())
+            one_update(input);
 }
 
 static void draw(float between)

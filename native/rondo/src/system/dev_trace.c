@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "rondo_trace.h"
 #include "system/dev_keyframe.h"
@@ -15,6 +16,7 @@
 #define PLAYER_SLOT 0u
 #define FLUSH_EVERY 60u                 /* a running trace can be compared while the run goes on */
 #define REPORT_EVERY 3600u
+#define FAST_BUDGET_NS 12000000u        /* RONDO_TRACE_FAST: the game's updates in one engine update of 16.7 ms, the rest left to draw */
 
 static int enabled = -1;
 static RondoInput input;
@@ -230,4 +232,40 @@ void dev_trace_logic_ends(void)
         }
         npce_quit();
     }
+}
+
+static uint64_t now_ns(void)
+{
+    struct timespec t;
+
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (uint64_t)t.tv_sec * 1000000000u + (uint64_t)t.tv_nsec;
+}
+
+static int fast = -1;                   /* RONDO_TRACE_FAST: 0 off, 1 as fast as it runs, else the game's updates in each of the engine's */
+static uint64_t fast_from;
+static int fast_done;
+
+bool dev_trace_fast_start(void)
+{
+    if (fast < 0) {
+        const char *v = getenv("RONDO_TRACE_FAST");
+        long times = v ? strtol(v, NULL, 10) : 0;
+
+        fast = !v || !dev_trace_enabled() ? 0 : times > 1 ? (int)times : times == 1 ? 0 : 1;
+    }
+    if (!fast || !tracing)
+        return false;
+    fast_from = now_ns();
+    fast_done = 1;
+    return true;
+}
+
+bool dev_trace_fast_more(void)
+{
+    if (!tracing)
+        return false;
+    if (fast > 1)
+        return fast_done++ < fast;
+    return now_ns() - fast_from < FAST_BUDGET_NS;
 }

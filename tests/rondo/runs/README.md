@@ -23,12 +23,15 @@ state it holds and be checked from there to the next, without playing what came 
 
 ## Recording a run
 
-1. `build/rondo/play/rondoplay play tests/rondo/runs/NAME`, from the checkout, and play. The same command again goes on where
-   the last sitting stopped. Keys: the arrows, X (I), Z (II), Shift (Select), Return (Run); 9 the invincibility; Tab held to
+1. `build/rondo/play/rondoplay play tests/rondo/runs/NAME`, from the checkout, and play (`--sav FILE` to start with that backup
+   memory, a file of saves; else none). The same command again goes on where the last sitting stopped. Keys: the arrows, X (I), Z (II), Shift (Select), Return (Run); 9 the invincibility; Tab held to
    run fast; Escape saves and quits. The state is also saved each minute, so a crash loses at most a minute: the next sitting
    goes on from the last save, and the files are cut back to it.
 2. `python3 tools/rondo/runs.py check NAME`: the run is whole, its input for ports is written, and it says what it covers.
-3. Add it to the table above, with what it covers.
+3. `python3 tools/rondo/runs.py segments NAME`: the native port started at each stage keyframe and run to the next, each segment
+   compared with the run (SAME or its first difference; `--from F --to T` for the keyframes at logic frames F up to T). How the
+   start works and what it does not set up: [docs/rondo/VERIFY.md](../../../docs/rondo/VERIFY.md) section 5, "Segments".
+4. Add it to the table above, with what it covers.
 
 ## The first runs, pads only
 

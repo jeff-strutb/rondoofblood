@@ -126,6 +126,9 @@ RONDO_TRACE_INPUT=tests/rondo/runs/richter.input RONDO_TRACE_OUT=richter.trace \
 RONDO_TRACE_TERRAIN=richter.terrain \
   build/rondo/native/debug/rondo.app/Contents/MacOS/rondo --headless --updates 400000
 python3 tools/rondo/runs.py compare richter richter.trace --departures tests/rondo/runs/departures/native.csv
+build/rondo/play/rondoplay play tests/rondo/runs/NAME    # record a run live (tests/rondo/runs/README.md)
+python3 tools/rondo/runs.py check NAME                     # the run whole, and its input for ports
+python3 tools/rondo/runs.py segments NAME                  # the port from each of its stage keyframes, each segment compared
 sh native/checks/design.sh --count       # the native design sites left
 sh native/checks/portable.sh cc          # every game file as ISO C11 alone
 ```

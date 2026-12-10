@@ -19,9 +19,15 @@ typedef OBJECT_OWN_VIEW {
     uint8_t frames;                     /* counts every frame */
     uint8_t shows_hitbox;               /* 0 while its hitbox does not show: its frames start lists, and its hitbox follower shows */
     uint8_t wake_step;
-    uint8_t struck;                     /* times struck (and, dying, its bounces) */
+    uint8_t bounces;                    /* dying, its bounces so far (0 to 2): picks the next bounce's speed */
+    uint8_t struck;                     /* times struck since its last pick: from three on it walks at once */
 } Stage6sBoss;
 OBJECT_OWN_FITS(Stage6sBoss);
+OBJECT_OWN_PLACE(Stage6sBoss, wait, 0);
+OBJECT_OWN_PLACE(Stage6sBoss, frames, 4);
+OBJECT_OWN_PLACE(Stage6sBoss, shows_hitbox, 5);
+OBJECT_OWN_PLACE(Stage6sBoss, bounces, 7);
+OBJECT_OWN_PLACE(Stage6sBoss, struck, 8);
 
 /* Kind $27, a leaper the boss's slam sends: its number, 0 to 4, which picks its speeds. */
 typedef OBJECT_OWN_VIEW { uint8_t number; } Stage6sLeaper;

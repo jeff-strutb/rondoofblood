@@ -543,9 +543,9 @@ static void run_state(unsigned slot)
                 script_slot_start(5, 1, stage6s_boss_collapse_script((uint8_t)(o->frame - 0x48u)));
             if (!fall_to_floor(slot))
                 break;
-            o->vy = stage6s_boss_bounce_vy(b->struck);
-            if (b->struck != 2)
-                b->struck++;
+            o->vy = stage6s_boss_bounce_vy(b->bounces);
+            if (b->bounces != 2)
+                b->bounces++;
             break;
         default: fault("run_state (kind $24, state $0F)", "substate", (unsigned)o->substate, 5); break;
         }

@@ -121,6 +121,11 @@ started has a handler. Pad presses reach the game (`pad press 40` from update 17
   substate's compare with 1, the distance's with $50, the first sum's own subtract); the port started both with the carry
   clear. `object/sense.c` gives the sum with a carry in and its carry out (object_player_distance_sum_carried), and
   `object/stage6_b_cave.c` passes them as the original does.
+- 2026-12-09, richter 63,951 and maria 60,771 (stage $86, the boss's dying bounces): RideThrowing0B4C (0B4C:627). The bounce's
+  speed is picked by its own count, column K, while the times struck are column L (StepListFallThenCountLandings 0B4C:46F); the
+  port kept both in one field, so the dying boss's first bounce took the speed of a later one. `object/stage6s_h_own.h` gives the
+  bounces their own field and checks the view's places. Richter's run is then the same as the original's in every traced field,
+  end to end (with the terrain ring's proven wraps given, DEPARTURES.md).
 
 - 2026-12-05: the stage 0 issues of run rondo-20261202-195308 (boss and its weapons not drawn, the carriage in pieces, no horses,
   dark-blue rectangles) are not in the current build: a headless run of stage 0 with shots (3000 updates) set beside the original's

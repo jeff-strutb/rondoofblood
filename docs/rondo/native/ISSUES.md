@@ -110,6 +110,12 @@ started has a handler. Pad presses reach the game (`pad press 40` from update 17
   frame's step. Only StageFallLeft goes on into its landing the same frame (JMP after its JSR to the pose). The port ran the
   landing in the first step both ways, so the right-hand fall ended, and the room changed, a frame early. `system/stage_flow.c`
   fall now runs the landing in the first step only to the left. Both runs then trace the same to stage $06.
+- 2026-12-09, maria 51,046 and a crash in both runs in stage $06: CheckPartnerOrHit0A9B (0A9B:33F) and the chain part's other
+  routines (kind $2B). The part's own state (`object/stage6_b_chain_own.h` ChainPart) was laid out with aligned 16-bit fields,
+  so its direction, swing, number and last wait stood a byte off the original's columns (D wait, E:F direction, G:H swing, I
+  number, J last wait), where part A's view (Stage6RingPart) writes them. The number read was a direction byte, the partner slot
+  ran past the table and the game stopped. The view is now packed with each field's place checked. Richter's run then plays to
+  its end; maria's first difference is 57,575.
 
 - 2026-12-05: the stage 0 issues of run rondo-20261202-195308 (boss and its weapons not drawn, the carriage in pieces, no horses,
   dark-blue rectangles) are not in the current build: a headless run of stage 0 with shots (3000 updates) set beside the original's

@@ -38,7 +38,8 @@
 #define LIFT_HEIGHTS 64u
 #define CRYSTAL_CELLS 7u
 #define LIFT_PUSHES 4u
-#define BLOCK_PARTNERS 8u
+#define BLOCK_PARTNERS 22u              /* kind $4E's box by the brute's frame less $57: its walk, lunge and slide lists' frames are $57 to
+                                           $6C (the burst's clear the partner first); 8 to 21 read the bytes after the table's eight */
 #define FALL_OFFSETS 6u
 #define COPY_STEPS 6u                   /* the six steps; the pair after them (hold 0) is the end mark, not printed */
 #define LIFT_LISTS_AT 0xD0F7u           /* the table of kind $24's list pointers (the extraction reader's place for it) */

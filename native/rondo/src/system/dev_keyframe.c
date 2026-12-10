@@ -148,7 +148,7 @@ static void load_stage(void)
     g.death_done = b(0x2089);
     g.stage_start = b(0x208A);
     g.exit_route = exit_route_of(b(0x208C));
-    g.stock = b(0x208D);
+    g.stock = (uint8_t)decimal_number(b(0x208D));
     g.stage_flags = b(0x208E);
     g.pieces_broken = b(0x208F);
     g.extra_life_taken = b(0x2090);
@@ -441,7 +441,7 @@ static void load_hud(void)
     unsigned shown = 0x34B8 + HUD_SLOT_SHOWN, sequence = 0x34B8 + HUD_SLOT_SEQUENCE;
 
     h->shown_score = decimal_number(b(shown)) + 100u * decimal_number(b(shown + 0x58)) + 10000u * decimal_number(b(shown + 2 * 0x58));
-    h->shown_stock = b(shown + 3 * 0x58);
+    h->shown_stock = (uint8_t)decimal_number(b(shown + 3 * 0x58));     /* StageShownStock: zStock as drawn, BCD */
     h->blend_running = b(shown + 4 * 0x58) != 0;
     h->blend_step = b(shown + 5 * 0x58);
     h->sequence_count = b(sequence);

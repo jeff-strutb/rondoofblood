@@ -177,7 +177,7 @@ static void values_of(uint16_t v[RT_COUNT])
         v[RT_SCORE + i] = bcd_byte(g.score / (i == 0 ? 1u : i == 1 ? 100u : 10000u) % 100u);
     v[RT_PLAYER_HEALTH] = g.player_health;
     v[RT_HEARTS] = bcd_byte(g.hearts);
-    v[RT_STOCK] = g.stock;
+    v[RT_STOCK] = bcd_byte(g.stock);
     v[RT_CONTINUES] = bcd_byte(g.continues % 100u);
     v[RT_CONTINUES + 1] = bcd_byte(g.continues / 100u);
     v[RT_CAMERA_MODE] = g.camera_mode;

@@ -46,7 +46,7 @@
 #define STAGE14_LIFT_HEIGHTS 64         /* $D17D to $D1BC, then code at $D1BD (the walkway tests the distance under $3B, so it reads the first 59) */
 #define STAGE14_CRYSTAL_CELLS 7         /* $D02C to $D039, then code */
 #define STAGE14_LIFT_PUSHES 4           /* $D0EF to $D0F6, then the walkway lists' pointers */
-#define STAGE14_BLOCK_PARTNERS 8        /* $C8B5: frames $57 to $5E, then a pointer word */
+#define STAGE14_BLOCK_PARTNERS 22       /* $C8B5: frames $57 to $5E, then the bytes after (a pointer word on) the brute's frames to $6C read */
 #define STAGE14_FALL_OFFSETS 6          /* $C9A0 to $C9AB, then code */
 #define STAGE14_COPY_STEPS 6            /* $D33E: six steps; the pair after them has hold 0, which ends the list (stage14_copy_hold; its frame is never read) */
 

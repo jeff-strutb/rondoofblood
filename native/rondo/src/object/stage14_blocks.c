@@ -30,7 +30,6 @@
 #define BLANK_ENTRY_ATTR 0x01           /* tile $0110: the blank tile */
 #define BLANK_ENTRY_TILE 0x10
 #define COLUMN_LEFT_EDGE 0xFF80u        /* the column is drawn once its X is off the left edge: screen $FF with bit 7 of its low byte set */
-#define PARTNER_BOXES 8u                /* the partner box table's entries ($C8B5, then a pointer word) */
 #define BLOCK_HEIGHTS 5u                /* the shed heights' entries ($CBD4, then code) */
 
 #include "object/stage14_blocks_own.h"   /* its own state's views: Stage14BlockOwn, Stage14CrystalOwn, Stage14ConveyorOwn, Stage14LiftOwn, Stage14DelayOwn, Stage14DriftOwn, Stage14BirdOwn */
@@ -739,7 +738,7 @@ void stage14_kind_4e(unsigned slot)
         (void)object_load_record(slot);
         return;
     }
-    box = stage14_block_partner_box(fault_index("stage14_blocks.c stage14_kind_4e", "partner box by the frame before", frame_less, PARTNER_BOXES));
+    box = stage14_block_partner_box(frame_less);    /* the brute's frames $57 to $6C: past the table's eight, its bytes after (data/stage14_data.h) */
     object_copy_place(slot - 1u, slot);
     o->facing_left = before->facing_left;
     o->hitbox_dx = box.dx;

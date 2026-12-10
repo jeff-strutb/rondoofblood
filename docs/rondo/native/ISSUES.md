@@ -128,6 +128,16 @@ started has a handler. Pad presses reach the game (`pad press 40` from update 17
 
 ## Fixed
 
+- 2026-12-10, richter (live) 124,710 (stage $0E, the brute kind $4D and its partner kind $4E): BoxByPreviousFrame161E (161E:07F)
+  takes the partner's hit box from $C8B5 by the brute's frame less $57, and the brute's walk, lunge and slide show frames $57 to
+  $6C: entries 8 to 21 are the bytes after the eight the port had, and they are boxes. `tools/tablegen/gen_stage14.c` writes 22
+  (`data/stage14_data.h` STAGE14_BLOCK_PARTNERS).
+- 2026-12-10, richter (live) 127,117 (an eleventh life): the original keeps the stock in BCD, the port as a number; the trace wrote
+  the port's number (10 as $0A where the original holds $10). `system/dev_trace.c` writes it as BCD, as it does the score and the
+  hearts, and the keyframe start reads the stock and the shown stock back as numbers. Not the game's: only the dev aids. With these
+  two, Jeff's live run plays from boot to its ending the same as the original in every traced field but one frame (92,368, mode 9
+  between stages $8A and $0C: the port still holds the camera mode, the scroll and objects the original has cleared).
+
 - 2026-12-10, richter (live) 102,041 (stage $0C, the boss rush's drips): DripWhenLow12DB (12DB:6A1) numbers its piece (kind $2B) a
   random byte masked to $0F, and LoadPieceByWork12DB (12DB:0A4) takes its speeds at $B0D0 + number * 4: numbers 8 to 15 read the
   32 bytes after the burst's eight speeds. The port's table had eight. `tools/tablegen/gen_stage12.c` writes sixteen, from the

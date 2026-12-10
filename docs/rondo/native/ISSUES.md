@@ -126,6 +126,9 @@ started has a handler. Pad presses reach the game (`pad press 40` from update 17
   port kept both in one field, so the dying boss's first bounce took the speed of a later one. `object/stage6s_h_own.h` gives the
   bounces their own field and checks the view's places. Richter's run is then the same as the original's in every traced field,
   end to end (with the terrain ring's proven wraps given, DEPARTURES.md).
+- 2026-12-09, maria 64,237 (stage $08, the sliding block kind $32 struck once): SlideInThenRideOrFall0D5D (0D5D:084). It keeps its
+  offset from the player while it rides with him in its speeds' fraction bytes (STA OBJ_VX_LO, OBJ_VY_LO), traced fields; the
+  port kept them in fields of its own, so its traced speeds differed. `object/stage8_blocks.c` keeps them where the original does.
 
 - 2026-12-05: the stage 0 issues of run rondo-20261202-195308 (boss and its weapons not drawn, the carriage in pieces, no horses,
   dark-blue rectangles) are not in the current build: a headless run of stage 0 with shots (3000 updates) set beside the original's

@@ -19,9 +19,8 @@ OBJECT_OWN_FITS(Stage8SinkingBlock);
 
 /* The own state of a block that moves for a count of frames (kinds $31 and $32). */
 typedef OBJECT_OWN_VIEW {
-    uint8_t frames;
-    uint8_t ride_dx, ride_dy;           /* the slider's offset from the player as it rides with him (pixel low bytes; the original
-                                           kept them in its speeds' low bytes, which riding does not move it by) */
+    uint8_t frames;                     /* (the slider's offset from the player as it rides with him is in its speeds' fraction
+                                           bytes, where the original kept it: stage8_blocks.c) */
 } MovingBlock;
 OBJECT_OWN_FITS(MovingBlock);
 

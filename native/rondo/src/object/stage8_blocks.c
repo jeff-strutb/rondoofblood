@@ -431,8 +431,10 @@ void stage8_kind_32(unsigned slot)
             slide_fall(o);
             break;
         }
-        moving(o)->ride_dx = (uint8_t)((uint8_t)object_px_x(o) - (uint8_t)object_px_x(player));
-        moving(o)->ride_dy = (uint8_t)((uint8_t)object_px_y(o) - (uint8_t)object_px_y(player));
+        /* the ride's offsets from the player (low bytes) are kept in its speeds' fraction bytes, as the original kept them (STA
+           OBJ_VX_LO, OBJ_VY_LO): the speeds are read again only as those offsets, and they are traced fields */
+        object_set_vx_fraction(o, (uint8_t)((uint8_t)object_px_x(o) - (uint8_t)object_px_x(player)));
+        object_set_vy_fraction(o, (uint8_t)((uint8_t)object_px_y(o) - (uint8_t)object_px_y(player)));
         moving(o)->frames = SLIDER_RIDE_FRAMES;
         wake_named(o);
         o->state += 2;
@@ -446,8 +448,8 @@ void stage8_kind_32(unsigned slot)
             object_clear(slot);
             break;
         }
-        object_set_px_x_in_screen(o, (uint8_t)((uint8_t)object_px_x(player) + moving(o)->ride_dx));
-        object_set_px_y_in_screen(o, (uint8_t)((uint8_t)object_px_y(player) + moving(o)->ride_dy));
+        object_set_px_x_in_screen(o, (uint8_t)((uint8_t)object_px_x(player) + object_vx_fraction(o)));
+        object_set_px_y_in_screen(o, (uint8_t)((uint8_t)object_px_y(player) + object_vy_fraction(o)));
         break;    }
 }
 

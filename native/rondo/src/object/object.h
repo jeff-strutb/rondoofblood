@@ -49,6 +49,8 @@ static inline void object_set_vx_whole(Object *o, int8_t whole) { o->vx = (int16
 static inline void object_set_vy_whole(Object *o, int8_t whole) { o->vy = (int16_t)(whole * 256 + (o->vy & 0xFF)); }
 static inline void object_set_vx_fraction(Object *o, uint8_t fraction) { o->vx = step_with_fraction(o->vx, fraction); }
 static inline void object_set_vy_fraction(Object *o, uint8_t fraction) { o->vy = step_with_fraction(o->vy, fraction); }
+static inline uint8_t object_vx_fraction(const Object *o) { return (uint8_t)o->vx; }
+static inline uint8_t object_vy_fraction(const Object *o) { return (uint8_t)o->vy; }
 
 /* Writes the screen of an object's X (or Y), the pixel's high byte, alone: the low byte and the fraction stay. */
 static inline void object_set_x_screen(Object *o, uint8_t screen) { o->x = (o->x & ~0xFF0000u) | (uint32_t)screen << 16; }

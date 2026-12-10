@@ -105,6 +105,12 @@ started has a handler. Pad presses reach the game (`pad press 40` from update 17
 
 ## Fixed
 
+- 2026-12-09, richter 33,697 and maria 31,757 (stage $04, the fall into the next section): StageFallRight (024D:361). Its first
+  step sets the speed and runs into StageFallPose, whose BRA ends at the INC of zFallStep and returns: the landing is the next
+  frame's step. Only StageFallLeft goes on into its landing the same frame (JMP after its JSR to the pose). The port ran the
+  landing in the first step both ways, so the right-hand fall ended, and the room changed, a frame early. `system/stage_flow.c`
+  fall now runs the landing in the first step only to the left. Both runs then trace the same to stage $06.
+
 - 2026-12-05: the stage 0 issues of run rondo-20261202-195308 (boss and its weapons not drawn, the carriage in pieces, no horses,
   dark-blue rectangles) are not in the current build: a headless run of stage 0 with shots (3000 updates) set beside the original's
   frames from the 100% save shows the carriage whole, both horses, Death and his sickles drawn, and no stray rectangles.

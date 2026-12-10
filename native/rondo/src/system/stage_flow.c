@@ -136,7 +136,8 @@ static void fall_land(bool right, uint8_t limit)
  * @routine 024D:361 StageFallRight
  * @routine 024D:3B0 StageFallLeft
  * WHAT IT DOES: The fall to the right (g.entrance_kind 2) or left (3), a step a frame: the first sets the player's speed
- * +-$0140 and poses him, then runs into the landing; the second is the landing; the third is the fall's end.
+ * +-$0140 and poses him (to the left it then runs into the landing the same frame; to the right the frame ends there);
+ * the second is the landing; the third is the fall's end.
  */
 static WaitRun fall(bool right)
 {
@@ -156,7 +157,8 @@ static WaitRun fall(bool right)
         g.objects[0].vx = -FALL_SPEED;
     }
     fall_pose();
-    fall_land(right, right ? 0x10 : 0xF0);
+    if (!right)
+        fall_land(false, 0xF0);
     return WAIT_DONE;
 }
 

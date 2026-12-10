@@ -29,15 +29,15 @@ registers are compared. `build/rondo/equiv/report.tsv` has one line a routine.
 |---|---|---|---|---|---|---|
 | 48 made-up states each | `equiv.py` | 3,896 | 3,447 | 93 | **0** | 125 |
 | plus 200 fuzzed each | `EQUIV_FUZZ=200 equiv.py` | 3,815 | 3,529 | | **0** | |
-| the states the game entered them with (richter run) | `runs.py decomp` | 1,353 | 562 | | **0** | 21 |
-| the same (maria run) | `runs.py decomp` | 1,662 | 984 | | **0** | 22 |
+| the states the game entered them with (the recorded runs) | `runs.py decomp` | | | | | |
 
 - **EQUIVALENT**: every state the same.
 - **REGISTERS**: memory and hardware the same, the end registers or flags not: settled by section 3.
 - **GIVEN**: the same when a register has one value on entry; `given.py` shows every caller gives it.
 - **Untested**: the assembly itself does not finish in the checker. On made-up states, 76 leave their code and 49 do
-  not end. On the runs' real states, about 20 CD and ADPCM routines wait on a drive the checker has no model of, and
-  two Scene02 routines leave their code.
+  not end. On real states, about 20 CD and ADPCM routines wait on a drive the checker has no model of, and two Scene02
+  routines leave their code (the first two runs, richter and maria of 2026-12-09, gave 1,353 and 1,662 EQUIVALENT, 562 and
+  984 REGISTERS and no DIFFERENT; they were replaced by the live run on 2026-12-10, on which `runs.py decomp` is yet to run).
 
 A real state is the whole machine as the game had it when the routine began: registers, bank registers and every RAM
 bank, from a replay of a recorded run (section 4). A routine is tried on the first states it was entered with in the
@@ -87,25 +87,24 @@ The open rows are code neither recorded run reached. A new run that reaches it s
 
 ## 4. The recorded runs
 
-[tests/rondo/runs](../../tests/rondo/runs/README.md) holds playthroughs of the original game, recorded from power-on in
-the patched Beetle PCE core: the pad and the invincibility switch for every video frame, and the backup memory it
-started with. The core is deterministic, so a recording is the whole run; everything else is made from it.
+[tests/rondo/runs](../../tests/rondo/runs/README.md) holds playthroughs of the original game, recorded live in the patched
+Beetle PCE core (`rondoplay play`): the pad and the invincibility switch for every video frame and the backup memory it started
+with (`pads.rec`), and, written as it was played, its trace by logic frame, its terrain reads and its keyframes.
 
-| Run | Video frames | Logic frames | Routines entered |
+| Run | Video frames | Logic frames | Keyframes |
 |---|---|---|---|
-| richter | 194,128 | 188,763 | 1,936 |
-| maria | 158,015 | 152,631 | 2,668 |
-| both | | | 2,795 of 7,561 |
+| richter | 167,867 | 159,703 | 227 |
 
 ```bash
-python3 tools/rondo/runs.py traces            # each run's input and trace, checked against manifest.csv
-python3 tools/rondo/runs.py decomp            # sections 2 and 3 on every run (about 25 minutes)
+python3 tools/rondo/runs.py check NAME        # the run whole, and its input for ports
+python3 tools/rondo/runs.py decomp            # sections 2 and 3 on every run: its pads replayed from power-on
 ```
 
-To add a run, play it (`build/rondo/play/rondoplay play tests/rondo/runs/NAME.rec`; the same command picks up where
-it stopped), then `runs.py traces --update NAME` and `runs.py decomp NAME`, and describe it in the runs' README. Runs
-that reach what the others did not (the other routes, the secret stages, bosses beaten another way, the menus and
-options, deaths and game overs) settle the open rows of section 3.
+To add a run, play it (`build/rondo/play/rondoplay play tests/rondo/runs/NAME`; the same command picks up where it stopped),
+then `runs.py check NAME` and `runs.py decomp NAME`, and describe it in the runs' README. The decomp replays the pads: the states
+the original enters playing them, which over a run of several sittings need not stay the game that was played (the port's checks
+use the run's own trace instead). Runs that reach what the others did not (the other routes, the secret stages, bosses beaten
+another way, the menus and options, deaths and game overs) settle the open rows of section 3.
 
 ## 5. Checking a port
 
@@ -120,7 +119,7 @@ Runs are played and compared by **logic frame**: the frames in which the game's 
 timing make no logic frames, so the same input meets the same moment of the game in every port. Logic frame 0 is the
 first after power-on.
 
-A logic frame's pad in `NAME.input` is the one its logic read: the recording's pad as FrameInterrupt's call of the
+A logic frame's pad in `NAME/input` is the one its logic read: the recording's pad as FrameInterrupt's call of the
 BIOS's pad read returns (69:4246). In the core a frame's interrupt can begin in one video frame of the recording and
 reach the read in the next, so this is not always the pad of the frame the interrupt began in (until 2026-12-09 the
 input took that one, and 1,525 of richter's logic frames and 4,798 of maria's had the pad a frame late). It is the byte that
@@ -132,7 +131,7 @@ the buttons, and 295 of richter's logic frames and 865 of maria's had a pad the 
 
 A test mode, built with `tests/rondo/runs/trace/rondo_trace.c` (plain C99, no other library):
 
-1. Start as from power-on with `NAME.input`'s backup memory (empty for both runs: a fresh one).
+1. Start as from power-on with `NAME/input`'s backup memory (empty for richter: a fresh one).
 2. For logic frame `n`, give the game logic `rondo_input_pad(&in, n)` as the pad it reads (bit 0 I, 1 II, 2 Select,
    3 Run, 4 Up, 5 Right, 6 Down, 7 Left). Where bit 15 (`RONDO_NO_DAMAGE`) is set, clear the player's hit taken as
    that frame's logic begins (the original's `OBJ_HIT_TAKEN` for slot 0, `$33B0`), as the recording was played.
@@ -146,8 +145,9 @@ trace from its debug build, or from an emulator script that reads its RAM at the
 ### Comparing
 
 ```bash
-python3 tools/rondo/runs.py traces                                    # the original's traces (build/rondo/runs)
+python3 tools/rondo/runs.py check richter                             # NAME/input, the pads a port feeds
 python3 tools/rondo/runs.py compare richter PORT.trace --departures tests/rondo/runs/departures/PORT.csv
+python3 tools/rondo/runs.py port richter                              # the native port: its test mode run and compared
 ```
 
 `runcompare.py` takes the traces scene by scene (a scene: the frames in a row with the same game mode and stage), so a
@@ -160,8 +160,7 @@ does, on purpose, and over which logic frames, each with its reason; the native 
 [native/DEPARTURES.md](native/DEPARTURES.md). Everything not listed must be the same.
 
 **Terrain.** A port whose terrain is the stage's own, not the original's 64 by 64 map ring in video memory, reads other
-terrain wherever the ring held a cell 512 pixels away. `runs.py traces` also writes `build/rondo/runs/NAME.terrain.gz`, every
-terrain read the original's logic made (the point, the ring place, the attribute). The native port's test mode reads it
+terrain wherever the ring held a cell 512 pixels away. A run's `terrain.gz` holds every terrain read the original's logic made (the point, the ring place, the attribute). The native port's test mode reads it
 (`RONDO_TRACE_TERRAIN`, the file uncompressed) and gives the original's attribute only at reads proven to be the ring's wrap,
 logging each (`RONDO_TRACE_TERRAIN_LOG`); see [native/DEPARTURES.md](native/DEPARTURES.md), "The terrain ring".
 
@@ -193,7 +192,7 @@ script or list rewrote since the section began (the segment differs where the pl
 random generator's state, score, health, hearts, stock and continues, the camera, the player's death, attack and
 invincibility, the boss bar, each sound channel's command, and every one of the 88 object slots' kind, state, step,
 position, velocity, facing, frame, health and hit status. 1,001 values a frame. A field added there is in every trace
-made after (`runs.py header`, then `runs.py traces --update`); a port adds it to its test mode.
+recorded after (`runs.py header`, then rondoplay built again); a port adds it to its test mode.
 
 ## 6. Tools
 

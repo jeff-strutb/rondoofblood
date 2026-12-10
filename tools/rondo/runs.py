@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""runs.py -- the recorded runs (tests/rondo/runs): their inputs and traces for ports, and the decomp's checks on them.
+"""runs.py -- the recorded runs (tests/rondo/runs): their inputs for ports, the port's checks against them, and the decomp's.
 
-A run recorded live (rondoplay play tests/rondo/runs/NAME) is a directory: the game as it was played, written as it was played
-(its trace by logic frame, its terrain reads, its keyframes) beside the pads. Those are checked against directly; nothing is
-replayed. The older runs (NAME.rec) are pads only, and everything is made from them by replaying them in the core, which gives the
-game played only as far as the core gives the same game again (tests/rondo/runs/README.md).
+A run is recorded live (rondoplay play tests/rondo/runs/NAME): a directory holding the game as it was played, written as it was
+played (its trace by logic frame, its terrain reads, its keyframes) beside the pads. Ports are checked against those directly;
+nothing is replayed (tests/rondo/runs/README.md).
 
   python3 tools/rondo/runs.py check NAME...
       A live run is whole (its logic frames in order, its keyframes inside them); writes NAME/input from its trace (what a port
@@ -16,28 +15,25 @@ game played only as far as the core gives the same game again (tests/rondo/runs/
       trace compared with the run's (runcompare.py --from --to): one line a segment, SAME or its first difference, and the port's
       fault or refusal when it stopped. --from and --to keep the keyframes at logic frames F up to T. BIN is the port's Debug build
       (default build/rondo/native/debug's). Needs NAME/input (runs.py check NAME); writes build/rondo/runs/NAME/.
+  python3 tools/rondo/runs.py port NAME [--port BIN]
+      The port from power-on through the whole run, its trace compared with the run's (runcompare.py's report), and the port's
+      fault if it stopped. Needs NAME/input; writes build/rondo/runs/NAME/port.trace, port.log and port.terrain.log.
 
   python3 tools/rondo/runs.py header
       tests/rondo/runs/trace/rondo_trace_fields.h from fields.csv: each traced field's place among the values, the
       names line, and the original's RAM place of each value.
-  python3 tools/rondo/runs.py traces [--update] [NAME...]
-      For each run (all, or those named): build/rondo/runs/NAME.trace.gz, the original's trace by logic frame,
-      build/rondo/runs/NAME.terrain.gz, every read of the stage's terrain its logic made (a port's terrain check, VERIFY.md
-      section 5), and tests/rondo/runs/NAME.input, the pads by logic frame for a port to play. Each is checked against manifest.csv
-      (the same recording must give the same bytes); --update writes the manifest instead.
   python3 tools/rondo/runs.py decomp [NAME...]
-      The decomp's checks on each run: the replay's snapshots and frame starts (build/rondo/runs/NAME), every routine
-      the run entered tried on the states it entered with (equiv.py, report_real_NAME.tsv), the whole-frame test
-      (mixed_frames_NAME.tsv), then the plain states, the caller test and settled.py over all runs.
+      The decomp's checks on each run (all, or those named): its pads (NAME/pads.rec) replayed from power-on for the snapshots and
+      frame starts (build/rondo/runs/NAME), every routine the replay entered tried on the states it entered with (equiv.py,
+      report_real_NAME.tsv), the whole-frame test (mixed_frames_NAME.tsv), then the plain states, the caller test and settled.py
+      over all runs. The replay is the original's own play of the pads: states it entered, whether or not it stays the run.
   python3 tools/rondo/runs.py compare NAME PORT_TRACE [runcompare.py's options]
-      A port's trace of run NAME against the original's (tools/rondo/runcompare.py): a live run's own trace, or an older
-      run's replayed one.
+      A port's trace of run NAME against the run's (tools/rondo/runcompare.py).
 
 The System Card ROM (build/rondo/system) and the disc image are the original game's; see docs/rondo/VERIFY.md.
 """
 import csv
 import gzip
-import hashlib
 import os
 import subprocess
 import sys
@@ -49,7 +45,6 @@ RUNS = os.path.join(TOP, "tests", "rondo", "runs")
 OUT = os.path.join(TOP, "build", "rondo", "runs")
 FIELDS = os.path.join(RUNS, "fields.csv")
 HEADER = os.path.join(RUNS, "trace", "rondo_trace_fields.h")
-MANIFEST = os.path.join(RUNS, "manifest.csv")
 PLAY_SRC = os.path.join(TOP, "tools", "rondo", "play", "rondoplay.c")
 PLAY = os.path.join(TOP, "build", "rondo", "play", "rondoplay")
 EQUIV = os.path.join(HERE, "equiv.py")
@@ -115,64 +110,11 @@ def build_play():
 
 
 def run_names(names):
-    have = sorted(os.path.splitext(f)[0] for f in os.listdir(RUNS) if f.endswith(".rec"))
+    have = sorted(f for f in os.listdir(RUNS) if os.path.exists(os.path.join(RUNS, f, "pads.rec")))
     for n in names:
         if n not in have:
             sys.exit(f"runs.py: no run {n} (have {', '.join(have)})")
     return names or have
-
-
-def sha(data):
-    return hashlib.sha256(data).hexdigest()
-
-
-def traces(args):
-    update = "--update" in args
-    names = run_names([a for a in args if a != "--update"])
-    header()
-    build_play()
-    os.makedirs(OUT, exist_ok=True)
-
-    def one(name):
-        p = subprocess.run([PLAY, "trace", os.path.join(RUNS, name + ".rec"), "--out", os.path.join(OUT, name + ".trace.gz"),
-                            "--input", os.path.join(RUNS, name + ".input"),
-                            "--terrain", os.path.join(OUT, name + ".terrain.gz")], capture_output=True, text=True, cwd=TOP)
-        if p.returncode:
-            sys.exit(f"runs.py: rondoplay trace {name} failed:\n{p.stderr}")
-        return name, p.stderr.strip().splitlines()[-1] if p.stderr.strip() else ""
-    with ThreadPoolExecutor(len(names)) as pool:
-        for name, said in pool.map(one, names):
-            print(f"{name}: {said}")
-
-    old = {r["run"]: r for r in csv.DictReader(open(MANIFEST))} if os.path.exists(MANIFEST) else {}
-    rows, bad = dict(old), 0
-    for name in names:
-        trace = gzip.open(os.path.join(OUT, name + ".trace.gz")).read()
-        inp = open(os.path.join(RUNS, name + ".input"), "rb").read()
-        rec = open(os.path.join(RUNS, name + ".rec"), "rb").read()
-        logic = int.from_bytes(inp[16 + int.from_bytes(inp[12:16], "little"):][:4], "little")
-        row = {"run": name, "recording_sha256": sha(rec), "logic_frames": str(logic), "input_sha256": sha(inp),
-               "trace_sha256": sha(trace)}
-        if not update:
-            was = old.get(name)
-            if was is None:
-                print(f"  {name}: not in the manifest (runs.py traces --update adds it)")
-                bad += 1
-            else:
-                for k in ("recording_sha256", "input_sha256", "trace_sha256", "logic_frames"):
-                    if was[k] != row[k]:
-                        print(f"  {name}: {k} differs from the manifest's: the original's replay no longer gives these bytes")
-                        bad += 1
-                if not bad:
-                    print(f"  {name}: input and trace as the manifest has them")
-        rows[name] = row
-    if update:
-        with open(MANIFEST, "w", newline="") as f:
-            w = csv.DictWriter(f, ["run", "recording_sha256", "logic_frames", "input_sha256", "trace_sha256"])
-            w.writeheader()
-            w.writerows(rows[k] for k in sorted(rows))
-        print(f"manifest written: {MANIFEST}")
-    return 1 if bad else 0
 
 
 # ---- runs recorded live (rondoplay play DIR): tests/rondo/runs/NAME/ holds the game as it was played
@@ -294,6 +236,51 @@ def gunzipped(src, dst):
     return dst
 
 
+def port_binary(named):
+    """The port's Debug build to run (named, or build/rondo/native/debug's), and the folder it runs from (its build folder)."""
+    port = named or next((p for p in (os.path.join(PORT, "rondo.app", "Contents", "MacOS", "rondo"), os.path.join(PORT, "rondo"))
+                          if os.path.exists(p)), None)
+    if not port or not os.path.exists(port):
+        sys.exit("runs.py: no port to run: build build/rondo/native/debug, or name one with --port")
+    home = os.path.dirname(port)                # beside its .app on macOS
+    if home.endswith(os.path.join(".app", "Contents", "MacOS")):
+        home = os.path.dirname(os.path.dirname(os.path.dirname(home)))
+    return port, home
+
+
+def port_whole(args):
+    """runs.py port NAME [--port BIN]: the port from power-on through the run, compared."""
+    name, rest, named = args[0], args[1:], None
+    if rest:
+        if rest[0] != "--port" or len(rest) != 2:
+            print(__doc__)
+            return 2
+        named = rest[1]
+    d = live_dir(name)
+    if not os.path.exists(os.path.join(d, "input")):
+        sys.exit(f"runs.py: {os.path.join(d, 'input')} is missing: run runs.py check {name} first")
+    port, home = port_binary(named)
+    out = os.path.join(OUT, os.path.basename(os.path.normpath(d)))
+    os.makedirs(out, exist_ok=True)
+    terrain = gunzipped(os.path.join(d, "terrain.gz"), os.path.join(out, "terrain"))
+    base = os.path.join(out, "port")
+    for f in (base + ".trace", base + ".log"):
+        if os.path.exists(f):
+            os.remove(f)
+    env = dict(os.environ, RONDO_TRACE_INPUT=os.path.join(d, "input"), RONDO_TRACE_OUT=base + ".trace", RONDO_TRACE_TERRAIN=terrain,
+               RONDO_TRACE_TERRAIN_LOG=base + ".terrain.log", RONDO_LOG_FILE=base + ".log")
+    subprocess.run([port, "--headless"], env=env, cwd=home, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if not os.path.exists(base + ".trace"):
+        sys.exit(f"runs.py: the port wrote no trace (its log: {base}.log)")
+    p = subprocess.run([sys.executable, os.path.join(HERE, "runcompare.py"), os.path.join(d, "trace.gz"), base + ".trace",
+                        "--departures", os.path.join(RUNS, "departures", "native.csv")], capture_output=True, text=True)
+    print(p.stdout, end="")
+    stop = next((l.strip() for l in open(base + ".log", errors="replace") if " fault " in l), "") if os.path.exists(base + ".log") else ""
+    if stop:
+        print(stop)
+    return p.returncode
+
+
 def segments(args):
     """runs.py segments NAME [--port BIN] [--from F] [--to T] [--jobs N]: the port from each stage keyframe to the next, compared."""
     name, opts = args[0], {"--port": None, "--from": "0", "--to": str(1 << 32), "--jobs": str(max(1, (os.cpu_count() or 2) // 2))}
@@ -306,15 +293,9 @@ def segments(args):
     d = live_dir(name)
     if not os.path.exists(os.path.join(d, "input")):
         sys.exit(f"runs.py: {os.path.join(d, 'input')} is missing: run runs.py check {name} first")
-    port = opts["--port"] or next((p for p in (os.path.join(PORT, "rondo.app", "Contents", "MacOS", "rondo"), os.path.join(PORT, "rondo"))
-                                    if os.path.exists(p)), None)
-    if not port or not os.path.exists(port):
-        sys.exit("runs.py: no port to run: build build/rondo/native/debug, or name one with --port")
+    port, home = port_binary(opts["--port"])
     out = os.path.join(OUT, os.path.basename(os.path.normpath(d)))
     os.makedirs(os.path.join(out, "segments"), exist_ok=True)
-    home = os.path.dirname(port)                # the port runs from its build folder (beside its .app on macOS)
-    if home.endswith(os.path.join(".app", "Contents", "MacOS")):
-        home = os.path.dirname(os.path.dirname(os.path.dirname(home)))
     key_file = gunzipped(os.path.join(d, "keys.gz"), os.path.join(out, "keys"))
     terrain = gunzipped(os.path.join(d, "terrain.gz"), os.path.join(out, "terrain"))
     marks = [(logic, banks.get(0xF8, bytes(KEY_BANK_BYTES))) for k, logic, video, mprs, banks, backup in keyframes(os.path.join(d, "keys.gz"))]
@@ -372,7 +353,7 @@ def decomp(args):
         d = os.path.join(OUT, name)
         log = os.path.join(OUT, name + ".replay.log")
         with open(log, "w") as f:
-            subprocess.run([PLAY, "replay", os.path.join(RUNS, name + ".rec"), "--entries", entries, "--out", d,
+            subprocess.run([PLAY, "replay", os.path.join(RUNS, name, "pads.rec"), "--entries", entries, "--out", d,
                             "--frames", "1"], stdout=f, stderr=subprocess.STDOUT, check=True, cwd=TOP)
         return name, open(log).read().strip().splitlines()[-1]
     with ThreadPoolExecutor(len(names)) as pool:            # one core each: a replay is one long emulation
@@ -390,7 +371,7 @@ def decomp(args):
     report = os.path.join(eq, "report.tsv")
     for name in names:
         print(f"== {name}: whole frames with each register-differing routine's C")
-        subprocess.run([sys.executable, EQUIV, "--mixed-frames", os.path.join(OUT, name), os.path.join(RUNS, name + ".rec"),
+        subprocess.run([sys.executable, EQUIV, "--mixed-frames", os.path.join(OUT, name), os.path.join(RUNS, name, "pads.rec"),
                         report], check=True)
     print("== the caller test")
     subprocess.run([sys.executable, EQUIV, "--mixed", report], check=True)
@@ -407,8 +388,6 @@ def main():
     if args[0] == "header":
         header()
         return 0
-    if args[0] == "traces":
-        return traces(args[1:])
     if args[0] == "decomp":
         return decomp(args[1:])
     if args[0] == "check" and len(args) >= 2:
@@ -417,12 +396,12 @@ def main():
         return keys(args[1:])
     if args[0] == "segments" and len(args) >= 2:
         return segments(args[1:])
+    if args[0] == "port" and len(args) >= 2:
+        return port_whole(args[1:])
     if args[0] == "compare" and len(args) >= 3:
         sys.path.insert(0, HERE)
         import runcompare
-        live = os.path.join(RUNS, args[1], "trace.gz")
-        original = live if os.path.exists(live) else os.path.join(OUT, args[1] + ".trace.gz")
-        return runcompare.main([original, *args[2:]])
+        return runcompare.main([os.path.join(live_dir(args[1]), "trace.gz"), *args[2:]])
     print(__doc__)
     return 2
 

@@ -121,19 +121,14 @@ C11 on the engine alone.
 ### Checks
 
 ```sh
-python3 tools/rondo/runs.py traces       # the original's traces and terrain reads of both runs (build/rondo/runs)
-RONDO_TRACE_INPUT=tests/rondo/runs/richter.input RONDO_TRACE_OUT=richter.trace \
-RONDO_TRACE_TERRAIN=richter.terrain \
-  build/rondo/native/debug/rondo.app/Contents/MacOS/rondo --headless --updates 400000
-python3 tools/rondo/runs.py compare richter richter.trace --departures tests/rondo/runs/departures/native.csv
+python3 tools/rondo/runs.py check richter                  # the run whole, and its input for ports
+python3 tools/rondo/runs.py port richter                   # the port from power-on through the run, compared
+python3 tools/rondo/runs.py segments richter               # the port from each of its stage keyframes, each segment compared
 build/rondo/play/rondoplay play tests/rondo/runs/NAME    # record a run live (tests/rondo/runs/README.md)
-python3 tools/rondo/runs.py check NAME                     # the run whole, and its input for ports
-python3 tools/rondo/runs.py segments NAME                  # the port from each of its stage keyframes, each segment compared
 sh native/checks/design.sh --count       # the native design sites left
 sh native/checks/portable.sh cc          # every game file as ISO C11 alone
 ```
 
-(`richter.terrain` is `build/rondo/runs/richter.terrain.gz` uncompressed.)
 
 ## The Decompilation Standard
 

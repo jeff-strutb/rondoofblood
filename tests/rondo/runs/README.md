@@ -19,7 +19,7 @@ state it holds and be checked from there to the next, without playing what came 
 
 | Run | What it covers |
 |---|---|
-| (none yet in this form) | |
+| `richter` (2026-12-10) | Richter from power-on with no saves, through the ending: stages $00, $02, $82, $04, $84, $06, $86, $08, $88, $0A, $8A, $0C (the boss rush and Shaft), $0E, $8E and $10. 167,867 video frames, 159,703 logic frames, 227 keyframes |
 
 ## Recording a run
 
@@ -28,26 +28,14 @@ state it holds and be checked from there to the next, without playing what came 
    run fast; Escape saves and quits. The state is also saved each minute, so a crash loses at most a minute: the next sitting
    goes on from the last save, and the files are cut back to it.
 2. `python3 tools/rondo/runs.py check NAME`: the run is whole, its input for ports is written, and it says what it covers.
-3. `python3 tools/rondo/runs.py segments NAME`: the native port started at each stage keyframe and run to the next, each segment
+3. `python3 tools/rondo/runs.py port NAME`: the native port from power-on through the whole run, compared with it.
+4. `python3 tools/rondo/runs.py segments NAME`: the native port started at each stage keyframe and run to the next, each segment
    compared with the run (SAME or its first difference; `--from F --to T` for the keyframes at logic frames F up to T). How the
    start works and what it does not set up: [docs/rondo/VERIFY.md](../../../docs/rondo/VERIFY.md) section 5, "Segments".
-4. Add it to the table above, with what it covers.
+5. Add it to the table above, with what it covers.
 
-## The first runs, pads only
-
-`richter.rec` and `maria.rec` (2026-12-09) are the older form: pads only, everything made by replaying them from power-on
-(`runs.py traces`). Both were played to the ending, but the replay leaves the game played: richter's in stage 4 (`$08`), maria's in
-stage 5's second route (`$8A`), from there to the end of the recording. Ports have been checked against them only up to those
-points. They are kept for the decomp's checks (`runs.py decomp`); new runs are recorded as above.
-
-## Files of the older runs
-
-- `NAME.rec`: the recording (`rondoplay`'s format: `RONDOREC1\n`, the backup memory's length (u32) and bytes, a u16
-  for each video frame: the libretro pad bits, bit 15 the invincibility).
-- `NAME.input`: the pads by logic frame, made from the recording (`runs.py traces`): what a port feeds. The format is
-  in `trace/rondo_trace.h`.
-- `manifest.csv`: the SHA-256 of each recording, of its input, and of the original's trace (made in
-  `build/rondo/runs/NAME.trace.gz`, not stored: 1,001 values a logic frame), and the count of logic frames.
+The decomp's checks replay a run's pads from power-on (`runs.py decomp`, VERIFY.md section 4): the original's own play of them,
+whatever states it enters.
 
 ## Shared by every run
 

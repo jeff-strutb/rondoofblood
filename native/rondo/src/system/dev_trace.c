@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "rondo_trace.h"
+#include "system/dev_keyframe.h"
 #include "system/dev_trace.h"
 #include "system/state.h"
 
@@ -19,8 +20,12 @@ static int enabled = -1;
 static RondoInput input;
 static RondoTrace trace;
 static uint32_t frame;                  /* the logic frame in progress, or the next to begin */
+static uint32_t end_frame;              /* RONDO_TRACE_END: the logic frame the trace stops before (0: the input's end) */
+static bool start_pending;              /* RONDO_TRACE_START: the keyframe is yet to be applied */
 static bool tracing;
 static npce_input fed;
+static uint8_t save_bytes[256];         /* the run's save file (dev_trace_save_read) */
+static int save_len = -1;               /* its length; -1: none written yet */
 static FILE *engine_input;              /* RONDO_TRACE_ENGINE_INPUT: the pads fed, by update, as the engine's --input reads them */
 static long engine_buttons = -1;        /* the buttons of its last line */
 
@@ -55,6 +60,16 @@ bool dev_trace_enabled(void)
                 exit(1);
             }
         }
+        {
+            const char *start = getenv("RONDO_TRACE_START"), *end = getenv("RONDO_TRACE_END");
+
+            if (start && *start) {      /* from a keyframe (dev_keyframe.h): the trace's frames are the run's, from there */
+                frame = (uint32_t)strtoul(start, NULL, 10);
+                start_pending = true;
+            }
+            if (end && *end)
+                end_frame = (uint32_t)strtoul(end, NULL, 10);
+        }
         enabled = 1;
         tracing = true;
     }
@@ -77,10 +92,34 @@ static uint16_t buttons_of(uint16_t pad)
     return b;
 }
 
+int dev_trace_save_read(void *data, uint32_t size)
+{
+    int n = save_len < 0 ? -1 : (save_len < (int)size ? save_len : (int)size);
+
+    if (n > 0)
+        memcpy(data, save_bytes, (size_t)n);
+    return n;
+}
+
+int dev_trace_save_write(const void *data, uint32_t size)
+{
+    if (size > sizeof save_bytes) {
+        fprintf(stderr, "rondo: trace: a save of %u bytes, past the run's %u\n", (unsigned)size, (unsigned)sizeof save_bytes);
+        exit(1);
+    }
+    memcpy(save_bytes, data, size);
+    save_len = (int)size;
+    return 0;
+}
+
 const npce_input *dev_trace_input(const npce_input *engine)
 {
     if (!dev_trace_enabled())
         return engine;
+    if (start_pending) {                /* before the first frame's pad is read: the game as the keyframe has it */
+        start_pending = false;
+        dev_keyframe_apply(frame);
+    }
     memset(&fed, 0, sizeof fed);
     fed.controller[0].on = 1;
     fed.controller[0].buttons = buttons_of(rondo_input_pad(&input, frame));
@@ -180,7 +219,7 @@ void dev_trace_logic_ends(void)
         fflush(trace.f);
     if (frame % REPORT_EVERY == 0)
         fprintf(stderr, "rondo: trace: logic frame %u of %u\n", (unsigned)frame, (unsigned)input.frames);
-    if (frame >= input.frames) {
+    if (frame >= input.frames || (end_frame != 0 && frame >= end_frame)) {
         rondo_trace_close(&trace);
         tracing = false;
         fprintf(stderr, "rondo: trace: the run's %u logic frames are traced\n", (unsigned)frame);

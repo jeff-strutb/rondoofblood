@@ -476,6 +476,12 @@ static unsigned sections(void)
         tg_print("\n    { 0, 0, %u, %d },", sec.axis, sec.clear_event_flags ? 1 : 0);
     }
     tg_print("\n};\n");
+    /* the original's address of each section's first record, for the development aids (dev_keyframe.c), which take the original's
+       stream place (a record's address) to the index of the record */
+    tg_print("#ifdef RONDO_DEV\nstatic const uint16_t section_addresses[] = {");
+    for (unsigned s = 0; s < (count > entries ? count : entries); s++)
+        tg_print("%s0x%04X,", s % 8 == 0 ? "\n    " : " ", (unsigned)stream_section(s).pointer);
+    tg_print("\n};\n#endif\n");
     return count > entries ? count : entries;
 }
 
@@ -628,6 +634,7 @@ static void emit_overlay(ObjectOverlay overlay, const char *stem)
     tg_print("    .debris_lists = { debris_list_0, debris_list_1, debris_list_2, debris_list_3 },\n");
     tg_print("    .probes = probes,\n    .probe_count = %u,\n", probe_total);
     tg_print("    .sections = sections,\n    .section_count = %u,\n", section_total);
+    tg_print("#ifdef RONDO_DEV\n    .section_addresses = section_addresses,\n#endif\n");
     tg_print("};\n");
 }
 

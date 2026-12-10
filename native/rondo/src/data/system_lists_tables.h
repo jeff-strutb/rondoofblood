@@ -27,6 +27,11 @@ VramPieceList system_vram_list(uint8_t number);
 /* Step `index` of the copy list `list` (a list channel of kind 3), `next` is
    index + 1. A step is the list's end, a restart (index 0 again), a hold, or a copy. */
 CopyStep system_copy_step(uint8_t list, unsigned index);
+#ifdef RONDO_DEV
+/* The development aids' (system/dev_keyframe.c): the step of copy list `list` that the original's place `address` in it is (the original
+   held a channel's place as the step's address). False when the list has no step there. */
+bool system_copy_step_at(uint8_t list, uint16_t address, unsigned *index);
+#endif
 
 /* The section's records of the stage (g.stage's route given as the stage byte): the stage lists, the VRAM runs, and the entry. */
 const StageListsRecord *system_lists_record(StageId stage, unsigned section);

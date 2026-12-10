@@ -35,7 +35,16 @@ typedef struct SystemCopyStep {
 typedef struct SystemCopyList {
     const SystemCopyStep *steps;            /* NULL: not a list the game starts */
     unsigned count;
+#ifdef RONDO_DEV
+    const uint16_t *addresses;              /* the development aids only (system/dev_keyframe.c): by step, the original's address of it,
+                                               which the original held a channel's place in the list as */
+#endif
 } SystemCopyList;
+#ifdef RONDO_DEV
+#define SYSTEM_COPY_ADDRESSES(addresses) , addresses
+#else
+#define SYSTEM_COPY_ADDRESSES(addresses)
+#endif
 
 /* The stage's video-memory lists are decoded under the common scene (SYSTEM_LISTS_COMMON_SCENE), the last scene that writes banks $10
    and $11 whenever a stage's list can run (tools/tablegen/gen_system_lists.c, the note on banks $10 and $11). The scenes that write

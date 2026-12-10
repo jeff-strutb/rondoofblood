@@ -92,6 +92,23 @@ VramPieceList system_vram_list(uint8_t number)
     return *l->list;
 }
 
+#ifdef RONDO_DEV
+bool system_copy_step_at(uint8_t list, uint16_t address, unsigned *index)
+{
+    const SystemCopyList *l;
+
+    if (list >= SYSTEM_LISTS_NUMBERS)
+        return false;
+    l = &lists_now()->copy[list];
+    for (unsigned i = 0; l->steps && i < l->count; i++)
+        if (l->addresses[i] == address) {
+            *index = i;
+            return true;
+        }
+    return false;
+}
+#endif
+
 CopyStep system_copy_step(uint8_t list, unsigned index)
 {
     const SystemCopyList *l;

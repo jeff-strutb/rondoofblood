@@ -2,12 +2,14 @@
  * rondoplay: the original game in the patched Beetle PCE (Mednafen) core, played and recorded, then replayed to see
  * which routines the game runs and the machine's state as each starts.
  *
- *   rondoplay play   REC [--sav FILE]          play; every frame's pad (and the invincibility, key 9) appended to REC
+ *   rondoplay play   DIR [--sav FILE]          play and record the run into the directory DIR: the pads, and the game as
+ *                     it was played (its trace, terrain reads and keyframes, written live; "A run being recorded" below)
  *   rondoplay trace  REC --out TRACE.gz --input INPUT   replay REC with nothing shown, and write by logic frame (the frames
  *                     whose logic runs: FrameInterrupt with zFrameBusy clear) the pads the game read (INPUT: the pad as the
  *                     frame's BIOS pad read returns, 69:4246) and the traced fields as each one's logic ends (TRACE.gz);
  *                     formats and fields: tests/rondo/runs; with --terrain TERRAIN.gz also every terrain read the logic makes
- *                     (the point, the map place it read, the attribute found), for a port's terrain check
+ *                     (the point, the map place it read, the attribute found), for a port's terrain check, and with
+ *                     --keys KEYS.gz the keyframes
  *   rondoplay replay REC --entries FILE --out DIR [--keep N] [--frames 1]   replay REC with nothing shown, and write to DIR:
  *       entered.tsv   each filed routine the game entered: its index (equiv.py's), how often, the first frame
  *       snap/I_K.s    the machine as routine I began the Kth time (K < N, default 2): the CPU's registers and MPRs, and
@@ -17,10 +19,11 @@
  *       frames/F.s    (--frames 1) the machine as interrupt F began (69:418B, past the video status read), for each that ran a
  *                     routine seen in fewer than 5 such before; frames.tsv: each such interrupt and the routines run until the next
  *
- * A recording is the pad's buttons and the invincibility for every frame from power-on (and the backup memory the
- * game started with), nothing else: the core is deterministic, so the same frames give the same game. `play` on a
- * recording that exists replays it at full speed (from REC.state when that was saved at its last frame) and goes on
- * from its end, so a playthrough can be made in as many sittings as wanted.
+ * A recording (REC, pads.rec in a run's directory) is the pad's buttons and the invincibility for every frame from power-on
+ * (and the backup memory the game started with). `trace` and `replay` replay it from power-on; that is the game played only as
+ * far as the core gives the same game again, which a run made over sittings resumed from saved states need not be (two runs of
+ * 2026-12-09 left the game played in stages 4 and 5). So `play` writes the game itself as it is played, and the runs check
+ * ports against that, not against a replay.
  *
  * Keys: the arrows, X (I), Z (II), Right Shift (Select), Return (Run); 9 turns the player's invincibility on and off
  * (as the patched ares does: the player's hit byte, $33B0, cleared as FrameInterrupt's full frame begins at 69:41A1);
@@ -32,6 +35,7 @@
  * The core is tools/toolchains/pce/mednafen_pce_libretro.dylib; the System Card is in build/rondo/system.
  */
 #include <dlfcn.h>
+#include <errno.h>
 #include <stdarg.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -39,6 +43,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>
 #include <SDL.h>
 #include <zlib.h>
 #include "libretro.h"
@@ -366,6 +371,52 @@ static gzFile trace_gz;
 static const char *trace_input;
 static const uint16_t trace_places[RT_COUNT][2] = RT_ORIGINAL_PLACES;
 
+/* Keyframes: the game's memory as a logic frame begins, at each logic frame whose game mode, sub-mode or stage differs from the
+   last logic frame's start (zGameMode $2030, zGameSubMode $2031, zStage $2081): the boot, the logo, the menus, each scene, each
+   stage load and its sections. A port starts from a keyframe by taking the game's state from it (tests/rondo/runs/README.md).
+   "RONDOKEYS1\n", then a record a keyframe, little-endian: u32 the logic frame about to run, u64 the video frame, the eight MPRs,
+   the 8 KB of each bank MPR1 to MPR6 map ($2000-$DFFF: work RAM, the kernel's and the overlays' RAM), u32 the backup memory's length
+   and its bytes. */
+#define KEY_BANKS 6
+static gzFile keys_gz;
+static const char *keys_out;            /* trace --keys: the keyframes of a replay */
+static uint8_t key_last[3];
+static bool key_have;
+static uint8_t *bram;
+static size_t bram_len;
+
+static void put_le(uint8_t *b, uint64_t v, unsigned n)
+{
+    for (unsigned i = 0; i < n; i++)
+        b[i] = (uint8_t)(v >> (8 * i));
+}
+
+static void keyframe(const uint8_t *work)
+{
+    const uint8_t now[3] = { work[0x30], work[0x31], work[0x81] };
+    static const uint8_t none[8192];
+    uint8_t head[4 + 8 + 8], len[4];
+
+    if (key_have && memcmp(now, key_last, sizeof now) == 0)
+        return;
+    memcpy(key_last, now, sizeof now);
+    key_have = true;
+    put_le(head, nlogic, 4);
+    put_le(head + 4, frame_no, 8);
+    for (unsigned m = 0; m < 8; m++)
+        head[12 + m] = (uint8_t)core_mpr(m);
+    gzwrite(keys_gz, head, sizeof head);
+    for (unsigned m = 1; m <= KEY_BANKS; m++) {
+        const uint8_t *b = core_bank(core_mpr(m));
+
+        gzwrite(keys_gz, b ? b : none, 8192);
+    }
+    put_le(len, bram_len, 4);
+    gzwrite(keys_gz, len, 4);
+    if (bram_len)
+        gzwrite(keys_gz, bram, (unsigned)bram_len);
+}
+
 /* The pad as the game's port gives it (Beetle's map of the libretro buttons): bit 0 I, 1 II, 2 Select, 3 Run, 4 Up,
    5 Right, 6 Down, 7 Left. */
 static uint16_t pce_pad(uint16_t buttons)
@@ -391,6 +442,8 @@ static void trace_hook(unsigned pc)
         if (work[0x33] == 0) {
             logic_open = true;
             logic_pad = (uint16_t)(pce_pad(pad) | (invincible ? RONDO_NO_DAMAGE : 0));
+            if (keys_gz)
+                keyframe(work);
         }
         return;
     }
@@ -422,8 +475,9 @@ static void trace_hook(unsigned pc)
         }
         gzwrite(trace_gz, rec, sizeof rec);
     }
-    if (nlogic == logic_cap) {
-        logic_cap = logic_cap ? logic_cap * 2 : 65536;
+    if (nlogic >= logic_cap) {               /* (a sitting that goes on from a state starts at its logic frame) */
+        while (nlogic >= logic_cap)
+            logic_cap = logic_cap ? logic_cap * 2 : 65536;
         logic_pads = realloc(logic_pads, logic_cap * sizeof *logic_pads);
     }
     logic_pads[nlogic++] = logic_pad;
@@ -605,6 +659,8 @@ static void start_core(const char *sav, uint8_t **sav_bytes, size_t *sav_len)
         }
         if (ram && *sav_bytes)
             memcpy(ram, *sav_bytes, *sav_len < size ? *sav_len : size);
+        bram = ram;
+        bram_len = ram ? size : 0;
     }
 }
 
@@ -681,89 +737,223 @@ static uint16_t keys_to_pad(void)
     return p;
 }
 
-static void save_state(const char *rec_path)
-{
-    char path[1024];
-    size_t size = core_serialize_size();
-    uint8_t *buf = malloc(size + 8);
-    FILE *f;
+/* A run being recorded is a directory (tests/rondo/runs/NAME): what the game did as it was played, written as it is played.
+ *   pads.rec     the pad and the invincibility for every video frame (a recording, as `trace` and `replay` read it)
+ *   trace.gz     the trace by logic frame (rondo_trace.h), each logic frame's pad the one the game read
+ *   terrain.gz   every terrain read the logic made (trace --terrain's form)
+ *   keys.gz      the keyframes (above)
+ *   state        the core and the recorder as the last sitting stopped (not stored: the next sitting goes on from it)
+ * A sitting goes on from `state`, and the files are cut back to where it was saved, so a run made in many sittings is one game:
+ * the one played, whether or not the core would replay it from power-on the same way. The gzip files take a member a stretch
+ * (gzip and zlib read them as one). */
+#define STATE_MAGIC "RONDOSTATE2\n"
+#define CHECKPOINT_FRAMES 3600u            /* a minute: a crash loses at most this */
+enum { F_PADS, F_TRACE, F_TERRAIN, F_KEYS, F_COUNT };
+static const char *const run_files[F_COUNT] = { "pads.rec", "trace.gz", "terrain.gz", "keys.gz" };
 
-    snprintf(path, sizeof path, "%s.state", rec_path);
-    if (!buf || !core_serialize(buf + 8, size))
-        return;
-    for (int i = 0; i < 8; i++)
-        buf[i] = (uint8_t)(frame_no >> (8 * i));
-    f = fopen(path, "wb");
-    if (f) {
-        fwrite(buf, 1, size + 8, f);
-        fclose(f);
-    }
-    free(buf);
+static void run_path(char *out, size_t n, const char *dir, const char *name)
+{
+    snprintf(out, n, "%s/%s", dir, name);
 }
 
-/* Restores REC.state when it was saved at the recording's last frame; returns whether it did. */
-static int load_state(const char *rec_path, size_t frames)
+static gzFile open_gz(const char *dir, const char *name, const char *mode)
+{
+    char path[1024];
+    gzFile g;
+
+    run_path(path, sizeof path, dir, name);
+    if (!(g = gzopen(path, mode))) {
+        perror(path);
+        exit(1);
+    }
+    return g;
+}
+
+static void open_logs(const char *dir)
+{
+    trace_gz = open_gz(dir, run_files[F_TRACE], "ab6");
+    terrain_gz = open_gz(dir, run_files[F_TERRAIN], "ab6");
+    keys_gz = open_gz(dir, run_files[F_KEYS], "ab6");
+}
+
+static void close_logs(void)
+{
+    gzclose(trace_gz);
+    gzclose(terrain_gz);
+    gzclose(keys_gz);
+    trace_gz = terrain_gz = keys_gz = NULL;
+}
+
+/* The recorder's own state beside the core's: what the hooks hold between instructions (a video frame can end inside a logic
+   frame, or inside a terrain read). */
+static size_t pack_recorder(uint8_t *b, const uint64_t sizes[F_COUNT])
+{
+    size_t at = 0;
+
+    memcpy(b, STATE_MAGIC, sizeof STATE_MAGIC - 1); at += sizeof STATE_MAGIC - 1;
+    put_le(b + at, frame_no, 8); at += 8;
+    put_le(b + at, nlogic, 8); at += 8;
+    b[at++] = logic_open;
+    put_le(b + at, logic_pad, 2); at += 2;
+    b[at++] = invincible;
+    b[at++] = key_have;
+    memcpy(b + at, key_last, 3); at += 3;
+    put_le(b + at, terrain_base, 4); at += 4;
+    memcpy(b + at, terrain_rec, TERRAIN_RECORD); at += TERRAIN_RECORD;
+    for (int i = 0; i < F_COUNT; i++, at += 8)
+        put_le(b + at, sizes[i], 8);
+    return at;
+}
+
+static uint64_t get_le(const uint8_t *b, unsigned n)
+{
+    uint64_t v = 0;
+
+    for (unsigned i = 0; i < n; i++)
+        v |= (uint64_t)b[i] << (8 * i);
+    return v;
+}
+
+static void checkpoint(const char *dir, FILE *pads)
+{
+    char path[1024], tmp[1024];
+    uint64_t sizes[F_COUNT];
+    uint8_t head[128];
+    size_t core_size = core_serialize_size(), head_len;
+    uint8_t *core = malloc(core_size);
+    struct stat st;
+    FILE *f;
+
+    fflush(pads);
+    close_logs();
+    for (int i = 0; i < F_COUNT; i++) {
+        run_path(path, sizeof path, dir, run_files[i]);
+        sizes[i] = stat(path, &st) ? 0 : (uint64_t)st.st_size;
+    }
+    if (!core || !core_serialize(core, core_size)) {
+        fprintf(stderr, "rondoplay: the core's state was not saved\n");
+        exit(1);
+    }
+    head_len = pack_recorder(head, sizes);
+    run_path(path, sizeof path, dir, "state");
+    snprintf(tmp, sizeof tmp, "%s.new", path);
+    if (!(f = fopen(tmp, "wb")) || fwrite(head, 1, head_len, f) != head_len || fwrite(core, 1, core_size, f) != core_size
+        || fclose(f) != 0 || rename(tmp, path) != 0) {
+        perror(path);
+        exit(1);
+    }
+    free(core);
+    open_logs(dir);
+}
+
+/* Goes on from DIR/state: the files cut back to their sizes then, the core and the recorder as they were. */
+static int resume(const char *dir)
 {
     char path[1024];
     struct stat st;
     uint8_t *buf;
     FILE *f;
-    unsigned long at = 0;
-    int ok;
+    size_t at = sizeof STATE_MAGIC - 1;
 
-    snprintf(path, sizeof path, "%s.state", rec_path);
-    if (stat(path, &st) || st.st_size < 9 || !(f = fopen(path, "rb")))
+    run_path(path, sizeof path, dir, "state");
+    if (stat(path, &st) || !(f = fopen(path, "rb")))
         return 0;
     buf = malloc((size_t)st.st_size);
-    ok = fread(buf, 1, (size_t)st.st_size, f) == (size_t)st.st_size;
+    if (fread(buf, 1, (size_t)st.st_size, f) != (size_t)st.st_size || memcmp(buf, STATE_MAGIC, at) != 0) {
+        fprintf(stderr, "rondoplay: %s is not a recorder's state\n", path);
+        exit(1);
+    }
     fclose(f);
-    for (int i = 0; ok && i < 8; i++)
-        at |= (unsigned long)buf[i] << (8 * i);
-    ok = ok && at == frames && core_unserialize(buf + 8, (size_t)st.st_size - 8);
+    frame_no = (unsigned long)get_le(buf + at, 8); at += 8;
+    nlogic = (size_t)get_le(buf + at, 8); at += 8;
+    logic_open = buf[at++];
+    logic_pad = (uint16_t)get_le(buf + at, 2); at += 2;
+    invincible = buf[at++];
+    key_have = buf[at++];
+    memcpy(key_last, buf + at, 3); at += 3;
+    terrain_base = (unsigned)get_le(buf + at, 4); at += 4;
+    memcpy(terrain_rec, buf + at, TERRAIN_RECORD); at += TERRAIN_RECORD;
+    for (int i = 0; i < F_COUNT; i++, at += 8) {
+        char file[1024];
+
+        run_path(file, sizeof file, dir, run_files[i]);
+        if (truncate(file, (off_t)get_le(buf + at, 8)) != 0) {
+            perror(file);
+            exit(1);
+        }
+    }
+    if (!core_unserialize(buf + at, (size_t)st.st_size - at)) {
+        fprintf(stderr, "rondoplay: the core refused %s\n", path);
+        exit(1);
+    }
     free(buf);
-    if (ok)
-        frame_no = at;
-    return ok;
+    return 1;
 }
 
-static int play(const char *rec_path, const char *sav)
+static int play(const char *dir, const char *sav)
 {
+    char path[1024];
+    struct stat st;
     Rec rec = { 0 };
-    bool had = read_rec(rec_path, &rec);
-    uint8_t *sav_bytes = rec.sav;
-    size_t sav_len = rec.sav_len;
+    bool had;
+    uint8_t *sav_bytes = NULL;
+    size_t sav_len = 0;
 
+    run_path(path, sizeof path, dir, run_files[F_PADS]);
+    had = stat(path, &st) == 0;
     if (had && sav) {
-        fprintf(stderr, "rondoplay: %s goes on from its own start; --sav is for a new recording\n", rec_path);
+        fprintf(stderr, "rondoplay: %s goes on from its own start; --sav is for a new recording\n", dir);
         return 2;
     }
-    start_core(had ? NULL : sav, &sav_bytes, &sav_len);
-    rec.sav = sav_bytes;
-    rec.sav_len = sav_len;
-    if (!had)
-        write_rec_head(rec_path, &rec);
-    else if (rec.n) {                      /* back to where the last sitting stopped */
-        if (load_state(rec_path, rec.n))
-            fprintf(stderr, "rondoplay: %zu frames resumed from %s.state\n", rec.n, rec_path);
-        else {
-            fprintf(stderr, "rondoplay: replaying %zu frames to resume...\n", rec.n);
-            for (size_t i = 0; i < rec.n; i++)
-                run_frame(rec.frames[i]);
-        }
-        invincible = (rec.frames[rec.n - 1] & INVINCIBLE) != 0;
-    }
-
-    FILE *out = fopen(rec_path, "ab");
-    if (!out) {
-        perror(rec_path);
+    if (had) {
+        read_rec(path, &rec);
+        sav_bytes = rec.sav;
+        sav_len = rec.sav_len;
+    } else if (mkdir(dir, 0755) != 0 && errno != EEXIST) {
+        perror(dir);
         return 1;
     }
+    start_core(had ? NULL : sav, &sav_bytes, &sav_len);
+    trace_mode = true;
+    if (!had) {
+        static const char *const names[RT_COUNT] = RT_NAME_LIST;
+
+        rec.sav = sav_bytes;
+        rec.sav_len = sav_len;
+        write_rec_head(path, &rec);
+        trace_gz = open_gz(dir, run_files[F_TRACE], "wb6");
+        gzputs(trace_gz, "RONDOTRACE1\n");
+        for (unsigned i = 0; i < RT_COUNT; i++) {
+            if (i)
+                gzputc(trace_gz, ',');
+            gzputs(trace_gz, names[i]);
+        }
+        gzputc(trace_gz, '\n');
+        terrain_gz = open_gz(dir, run_files[F_TERRAIN], "wb6");
+        gzputs(terrain_gz, "RONDOTERRAIN1\n");
+        keys_gz = open_gz(dir, run_files[F_KEYS], "wb6");
+        gzputs(keys_gz, "RONDOKEYS1\n");
+        close_logs();
+    } else if (!resume(dir)) {
+        fprintf(stderr, "rondoplay: %s has no state to go on from (it is saved as a sitting ends, and each minute). A replay from\n"
+                        "power-on need not be the game that was played, so the run is not continued: start a new one.\n", dir);
+        return 1;
+    }
+
+    FILE *out = fopen(path, "ab");
+    if (!out) {
+        perror(path);
+        return 1;
+    }
+    open_logs(dir);
+    if (!had)
+        checkpoint(dir, out);              /* a state from the first frame: a crash before the first minute can go on */
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO) != 0) {
         fprintf(stderr, "rondoplay: %s\n", SDL_GetError());
         return 1;
     }
-    SDL_Window *win = SDL_CreateWindow("Rondo of Blood (recording)", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-                                       256 * 3, 240 * 3, SDL_WINDOW_RESIZABLE);
+    SDL_Window *win = SDL_CreateWindow(invincible ? "Rondo of Blood (recording, invincible)" : "Rondo of Blood (recording)",
+                                       SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 256 * 3, 240 * 3, SDL_WINDOW_RESIZABLE);
     SDL_Renderer *ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
     SDL_Texture *tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, 1024, 512);
     struct retro_system_av_info av;
@@ -778,11 +968,22 @@ static int play(const char *rec_path, const char *sav)
         SDL_PauseAudioDevice(audio_dev, 0);
     showing = true;
     SDL_RenderSetLogicalSize(ren, 256 * 3, 240 * 3);
-    fprintf(stderr, "rondoplay: recording to %s from frame %lu; 9 invincibility (%s), Tab fast, Escape saves and quits\n",
-            rec_path, frame_no, invincible ? "on" : "off");
+    fprintf(stderr, "rondoplay: recording to %s from video frame %lu, logic frame %zu; 9 invincibility (%s), Tab fast, Escape "
+                    "saves and quits\n", dir, frame_no, nlogic, invincible ? "on" : "off");
 
+    /* A test of the recorder (not for playing): RONDOPLAY_SCRIPT=REC takes the pads from another recording's frames, by video frame,
+       in place of the keys, as fast as the core runs; RONDOPLAY_STOP_AT=N ends the sitting (saving, as Escape does) at video
+       frame N or the script's end. */
+    Rec script = { 0 };
+    const char *script_path = getenv("RONDOPLAY_SCRIPT"), *stop_at = getenv("RONDOPLAY_STOP_AT");
+    unsigned long stop = stop_at ? strtoul(stop_at, NULL, 10) : 0;
+
+    if (script_path && !read_rec(script_path, &script)) {
+        perror(script_path);
+        return 1;
+    }
     bool quit = false;
-    unsigned long since_flush = 0;
+    unsigned long since_checkpoint = 0;
     while (!quit) {
         SDL_Event ev;
 
@@ -802,15 +1003,17 @@ static int play(const char *rec_path, const char *sav)
         }
         if (quit)
             break;
-        uint16_t frame = (uint16_t)(keys_to_pad() | (invincible ? INVINCIBLE : 0));
+        if (script_path && (frame_no >= script.n || (stop && frame_no >= stop)))
+            break;
+        uint16_t frame = script_path ? script.frames[frame_no] : (uint16_t)(keys_to_pad() | (invincible ? INVINCIBLE : 0));
         uint8_t b[2] = { (uint8_t)frame, (uint8_t)(frame >> 8) };
         fwrite(b, 1, 2, out);
-        if (++since_flush >= 600) {        /* every ten seconds on disk, so a crash loses little */
-            fflush(out);
-            since_flush = 0;
-        }
         run_frame(frame);
-        bool fast = SDL_GetKeyboardState(NULL)[SDL_SCANCODE_TAB];
+        if (++since_checkpoint >= CHECKPOINT_FRAMES) {
+            checkpoint(dir, out);
+            since_checkpoint = 0;
+        }
+        bool fast = script_path || SDL_GetKeyboardState(NULL)[SDL_SCANCODE_TAB];
         if (fast && audio_dev)
             SDL_ClearQueuedAudio(audio_dev);
         if (!fast || frame_no % 8 == 0) {
@@ -823,9 +1026,11 @@ static int play(const char *rec_path, const char *sav)
         while (!fast && audio_dev && SDL_GetQueuedAudioSize(audio_dev) > (Uint32)(have.freq * 4 / 10))
             SDL_Delay(1);                  /* paced by the sound: a tenth of a second queued at most */
     }
+    checkpoint(dir, out);
+    close_logs();
     fclose(out);
-    save_state(rec_path);
-    fprintf(stderr, "rondoplay: %lu frames in %s (state saved for the next sitting)\n", frame_no, rec_path);
+    fprintf(stderr, "rondoplay: %lu video frames, %zu logic frames in %s (state saved for the next sitting)\n", frame_no, nlogic,
+            dir);
     SDL_Quit();
     return 0;
 }
@@ -913,6 +1118,12 @@ static int trace(const char *rec_path)
     }
     if (terrain_gz)
         gzputs(terrain_gz, "RONDOTERRAIN1\n");
+    if (keys_out && !(keys_gz = gzopen(keys_out, "wb6"))) {
+        perror(keys_out);
+        return 1;
+    }
+    if (keys_gz)
+        gzputs(keys_gz, "RONDOKEYS1\n");
     trace_mode = true;
     start_core(NULL, &rec.sav, &rec.sav_len);
     for (size_t i = 0; i < rec.n; i++)
@@ -920,6 +1131,8 @@ static int trace(const char *rec_path)
     gzclose(trace_gz);
     if (terrain_gz)
         gzclose(terrain_gz);
+    if (keys_gz)
+        gzclose(keys_gz);
     f = fopen(trace_input, "wb");
     if (!f) {
         perror(trace_input);
@@ -1033,6 +1246,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--frames")) frames_mode = atoi(argv[i + 1]) != 0;
         else if (!strcmp(argv[i], "--input")) trace_input = argv[i + 1];
         else if (!strcmp(argv[i], "--terrain")) terrain_out = argv[i + 1];
+        else if (!strcmp(argv[i], "--keys")) keys_out = argv[i + 1];
         else goto usage;
     }
     if (!strcmp(argv[1], "play"))
@@ -1042,8 +1256,8 @@ int main(int argc, char **argv)
     if (!strcmp(argv[1], "trace") && out_dir && trace_input)
         return trace(argv[2]);
 usage:
-    fprintf(stderr, "usage: rondoplay play REC [--sav FILE]\n"
+    fprintf(stderr, "usage: rondoplay play DIR [--sav FILE]\n"
                     "       rondoplay replay REC --entries FILE --out DIR [--keep N] [--frames 1]\n"
-                    "       rondoplay trace REC --out TRACE.gz --input INPUT [--terrain TERRAIN.gz]\n");
+                    "       rondoplay trace REC --out TRACE.gz --input INPUT [--terrain TERRAIN.gz] [--keys KEYS.gz]\n");
     return 2;
 }

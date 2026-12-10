@@ -165,6 +165,28 @@ terrain read the original's logic made (the point, the ring place, the attribute
 (`RONDO_TRACE_TERRAIN`, the file uncompressed) and gives the original's attribute only at reads proven to be the ring's wrap,
 logging each (`RONDO_TRACE_TERRAIN_LOG`); see [native/DEPARTURES.md](native/DEPARTURES.md), "The terrain ring".
 
+### Segments (live runs)
+
+A run recorded live (`rondoplay play tests/rondo/runs/NAME`, tests/rondo/runs/README.md) has keyframes: the original's memory at
+each logic frame whose game mode, sub-mode or stage changed. The native port can start at one of them and play the run from there:
+
+```bash
+python3 tools/rondo/runs.py check NAME          # the run whole, and NAME/input
+python3 tools/rondo/runs.py segments NAME       # the port from each stage keyframe to the next, each compared
+```
+
+`segments` prints one line a segment, SAME or its first difference, and the port's fault when it stopped; traces and logs are in
+`build/rondo/runs/NAME/segments`. Underneath it is the test mode with `RONDO_TRACE_KEYS` (the run's `keys.gz`, uncompressed),
+`RONDO_TRACE_START` (the keyframe's logic frame) and `RONDO_TRACE_END` (the logic frame to stop before).
+
+The start (`system/dev_keyframe.c`) sets the game's state from the keyframe's memory, the inverse of the lockstep record's layout,
+and the port's own state from the stage: its scenes, the section's terrain, the stream's section. Keyframes in the stage's modes
+(5 to 8) only; a menu's or a cutscene's is not set up. Where the port holds a value otherwise than the original (an index for an
+address, a 16-bit count in its own byte order), the start converts it: the stream's place and the copy lists' places through the
+original's addresses the table generator keeps for the development build, and the object kinds listed in `port_values`, each as
+a run met it. A kind not yet listed shows as a segment that differs at that object; add it there. Not restored: terrain cells a
+script or list rewrote since the section began (the segment differs where the player stands on them).
+
 ### The fields
 
 `tests/rondo/runs/fields.csv` lists them: the game mode and step, the stage, the character, the frame counter and the

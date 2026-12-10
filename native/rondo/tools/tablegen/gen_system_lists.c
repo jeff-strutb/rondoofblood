@@ -956,6 +956,7 @@ static void print_copy_list(const char *name, uint8_t number)
 {
     unsigned place = stage_copy_list_start(number), n = 0;
     CopyStep steps[COPY_STEPS_MAX];
+    unsigned places[COPY_STEPS_MAX];
 
     for (;;) {
         unsigned room;
@@ -967,6 +968,7 @@ static void print_copy_list(const char *name, uint8_t number)
             tg_fail("copy list %02X reads outside the effect banks at %04X", number, place);
         s = stage_copy_step((uint16_t)place, SCREEN_MAP_COLUMNS);   /* the kind 3 lists run under the 64 x 64 map */
         tg_check_copy_step(&s, "stage copy list");
+        places[n] = place;
         steps[n++] = s;
         if (s.kind == COPY_STEP_END || s.kind == COPY_STEP_RESTART)
             break;
@@ -981,6 +983,11 @@ static void print_copy_list(const char *name, uint8_t number)
                  s->from_tiles ? 0u : s->map_from.row, s->to_tiles ? 0u : s->map_to.column, s->to_tiles ? 0u : s->map_to.row, s->count);
     }
     tg_print("};\n");
+    /* each step's address in the original, for the development aids (dev_keyframe.c), which take a channel's place (the address) to the step */
+    tg_print("#ifdef RONDO_DEV\nstatic const uint16_t %s_addresses[] = {", name);
+    for (unsigned i = 0; i < n; i++)
+        tg_print("%s0x%04X,", i % 8 == 0 ? "\n    " : " ", places[i]);
+    tg_print("\n};\n#endif\n");
 }
 
 /* ---- one route's lists for character `ch` (the stage loaded for it) ---- */
@@ -1588,8 +1595,8 @@ static void emit(void)
             tg_print(" },\n        .copy = {");
             for (unsigned k = 0; k < NUMBERS; k++)
                 if (x->copy[k]) {
-                    tg_print(" [0x%02X] = { fx_c%u_r%u_copy_%02X_steps, sizeof fx_c%u_r%u_copy_%02X_steps / sizeof fx_c%u_r%u_copy_%02X_steps[0] },",
-                             k, ch, n, k, ch, n, k, ch, n, k);
+                    tg_print(" [0x%02X] = { fx_c%u_r%u_copy_%02X_steps, sizeof fx_c%u_r%u_copy_%02X_steps / sizeof fx_c%u_r%u_copy_%02X_steps[0]"
+                             " SYSTEM_COPY_ADDRESSES(fx_c%u_r%u_copy_%02X_addresses) },", k, ch, n, k, ch, n, k, ch, n, k, ch, n, k);
                     copies++;
                 }
             tg_print("%s },\n    },\n", copies ? "" : " { 0 }");

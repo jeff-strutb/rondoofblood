@@ -7,6 +7,7 @@
 
 #include "npce/npce.h"
 #include "data/data.h"
+#include "system/dev_trace.h"
 #include "system/fault.h"
 #include "system/save.h"
 #include "system/state.h"
@@ -52,7 +53,7 @@ static void slot_pack(const SaveSlot *slot, uint8_t *out)
     memcpy(out + 0x26, slot->spare, sizeof slot->spare);
 }
 
-static void slot_unpack(SaveSlot *slot, const uint8_t *in)
+void save_slot_unpack(SaveSlot *slot, const uint8_t *in)
 {
     slot->character_bits = in[0x00];
     memcpy(slot->reached, in + 0x01, SAVE_STAGE_BYTES);
@@ -78,7 +79,8 @@ static void slot_unpack(SaveSlot *slot, const uint8_t *in)
 SaveRead save_read(void)
 {
     uint8_t bytes[SAVE_DISK_BYTES + 1];
-    int got = npce_save_read(SAVE_NAME, bytes, sizeof bytes);
+    /* the test mode (dev_trace.h) plays a recorded run, which starts with no saves: its own file, not the save folder's */
+    int got = dev_trace_enabled() ? dev_trace_save_read(bytes, sizeof bytes) : npce_save_read(SAVE_NAME, bytes, sizeof bytes);
     SaveRead result = SAVE_READ_OK;
 
     if (got < 0) {
@@ -94,7 +96,7 @@ SaveRead save_read(void)
         memset(bytes + got, 0, SAVE_FILE_BYTES - (unsigned)got);
     }
     for (unsigned slot = 0; slot < SAVE_SLOTS; slot++)
-        slot_unpack(&g.save_file.slots[slot], bytes + slot * SAVE_SLOT_BYTES);
+        save_slot_unpack(&g.save_file.slots[slot], bytes + slot * SAVE_SLOT_BYTES);
     return result;
 }
 
@@ -113,6 +115,8 @@ bool save_write(void)
     check = save_check(bytes, SAVE_FILE_BYTES);
     for (unsigned i = 0; i < SAVE_CHECK_BYTES; i++)
         bytes[SAVE_FILE_BYTES + i] = (uint8_t)(check >> (8u * i));
+    if (dev_trace_enabled())            /* a recorded run leaves the player's saves as they were */
+        return dev_trace_save_write(bytes, sizeof bytes) == 0;
     return npce_save_write(SAVE_NAME, bytes, sizeof bytes) == 0;
 }
 

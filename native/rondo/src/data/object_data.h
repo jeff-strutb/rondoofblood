@@ -93,6 +93,10 @@ typedef struct ObjectData {
     unsigned probe_count;
     const StreamSection *sections;                          /* by section, up to the table's end */
     unsigned section_count;
+#ifdef RONDO_DEV
+    const uint16_t *section_addresses;                      /* the development aids only (system/dev_keyframe.c): by section, the
+                                                               original's address of its first record; $FFFF where it has none */
+#endif
 } ObjectData;
 
 /* The kinds only stage 1's objects' overlay (sector 025B and on) has: its tables lie in its objects' overlay from $B000. */

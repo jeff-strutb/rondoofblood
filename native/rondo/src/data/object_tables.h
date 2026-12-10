@@ -239,6 +239,12 @@ typedef struct StreamSection {
     bool clear_event_flags;
 } StreamSection;
 StreamSection stream_section(unsigned section);
+#ifdef RONDO_DEV
+/* The development aids' (system/dev_keyframe.c): the original's address of the section's first record, which it held the stream's place
+   as (the record's address, ten bytes a record); $FFFF for a section with no stream. */
+uint16_t stream_section_address(unsigned section);
+unsigned stream_section_count(void);                 /* the sections the stage's table has */
+#endif
 
 /* ---- the object loop (RunObjects, src/rondo/object/object_loop.c) ---- */
 /* The script the loop starts every fourth wave tick, by the cue index (0 to 9). */

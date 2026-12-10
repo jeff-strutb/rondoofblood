@@ -369,3 +369,17 @@ StreamSection stream_section(unsigned section)
 
     return d->sections[fault_index("stream_section", "stream section", section, d->section_count)];
 }
+
+#ifdef RONDO_DEV
+uint16_t stream_section_address(unsigned section)
+{
+    const ObjectData *d = selected();
+
+    return d->section_addresses[fault_index("stream_section_address", "stream section", section, d->section_count)];
+}
+
+unsigned stream_section_count(void)
+{
+    return selected()->section_count;
+}
+#endif

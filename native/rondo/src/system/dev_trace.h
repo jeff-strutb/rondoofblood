@@ -29,12 +29,18 @@ void dev_trace_logic_begins(void);
 void dev_trace_logic_ends(void);
 /* True while a logic frame of the run is in progress; *frame its number. */
 bool dev_trace_frame(uint32_t *frame);
+/* The test mode's save file: the run's own, which starts with none and lasts while the run plays (the save folder's file is neither
+   read nor written). As npce_save_read and npce_save_write: the bytes read (-1 with no file yet), and 0 when written. */
+int dev_trace_save_read(void *data, uint32_t size);
+int dev_trace_save_write(const void *data, uint32_t size);
 #else
 static inline bool dev_trace_frame(uint32_t *frame) { (void)frame; return false; }
 static inline bool dev_trace_enabled(void) { return false; }
 static inline const npce_input *dev_trace_input(const npce_input *engine) { return engine; }
 static inline void dev_trace_logic_begins(void) {}
 static inline void dev_trace_logic_ends(void) {}
+static inline int dev_trace_save_read(void *data, uint32_t size) { (void)data; (void)size; return -1; }
+static inline int dev_trace_save_write(const void *data, uint32_t size) { (void)data; (void)size; return -1; }
 #endif
 
 #endif

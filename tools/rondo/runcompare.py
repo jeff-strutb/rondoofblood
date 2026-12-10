@@ -7,7 +7,10 @@ Within a scene each frame's every field the port traces is compared with the ori
 departures (DEPARTURES: a CSV of field, from_frame, to_frame, reason: the field's name or a pattern such as obj_frame[*]
 or obj_*, and the original's logic frames it covers, blank for all; # starts a comment).
 
-    python3 tools/rondo/runcompare.py ORIGINAL.trace.gz PORT.trace [--departures CSV] [--show N]
+    python3 tools/rondo/runcompare.py ORIGINAL.trace.gz PORT.trace [--departures CSV] [--show N] [--from F] [--to T]
+
+--from F --to T compare the original's logic frames F to T - 1 only (a port started at a keyframe, its trace from frame F on;
+the port's frames past T are left out too).
 
 Prints what was compared, the first frame that differs (each field, original and port), how many frames each field
 differs in, and the scenes whose length differs. Exits 0 when nothing differs, 1 when something does, 2 on a bad file.
@@ -80,11 +83,15 @@ def departures(path):
 def main(argv):
     show = 12
     dep_path = None
+    window = {}
     paths = []
     i = 0
     while i < len(argv):
         if argv[i] == "--departures":
             dep_path = argv[i + 1]
+            i += 2
+        elif argv[i] in ("--from", "--to"):
+            window[argv[i]] = int(argv[i + 1])
             i += 2
         elif argv[i] == "--show":
             show = int(argv[i + 1])
@@ -96,6 +103,11 @@ def main(argv):
         print(__doc__)
         return 2
     orig, port = Trace(paths[0]), Trace(paths[1])
+    if window:
+        lo, hi = window.get("--from", 0), window.get("--to", 1 << 40)
+        for t in (orig, port):
+            whole = t.records
+            t.records = (lambda whole=whole: (r for r in whole() if lo <= r[0] < hi))
     deps = departures(dep_path)
     shared = [name for name in orig.names if name in port.index]
     missing = [name for name in orig.names if name not in port.index]

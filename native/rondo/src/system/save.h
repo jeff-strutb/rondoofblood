@@ -27,5 +27,9 @@ bool save_progress(void);
 /* @routine 0045:3E1 SaveScore: as save_progress, with the stage's score (g.score_add, BCD) first added to the slot's total,
    stopping at 999999. */
 bool save_score(void);
+/* A slot of the file from its SAVE_SLOT_BYTES bytes as the disk and the original's copy at $7D00 hold them (packed decimal made
+   numbers). */
+struct SaveSlot;
+void save_slot_unpack(struct SaveSlot *slot, const uint8_t *bytes);
 
 #endif

@@ -1,9 +1,21 @@
 #!/usr/bin/env python3
 """runs.py -- the recorded runs (tests/rondo/runs): their inputs and traces for ports, and the decomp's checks on them.
 
-A run is a recording of the original game played from power-on (rondoplay play): the pad and the invincibility for every
-video frame, and the backup memory it started with. The core is deterministic, so the recording is the whole run;
-everything else is made from it here, on this machine's CPU.
+A run recorded live (rondoplay play tests/rondo/runs/NAME) is a directory: the game as it was played, written as it was played
+(its trace by logic frame, its terrain reads, its keyframes) beside the pads. Those are checked against directly; nothing is
+replayed. The older runs (NAME.rec) are pads only, and everything is made from them by replaying them in the core, which gives the
+game played only as far as the core gives the same game again (tests/rondo/runs/README.md).
+
+  python3 tools/rondo/runs.py check NAME...
+      A live run is whole (its logic frames in order, its keyframes inside them); writes NAME/input from its trace (what a port
+      feeds) and says what it covers (the stages, the last mode).
+  python3 tools/rondo/runs.py keys NAME
+      A live run's keyframes: each one's logic frame, video frame, game mode, sub-mode, stage and character.
+  python3 tools/rondo/runs.py segments NAME [--port BIN] [--from F] [--to T] [--jobs N]
+      The port started at each of a live run's keyframes in the stage's modes (5 to 8) and run to the next keyframe, each segment's
+      trace compared with the run's (runcompare.py --from --to): one line a segment, SAME or its first difference, and the port's
+      fault or refusal when it stopped. --from and --to keep the keyframes at logic frames F up to T. BIN is the port's Debug build
+      (default build/rondo/native/debug's). Needs NAME/input (runs.py check NAME); writes build/rondo/runs/NAME/.
 
   python3 tools/rondo/runs.py header
       tests/rondo/runs/trace/rondo_trace_fields.h from fields.csv: each traced field's place among the values, the
@@ -18,7 +30,8 @@ everything else is made from it here, on this machine's CPU.
       the run entered tried on the states it entered with (equiv.py, report_real_NAME.tsv), the whole-frame test
       (mixed_frames_NAME.tsv), then the plain states, the caller test and settled.py over all runs.
   python3 tools/rondo/runs.py compare NAME PORT_TRACE [runcompare.py's options]
-      A port's trace of run NAME against the original's (tools/rondo/runcompare.py).
+      A port's trace of run NAME against the original's (tools/rondo/runcompare.py): a live run's own trace, or an older
+      run's replayed one.
 
 The System Card ROM (build/rondo/system) and the disc image are the original game's; see docs/rondo/VERIFY.md.
 """
@@ -162,6 +175,192 @@ def traces(args):
     return 1 if bad else 0
 
 
+# ---- runs recorded live (rondoplay play DIR): tests/rondo/runs/NAME/ holds the game as it was played
+
+KEY_BANKS = 6
+KEY_BANK_BYTES = 8192
+
+
+def live_dir(name):
+    d = os.path.join(RUNS, name)
+    if not os.path.exists(os.path.join(d, "pads.rec")):
+        sys.exit(f"runs.py: {d} is not a run recorded with rondoplay play DIR")
+    return d
+
+
+def trace_records(path):
+    """(names, record size, a generator of (logic frame, pad, raw record bytes)) of a trace file (gzip or plain)."""
+    f = gzip.open(path, "rb") if open(path, "rb").read(2) == b"\x1f\x8b" else open(path, "rb")
+    if f.readline() != b"RONDOTRACE1\n":
+        sys.exit(f"runs.py: {path} is not a trace")
+    names = f.readline().decode().strip().split(",")
+    size = 6 + 2 * len(names)
+
+    def records():
+        while True:
+            rec = f.read(size)
+            if len(rec) < size:
+                return
+            yield int.from_bytes(rec[0:4], "little"), int.from_bytes(rec[4:6], "little"), rec
+    return names, size, records()
+
+
+def keyframes(path):
+    """Each keyframe: (index, logic frame, video frame, mprs, banks {bank: bytes}, backup bytes)."""
+    with gzip.open(path, "rb") as f:
+        if f.readline() != b"RONDOKEYS1\n":
+            sys.exit(f"runs.py: {path} is not a run's keyframes")
+        k = 0
+        while True:
+            head = f.read(20)
+            if len(head) < 20:
+                return
+            mprs = head[12:20]
+            banks = {}
+            for m in range(1, 1 + KEY_BANKS):
+                banks.setdefault(mprs[m], f.read(KEY_BANK_BYTES))
+            n = int.from_bytes(f.read(4), "little")
+            backup = f.read(n)
+            yield k, int.from_bytes(head[0:4], "little"), int.from_bytes(head[4:12], "little"), mprs, banks, backup
+            k += 1
+
+
+def key_line(k, logic, video, banks):
+    work = banks.get(0xF8, bytes(KEY_BANK_BYTES))
+    return (f"{k:5d}  logic {logic:7d}  video {video:7d}  mode {work[0x30]:02X} sub {work[0x31]:02X} stage {work[0x81]:02X}  "
+            f"character {work[0x9F]}")
+
+
+def check(args):
+    """runs.py check NAME...: a live run is whole (its logic frames 0 to N-1 in order, its keyframes in order and inside them),
+    its input made from its trace (NAME/input, what a port feeds), and what it covers."""
+    bad = 0
+    for name in args:
+        d = live_dir(name)
+        names, _, recs = trace_records(os.path.join(d, "trace.gz"))
+        stage_i, mode_i = names.index("stage"), names.index("game_mode")
+        pads, stages, n = [], [], 0
+        for frame, pad, rec in recs:
+            if frame != n:
+                print(f"{name}: logic frame {n} expected, {frame} found: the trace is not whole")
+                bad += 1
+                break
+            pads.append(pad)
+            st = int.from_bytes(rec[6 + 2 * stage_i:8 + 2 * stage_i], "little")
+            if not stages or stages[-1][0] != st:
+                stages.append((st, frame))
+            last_mode = int.from_bytes(rec[6 + 2 * mode_i:8 + 2 * mode_i], "little")
+            n += 1
+        rec = open(os.path.join(d, "pads.rec"), "rb").read()
+        sav_len = int.from_bytes(rec[10:14], "little")
+        with open(os.path.join(d, "input"), "wb") as f:
+            f.write(b"RONDOINPUT1\n" + sav_len.to_bytes(4, "little") + rec[14:14 + sav_len] + n.to_bytes(4, "little"))
+            f.write(b"".join(p.to_bytes(2, "little") for p in pads))
+        keys, last = 0, -1
+        for k, logic, video, mprs, banks, backup in keyframes(os.path.join(d, "keys.gz")):
+            if logic < last or logic >= n:
+                print(f"{name}: keyframe {k} at logic frame {logic}, out of order or past the trace's {n}")
+                bad += 1
+            last, keys = logic, keys + 1
+        videos = (len(rec) - 14 - sav_len) // 2
+        print(f"{name}: {videos} video frames, {n} logic frames, {keys} keyframes; the last logic frame in mode {last_mode:02X}")
+        print("  stages: " + " ".join(f"{s:02X}@{f}" for s, f in stages))
+        print(f"  input written: {os.path.join(d, 'input')}")
+    return 1 if bad else 0
+
+
+def keys(args):
+    """runs.py keys NAME: the run's keyframes, one a line."""
+    d = live_dir(args[0])
+    for k, logic, video, mprs, banks, backup in keyframes(os.path.join(d, "keys.gz")):
+        print(key_line(k, logic, video, banks))
+    return 0
+
+
+PORT = os.path.join(TOP, "build", "rondo", "native", "debug")
+STAGE_MODES = range(0x05, 0x09)     # the port's keyframe start sets up the stage's modes only (system/dev_keyframe.c)
+
+
+def gunzipped(src, dst):
+    """dst, the uncompressed src, written when it is missing or older than src."""
+    if not os.path.exists(dst) or os.path.getmtime(dst) < os.path.getmtime(src):
+        with gzip.open(src, "rb") as f, open(dst + ".new", "wb") as g:
+            while True:
+                chunk = f.read(1 << 20)
+                if not chunk:
+                    break
+                g.write(chunk)
+        os.replace(dst + ".new", dst)
+    return dst
+
+
+def segments(args):
+    """runs.py segments NAME [--port BIN] [--from F] [--to T] [--jobs N]: the port from each stage keyframe to the next, compared."""
+    name, opts = args[0], {"--port": None, "--from": "0", "--to": str(1 << 32), "--jobs": str(max(1, (os.cpu_count() or 2) // 2))}
+    rest = args[1:]
+    while rest:
+        if rest[0] not in opts or len(rest) < 2:
+            print(__doc__)
+            return 2
+        opts[rest[0]], rest = rest[1], rest[2:]
+    d = live_dir(name)
+    if not os.path.exists(os.path.join(d, "input")):
+        sys.exit(f"runs.py: {os.path.join(d, 'input')} is missing: run runs.py check {name} first")
+    port = opts["--port"] or next((p for p in (os.path.join(PORT, "rondo.app", "Contents", "MacOS", "rondo"), os.path.join(PORT, "rondo"))
+                                    if os.path.exists(p)), None)
+    if not port or not os.path.exists(port):
+        sys.exit("runs.py: no port to run: build build/rondo/native/debug, or name one with --port")
+    out = os.path.join(OUT, os.path.basename(os.path.normpath(d)))
+    os.makedirs(os.path.join(out, "segments"), exist_ok=True)
+    home = os.path.dirname(port)                # the port runs from its build folder (beside its .app on macOS)
+    if home.endswith(os.path.join(".app", "Contents", "MacOS")):
+        home = os.path.dirname(os.path.dirname(os.path.dirname(home)))
+    key_file = gunzipped(os.path.join(d, "keys.gz"), os.path.join(out, "keys"))
+    terrain = gunzipped(os.path.join(d, "terrain.gz"), os.path.join(out, "terrain"))
+    marks = [(logic, banks.get(0xF8, bytes(KEY_BANK_BYTES))) for k, logic, video, mprs, banks, backup in keyframes(os.path.join(d, "keys.gz"))]
+    todo = []
+    for i, (logic, work) in enumerate(marks):
+        end = marks[i + 1][0] if i + 1 < len(marks) else None
+        if work[0x30] in STAGE_MODES and int(opts["--from"]) <= logic < int(opts["--to"]) and end != logic:
+            todo.append((logic, end, work))
+
+    def run(seg):
+        logic, end, work = seg
+        base = os.path.join(out, "segments", str(logic))
+        env = dict(os.environ, RONDO_TRACE_INPUT=os.path.join(d, "input"), RONDO_TRACE_OUT=base + ".trace", RONDO_TRACE_START=str(logic),
+                   RONDO_TRACE_KEYS=key_file, RONDO_TRACE_TERRAIN=terrain, RONDO_TRACE_TERRAIN_LOG=base + ".terrain.log",
+                   RONDO_LOG_FILE=base + ".log")
+        if end is not None:
+            env["RONDO_TRACE_END"] = str(end)
+        for f in (base + ".trace", base + ".log"):
+            if os.path.exists(f):
+                os.remove(f)
+        subprocess.run([port, "--headless"], env=env, cwd=home, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if not os.path.exists(base + ".trace"):
+            said = "no trace written"
+        else:
+            cmp = [sys.executable, os.path.join(HERE, "runcompare.py"), os.path.join(d, "trace.gz"), base + ".trace", "--departures",
+                   os.path.join(RUNS, "departures", "native.csv"), "--from", str(logic)] + (["--to", str(end)] if end is not None else [])
+            p = subprocess.run(cmp, capture_output=True, text=True)
+            lines = p.stdout.splitlines()
+            compared = next((l for l in lines if "logic frames compared" in l), "").split(";")[-1].strip()
+            first = next((l.split(":")[0] for l in lines if l.startswith("first difference")), "")
+            said = ("SAME  " if p.returncode == 0 else "DIFFERENT  ") + compared + ("  " + first if first else "")
+        stop = ""
+        if os.path.exists(base + ".log"):
+            stop = next((l.strip() for l in open(base + ".log", errors="replace") if " fault " in l or "keyframe: " in l and "logic frame" not in l), "")
+        return (f"{logic:7d}-{end if end is not None else 'end':<7}  mode {work[0x30]:02X}/{work[0x31]:02X} stage {work[0x81]:02X}  {said}"
+                + (f"\n      {stop}" if stop else ""))
+
+    with ThreadPoolExecutor(int(opts["--jobs"])) as pool:
+        lines = list(pool.map(run, todo))
+    same = sum(1 for l in lines if "  SAME  " in l)
+    for l in lines:
+        print(l)
+    print(f"{name}: {same} of {len(lines)} segments the same as the run (traces, logs and terrain logs in {os.path.join(out, 'segments')})")
+    return 0 if same == len(lines) else 1
+
+
 def decomp(args):
     names = run_names(args)
     build_play()
@@ -212,10 +411,18 @@ def main():
         return traces(args[1:])
     if args[0] == "decomp":
         return decomp(args[1:])
+    if args[0] == "check" and len(args) >= 2:
+        return check(args[1:])
+    if args[0] == "keys" and len(args) == 2:
+        return keys(args[1:])
+    if args[0] == "segments" and len(args) >= 2:
+        return segments(args[1:])
     if args[0] == "compare" and len(args) >= 3:
         sys.path.insert(0, HERE)
         import runcompare
-        return runcompare.main([os.path.join(OUT, args[1] + ".trace.gz"), *args[2:]])
+        live = os.path.join(RUNS, args[1], "trace.gz")
+        original = live if os.path.exists(live) else os.path.join(OUT, args[1] + ".trace.gz")
+        return runcompare.main([original, *args[2:]])
     print(__doc__)
     return 2
 

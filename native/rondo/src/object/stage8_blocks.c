@@ -431,8 +431,8 @@ void stage8_kind_32(unsigned slot)
             slide_fall(o);
             break;
         }
-        /* the ride's offsets from the player (low bytes) are kept in its speeds' fraction bytes, as the original kept them (STA
-           OBJ_VX_LO, OBJ_VY_LO): the speeds are read again only as those offsets, and they are traced fields */
+        /* the ride's offsets from the player (low bytes) are kept in its speeds' fraction bytes, as the original kept them: the
+           speeds are read again only as those offsets, and they are traced fields */
         object_set_vx_fraction(o, (uint8_t)((uint8_t)object_px_x(o) - (uint8_t)object_px_x(player)));
         object_set_vy_fraction(o, (uint8_t)((uint8_t)object_px_y(o) - (uint8_t)object_px_y(player)));
         moving(o)->frames = SLIDER_RIDE_FRAMES;

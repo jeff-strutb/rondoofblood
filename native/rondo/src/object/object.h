@@ -225,6 +225,8 @@ uint8_t object_player_distance_sum(unsigned slot);
 /* The same for a caller whose carry the original leaves set or clear by what it did before: a distance that is far starts the sum from
    `far_distance`, OBJECT_FAR_AWAY (carry clear) or OBJECT_FAR_AWAY_CARRIED (carry set). */
 uint8_t object_player_distance_sum_far_from(unsigned slot, unsigned far_distance);
+/* The same with the caller's carry given as `carried`, and the carry the sum leaves in *carry_out (when not NULL). */
+uint8_t object_player_distance_sum_carried(unsigned slot, bool carried, bool *carry_out);
 
 /* ---- hitboxes and hits (hit.c) ---- */
 /* Where the hit object's hitbox centre lies (low bytes), as the hit test works it out for the handlers. */

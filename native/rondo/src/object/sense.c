@@ -117,11 +117,12 @@ static uint32_t chain_sum(uint32_t start, const uint8_t terms[SUM_TERMS])
  * object/camera.c:126-134: `sum.carry = distance.far ? carry_in : distance.object_further`).
  * WAITS: no.
  */
-static uint8_t distance_sum(unsigned slot, unsigned far_distance)
+static uint8_t distance_sum_carry(unsigned slot, unsigned far_distance, bool *carry_out)
 {
     ObjectDistance d = object_distance_x(slot);
     uint32_t sum = d.far ? far_distance : (uint32_t)d.distance + (d.further ? 1u : 0u);
     const Object *s = g.objects;
+    uint8_t before_last;
 
     if (far_distance != OBJECT_FAR_AWAY && far_distance != OBJECT_FAR_AWAY_CARRIED)
         fault("object_player_distance_sum", "far distance", far_distance, OBJECT_FAR_AWAY_CARRIED + 1u);
@@ -142,8 +143,17 @@ static uint8_t distance_sum(unsigned slot, unsigned far_distance)
     };
 
     sum = chain_sum(sum, terms);
-    /* the 14th term and the last add (the carry set to 1, the hurt timer's complement): one byte, the carry out of them unused */
-    return (uint8_t)(sum + s[0].animation + (uint8_t)~s[0].hurt_timer + 1u);
+    /* the 14th term, then the last add with the carry set to 1: the hurt timer taken off, which leaves the carry set when there was no
+       borrow (the byte before it at least the timer) */
+    before_last = (uint8_t)(sum + s[0].animation);
+    if (carry_out)
+        *carry_out = before_last >= s[0].hurt_timer;
+    return (uint8_t)(before_last - s[0].hurt_timer);
+}
+
+static uint8_t distance_sum(unsigned slot, unsigned far_distance)
+{
+    return distance_sum_carry(slot, far_distance, NULL);
 }
 
 /* The sum where the original's caller has its carry clear. */
@@ -157,4 +167,11 @@ uint8_t object_player_distance_sum(unsigned slot)
 uint8_t object_player_distance_sum_far_from(unsigned slot, unsigned far_distance)
 {
     return distance_sum(slot, far_distance);
+}
+
+/* The sum for a caller whose carry is `carried` (it starts a far distance's sum), and the carry the sum leaves, for a caller that goes
+   on to another sum with it. */
+uint8_t object_player_distance_sum_carried(unsigned slot, bool carried, bool *carry_out)
+{
+    return distance_sum_carry(slot, carried ? OBJECT_FAR_AWAY_CARRIED : OBJECT_FAR_AWAY, carry_out);
 }

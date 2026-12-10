@@ -236,18 +236,23 @@ void stage6_step_with_armor(unsigned slot)
 void stage6_choose_next_move(unsigned slot)
 {
     Object *o = &g.objects[slot];
+    uint8_t substate = g.objects[PLAYER_SLOT].substate;
+    /* Each sum starts a far distance from the carry the test before it left (PlayerDistanceSum): the substate's compare with 1, the
+       distance's with $50, then the first sum's own carry. */
+    bool carry = substate >= PLAYER_SUBSTATE_WATCHED;
 
-    if (g.objects[PLAYER_SLOT].substate == PLAYER_SUBSTATE_WATCHED &&
-        object_distance_x(slot).distance >= MOVE_FAR_FROM_PLAYER &&
-        (object_player_distance_sum(slot) & 0x01u) == 0) {
-        restart_animation(o);
-        o->state = STATE_SHOUT_WAIT;
-        return;
+    if (substate == PLAYER_SUBSTATE_WATCHED) {
+        carry = object_distance_x(slot).distance >= MOVE_FAR_FROM_PLAYER;
+        if (carry && (object_player_distance_sum_carried(slot, true, &carry) & 0x01u) == 0) {
+            restart_animation(o);
+            o->state = STATE_SHOUT_WAIT;
+            return;
+        }
     }
     if (--CAVE_WAIT(o) != 0)
         return;
     restart_animation(o);
-    CAVE_WAIT(o) = stage6_move_wait(object_player_distance_sum(slot));
+    CAVE_WAIT(o) = stage6_move_wait(object_player_distance_sum_carried(slot, carry, NULL));
     o->state = stage6_move_state(stage6_move_pick(CAVE_MOVES(o) & 0x07u));
     CAVE_MOVES(o)++;
 }

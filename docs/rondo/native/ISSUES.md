@@ -116,6 +116,11 @@ started has a handler. Pad presses reach the game (`pad press 40` from update 17
   number, J last wait), where part A's view (Stage6RingPart) writes them. The number read was a direction byte, the partner slot
   ran past the table and the game stopped. The view is now packed with each field's place checked. Richter's run then plays to
   its end; maria's first difference is 57,575.
+- 2026-12-09, richter 44,917 (stage $06, the cave walker kind $24 stays in state 4 where the original goes to 9): ChooseNextMove
+  (0A9D:1CF). Its two PlayerDistanceSum calls start a far distance's sum from the carry the code before them left (the
+  substate's compare with 1, the distance's with $50, the first sum's own subtract); the port started both with the carry
+  clear. `object/sense.c` gives the sum with a carry in and its carry out (object_player_distance_sum_carried), and
+  `object/stage6_b_cave.c` passes them as the original does.
 
 - 2026-12-05: the stage 0 issues of run rondo-20261202-195308 (boss and its weapons not drawn, the carriage in pieces, no horses,
   dark-blue rectangles) are not in the current build: a headless run of stage 0 with shots (3000 updates) set beside the original's

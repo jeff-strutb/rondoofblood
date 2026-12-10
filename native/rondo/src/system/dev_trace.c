@@ -91,6 +91,14 @@ const npce_input *dev_trace_input(const npce_input *engine)
     return &fed;
 }
 
+bool dev_trace_frame(uint32_t *out)
+{
+    if (!tracing)
+        return false;
+    *out = frame;
+    return true;
+}
+
 void dev_trace_logic_begins(void)
 {
     if (tracing && (rondo_input_pad(&input, frame) & RONDO_NO_DAMAGE))

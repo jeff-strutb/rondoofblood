@@ -6,7 +6,8 @@
  *   rondoplay trace  REC --out TRACE.gz --input INPUT   replay REC with nothing shown, and write by logic frame (the frames
  *                     whose logic runs: FrameInterrupt with zFrameBusy clear) the pads the game read (INPUT: the pad as the
  *                     frame's BIOS pad read returns, 69:4246) and the traced fields as each one's logic ends (TRACE.gz);
- *                     formats and fields: tests/rondo/runs
+ *                     formats and fields: tests/rondo/runs; with --terrain TERRAIN.gz also every terrain read the logic makes
+ *                     (the point, the map place it read, the attribute found), for a port's terrain check
  *   rondoplay replay REC --entries FILE --out DIR [--keep N] [--frames 1]   replay REC with nothing shown, and write to DIR:
  *       entered.tsv   each filed routine the game entered: its index (equiv.py's), how often, the first frame
  *       snap/I_K.s    the machine as routine I began the Kth time (K < N, default 2): the CPU's registers and MPRs, and
@@ -428,12 +429,70 @@ static void trace_hook(unsigned pc)
     logic_pads[nlogic++] = logic_pad;
 }
 
+/* trace --terrain: every read of the stage's terrain the logic makes (TerrainTileRead, 050F:67F, and its copies at other places in
+   other overlays, which have the same bytes): the logic frame, the point (zTemp00-03 as it enters, screen-relative), the place of the
+   picture's 64 by 64 map it read (its VRAM word address) and the attribute it found (0 for a tile whose page has none), each read
+   one record of TERRAIN_RECORD bytes, little-endian: u32 frame, i16 x, i16 y, u16 address, u8 attribute. A port reads its own
+   terrain and uses these to show where the original's map ring answered otherwise (docs/rondo/native/DEPARTURES.md). */
+#define TERRAIN_RECORD 11
+static gzFile terrain_gz;
+static const char *terrain_out;
+static const uint8_t terrain_head[8] = { 0xA5, 0x00, 0x18, 0x6D, 0x08, 0x3E, 0x85, 0x04 };   /* its first instructions */
+static const uint8_t terrain_read_at[3] = { 0xAD, 0x02, 0x00 };                              /* +92: the VRAM read */
+#define TERRAIN_AT_ADDRESS 92u          /* LDA $0002: zTemp05 and zTemp07 hold the word address it set */
+#define TERRAIN_AT_ATTRIBUTE 126u       /* the BMI after LDA (zTemp08) at +124: A the attribute */
+#define TERRAIN_AT_EMPTY 129u           /* LDA #0: the tile's page has none */
+static unsigned terrain_base;           /* the read under way: where its code starts (bank << 16 | pc), or 0 */
+static uint8_t terrain_rec[TERRAIN_RECORD];
+
+static int code_at(unsigned pc, const uint8_t *bytes, unsigned n)
+{
+    const uint8_t *mem = core_bank(core_mpr(pc >> 13));
+
+    return mem && (pc & 0x1FFF) + n <= 0x2000 && memcmp(mem + (pc & 0x1FFF), bytes, n) == 0;
+}
+
+static void terrain_hook(unsigned pc)
+{
+    const uint8_t *work = core_bank(0xF8);
+    unsigned key = core_mpr(pc >> 13) << 16 | pc;
+
+    if (!work)
+        return;
+    if (terrain_base == 0 || key < terrain_base || key > terrain_base + TERRAIN_AT_EMPTY) {
+        if (!logic_open || !code_at(pc, terrain_head, sizeof terrain_head)
+            || !code_at((pc + TERRAIN_AT_ADDRESS) & 0xFFFF, terrain_read_at, sizeof terrain_read_at))
+            return;
+        terrain_base = key;
+        uint32_t n = (uint32_t)nlogic;
+        terrain_rec[0] = (uint8_t)n; terrain_rec[1] = (uint8_t)(n >> 8); terrain_rec[2] = (uint8_t)(n >> 16);
+        terrain_rec[3] = (uint8_t)(n >> 24);
+        memcpy(terrain_rec + 4, work, 4);   /* zTemp00-03: x, y */
+        return;
+    }
+    if (key == terrain_base + TERRAIN_AT_ADDRESS) {
+        terrain_rec[8] = work[5];
+        terrain_rec[9] = work[7];
+        return;
+    }
+    if (key == terrain_base + TERRAIN_AT_ATTRIBUTE || key == terrain_base + TERRAIN_AT_EMPTY) {
+        struct rondo_regs r;
+
+        core_get_regs(&r);
+        terrain_rec[10] = key == terrain_base + TERRAIN_AT_EMPTY ? 0 : r.a;
+        gzwrite(terrain_gz, terrain_rec, TERRAIN_RECORD);
+        terrain_base = 0;
+    }
+}
+
 static int exec_hook(void)
 {
     unsigned pc = core_pc();
 
     invincibility(pc);
     if (trace_mode) {
+        if (terrain_gz)
+            terrain_hook(pc);
         trace_hook(pc);
         return 0;
     }
@@ -848,11 +907,19 @@ static int trace(const char *rec_path)
         }
         gzputc(trace_gz, '\n');
     }
+    if (terrain_out && !(terrain_gz = gzopen(terrain_out, "wb6"))) {
+        perror(terrain_out);
+        return 1;
+    }
+    if (terrain_gz)
+        gzputs(terrain_gz, "RONDOTERRAIN1\n");
     trace_mode = true;
     start_core(NULL, &rec.sav, &rec.sav_len);
     for (size_t i = 0; i < rec.n; i++)
         run_frame(rec.frames[i]);
     gzclose(trace_gz);
+    if (terrain_gz)
+        gzclose(terrain_gz);
     f = fopen(trace_input, "wb");
     if (!f) {
         perror(trace_input);
@@ -965,6 +1032,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--keep")) keep = (unsigned)atoi(argv[i + 1]);
         else if (!strcmp(argv[i], "--frames")) frames_mode = atoi(argv[i + 1]) != 0;
         else if (!strcmp(argv[i], "--input")) trace_input = argv[i + 1];
+        else if (!strcmp(argv[i], "--terrain")) terrain_out = argv[i + 1];
         else goto usage;
     }
     if (!strcmp(argv[1], "play"))
@@ -976,6 +1044,6 @@ int main(int argc, char **argv)
 usage:
     fprintf(stderr, "usage: rondoplay play REC [--sav FILE]\n"
                     "       rondoplay replay REC --entries FILE --out DIR [--keep N] [--frames 1]\n"
-                    "       rondoplay trace REC --out TRACE.gz --input INPUT\n");
+                    "       rondoplay trace REC --out TRACE.gz --input INPUT [--terrain TERRAIN.gz]\n");
     return 2;
 }

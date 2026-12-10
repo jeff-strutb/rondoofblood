@@ -7,6 +7,7 @@
 #include "object/object.h"
 #include "player/player_terrain.h"
 #include "object/terrain_grid.h"
+#include "system/dev_terrain.h"
 #include "system/stage.h"
 
 #define FIRST_HANDLED 0x80u
@@ -114,7 +115,9 @@ TerrainPoint stage_tile_read(uint16_t x, uint16_t y)
     TerrainPoint point = { 0, 0, 0 };
     int sx = terrain_world_x((int16_t)x);               /* the point's place in the stage's world, in pixels */
     int sy = terrain_world_y((int16_t)y);
-    uint8_t attribute = terrain_value_at(sx, sy);
+    /* the recorded runs' terrain check may give the original's attribute where its map ring held another cell (a development aid:
+       nothing without RONDO_DEV, system/dev_terrain.h) */
+    uint8_t attribute = dev_terrain_read(x, y, sx, sy, terrain_value_at(sx, sy));
 
     point.across = (uint8_t)((unsigned)sx & 7u);
     point.down = (uint8_t)((unsigned)sy & 7u);

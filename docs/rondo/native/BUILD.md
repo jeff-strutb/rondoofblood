@@ -45,6 +45,7 @@ the system's own calls (POSIX, the linker's sections), and the target takes the 
 | The run's log, and the watchdog's stack sample when updates stop | `system/dev_log.c` | always, in a build with the aids (`~/Library/Logs/Rondo/`, or `RONDO_LOG_FILE`) |
 | Save states (key 1) and invincibility (key 9) | `system/dev_state.c` | `RONDO_STATE`, `RONDO_STATE_DIR` (STATES.md) |
 | The recorded runs' test mode (docs/rondo/VERIFY.md section 5) | `system/dev_trace.c` | `RONDO_TRACE_INPUT`, `RONDO_TRACE_OUT`, `RONDO_TRACE_ENGINE_INPUT` |
+| The recorded runs' terrain check (DEPARTURES.md, "The terrain ring") | `system/dev_terrain.c` | `RONDO_TRACE_TERRAIN`, `RONDO_TRACE_TERRAIN_LOG` |
 | The lockstep record and pad | `system/dev_record.c`, `system/dev_padmap.c` | `RONDO_DEV_RECORD`, `RONDO_DEV_PADMAP` |
 | The development start | `system/dev_start.c` | `RONDO_START_STAGE` and the rest (BOOT.md) |
 | The PSG record and replay | `audio/dev_psg.c` | `RONDO_DEV_PSG`, `RONDO_DEV_PSG_REPLAY` |

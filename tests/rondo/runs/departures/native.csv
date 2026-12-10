@@ -6,3 +6,6 @@ field,from_frame,to_frame,reason
 # reads and its group of zero, stage 7's column of zero) are cases the runs would show as a hang or a wreck in the original; the CD
 # pause and the bonus stage's cleared slots touch the CD track and the script slots and list channels, which no field holds.
 sound_command*,,,"the sound driver runs on the audio thread at the timer's rate (audio/driver.c, PLAN.md 'The sound driver'), so its channels are not game state at a logic frame's end"
+# The terrain ring (DEPARTURES.md): the port's terrain is the stage's own, not the original's 64 by 64 map ring. No field is listed:
+# the test mode gives the original's attribute at each read proven to be the ring's wrap (RONDO_TRACE_TERRAIN, system/dev_terrain.h),
+# so every traced field still compares, and a read that differs and is not proven a wrap is a fault to find.

@@ -13,6 +13,7 @@
 #define RONDO_DEV_TRACE_H
 
 #include <stdbool.h>
+#include <stdint.h>
 
 #include "npce/npce.h"
 
@@ -26,7 +27,10 @@ const npce_input *dev_trace_input(const npce_input *engine);
 void dev_trace_logic_begins(void);
 /* A logic frame's logic has ended: its record is written. */
 void dev_trace_logic_ends(void);
+/* True while a logic frame of the run is in progress; *frame its number. */
+bool dev_trace_frame(uint32_t *frame);
 #else
+static inline bool dev_trace_frame(uint32_t *frame) { (void)frame; return false; }
 static inline bool dev_trace_enabled(void) { return false; }
 static inline const npce_input *dev_trace_input(const npce_input *engine) { return engine; }
 static inline void dev_trace_logic_begins(void) {}

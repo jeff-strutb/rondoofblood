@@ -9,8 +9,9 @@ everything else is made from it here, on this machine's CPU.
       tests/rondo/runs/trace/rondo_trace_fields.h from fields.csv: each traced field's place among the values, the
       names line, and the original's RAM place of each value.
   python3 tools/rondo/runs.py traces [--update] [NAME...]
-      For each run (all, or those named): build/rondo/runs/NAME.trace.gz, the original's trace by logic frame, and
-      tests/rondo/runs/NAME.input, the pads by logic frame for a port to play. Each is checked against manifest.csv
+      For each run (all, or those named): build/rondo/runs/NAME.trace.gz, the original's trace by logic frame,
+      build/rondo/runs/NAME.terrain.gz, every read of the stage's terrain its logic made (a port's terrain check, VERIFY.md
+      section 5), and tests/rondo/runs/NAME.input, the pads by logic frame for a port to play. Each is checked against manifest.csv
       (the same recording must give the same bytes); --update writes the manifest instead.
   python3 tools/rondo/runs.py decomp [NAME...]
       The decomp's checks on each run: the replay's snapshots and frame starts (build/rondo/runs/NAME), every routine
@@ -121,7 +122,8 @@ def traces(args):
 
     def one(name):
         p = subprocess.run([PLAY, "trace", os.path.join(RUNS, name + ".rec"), "--out", os.path.join(OUT, name + ".trace.gz"),
-                            "--input", os.path.join(RUNS, name + ".input")], capture_output=True, text=True, cwd=TOP)
+                            "--input", os.path.join(RUNS, name + ".input"),
+                            "--terrain", os.path.join(OUT, name + ".terrain.gz")], capture_output=True, text=True, cwd=TOP)
         if p.returncode:
             sys.exit(f"runs.py: rondoplay trace {name} failed:\n{p.stderr}")
         return name, p.stderr.strip().splitlines()[-1] if p.stderr.strip() else ""

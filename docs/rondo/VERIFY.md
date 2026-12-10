@@ -159,6 +159,12 @@ A port's **departures** (`tests/rondo/runs/departures/PORT.csv`) name the fields
 does, on purpose, and over which logic frames, each with its reason; the native port's reasons are in
 [native/DEPARTURES.md](native/DEPARTURES.md). Everything not listed must be the same.
 
+**Terrain.** A port whose terrain is the stage's own, not the original's 64 by 64 map ring in video memory, reads other
+terrain wherever the ring held a cell 512 pixels away. `runs.py traces` also writes `build/rondo/runs/NAME.terrain.gz`, every
+terrain read the original's logic made (the point, the ring place, the attribute). The native port's test mode reads it
+(`RONDO_TRACE_TERRAIN`, the file uncompressed) and gives the original's attribute only at reads proven to be the ring's wrap,
+logging each (`RONDO_TRACE_TERRAIN_LOG`); see [native/DEPARTURES.md](native/DEPARTURES.md), "The terrain ring".
+
 ### The fields
 
 `tests/rondo/runs/fields.csv` lists them: the game mode and step, the stage, the character, the frame counter and the

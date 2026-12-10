@@ -107,3 +107,27 @@ Places where the native port deliberately does not do what the record does. Ther
   native/rondo/src/system/stage_modes.c), as ResetGameState then did, one frame earlier. The stage's clear ($58/$5A) needs nothing:
   stage $10's tally runs ResetGameState before those loads (stage_tally.c tally_board).
 - Status: applied.
+
+## The terrain ring (applied)
+
+- Kind: change by Jeff's choice. Jeff, 2026-12-09: "we need true terrain in the port so we can eventually add support for
+  enhancements like widescreen and such. The port should not be replicating the original's arbitrary 64x64 restriction there."
+- Routine: TerrainTileRead 050F:67F (src/rondo/object/terrain.c) and its copies with the same bytes in the other overlays
+  (024F:67F, 05C0:191 and the rest), which every terrain probe of the player and the objects goes through.
+- Record: the read adds the point to the scroll and reads the tile there from the picture's map in video memory, a ring of 64 by
+  64 cells (512 by 512 pixels) that the camera draws the stage into as it moves. A point whose cell the camera has not drawn into
+  the ring (far above or below the screen, or past its sides) reads whatever cell the ring holds at that place: a cell of the
+  stage 512 pixels away along X, Y or both, or a cell left from an earlier room.
+- Native: the read is of the stage's own cells at the point's place in the world (object/terrain_grid.h): the stage has terrain
+  everywhere it has screens, and nothing (the empty screen's kind) where it has none, whatever the camera has drawn.
+- Checked: `rondoplay trace --terrain` (runs.py traces) records every terrain read the original's logic made: the point, the ring
+  place it read, the attribute it found. The port's test mode reads them (`RONDO_TRACE_TERRAIN`, system/dev_terrain.h) and compares
+  each of its own reads. A read that differs is a **wrap** only when it is proven one: the original read the ring place of the
+  port's own cell, and found there the attribute the port's terrain holds at a cell 512 pixels away. In the test mode only, a wrap
+  gives the original's attribute to the game, so that the run is compared past it; the game itself never does. Any other
+  difference is logged as unproven and the port's value is kept.
+- Seen in the recorded runs (2026-12-09): richter 170 wraps, from logic frame 55,760 (stage $06: an item drifting up 34 pixels
+  above the screen met the ring's copy of a wall 512 pixels below and was pushed 6 pixels aside); maria 61, from 28,911. What
+  each changes in play: without the test mode's aid, the run differs from the original from the first wrap on, by what that read
+  did.
+- Status: applied.

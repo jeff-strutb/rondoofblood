@@ -44,9 +44,9 @@ Each was the first logic frame that differed when it was found; after each fix b
    overlapped byte 10, the hit tests' attack power (OBJ_WORK_N), and the swing counted that out and turned the segment to debris.
    `object/stage4_h_own.h` now keeps each byte at the original's column.
 
-**Now the first differences**, both stage $04 with the scroll at $200 in the original and 0 in the port, and slots $10, $11 and
-$20 holding objects the original does not have: richter logic frame 33,697, maria 31,757. The first 33,696 and 31,756 are the
-same in every traced field.
+**Now (2026-12-09): both runs the same as the original in every traced field, end to end** (richter 188,763 logic frames,
+maria 152,631), with the terrain ring's proven wraps given in the test mode (DEPARTURES.md, "The terrain ring"). The fixes after
+the six above are under "Fixed".
 
 ## 2026-12-09, the recorded runs through the port's trace mode
 

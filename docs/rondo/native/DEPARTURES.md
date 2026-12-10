@@ -126,8 +126,9 @@ Places where the native port deliberately does not do what the record does. Ther
   port's own cell, and found there the attribute the port's terrain holds at a cell 512 pixels away. In the test mode only, a wrap
   gives the original's attribute to the game, so that the run is compared past it; the game itself never does. Any other
   difference is logged as unproven and the port's value is kept.
-- Seen in the recorded runs (2026-12-09): richter 170 wraps, from logic frame 55,760 (stage $06: an item drifting up 34 pixels
-  above the screen met the ring's copy of a wall 512 pixels below and was pushed 6 pixels aside); maria 61, from 28,911. What
-  each changes in play: without the test mode's aid, the run differs from the original from the first wrap on, by what that read
-  did.
+- Seen in the recorded runs (2026-12-09, both runs the same as the original end to end with them given): richter 170 wrap
+  reads in 19 logic frames, from 55,760 (stage $06: an item drifting up 34 pixels above the screen met the ring's copy of a wall
+  512 pixels below and was pushed 6 pixels aside); maria 64 in 30 logic frames, from 28,911. No read differs that is not a wrap
+  (0 unproven in either run). Without the test mode's aid, a run differs from the original from its first wrap on, by what that
+  read did: in the game the item drifts on up, where the original's was pushed by a wall that is not there.
 - Status: applied.

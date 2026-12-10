@@ -4,6 +4,23 @@ Logged, not chased: the port is finished first (Jeff, 2026-12-02: "don't bug cha
 the port"). Each entry: what was seen, the run's log, and what the log shows. Run logs are in `~/Library/Logs/Rondo/`, written
 by a build with the development aids (BUILD.md).
 
+## 2026-12-09, run rondo-20261209-195934: Shaft never appears and Richter disappears
+
+Seen (Jeff, playing the macOS build by hand, at HEAD `b2dce380`, with a screenshot): in the fight with Shaft, after the four
+earlier bosses he brings back are beaten, Shaft is meant to appear and fight. Instead Richter disappears and Shaft never shows. The
+screenshot has the curtained hall with its two gold ledges at the right, the HUD (hearts 39, score 0071580, the axe), and neither
+Richter nor Shaft. Not traced. Both recorded runs play the same as the original end to end, so this is a path or a state neither run
+reaches (not yet checked which).
+
+Log (`~/Library/Logs/Rondo/rondo-20261209-195934.log`, 5,619 lines): the last stage starts at update
+75,853 (mode 05 sub-mode 00, then 05, then 01 at 76,048); the stage is in mode 05 sub-mode 01 to the log's end at update 84,181,
+with Jeff's presses reaching the game. Faults, each "the game goes on" (system/fault.h):
+
+- update ~78,350 (after the press at 78,350): `stage12_piece_vx` and `stage12_piece_vy`, index 13 where the table
+  (`data/stage12_tables.c`, piece_speeds) has 8. A piece number past the original's table: the first thing to trace.
+- update ~83,613: `sprite_frame`, frame 71, which the scene did not write.
+- earlier, update ~17,263: `stage5s_boss_health_mark` index 3, bound 2, in an earlier stage.
+
 ## 2026-12-09, Jeff's play: Richter falls through the bridge in stage 2
 
 Seen (Jeff, playing the macOS build by hand, with a screenshot): at the drawbridge in stage 2 (zStage $04; the bridge of balls

@@ -24,6 +24,7 @@ Settled by Jeff, 2026-11-30 ("All as recommended"):
 | 5 | The System Card's font (`ex_getfnt`) | The asset extractor reads the user's own System Card 3.0 (J) image once and packages only the glyphs the game's text uses, for `npce_font`. Nothing ships; the engine never reads a card |
 | 6 | Saves | Native named saves through `npce_save_*`, holding what the original's backup memory files held. No compatibility with the 2 KB backup memory format (NativePCE decision C) |
 | 7 | Routines the overlays repeat | Merged into one native function where the record proves them the same in behaviour; otherwise each stays its own |
+| 8 | What "native" means | **Jeff, 2026-12-09:** a native C game's design, not the original's design in C; correct first by the recorded runs, then native, then enhanced (section 8, "Native design" and "Order of work") |
 
 ## How the conversion is shared between sessions
 
@@ -197,6 +198,44 @@ All of these, for `native/rondo`:
 5. Every live routine of the record has a converted form, merged by proof or its own, or is listed dead with its proof.
 6. Each stage's check has passed; every live routine the harness can run has passed it, and every one it cannot is listed
    with what reaches outside it; the final report lists the bugs the comparisons and plays found and how each was settled.
+7. Both recorded runs (tests/rondo/runs: richter, maria) play through the port the same as the original in every traced field,
+   end to end (`runs.py compare`, docs/rondo/VERIFY.md section 5).
+8. The game is designed as a native C game, not the original's design written in C (below, "Native design").
+
+### Native design (Jeff, 2026-12-09)
+
+Items 1 to 4 ban the machine: registers, addresses, banks. They do not ban the original's *design*, and the port kept it:
+fixed object slots by number, values kept wherever the original had a free byte, quirks of its registers copied exactly
+(`object/stage4_s4_chain.c` has all three). That is the decomp in other words, not a native game. Each of these holds for the
+game's C. `native/checks/design.sh` reports the sites a search can find (rules 1 and 4, and rule 3's named helpers); the
+rest of rules 2 and 3 is checked by reading each area as it is done. On 2026-12-09 it finds 334: 272 slots by number, 1
+quirk helper, 61 comments with 6502 instructions.
+
+1. **Objects by role, not by slot number.** No object slot written as a number in game logic (`g.objects[0x4C]`,
+   `#define SLOT_... 0x..`). An object that others use is held by a named reference taken when it is started, or found by
+   what it is. The object table may stay as the order objects run in: that order is the game's. The player is named, not
+   slot 0.
+2. **Every field holds its own value.** No value kept in a field meant for another (a Y place in a speed, a count in an
+   angle). Each kind's own state is a typed struct of named fields (`Object.own`), each meaning one thing.
+3. **No machine quirk unnamed.** A behaviour that comes from the original's machine, not its design (a register left set
+   that the next loop starts from, a write of part of a value, a slot reached because an index ran past its table) is
+   either:
+   - kept as a named game rule, with what it does to play written beside it (`objects_loop_left_at`, which runs objects
+     twice in a frame, becomes a named rule of the chain bridge, not a register), or
+   - dropped, only when it is proven to change nothing (not merely unseen in the runs).
+4. **Numbers say what they are.** A constant is named by its meaning (the door's world X, not `SCROLL_DOOR_X 0x06B0u`
+   with no unit); hex only for bit patterns, tile and kind codes and the like. Comments say what the game does: no 6502
+   instructions (`LDA`, `STA`, `CLX`) or RAM layout in comments. The `@routine` tag stays as the link to the record.
+
+### Order of work
+
+1. **Correct.** Find and fix by the recorded runs until item 7 holds: the first differing logic frame is traced to its routine,
+   fixed by translating the record faithfully (never tuned until the trace agrees), and both runs replayed from the start
+   after every fix. A subsystem the port rebuilt rather than translated (terrain: world cells for the original's 64 by 64
+   map ring) is made to behave as the record does.
+2. **Native.** Then the design rules, area by area. Each change keeps both runs the same as the original in every traced
+   field; a change that does not altered the game and is undone or fixed.
+3. **Enhance.** Only on the verified, native game (decision 2: designed and shown to Jeff first).
 
 ## 9. What gets deleted
 

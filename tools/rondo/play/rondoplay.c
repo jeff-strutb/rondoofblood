@@ -395,9 +395,11 @@ static void trace_hook(unsigned pc)
     }
     if (pc == 0x4246) {                    /* 69:4246, past the frame's JSR BiosExJoysns: the pad the logic reads */
         /* The frame's video, overlay entries and sound tick come before the read, and can run past the end of the core's
-           video frame: the read then gives the next frame's pad. The pad is taken here, as the game read it. */
+           video frame: the read then gives the next frame's pad. The pad is taken here, as the game read it: the byte the
+           read left in BiosPadState ($2228), not the libretro buttons, which the core changes on the way to the port (with
+           pce_up_down_allowed off, its default, opposite directions held together read as neither). */
         if (logic_open)
-            logic_pad = (uint16_t)((logic_pad & RONDO_NO_DAMAGE) | pce_pad(pad));
+            logic_pad = (uint16_t)((logic_pad & RONDO_NO_DAMAGE) | work[0x2228 - 0x2000]);
         return;
     }
     if (!logic_open)                       /* 69:4279, STZ zFrameBusy: this logic frame's end */

@@ -49,10 +49,21 @@ static uint8_t pad_of(const npce_input *in, unsigned c)
     return p;
 }
 
+/* Opposite directions held together read as neither, as the original's pad gives them (a pad's cross cannot press both; the
+   recorded runs' core, with pce_up_down_allowed off, clears the pair the same way): keys or a stick can hold both. */
+static uint8_t opposites_cleared(uint8_t p)
+{
+    if ((p & (PAD_UP | PAD_DOWN)) == (PAD_UP | PAD_DOWN))
+        p &= (uint8_t)~(PAD_UP | PAD_DOWN);
+    if ((p & (PAD_LEFT | PAD_RIGHT)) == (PAD_LEFT | PAD_RIGHT))
+        p &= (uint8_t)~(PAD_LEFT | PAD_RIGHT);
+    return p;
+}
+
 void pad_read(const npce_input *input)
 {
     for (unsigned c = 0; c < PADS; c++) {
-        uint8_t held = pad_of(input, c);
+        uint8_t held = opposites_cleared(pad_of(input, c));
 
         if (c == 0)
             (void)dev_padmap_find(&held);

@@ -123,7 +123,10 @@ first after power-on.
 A logic frame's pad in `NAME.input` is the one its logic read: the recording's pad as FrameInterrupt's call of the
 BIOS's pad read returns (69:4246). In the core a frame's interrupt can begin in one video frame of the recording and
 reach the read in the next, so this is not always the pad of the frame the interrupt began in (until 2026-12-09 the
-input took that one, and 1,525 of richter's logic frames and 4,798 of maria's had the pad a frame late).
+input took that one, and 1,525 of richter's logic frames and 4,798 of maria's had the pad a frame late). It is the byte that
+read left in BiosPadState ($2228), not the core's buttons: the core (pce_up_down_allowed off, its default) clears opposite
+directions held together on the way to the game, so Left and Right together read as neither (until 2026-12-09 the input took
+the buttons, and 295 of richter's logic frames and 865 of maria's had a pad the game did not read).
 
 ### What a port provides
 

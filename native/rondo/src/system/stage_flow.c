@@ -9,6 +9,7 @@
 #include "object/object.h"
 #include "player/player_camera.h"
 #include "player/player_internal.h"
+#include "system/dev_state.h"
 #include "system/fault.h"
 #include "system/layers.h"
 #include "system/pad.h"
@@ -400,23 +401,41 @@ static WaitRun cleared_leave(void)
  */
 WaitRun stage_sub_cleared(void)
 {
-    g.wave_counter++;                           /* the frame counted before the way out (INC zWaveCounter, 024D:400) */
+    /* the frame counted once before the way out (INC zWaveCounter, 024D:400): a way that waits (the restart's screen clear, a
+       step's objects) is entered again on the frames it waits, which are the same logic frame */
+    static uint8_t counted;
+    STATE_KEEP_LOCAL(counted);
+    WaitRun run;
+
+    if (!counted) {
+        g.wave_counter++;
+        counted = 1;
+    }
     switch (g.clear_kind) {
     case CLEAR_RESTART:
-        return restart_in_place();
+        run = restart_in_place();
+        break;
     case CLEAR_FINISH:
-        return cleared_finish();
+        run = cleared_finish();
+        break;
     case CLEAR_LEAVE:
-        return cleared_leave();
+        run = cleared_leave();
+        break;
     case CLEAR_WALK:
-        return stage_cleared_walk();
+        run = stage_cleared_walk();
+        break;
     case CLEAR_DOOR:
-        return stage_cleared_door();
+        run = stage_cleared_door();
+        break;
     default:
         /* StageClearedByKind's table at $8409 (sector 0x24D offset 0x409) has 5 words, $8413 $8458 $85DB $8675 $870A; then $0920 $2040 are not routines */
         fault("stage_sub_cleared", "clear kind", g.clear_kind, 5);
-        return WAIT_DONE;
+        run = WAIT_DONE;
+        break;
     }
+    if (run != WAIT_ON)
+        counted = 0;
+    return run;
 }
 
 /* ---- the death: sub-mode 4 ---- */

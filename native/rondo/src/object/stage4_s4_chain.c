@@ -23,12 +23,15 @@
 #define CHAIN_LAST(o) (OBJECT_OWN(Stage4ChainLink, o)->last)
 #define CHAIN_FRAME(o) (OBJECT_OWN(Stage4ChainLink, o)->frame)
 
-/* From the swing on, a link keeps its Y within the screen (state 4 puts its place within the screen back from it, less the shake). The original kept the
-   Y's low byte in the Y speed's high byte, which nothing else reads: the speed is set whole from an angle (set_velocity_from_angle)
-   or to 0 before it is next used, and the object loop and this kind's other states read no Y speed of it. Here it is the link's own
-   field. */
-static inline uint8_t object_chain_base_y(const Object *o) { return OBJECT_OWN(const Stage4ChainLink, o)->base_y; }
-static inline void object_set_chain_base_y(Object *o, uint8_t y) { OBJECT_OWN(Stage4ChainLink, o)->base_y = y; }
+/* From the swing on, a link keeps its Y within the screen (state 4 puts its place within the screen back from it, less the shake),
+   where the original keeps it: in the Y speed's high byte (LDA OBJ_Y_LO,X / STA OBJ_VY_HI,X), the speed's fraction left as it was.
+   The swing and the rope's start write it, and the shake's anchors (slots $4C and $51, whatever kind they hold) have theirs written
+   the same way. */
+static inline uint8_t object_chain_base_y(const Object *o) { return (uint8_t)((uint16_t)o->vy >> 8); }
+static inline void object_set_chain_base_y(Object *o, uint8_t y)
+{
+    o->vy = (int16_t)(uint16_t)((unsigned)y << 8 | ((uint16_t)o->vy & 0xFFu));
+}
 
 /* A speed of `pixels` whole pixels a frame (8.8). */
 static inline uint16_t whole_pixels_speed(uint8_t pixels) { return (uint16_t)(pixels * 0x100u); }
@@ -172,9 +175,13 @@ static void start_ahead_of_slot(unsigned slot)
     CHAIN_WAY(ahead) = 0x04;
 }
 
-/* The chain's last screen draw: two strips of sixteen map entries. */
-static void draw_strips(void)
+/* The chain's last screen draw: two strips of sixteen map entries, and the bridge's terrain under them. The original wrote the strips
+   into the picture's ring, where its terrain is read; the ring place stands for one cell in every 64 of the section's width, and the
+   cells meant are the ones by the chain: the writer's place is the anchor's (the object that runs this, `slot`). */
+static void draw_strips(unsigned slot)
 {
+    const Object *o = &g.objects[slot];
+
     npce_map_entry entries[2 * STRIP_WORDS];
 
     for (unsigned i = 0; i < 2 * STRIP_WORDS; i++)
@@ -187,8 +194,10 @@ static void draw_strips(void)
 
         for (unsigned i = 0; i < 2 * STRIP_WORDS; i++)
             kinds[i] = stage4_chain_kind((uint8_t)i);
+        terrain_anchor_world(terrain_world_x(object_px_x_signed(o)), terrain_world_y(object_px_y_signed(o)));
         terrain_cells(a, kinds, STRIP_WORDS);
         terrain_cells(b, kinds + STRIP_WORDS, STRIP_WORDS);
+        terrain_anchor_clear();
     }
 }
 
@@ -276,7 +285,10 @@ void stage4_chain_swing(unsigned slot)
     CHAIN_COUNT(o) = 0x18;
     object_set_chain_base_y(&g.objects[SLOT_ANCHOR_A], object_px_y_in_screen(&g.objects[SLOT_ANCHOR_A]));
     object_set_chain_base_y(&g.objects[SLOT_ANCHOR_B], object_px_y_in_screen(&g.objects[SLOT_ANCHOR_B]));
-    draw_strips();
+    draw_strips(slot);
+    /* the strips' loop counts X from 0 (CLX) to $20 and the routine returns with it there: the object loop goes on from slot $21,
+       running slots $21 on again this frame (in the run, $21 and $22, the anchor now in state 4) */
+    objects_loop_left_at(2u * STRIP_WORDS);
 }
 
 /*

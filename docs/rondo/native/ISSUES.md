@@ -8,8 +8,45 @@ by a build with the development aids (BUILD.md).
 
 Seen (Jeff, playing the macOS build by hand, with a screenshot): at the drawbridge in stage 2 (zStage $04; the bridge of balls
 on its chain over the water), the stage walks Richter onto the bridge and he falls through it, off the world, and dies; then it
-goes on as if he walked off the bridge and died again, over and over, with him no longer on screen. Not yet traced: neither run
-reaches stage 2 in step with the original yet (below).
+goes on as if he walked off the bridge and died again, over and over, with him no longer on screen.
+
+Traced (2026-12-09, both runs): the same fall, at richter's logic frame 27,623 and maria's 26,206, after the bridge comes down.
+The bridge's terrain had been written to the wrong cells; fixed (below, "The bridge's terrain"). Both runs now cross it in step
+with the original. Not yet seen on screen by hand.
+
+## 2026-12-09, the recorded runs: the first differences found and fixed, in order
+
+Each was the first logic frame that differed when it was found; after each fix both runs traced the same up to it or further.
+
+1. **Richter falls at the room change (richter 19,514, stage 1).** The original's room change (StageClearedNextRoom 024D:513)
+   sets zField8E bit 1 (keep the player where he walked to) and, for raster effects $0E and $0F, calls SetUpStageScrollTwice
+   (050E:0FB), which keeps zField8E on the stack across its first two loads of the entry, so only the last load takes the bit.
+   The port's reload took the bit on its first load, so the last one put Richter at the entry's start ($20, $9A), in the air.
+   `system/stage_start.c` now has one set-up for InitStage and SetUpStageScrollTwice, with the flags kept across the first two
+   loads, the first set-up run and the second only when the effect has one.
+2. **The wave counter in the cleared stage (richter 16,596, seen at 20,148).** StageClearedByKind (024D:400) counts zWaveCounter
+   once a logic frame; the port counted it again each time a waiting way out was entered again, two ahead after the walk out,
+   and stage 1's drip (kind $9E, by the counter) came a frame wrong. `system/stage_flow.c` counts it once a logic frame.
+3. **Opposite directions in the inputs (maria 17,289, richter 26,112).** The input, not the port: the runs' core (Beetle PCE,
+   pce_up_down_allowed off by default) clears Left and Right, or Up and Down, held together before the game reads them, and
+   `rondoplay trace` stored the libretro buttons before that. It now stores the pad the game read (BiosPadState, $2228, at
+   69:4246), and the inputs and manifest were made again (`runs.py traces --update`): 295 of richter's pads and 865 of maria's
+   changed, none with opposite directions left, and the original's traced values are the same in every frame. The port's
+   `system/pad.c` also clears opposite directions, as a pad does, for keys or a stick that can hold both.
+4. **The bridge chain's kept Y (both runs, stage $04, richter 27,496).** Kind $39 keeps a link's Y in its Y speed's high byte
+   (SwingSlotChain07DF, ShakeAnchorOrSag07DF), a traced field; the port kept it in a field of its own. It now uses the byte.
+5. **The bridge's last draw (richter 27,561 and 27,623).** Two things in SwingSlotChain07DF's end: its strip loop leaves X at
+   $20, so the object loop goes on from slot $21 and runs $21 and $22 again that frame (`object/loop.c` objects_loop_left_at);
+   and the strips' terrain goes to ring column 44, which the section's map holds more than once, so with no writer's place the
+   port wrote the first such cells (a `cell_in_box` fault), not the bridge's, and Richter fell through. The write now takes the
+   anchor's place.
+6. **The chain segments break too soon (richter 28,657).** Kind $35's own state was laid out with 16-bit fields, so its radius
+   overlapped byte 10, the hit tests' attack power (OBJ_WORK_N), and the swing counted that out and turned the segment to debris.
+   `object/stage4_h_own.h` now keeps each byte at the original's column.
+
+**Now the first differences**, both stage $04 with the scroll at $200 in the original and 0 in the port, and slots $10, $11 and
+$20 holding objects the original does not have: richter logic frame 33,697, maria 31,757. The first 33,696 and 31,756 are the
+same in every traced field.
 
 ## 2026-12-09, the recorded runs through the port's trace mode
 
@@ -26,13 +63,8 @@ so the game read the next video frame's pad. `rondoplay trace` now takes the pad
 and the manifest were made again (`runs.py traces --update`): 1,525 of richter's logic frames and 4,798 of maria's have a
 different pad, and the original's traced values are the same in every frame.
 
-**Now the first differences**, both in stage 1 (mode 05, stage $02):
-
-- richter, logic frame 19,514: the scroll wraps from $1FF to 0 as Richter walks left; the original leaves him at X $22,
-  Y $A2 and he walks on (state 1); the port puts him at X $20, Y $9A and he falls (state 4). The first 19,513 logic frames
-  are the same in every traced field.
-- maria (Richter's part of it), logic frame 17,289: the scroll at $2E4 in the original, $2E6 in the port, the player's state
-  0 against 1, and every object two or three pixels apart. The first 17,288 are the same.
+The first differences after this were richter's logic frame 19,514 and maria's 17,289, both in stage 1; they and those after
+them are in the entry above.
 
 ## 2026-12-09, found while moving the stop checks to the fault module (system/fault.h), not chased
 

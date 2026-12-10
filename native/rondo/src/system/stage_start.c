@@ -260,6 +260,34 @@ static void load_stage_entry(uint8_t saved_screen, uint8_t saved_x)
  * scroll state once more and loads the entry.
  * WAITS: the screen clear's blank.
  */
+/* The entry loaded with g.stage_flags kept across it (the original's PHA of zField8E before LoadStageEntry, PLA after): the
+   bit that keeps the player where he is stays set for a later load. */
+static void load_entry_keeping_flags(uint8_t saved_screen, uint8_t saved_x)
+{
+    uint8_t flags = g.stage_flags;
+
+    load_stage_entry(saved_screen, saved_x);
+    g.stage_flags = flags;
+}
+
+/* InitStage's body from its block clears on, and SetUpStageScrollTwice's after it keeps the camera's X: the scroll state
+   cleared and the entry loaded (flags kept) for the first set-up; when the raster effect has one, cleared and loaded (flags
+   kept) again for the second; then cleared once more and loaded, this last load alone taking the bit that keeps the player. */
+static void scroll_set_up_twice(uint8_t screen, uint8_t x)
+{
+    clear_scroll_state();
+    g.objects[0].sprite_flip = 0;
+    load_entry_keeping_flags(screen, x);
+    stage_setup_scroll_first();
+    if (stage_raster_has_second_setup(g.raster_effect)) {
+        clear_scroll_state();
+        load_entry_keeping_flags(screen, x);
+        stage_setup_scroll_second();
+    }
+    clear_scroll_state();
+    load_stage_entry(screen, x);
+}
+
 WaitRun stage_init(void)
 {
     static uint8_t at;
@@ -278,19 +306,7 @@ WaitRun stage_init(void)
     if (run == WAIT_ON)
         return run;
     at = 0;
-    clear_scroll_state();
-    g.objects[0].sprite_flip = 0;
-    load_stage_entry(screen, x);
-    stage_setup_scroll_first();
-    {
-        if (stage_raster_has_second_setup(g.raster_effect)) {
-            clear_scroll_state();
-            load_stage_entry(screen, x);
-            stage_setup_scroll_second();
-        }
-    }
-    clear_scroll_state();
-    load_stage_entry(screen, x);
+    scroll_set_up_twice(screen, x);
     return WAIT_DONE;
 }
 
@@ -443,11 +459,8 @@ void stage_entry_reload(void)
     load_stage_entry(screen, x);
     g.stage_flags = flags;
     if (g.raster_effect == 0x0E || g.raster_effect == 0x0F) {
-        clear_scroll_state();
-        load_stage_entry(screen, x);
-        stage_setup_scroll_second();
-        clear_scroll_state();
-        load_stage_entry(screen, x);
+        /* JSR SetUpStageScrollTwice (050E:0FB): the camera's X kept as the entry just left it, then InitStage's body */
+        scroll_set_up_twice(g.x_hi_screen[0], scroll_px_in_screen(g.scroll_x[0]));
     } else if (g.camera_mode == 0x0D || g.camera_mode == 0x11) {
         stage_setup_scroll_first();
         load_stage_entry(screen, x);

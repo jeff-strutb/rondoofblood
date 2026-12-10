@@ -91,8 +91,17 @@ static bool slowed_this_frame(const Object *o, ObjectTablesStage stage)
  * state dispatches at once. At the end, every fourth wave tick it starts the next script of the overlay's cue table.
  * WAITS: no.
  */
+/* The slot a handler left the loop's X at, when it left it elsewhere than its own (the loop's INX goes on from there); -1 none. */
+static int loop_left_at = -1;
+
+void objects_loop_left_at(unsigned slot)
+{
+    loop_left_at = (int)slot;
+}
+
 void objects_run_with(const ObjectStage *stage)
 {
+    loop_left_at = -1;
     for (unsigned slot = OBJECT_FIRST_ENEMY; slot < OBJECT_END; slot++) {
         Object *o = &g.objects[slot];
 
@@ -126,6 +135,10 @@ void objects_run_with(const ObjectStage *stage)
                 continue;
         }
         stage->dispatch(slot);
+        if (loop_left_at >= 0) {
+            slot = (unsigned)loop_left_at;      /* the loop's INX and its compare with $58 go on from the X the handler left */
+            loop_left_at = -1;
+        }
     }
     if ((g.wave_counter & 0x03) == 0) {
         script_slot_start(0, 4, loop_cue_script(stage->tables, g.object_cue_index));

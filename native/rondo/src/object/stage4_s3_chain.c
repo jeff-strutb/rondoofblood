@@ -25,12 +25,41 @@
    tests' hit kind). */
 /* The whole part of an 8.8 value (an angle, as the original's high byte). */
 static inline uint8_t fixed_whole(uint16_t value) { return (uint8_t)(value / 256u); }
-static inline uint16_t object_segment_angle(const Object *o) { return OBJECT_OWN(const Stage4Segment, o)->angle; }
-static inline void object_set_segment_angle(Object *o, uint16_t angle) { OBJECT_OWN(Stage4Segment, o)->angle = angle; }
-static inline uint16_t object_segment_phase(const Object *o) { return OBJECT_OWN(const Stage4Segment, o)->phase; }
-static inline void object_set_segment_phase(Object *o, uint16_t phase) { OBJECT_OWN(Stage4Segment, o)->phase = phase; }
-static inline uint16_t object_segment_radius(const Object *o) { return OBJECT_OWN(const Stage4Segment, o)->radius; }
-static inline void object_set_segment_radius(Object *o, uint16_t radius) { OBJECT_OWN(Stage4Segment, o)->radius = radius; }
+/* An 8.8 value from its two bytes, and back. */
+static inline uint16_t fixed_of(uint8_t whole, uint8_t fraction) { return (uint16_t)((unsigned)whole << 8 | fraction); }
+static inline uint16_t object_segment_angle(const Object *o)
+{
+    const Stage4Segment *s = OBJECT_OWN(const Stage4Segment, o);
+
+    return fixed_of(s->angle_whole, s->angle_fraction);
+}
+static inline void object_set_segment_angle(Object *o, uint16_t angle)
+{
+    OBJECT_OWN(Stage4Segment, o)->angle_whole = fixed_whole(angle);
+    OBJECT_OWN(Stage4Segment, o)->angle_fraction = (uint8_t)angle;
+}
+static inline uint16_t object_segment_phase(const Object *o)
+{
+    const Stage4Segment *s = OBJECT_OWN(const Stage4Segment, o);
+
+    return fixed_of(s->phase_whole, s->phase_fraction);
+}
+static inline void object_set_segment_phase(Object *o, uint16_t phase)
+{
+    OBJECT_OWN(Stage4Segment, o)->phase_whole = fixed_whole(phase);
+    OBJECT_OWN(Stage4Segment, o)->phase_fraction = (uint8_t)phase;
+}
+static inline uint16_t object_segment_radius(const Object *o)
+{
+    const Stage4Segment *s = OBJECT_OWN(const Stage4Segment, o);
+
+    return fixed_of(s->radius_whole, s->radius_fraction);
+}
+static inline void object_set_segment_radius(Object *o, uint16_t radius)
+{
+    OBJECT_OWN(Stage4Segment, o)->radius_whole = fixed_whole(radius);
+    OBJECT_OWN(Stage4Segment, o)->radius_fraction = (uint8_t)radius;
+}
 #define SEGMENT_SWINGS(o) (OBJECT_OWN(Stage4Segment, o)->swings)
 #include "object/stage4_s3_chain_own.h"   /* its own state's view: ChainEmitter */
 #include "system/fault.h"

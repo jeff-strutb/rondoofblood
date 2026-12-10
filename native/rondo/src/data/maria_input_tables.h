@@ -21,6 +21,7 @@ uint8_t maria_item_cost(unsigned item);                 /* hearts (a number) an 
 uint8_t maria_item_crash_list(unsigned item);           /* the sound list an item's crash starts (9): a list number */
 uint8_t maria_item_crash_script(unsigned item);         /* the script an item's crash starts (9): a script number */
 uint8_t maria_item_second_cost(unsigned item);          /* the hearts a second item in flight needs (9) */
+uint8_t maria_item_throw_cost(unsigned item);           /* the hearts an item's throw asks and costs (9): not its crash's */
 uint8_t maria_item_use_list(unsigned item);             /* the sound list a throw's first use starts (9): a list number */
 uint8_t maria_item_use_script(unsigned item);           /* the script a throw's first use starts (9): a script number */
 int16_t maria_turn_walk_speed(unsigned facing);              /* her X speed on a turn on the ground, by facing */

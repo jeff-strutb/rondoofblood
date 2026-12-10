@@ -65,6 +65,7 @@ C8(item_costs, MIT_ITEM_COSTS)
 T8(item_crash_lists, MIT_ITEM_CRASH_LISTS)
 T8(item_crash_scripts, MIT_ITEM_CRASH_SCRIPTS)
 C8(item_use_second_costs, MIT_ITEM_USE_SECOND_COSTS)
+C8(item_use_costs, MIT_ITEM_USE_COSTS)
 T8(item_use_lists, MIT_ITEM_USE_LISTS)
 T8(item_use_scripts, MIT_ITEM_USE_SCRIPTS)
 T16(walk_speeds, MIT_WALK_SPEEDS)
@@ -137,6 +138,7 @@ static void emit(void)
     u8("item_crash_lists", ITEMS, item_crash_lists);
     u8("item_crash_scripts", ITEMS, item_crash_scripts);
     u8("item_use_second_costs", ITEMS, item_use_second_costs);
+    u8("item_use_costs", ITEMS, item_use_costs);
     u8("item_use_lists", ITEMS, item_use_lists);
     u8("item_use_scripts", ITEMS, item_use_scripts);
     i16("walk_speeds", 2, walk_speeds);

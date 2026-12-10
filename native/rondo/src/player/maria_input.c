@@ -351,17 +351,18 @@ static bool throw_item(void)
             return false;
     }
     g.attack_kind = ATTACK_BY_THROW;
-    HEARTS = player_hearts_subtract(HEARTS, maria_item_cost(item));
+    HEARTS = player_hearts_subtract(HEARTS, maria_item_throw_cost(item));
     start_item_delay();
     return true;
 }
 
-/* The item's hearts, then its throw (an item of 2 and up with the hearts it costs); else the plain attack, and the delay. */
+/* The item's hearts, then its throw (an item of 2 and up with the hearts its throw costs, MariaItemThrowCosts: not the crash's
+   MariaItemCosts); else the plain attack, and the delay. */
 static void use_item_throw(void)
 {
     uint8_t item = ITEM_IN_HAND;
 
-    if (HEARTS >= maria_item_cost(item) && item >= ITEM_THROWN_FIRST && throw_item())
+    if (HEARTS >= maria_item_throw_cost(item) && item >= ITEM_THROWN_FIRST && throw_item())
         return;
     g.attack_kind = 0;
     start_item_delay();

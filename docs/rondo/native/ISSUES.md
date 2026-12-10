@@ -129,6 +129,11 @@ started has a handler. Pad presses reach the game (`pad press 40` from update 17
 - 2026-12-09, maria 64,237 (stage $08, the sliding block kind $32 struck once): SlideInThenRideOrFall0D5D (0D5D:084). It keeps its
   offset from the player while it rides with him in its speeds' fraction bytes (STA OBJ_VX_LO, OBJ_VY_LO), traced fields; the
   port kept them in fields of its own, so its traced speeds differed. `object/stage8_blocks.c` keeps them where the original does.
+- 2026-12-09, maria 69,697 (stage $08, her item thrown with Up and II): MariaUseItem (01E0:442). A throw asks for and costs the
+  hearts of MariaItemThrowCosts ($BCDE: item 2 costs 3), not those of the crash (MariaItemCosts, $BD4A: item 2's is 20); the port
+  read the crash's, so with 16 hearts she gave her plain attack instead of throwing. `data/maria_input_tables.h`
+  maria_item_throw_cost reads the throw's table (generated from the disc, tools/tablegen/gen_maria_input.c). Both runs are then
+  the same as the original in every traced field, end to end: phase 1 is done.
 
 - 2026-12-05: the stage 0 issues of run rondo-20261202-195308 (boss and its weapons not drawn, the carriage in pieces, no horses,
   dark-blue rectangles) are not in the current build: a headless run of stage 0 with shots (3000 updates) set beside the original's

@@ -36,6 +36,7 @@ typedef struct MariaInputData {
     uint8_t item_crash_lists[MARIA_INPUT_ITEMS];
     uint8_t item_crash_scripts[MARIA_INPUT_ITEMS];
     uint8_t item_use_second_costs[MARIA_INPUT_ITEMS];       /* hearts, a number */
+    uint8_t item_use_costs[MARIA_INPUT_ITEMS];              /* hearts, a number */
     uint8_t item_use_lists[MARIA_INPUT_ITEMS];
     uint8_t item_use_scripts[MARIA_INPUT_ITEMS];
     int16_t walk_speeds[2];                                 /* X speeds (8.8, signed) */

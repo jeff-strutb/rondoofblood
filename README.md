@@ -2,8 +2,10 @@
 
 **Started November 3, 2026. Decompilation complete November 28, 2026:** every
 routine the code map finds in the game and in the System Card is filed as
-assembly and typed C, M1 and M2 100%. Next: NativePCE, a PC Engine engine like
-nativeshvc, and the native, platform-agnostic version built against it. The game is decompiled twice, to one standard:
+assembly and typed C, M1 and M2 100%. The native game, **Rondo of Blood
+Remastered**, is built on NativePCE (a PC Engine engine like nativeshvc) and
+plays both recorded runs of the original the same as the original, end to end
+([below](#the-native-game-rondo-of-blood-remastered)). The game is decompiled twice, to one standard:
 
 | | Decompilation | Exact when |
 |---|---|---|
@@ -41,6 +43,94 @@ CC0 asserts nothing over the reconstructed game, and it gives everything
 that is mine to the public domain, with a fallback licence for countries
 where copyright cannot be waived outright. That fallback is why CC0 was
 chosen over the Unlicense, which has the same intent but no fallback.
+
+## The native game: Rondo of Blood Remastered
+
+`native/rondo` is the game on NativePCE. Each `update` is one 60 Hz frame of
+the original's work; `draw` describes the picture from the game's state. The
+game's C reaches the engine only through its calls (`npce_*`): no register
+file, no translation layer, no imitated video controller, PSG, CD unit or
+System Card, and no disc read at run time (the game's data is extracted once
+from the player's own disc and card). The engine runs no processor
+instructions. The plan, its decisions and its progress are in
+[docs/rondo/native/PLAN.md](docs/rondo/native/PLAN.md).
+
+There is no original mode (decision 2): the enhanced game is the native game.
+The game's logic is the original's, so a wrong value, a misplaced object or a
+missing sound is a bug. The work goes in three phases (decision 8, Jeff,
+2026-12-09): **correct** by the recorded runs, then **native** in design,
+then **enhanced**.
+
+### Progress
+
+| Phase | State |
+|---|---|
+| Converted | The whole game, boot to ending, both characters and every stage and route, with no stand-in left ([STANDINS.md](docs/rondo/native/STANDINS.md)): 409 game C files (about 148,000 lines with headers) carrying 6,179 of the record's routine tags (copies the overlays repeat are merged, decision 7; the rest are listed dead with their proof) |
+| 1. Correct | **Done, 2026-12-09.** Both recorded runs of the original (`tests/rondo/runs`: richter, 188,763 logic frames; maria, 152,631) play through the port the same as the original in every one of the 993 traced values a frame, end to end (`runs.py compare`, [VERIFY.md](docs/rondo/VERIFY.md) section 5). The fixes that got there are in [ISSUES.md](docs/rondo/native/ISSUES.md) |
+| 2. Native | Not started. `native/checks/design.sh` finds 334 sites of the original's design still in the C: 272 object slots by number, 1 machine quirk kept as a helper, 61 comments naming 6502 instructions; rules 2 and 3 also need each area read |
+| 3. Enhanced | Not started: each feature is designed and shown to Jeff before it is built |
+
+**True terrain.** The port reads the stage's own terrain, everywhere the
+stage has screens, not the original's 64 by 64 map ring in video memory, so
+that enhancements such as a wider screen can come (Jeff, 2026-12-09). Where
+the ring held a cell 512 pixels away instead, the original read differently:
+170 reads in richter's run and 64 in maria's, every one proven a wrap and
+none unexplained. The runs' test mode gives the original's value at those
+reads only so that the comparison goes on past them; the game itself never
+does ([DEPARTURES.md](docs/rondo/native/DEPARTURES.md), "The terrain ring").
+
+### Not done
+
+- **Native design (phase 2):** the 334 sites above, and the reading of every
+  area for fields holding another's value and machine quirks kept unnamed.
+- **Object state layouts:** 31 kinds' own-state views have 16-bit fields
+  the compiler places off the original's columns, with no check of their
+  places; four of the phase 1 fixes were this kind of fault. Most lie in
+  stages neither run reaches.
+- **What the runs do not vouch for:** code neither recorded run reaches (the
+  other routes, secret stages, bosses beaten another way, game overs) is
+  converted but checked only by reading and by the per-routine checks of the
+  decomp.
+- **Platforms:** built on macOS (Metal, and headless) and, earlier, Linux
+  (Vulkan); Windows is checked by compiling every game file against its
+  headers (`portable.sh` with mingw-w64), not run. No builder or package yet.
+- **The hardware finder** (`npce-find-hardware`) lists 61 raster lines for
+  review (the stages' raster effects, kept as per-line state for
+  `npce_lines`).
+- **Enhancements:** none yet.
+
+### Building it from source
+
+The build expects NativePCE's checkout beside this one (`../nativepce`) and
+the disc and System Card in `references/` ([below](#reference-disc-you-supply-not-tracked-in-git)):
+
+```sh
+NPCE_ROOT=../nativepce python3 native/rondo/tools/extract_assets.py \
+  "references/Akumajou Dracula X - Chi no Rondo (Japan)" "references/[BIOS] Super CD-ROM System (Japan) (En) (v3.0).pce"
+  # writes native/rondo/assets and gen/ (the game's tables); each input checked by SHA-1
+cmake -S native/rondo -B build/rondo/native/macos -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DNPCE_ROOT=../nativepce -DNPCE_HOST=macos -DNPCE_RENDER=metal
+cmake --build build/rondo/native/macos
+```
+
+A Debug build (or `-DRONDO_DEV=ON`) adds the development aids: the run's log,
+save states, development starts and the recorded runs' test mode
+([BUILD.md](docs/rondo/native/BUILD.md)). The game without them is portable
+C11 on the engine alone.
+
+### Checks
+
+```sh
+python3 tools/rondo/runs.py traces       # the original's traces and terrain reads of both runs (build/rondo/runs)
+RONDO_TRACE_INPUT=tests/rondo/runs/richter.input RONDO_TRACE_OUT=richter.trace \
+RONDO_TRACE_TERRAIN=richter.terrain \
+  build/rondo/native/debug/rondo.app/Contents/MacOS/rondo --headless --updates 400000
+python3 tools/rondo/runs.py compare richter richter.trace --departures tests/rondo/runs/departures/native.csv
+sh native/checks/design.sh --count       # the native design sites left
+sh native/checks/portable.sh cc          # every game file as ISO C11 alone
+```
+
+(`richter.terrain` is `build/rondo/runs/richter.terrain.gz` uncompressed.)
 
 ## The Decompilation Standard
 
@@ -167,8 +257,8 @@ number in this file.
 | Short of perfect | 31 B in two routines (0A9C:31D, 0BFF:1C3) are M1 only: they store into RAM nothing reads, so those operands stay unnamed until the code proves what that RAM is |
 | Typed C | No C is written instruction by instruction any more; the instruction-step header is gone. Registers and flags remain only where a value really passes through them, in the `abi_` wrappers, and where a state dispatcher hands the slot over in X. Every lift was read back against its assembly by a second writer (well over 2,000 routines; 17 defects found and fixed, besides those the lifters found in older C) |
 
-Next, after the C: NativePCE, a PC Engine equivalent of nativeshvc, and then the native conversion
-built against it, as Stunt Race FX and Aladdin were.
+After the C: NativePCE, a PC Engine equivalent of nativeshvc, and the native conversion built
+against it, as Stunt Race FX and Aladdin were ([Rondo of Blood Remastered](#the-native-game-rondo-of-blood-remastered)).
 
 The C filed before 2026-11-27 was written under an earlier process of
 gates and runners, which is kept on the branch `shelf/gates-runners` and
@@ -206,6 +296,9 @@ python3 tools/rondo/huc.py build/rondo/disc/track02.bin --org 0x3000 --offset 0x
                             object, system, and the headers in include/
     asm/rondo/              the ASM decompilation, bit exact, same areas
     syscard/                the System Card's own decompilation (src/, asm/, include/, tools/)
+    native/rondo/           Rondo of Blood Remastered, the native game on NativePCE (src/, tools/)
+    native/checks/          its design and portability checks
+    tests/rondo/runs/       the recorded runs of the original, for checking a port
     config/rondo/           symbols, records, disc tables
     tools/rondo/            disc, image build and compare, decoder, readers, name generators
     tools/toolchains/       pinned cc65 (fetched by setup.sh)

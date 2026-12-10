@@ -231,8 +231,10 @@ quirk helper, 61 comments with 6502 instructions.
 
 1. **Correct.** Find and fix by the recorded runs until item 7 holds: the first differing logic frame is traced to its routine,
    fixed by translating the record faithfully (never tuned until the trace agrees), and both runs replayed from the start
-   after every fix. A subsystem the port rebuilt rather than translated (terrain: world cells for the original's 64 by 64
-   map ring) is made to behave as the record does.
+   after every fix. A subsystem the port rebuilt rather than translated is made to behave as the record does, except terrain:
+   **Jeff, 2026-12-09:** the port keeps true terrain (the stage's world cells, not the original's 64 by 64 map ring, so that
+   enhancements such as a wider screen can come). Where the ring answered otherwise, the read is proven a wrap and the test
+   mode gives the original's value there so the runs compare past it (DEPARTURES.md, "The terrain ring").
 2. **Native.** Then the design rules, area by area. Each change keeps both runs the same as the original in every traced
    field; a change that does not altered the game and is undone or fixed.
 3. **Enhance.** Only on the verified, native game (decision 2: designed and shown to Jeff first).

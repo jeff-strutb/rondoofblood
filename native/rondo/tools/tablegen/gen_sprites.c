@@ -9,8 +9,10 @@
  *
  * Context: a scene that reads the low half of bank $0A, where the tables lie (a scene reads it whole or not at all: the generator
  * fails on a part), alone over banks of a fill; a stage's third scene after the character's scene and the stage's scene for the
- * character, as StageLoad loads them, for each character. Each is decoded over two fills: a set pointer, a frame pointer, a
- * description or a draw order whose bytes differ between them was not written by the context, and is printed unknown.
+ * character, as StageLoad loads them, for each character; the boss rush's scene ($5E, which only stage $0C's boss rush asks for:
+ * object/stage12_more.c, system/stage_modes.c) after that stage's three, for each character, as its set table points at the
+ * character's frames those left. Each is decoded over two fills: a set pointer, a frame pointer, a description or a draw order whose
+ * bytes differ between them was not written by the context, and is printed unknown.
  */
 #include <stdlib.h>
 #include <string.h>
@@ -37,6 +39,8 @@
 #define ORDERS 128u
 #define ORDER_BYTES 0x58u
 #define FILLS 2u
+#define BOSS_SCENE 0x5Eu                /* system/stage_modes.c SCENE_BOSS: loaded over a stage's scenes */
+#define BOSS_STAGE 12u                  /* the stage whose boss rush loads it: $0C, not a secret stage */
 
 void loaded_fill(uint8_t value);        /* read/data/loaded.c */
 
@@ -62,16 +66,37 @@ static bool third_scene_of(unsigned scene, unsigned *index, bool *secret)
     return false;
 }
 
+/* The scenes a scene is loaded over: none, the stage's first two (its third scene), or all three (the boss rush's scene). */
+typedef enum Over {
+    OVER_NONE,
+    OVER_STAGE_TWO,
+    OVER_STAGE
+} Over;
+
+static Over over_of(unsigned scene, unsigned *index, bool *secret)
+{
+    if (scene == BOSS_SCENE) {
+        *index = BOSS_STAGE;
+        *secret = false;
+        return OVER_STAGE;
+    }
+    return third_scene_of(scene, index, secret) ? OVER_STAGE_TWO : OVER_NONE;
+}
+
 static const uint8_t fills[FILLS] = { 0x00, 0xA5 };
 static uint8_t image[FILLS][3][BANK_BYTES];     /* banks 0, 7 and $0A after the context, by fill */
 
-static void load_context(unsigned scene, unsigned character, bool third, unsigned index, bool secret)
+static void load_context(unsigned scene, unsigned character, Over over, unsigned index, bool secret)
 {
     for (unsigned f = 0; f < FILLS; f++) {
-        loaded_fill((uint8_t)(fills[f] ^ core_fill));
-        if (third) {
-            tg_load_scene(character);
-            tg_load_scene((unsigned)(stage_scene_base(index, secret) + character));
+        if (over == OVER_STAGE) {
+            tg_load_stage(index, secret, character, (uint8_t)(fills[f] ^ core_fill));
+        } else {
+            loaded_fill((uint8_t)(fills[f] ^ core_fill));
+            if (over == OVER_STAGE_TWO) {
+                tg_load_scene(character);
+                tg_load_scene((unsigned)(stage_scene_base(index, secret) + character));
+            }
         }
         tg_load_scene(scene);
         memcpy(image[f][0], loaded_bank(BANK_6000), BANK_BYTES);
@@ -332,15 +357,16 @@ static void emit(void)
     seen_reset();
     for (unsigned scene = 0; scene < SCENES; scene++) {
         unsigned index = 0;
-        bool secret = false, third = third_scene_of(scene, &index, &secret);
+        bool secret = false;
+        Over over = over_of(scene, &index, &secret);
 
         for (unsigned c = 0; c < 2; c++) {
             char name[32];
 
             has[scene][c] = false;
-            if (c == 1 && !third)
+            if (c == 1 && over == OVER_NONE)
                 continue;
-            load_context(scene, c, third, index, secret);
+            load_context(scene, c, over, index, secret);
             if (!reads_tables(scene))
                 continue;
             snprintf(name, sizeof name, "sprite_scene_%02X_c%u", scene, c);

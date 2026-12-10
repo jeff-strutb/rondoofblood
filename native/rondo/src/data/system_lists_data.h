@@ -66,7 +66,11 @@ typedef struct SystemLists {
     SystemCopyList copy[SYSTEM_LISTS_NUMBERS];                     /* list channel kind 3, by the channel's list number */
 } SystemLists;
 
-extern const SystemLists system_lists[2][SYSTEM_LISTS_ROUTES];    /* [character][route] */
+/* [character][route]; after the routes, the boss rush's (SYSTEM_LISTS_BOSS_ROUTE): the lists as stage $0C's banks hold them once
+   its boss rush has loaded scene $5E (system/stage.h stage_boss_banks), for the numbers stage $0C's code and the secret stage 12's
+   start. */
+#define SYSTEM_LISTS_BOSS_ROUTE SYSTEM_LISTS_ROUTES
+extern const SystemLists system_lists[2][SYSTEM_LISTS_ROUTES + 1];
 
 /* A section's record of the stage lists: the first eight bytes of the terrain attribute pages, then runs of one value (as stores that
    land in the pages; a run is cut at a page's end). */

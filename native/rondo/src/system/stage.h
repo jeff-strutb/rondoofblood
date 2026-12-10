@@ -35,6 +35,14 @@ WaitRun stage_enter(void);
 WaitRun stage_load(void);
 /* From the object core: binds its table readers to the banks the stage's scenes filled; called once the load is done. */
 void objects_stage_bind(StageId stage);
+/* Whether the boss rush's scene ($5E, which only stage $0C's boss rush asks for: object/stage12_more.c) is the last load over the
+   stage's banks: it reads the secret stage 12's third scene's sectors over stage $0C's (its object code and tables among them), which
+   hold until the next StageLoad. */
+bool stage_boss_banks(void);
+/* The route whose objects the stage's banks hold: g.stage's, or the secret stage 12's while stage_boss_banks. */
+StageId stage_banks(void);
+/* The boss rush's scene is loaded: from here the stage's banks, and so its objects, are the secret stage 12's (stage_banks). */
+void stage_boss_scene_loaded(void);
 
 /* @routine 0048:60A SaveVramToRam: 512 words of video memory kept; the words the stage kept (what its code later reads back). */
 const uint16_t *stage_kept_vram(void);

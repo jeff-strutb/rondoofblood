@@ -16,7 +16,7 @@
 
 #define STAGE12_SPEW_DIRECTIONS 8
 #define STAGE12_SPLASH_PICKS 4
-#define STAGE12_PIECES 8
+#define STAGE12_PIECES 16                              /* the drip's number is masked to $0F; 8 to 15 are the bytes after the eight speeds */
 #define STAGE12_BOX_ROWS 6
 #define STAGE12_SHIELD_ROWS 3
 #define STAGE12_FACINGS 2                               /* the leader's facing, 0 or 1: the tables by a facing or a way */
@@ -27,7 +27,7 @@ typedef struct Stage12Data {
     int16_t splash_vx[STAGE12_SPLASH_PICKS];
     int16_t splash_vy[STAGE12_SPLASH_PICKS];
     FrameList sink_list;
-    Stage12Speed piece_speeds[STAGE12_PIECES];          /* by the piece's number */
+    Stage12Speed piece_speeds[STAGE12_PIECES];          /* by the piece's number (0 to $0F) */
     Stage12Box boxes[STAGE12_BOX_ROWS];                 /* by the leader's frame less $43 */
     FrameList cross_list;
     FrameList pop_list;

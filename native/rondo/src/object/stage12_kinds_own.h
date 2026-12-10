@@ -16,7 +16,7 @@ typedef OBJECT_OWN_VIEW {
 OBJECT_OWN_FITS(Stage12Spewer);
 
 typedef OBJECT_OWN_VIEW {
-    uint8_t number;                     /* place 0: its number (0 to 7), which picks its speeds */
+    uint8_t number;                     /* place 0: its number (0 to 7 from a burst, 0 to $0F from a drip), which picks its speeds */
 } Stage12Piece;
 OBJECT_OWN_FITS(Stage12Piece);
 

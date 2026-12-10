@@ -1,7 +1,8 @@
 /*
  * system_lists_tables.c: the stage's lists and section records (system_lists_tables.h), over the generated tables (system_lists_data.h).
  *
- * Which tables: the route of the stage in g.stage (its index and secret bit, as StageLoad takes them), and for the lists the
+ * Which tables: the route of the stage in g.stage (its index and secret bit, as StageLoad takes them), or the boss rush's once
+ * stage $0C's boss rush has loaded scene $5E (stage_boss_banks, SYSTEM_LISTS_BOSS_ROUTE), and for the lists the
  * character whose scene is loaded: the low-numbered lists are that scene's, the others the stage's own. The video-memory lists are
  * decoded under the scene that last wrote banks $10 and $11 (some lists upload what it left there), which is the common scene
  * whenever a stage's list runs; the tally's glyphs go by that scene as well (data/tally_tables.c).
@@ -33,6 +34,8 @@ static const SystemLists *lists_now(void)
 {
     unsigned character = fault_index("lists_now", "character loaded", g.character_loaded, 2u);
 
+    if (stage_boss_banks())
+        return &system_lists[character][SYSTEM_LISTS_BOSS_ROUTE];
     for (unsigned i = 0; i < SYSTEM_LISTS_ROUTES; i++) {
         const SystemLists *l = &system_lists[character][i];
 

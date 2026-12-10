@@ -21,6 +21,12 @@ with Jeff's presses reaching the game. Faults, each "the game goes on" (system/f
 - update ~83,613: `sprite_frame`, frame 71, which the scene did not write.
 - earlier, update ~17,263: `stage5s_boss_health_mark` index 3, bound 2, in an earlier stage.
 
+Traced (2026-12-10, Jeff's live run `richter`, stage $0C from its keyframe at logic frame 99,603): four causes, each fixed (below,
+"Fixed"): the drip's piece numbers past the port's table, the sequence after an extra life a frame late, the boss rush's scene
+($5E) drawing Richter from tables the generator had not decoded in its context, and that scene's object code and lists not taken
+up by the port. Stage $0C is now the same as the original in every traced field from its start to its end, Shaft's fight
+included (12,434 logic frames). Not yet seen on screen by hand.
+
 ## 2026-12-09, Jeff's play: Richter falls through the bridge in stage 2
 
 Seen (Jeff, playing the macOS build by hand, with a screenshot): at the drawbridge in stage 2 (zStage $04; the bridge of balls
@@ -121,6 +127,25 @@ started has a handler. Pad presses reach the game (`pad press 40` from update 17
   depends on the chip's state at that moment; not measured.
 
 ## Fixed
+
+- 2026-12-10, richter (live) 102,041 (stage $0C, the boss rush's drips): DripWhenLow12DB (12DB:6A1) numbers its piece (kind $2B) a
+  random byte masked to $0F, and LoadPieceByWork12DB (12DB:0A4) takes its speeds at $B0D0 + number * 4: numbers 8 to 15 read the
+  32 bytes after the burst's eight speeds. The port's table had eight. `tools/tablegen/gen_stage12.c` writes sixteen, from the
+  disc (`data/stage12_data.h` STAGE12_PIECES).
+- 2026-12-10, richter (live) 75,634 and 105,470 (stages $88 and $0C, an extra life with the score blend on): GiveExtraLife
+  (0519:6EC) ends with a jump to BlendStockRows, which asks for the HUD's sequence that frame; the port left the blend to the next
+  stage tick, so the sequence (slot 87's frame) ran a frame late. `system/progress.c` give_extra_life runs the stock blend; the
+  tally's StockUpWithSound12CF (12CF:597), which does not blend, is its own `stock_up`.
+- 2026-12-10, richter (live) 107,333 (stage $0C, the boss rush's last boss): the boss rush asks for scene $5E (ModeStage), which
+  reads the secret stage 12's third scene's sectors over stage $0C's banks. Its sprite set table points at the character's frames
+  that stage $0C's scenes left, but `tools/tablegen/gen_sprites.c` decoded the scene alone, so every frame of Richter's was
+  unknown and he was drawn as nothing ("Richter disappears"). It now decodes the scene after stage $0C's three, by character.
+- 2026-12-10, richter (live) 107,334 (the same scene): with it the object code is the secret stage 12's (sectors 13F9 on), where
+  kind $BC is the boss (`object/stage12s_boss.c`); the port kept stage $0C's dispatch, where $BC is an empty handler, so the
+  boss never started ("Shaft never shows"). `system/stage_load.c` stage_boss_scene_loaded binds the secret stage 12's objects
+  after the scene, until the next StageLoad (stage_boss_banks). The effect code reads its lists by number through the new banks,
+  so `tools/tablegen/gen_system_lists.c` decodes a boss rush route in that context (SYSTEM_LISTS_BOSS_ROUTE), which the lists use
+  then. A run started at a keyframe after the scene cannot tell it was loaded (the original keeps the number in a scratch byte).
 
 - 2026-12-09, richter 33,697 and maria 31,757 (stage $04, the fall into the next section): StageFallRight (024D:361). Its first
   step sets the speed and runs into StageFallPose, whose BRA ends at the INC of zFallStep and returns: the landing is the next

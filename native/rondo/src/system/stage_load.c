@@ -43,6 +43,28 @@
 static uint16_t kept[KEPT_WORDS];
 STATE_KEEP(kept);
 
+/* Whether the boss rush's scene ($5E) is the last load over the stage's banks: StageLoad's third scene clears it. */
+static bool boss_banks;
+STATE_KEEP(boss_banks);
+
+#define BOSS_BANKS_STAGE STAGE_ID(6, false, true, false)        /* the secret stage 12, whose third scene's sectors scene $5E reads */
+
+bool stage_boss_banks(void)
+{
+    return boss_banks;
+}
+
+StageId stage_banks(void)
+{
+    return boss_banks ? BOSS_BANKS_STAGE : g.stage;
+}
+
+void stage_boss_scene_loaded(void)
+{
+    boss_banks = true;
+    objects_stage_bind(stage_banks());
+}
+
 const uint16_t *stage_kept_vram(void)
 {
     return kept;
@@ -137,6 +159,7 @@ WaitRun stage_load(void)
         run = scene_load(stage_second_scene(g.stage));
         if (run == WAIT_ON)
             return run;
+        boss_banks = false;
         if (g.stage.secret || stage_equal(g.stage, STAGE_KEEPS_VRAM_A) || stage_equal(g.stage, STAGE_KEEPS_VRAM_B))
             save_vram();
         adpcm_load(stage_adpcm(g.stage, g.character));

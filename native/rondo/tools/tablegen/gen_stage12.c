@@ -89,7 +89,8 @@ static void item(unsigned i, unsigned per_line)
 
 #define SPEW_DIRECTIONS 8u              /* the direction is masked to 7 (object/stage12_kinds.c) */
 #define SPLASH_PICKS 4u                 /* the pick is a random byte masked to 3 */
-#define PIECES 8u                       /* the burst's eight numbers: BURST_COUNT, the only place that starts kind $2B with a number */
+#define PIECES 16u                      /* the drip's numbers, a random byte masked to $0F (object/stage12_boss.c); the burst's are 0 to 7.
+                                           Numbers 8 to 15 read the 32 bytes after the eight speeds, as the original does */
 #define BOX_ROWS 6u                     /* the leader's frame is $43 to $48 (BOX_FIRST_FRAME, BOX_END_FRAME) */
 #define FACINGS 2u                      /* a facing, or a way: 0 or 1 */
 #define START_ANGLES 8u                 /* facing * 4 + the start argument (0 to 3) */

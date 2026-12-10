@@ -187,6 +187,19 @@ enum {
     S_2, S_3, S_4, S_5, S_6, S_7, S_8, S_9, S_10, S_12, S_14
 };
 
+/* The boss rush's lists: after stage $0C's StageLoad its boss rush asks for scene $5E (object/stage12_more.c, system/stage_modes.c),
+   which reads the sectors of the secret stage 12's third scene over the stage's banks, its effect code's tables among them; the
+   effect code goes on reading its lists by number through them (EffectList0251). So they are decoded in that context, with the secret
+   stage 12's tables, for the numbers the secret stage 12 starts (from the scene on the objects are its: system/stage_load.c
+   stage_boss_scene_loaded) and the effect slots' numbers stage $0C's starts (a script slot it started before the scene goes on by
+   its number). Its list channels' lists are the secret stage 12's alone: stage $0C's last, $A9 (rush_next), is a list run once, long
+   done when the rush's last state asks for the scene. It is printed after the routes (SYSTEM_LISTS_BOSS_ROUTE); the section records
+   stay the routes' alone. */
+#define LIST_ROUTES (ROUTES + 1u)
+#define BOSS_ROUTE ROUTES
+#define BOSS_SCENE 0x5Eu
+static const Route boss_route = { 12, true, OVERLAY_SECTOR_13F9 };
+
 static uint8_t the_fill;
 
 static void load(unsigned character, uint8_t fill)
@@ -996,7 +1009,8 @@ typedef struct Taken {
     Reach r;
 } Taken;
 
-static void emit_effects(unsigned n, unsigned ch, const Route *r, Taken *taken)
+/* `given`: the numbers, already taken (the boss rush's); NULL: the route's own, taken here. */
+static void emit_effects(unsigned n, unsigned ch, const Route *r, Taken *taken, const Reach *given)
 {
     const Layout *l = r->secret ? &layout_secret[r->stage] : &layout_normal[r->stage];
     Extents e = extents_of(l, ch);
@@ -1004,17 +1018,21 @@ static void emit_effects(unsigned n, unsigned ch, const Route *r, Taken *taken)
     char name[96];
 
     taken->e = e;
-    memset(&taken->r, 0, sizeof taken->r);
-    reach = &taken->r;
-    reach_character = ch;
-    common_numbers(r, ch);
-    if (ch == 0)
-        richter_numbers();
-    else
-        maria_numbers();
-    pickup_numbers(r);
-    route_numbers(n, r);
-    reach = NULL;
+    if (given) {
+        taken->r = *given;
+    } else {
+        memset(&taken->r, 0, sizeof taken->r);
+        reach = &taken->r;
+        reach_character = ch;
+        common_numbers(r, ch);
+        if (ch == 0)
+            richter_numbers();
+        else
+            maria_numbers();
+        pickup_numbers(r);
+        route_numbers(n, r);
+        reach = NULL;
+    }
 
     for (unsigned k = 0; k < 256u; k++) {
         if (taken->r.e1[k]) {
@@ -1066,6 +1084,27 @@ static void load_context(const Route *r, unsigned ch)
     tg_load_scene((unsigned)(base + ch));
     tg_load_scene((unsigned)(base + 2u));
     stage_effect_select((uint8_t)(r->stage | (r->secret ? 0x80u : 0u)));
+}
+
+/* The boss rush's context: stage $0C's StageLoad, then scene $5E; the tables are the secret stage 12's. */
+static void load_boss_context(unsigned ch)
+{
+    load_context(&routes[R_12], ch);
+    tg_load_scene(BOSS_SCENE);
+    stage_effect_select((uint8_t)(boss_route.stage | 0x80u));
+}
+
+/* The boss rush's domain: the secret stage 12's numbers (`own`), and the effect slots' numbers of stage $0C (`before`). */
+static Reach boss_reach(const Reach *before, const Reach *own)
+{
+    Reach x = *own;
+
+    for (unsigned k = 0; k < 256u; k++) {
+        x.e1[k] = x.e1[k] || before->e1[k];
+        x.e2[k] = x.e2[k] || before->e2[k];
+        x.e4[k] = x.e4[k] || before->e4[k];
+    }
+    return x;
 }
 
 static void take_snapshot(void)
@@ -1523,7 +1562,7 @@ static void emit_sections(Buf *b, unsigned n, const Route *r)
 
 /* ---- the whole unit ---- */
 
-static Taken taken[2][ROUTES];
+static Taken taken[2][LIST_ROUTES];
 
 static void emit(void)
 {
@@ -1539,11 +1578,20 @@ static void emit(void)
             (void)stage;
             load_context(r, ch);
             take_snapshot();
-            emit_effects(n, ch, r, &taken[ch][n]);
+            emit_effects(n, ch, r, &taken[ch][n], NULL);
             emit_vram(n, ch, r, &taken[ch][n].r);
             restore_snapshot();
             emit_sections(&sections[ch][n], n, r);
         }
+    for (unsigned ch = 0; ch < 2; ch++) {
+        Reach both = boss_reach(&taken[ch][R_12].r, &taken[ch][S_12].r);
+
+        load_boss_context(ch);
+        take_snapshot();
+        emit_effects(BOSS_ROUTE, ch, &boss_route, &taken[ch][BOSS_ROUTE], &both);
+        emit_vram(BOSS_ROUTE, ch, &boss_route, &taken[ch][BOSS_ROUTE].r);
+        restore_snapshot();
+    }
     for (unsigned n = 0; n < ROUTES; n++) {
         if (strcmp(sections[0][n].text, sections[1][n].text) != 0)
             tg_fail("the section records of route %u differ by character", n);
@@ -1563,15 +1611,16 @@ static void emit(void)
     for (unsigned w = 0; w < WRITERS; w++)
         tg_print(" 0x%02X,", writer_scenes[w]);
     tg_print(" };\n\n");
-    tg_print("const SystemLists system_lists[2][SYSTEM_LISTS_ROUTES] = {\n");
+    tg_print("const SystemLists system_lists[2][SYSTEM_LISTS_ROUTES + 1] = {\n");
     for (unsigned ch = 0; ch < 2; ch++) {
         tg_print("  {\n");
-        for (unsigned n = 0; n < ROUTES; n++) {
+        for (unsigned n = 0; n < LIST_ROUTES; n++) {
             const Reach *x = &taken[ch][n].r;
+            const Route *r = n == BOSS_ROUTE ? &boss_route : &routes[n];
             unsigned fades = 0, copies = 0;
 
             tg_print("    {\n        .stage = ");
-            tg_stage_id(routes[n].stage, routes[n].secret, false);
+            tg_stage_id(r->stage, r->secret, false);
             tg_print(",\n");
             tg_print("        .effect = {");
             for (unsigned k = 0; k < 256u; k++)

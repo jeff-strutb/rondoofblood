@@ -332,7 +332,7 @@ static void tally_count(void)
         points = 10;
     }
     if (score_add_points(points)) {
-        give_extra_life();       /* @routine 12CF:597 StockUpWithSound12CF: the stock one up, held at 99, sound $52 (GiveExtraLife) */
+        stock_up();               /* @routine 12CF:597 StockUpWithSound12CF: the stock one up, held at 99, sound $52, no blend */
         hud_shown_stock_set(g.stock);
     }
     score_blend();                      /* $91AC BlendStageScoreRowsLong */
@@ -363,7 +363,7 @@ static void tally_stock_bonus(void)
 {
     if (tally_waits())
         return;
-    give_extra_life();       /* @routine 12CF:597 StockUpWithSound12CF: the stock one up, held at 99, sound $52 (GiveExtraLife) */
+    stock_up();               /* @routine 12CF:597 StockUpWithSound12CF: the stock one up, held at 99, sound $52, no blend */
     stock_blend();
     player_own()->tally_wait = WAIT_STOCK_BONUS;
     tally_next();

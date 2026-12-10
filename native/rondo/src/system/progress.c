@@ -2,6 +2,7 @@
  * progress.c: the score and the events the save remembers (src/rondo/system/progress.c), and the extra life.
  */
 #include "audio/audio.h"
+#include "hud/hud.h"
 #include "system/fault.h"
 #include "system/progress.h"
 #include "system/state.h"
@@ -47,14 +48,26 @@ bool score_add_points(uint32_t points)
 }
 
 /*
+ * @routine 12CF:597 StockUpWithSound12CF
+ * WHAT IT DOES: Adds one to the player's stock (a number, at most 99) and plays sound $52; the stock rows are left as they are.
+ */
+void stock_up(void)
+{
+    g.stock = g.stock >= STOCK_MAX ? STOCK_MAX : (uint8_t)(g.stock + 1u);       /* the stock a number 0 to 99, held at 99 */
+    sound_play(SOUND_EXTRA_LIFE);
+}
+
+/*
  * @routine 0519:6EC GiveExtraLife
- * WHAT IT DOES: Plays sound $52 and adds one to the player's stock (a number, at most 99). The stock blend that shows it is the
- * stage tick's, which compares the stock shown with the stock.
+ * WHAT IT DOES: Plays sound $52, adds one to the player's stock (a number, at most 99) and runs the stock blend at once (its tail jump
+ * to $9151, BlendStockRows): with the score blend on and the game at sub-mode 1, the opening sequence is asked for this frame, so it
+ * runs from the next stage tick.
  */
 void give_extra_life(void)
 {
     sound_play(SOUND_EXTRA_LIFE);
     g.stock = g.stock >= STOCK_MAX ? STOCK_MAX : (uint8_t)(g.stock + 1u);       /* the stock a number 0 to 99, held at 99 */
+    stock_blend();
 }
 
 /* The byte of the event bit set holding an event: event / 8. An event is a uint8_t, so this is at most 31 and event_flags has 32 bytes

@@ -260,6 +260,9 @@ WaitRun mode_stage(void)
         run = scene_load(SCENE_BOSS);
         if (run == WAIT_ON)
             return run;
+        /* Scene $5E reads the sectors of the secret stage 12's third scene (its object code and tables, banks 7 to 9 among them) over
+           stage $0C's: from here the objects are that stage's, where kind $BC is the boss (object/stage12s_boss.c). */
+        stage_boss_scene_loaded();
         at = 0;
         return WAIT_DONE;
     }

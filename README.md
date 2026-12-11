@@ -295,6 +295,7 @@ python3 tools/rondo/huc.py build/rondo/disc/track02.bin --org 0x3000 --offset 0x
     asm/rondo/              the ASM decompilation, bit exact, same areas
     syscard/                the System Card's own decompilation (src/, asm/, include/, tools/)
     native/rondo/           Rondo of Blood Remastered, the native game on NativePCE (src/, tools/)
+    native/assets/map/      the castle map: every room on one map, how it was arranged and painted
     native/checks/          its design and portability checks
     tests/rondo/runs/       the recorded runs of the original, for checking a port
     config/rondo/           symbols, records, disc tables

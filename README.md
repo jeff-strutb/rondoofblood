@@ -72,6 +72,9 @@ then **enhanced**.
 | 2. Native | Not started. `native/checks/design.sh` finds 334 sites of the original's design still in the C: 272 object slots by number, 1 machine quirk kept as a helper, 61 comments naming 6502 instructions; rules 2 and 3 also need each area read |
 | 3. Enhanced | Not started: each feature is designed and shown to Jeff before it is built |
 
+[**A 22 second teaser**](native/world/teaser/rondo_teaser_720p.mp4) shows [the live castle](native/world/README.md), a proof of
+concept beside the port: the whole game world running at once, in one zoom from Richter out to all of it.
+
 **True terrain.** The port reads the stage's own terrain, everywhere the
 stage has screens, not the original's 64 by 64 map ring in video memory, so
 that enhancements such as a wider screen can come (Jeff, 2026-12-09). Where
@@ -298,6 +301,7 @@ python3 tools/rondo/huc.py build/rondo/disc/track02.bin --org 0x3000 --offset 0x
     syscard/                the System Card's own decompilation (src/, asm/, include/, tools/)
     native/rondo/           Rondo of Blood Remastered, the native game on NativePCE (src/, tools/)
     native/assets/map/      the castle map: every room on one map, how it was arranged and painted
+    native/world/           the live castle: every room running at once, and the teaser that shows it
     native/checks/          its design and portability checks
     tests/rondo/runs/       the recorded runs of the original, for checking a port
     config/rondo/           symbols, records, disc tables

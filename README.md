@@ -1,5 +1,33 @@
 # Rondo of Blood: bit-exact decompilation
 
+## Bring your classic game to a new generation
+
+**Jeffrey Wilbur, Strut B, LLC** ·
+[retro@strutb.com](mailto:retro@strutb.com)
+
+If you hold the rights to a classic game, I would love to help it live
+again. This repository shows what I do: I take a shipped disc back
+to readable, commented source that rebuilds the original data byte for
+byte, prove every routine behaves exactly as the original did, and then
+run that source natively on today's hardware, with no emulation of any
+processor. From there the game can grow: widescreen, a view that zooms
+out from the hero to the whole castle running at once, and builds for
+macOS, Windows and Linux, all without losing the game your players
+remember.
+
+- **Preserve** it: source you own and can read, maintain and build on,
+  recovered from the code that shipped, checked against the original at
+  every step.
+- **Remaster** it: modern screens and controls, on the platforms your
+  audience plays on today, with the feel of the original intact.
+- **Reach new players**, and give your longtime fans the version they
+  always pictured.
+
+If you have a game you would like to see again, write to me at
+[retro@strutb.com](mailto:retro@strutb.com).
+
+## Rondo of Blood
+
 **Started November 3, 2026. Decompilation complete November 28, 2026:** every
 routine the code map finds in the game and in the System Card is filed as
 assembly and typed C, M1 and M2 100%. The native game, **Rondo of Blood
@@ -15,9 +43,6 @@ plays both recorded runs of the original the same as the original, end to end
 It is done when every routine of the original's code is decompiled to
 both. The writer knows both as it writes them, from the assembly and the
 disc; nothing is run to find out ([the standard](docs/rondo/PLAN.md)).
-
-**Maintainer:** Jeffrey Wilbur, Strut B, LLC\
-**Contact:** [retro@strutb.com](mailto:retro@strutb.com)
 
 ## License, and no claim to the game
 

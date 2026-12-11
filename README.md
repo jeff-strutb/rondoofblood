@@ -46,6 +46,8 @@ chosen over the Unlicense, which has the same intent but no fallback.
 
 ## The native game: Rondo of Blood Remastered
 
+https://github.com/user-attachments/assets/9f59150f-8ed6-425b-b637-0318d199ad5a
+
 `native/rondo` is the game on NativePCE. Each `update` is one 60 Hz frame of
 the original's work; `draw` describes the picture from the game's state. The
 game's C reaches the engine only through its calls (`npce_*`): no register

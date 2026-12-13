@@ -21,6 +21,8 @@
 
 enum {
     BLINK_OBJECT = 0,                   /* the object whose frame the end's blink flips */
+    END_CLEARED_A = 8,                 /* the two objects the end of the scene takes off (at its hold and at a press of Run) */
+    END_CLEARED_B = 9,
     BLINK_FLIP = 0x3F,
     BLINK_MASK = 0x0F,
     BLINK_HOLD = 0x40,
@@ -167,8 +169,8 @@ static WaitRun script_command(uint8_t command, bool *advance)
     case 2:
         g.game_sub_mode = SUB_END_COUNT;
         end_hold = BLINK_HOLD;
-        g.objects[8].kind = 0;
-        g.objects[9].kind = 0;
+        g.objects[END_CLEARED_A].kind = 0;
+        g.objects[END_CLEARED_B].kind = 0;
         script_slot_start(0, 2, END_HOLD_SCRIPT);
         *advance = false;
         break;
@@ -332,10 +334,10 @@ static WaitRun attract_start_check(void)
     sound_play(SOUND_ATTRACT_END);
     end_hold = ATTRACT_HOLD;
     blink_step = 0;
-    g.objects[8].kind = 0;
-    g.objects[8].frame = 0;
-    g.objects[9].kind = 0;
-    g.objects[9].frame = 0;
+    g.objects[END_CLEARED_A].kind = 0;
+    g.objects[END_CLEARED_A].frame = 0;
+    g.objects[END_CLEARED_B].kind = 0;
+    g.objects[END_CLEARED_B].frame = 0;
     g.game_sub_mode = SUB_BLINK;
     return WAIT_DONE;
 }

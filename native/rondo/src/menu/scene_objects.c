@@ -24,6 +24,8 @@ enum {
     KIND_DRIFT = 0x0B,
     SCENE_SPRITES = 3,                  /* the sprite set the scene's pictures use */
     DEBRIS_FIRST = 0x1E,                /* the debris fills the objects from here down to 4 */
+    LEFT_HALF = 0x10,                   /* the two halves of the scene that kind 12 splits apart */
+    RIGHT_HALF = 0x11,
     MIRROR_FROM_TILE = 0x117,           /* the block of tiles a mirror turns round, and where it goes */
     MIRROR_TO_TILE = 0x2CE,
     MIRROR_WORDS = 0x70 + 27 * 256,
@@ -370,7 +372,7 @@ static void kind_9(unsigned object)
 /*
  * @routine 00C2:51C RiseAndFallObject
  * WHAT IT DOES: Kind 10, five stages: shows sprite set 3 and moves the scroll in, waits $10 frames, steps frame list
- * 4 and then 5 (setting a cue: object $1E becomes kind $0B), and from then on steps list 6 and moves the object until
+ * 4 and then 5 (setting a cue: the first debris object becomes kind $0B), and from then on steps list 6 and moves the object until
  * it is above the screen, when it is cleared.
  */
 static void kind_10(unsigned object)
@@ -401,7 +403,7 @@ static void kind_10(unsigned object)
             return;
         if (--SCENE_TIMER(o) != 0)
             return;
-        g.objects[0x1E].kind = KIND_DRIFT;
+        g.objects[DEBRIS_FIRST].kind = KIND_DRIFT;
         o->state++;
         break;
     default:
@@ -448,8 +450,8 @@ static void kind_12(unsigned object)
     switch (o->state) {
     case 0:
         o->state++;
-        g.objects[0x10].vx = (int16_t)(g.objects[0x10].vx - 0x100);
-        g.objects[0x11].vx = (int16_t)(g.objects[0x11].vx + 0x100);
+        g.objects[LEFT_HALF].vx = (int16_t)(g.objects[LEFT_HALF].vx - 0x100);
+        g.objects[RIGHT_HALF].vx = (int16_t)(g.objects[RIGHT_HALF].vx + 0x100);
         SCENE_TIMER(o) = 0x40;
         g.raster_effect = 0x12;
         g.raster_arg = 0;

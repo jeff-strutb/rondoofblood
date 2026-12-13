@@ -22,7 +22,7 @@
 #define PICK_OBJECT 0
 #define ITEM_RECORDS_FIRST 4            /* the chosen items 4 to 7 are the pages of the slot list's commands */
 #define ITEM_COPY 7
-#define SLOT_ITEMS_END 4                /* the chosen items 1 to 3 are the slots */
+#define SAVE_SLOT_ITEMS_END 4                /* the chosen items 1 to 3 are the slots */
 #define LIST_ITEMS 0x11
 #define LIST_MARKS 0x1A                 /* plus the records flag */
 #define LIST_SLOT_DATA 0x13
@@ -65,8 +65,8 @@ static const MapPlace SCORE_LINE = { 22, 21 };      /* and where the record's pr
 #define PAGE_ROW_SEVEN 7                /* the object's page 7 shows the entry 14's price */
 #define ENTRY_PRICE_LAST 14
 #define SCORE_GROUP_BYTES 3
-#define SLOT_MARK_OBJECTS 4
-static const uint8_t SLOT_MARK_OBJECT[SLOT_MARK_OBJECTS] = { 0x31, 0x32, 0x2F, 0x30 };  /* the objects the first byte's bits 0 to 3 keep */
+#define SAVE_MARK_OBJECTS 4
+static const uint8_t SAVE_MARK_OBJECT[SAVE_MARK_OBJECTS] = { 0x31, 0x32, 0x2F, 0x30 };  /* the objects the first byte's bits 0 to 3 keep */
 
 static uint8_t scroll_target;           /* the scroll's high byte a page slides to */
 STATE_KEEP(scroll_target);
@@ -106,7 +106,7 @@ bool menu_slot_entry_reached(unsigned entry)
     {
         unsigned at = file_menu_entry_offset(entry);
 
-        return ((slot->reached[at] | slot->reached[SLOT_GROUP_BYTES + at]) & file_menu_entry_mask(entry)) != 0;
+        return ((slot->reached[at] | slot->reached[SAVE_STAGE_GROUP_BYTES + at]) & file_menu_entry_mask(entry)) != 0;
     }
 }
 
@@ -349,7 +349,7 @@ static void return_page(void)
     unsigned chosen = g.menu_chosen_item;
 
     menu_cursor_jitter();
-    if (chosen < SLOT_ITEMS_END)
+    if (chosen < SAVE_SLOT_ITEMS_END)
         menu_set_page(PAGE_CHARACTER);
     else
         menu_set_page((uint8_t)(chosen - 1));
@@ -393,7 +393,7 @@ WaitRun file_back_start(void)
     unsigned value;
 
     list_channel_start(0, LIST_KIND_ONCE, LIST_BACK);
-    if (g.menu_chosen_item < SLOT_ITEMS_END)
+    if (g.menu_chosen_item < SAVE_SLOT_ITEMS_END)
         value = g.menu_show_records != 0 ? CURSOR_AFTER_RECORDS : CURSOR_AFTER_MARKS;
     else
         value = (unsigned)g.menu_selected_slot + ITEM_FIRST_SLOT;
@@ -436,7 +436,7 @@ WaitRun file_slide_prepare(void)
  */
 WaitRun file_list_start(void)
 {
-    unsigned list = g.menu_chosen_item < SLOT_ITEMS_END ? LIST_MARKS + g.menu_show_records : LIST_ITEMS;
+    unsigned list = g.menu_chosen_item < SAVE_SLOT_ITEMS_END ? LIST_MARKS + g.menu_show_records : LIST_ITEMS;
 
     list_channel_start(0, LIST_KIND_ONCE, (uint8_t)list);
     scroll_target = (uint8_t)(scroll_screen(g.scroll_x[0]) + 1);
@@ -456,7 +456,7 @@ WaitRun file_list_draw(void)
 {
     unsigned list;
 
-    if (g.menu_chosen_item >= SLOT_ITEMS_END) {
+    if (g.menu_chosen_item >= SAVE_SLOT_ITEMS_END) {
         menu_draw_selected_file_digit();
         list = OBJECTS_SELECTED_FILE;
     } else if (g.menu_show_records == 0) {
@@ -489,7 +489,7 @@ WaitRun file_list_leave(void)
     unsigned page;
 
     menu_cursor_jitter();
-    if (g.menu_chosen_item >= SLOT_ITEMS_END) {
+    if (g.menu_chosen_item >= SAVE_SLOT_ITEMS_END) {
         menu_cursor_set_value(CURSOR_NAME);
         OBJ(0).sprite_attr = ATTRIBUTE_HIDDEN;
         OBJ(1).sprite_attr = ATTRIBUTE_HIDDEN;
@@ -543,9 +543,9 @@ void menu_slot_pictures(unsigned slot)
     PORTRAIT_SHOWN(&OBJ(CHARACTER_OBJECT)) = (uint8_t)character;
     if (bits & BIT_HAS_DATA)
         OBJ(FLASH_OBJECT).frame = file_menu_picture_by_character(character);
-    for (unsigned bit = 0; bit < SLOT_MARK_OBJECTS; bit++) {
+    for (unsigned bit = 0; bit < SAVE_MARK_OBJECTS; bit++) {
         if (!(bits & (1u << bit)))
-            OBJ(SLOT_MARK_OBJECT[bit]).frame = 0;
+            OBJ(SAVE_MARK_OBJECT[bit]).frame = 0;
     }
 }
 
@@ -573,7 +573,7 @@ WaitRun file_slide_draw(void)
         not_full = true;
     }
     menu_set_slot_not_full(not_full);
-    if (chosen < SLOT_ITEMS_END) {
+    if (chosen < SAVE_SLOT_ITEMS_END) {
         g.save_slot = (SaveSlotChoice){ true, (uint8_t)(chosen - 1) };
         menu_draw_slot_details();
         menu_draw_cursor_row_digit();

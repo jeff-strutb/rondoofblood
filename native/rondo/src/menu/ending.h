@@ -26,6 +26,9 @@ WaitRun ending_step(void);
 
 
 /* ---- the objects ---- */
+/* The ending's cast: its script places each object at a number of its own (the place commands, gen/ending_data.c), and its
+   handlers move and hand on to one another by those numbers. */
+static inline Object *ending_cast(unsigned number) { return &g.objects[number]; }
 /* @routine 010D:1E9 EndingDispatchKind: one object's step for its kind (kinds 2 to $20; kind 1 has no code). */
 void ending_object_step(unsigned kind, unsigned object);
 

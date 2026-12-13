@@ -20,6 +20,8 @@
 #define NAME_LENGTH 8
 #define NAME_COLUMN 16                  /* the map place the typed tiles are drawn from in the 64 wide map: (16, 3) */
 #define NAME_ROW 3
+#define TYPED_CURSOR_OBJECT 0           /* the two cursor objects over the typed name */
+#define TYPED_CURSOR_OBJECT_B 1
 #define NAME_OBJECT 2                   /* the grid cursor, with object 3 */
 #define NAME_SPACE 0x20
 #define NAME_PALETTE 1                  /* the typed tiles' palette */
@@ -173,8 +175,8 @@ static void name_use_default(void)
 /* The end of the name page (an untagged tail of NameEntryType in the reference, the static name_leave): the cursor objects' attributes cleared, the grid cursor gone, and page $0A. */
 static void name_leave(void)
 {
-    g.objects[0].sprite_attr = HIDDEN_ATTRIBUTE_CLEAR;
-    g.objects[1].sprite_attr = HIDDEN_ATTRIBUTE_CLEAR;
+    g.objects[TYPED_CURSOR_OBJECT].sprite_attr = HIDDEN_ATTRIBUTE_CLEAR;
+    g.objects[TYPED_CURSOR_OBJECT_B].sprite_attr = HIDDEN_ATTRIBUTE_CLEAR;
     object_clear(NAME_OBJECT);
     object_clear(NAME_OBJECT + 1);
     menu_set_page(PAGE_BACK);

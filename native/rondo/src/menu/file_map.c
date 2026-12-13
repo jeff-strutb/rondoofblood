@@ -21,6 +21,7 @@
 #define MARK_FIRST 0x20                 /* the marks are objects $20 to $2D, their shadows $10 to $1D */
 #define MARK_SHADOW_SHIFT 0x10
 #define PATH_OBJECT 0x30
+#define MAP_OBJECT 0                    /* the map page's first object: its picture, then the cursor that rides the path */
 #define MOVE_SOUND 0x22
 #define SELECT_SOUND 0x3F
 #define PICTURE_SET_MAP 5
@@ -172,8 +173,8 @@ static void move_map_cursor(void)
     /* the product's middle byte is the signed offset (the 24-bit product is negated for the second half of the angles); the
        original adds it to the Y byte; the disc's map Y places run $30 to $70, so the sum stays in a byte */
     offset = (int8_t)step_fraction(wave);
-    object_set_px_y_in_screen(&g.objects[0], (uint8_t)(file_menu_map_y(position) + offset));
-    object_set_px_x_in_screen(&g.objects[0], file_menu_map_x(position));
+    object_set_px_y_in_screen(&g.objects[MAP_OBJECT], (uint8_t)(file_menu_map_y(position) + offset));
+    object_set_px_x_in_screen(&g.objects[MAP_OBJECT], file_menu_map_x(position));
 }
 
 /*
@@ -250,9 +251,9 @@ static void move_on_map(void)
  */
 static void place_map_background(void)
 {
-    object_clear(0);
-    g.objects[0].sprite_set = PICTURE_SET_MAP;
-    g.objects[0].frame++;
+    object_clear(MAP_OBJECT);
+    g.objects[MAP_OBJECT].sprite_set = PICTURE_SET_MAP;
+    g.objects[MAP_OBJECT].frame++;
 }
 
 /*

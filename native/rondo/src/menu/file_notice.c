@@ -23,6 +23,7 @@
 #define MUSIC_PAUSED 0xFF
 #define MENU_MUSIC 0x0E
 #define CURSOR_MENU_MUSIC 5
+#define CURSOR_OBJECT 0                 /* the cursor, which keeps the item it is on */
 #define OBJECT_MARK_FIRST 0x0C
 #define OBJECT_PORTRAIT_FIRST 0x0E
 #define PICTURE_SET_NOTICE 5
@@ -69,7 +70,7 @@ WaitRun file_music_select(void)
     unsigned slot = menu_chosen_slot();
 
     if (trigger & PAD_I) {
-        uint8_t item = CURSOR_VALUE(&g.objects[0]);
+        uint8_t item = CURSOR_VALUE(&g.objects[CURSOR_OBJECT]);
 
         if (item == ITEM_MUSIC_PAUSE) {
             g.menu_music_playing = MUSIC_PAUSED;

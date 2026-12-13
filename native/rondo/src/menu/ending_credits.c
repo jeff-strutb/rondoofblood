@@ -47,7 +47,7 @@ static uint8_t *timer_before(unsigned object)
 {
     if (object == 0) {
         fault("EndingRiseFrame32", "object (the animation timer before object 0)", object, 0);
-        return &g.objects[0].anim_timer;
+        return &g.objects[object].anim_timer;
     }
     return &g.objects[object - 1].anim_timer;
 }
@@ -392,7 +392,7 @@ void ending_piece_spawn(unsigned object)
     Object *o = &g.objects[object];
 
     if (o->state == 0) {
-        if (object_px_x(&g.objects[1]) == 0x78)
+        if (object_px_x(ending_cast(1)) == 0x78)
             o->state++;
         return;
     }
@@ -404,6 +404,6 @@ void ending_piece_spawn(unsigned object)
         object_set_px_x_in_screen(&g.objects[piece], ending_scatter_x(piece));      /* WR8 of x_lo and y_lo */
         object_set_px_y_in_screen(&g.objects[piece], ending_scatter_y(piece));
     }
-    g.objects[1].frame = 0;
+    ending_cast(1)->frame = 0;
     object_clear(object);
 }

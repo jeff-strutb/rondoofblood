@@ -11,6 +11,7 @@
 #include "system/state.h"
 
 enum {
+    SHOWN_OBJECT = 0,                   /* the scene's first object, which this cue shows */
     FIRST_OBJECT_ATTRIBUTE = 0x10,
     SCROLL_UP_FRAMES = 0x20,
     SCROLL_UP_STEP = 8,
@@ -40,7 +41,7 @@ static WaitRun begin(void)
 static void show_first_object(unsigned object)
 {
     (void)object;
-    g.objects[0].sprite_attr = FIRST_OBJECT_ATTRIBUTE;
+    g.objects[SHOWN_OBJECT].sprite_attr = FIRST_OBJECT_ATTRIBUTE;
 }
 
 /*

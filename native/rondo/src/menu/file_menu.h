@@ -15,7 +15,7 @@
 #include "video/video.h"
 
 #define MENU_SLOTS 3                    /* the save file's slots */
-#define SLOT_GROUP_BYTES 5              /* a slot's stage bytes are two groups of five (by character) of the reached and of the visited bits */
+#define SAVE_STAGE_GROUP_BYTES 5              /* a slot's stage bytes are two groups of five (by character) of the reached and of the visited bits */
 
 /* ---- events: the 32 bytes of flags that say which items of a page can be picked (file_slots.c) ---- */
 /*

@@ -16,6 +16,8 @@
 
 enum {
     PROGRESS_BIT = 0x08,                /* bit 3 of the progress byte the slot keeps */
+    PIECE_A_OBJECT = 0,                 /* the scene's two swinging pieces (StepsA's and StepsB's) */
+    PIECE_B_OBJECT = 1,
     RASTER_EFFECT = 0x13,
     HALF_DOT = 0x80,
     PIECE_WAIT_A = 0x50,
@@ -125,13 +127,13 @@ static void piece_swing(Object *o, unsigned limit, unsigned base, bool gap)
         uint8_t y = (uint8_t)(base + offset);
 
         /* the original sets the Y low bytes alone (the second piece's the first's plus $28 for StepsA's piece, level for StepsB's) and
-           takes object 0's X up with the carry on (a 16-bit add) */
-        object_set_px_y_in_screen(&g.objects[0], y);
-        object_set_px_y_in_screen(&g.objects[1], gap ? (uint8_t)(y + PIECE_GAP_A) : y);
-        object_set_px_x(&g.objects[0], (uint16_t)(object_px_x(&g.objects[0]) + 1));
+           takes the first piece's X up with the carry on (a 16-bit add) */
+        object_set_px_y_in_screen(&g.objects[PIECE_A_OBJECT], y);
+        object_set_px_y_in_screen(&g.objects[PIECE_B_OBJECT], gap ? (uint8_t)(y + PIECE_GAP_A) : y);
+        object_set_px_x(&g.objects[PIECE_A_OBJECT], (uint16_t)(object_px_x(&g.objects[PIECE_A_OBJECT]) + 1));
     }
-    /* object 1's X low byte one down: a byte DEC with no borrow, as the reference does it after the swing for both pieces */
-    object_add_px_x_in_screen(&g.objects[1], -1);
+    /* the second piece's X within its screen one down (no borrow into the screen), after the swing for both pieces */
+    object_add_px_x_in_screen(&g.objects[PIECE_B_OBJECT], -1);
 }
 
 /*

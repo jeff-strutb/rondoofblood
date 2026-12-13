@@ -125,9 +125,9 @@ static void scroll_pull(unsigned object)
     }
     if (o->state != 1)
         return;
-    object_set_px_x(&g.objects[1], (uint16_t)(object_px_x(&g.objects[1]) - 1));
-    object_add_px_x_in_screen(&g.objects[2], -1);     /* object 2's low byte alone (reference EndingScrollPull: DEC OBJ->x_lo[2]) */
-    object_set_px_x(&g.objects[3], (uint16_t)(object_px_x(&g.objects[3]) - 1));
+    object_set_px_x(ending_cast(1), (uint16_t)(object_px_x(ending_cast(1)) - 1));
+    object_add_px_x_in_screen(ending_cast(2), -1);     /* within its screen alone, no borrow into the screen */
+    object_set_px_x(ending_cast(3), (uint16_t)(object_px_x(ending_cast(3)) - 1));
     g.scroll_x[SCROLL_FIRST] = scroll_add_px_in_screen(g.scroll_x[SCROLL_FIRST], -1);
     if (scroll_px_in_screen(g.scroll_x[SCROLL_FIRST]) == 0)
         o->state++;
@@ -255,7 +255,7 @@ static void scroll_window_steps(unsigned object)
         if (scroll_px_in_screen(g.scroll_x[BAND_A]) != 0)
             return;
         g.scroll_x[BAND_A] = scroll_add_screen(g.scroll_x[BAND_A], 1);
-        g.objects[0].state++;
+        ending_cast(0)->state++;
         o->state++;
         break;
     default:
@@ -290,8 +290,8 @@ static void start_script_18(unsigned object)
     if (ending_hold_running(object))
         return;
     script_slot_start(SCRIPT_CHANNEL, SCRIPT_KIND_1, 0x18);
-    g.objects[2].frame++;
-    object_add_px_x_in_screen(&g.objects[3], 2);        /* two INCs of OBJ->x_lo[3] */
+    ending_cast(2)->frame++;
+    object_add_px_x_in_screen(ending_cast(3), 2);        /* two pixels on within its screen, no carry into the screen */
     g.scroll_x[BAND_B] = scroll_add_screen(g.scroll_x[BAND_B], 1);
     g.scroll_x[BAND_B] = scroll_add_px_in_screen(g.scroll_x[BAND_B], -1);
     o->state++;
@@ -315,7 +315,7 @@ static void scroll_slide(unsigned object)
     }
     g.scroll_y[BAND_D] = scroll_add_screen(g.scroll_y[BAND_D], 1);
     SCENE_TIMER(o) = 0x30;
-    g.objects[4].state++;
+    ending_cast(4)->state++;
     script_slot_start(SCRIPT_CHANNEL, SCRIPT_KIND_1, 0x17);
     o->state++;
     g.scroll_x[BAND_B] = scroll_with_px_in_screen(g.scroll_x[BAND_B], 0x80);
@@ -338,7 +338,7 @@ static void split_scrolls(unsigned object)
     g.scroll_y[BAND_B] = scroll_with_px_in_screen(g.scroll_y[BAND_B], 0x6F);
     g.scroll_x[BAND_B] = scroll_with_px(g.scroll_x[BAND_B], 0);
     SCENE_TIMER(o) = 0x20;
-    g.objects[1].state++;
+    ending_cast(1)->state++;
     o->state++;
 }
 
@@ -355,7 +355,7 @@ static void scrolls_on(unsigned object)
         return;
     g.scroll_y[BAND_D] = scroll_add_screen(g.scroll_y[BAND_D], 1);
     g.scroll_x[BAND_B] = scroll_add_screen(g.scroll_x[BAND_B], 1);
-    g.objects[6].state++;
+    ending_cast(6)->state++;
     o->state++;
 }
 
@@ -525,7 +525,7 @@ static void scroll_steps(unsigned object)
         o->state++;
         break;
     case 4:
-        object_set_px_x(&g.objects[1], (uint16_t)(object_px_x(&g.objects[1]) + 0x10));      /* the add of $10 carries into the high byte */
+        object_set_px_x(ending_cast(1), (uint16_t)(object_px_x(ending_cast(1)) + 0x10));      /* the add of $10 carries into the high byte */
         g.scroll_x[SCROLL_FIRST] = scroll_add_px_in_screen(g.scroll_x[SCROLL_FIRST], -8);
         if (scroll_px_in_screen(g.scroll_x[SCROLL_FIRST]) == 0)
             o->state++;

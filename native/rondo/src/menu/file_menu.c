@@ -69,10 +69,10 @@
 #define LIST_COPY_ENDED 0x17
 #define LIST_COPIED 0x18
 #define LIST_ITEMS 0x0F
-#define SLOT_LIST_SCRIPT 0x0E
+#define SAVE_SLOTS_LIST_SCRIPT 0x0E
 #define LIST_START_SCREEN 0x0D
 #define MUSIC_MENU 0x0E
-#define SLOT_COMMAND_PALETTE_ON 1
+#define SAVE_SLOT_COMMANDS_PALETTE 1
 
 static uint8_t erase_timer;             /* frames left before a slot is erased */
 STATE_KEEP(erase_timer);
@@ -203,7 +203,7 @@ static WaitRun start_screen(void)
  */
 static void offer_slot_commands(void)
 {
-    menu_recolor_text_row(3, SLOT_COMMAND_PALETTE_ON);
+    menu_recolor_text_row(3, SAVE_SLOT_COMMANDS_PALETTE);
     menu_event_set(4);
 }
 
@@ -290,7 +290,7 @@ static WaitRun open_start(void)
  */
 static WaitRun open_slots(void)
 {
-    script_slot_start(0, 1, SLOT_LIST_SCRIPT);
+    script_slot_start(0, 1, SAVE_SLOTS_LIST_SCRIPT);
     menu_draw_slot_menu();
     menu_step_advance();
     return WAIT_DONE;

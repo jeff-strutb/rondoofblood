@@ -79,6 +79,8 @@ enum {
     KEPT_FIRST = 0x150,                 /* the sixteen colours (a sprite palette) the fade leaves as they are */
     COMPONENT_MASK = 7,
 
+    SCREEN_OBJECT = 0,                  /* the object that keeps the screen's own counts (ContinueObject) and runs its steps */
+
     /* the menu */
     CURSOR = 8,                         /* object 8 */
     CURSOR_FRAME = 4,
@@ -103,7 +105,7 @@ enum {
 
 static Object *screen_object(void)
 {
-    return &g.objects[0];
+    return &g.objects[SCREEN_OBJECT];
 }
 
 /*
@@ -263,7 +265,7 @@ static void start_maria(void)
     }
     script_slot_start(0, SCRIPT_KIND_PALETTE_LIST, MESSAGE_SCRIPT);
     set_screen_timer(MARIA_WAIT_FRAMES);
-    g.objects[0].state++;
+    screen_object()->state++;
     g.game_sub_mode++;
 }
 

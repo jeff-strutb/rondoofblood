@@ -110,7 +110,7 @@ unsigned slot_completion(unsigned slot)
     unsigned percent = PERCENT_PER_FIRST_BIT * set_bits(s->character_bits);
 
     for (unsigned i = 0; i < PERCENT_PAIRS; i++)
-        percent += PERCENT_PER_PAIR_BIT * set_bits((uint8_t)(s->visited[i] | s->visited[SLOT_GROUP_BYTES + i]));
+        percent += PERCENT_PER_PAIR_BIT * set_bits((uint8_t)(s->visited[i] | s->visited[SAVE_STAGE_GROUP_BYTES + i]));
     return percent;
 }
 
@@ -128,7 +128,7 @@ unsigned slot_last_cleared(void)
 
     for (unsigned item = 0; item < DISPLAYED_ITEMS; item++) {
         unsigned at = file_menu_cleared_offset(item);
-        uint8_t has = (uint8_t)((s->reached[at] | s->reached[SLOT_GROUP_BYTES + at]) & file_menu_cleared_mask(item));
+        uint8_t has = (uint8_t)((s->reached[at] | s->reached[SAVE_STAGE_GROUP_BYTES + at]) & file_menu_cleared_mask(item));
 
         cleared[item] = has != 0;
         if (has != 0)

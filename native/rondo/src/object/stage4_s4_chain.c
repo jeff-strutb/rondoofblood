@@ -36,25 +36,24 @@ static inline void object_set_chain_base_y(Object *o, uint8_t y)
 /* A speed of `pixels` whole pixels a frame (8.8). */
 static inline uint16_t whole_pixels_speed(uint8_t pixels) { return (uint16_t)(pixels * 0x100u); }
 
-#define SLOT_BOX 0x2Cu                  /* the chain's slots: $2C, then $2D to $3E, then the nine above the first */
-#define SLOT_FIRST_OF_EIGHTEEN 0x2Du
-#define SLOT_TAIL_START 0x36u
-#define SLOT_ROPE 0x50u
-#define SLOT_ANCHOR_A 0x4Cu
-#define SLOT_ANCHOR_B 0x51u
+#define BOX_PLACE 0x2Cu                 /* the box at the end of the hanging links */
+#define LOWER_LINKS_FIRST 0x2Du         /* the eighteen links that pivot about the box and each other: hex 2D to 3E */
+#define TAIL_FIRST (LOWER_LINKS_FIRST + 9u) /* the second nine of them, the tail that swings out */
+#define ROPE_PLACE 0x50u                /* the rope the tail lets down */
+#define ANCHOR_A_PLACE 0x4Cu            /* the bridge's two anchors, which the shake moves */
+#define ANCHOR_B_PLACE 0x51u
 #define LINKS_UP 9u
 #define LINKS_MORE 18u
 #define LINK_STEP 0x10u
 #define SCROLL_BAND_Y 3u                /* the scroll entry the sag and shake use */
 #define SCROLL_DOOR_X 0x06B0u
-#define SLOT_FIRST_SCAN 0x10u
-#define SLOT_END_SCAN 0x58u
 #define KIND_THROWER 0x25u
 #define STRIP_WORDS 16u
 #define STRIP_COLUMN 44                 /* the two strips' first map places in the 64 wide map: (44, 24) and (44, 25) */
 #define STRIP_ROW_A 24
 #define STRIP_ROW_B 25
 #define STRIP_HIGH 0x73u
+#define RUN_AGAIN_FIRST (2u * STRIP_WORDS + 1u) /* hex 21 */
 
 /*
  * @routine 07DF:549 LeaveWhenClearedAtEnd07DF
@@ -68,7 +67,7 @@ void stage4_chain_leave_when_cleared(unsigned slot)
         return;
     if (scroll_px(g.scroll_x[0]) < SCROLL_DOOR_X)
         return;
-    for (unsigned other = SLOT_FIRST_SCAN; other < SLOT_END_SCAN; other++)
+    for (unsigned other = OBJECT_FIRST_ENEMY; other < OBJECT_END; other++)
         if (g.objects[other].kind == KIND_THROWER)
             return;
     g.sub_step = 0x03;
@@ -124,19 +123,19 @@ void stage4_chain_set_up(unsigned slot)
     g.objects[other].frame = 0x02;
     CHAIN_LAST(o) = (uint8_t)other;
     {
-        Object *box = &g.objects[SLOT_BOX];
+        Object *box = &g.objects[BOX_PLACE];
 
-        object_clear(SLOT_BOX);
+        object_clear(BOX_PLACE);
         CHAIN_PIVOT(box) = CHAIN_LAST(o);
-        object_start_at_place(KIND_CHAIN, slot, SLOT_BOX);
-        (void)object_load_record(SLOT_BOX);
+        object_start_at_place(KIND_CHAIN, slot, BOX_PLACE);
+        (void)object_load_record(BOX_PLACE);
         CHAIN_RADIUS(box) = 0x0A;
         CHAIN_COUNT(box) = 0xA0;
         box->state = o->state;
         box->frame = 0x14;
         CHAIN_WAY(box) = 0x02;
     }
-    for (other = SLOT_FIRST_OF_EIGHTEEN; other < SLOT_FIRST_OF_EIGHTEEN + LINKS_MORE; other++) {
+    for (other = LOWER_LINKS_FIRST; other < LOWER_LINKS_FIRST + LINKS_MORE; other++) {
         Object *link = &g.objects[other];
 
         object_clear(other);
@@ -147,11 +146,11 @@ void stage4_chain_set_up(unsigned slot)
         CHAIN_ANGLE(link) = 0x00;
         CHAIN_COUNT(link) = 0xA0;
         link->state = o->state;
-        CHAIN_FRAME(link) = other < SLOT_TAIL_START ? 0x09 : 0x05;
+        CHAIN_FRAME(link) = other < TAIL_FIRST ? 0x09 : 0x05;
         CHAIN_WAY(link) = 0x03;
     }
-    CHAIN_RADIUS(&g.objects[SLOT_TAIL_START]) = 0x0A;
-    CHAIN_RADIUS(&g.objects[SLOT_FIRST_OF_EIGHTEEN]) = 0x0A;
+    CHAIN_RADIUS(&g.objects[TAIL_FIRST]) = 0x0A;
+    CHAIN_RADIUS(&g.objects[LOWER_LINKS_FIRST]) = 0x0A;
     o->frame = 0;
 }
 
@@ -204,7 +203,7 @@ static void draw_strips(unsigned slot)
 /* Slot $50's start when the end of the chain swings out: a kind $39 object at the box's place. */
 static void start_rope(unsigned slot)
 {
-    Object *rope = new_link(SLOT_BOX, SLOT_ROPE);
+    Object *rope = new_link(BOX_PLACE, ROPE_PLACE);
 
     rope->state = g.objects[slot].state;
     rope->frame = 0x17;
@@ -254,7 +253,7 @@ void stage4_chain_swing(unsigned slot)
     if (mode == 0x03) {
         if (angle == 0xC0 || angle == 0x40) {
             o->state++;
-            if (slot == SLOT_TAIL_START)
+            if (slot == TAIL_FIRST)
                 start_rope(slot);
         } else if (angle != 0 && (angle & 0x0Fu) == 0) {
             CHAIN_FRAME(o)++;
@@ -278,17 +277,17 @@ void stage4_chain_swing(unsigned slot)
     if (slot != CHAIN_PIVOT(o))
         return;
     for (unsigned tile = 0; tile < 4; tile++) {
-        g.objects[SLOT_FIRST_OF_EIGHTEEN + tile].frame = 0;
-        g.objects[SLOT_TAIL_START + tile].frame = 0;
+        g.objects[LOWER_LINKS_FIRST + tile].frame = 0;
+        g.objects[TAIL_FIRST + tile].frame = 0;
     }
-    g.objects[SLOT_BOX].frame = 0;
+    g.objects[BOX_PLACE].frame = 0;
     CHAIN_COUNT(o) = 0x18;
-    object_set_chain_base_y(&g.objects[SLOT_ANCHOR_A], object_px_y_in_screen(&g.objects[SLOT_ANCHOR_A]));
-    object_set_chain_base_y(&g.objects[SLOT_ANCHOR_B], object_px_y_in_screen(&g.objects[SLOT_ANCHOR_B]));
+    object_set_chain_base_y(&g.objects[ANCHOR_A_PLACE], object_px_y_in_screen(&g.objects[ANCHOR_A_PLACE]));
+    object_set_chain_base_y(&g.objects[ANCHOR_B_PLACE], object_px_y_in_screen(&g.objects[ANCHOR_B_PLACE]));
     draw_strips(slot);
-    /* the strips' loop counts X from 0 (CLX) to $20 and the routine returns with it there: the object loop goes on from slot $21,
-       running slots $21 on again this frame (in the run, $21 and $22, the anchor now in state 4) */
-    objects_loop_left_at(2u * STRIP_WORDS);
+    /* The bridge's rule: as the chain falls into place, the objects from the place after the strips' count of entries run a second
+       time this frame (in the runs, the anchor, now in state 4, and the object after it). */
+    objects_run_again_from(RUN_AGAIN_FIRST);
 }
 
 /*
@@ -302,7 +301,7 @@ void stage4_chain_shake(unsigned slot)
 {
     Object *o = &g.objects[slot];
     uint8_t shake;
-    Object *anchor_a = &g.objects[SLOT_ANCHOR_A], *anchor_b = &g.objects[SLOT_ANCHOR_B];
+    Object *anchor_a = &g.objects[ANCHOR_A_PLACE], *anchor_b = &g.objects[ANCHOR_B_PLACE];
 
     if (CHAIN_WAY(o) == 0x03) {
         object_set_px_y_in_screen(o, (uint8_t)(object_chain_base_y(o) - scroll_px_in_screen(g.scroll_y[SCROLL_BAND_Y])));

@@ -91,17 +91,25 @@ static bool slowed_this_frame(const Object *o, ObjectTablesStage stage)
  * state dispatches at once. At the end, every fourth wave tick it starts the next script of the overlay's cue table.
  * WAITS: no.
  */
-/* The slot a handler left the loop's X at, when it left it elsewhere than its own (the loop's INX goes on from there); -1 none. */
-static int loop_left_at = -1;
+/* The place the loop's turn goes back to this frame, set by the chain bridge's rule (objects_run_again_from); -1 none. */
+static int run_again_from = -1;
+static int running_kind = -1;           /* not the game's state: set only while a slot's turn runs */
 
-void objects_loop_left_at(unsigned slot)
+int objects_running_kind(void)
 {
-    loop_left_at = (int)slot;
+    return running_kind;
+}
+
+void objects_run_again_from(unsigned first)
+{
+    run_again_from = (int)first;
 }
 
 void objects_run_with(const ObjectStage *stage)
 {
-    loop_left_at = -1;
+    int outer_kind = running_kind;
+
+    run_again_from = -1;
     for (unsigned slot = OBJECT_FIRST_ENEMY; slot < OBJECT_END; slot++) {
         Object *o = &g.objects[slot];
 
@@ -134,12 +142,15 @@ void objects_run_with(const ObjectStage *stage)
             if (slowed_this_frame(o, stage->tables))
                 continue;
         }
+        running_kind = o->kind;
         stage->dispatch(slot);
-        if (loop_left_at >= 0) {
-            slot = (unsigned)loop_left_at;      /* the loop's INX and its compare with $58 go on from the X the handler left */
-            loop_left_at = -1;
+        running_kind = -1;
+        if (run_again_from >= 0) {
+            slot = (unsigned)run_again_from - 1u;     /* the loop goes on with that place next */
+            run_again_from = -1;
         }
     }
+    running_kind = outer_kind;
     if ((g.wave_counter & 0x03) == 0) {
         script_slot_start(0, 4, loop_cue_script(stage->tables, g.object_cue_index));
         g.object_cue_index++;

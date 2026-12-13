@@ -16,7 +16,6 @@
 #include "system/state.h"
 #include "video/video.h"
 
-#define SLOT_COUNT 12
 #define TOP_SLOT 11
 #define PAUSED_SLOT_A 2                 /* the slots a paused frame runs */
 #define PAUSED_SLOT_B 11

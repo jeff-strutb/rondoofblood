@@ -33,11 +33,15 @@
 #define CLEAR_FINISH 2
 #define CLEAR_DOOR 3
 #define CLEAR_LEAVE 4
-#define SLOT_ANNOUNCER 0x22
+#define ANNOUNCER_PLACE 0x22u           /* where the stage's stream starts the announcer, whose fall the exit waits on */
+#define BLOCKER_PLACE 0x50u             /* and the stage's own object (kind $30) that can stand in the way of a fall to the left */
+#define KIND_BLOCKER 0x30
 #define SCROLL_END_SCREEN 7
 #define WALK_ON_X 0xF0
 #define SOUND_LEAVE 0x8C
 #include "system/stage_flow_own.h"   /* its own state's view: AnnouncerFall */
+
+static Object *announcer(void) { return &g.objects[ANNOUNCER_PLACE]; }
 
 #define FALL_PULL_LOW(o) ((uint8_t)OBJECT_OWN(AnnouncerFall, o)->fall_pull)
 
@@ -150,7 +154,7 @@ static WaitRun fall(bool right)
     if (right) {
         the_player()->vx = FALL_SPEED;
     } else {
-        if (g.objects[0x50].kind == 0x30) {
+        if (g.objects[BLOCKER_PLACE].kind == KIND_BLOCKER) {
             g.fall_step += 2;                       /* the stage's own object stands in his way: the fall is over */
             return WAIT_DONE;
         }
@@ -322,7 +326,7 @@ static WaitRun cleared_finish(void)
         run = scroll_and_objects();
         if (run == WAIT_ON)
             return run;
-        if (g.objects[SLOT_ANNOUNCER].state == 4 && FALL_PULL_LOW(&g.objects[SLOT_ANNOUNCER]) == 0) {
+        if (announcer()->state == 4 && FALL_PULL_LOW(announcer()) == 0) {
             PAD_FORCED(the_player()) = 0x20;
             g.exit_step++;
         }

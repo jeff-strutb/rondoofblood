@@ -286,9 +286,10 @@ typedef struct ObjectStage {
 } ObjectStage;
 /* @routine 0259:000 RunObjects (and its sixteen copies): runs every slot from OBJECT_FIRST_ENEMY once. */
 void objects_run_with(const ObjectStage *stage);
-/* A handler that returns to the object loop with X left at another slot than its own: the loop goes on from the slot after
-   `slot`, as the original's INX does (stage 4's chain anchor leaves X $20 after its strips' draw). */
-void objects_loop_left_at(unsigned slot);
+/* The chain bridge's rule (stage 4, stage4_s4_chain.c): as its chain falls into place, the loop's turn goes back to `first`, and every
+   object from there runs a second time that frame. */
+void objects_run_again_from(unsigned first);
+int objects_running_kind(void);
 /* What the stage frame calls: the loop with the stage chosen by objects_stage_set (the stage's overlay and its kinds). */
 void objects_stage_set(const ObjectStage *stage);
 /* What the stage load calls once its scenes are in: picks the stage's objects (stage 1 only so far). */

@@ -18,8 +18,6 @@
 
 #define BOSS 0x10u                      /* the slot the boss (kind $20) is in */
 #define KIND_BOSS 0x20
-#define FREE_FIRST_SLOT 0x30u
-#define FREE_END_SLOT 0x40u
 #define LIST_CHANNEL_BOSS 4             /* the list channel and kind kind $27 starts the boss's list on, and the list it starts */
 #define LIST_KIND_BOSS LIST_KIND_ONCE
 #define LIST_BOSS_START 0x83
@@ -136,7 +134,7 @@ void stage4s_kind_24(unsigned slot)
         if ((g.wave_counter & 0x1Fu) != 0)
             break;
         draw_tile_script(o, o->start_arg, 0);
-        to = object_find_free(FREE_FIRST_SLOT, FREE_END_SLOT);
+        to = object_find_free_loose();
         if (to >= 0)
             object_start_at_place(0x25, slot, (unsigned)to);
         object_apply_velocity(slot);

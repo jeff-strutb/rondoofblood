@@ -16,8 +16,6 @@
 #define CHAIN_HEAD 0x10u                /* the chain's first and last segments' slots (the record's names) */
 #define CHAIN_TAIL 0x17u
 #define CHAIN_END 0x18u
-#define FIND_FIRST 0x30u                /* FindFreeSlotFrom30: slots $30 to $3F */
-#define FIND_END 0x40u
 #define POOL_FIRST 0x19u                /* ThrowFromSlotPool's slots $19 to $28 */
 #define POOL_END 0x29u
 #define FLICKER 0x10u                   /* sprite attribute bit 4 */
@@ -107,7 +105,7 @@ static void speed_swings(void)
 static void throw_from_mouth(unsigned slot)
 {
     const Object *o = &g.objects[slot];
-    int found = object_find_free(FIND_FIRST, FIND_END);
+    int found = object_find_free_loose();
     unsigned to;
     uint16_t above;
 
@@ -206,7 +204,7 @@ static void throw_remains(unsigned slot)
     }
     if ((g.wave_counter & 0x03u) != 0)
         return;
-    found = object_find_free(FIND_FIRST, FIND_END);
+    found = object_find_free_loose();
     if (found < 0)
         return;
     to = (unsigned)found;

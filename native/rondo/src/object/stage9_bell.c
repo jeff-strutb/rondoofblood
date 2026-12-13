@@ -266,7 +266,7 @@ static void roll_toward_end(unsigned slot)
  */
 static void spawn_scattered(unsigned slot)
 {
-    int to = object_find_free(0x20, 0x40);
+    int to = object_find_free_loose_wide();
     Object *t;
 
     if (to < 0)

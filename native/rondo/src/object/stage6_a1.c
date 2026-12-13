@@ -29,9 +29,7 @@
 #define RING_LAST_PART 5u
 #define RING_PHASE_STEP 4u
 #define PARTS_OFFSET_TIMES 4u
-#define FREE_FIRST_20 0x20u
 #define FREE_FIRST_30 0x30u
-#define FREE_END 0x40u
 #define SLOT_29 0x29u
 #define LINE_29 0xB0u
 #define LAST_PART_HIT_REACTION 0x44u
@@ -464,7 +462,7 @@ void stage6_kind_4a(unsigned slot)
     object_apply_gravity(slot);
     if ((g.wave_counter & 0x03u) != 0)
         return;
-    piece = object_find_free(FREE_FIRST_20, FREE_END);
+    piece = object_find_free_loose_wide();
     if (piece < 0)
         return;
     object_start_at_place(KIND_ARC_SHED, slot, (unsigned)piece);

@@ -15,8 +15,6 @@
 #include "system/fault.h"
 #include "system/progress.h"
 
-#define SLOT_FIRST_FREE_20 0x20u
-#define SLOT_END_FREE 0x40u
 #define SHARDS 0x18u
 #define HISTORY 0x20u
 
@@ -82,7 +80,7 @@ static void fall_on_list(unsigned slot, FrameList list)
 static void throw_shards(void)
 {
     for (unsigned shard = 0; shard < SHARDS; shard++) {
-        int to = object_find_free(SLOT_FIRST_FREE_20, SLOT_END_FREE);
+        int to = object_find_free_loose_wide();
         Stage4Shard row = stage4_a_shard(shard);
         Object *p;
 

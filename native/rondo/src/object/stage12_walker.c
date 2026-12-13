@@ -15,8 +15,6 @@
 #include "system/fault.h"
 
 #define HIT_DEAD 0x80u                  /* hit_status bit 7: it was hit */
-#define FREE_FIRST 0x30u                /* the free slots the kinds start things in: $30 to $3F */
-#define FREE_END 0x40u
 #define COMPANION_SLOT 0x11u
 #define STATE_DYING 5
 #define DAMAGING_HIT 5u
@@ -89,7 +87,7 @@ static void w1_drop_and_shake(unsigned slot, Object *o)
         w->shake--;
         if ((w->frames & W1_SHAKE_MASK) != 0)
             return;
-        to = object_find_free(FREE_FIRST, FREE_END);
+        to = object_find_free_loose();
         if (to < 0)
             return;
         object_start_at_place(W1_SHAKE_KIND, slot, (unsigned)to);
@@ -767,7 +765,7 @@ static void w2_drip(unsigned slot, Object *o)
     if (--w->drip_wait != 0)
         return;
     w->drip_wait = W2_DRIP_EVERY;
-    to = object_find_free(FREE_FIRST, FREE_END);
+    to = object_find_free_loose();
     if (to < 0)
         return;
     object_start_at_place(W2_DRIP_KIND, slot, (unsigned)to);

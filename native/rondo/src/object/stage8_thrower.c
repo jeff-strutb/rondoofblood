@@ -16,8 +16,6 @@
 #define KIND_AXE 0x37
 #define KIND_PART 0x38
 #define KIND_PIECE 0x9C
-#define SHOT_FIRST_SLOT 0x30
-#define SHOT_END_SLOT 0x40
 #define LAND_HEIGHT 6
 #define FIRST_SCREEN_END 0x100u         /* an X pixel from here on (or negative) is off the first screen across */
 
@@ -156,7 +154,7 @@ static void throw_axe(unsigned slot, Object *o, Stage8ThrowerList list)
     if (step != FRAME_CHANGED || o->anim_step != THROW_STEP)
         return;
     sound_play(SOUND_THROW);
-    axe = object_find_free(SHOT_FIRST_SLOT, SHOT_END_SLOT);
+    axe = object_find_free_loose();
     if (axe < 0)
         return;
     object_start_at_place(KIND_AXE, slot, (unsigned)axe);
@@ -193,7 +191,7 @@ static void piece_on_count(unsigned slot, Object *o)
 
         if (thrower(o)->wait != stage8_thrower_piece_count(index))
             continue;
-        piece = object_find_free(SHOT_FIRST_SLOT, SHOT_END_SLOT);
+        piece = object_find_free_loose();
         if (piece < 0)
             return;
         object_start_at_place(KIND_PIECE, slot, (unsigned)piece);

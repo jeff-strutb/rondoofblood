@@ -304,7 +304,7 @@ void stage9_kind_3f(unsigned slot)
         break;
     case RISER_SPAWN:
         if (object_play_list(slot, stage9_riser_spawn_list()) == FRAME_LIST_ENDED) {
-            to = object_find_free(0x30, 0x40);
+            to = object_find_free_loose();
             if (to >= 0) {
                 object_start_at_place(SPAWN_KIND, slot, (unsigned)to);
                 g.objects[to].facing_left = o->facing_left;

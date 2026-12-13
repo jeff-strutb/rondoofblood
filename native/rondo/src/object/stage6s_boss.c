@@ -20,8 +20,6 @@
 #include "video/video.h"
 
 #define FLAME_SLOT 0x51u
-#define FREE_FIRST_SLOT 0x20u
-#define FREE_END_SLOT 0x40u
 #define STATE_STRUCK 0x0E
 #define STATE_DEAD 0x0F
 #define HIT_ON 2
@@ -121,7 +119,7 @@ static void stomp_debris(unsigned slot)
     if ((own(slot)->frames & 0x03u) != 0)
         return;
     sound_play(0x19);
-    to = object_find_free(FREE_FIRST_SLOT, FREE_END_SLOT);
+    to = object_find_free_loose_wide();
     if (to < 0)
         return;
     object_start_at_place(0x9A, slot, (unsigned)to);
@@ -159,7 +157,7 @@ static void slam_leapers(unsigned slot)
         return;
     sound_play(0xB5);
     for (uint8_t n = 0;; n++) {
-        int to = object_find_free(FREE_FIRST_SLOT, FREE_END_SLOT);
+        int to = object_find_free_loose_wide();
 
         if (to < 0)
             return;
@@ -182,7 +180,7 @@ static void throw_on_counts(unsigned slot)
 
         if (now != stage6s_boss_throw_count(n))
             continue;
-        to = object_find_free(0x30u, 0x40u);
+        to = object_find_free_loose();
         if (to < 0)
             return;
         object_start_at_place(0x9E, slot, (unsigned)to);

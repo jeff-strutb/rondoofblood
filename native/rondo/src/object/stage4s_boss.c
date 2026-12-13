@@ -479,7 +479,7 @@ static void run_state(unsigned slot)
             if (step != FRAME_LIST_ENDED) {
                 if (step != FRAME_CHANGED || o->frame != 0x24)
                     break;
-                to = object_find_free(0x30u, 0x40u);
+                to = object_find_free_loose();
                 if (to >= 0) {
                     object_start_at_place(KIND_SHOT, slot, (unsigned)to);
                     break;

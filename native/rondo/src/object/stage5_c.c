@@ -57,10 +57,6 @@
 #define SOUND_BURST 0x26u
 #define KIND_BURST 0x2Fu                /* what it throws */
 #define KIND_FLAME 0x36u                /* and what it spits */
-#define SLOT_THROW_FIRST 0x50u          /* where the thrown one goes */
-#define SLOT_THROW_END 0x54u
-#define SLOT_FLAME_FIRST 0x30u
-#define SLOT_FLAME_END 0x40u
 #define LUNGE_SPEED 0x0400u
 #define LUNGE_WAIT 0x14u
 #define LUNGE_PICK_MASK 0x01u
@@ -470,7 +466,7 @@ static void throw_at_frame_6c(unsigned slot)
     }
     if (step != FRAME_CHANGED || o->frame != THROW_FRAME)
         return;
-    to = object_find_free(SLOT_THROW_FIRST, SLOT_THROW_END);
+    to = object_find_free_released();
     if (to < 0) {
         restart_state_3(o);
         return;
@@ -525,7 +521,7 @@ static void start_seven_flames(unsigned slot)
 
     sound_play(SOUND_FLAMES);
     for (number = 0; number < FLAME_COUNT; number++) {
-        to = object_find_free(SLOT_FLAME_FIRST, SLOT_FLAME_END);
+        to = object_find_free_loose();
         if (to < 0)
             return;
         object_start_at_place(KIND_FLAME, slot, (unsigned)to);

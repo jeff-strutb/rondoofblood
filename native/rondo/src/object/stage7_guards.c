@@ -12,8 +12,6 @@
 #include "player/player.h"
 #include "system/fault.h"
 
-#define PIECE_FIRST_SLOT 0x30
-#define PIECE_END_SLOT 0x40
 #define SOUND_PIECE 0x18
 
 /* ---- kind $2D: the opening object's guard ---- */
@@ -63,7 +61,7 @@ static void fall_dropping_pieces(unsigned slot, Object *o)
 
         if (guard(o)->fall != stage7_guard_piece_count(index))
             continue;
-        piece = object_find_free(PIECE_FIRST_SLOT, PIECE_END_SLOT);
+        piece = object_find_free_loose();
         if (piece >= 0) {
             object_start_at_place(KIND_GUARD_PIECE, slot, (unsigned)piece);
             sound_play(SOUND_PIECE);
@@ -187,7 +185,7 @@ void stage7_kind_33(unsigned slot)
         s->wait--;
         return;
     }
-    spawned = object_find_free(PIECE_FIRST_SLOT, PIECE_END_SLOT);
+    spawned = object_find_free_loose();
     if (spawned < 0)
         return;
     object_start_at_place(KIND_SPAWNED, slot, (unsigned)spawned);

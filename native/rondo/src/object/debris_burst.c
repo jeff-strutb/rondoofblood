@@ -8,8 +8,6 @@
 
 #define DEBRIS_KIND 0x9A
 #define DEBRIS_PIECES 6u
-#define DEBRIS_FIRST_SLOT 0x30u         /* FindFreeSlotFrom30 */
-#define DEBRIS_END_SLOT 0x40u
 
 
 /*
@@ -22,7 +20,7 @@
 void start_debris_burst(unsigned slot, unsigned timer)
 {
     for (unsigned number = 0; number < DEBRIS_PIECES; number++) {
-        int to = object_find_free(DEBRIS_FIRST_SLOT, DEBRIS_END_SLOT);
+        int to = object_find_free_loose();
         Object *piece;
 
         if (to < 0)

@@ -28,8 +28,6 @@ void score_add_blend(void);
 #define KIND_93 0x93u
 #define KIND_SCORE_MARKER 0x9Fu
 #define KIND_RELEASED 0x9Bu
-#define FIRST_RELEASE_SLOT 0x50u
-#define END_RELEASE_SLOT 0x54u
 #define PROBE_HEIGHT_FIRST 0u
 #define PROBE_HEIGHT_CLEAR 2u
 #define FLICKER_BIT 0x02u
@@ -491,7 +489,7 @@ void item_step_release_on_hit(unsigned slot)
     o->kind = o->start_arg;
     o->invuln_timer = 0x10;
     o->state = 0;
-    found = object_find_free(FIRST_RELEASE_SLOT, END_RELEASE_SLOT);
+    found = object_find_free_released();
     if (found >= 0)
         object_start_at_place(KIND_RELEASED, slot, (unsigned)found);
 }

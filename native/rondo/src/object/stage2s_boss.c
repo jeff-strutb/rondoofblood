@@ -23,8 +23,6 @@
 #define RUNNER_SLOT 0x13u
 #define KIND_PIECE 0x9E
 #define KIND_PICKUP 0x22
-#define FREE_FIRST_SLOT 0x20u
-#define FREE_END_SLOT 0x40u
 #define STATE_DEAD 5
 #define DEAD_FLAG 0x80u                 /* hit_status bit 7 */
 #define LIST_CHANNEL 5
@@ -324,7 +322,7 @@ static void attack(unsigned slot)
             sound_play(0x2A);
         if (o->anim_step < 0x0A || (b->frames & 0x03u) != 0)
             break;
-        to = object_find_free(FREE_FIRST_SLOT, FREE_END_SLOT);
+        to = object_find_free_loose_wide();
         if (to < 0)
             break;
         object_start_at_place(KIND_BOUNCER, slot, (unsigned)to);
@@ -390,7 +388,7 @@ static void throw_on_counts(unsigned slot)
 
         if (now != stage2s_boss_throw_count(n))
             continue;
-        to = object_find_free(FREE_FIRST_SLOT, FREE_END_SLOT);
+        to = object_find_free_loose_wide();
         if (to < 0)
             return;
         object_start_at_place(KIND_PIECE, slot, (unsigned)to);

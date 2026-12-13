@@ -30,8 +30,6 @@ static inline void set_part_swing(Object *o, uint16_t swing) { OBJECT_OWN(ChainP
 #define PART_LAST (PARTS - 1u)
 #define SPLIT_DISTANCE 0x28u            /* the last part splits when the player is at least this far (pixels) */
 #define SPLIT_WALKERS_MAX 2u            /* and fewer walkers than this are out */
-#define SLOT_FIRST_FREE 0x30u           /* the free slots a walker takes: $30 to $3F */
-#define SLOT_END_FREE 0x40u
 #define SWING_CENTRE 0x4000u            /* the direction (8.8: angle $40) the swing is pulled back toward */
 #define SWING_PULL 0x000Au
 #define HIT_MARKS 0xE0u                 /* hit status bits 5 to 7: the player's attack marks */
@@ -135,7 +133,7 @@ void stage6_last_part_become_kind_2c(unsigned slot)
         return;
     if (stage6_count_kind_2c_from_30() >= SPLIT_WALKERS_MAX)
         return;
-    walker = object_find_free(SLOT_FIRST_FREE, SLOT_END_FREE);
+    walker = object_find_free_loose();
     if (walker < 0)
         return;
     stage6_become_kind_2c_in_y(slot, (unsigned)walker);
@@ -152,7 +150,7 @@ unsigned stage6_count_kind_2c_from_30(void)
 {
     unsigned count = 0;
 
-    for (unsigned slot = SLOT_FIRST_FREE; slot < SLOT_END_FREE; slot++)
+    for (unsigned slot = OBJECT_FIRST_LOOSE; slot < OBJECT_END_LOOSE; slot++)
         if (g.objects[slot].kind == KIND_WALKER)
             count++;
     return count;

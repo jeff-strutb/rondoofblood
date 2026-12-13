@@ -314,7 +314,7 @@ static void dying(unsigned slot)
                                            free slot from $20); then it goes */
         (void)step(slot, S12T_LIST_FLOAT);
         if ((next_random(&g.random) & 0x07u) == 0) {     /* @routine 13FD:100 */
-            to = object_find_free(0x20, 0x40);
+            to = object_find_free_loose_wide();
             if (to >= 0) {
                 sound_play(0x13);
                 object_start_at_place(KIND_DEBRIS, slot, (unsigned)to);

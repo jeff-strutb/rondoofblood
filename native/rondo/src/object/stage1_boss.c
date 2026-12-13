@@ -94,7 +94,7 @@ static void hit_sound_then_spawn_pieces(unsigned slot)
     BOSS_PIECE_COUNT(o)--;
     if ((g.wave_counter & 0x07) != 0)
         return;
-    found = object_find_free(0x20, 0x40);
+    found = object_find_free_loose_wide();
     if (found < 0)
         return;
     object_start_at_place(0x2F, slot, (unsigned)found);

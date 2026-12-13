@@ -17,8 +17,6 @@
 
 #define KIND_BOSS 0x36u
 #define KIND_HAND 0x39u
-#define SLOT_ATTACK_FIRST 0x50u
-#define SLOT_ATTACK_END 0x54u
 #define SLOT_DOOR_WATCHER 0x20u
 #define PROBE_HEIGHT_BOSS 0x0Fu
 #define PROBE_HEIGHT_BOUNCE 0x00u
@@ -264,7 +262,7 @@ void stage6_follow_two_back_or_hand_off(unsigned slot)
     int to;
 
     if (holder->state == STATE_HAND_HELD) {
-        to = object_find_free(SLOT_ATTACK_FIRST, SLOT_ATTACK_END);
+        to = object_find_free_released();
         if (to < 0)
             return;
         object_start_at_place(KIND_HAND, slot, (unsigned)to);

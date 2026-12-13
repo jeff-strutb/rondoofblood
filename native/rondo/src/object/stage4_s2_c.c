@@ -19,8 +19,6 @@
 #define SHOT_LIFE(o) (OBJECT_OWN(Stage4Shot, o)->life)
 /* Kinds $2A and $2B, the boss's parts: PART_ANGLE and PART_WAIT, in stage4_s2.h. */
 
-#define SPARK_FIRST 0x30u               /* FindFreeSlotFrom30: slots $30 to $3F */
-#define SPARK_END 0x40u
 
 /* ---- kind $26: the shot ---- */
 
@@ -252,7 +250,7 @@ static void sparks_at_counts(unsigned slot)
             break;
     if (i == 0x10u)
         return;
-    found = object_find_free(SPARK_FIRST, SPARK_END);
+    found = object_find_free_loose();
     if (found < 0)
         return;
     spark = &g.objects[found];

@@ -76,8 +76,6 @@ void stage10_kind_38(unsigned slot)
 #define SPILL_ATTR 0x10
 #define SPILL_EVERY 0x0F                /* a piece when the wave counter's low four bits are 0 */
 #define SPILL_KIND 0x9C
-#define SPILL_SLOTS_FIRST 0x30u         /* FindFreeSlotFrom30: slots $30 to $3F */
-#define SPILL_SLOTS_END 0x40u
 
 /*
  * @routine 101D:2A2 HoldWhenHitBit7_101D
@@ -166,7 +164,7 @@ static void shot_spill(unsigned slot)
     }
     if ((g.wave_counter & SPILL_EVERY) != 0)
         return;
-    to = object_find_free(SPILL_SLOTS_FIRST, SPILL_SLOTS_END);
+    to = object_find_free_loose();
     if (to < 0)
         return;
     object_start_at_place(SPILL_KIND, slot, (unsigned)to);

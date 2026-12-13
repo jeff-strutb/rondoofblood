@@ -15,8 +15,6 @@
 
 #define SLOT_FIRST_FREE 0x30u
 #define SLOT_END_FREE 0x40u
-#define SLOT_FIRST_RELEASE 0x50u
-#define SLOT_END_RELEASE 0x54u
 #define HIT_BREAK 5u                    /* a hit of this much or more breaks the object */
 #define THROWN_UP (6u << 8)             /* the piece kind $30 throws is moved up this far (a speed of $FA00 for one move), 16.8 */
 
@@ -31,7 +29,7 @@ static int break_into_piece(unsigned slot, uint8_t piece_kind)
     o->kind = o->start_arg;
     o->invuln_timer = 0x10;
     o->state = 0;
-    found = object_find_free(SLOT_FIRST_RELEASE, SLOT_END_RELEASE);
+    found = object_find_free_released();
     if (found >= 0)
         object_start_at_place(piece_kind, slot, (unsigned)found);
     return found;

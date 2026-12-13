@@ -57,11 +57,6 @@ static Stage9sBoss *own(unsigned slot)
     return OBJECT_OWN(Stage9sBoss, &g.objects[slot]);
 }
 
-static Object *player(void)
-{
-    return the_player();
-}
-
 /* @routine 0F6D:365: its list stepped. */
 static FrameStep step(unsigned slot)
 {
@@ -359,7 +354,7 @@ static void hold(unsigned slot)
     player_force_pad(HOLD_PAD_FRAMES, HOLD_PAD);
     if ((g.wave_counter & 0x0Fu) != 0 || g.hearts == 0)
         return;
-    to = object_find_free(0x20, 0x40);
+    to = object_find_free_loose_wide();
     if (to < 0)
         return;
     sound_play(0x0E);
@@ -725,7 +720,7 @@ static void dead(unsigned slot)
         }
         if ((g.wave_counter & 0x03u) != 0)
             break;
-        to = object_find_free(0x20, 0x40);
+        to = object_find_free_loose_wide();
         if (to < 0)
             break;
         object_start_at_place(KIND_SPARK, slot, (unsigned)to);
@@ -734,13 +729,13 @@ static void dead(unsigned slot)
         object_apply_velocity_x((unsigned)to);
         s->vy = (int16_t)((next_random(&g.random) & 0x0F) * 256);
         object_apply_velocity_y((unsigned)to);
-        to = object_find_free(0x30, 0x40);
+        to = object_find_free_loose();
         if (to >= 0)
             object_start_at_place(KIND_HEART, slot, (unsigned)to);
         break;
     default:                            /* the reference's compare chain ends in this branch, for every substate past the ones above (0F6D:226 (calls_b48.c:251-)) */
         if (b->dissolve_count >= 0x10 && (g.wave_counter & 0x0Fu) == 0) {
-            to = object_find_free(0x20, 0x40);
+            to = object_find_free_loose_wide();
             if (to >= 0)
                 object_start_at_place(KIND_HEART, slot, (unsigned)to);
         }

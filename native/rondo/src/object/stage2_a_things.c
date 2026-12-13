@@ -12,8 +12,6 @@
 #include "object/stage2_a.h"
 #include "system/fault.h"
 
-#define SLOT_FIRST_FREE 0x30u
-#define SLOT_END_FREE 0x40u
 
 #include "object/stage2_a_things_own.h"   /* its own state's view: Stage2Thing */
 
@@ -191,7 +189,7 @@ static void drip(unsigned slot)
             break;
     if (row == 8)
         return;
-    drop = object_find_free(SLOT_FIRST_FREE, SLOT_END_FREE);
+    drop = object_find_free_loose();
     if (drop < 0)
         return;
     if (object_px_x(o) < 0x100)
@@ -386,7 +384,7 @@ void stage2_kind_45(unsigned slot)
         stage2_a_set_wait(o, (uint16_t)(wait - 1u));
         return;
     }
-    found = object_find_free(SLOT_FIRST_FREE, SLOT_END_FREE);
+    found = object_find_free_loose();
     if (found < 0)
         return;
     object_start_at_place(0x46, slot, (unsigned)found);

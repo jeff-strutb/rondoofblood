@@ -22,8 +22,6 @@
 #define KIND_LIFT 0xC7
 #define KIND_CARRIER 0xBF
 #define CARRIER_SLOT 0x4Bu              /* where the room puts the carrier, which the riders it carries are told */
-#define FREE_FIRST_SLOT 0x30u
-#define FREE_END_SLOT 0x40u
 #define CART_RIDING 1                   /* a cart's state as it rides */
 #define RIDER_UNRIDDEN 0x80u            /* a rider's start argument: it is held far off screen */
 #define PUSHED_ON_TOP 0x31u
@@ -78,7 +76,7 @@ static void start_rider(unsigned cart, unsigned to)
 /* @routine 0D53:214 SpawnPlatformLow0D53: a free-rolling cart at the left edge, $03A0 down the level, with a rider. */
 static void start_low_cart(unsigned slot)
 {
-    int to = object_find_free(FREE_FIRST_SLOT, FREE_END_SLOT);
+    int to = object_find_free_loose();
     Object *cart;
 
     if (to < 0)
@@ -89,7 +87,7 @@ static void start_low_cart(unsigned slot)
     object_set_px_x(cart, 0);
     cart->start_arg = 0x80;
     g.hit_slot = (uint8_t)to;
-    to = object_find_free(FREE_FIRST_SLOT, FREE_END_SLOT);
+    to = object_find_free_loose();
     if (to >= 0)
         start_rider(g.hit_slot, (unsigned)to);
 }
@@ -97,7 +95,7 @@ static void start_low_cart(unsigned slot)
 /* @routine 0D53:255 SpawnPlatformHigh0D53: a free-rolling cart at X $28, $40 down the level; with a rider when `with_rider`. */
 static void start_high_cart(unsigned slot, bool with_rider)
 {
-    int to = object_find_free(FREE_FIRST_SLOT, FREE_END_SLOT);
+    int to = object_find_free_loose();
     Object *cart;
 
     if (to < 0)
@@ -110,7 +108,7 @@ static void start_high_cart(unsigned slot, bool with_rider)
     g.hit_slot = (uint8_t)to;
     if (!with_rider)
         return;
-    to = object_find_free(FREE_FIRST_SLOT, FREE_END_SLOT);
+    to = object_find_free_loose();
     if (to >= 0)
         start_rider(g.hit_slot, (unsigned)to);
 }

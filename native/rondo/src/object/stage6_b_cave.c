@@ -34,8 +34,6 @@ static inline void object_set_start_wait(Object *o, uint16_t wait) { OBJECT_OWN(
 #define KIND_ARROW 0x9Cu                /* what the broken cave object shoots */
 #define SLOT_WATCHED 0x54u              /* the walkers do not land while this slot's frame is 4 */
 #define FRAME_WATCHED 4u
-#define SLOT_FIRST_FREE 0x30u           /* the free slots the arrows and the started objects take */
-#define SLOT_END_FREE 0x40u
 #define SLOT_END_STARTED 0x33u          /* kind $26 starts its object in $30 to $32 */
 #define STATE_BROKEN 0x0Bu
 #define STATE_SHOUT_WAIT 9u             /* the state ChooseNextMove sends it to when the player is far and the roll is even */
@@ -287,7 +285,7 @@ void stage6_step_and_shout(unsigned slot)
  */
 void stage6_shoot_arrow(unsigned slot, unsigned cue)
 {
-    int found = object_find_free(SLOT_FIRST_FREE, SLOT_END_FREE);
+    int found = object_find_free_loose();
     Object *arrow;
 
     if (found < 0)
@@ -639,7 +637,7 @@ void stage6_kind_26(unsigned slot)
     }
     if (!stage6_player_x_in_range(slot))
         return;
-    started = object_find_free(SLOT_FIRST_FREE, SLOT_END_STARTED);
+    started = object_find_free(OBJECT_FIRST_LOOSE, SLOT_END_STARTED);
     if (started < 0)
         return;
     object_start_at_place(KIND_STARTED, slot, (unsigned)started);

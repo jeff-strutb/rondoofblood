@@ -201,7 +201,7 @@ static void flight(unsigned slot)
     else if (--f->drop_wait == 0)
         drop = true;
     if (drop) {                         /* @routine 0F6B:723: a thrower (kind $2B) in a free slot from $30 */
-        int to = object_find_free(0x30, 0x40);
+        int to = object_find_free_loose();
 
         if (to >= 0) {
             object_start_at_place(KIND_THROWER, slot, (unsigned)to);

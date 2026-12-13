@@ -101,7 +101,7 @@ static void trail(unsigned slot)
 
     if ((g.wave_counter & 0x03u) != 0)
         return;
-    to = object_find_free(0x20, 0x40);
+    to = object_find_free_loose_wide();
     if (to >= 0)
         object_start_at_place(KIND_TRAIL, slot, (unsigned)to);
 }
@@ -117,7 +117,7 @@ static void shed(unsigned slot)
     for (unsigned n = 0; n < 8; n++) {
         if (now != stage1_flyer_shed_count(n))
             continue;
-        to = object_find_free(0x20, 0x40);
+        to = object_find_free_loose_wide();
         if (to < 0)
             return;
         object_start_at_place(KIND_BURNING, slot, (unsigned)to);

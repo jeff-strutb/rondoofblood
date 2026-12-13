@@ -54,8 +54,6 @@
 #define LIST_CHANNEL_WAVE 5u
 #define LIST_KIND_THREE LIST_KIND_COPIES
 #define PAGE 0x100u                     /* a pixel position of this or more is off the first screen */
-#define FREE_FIRST 0x30u                /* FindFreeSlotFrom30: slots $30 to $3F */
-#define FREE_END 0x40u
 #define KIND_STONE 0x37u
 #define KIND_SPARK 0x9Cu
 #define KIND_SHARD 0x8Bu
@@ -423,7 +421,7 @@ static void crumble_column(unsigned slot, uint8_t state)
         return;
     }
     for (unsigned stone = STONES_DROPPED; stone-- > 0;) {
-        int found = object_find_free(FREE_FIRST, FREE_END);
+        int found = object_find_free_loose();
 
         if (found < 0)
             break;
@@ -680,7 +678,7 @@ static void throw_when_struck(unsigned slot)
     carry_child(slot);
     if ((o->start_arg & 0x80u) != 0 || o->hit_taken < 0x05)
         return;
-    found = object_find_free(FREE_FIRST, FREE_END);
+    found = object_find_free_loose();
     if (found < 0)
         return;
     object_start_at_place(KIND_SHARD, slot, (unsigned)found);
@@ -699,7 +697,7 @@ static void throw_when_struck(unsigned slot)
  */
 void stage5_spark_of_row(unsigned slot, unsigned row)
 {
-    int found = object_find_free(FREE_FIRST, FREE_END);
+    int found = object_find_free_loose();
 
     if (found < 0)
         return;

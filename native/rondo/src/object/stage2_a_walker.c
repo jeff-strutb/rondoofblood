@@ -14,8 +14,6 @@
 #define HEIGHT_PROBE 4u                 /* the probe the walker asks the ground with */
 #define HEIGHT_PROBE_BLOCK 6u           /* and the block */
 #define STATE_HURT 6u                   /* the state a hit sends it to */
-#define SLOT_FIRST_FREE 0x30u
-#define SLOT_END_FREE 0x40u
 
 #include "object/stage2_a_walker_own.h"   /* its own state's views: Stage2Walker, BouncingBlock */
 
@@ -191,7 +189,7 @@ static void turn_then_state_2(unsigned slot, Object *o)
 void stage2_start_four_pieces(unsigned slot)
 {
     for (unsigned count = 0; count < 4; count++) {
-        int found = object_find_free(SLOT_FIRST_FREE, SLOT_END_FREE);
+        int found = object_find_free_loose();
 
         if (found < 0)
             return;
@@ -340,7 +338,7 @@ static void state_6(unsigned slot, Object *o)
         }
         if (step == FRAME_HELD || o->frame < 0x1D)
             break;
-        to = object_find_free(SLOT_FIRST_FREE, SLOT_END_FREE);
+        to = object_find_free_loose();
         if (to < 0)
             break;
         sound_play(0x15);

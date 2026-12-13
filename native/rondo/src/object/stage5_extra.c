@@ -46,7 +46,7 @@ void stage5_kind_27(unsigned slot)
         object_apply_velocity_x(slot);
         o->vx = stage5_throw_vx(t->throw_kind, o->facing_left);
         o->vy = stage5_throw_vy(t->throw_kind, o->facing_left);
-        to = object_find_free(0x50, 0x54);
+        to = object_find_free_released();
         if (to < 0)
             break;
         object_start_at_place(KIND_PIECE, slot, (unsigned)to);

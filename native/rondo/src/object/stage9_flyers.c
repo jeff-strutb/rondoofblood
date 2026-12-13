@@ -144,7 +144,7 @@ static int8_t whole_pixels(int16_t speed)
 static void start_six(unsigned slot)
 {
     for (unsigned i = 0; i < SPARKS; i++) {
-        int to = object_find_free(0x30, 0x40);
+        int to = object_find_free_loose();
         Object *p;
         Stage9Spark3E *s;
         Stage9Spark spark;

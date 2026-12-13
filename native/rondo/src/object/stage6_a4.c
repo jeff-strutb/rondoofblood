@@ -17,10 +17,6 @@
 #define KIND_BOSS_PART_SECOND 0x39u
 #define KIND_BOSS_THROW 0x38u
 #define KIND_DEFAULT_DROP 0x84u
-#define SLOT_THROWN_FIRST 0x30u
-#define SLOT_THROWN_END 0x40u
-#define SLOT_FLAME_FIRST 0x50u
-#define SLOT_FLAME_END 0x54u
 #define STATE_ARMED_PARENT_DONE 4u
 #define STATE_HIT_LIGHT 8u
 #define STATE_ROUND_BEGUN 4u
@@ -107,7 +103,7 @@ void stage6_set_flight_and_spawn_kind_33(unsigned slot)
     object_apply_velocity_x(slot);
     o->vx = stage6_flight_speed_x(FLAME_PICK(o), o->facing_left);
     o->vy = stage6_flight_speed_y(FLAME_PICK(o), o->facing_left);
-    to = object_find_free(SLOT_FLAME_FIRST, SLOT_FLAME_END);
+    to = object_find_free_released();
     if (to < 0)
         return;
     object_start_at_place(KIND_FLAME, slot, (unsigned)to);
@@ -181,7 +177,7 @@ void stage6_move_and_spawn_kind_33(unsigned slot)
     if (o->facing_left != 0)
         object_negate_velocity_x(slot);
     object_apply_velocity_x(slot);
-    to = object_find_free(SLOT_FLAME_FIRST, SLOT_FLAME_END);
+    to = object_find_free_released();
     if (to >= 0) {
         object_start_at_place(KIND_FLAME, slot, (unsigned)to);
         FLAME_PICK(&g.objects[to]) = 1;
@@ -295,7 +291,7 @@ void stage6_spawn_drop_by_field_93(unsigned slot)
         if (kind == 0)
             return;
     }
-    piece = object_find_free(SLOT_THROWN_FIRST, SLOT_THROWN_END);
+    piece = object_find_free_loose();
     if (piece < 0)
         return;
     object_start_at_place(kind, slot, (unsigned)piece);
@@ -443,7 +439,7 @@ void stage6_fly_list_then_spawn_kind_35(unsigned slot)
     object_apply_velocity(slot);
     if (object_play_list(slot, stage6_a_list(STAGE6_A_LIST_FLY_SPAWN)) != FRAME_LIST_ENDED)
         return;
-    to = object_find_free(SLOT_THROWN_FIRST, SLOT_THROWN_END);
+    to = object_find_free_loose();
     if (to < 0)
         return;
     object_start_at_place(KIND_RISE_SHOT, slot, (unsigned)to);
@@ -639,7 +635,7 @@ void stage6_throw_kind_38_at_frame_c3(unsigned slot)
     if (step != FRAME_CHANGED || o->frame != FRAME_THROW)
         return;
     sound_play(SOUND_THROW);
-    to = object_find_free(SLOT_THROWN_FIRST, SLOT_THROWN_END);
+    to = object_find_free_loose();
     if (to < 0)
         return;
     object_start_at_place(KIND_BOSS_THROW, slot, (unsigned)to);

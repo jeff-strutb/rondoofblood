@@ -53,7 +53,7 @@ static void dying(unsigned slot)
     object_apply_velocity_y(slot);
     if ((g.wave_counter & 0x07u) != 0)
         return;
-    to = object_find_free(0x30u, 0x40u);
+    to = object_find_free_loose();
     if (to < 0)
         return;
     object_start_at_place(0x9C, slot, (unsigned)to);
@@ -262,7 +262,7 @@ void stage8s_kind_2b(unsigned slot)
             object_negate_velocity_x(slot);
         return;
     }
-    if ((next_random(&g.random) & 0x0Fu) == 0 && (to = object_find_free(0x30u, 0x40u)) >= 0) {   /* @routine 0E0C:6C1 */
+    if ((next_random(&g.random) & 0x0Fu) == 0 && (to = object_find_free_loose()) >= 0) {   /* @routine 0E0C:6C1 */
         sound_play(0x13);
         object_start_at_place(0x9B, slot, (unsigned)to);
     }

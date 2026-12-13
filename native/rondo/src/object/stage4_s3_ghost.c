@@ -8,8 +8,6 @@
 #include "math/math.h"
 #include "object/stage4_s3.h"
 
-#define SLOT_THROWN_FIRST 0x30u         /* the free slots a thrown bone takes: $30 to $3F */
-#define SLOT_THROWN_END 0x40u
 #define KIND_BONE 0x2Fu
 #define SPRITE_SET_DYING 3u
 #define STATE_FALL 3u
@@ -301,7 +299,7 @@ static void throw_at_list_end(unsigned slot)
         rest_off_edge(slot);
         return;
     }
-    to = object_find_free(SLOT_THROWN_FIRST, SLOT_THROWN_END);
+    to = object_find_free_loose();
     if (to >= 0) {
         object_start_at_place(KIND_BONE, slot, (unsigned)to);
         g.objects[to].facing_left = o->facing_left;

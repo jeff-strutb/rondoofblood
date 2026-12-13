@@ -28,8 +28,6 @@ static ColumnThrower *column(Object *o) { return OBJECT_OWN(ColumnThrower, o); }
 #define PROBE_HEIGHT 0x0A
 #define HITBOX_BY_FRAME 2
 #define HITBOX_LAST_FRAME 0x62          /* from this frame on it has no hit box */
-#define THROWN_FIRST_SLOT 0x30
-#define THROWN_END_SLOT 0x40
 #define THROW_SPEED ((int16_t)0xF800)
 #define THROW_TURNED_SPEED ((int16_t)0xEE00)
 #define STAND_FRAME 0x5C
@@ -174,7 +172,7 @@ static void throw(unsigned slot, Object *o)
         break;
     }
     case 1: {
-        int to = object_find_free(THROWN_FIRST_SLOT, THROWN_END_SLOT);
+        int to = object_find_free_loose();
         Object *thrown;
 
         if (to < 0) {

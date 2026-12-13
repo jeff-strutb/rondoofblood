@@ -26,8 +26,6 @@ static inline void object_set_thrower_angle_wait(Object *o, uint16_t wait) { OBJ
 
 #define KIND_KNIFE 0x30u                /* what the thrower starts, in the slots after it */
 #define KIND_BONE 0x2Du                 /* what a walker's attack throws */
-#define SLOT_FIRST_FREE 0x30u           /* the free slots they take: $30 to $3F */
-#define SLOT_END_FREE 0x40u
 #define STATE_WALK_NEAR 3u
 #define STATE_WALK_FAR 2u
 #define STATE_STAND 4u
@@ -195,7 +193,7 @@ void stage6_attack_list_spawn_2d(unsigned slot)
         if (object_px_x(o) < SCREEN && object_px_y(o) < SCREEN) {      /* on the first screen: frame $59 throws a bone */
             if (o->frame != FRAME_BONE_THROWN)
                 return;
-            bone = object_find_free(SLOT_FIRST_FREE, SLOT_END_FREE);
+            bone = object_find_free_loose();
             if (bone >= 0)
                 object_start_at_place(KIND_BONE, slot, (unsigned)bone);
             return;

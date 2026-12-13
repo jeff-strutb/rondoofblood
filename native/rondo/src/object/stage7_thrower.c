@@ -24,8 +24,6 @@ static Stage7Thrower *thrower(Object *o) { return OBJECT_OWN(Stage7Thrower, o); 
 #define FAR 0x6C                        /* and stops backing off this far */
 #define THROW_FRAME 0x47                /* the frame of its list at which it throws */
 #define KIND_THROWN 0x39
-#define THROWN_FIRST_SLOT 0x30
-#define THROWN_END_SLOT 0x40
 #define LEAP_SPEED_Y (-0x300)
 #define KIND_BURST 0x3A
 
@@ -125,7 +123,7 @@ static void throw_on_frame(unsigned slot, Object *o)
     }
     if (step != FRAME_CHANGED || o->frame != THROW_FRAME)
         return;
-    thrown = object_find_free(THROWN_FIRST_SLOT, THROWN_END_SLOT);
+    thrown = object_find_free_loose();
     if (thrown >= 0)
         object_start_at_place(KIND_THROWN, slot, (unsigned)thrown);
 }
@@ -180,7 +178,7 @@ static void burst(unsigned slot, const Object *o)
         Stage7Burst start;
         Object *p;
 
-        to = object_find_free(THROWN_FIRST_SLOT, THROWN_END_SLOT);
+        to = object_find_free_loose();
         if (to < 0)
             break;
         object_start_at_place(KIND_BURST, slot, (unsigned)to);

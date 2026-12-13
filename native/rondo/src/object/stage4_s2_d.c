@@ -20,8 +20,6 @@
 
 #define SPAWN_WAIT(o) (OBJECT_OWN(WalkerSpawner, o)->wait)
 
-#define EMBER_FIRST 0x30u               /* FindFreeSlotFrom30: slots $30 to $3F */
-#define EMBER_END 0x40u
 #define WALKER_FIRST 0x30u              /* FindEmptyOf30to34: slots $30 to $34 */
 #define WALKER_END 0x35u
 #define LEADER_SLOT 0x4Du               /* the object the walkers watch */
@@ -139,7 +137,7 @@ static void next_state_after_wait30(Object *o)
  */
 static void throw_ember_of_row(unsigned slot, uint8_t row)
 {
-    int found = object_find_free(EMBER_FIRST, EMBER_END);
+    int found = object_find_free_loose();
     Object *ember;
     Stage4Speed speed = stage4_ember_speed(row);
 

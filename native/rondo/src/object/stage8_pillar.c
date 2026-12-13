@@ -23,8 +23,6 @@
 #define DEAD 0x80u                      /* hit status bit 7 */
 #define SLOW_SKIP_ROW 0x18u             /* the time-slowing pattern's row for these heads */
 #define STRIKING 2                      /* hit box on */
-#define FREE_FIRST_SLOT 0x30u
-#define FREE_END_SLOT 0x40u
 #define BREATH_SPEED_FORWARD ((int16_t)0xF800)   /* the breath's X speed; the other way: */
 #define BREATH_SPEED_BACK ((int16_t)0xEE00)
 #define STAND_FRAME 0x8A
@@ -210,7 +208,7 @@ static void breathe(unsigned slot, Object *o)
 {
     Stage8Pillar *p = pillar(o);
     Object *fire;
-    int to = object_find_free(FREE_FIRST_SLOT, FREE_END_SLOT);
+    int to = object_find_free_loose();
 
     if (to < 0) {
         back_to_wait(o);

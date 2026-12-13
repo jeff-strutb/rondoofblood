@@ -28,8 +28,6 @@ static inline void head_set_size_y(Object *o, uint16_t size) { OBJECT_OWN(Stage2
 static inline uint16_t head_angle_turn(const Object *o) { return OBJECT_OWN(const Stage2Head, o)->turn; }
 static inline void head_set_angle_turn(Object *o, uint16_t turn) { OBJECT_OWN(Stage2Head, o)->turn = turn; }
 
-#define FIND_FIRST 0x30u
-#define FIND_END 0x40u
 #define FLICKER 0x10u
 
 static void restart_animation(Object *o)
@@ -72,7 +70,7 @@ static void drip_from_body(unsigned slot)
 
     if ((g.wave_counter & 0x03u) != 0)
         return;
-    found = object_find_free(FIND_FIRST, FIND_END);
+    found = object_find_free_loose();
     if (found < 0)
         return;
     drop = &g.objects[found];
@@ -99,7 +97,7 @@ static void splash_beside_body(unsigned slot)
 
     if ((g.wave_counter & 0x07u) != 0x06)
         return;
-    found = object_find_free(FIND_FIRST, FIND_END);
+    found = object_find_free_loose();
     if (found < 0)
         return;
     splash = &g.objects[found];

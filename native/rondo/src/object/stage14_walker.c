@@ -13,8 +13,6 @@
 #include "player/player.h"
 #include "system/fault.h"
 
-#define FIRST_SLOT_30 0x30u
-#define END_SLOT_30 0x40u
 #define HIT_DEAD 0x80u
 #define DAMAGING_HIT 0x05
 
@@ -275,7 +273,7 @@ static void walker_spit(unsigned slot)
     }
     if ((own->frames & SPIT_EVERY) != 0)
         return;
-    to = object_find_free(FIRST_SLOT_30, END_SLOT_30);
+    to = object_find_free_loose();
     if (to < 0)
         return;
     sound_play(SPIT_SOUND);
@@ -324,7 +322,7 @@ static void walker_start_row(unsigned slot)
 
     object_clear(WALKER_PARTNER(slot));
     for (unsigned n = 0; n < count; n++) {
-        int to = object_find_free(FIRST_SLOT_30, END_SLOT_30);
+        int to = object_find_free_loose();
 
         if (to < 0)
             break;
@@ -471,7 +469,7 @@ void stage14_kind_51(unsigned slot)
     if ((next_random(&g.random) & SHED_ROLL) != 0)
         return;
     {
-        int to = object_find_free(FIRST_SLOT_30, END_SLOT_30);
+        int to = object_find_free_loose();
         Object *piece;
 
         if (to < 0)

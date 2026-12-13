@@ -13,8 +13,6 @@
 #define HITBOX_FIRST_SIDE_BIT 0x80u     /* hitbox_on bit 7: tests the first other-side slot only, else the last */
 #define OTHER_SIDE_LAST_SLOT 0x0Fu
 #define DROP_MIN_HIT 5u                 /* a hit of this much or more can drop an item */
-#define FIRST_FREE_FOR_DROP 0x30u
-#define END_FREE_FOR_DROP 0x40u
 #define HURT_FLASH_ATTRIBUTE 0x86u     /* the sprite attribute (palette and priority bits, the engine's form) the hurt flash shows */
 
 /* The X offset turned round when the object faces left: the byte's two's complement (hitbox_position.c: `~a + 1` on the byte, then
@@ -278,7 +276,7 @@ static void drop_item_when_hit(unsigned slot, ObjectTablesStage stage)
     if (next_random(&g.random) >= drop_chance_limit(stage, row))
         return;
     item = drop_item_kind(stage, (uint8_t)((object_player_distance_sum(slot) & 0x0Fu) + (uint8_t)(row << 4)));
-    free_slot = object_find_free(FIRST_FREE_FOR_DROP, END_FREE_FOR_DROP);
+    free_slot = object_find_free_loose();
     if (free_slot >= 0)
         object_start_at_place(item, slot, (unsigned)free_slot);
 }

@@ -13,8 +13,6 @@
 #include "player/player.h"
 #include "system/fault.h"
 
-#define FIRST_SLOT_30 0x30u
-#define END_SLOT_30 0x40u
 #define CRAWLER_STATES 7u               /* $B7B8: $B7D3 $B7E2 $B7ED $B8DA $B8F6 $B934 $B99E, then code */
 #define LEAP_SUBSTATES 3u               /* $B946: $B94C $B97D $B988, then code */
 #define THROW_WAITS 4u                  /* $B930: four bytes, then the next table */
@@ -157,7 +155,7 @@ static void crawler_throw_then_wait(unsigned slot)
                 return;
             if (o->frame != THROWN_FRAME)
                 return;
-            to = object_find_free(FIRST_SLOT_30, END_SLOT_30);
+            to = object_find_free_loose();
             if (to < 0)
                 return;
             object_start_at_place(THROWN_KIND, slot, (unsigned)to);
@@ -225,7 +223,7 @@ static void crawler_break_into_six(unsigned slot)
     const Object *o = &g.objects[slot];
 
     for (unsigned piece = 0; piece < PIECES; piece++) {
-        int to = object_find_free(FIRST_SLOT_30, END_SLOT_30);
+        int to = object_find_free_loose();
         Stage14Fragment f;
         Object *p;
 

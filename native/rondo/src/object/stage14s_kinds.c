@@ -81,7 +81,7 @@ static void slide_throw(unsigned slot)
     if ((OBJECT_OWN(Stage14sWait, &g.objects[slot])->wait & 0x03u) != 0)
         return;
     sound_play(0x19);
-    to = object_find_free(0x30, 0x40);
+    to = object_find_free_loose();
     if (to < 0)
         to = 0x40;
     object_start_at_place(KIND_THROWN, slot, (unsigned)to);
@@ -224,7 +224,7 @@ void stage14s_kind_23(unsigned slot)
         case 3:                         /* @routine 16CC:204 */
             (void)object_play_list(slot, stage14s_list(S14_LIST_HEAD_RISE));
             if ((w->wait & 0x07u) == 0) {
-                to = object_find_free(0x30, 0x40);
+                to = object_find_free_loose();
                 if (to >= 0)
                     object_start_at_place(KIND_SHARD, slot, (unsigned)to);
             }
@@ -460,7 +460,7 @@ void stage14s_kind_2b(unsigned slot)
         return;
     object_set_px_y_in_screen(o, 0xB8);
     for (uint8_t n = 0; n < 6; n++) {
-        to = object_find_free(0x30, 0x40);
+        to = object_find_free_loose();
         if (to < 0)
             break;
         object_start_at_place(KIND_PIECE, slot, (unsigned)to);
@@ -476,7 +476,7 @@ static void piece_spark(unsigned slot)
 
     if ((next_random(&g.random) & 0x0Fu) != 0)
         return;
-    to = object_find_free(0x30, 0x40);
+    to = object_find_free_loose();
     if (to >= 0)
         object_start_at_place(KIND_SPARK, slot, (unsigned)to);
 }

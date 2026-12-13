@@ -41,8 +41,6 @@ enum FlyerState { FLYER_START, FLYER_SWOOP, FLYER_WEAVE, FLYER_LAND, FLYER_TURN,
 #define HOP_HEIGHT 0x0Au
 #define SLIDE_HEIGHT 0x0Au
 #define SPIT_KIND 0x27u
-#define SPIT_FIRST_SLOT 0x30u
-#define SPIT_END_SLOT 0x40u
 #define KNOCK_VY (-0x0102)
 #define KNOCK_SPRITE_SET 0x03u
 #define HIT_DEAD 0x80u
@@ -373,7 +371,7 @@ static void step_along_x_until_walk_ends(unsigned slot, Object *o)
 static void list_spit_state_4(unsigned slot, Object *o)
 {
     if (object_play_list(slot, stage11_flyer_spit_list()) == FRAME_LIST_ENDED) {
-        int spit = object_find_free(SPIT_FIRST_SLOT, SPIT_END_SLOT);
+        int spit = object_find_free_loose();
 
         if (spit >= 0) {
             object_start_at_place(SPIT_KIND, slot, (unsigned)spit);

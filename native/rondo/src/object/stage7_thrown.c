@@ -14,8 +14,6 @@
 static Stage7Thrown *thrown(Object *o) { return OBJECT_OWN(Stage7Thrown, o); }
 
 #define KIND_TRAIL 0x3F
-#define TRAIL_FIRST_SLOT 0x50
-#define TRAIL_END_SLOT 0x54
 #define OWNER_BEATEN 4
 #define THROWN_HITBOX 2
 #define LAUNCH_WAIT 0x28
@@ -55,7 +53,7 @@ static void follow_owner_y(unsigned slot, Object *o)
 /* A trail (kind $3F) in a free slot from $50 with the same thrower; -1 when none is free. */
 static int start_trail(unsigned slot, Object *o)
 {
-    int to = object_find_free(TRAIL_FIRST_SLOT, TRAIL_END_SLOT);
+    int to = object_find_free_released();
 
     if (to < 0)
         return -1;

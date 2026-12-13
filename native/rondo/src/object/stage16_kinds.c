@@ -17,8 +17,6 @@
 #define LEADER_KIND 0xA4                /* the boss awake: its kind with bit 7 */
 #define CHANNEL_GLOW 5u                 /* the list channel the glows' lists start on */
 #define LIST_KIND LIST_KIND_ONCE                    /* the kind the lists start as */
-#define FREE_FIRST 0x30u                /* the slots the spawners find a free one in: $30 to $3F */
-#define FREE_END 0x40u
 #define KIND_SCATTER 0x2A               /* what the emitters send */
 
 /* The entries each table has on the disc (the overlay at sector 18D9, base $A000), where the code or the next table begins. */
@@ -42,7 +40,7 @@ static void add_vx(Object *o, int16_t word)
    nothing (calls_b20.c:369-371). */
 static int send_from(unsigned from, uint8_t kind)
 {
-    int to = object_find_free(FREE_FIRST, FREE_END);
+    int to = object_find_free_loose();
 
     if (to < 0)
         return -1;
@@ -319,7 +317,7 @@ void stage16_kind_29(unsigned slot)
         (void)object_load_record(slot);
         /* the high bytes of both speeds alone (calls_b6.c:582-595) */
         object_set_vx_whole(o, (int8_t)(stage16_emitter_first_vx(fault_index("stage16_kinds.c stage16_kind_29", "emitter first step by its facing", o->facing_left, FACINGS)) >> 8));
-        object_set_vy_whole(o, (int8_t)(stage16_emitter_first_vy(fault_index("stage16_kinds.c stage16_kind_29", "emitter first rise by its slot", slot - FREE_FIRST, EMITTER_SLOTS)) >> 8));
+        object_set_vy_whole(o, (int8_t)(stage16_emitter_first_vy(fault_index("stage16_kinds.c stage16_kind_29", "emitter first rise by its slot", slot - OBJECT_FIRST_LOOSE, EMITTER_SLOTS)) >> 8));
         object_apply_velocity(slot);
         sound_play(EMITTER_SOUND);
         break;

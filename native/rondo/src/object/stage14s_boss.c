@@ -73,7 +73,7 @@ static void shoot(unsigned slot)
         return;
     }
     b->shot_wait = 0x22;
-    to = object_find_free(0x30, 0x40);
+    to = object_find_free_loose();
     if (to >= 0)
         object_start_at_place(KIND_SHOT, slot, (unsigned)to);
 }
@@ -87,7 +87,7 @@ static void smoke(unsigned slot)
 
     if ((own(slot)->frames & 0x07u) != 0)
         return;
-    to = object_find_free(0x30, 0x40);
+    to = object_find_free_loose();
     if (to < 0)
         return;
     object_start_at_place(KIND_SMOKE, slot, (unsigned)to);
@@ -341,7 +341,7 @@ static void call(unsigned slot)
         break;
     }
     if (b->wait >= 0x20 && (b->frames & 0x01u) == 0) {  /* @routine 16CB:58F */
-        to = object_find_free(0x30, 0x40);
+        to = object_find_free_loose();
         if (to >= 0)
             object_start_at_place(KIND_SPIT, slot, (unsigned)to);
     }
@@ -428,7 +428,7 @@ static void dead(unsigned slot)
         if (--b->wait != 0)
             break;
         script_slot_start(5, SCRIPT_KIND, 0x96);
-        to = object_find_free(0x30, 0x40);
+        to = object_find_free_loose();
         if (to < 0) {
             b->wait = 0;                /* the next try after 256 frames */
             break;

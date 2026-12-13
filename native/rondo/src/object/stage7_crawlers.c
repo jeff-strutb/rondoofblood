@@ -141,8 +141,6 @@ void stage7_kind_35(unsigned slot)
 
 #define KIND_CRAWLER_PIECE 0x37
 #define CRAWLER_PIECES 8
-#define PIECE_FIRST_SLOT 0x30
-#define PIECE_END_SLOT 0x40
 #define STATE_BROKEN 4
 #define CRAWLER_TOO_NEAR 0x18           /* a crawler this near the player along X goes at once */
 #define CRAWLER_RISEN_DAMAGE 2          /* its record bytes once it has risen */
@@ -164,7 +162,7 @@ static void break_when_beaten(unsigned slot, Object *o)
     for (unsigned piece = 0; piece < CRAWLER_PIECES; piece++) {
         int to;
 
-        to = object_find_free(PIECE_FIRST_SLOT, PIECE_END_SLOT);
+        to = object_find_free_loose();
         if (to < 0)
             break;
         object_start_at_place(KIND_CRAWLER_PIECE, slot, (unsigned)to);

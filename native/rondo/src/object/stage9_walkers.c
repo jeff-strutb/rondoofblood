@@ -74,7 +74,7 @@ void stage9_kind_2b(unsigned slot)
         return;
     }
     if (o->start_arg == 2) {
-        to = object_find_free(0x30, 0x40);
+        to = object_find_free_loose();
         if (to < 0)
             return;
         object_start_at_place(SPAWNER_FAR_KIND, slot, (unsigned)to);

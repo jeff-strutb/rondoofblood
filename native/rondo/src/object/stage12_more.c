@@ -19,8 +19,6 @@
 #include "system/save.h"
 #include "system/tile_script.h"
 
-#define FREE_FIRST 0x30u                /* the free slots the kinds start things in: $30 to $3F */
-#define FREE_END 0x40u
 #define LEADER_SLOT 0x10u               /* the slot the rush starts each boss in */
 #define KIND_THROWN_PIECE 0x9Eu
 
@@ -108,7 +106,7 @@ static void arena_splash(unsigned slot)
 
     if ((g.wave_counter & 0x01u) != 0)
         return;
-    to = object_find_free(FREE_FIRST, FREE_END);
+    to = object_find_free_loose();
     if (to < 0)
         return;
     object_start_at_place(ARENA_SPLASH_KIND, slot, (unsigned)to);
@@ -254,7 +252,7 @@ static void thrower_throw(unsigned slot, Object *o)
     }
     if (entry == THROWN_ENTRIES)
         return;
-    to = object_find_free(FREE_FIRST, FREE_END);
+    to = object_find_free_loose();
     if (to < 0)
         return;
     object_start_at_place(KIND_THROWN_PIECE, slot, (unsigned)to);

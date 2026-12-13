@@ -96,7 +96,7 @@ void stage9_kind_24(unsigned slot)
         c->count--;
         return;
     }
-    to = object_find_free(0x30, 0x40);
+    to = object_find_free_loose();
     if (to < 0)
         return;
     object_clear((unsigned)to);
@@ -126,7 +126,7 @@ void stage9_kind_27(unsigned slot)
         (void)object_load_record(slot);
         return;
     }
-    to = object_find_free(0x20, 0x40);
+    to = object_find_free_loose_wide();
     if (to < 0)
         return;
     object_start_at_place(0x9A, slot, (unsigned)to);
@@ -439,13 +439,13 @@ void stage9_kind_30(unsigned slot)
     if (o->hit_taken < DAMAGING_HIT)
         return;
     o->invuln_timer = HANGER_INVULN;
-    to = object_find_free(0x20, 0x40);
+    to = object_find_free_loose_wide();
     if (to < 0)
         return;
     object_start_at_place(stage9_hanger_shed_kind(next_random(&g.random) >> 4), slot, (unsigned)to);
     /* B: the shed piece's place was copied from the hanger, so its screens and fractions are the hanger's. */
     object_add_px_y_in_screen(&g.objects[to], HANGER_SHED_BELOW);
-    to = object_find_free(0x50, 0x54);
+    to = object_find_free_released();
     if (to < 0)
         return;
     object_start_at_place(DEBRIS_KIND_9B, slot, (unsigned)to);
@@ -745,7 +745,7 @@ void stage9_fall_and_drop_embers(unsigned slot, uint8_t frames)
     }
     if ((frames & 0x03u) != 0)
         return;
-    to = object_find_free(0x30, 0x40);
+    to = object_find_free_loose();
     if (to >= 0)
         object_start_at_place(FLYER_EMBER, slot, (unsigned)to);
 }

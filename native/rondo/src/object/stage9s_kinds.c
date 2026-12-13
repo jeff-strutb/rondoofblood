@@ -52,7 +52,7 @@ static Object *spark_at(unsigned from, unsigned to)
    speeds. */
 static void break_piece(unsigned slot, unsigned n)
 {
-    int to = object_find_free(0x20, 0x40);
+    int to = object_find_free_loose_wide();
     Object *p;
     Stage9sSpeed speed;
 
@@ -90,7 +90,7 @@ void stage9s_kind_21(unsigned slot)
     /* B: the object keeps its own screens and fraction (it became a new kind in place); 40 up within the screen. */
     object_add_px_y_in_screen(o, 0xD8);
     o->frame = 0;
-    to = object_find_free(0x50, 0x54);
+    to = object_find_free_released();
     if (to < 0)
         return;
     (void)spark_at(slot, (unsigned)to);
@@ -232,7 +232,7 @@ void stage9s_kind_2b(unsigned slot)
         o->hitbox_half_w = 8;
         o->hitbox_half_h = 8;
         for (uint8_t n = 0; n != 4; n++) {
-            int to = object_find_free(0x30, 0x40);
+            int to = object_find_free_loose();
 
             if (to < 0)
                 break;
@@ -277,7 +277,7 @@ static void drop_trail(unsigned slot)
     o->sprite_attr = SPARK_ATTR;
     if ((g.wave_counter & 0x03u) != 0)
         return;
-    to = object_find_free(0x20, 0x40);
+    to = object_find_free_loose_wide();
     if (to < 0)
         return;
     s = spark_at(slot, (unsigned)to);
@@ -329,7 +329,7 @@ void stage9s_kind_2c(unsigned slot)
         return;
     /* B: it fell under gravity: its Y screen and fraction are run-time state; it is lifted out of the ground within the screen. */
     object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(o) - at.down));
-    to = object_find_free(0x30, 0x40);
+    to = object_find_free_loose();
     if (to >= 0)
         /* B: the spark's place was copied from the object (spark_at), so its screens and fractions are the object's. */
         object_add_px_y_in_screen(spark_at(slot, (unsigned)to), 8);
@@ -347,7 +347,7 @@ static void shard_spark(unsigned slot)
 
     if ((g.objects[slot].start_arg & 0x03u) != (g.wave_counter & 0x03u))
         return;
-    to = object_find_free(0x20, 0x40);
+    to = object_find_free_loose_wide();
     if (to < 0)
         return;
     s = spark_at(slot, (unsigned)to);
@@ -481,7 +481,7 @@ void stage9s_kind_2e(unsigned slot)
     p->list = 0x10;
     o->sprite_attr = SPARK_ATTR;
     o->state++;
-    to = object_find_free(0x20, 0x40);
+    to = object_find_free_loose_wide();
     (void)spark_at(slot, to < 0 ? 0x40u : (unsigned)to);
 }
 

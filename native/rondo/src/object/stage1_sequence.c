@@ -45,7 +45,7 @@ static void set_timer_then_next_state(Object *o, uint8_t timer)
 /* A free slot from $30 to $3F, or the end of the range ($40) when there is none: the original starts the object there all the same. */
 static unsigned free_slot_30(void)
 {
-    int slot = object_find_free(0x30, 0x40);
+    int slot = object_find_free_loose();
 
     return slot < 0 ? 0x40u : (unsigned)slot;
 }

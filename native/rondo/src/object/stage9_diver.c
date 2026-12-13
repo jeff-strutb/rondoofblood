@@ -282,7 +282,7 @@ static void diver_throw(unsigned slot)
         if (step != FRAME_LIST_ENDED) {
             if (step != FRAME_CHANGED || o->frame != THROW_FRAME)
                 return;
-            to = object_find_free(0x30, 0x40);
+            to = object_find_free_loose();
             if (to >= 0)
                 object_start_at_place(THROW_KIND, slot, (unsigned)to);
             return;
@@ -350,7 +350,7 @@ static void diver_burst(unsigned slot)
         object_apply_velocity(slot);
     }
     for (unsigned i = 0; i < BURST_PIECES; i++) {
-        int to = object_find_free(0x30, 0x40);
+        int to = object_find_free_loose();
         Object *p;
         Stage9Toss *t;
         Stage9Piece piece;

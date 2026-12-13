@@ -10,8 +10,6 @@
 #include "object/stage4.h"
 #include "object/stage4_a.h"
 
-#define SLOT_FIRST_FREE 0x30u
-#define SLOT_END_FREE 0x40u
 #define HEIGHT_PROBE 4u
 #define SOUND_BURST 0x8Bu
 #define STATE_HIT_20 6u                 /* the state a hit sends $20 to (it bursts) */
@@ -86,7 +84,7 @@ static void pick_speed_and_turn(unsigned slot, Object *o)
 static void spawn_six_pieces(unsigned slot)
 {
     for (unsigned piece = 0; piece < STAGE4_SIX_PIECES; piece++) {
-        int found = object_find_free(SLOT_FIRST_FREE, SLOT_END_FREE);
+        int found = object_find_free_loose();
         Stage4SixPiece row = stage4_a_six_piece(piece);
         Object *p;
 
@@ -547,7 +545,7 @@ void stage4_kind_22(unsigned slot)
         case FRAME_CHANGED:
             if (o->frame != 0x32)
                 break;
-            found = object_find_free(SLOT_FIRST_FREE, SLOT_END_FREE);
+            found = object_find_free_loose();
             if (found >= 0)
                 object_start_at_place(0x23, slot, (unsigned)found);
             break;
@@ -588,7 +586,7 @@ void stage4_kind_22(unsigned slot)
             Stage4Burst row = stage4_a_burst(piece);
             Object *p;
 
-            found = object_find_free(SLOT_FIRST_FREE, SLOT_END_FREE);
+            found = object_find_free_loose();
             if (found < 0)
                 break;
             object_start_at_place(0x24, slot, (unsigned)found);

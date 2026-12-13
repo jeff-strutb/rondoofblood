@@ -44,8 +44,6 @@ enum MoveStep { MOVE_PICK, MOVE_WALK, MOVE_LEAP, MOVE_CROUCH, MOVE_LAND, MOVE_ST
 #define STEP_SOUND_FRAME 0x2Du
 #define DROP_KIND 0x2Eu
 #define DROP_FROM_FRAME 0x2Du
-#define FREE_FIRST 0x30u
-#define FREE_END 0x40u
 #define LEAP_VY (-0x0480)
 #define LAUNCH_VY (-0x0300)
 #define SHATTER_KIND 0x2Du
@@ -252,7 +250,7 @@ static void drop_on_frame(unsigned slot, Object *o)
 
     if (o->frame < DROP_FROM_FRAME)
         return;
-    to = object_find_free(FREE_FIRST, FREE_END);
+    to = object_find_free_loose();
     if (to < 0)
         return;
     object_start_at_place(DROP_KIND, slot, (unsigned)to);
@@ -391,7 +389,7 @@ static void shatter_eight(unsigned slot, Object *o)
     }
     for (unsigned i = 0; i < SHATTER_PIECES; i++) {
         Stage11WalkerPiece row = stage11_walker_piece(i);
-        int to = object_find_free(FREE_FIRST, FREE_END);
+        int to = object_find_free_loose();
         Object *piece;
 
         if (to < 0)

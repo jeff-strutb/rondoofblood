@@ -16,8 +16,6 @@
 #include "system/channels.h"
 #include "system/fault.h"
 
-#define FREE_FIRST_SLOT 0x30u
-#define FREE_END_SLOT 0x40u
 #define PLAYER_PUSH_KEPT 0xF9u          /* player_push without bits 1 and 2 */
 
 #include "object/stage5s_boss_own.h"   /* its own state's view: Stage5sBoss */
@@ -57,7 +55,7 @@ static void start_with_facing(uint8_t kind, unsigned slot, unsigned to)
 
 static void spawn_free(uint8_t kind, unsigned slot, bool facing)
 {
-    int to = object_find_free(FREE_FIRST_SLOT, FREE_END_SLOT);
+    int to = object_find_free_loose();
 
     if (to < 0)
         return;
@@ -224,7 +222,7 @@ static void throw_on_counts(unsigned slot)
 
         if (now != stage5s_boss_throw_count(n))
             continue;
-        to = object_find_free(FREE_FIRST_SLOT, FREE_END_SLOT);
+        to = object_find_free_loose();
         if (to < 0)
             return;
         object_start_at_place(0x9E, slot, (unsigned)to);

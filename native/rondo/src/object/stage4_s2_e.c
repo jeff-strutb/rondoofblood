@@ -26,8 +26,6 @@ static inline void object_set_emit_wait(Object *o, uint16_t wait) { OBJECT_OWN(E
 #define RIDER_BOUNCES(o) (OBJECT_OWN(Rider, o)->bounces)
 #define EMIT_SLOT_FIRST 0x43u           /* where a numbered emitter looks for a free slot: $43 to $4D */
 #define EMIT_SLOT_END 0x4Eu
-#define FIND_FIRST 0x30u                /* FindFreeSlotFrom30: slots $30 to $3F */
-#define FIND_END 0x40u
 
 static void restart_animation(Object *o)
 {
@@ -65,7 +63,7 @@ void stage4_kind_30(unsigned slot)
         if (to == EMIT_SLOT_END)
             return;
     } else {
-        found = object_find_free(FIND_FIRST, FIND_END);
+        found = object_find_free_loose();
         if (found < 0)
             return;
         to = (unsigned)found;

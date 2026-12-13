@@ -24,8 +24,6 @@
 #define KIND_THROWN 0x26
 #define KIND_SPARK 0x2E
 #define KIND_PICKUP 0x22
-#define FREE_FIRST_SLOT 0x20u
-#define FREE_END_SLOT 0x40u
 #define DEAD_FLAG 0x80u
 #define STATE_DEAD 3
 #define FLASH_ATTR 0x86                 /* the head's attribute while it flashes from a hit */
@@ -290,7 +288,7 @@ static void attack(unsigned slot)
         }
         if ((h->frames & 0x03u) != 0 || o->anim_step < 0x10 || o->frame != 0x13 || h->thrown >= 4)
             break;
-        to = object_find_free(FREE_FIRST_SLOT, FREE_END_SLOT);
+        to = object_find_free_loose_wide();
         if (to < 0)
             break;
         object_start_at_place(KIND_THROWN, slot, (unsigned)to);
@@ -362,7 +360,7 @@ static void dead(unsigned slot)
         object_apply_gravity(slot);
         object_apply_velocity_y(slot);
         if ((h->frames & 0x07u) == 0) {
-            to = object_find_free(FREE_FIRST_SLOT, FREE_END_SLOT);
+            to = object_find_free_loose_wide();
             if (to >= 0)
                 object_start_at_place(KIND_SPARK, slot, (unsigned)to);
         }

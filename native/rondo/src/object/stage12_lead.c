@@ -22,8 +22,6 @@
 #define KIND_SPIT 0x2Fu
 #define KIND_SCATTER 0x2Eu
 #define KIND_THREE 0x30u
-#define FREE_FIRST 0x30u                /* the free slots the kinds start things in: $30 to $3F */
-#define FREE_END 0x40u
 #define SPIT_SLOT 0x50u
 #define TRAIL_BYTES 57u                 /* the streamers' largest lag is 56 (the lag table: 0, 8, 16 ... 56), so a trail of 57 angles holds every angle read */
 #define TRAIL_START_ANGLE 0xC0u
@@ -294,7 +292,7 @@ static void spawn_while_early(unsigned slot, const Object *o)
         return;
     if ((lead_of(slot)->frames & 0x07u) != 0)
         return;
-    to = object_find_free(FREE_FIRST, FREE_END);
+    to = object_find_free_loose();
     if (to < 0)
         return;
     object_start_at_place(KIND_SCATTER, slot, (unsigned)to);
@@ -338,7 +336,7 @@ static void spawn_three_at_step(unsigned slot, const Object *o)
         return;
     sound_play(0x25);
     for (unsigned n = 0; n < 3; n++) {
-        int to = object_find_free(FREE_FIRST, FREE_END);
+        int to = object_find_free_loose();
         Object *scatter;
 
         if (to < 0)

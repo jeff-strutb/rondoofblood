@@ -153,8 +153,6 @@ void stage11_kind_26(unsigned slot)
 #define PASSER_WAIT 0x00C0u
 #define PASSER_ARG 0x04u                /* its start argument that sends the passer whatever the player's height */
 #define THROWN_KIND 0x38u
-#define THROWN_FIRST_SLOT 0x30u
-#define THROWN_END_SLOT 0x40u
 #define THROWN_ARG_BASE 0x02u
 #define THROWN_RANDOM 0x7Fu
 #define PIECES_AT_START 2u
@@ -191,7 +189,7 @@ static void start_piece_in_slots_from_28(unsigned slot, Object *o)
 static void spawn_passer_then_restart(unsigned slot, Object *o)
 {
     if (o->start_arg == PASSER_ARG || object_px_y_in_screen(the_player()) >= PLAYER_LOW_Y) {
-        int passer = object_find_free(THROWN_FIRST_SLOT, THROWN_END_SLOT);
+        int passer = object_find_free_loose();
 
         if (passer < 0)
             return;
@@ -208,7 +206,7 @@ static void spawn_passer_then_restart(unsigned slot, Object *o)
  */
 static void throw_by_arg(unsigned slot, Object *o)
 {
-    int thrown = object_find_free(THROWN_FIRST_SLOT, THROWN_END_SLOT);
+    int thrown = object_find_free_loose();
     uint8_t which;
 
     if (thrown < 0)

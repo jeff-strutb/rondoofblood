@@ -20,13 +20,11 @@
 
 #define HIT_DEAD 0x80u                  /* hit_status bit 7: the object has been hit dead */
 #define ATTR_FRONT 0x10u                /* sprite_attr bit 4 */
-#define SLOT_FIRST_FREE 0x30u           /* FindFreeSlotFrom30: slots $30 to $3F */
-#define SLOT_END_FREE 0x40u
 
 /* A free slot of $30 to $3F, emptied; -1 when there is none. */
 static int free_slot(void)
 {
-    return object_find_free(SLOT_FIRST_FREE, SLOT_END_FREE);
+    return object_find_free_loose();
 }
 
 static void restart_animation(Object *o)

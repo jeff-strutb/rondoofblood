@@ -167,8 +167,6 @@ void stage10_kind_47(unsigned slot)
 #define BURST_PIECE_KIND 0x9E
 #define BURST_SCATTER_FRAMES 0x50
 #define BURST_PIECE_EVERY 0x0F          /* a piece on each count of 16 */
-#define PIECE_SLOTS_FIRST 0x50          /* FindFreeSlotFrom50: slots $50 to $53 */
-#define PIECE_SLOTS_END 0x54
 #define BECOME_VX 0x0100
 #define BECOME_VY (-0x0500)             /* BurstAfterHitsThenBecomeKind101F writes vy_hi $FB, vy_lo 0 */
 #define BECOME_INVULN 0x16
@@ -182,7 +180,7 @@ static int jolt(void)
 /* A piece of the burst (kind $9E) started at the object's place in a free slot from $50; its slot, or -1. */
 static int burst_piece(unsigned slot)
 {
-    int other = object_find_free(PIECE_SLOTS_FIRST, PIECE_SLOTS_END);
+    int other = object_find_free_released();
 
     if (other >= 0)
         object_start_at_place(BURST_PIECE_KIND, slot, (unsigned)other);

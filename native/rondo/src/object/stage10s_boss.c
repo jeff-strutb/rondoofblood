@@ -319,7 +319,7 @@ static void dive(unsigned slot)
         return;
     }
     if ((b->frames & 0x03u) == 0) {
-        to = object_find_free(0x30, 0x40);
+        to = object_find_free_loose();
         if (to >= 0)
             object_start_at_place(KIND_CHIP, slot, (unsigned)to);
     }

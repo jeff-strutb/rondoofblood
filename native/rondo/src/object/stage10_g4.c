@@ -23,8 +23,6 @@
 
 #define HIT_DEAD 0x80u                  /* hit_status bit 7 */
 
-#define FREE_FIRST 0x30u                /* FindFreeSlotFrom30's range */
-#define FREE_END 0x40u
 
 /* ---- the lead (kind $41) and its pieces (kind $42) ---- */
 
@@ -407,7 +405,7 @@ void stage10_kind_41(unsigned slot)
 static void piece_start_sparks(unsigned slot)
 {
     for (unsigned n = 0; n < SPARKS; n++) {
-        int to = object_find_free(FREE_FIRST, FREE_END);
+        int to = object_find_free_loose();
         Object *s;
 
         if (to < 0)
@@ -598,7 +596,7 @@ static void row_spit(unsigned slot)
 
     if ((uint8_t)(slot - ROW_FIRST_SLOT) != (g.wave_counter & ROW_TURN_MASK))
         return;
-    to = object_find_free(FREE_FIRST, FREE_END);
+    to = object_find_free_loose();
     if (to < 0)
         return;
     sound_play(ROW_SPIT_SOUND);
@@ -801,7 +799,7 @@ static void faller_fall(unsigned slot)
     }
     if ((f->frames & FALLER_DROP_BEAT) != 0)
         return;
-    to = object_find_free(FREE_FIRST, FREE_END);
+    to = object_find_free_loose();
     if (to >= 0)
         object_start_at_place(FALLER_DROP_KIND, slot, (unsigned)to);
 }
@@ -889,7 +887,7 @@ static void spill_pour(unsigned slot)
     if (--s->count != 0) {
         if ((g.wave_counter & SPILL_BEAT) == 0)
             sound_play(SPILL_SOUND);
-        to = object_find_free(FREE_FIRST, FREE_END);
+        to = object_find_free_loose();
         if (to < 0)
             return;
         piece = &g.objects[to];
@@ -1239,7 +1237,7 @@ static void scout_spawn_at_step(unsigned slot, uint8_t step, uint8_t arg)
     if (o->anim_step != step)
         return;
     sound_play(SCOUT_SPAWN_SOUND);
-    to = object_find_free(FREE_FIRST, FREE_END);
+    to = object_find_free_loose();
     if (to < 0)
         return;
     shot = &g.objects[to];
@@ -1356,7 +1354,7 @@ static void scout_row(unsigned slot)
     const Object *o = &g.objects[slot];
 
     for (unsigned n = 0; n < SCOUT_ROWS; n++) {
-        int to = object_find_free(FREE_FIRST, FREE_END);
+        int to = object_find_free_loose();
         Object *piece;
 
         if (to < 0)

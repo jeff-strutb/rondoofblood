@@ -14,8 +14,6 @@
 #include "player/player.h"
 
 #define LEADER_SLOT 0x10u               /* the boss whose place, facing and frame these follow */
-#define SLOT_FREE_FIRST 0x30u           /* the free slots the kinds spawn into: $30 to $3F */
-#define SLOT_FREE_END 0x40u
 #define KIND_THROWN 0x9Au
 #define KIND_ITEM 0x88u
 #define KIND_PIECE 0x2Bu
@@ -57,7 +55,7 @@ void stage12_kind_22(unsigned slot)
         o->vy = stage12_spew_step_y(direction);
         object_apply_velocity(slot);
         s->direction++;
-        to = object_find_free(SLOT_FREE_FIRST, SLOT_FREE_END);
+        to = object_find_free_loose();
         if (to < 0)
             break;
         object_start_at_place(KIND_THROWN, slot, (unsigned)to);
@@ -309,7 +307,7 @@ static void start_eight(unsigned slot)
 {
     sound_play(BURST_SOUND);
     for (unsigned number = 0; number < BURST_COUNT; number++) {
-        int to = object_find_free(SLOT_FREE_FIRST, SLOT_FREE_END);
+        int to = object_find_free_loose();
 
         if (to < 0)
             return;

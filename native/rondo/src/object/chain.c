@@ -25,8 +25,6 @@ static ChainLink *link_of(Object *o) { return OBJECT_OWN(ChainLink, o); }
 #define LINKS 9                         /* the links lie in the nine slots after the head */
 #define TRAIL_BYTES 0x80
 #define KIND_PIECE 0x9C
-#define PIECE_FIRST_SLOT 0x30
-#define PIECE_END_SLOT 0x40
 #define STATE_BEATEN 4
 #define SOUND_PIECE 0x15
 #define DRAG_SPEED_HIGH (-8)            /* $F8 */
@@ -329,7 +327,7 @@ static void collapse(unsigned slot, Object *o, ChainHead *h, const ChainLook *lo
 
         if ((h->wait & PIECE_COUNT_MASK) != chain_piece_count(look->tables, index))
             continue;
-        piece = object_find_free(PIECE_FIRST_SLOT, PIECE_END_SLOT);
+        piece = object_find_free_loose();
         if (piece >= 0) {
             object_start_at_place(KIND_PIECE, slot, (unsigned)piece);
             sound_play(SOUND_PIECE);
@@ -384,7 +382,7 @@ void chain_head(unsigned slot, const ChainLook *look)
     case 0: start_links(slot, h, look); break;
     case 1: sway(slot, o, h, look); break;
     case 2: {
-        int shot = object_find_free(PIECE_FIRST_SLOT, PIECE_END_SLOT);
+        int shot = object_find_free_loose();
 
         if (shot >= 0) {
             object_start_at_place(look->shot_kind, slot, (unsigned)shot);

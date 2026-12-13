@@ -97,7 +97,7 @@ void stage10s_kind_23(unsigned slot)
     }
     /* the player's Y screen byte without bit 7 and (not 0 or his pixel $F0 or more): his Y from $00F0 up to $7FFF */
     if (object_px_y_signed(p) >= 0x00F0 && s->wait == 0) {
-        to = object_find_free(0x30, 0x40);  /* @routine 10CD:3D9 */
+        to = object_find_free_loose();  /* @routine 10CD:3D9 */
         if (to >= 0) {
             object_clear((unsigned)to);
             object_start_at_place(KIND_RISER, slot, (unsigned)to);

@@ -15,8 +15,6 @@
 #include "object/stage11.h"
 #include "system/fault.h"
 
-#define SLOT_FIRST_FREE 0x30u
-#define SLOT_END_FREE 0x40u
 #define PIECE_KIND 0x24
 #define PIECES 6u
 #define SOUND_BURST 0x8Bu
@@ -60,7 +58,7 @@ static void spawn_six_pieces(unsigned slot)
 {
     for (unsigned piece = 0; piece < PIECES; piece++) {
         Stage11BatBurst row = stage11_bat_piece(piece);
-        int found = object_find_free(SLOT_FIRST_FREE, SLOT_END_FREE);
+        int found = object_find_free_loose();
         Object *p;
         Stage11BatPiece *view;
 

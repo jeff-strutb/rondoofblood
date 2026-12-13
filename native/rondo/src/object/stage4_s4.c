@@ -34,8 +34,6 @@
 #define SLOT_RIDER 0x4Du
 #define SLOT_PLAYER 0u
 #define PLAYER_KIND_SEVEN_SLOT 5u       /* the slot whose kind 7 the door waits for */
-#define FIND_FIRST 0x50u                /* FindFreeSlotFrom50: slots $50 to $53 */
-#define FIND_END 0x54u
 #define SCRIPT_KIND_ONE 1u
 #define SCRIPT_SPIKES 0x82u
 #define PASS_DISTANCE 0x50u
@@ -121,7 +119,7 @@ static void break_when_hit_or_passed(unsigned slot)
     o->kind = o->start_arg;
     o->invuln_timer = 0x10;
     o->state = 0;
-    found = object_find_free(FIND_FIRST, FIND_END);
+    found = object_find_free_released();
     if (found < 0)
         return;
     if (was == 0x38) {

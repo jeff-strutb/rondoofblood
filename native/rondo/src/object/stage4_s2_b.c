@@ -18,8 +18,6 @@
 #define HELD_KIND 0x27u
 #define SHOT_KIND 0x26u
 #define SPARK_KIND 0x9Cu
-#define SHOT_FIRST 0x30u                /* FindFreeSlotFrom30: slots $30 to $3F */
-#define SHOT_END 0x40u
 #define HEIGHT_LAND 6u
 #define NEAR_DISTANCE 0x4Eu
 #define FAR_DISTANCE 0x64u
@@ -219,7 +217,7 @@ static void throw_at_frame_five(unsigned slot)
     if (o->anim_step != THROW_STEP)
         return;
     sound_play(0x06);
-    found = object_find_free(SHOT_FIRST, SHOT_END);
+    found = object_find_free_loose();
     if (found < 0)
         return;
     object_start_at_place(SHOT_KIND, slot, (unsigned)found);
@@ -300,7 +298,7 @@ static void spark_by_count(unsigned slot)
 
         if (OBJECT_OWN(const Stage4Thrower, o)->wait != stage4_thrower_spark_time(row))
             continue;
-        found = object_find_free(SHOT_FIRST, SHOT_END);
+        found = object_find_free_loose();
         if (found < 0)
             return;
         spark = &g.objects[found];

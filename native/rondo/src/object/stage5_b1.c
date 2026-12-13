@@ -18,8 +18,6 @@
 #define MARK_HEIGHT 0x20u
 #define PROBE_HEIGHT 4u                 /* the height of the probe below kind $26 */
 #define PROBE_REQUEST_FLOOR_LIFT (PROBE_FLOOR | PROBE_FLOOR_PUSH)
-#define SLOT_FIRST_FREE 0x30u           /* the free slots the pieces are started in: $30 to $3F */
-#define SLOT_END_FREE 0x40u
 #define PIECE_KIND 0x2Bu                /* what a burst starts */
 #define SOUND_BURST 0x93u
 #define STATE_BURST 6u                  /* the state kind $2A goes to when hit */
@@ -79,7 +77,7 @@ static void state_1_by_side(Object *o)
 static void toss_object_by_count(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    int found = object_find_free(SLOT_FIRST_FREE, SLOT_END_FREE);
+    int found = object_find_free_loose();
     Object *piece;
 
     if (found < 0) {
@@ -185,7 +183,7 @@ static void scatter_six(unsigned slot)
     uint8_t piece;
 
     for (piece = 0; piece < STAGE5_SCATTER_PIECES; piece++) {
-        int found = object_find_free(SLOT_FIRST_FREE, SLOT_END_FREE);
+        int found = object_find_free_loose();
         Object *to;
 
         if (found < 0)

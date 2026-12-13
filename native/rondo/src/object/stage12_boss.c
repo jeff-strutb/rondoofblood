@@ -14,10 +14,6 @@
 #include "system/fault.h"
 
 #define HIT_DEAD 0x80u                  /* hit_status bit 7: it was hit */
-#define FREE_FIRST 0x30u                /* the free slots the kinds start things in: $30 to $3F */
-#define FREE_END 0x40u
-#define FREE_FIRST_HIGH 0x50u           /* FindFreeSlotFrom50: $50 to $53 */
-#define FREE_END_HIGH 0x54u
 #define KIND_BIT 0x29u                  /* the homing bit */
 #define KIND_PIECE 0x2Bu                /* the piece a drip is */
 #define KIND_DEBRIS 0x2Au
@@ -202,7 +198,7 @@ static void moves_spawn(unsigned slot, Object *o)
     if (--OBJECT_OWN(Stage12Boss, o)->timer != 0)
         return;
     sound_play(SPAWN_SOUND);
-    to = object_find_free(FREE_FIRST_HIGH, FREE_END_HIGH);
+    to = object_find_free_released();
     if (to < 0)
         return;
     object_start_at_place(KIND_BIT, slot, (unsigned)to);
@@ -292,7 +288,7 @@ static void drip_when_low(unsigned slot, Object *o)
         return;
     if ((b->frames & DRIP_COUNT_MASK) != 0)
         return;
-    to = object_find_free(FREE_FIRST, FREE_END);
+    to = object_find_free_loose();
     if (to < 0)
         return;
     sound_play(DRIP_SOUND);
@@ -413,7 +409,7 @@ static void death_throw(unsigned slot, Object *o)
     }
     if (entry == THROW_ENTRIES)
         return;
-    to = object_find_free(FREE_FIRST, FREE_END);
+    to = object_find_free_loose();
     if (to < 0)
         return;
     object_start_at_place(KIND_THROWN, slot, (unsigned)to);
@@ -561,7 +557,7 @@ static void debris_fall(unsigned slot, Object *o)
     }
     o->kind = KIND_SPENT;
     o->state = 0;
-    to = object_find_free(FREE_FIRST, FREE_END);
+    to = object_find_free_loose();
     if (to < 0)
         return;
     /* the original writes both the Y screen byte (0) and the low byte here (calls_b27.c:DebrisFallThenGround12DC), so the whole pixel */

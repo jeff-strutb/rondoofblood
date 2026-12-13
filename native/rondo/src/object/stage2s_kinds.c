@@ -240,8 +240,6 @@ void stage2s_kind_25(unsigned slot)
 #define STRUCK_HITS 5
 #define STRUCK_INVULN 0x10
 #define KIND_BURST 0x9C
-#define BURST_FIRST_SLOT 0x50u
-#define BURST_END_SLOT 0x54u
 #define BURST_VY (-0x0600)              /* 8.8 */
 
 /*
@@ -271,7 +269,7 @@ void stage2s_kind_27(unsigned slot)
     o->kind = o->start_arg;
     o->invuln_timer = STRUCK_INVULN;
     o->state = 0;
-    to = object_find_free(BURST_FIRST_SLOT, BURST_END_SLOT);
+    to = object_find_free_released();
     if (to < 0)
         return;
     object_start_at_place(KIND_BURST, slot, (unsigned)to);
@@ -289,8 +287,6 @@ void stage2s_kind_27(unsigned slot)
 #define STANDS_AT 0xC7
 #define SPAWN_SOUND 0x19
 #define KIND_FLUNG 0x29
-#define FREE_FIRST_SLOT 0x30u
-#define FREE_END_SLOT 0x40u
 
 /* @routine 05CC:391 LoadRecordLaunchSideways: its record; a launch move by its facing at a Y speed of 8, then the X speed after it
    (the low byte 0) and a Y speed of 4. */
@@ -335,7 +331,7 @@ static void runner_send(unsigned slot)
     if ((OBJECT_OWN(Stage2sRunner, &g.objects[slot])->frames & 0x03u) != 0)
         return;
     sound_play(SPAWN_SOUND);
-    to = object_find_free(FREE_FIRST_SLOT, FREE_END_SLOT);
+    to = object_find_free_loose();
     if (to < 0)
         return;
     object_start_at_place(KIND_FLUNG, slot, (unsigned)to);

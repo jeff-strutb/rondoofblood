@@ -24,8 +24,6 @@
 #define KIND_PIECE_CB 0xCBu             /* the two objects kind $49 keeps at its side */
 #define KIND_PIECE_CA 0xCAu             /* the pieces it bursts into */
 #define KIND_SPARK 0x9Cu                /* and the spark with them */
-#define SLOT_FIRST_FREE 0x30u           /* the free slots the pieces take: $30 to $3F */
-#define SLOT_END_FREE 0x40u
 #define SLOT_FIRST_SIDE 0x38u           /* and those the two side objects take: $38 to $3F */
 #define SOUND_BREAK 0x19u
 #define DAMAGING_HIT 5u                 /* a hit taken of this or more is damaging; a lighter one is 1 to 4 */
@@ -276,13 +274,13 @@ void stage6_play_until_hit_then_burst(unsigned slot)
     o->state = 0;
     sound_play(SOUND_BREAK);
     for (unsigned number = 0; number < 3; number++) {
-        piece = object_find_free(SLOT_FIRST_FREE, SLOT_END_FREE);
+        piece = object_find_free_loose();
         if (piece < 0)
             return;
         object_start_at_place(KIND_PIECE_CA, slot, (unsigned)piece);
         BURST_PIECE_NUMBER(&g.objects[piece]) = (uint8_t)number;
     }
-    piece = object_find_free(SLOT_FIRST_FREE, SLOT_END_FREE);
+    piece = object_find_free_loose();
     if (piece < 0)
         return;
     object_start_at_place(KIND_SPARK, slot, (unsigned)piece);
@@ -295,7 +293,7 @@ void stage6_play_until_hit_then_burst(unsigned slot)
  */
 void stage6_start_kind_cb_from_38(unsigned slot)
 {
-    int piece = object_find_free(SLOT_FIRST_SIDE, SLOT_END_FREE);
+    int piece = object_find_free(SLOT_FIRST_SIDE, OBJECT_END_LOOSE);
 
     if (piece < 0)
         return;

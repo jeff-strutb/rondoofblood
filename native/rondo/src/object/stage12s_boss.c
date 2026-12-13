@@ -87,7 +87,7 @@ static int spit(unsigned slot)
 
     if ((g.wave_counter & 0x01u) != 0)
         return -1;
-    to = object_find_free(0x30, 0x40);
+    to = object_find_free_loose();
     if (to >= 0)
         object_start_at_place(KIND_SCATTER, slot, (unsigned)to);
     return to;
@@ -292,7 +292,7 @@ static void after_image(unsigned slot)
 
     if ((own(slot)->frames & 0x01u) != 0)
         return;
-    to = object_find_free(0x30, 0x40);
+    to = object_find_free_loose();
     if (to >= 0)
         object_start_at_place(KIND_IMAGE, slot, (unsigned)to);
 }

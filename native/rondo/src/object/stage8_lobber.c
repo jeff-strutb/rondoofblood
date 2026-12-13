@@ -26,8 +26,6 @@ static Stage8Lobber *lobber(Object *o) { return OBJECT_OWN(Stage8Lobber, o); }
 #define THROW_FRAME 0x6B                /* the frame of its list at which it throws */
 #define KIND_LOB 0x41
 #define KIND_FALLER 0x42
-#define FREE_FIRST_SLOT 0x30
-#define FREE_END_SLOT 0x40
 #define LEAP_SPEED_Y (-0x300)
 #define BEATEN 0x80u                    /* hit status bit 7 */
 
@@ -126,7 +124,7 @@ static void throw_lob(unsigned slot, Object *o)
         if (step != FRAME_LIST_ENDED) {
             if (step != FRAME_CHANGED || o->frame != THROW_FRAME)
                 return;
-            to = object_find_free(FREE_FIRST_SLOT, FREE_END_SLOT);
+            to = object_find_free_loose();
             if (to >= 0)
                 object_start_at_place(KIND_LOB, slot, (unsigned)to);
             return;
@@ -188,7 +186,7 @@ static void burst(unsigned slot, const Object *o)
         Object *p;
         int to;
 
-        to = object_find_free(FREE_FIRST_SLOT, FREE_END_SLOT);
+        to = object_find_free_loose();
         if (to < 0)
             break;
         object_start_at_place(KIND_FALLER, slot, (unsigned)to);

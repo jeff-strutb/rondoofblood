@@ -11,8 +11,6 @@
 #include "system/channels.h"
 #include "system/progress.h"
 
-#define SLOT_SPAWN_FIRST 0x30u          /* the free slots the pieces are started in: $30 to $3F */
-#define SLOT_SPAWN_END 0x40u
 #define KIND_BECOMES_DEBRIS 0x9Bu       /* the kind an object leaves as: the common items' falling bits */
 #define KIND_PIECE 0x50u                /* the puff the rubble starts as it falls apart */
 #define RUBBLE_FRAME_RISES 0x62u        /* from this frame the rubble rises away instead of falling */
@@ -83,7 +81,7 @@ void stage2_kind_4f(unsigned slot)
     }
     if ((RUBBLE_COUNT(o) & 0x07u) != 0)
         return;
-    to = object_find_free(SLOT_SPAWN_FIRST, SLOT_SPAWN_END);
+    to = object_find_free_loose();
     if (to < 0)
         return;
     object_start_at_place(KIND_PIECE, slot, (unsigned)to);

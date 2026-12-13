@@ -145,6 +145,18 @@ void start_debris_burst(unsigned slot, unsigned timer);
    [first, end) with no kind, emptied; -1 when there is none. The original's three ranges: 0x30-0x3F, 0x20-0x3F, 0x50-0x53. */
 int object_find_free(unsigned first, unsigned end);
 
+/* The parts of the table the stages' objects start others into, one for each of the original's finders: the loose objects (shots,
+   thrown pieces, debris) in hex 30 to 3F, a wider reach from hex 20 for the objects that start many, and what an object lets go (an
+   item it drops, a thing it throws off) in hex 50 to 53. */
+#define OBJECT_FIRST_LOOSE 0x30u
+#define OBJECT_FIRST_LOOSE_WIDE 0x20u
+#define OBJECT_END_LOOSE 0x40u
+#define OBJECT_FIRST_RELEASED 0x50u
+#define OBJECT_END_RELEASED OBJECT_END_ENEMY
+static inline int object_find_free_loose(void) { return object_find_free(OBJECT_FIRST_LOOSE, OBJECT_END_LOOSE); }
+static inline int object_find_free_loose_wide(void) { return object_find_free(OBJECT_FIRST_LOOSE_WIDE, OBJECT_END_LOOSE); }
+static inline int object_find_free_released(void) { return object_find_free(OBJECT_FIRST_RELEASED, OBJECT_END_RELEASED); }
+
 /* @routine 0047:0E6 LoadObjectRecord: starts the object of the kind already in the slot from the stage overlay's
    record for that kind, and moves it on one state. Returns the record's flag (bit 3 of its fourth byte). */
 bool object_load_record(unsigned slot);

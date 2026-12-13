@@ -599,9 +599,9 @@ void stage5s_kind_2d(unsigned slot)
     if ((*frames & 0x01u) != 0)
         return;
     if ((next_random(&g.random) & 0x03u) != 0)
-        to = object_find_free(0x30u, 0x40u);
+        to = object_find_free_loose();
     else
-        to = object_find_free(0x50u, 0x54u);
+        to = object_find_free_released();
     if (to >= 0)
         object_start_at_place(0x9D, slot, (unsigned)to);
 }

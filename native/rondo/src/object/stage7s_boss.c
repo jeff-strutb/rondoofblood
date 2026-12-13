@@ -17,8 +17,6 @@
 
 #define GUARD_SLOT 0x12u
 #define KIND_GUARD 0x28
-#define FREE_FIRST_SLOT 0x20u
-#define FREE_END_SLOT 0x40u
 #define STATE_DRIFT 3
 #define STATE_ATTACK 4
 #define STATE_DEAD 7
@@ -154,7 +152,7 @@ static void send_bouncer(unsigned slot)
 
     if ((b->frames & 0x03u) != 0 || object_px_y_in_screen(o) >= 0xA0)
         return;
-    to = object_find_free(FREE_FIRST_SLOT, FREE_END_SLOT);
+    to = object_find_free_loose_wide();
     if (to < 0)
         return;
     sound_play(0x26);
@@ -174,7 +172,7 @@ static void rise(Object *o)
 static void sparks(unsigned slot)
 {
     for (unsigned n = 0; n < 2; n++) {
-        int to = object_find_free(FREE_FIRST_SLOT, FREE_END_SLOT);
+        int to = object_find_free_loose_wide();
 
         if (to >= 0)
             object_start_at_place(0x29, slot, (unsigned)to);
@@ -431,7 +429,7 @@ static void dead(unsigned slot)
         int to;
 
         (void)step_list(slot, S7B_LIST_DEATH_FALL);
-        to = object_find_free(FREE_FIRST_SLOT, FREE_END_SLOT);
+        to = object_find_free_loose_wide();
         if (to >= 0) {
             sound_play(0x18);
             object_start_at_place(0x2D, slot, (unsigned)to);

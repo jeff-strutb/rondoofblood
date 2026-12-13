@@ -20,8 +20,6 @@
 #include "system/tile_script.h"
 #include "video/video.h"
 
-#define FIRST_SLOT_30 0x30u
-#define END_SLOT_30 0x40u
 #define BLOCK_MAP_ROW 16u               /* the original's video memory word $0400: the map's row 16, 64 entries a row */
 #define BLOCK_MAP_ROWS 4u
 #define BLOCK_MAP_COLUMNS 4u
@@ -184,7 +182,7 @@ static void block_wait_player(unsigned slot)
  */
 static void block_shed(unsigned slot)
 {
-    int to = object_find_free(FIRST_SLOT_30, END_SLOT_30);
+    int to = object_find_free_loose();
 
     if (to < 0)
         return;
@@ -423,7 +421,7 @@ static void block_spawn_sink(unsigned slot)
     }
     (void)object_contact_with_player(slot, SPAWN_SINK_WIDTH, SPAWN_SINK_HEIGHT);
     if ((own->clock & 0x07u) == 0) {
-        int to = object_find_free(FIRST_SLOT_30, END_SLOT_30);
+        int to = object_find_free_loose();
 
         if (to >= 0) {
             Object *t = &g.objects[to];
@@ -552,7 +550,7 @@ void stage14_kind_3f(unsigned slot)
             return;
         }
         {
-            int to = object_find_free(FIRST_SLOT_30, END_SLOT_30);
+            int to = object_find_free_loose();
 
             if (to >= 0) {
                 object_start_at_place(CRYSTAL_KIND, slot, (unsigned)to);
@@ -782,7 +780,7 @@ void stage14_kind_4f(unsigned slot)
     object_apply_velocity_y(slot);
     if ((g.wave_counter & 0x07u) != o->start_arg)
         return;
-    to = object_find_free(FIRST_SLOT_30, END_SLOT_30);
+    to = object_find_free_loose();
     if (to < 0)
         return;
     object_start_at_place(DELAY_SHED_KIND, slot, (unsigned)to);

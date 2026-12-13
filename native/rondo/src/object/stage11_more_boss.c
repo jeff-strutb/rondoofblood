@@ -17,8 +17,6 @@
 #include "system/fault.h"
 
 #define HIT_DEAD 0x80u
-#define FREE_FIRST 0x30u
-#define FREE_END 0x40u
 #define PIECE_KIND 0x9Cu
 #define PIECE_SOUND 0x15u
 
@@ -31,7 +29,7 @@
  */
 static void start_piece_by_index(unsigned slot, Stage11Speed speed)
 {
-    int to = object_find_free(FREE_FIRST, FREE_END);
+    int to = object_find_free_loose();
     Object *piece;
 
     if (to < 0)
@@ -703,7 +701,7 @@ static void start_kind_32_at_step_5(unsigned slot, Object *o)
     if (o->anim_step != KEEPER_CAST_FRAME)
         return;
     sound_play(KEEPER_CAST_SOUND);
-    to = object_find_free(FREE_FIRST, FREE_END);
+    to = object_find_free_loose();
     if (to < 0)
         return;
     object_start_at_place(KEEPER_CAST_KIND, slot, (unsigned)to);
@@ -1213,7 +1211,7 @@ static void list_throw(unsigned slot, Object *o)
 
         sound_play(BOSS_THROW_SOUND_A);
         sound_play(BOSS_THROW_SOUND_B);
-        thrown = object_find_free(FREE_FIRST, FREE_END);
+        thrown = object_find_free_loose();
         if (thrown < 0)
             return;
         object_start_at_place(BOSS_THROWN_KIND, slot, (unsigned)thrown);
@@ -1268,7 +1266,7 @@ static void start_kind_9e_on_count(unsigned slot, Object *o)
     for (unsigned i = 0; i < BOSS_SHED_COUNTS; i++) {
         if (boss_of(o)->wait == stage11_boss_shed_count(i)) {
             Stage11Speed speed = stage11_boss_shed_speed(i);
-            int to = object_find_free(FREE_FIRST, FREE_END);
+            int to = object_find_free_loose();
 
             if (to < 0)
                 return;

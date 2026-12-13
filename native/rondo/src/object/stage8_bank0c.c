@@ -22,8 +22,6 @@
 #define KIND_FALLEN 0x9B
 #define SCENE_SLOT 0x19u                /* where kind $59 lies: kind $5B starts it through its place 4 */
 #define FALLEN_SLOT 0x1Eu               /* where kind $5B puts its fallen piece */
-#define FREE_FIRST_SLOT 0x20u           /* FindFreeSlotFrom20: slots $20 to $3F */
-#define FREE_END_SLOT 0x40u
 #define DEBRIS_ATTR 0x10
 #define DEBRIS_Y 0x00B0
 #define LEVEL_STEP_SOUND 0x4E
@@ -85,7 +83,7 @@ static void level_word_by_step(Object *o)
  */
 static void throw_debris(unsigned slot, Object *o)
 {
-    int to = object_find_free(FREE_FIRST_SLOT, FREE_END_SLOT);
+    int to = object_find_free_loose_wide();
     Object *d;
 
     if (to < 0)
@@ -206,7 +204,7 @@ static void kind_59(unsigned slot, Object *o)
 /* @routine 0D6C:62A StartKind5CByWorkL0D6C: a piece (kind $5C) at its place from a free slot from $20, moved once by the row's step. */
 static bool throw_piece(unsigned slot, uint8_t row)
 {
-    int to = object_find_free(FREE_FIRST_SLOT, FREE_END_SLOT);
+    int to = object_find_free_loose_wide();
     Stage8Step step = stage8_scene_piece_step(row);
     Object *p;
 
@@ -314,7 +312,7 @@ static void kind_5b(unsigned slot, Object *o)
         }
         if (w->count & 0x07u)
             break;
-        to = object_find_free(FREE_FIRST_SLOT, FREE_END_SLOT);
+        to = object_find_free_loose_wide();
         if (to < 0)
             break;
         object_start_at_place(KIND_DEBRIS, slot, (unsigned)to);

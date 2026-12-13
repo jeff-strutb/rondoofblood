@@ -10,8 +10,6 @@
 #include "object/stage2.h"
 #include "system/tile_script.h"
 
-#define SLOT_PIECES_FIRST 0x30u         /* the free slots the six pieces take: $30 to $3F */
-#define SLOT_PIECES_END 0x40u
 #define PIECES_THROWN 6u
 #define KIND_PIECE 0x9Au                /* a piece thrown out, the common thrown item */
 #define BREAK_SOUND 0x19u
@@ -63,7 +61,7 @@ static void finish_breaking(Object *o)
 static void throw_pieces(unsigned slot, uint8_t value)
 {
     for (unsigned number = 0; number < PIECES_THROWN; number++) {
-        int to = object_find_free(SLOT_PIECES_FIRST, SLOT_PIECES_END);
+        int to = object_find_free_loose();
 
         if (to < 0)
             return;

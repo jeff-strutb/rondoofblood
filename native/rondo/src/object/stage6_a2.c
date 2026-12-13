@@ -18,8 +18,6 @@
 #define SOUND_SPAWN_LIST 0xA7u
 #define KIND_SHARD 0x8Bu
 #define KIND_TURNED_ROW 0x88u
-#define FREE_FIRST 0x30u
-#define FREE_END 0x40u
 #define SPRITE_SET_BOSS 6u
 #define PACE_SLOW_BITS 0x78u            /* the bits of the pace byte this kind sets: it keeps its own pace when time slows */
 #define STEER_POINTS_ROUND_PLAYER 8u    /* the points round the player come after the eight round a slot */
@@ -203,7 +201,7 @@ void stage6_wait_for_fifth_hit(unsigned slot)
     if (o->hit_taken < FIFTH_HIT)
         return;
     SPAWN_HITS(o) = o->hit_taken;
-    if (object_find_free(FREE_FIRST, FREE_END) < 0)
+    if (object_find_free_loose() < 0)
         return;
     stage6_step_state_on(slot);
 }
@@ -241,7 +239,7 @@ void stage6_step_state_on(unsigned slot)
 void stage6_spawn_next_kind(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    int piece = object_find_free(FREE_FIRST, FREE_END);
+    int piece = object_find_free_loose();
 
     if (piece < 0)
         return;
@@ -305,7 +303,7 @@ void stage6_kind_3a(unsigned slot)
     (void)object_play_list(slot, stage6_a_list(STAGE6_A_LIST_BREAK));
     if (o->hit_taken < FIFTH_HIT)
         return;
-    piece = object_find_free(FREE_FIRST, FREE_END);
+    piece = object_find_free_loose();
     if (piece < 0)
         return;
     object_start_at_place(o->start_arg, slot, (unsigned)piece);
@@ -339,7 +337,7 @@ void stage6_kind_3c(unsigned slot)
     if (o->state != 1)
         return;
     if (o->start_arg != 0 && (o->facing_left & g.objects[slot + 1u].facing_left & g.objects[slot - 1u].facing_left) != 0) {
-        int piece = object_find_free(FREE_FIRST, FREE_END);
+        int piece = object_find_free_loose();
 
         if (piece >= 0) {
             object_start_at_place(KIND_TURNED_ROW, slot, (unsigned)piece);

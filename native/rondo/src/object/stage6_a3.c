@@ -15,8 +15,6 @@
 #define KIND_SHARD_PIECE 0x2Eu
 #define KIND_FALLING_PIECE 0x9Bu
 #define KIND_KNIFE_THROWER 0x30u
-#define FREE_FIRST 0x30u
-#define FREE_END 0x40u
 #define PROBE_HEIGHT_LEAPER 6u
 #define PROBE_HEIGHT_WALKER 8u
 #define STATE_LANDED 3u
@@ -224,7 +222,7 @@ void stage6_burst_into_six_kind_2e(unsigned slot)
     for (number = 0; number < SHARDS; number++) {
         Stage6Shard shard;
         Object *piece;
-        int to = object_find_free(FREE_FIRST, FREE_END);
+        int to = object_find_free_loose();
 
         if (to < 0)
             break;
@@ -424,7 +422,7 @@ void stage6_throw_picked_kind(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Object *thrown;
-    int to = object_find_free(FREE_FIRST, FREE_END);
+    int to = object_find_free_loose();
 
     if (to < 0) {
         stage6_stand_in_state_1(slot);

@@ -91,7 +91,7 @@ void stage12s_kind_22(unsigned slot)
         o->vy = stage12s_spew_step_y(direction);
         object_apply_velocity(slot);
         s->direction++;
-        to = object_find_free(0x30, 0x40);
+        to = object_find_free_loose();
         if (to < 0)
             break;
         object_start_at_place(KIND_THROWN, slot, (unsigned)to);

@@ -24,8 +24,6 @@
 #define KIND_BURSTER 0x2A
 #define KIND_SHARD 0x2B
 #define KIND_PICKUP 0x21
-#define THROW_FIRST_SLOT 0x30u          /* FindFreeSlotFrom30's range */
-#define THROW_END_SLOT 0x40u
 #define SHARD_FIRST_SLOT 0x20u
 #define SHARD_END_SLOT 0x2Fu
 #define RASTER_EFFECT 0x0B
@@ -392,7 +390,7 @@ static void throw_swingers(unsigned slot)
     for (unsigned n = 0; n < 3; n++) {
         if (o->anim_timer != stage8s_boss_throw_count(n))
             continue;
-        to = object_find_free(THROW_FIRST_SLOT, THROW_END_SLOT);
+        to = object_find_free_loose();
         if (to < 0)
             return;
         sound_play(0x48);
@@ -455,7 +453,7 @@ static void drop_stone(unsigned slot)
 
     if (o->frame != 0x26 || (b->frames & 0x03u) != 0)
         return;
-    to = object_find_free(THROW_FIRST_SLOT, THROW_END_SLOT);
+    to = object_find_free_loose();
     if (to < 0)
         return;
     object_start_at_place(KIND_STONE, slot, (unsigned)to);

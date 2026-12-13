@@ -10,8 +10,6 @@
 #include "object/stage8.h"
 #include "system/fault.h"
 
-#define FLAME_FIRST_SLOT 0x50u          /* FindFreeSlotFrom50: slots $50 to $53 */
-#define FLAME_END_SLOT 0x54u
 #define KIND_FLAME 0x55
 #define OWNER_LEAVING 4                 /* the owner's state at which the follower goes */
 #define STRIKING 2                      /* hit box on: it strikes */
@@ -76,7 +74,7 @@ void stage8_kind_53(unsigned slot)
         speed = stage8_flier_speed(f->pick, o->facing_left);
         o->vx = speed.vx;
         o->vy = speed.vy;
-        flame = object_find_free(FLAME_FIRST_SLOT, FLAME_END_SLOT);
+        flame = object_find_free_released();
         if (flame >= 0) {
             object_start_at_place(KIND_FLAME, slot, (unsigned)flame);
             OBJECT_OWN(Stage8Follower, &g.objects[flame])->owner = f->owner;
@@ -134,7 +132,7 @@ void stage8_kind_54(unsigned slot)
         (void)object_load_record(slot);
         f->frames = BURNER_WAIT;
         first_step(slot, o);
-        flame = object_find_free(FLAME_FIRST_SLOT, FLAME_END_SLOT);
+        flame = object_find_free_released();
         if (flame >= 0) {
             object_start_at_place(KIND_FLAME, slot, (unsigned)flame);
             OBJECT_OWN(Stage8Follower, &g.objects[flame])->pick = BURNER_FLAME_PICK;

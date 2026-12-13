@@ -28,8 +28,6 @@
 #define FIRST_ROUND 6                   /* scripts in the first round */
 #define SECOND_ROUND 8
 #define PIECES 8u
-#define PIECE_FIRST_SLOT 0x20u
-#define PIECE_END_SLOT 0x40u
 #define FADE_SENDS_SOUND 0x08u          /* stage_flags bit 3 */
 #define SUB_STEP_DONE 6
 
@@ -183,7 +181,7 @@ static void first_round(unsigned slot, ObjectTablesStage stage, const SecretPick
 static void send_pieces(unsigned slot, const SecretPickup *p)
 {
     for (unsigned n = 0; n < PIECES; n++) {
-        int to = object_find_free(PIECE_FIRST_SLOT, PIECE_END_SLOT);
+        int to = object_find_free_loose_wide();
 
         if (to < 0)
             return;

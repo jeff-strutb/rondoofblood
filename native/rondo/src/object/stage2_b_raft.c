@@ -22,8 +22,6 @@
 #define BREAK_SLOT_FIRST 0x10u          /* in the slots $10 to $15 */
 #define BREAK_SLOT_END 0x16u
 #define BREAK_SOUND 0x19u
-#define SPAWN_FIRST 0x30u
-#define SPAWN_END 0x40u
 #define LOOP_CARRIES_PLAYER 0x01u       /* loop_flags bit 0: the raft is moving the player with it */
 #define PUSH_CARRIED 0x10u              /* g.player_push bit 4: the player is pushed by the block's speed */
 
@@ -148,7 +146,7 @@ static void sink_and_throw_on_touch(unsigned slot)
     RAFT_BOB(o)++;
     o->anim_step = 1;
     RAFT_PIECES(o)++;
-    to = object_find_free(SPAWN_FIRST, SPAWN_END);
+    to = object_find_free_loose();
     if (to < 0) {
         RAFT_PIECES(o)--;
         return;

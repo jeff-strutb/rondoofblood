@@ -15,8 +15,6 @@
 #include "player/player.h"
 #include "system/fault.h"
 
-#define FIRST_SLOT_30 0x30u
-#define END_SLOT_30 0x40u
 #define HIT_DEAD 0x80u
 #define DAMAGING_HIT 0x05
 #define PLAYER_LAST_OWN 0x10u           /* the slots 1 to $F of the player's own objects */
@@ -446,7 +444,7 @@ static void dragon_fall(unsigned slot)
     }
     if ((dragon_own(slot)->frames & DRAGON_DROP_EVERY) != 0)
         return;
-    to = object_find_free(FIRST_SLOT_30, END_SLOT_30);
+    to = object_find_free_loose();
     if (to < 0)
         return;
     object_start_at_place(DRAGON_DROP_KIND, slot, (unsigned)to);
@@ -858,7 +856,7 @@ static void brute_burst(unsigned slot)
         return;
     sound_play(BURST_SOUND);
     for (unsigned n = 0; n < BURST_PIECES; n++) {
-        int to = object_find_free(FIRST_SLOT_30, END_SLOT_30);
+        int to = object_find_free_loose();
 
         if (to < 0)
             break;

@@ -11,8 +11,6 @@
 #include "object/stage2.h"
 #include "object/stage2_c.h"
 
-#define SPAWN_FIRST 0x30u               /* FindFreeSlotFrom30: slots $30 to $3F */
-#define SPAWN_END 0x40u
 #define SPAWNED_KIND 0xAF               /* what the emitter starts */
 
 #include "object/stage2_c_misc_own.h"   /* its own state's views: Stage2Emitter, Stage2Sinker */
@@ -66,7 +64,7 @@ void stage2_spawn_point_from_tables(unsigned slot)
     if (--TIMER(o) != 0)
         return;
     stage2_random_timer10(slot);
-    found = object_find_free(SPAWN_FIRST, SPAWN_END);
+    found = object_find_free_loose();
     if (found < 0)
         return;
     spawned = &g.objects[found];

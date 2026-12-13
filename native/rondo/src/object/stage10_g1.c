@@ -20,8 +20,6 @@
 #include "system/progress.h"
 
 #define HIT_DEAD 0x80u                  /* hit_status bit 7: it was hit */
-#define FIRST_FREE 0x30u                /* the free slots the pieces go in: $30 to $3F */
-#define END_FREE 0x40u
 #define LAND_HEIGHT 0x04u               /* the probe height of every landing here */
 
 static void restart_animation(Object *o)
@@ -138,7 +136,7 @@ static void scatterer_wait(unsigned slot, Object *o)
 static void scatterer_scatter(unsigned slot, Object *o)
 {
     for (unsigned number = 0; number < PIECE_COUNT; number++) {
-        int to = object_find_free(FIRST_FREE, END_FREE);
+        int to = object_find_free_loose();
         Object *piece;
 
         if (to < 0)
@@ -249,7 +247,7 @@ void stage10_kind_25(unsigned slot)
         return;
     }
     if (((g.wave_counter >> 1) & BEAT_MASK) == o->start_arg) {
-        int to = object_find_free(FIRST_FREE, END_FREE);
+        int to = object_find_free_loose();
 
         if (to >= 0)
             object_start_at_place(DEBRIS_KIND, slot, (unsigned)to);
@@ -860,7 +858,7 @@ static void pounce_choice(unsigned slot, Object *o)
 static void split_in_two(unsigned slot, Object *o)
 {
     for (unsigned piece = 0; piece < 2u; piece++) {
-        int to = object_find_free(FIRST_FREE, END_FREE);
+        int to = object_find_free_loose();
         Object *half;
         Stage10G1Half spec;
 
@@ -979,7 +977,7 @@ void stage10_kind_2d(unsigned slot)
         }
         if ((f->timer & FISH_SPIT_EVERY) != 0)
             return;
-        to = object_find_free(FIRST_FREE, END_FREE);
+        to = object_find_free_loose();
         if (to < 0)
             return;
         object_start_at_place(SPIT_KIND, slot, (unsigned)to);

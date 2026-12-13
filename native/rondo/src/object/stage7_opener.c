@@ -49,8 +49,6 @@ static Opener *opener(Object *o) { return OBJECT_OWN(Opener, o); }
 #define DEFEAT_WAIT 0x40
 #define DEFEAT_FALL 0x0100
 #define KIND_PIECE 0x9E
-#define PIECE_FIRST_SLOT 0x30
-#define PIECE_END_SLOT 0x40
 #define SOUND_PIECE 0x18
 #define PIECE_COUNT_MASK 0x3F
 #define OPEN_SCROLL_FLAG 0x80           /* g.stage_flags: the scroll opened on */
@@ -204,7 +202,7 @@ static void piece_on_count(unsigned slot, Object *o)
             break;
     if (index == STAGE7_PIECE_COUNTS)
         return;
-    piece = object_find_free(PIECE_FIRST_SLOT, PIECE_END_SLOT);
+    piece = object_find_free_loose();
     if (piece < 0)
         return;
     object_start_at_place(KIND_PIECE, slot, (unsigned)piece);

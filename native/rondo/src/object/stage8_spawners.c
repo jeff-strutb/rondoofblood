@@ -11,8 +11,6 @@
 #include "math/math.h"
 #include "object/stage8.h"
 
-#define FREE_FIRST_SLOT 0x30u
-#define FREE_END_SLOT 0x40u
 
 /* ---- kind $46: the sender of kind $C5 ---- */
 
@@ -78,7 +76,7 @@ void stage8_kind_46(unsigned slot)
         return;
     if (sent_one_short(stage8_sender_min_x(o->start_arg), stage8_sender_min_y(o->start_arg)))
         return;
-    to = object_find_free(FREE_FIRST_SLOT, FREE_END_SLOT);
+    to = object_find_free_loose();
     if (to < 0)
         return;
     object_start_at_place(KIND_SENT, slot, (unsigned)to);
@@ -92,7 +90,7 @@ void stage8_kind_46(unsigned slot)
         if ((next_random(&g.random) & 0x03u) == 0)
             return;
     }
-    rider = object_find_free(FREE_FIRST_SLOT, FREE_END_SLOT);
+    rider = object_find_free_loose();
     if (rider < 0)
         return;
     object_start_at_place(KIND_RIDER, slot, (unsigned)rider);

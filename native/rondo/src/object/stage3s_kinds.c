@@ -98,7 +98,7 @@ static void drop_every_32(unsigned slot)
 
     if ((g.wave_counter & 0x1Fu) != 0)
         return;
-    to = object_find_free(0x30u, 0x40u);
+    to = object_find_free_loose();
     if (to < 0)
         return;
     object_start_at_place(KIND_DRIP, slot, (unsigned)to);

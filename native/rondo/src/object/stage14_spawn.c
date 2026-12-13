@@ -15,8 +15,6 @@
 #include "system/channels.h"
 #include "system/fault.h"
 
-#define FIRST_SLOT_30 0x30u             /* FindFreeSlotFrom30: slots $30 to $3F */
-#define END_SLOT_30 0x40u
 #define HIT_DEAD 0x80u                  /* hit_status bit 7 */
 #define HIT_BIT(o) (((o)->hit_status & HIT_DEAD) != 0)
 
@@ -172,7 +170,7 @@ static void flier_load(unsigned slot)
     object_set_px_y(o, (uint16_t)(object_px_y(the_player()) - FLIER_ABOVE_PLAYER));
     if ((next_random(&g.random) & 0x03u) != 0)
         return;
-    to = object_find_free(FIRST_SLOT_30, END_SLOT_30);
+    to = object_find_free_loose();
     if (to < 0)
         return;
     object_start_at_place(RIDER_KIND, slot, (unsigned)to);
@@ -397,7 +395,7 @@ static void pest_spit_then_rest(unsigned slot)
     }
     if ((own->frames & SPIT_EVERY) != 0)
         return;
-    to = object_find_free(FIRST_SLOT_30, END_SLOT_30);
+    to = object_find_free_loose();
     if (to < 0)
         return;
     sound_play(SPIT_SOUND);
@@ -425,7 +423,7 @@ static void pest_fall(unsigned slot)
     }
     if ((own->frames & DROP_EVERY) != 0)
         return;
-    to = object_find_free(FIRST_SLOT_30, END_SLOT_30);
+    to = object_find_free_loose();
     if (to < 0)
         return;
     object_start_at_place(DROP_KIND, slot, (unsigned)to);
@@ -605,7 +603,7 @@ static void head_spawn_while_waiting(unsigned slot)
         return;
     }
     if ((own->wait & 0x07u) == 0) {
-        to = object_find_free(FIRST_SLOT_30, END_SLOT_30);
+        to = object_find_free_loose();
         if (to >= 0) {
             object_start_at_place(HEAD_PIECE_KIND, slot, (unsigned)to);
             g.objects[to].start_arg = next_random(&g.random) & HEAD_PIECE_PICKS;
@@ -666,7 +664,7 @@ static void head_home(unsigned slot)
 static void head_break_into_five(unsigned slot)
 {
     for (unsigned count = HEAD_PIECES; count != 0; count--) {
-        int to = object_find_free(FIRST_SLOT_30, END_SLOT_30);
+        int to = object_find_free_loose();
 
         if (to < 0)
             break;

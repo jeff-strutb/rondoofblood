@@ -420,7 +420,7 @@ void stage5_kind_45(unsigned slot)
         SPAWN_WAIT(o)--;
         return;
     }
-    found = object_find_free(0x20, 0x40);
+    found = object_find_free_loose_wide();
     if (found < 0)
         return;
     g.objects[found].kind = FISH_KIND;

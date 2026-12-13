@@ -15,8 +15,6 @@
 #include "system/progress.h"
 
 #define HEIGHT_PROBE 4u
-#define SLOT_FIRST_FREE 0x30u
-#define SLOT_END_FREE 0x40u
 #define STATE_BURST 0x0Bu               /* the state a hit sends it to */
 #define PLAYER_STATE_SLIDING 0x03u      /* the player's state it watches for */
 
@@ -380,7 +378,7 @@ static void slow_and_land_list_14(unsigned slot, Object *o)
 static void burst_into_two_pieces(unsigned slot, Object *o)
 {
     for (unsigned piece = 0; piece < 2; piece++) {
-        int to = object_find_free(SLOT_FIRST_FREE, SLOT_END_FREE);
+        int to = object_find_free_loose();
         Stage2ABurst burst = stage2_a_burst(piece);
         Object *p;
 

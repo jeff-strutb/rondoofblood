@@ -38,7 +38,7 @@ static void add_vy(Object *o, int16_t add)
 void stage6s_send_scatter(unsigned slot)
 {
     for (unsigned n = 0; n < 0x18u; n++) {
-        int to = object_find_free(0x20u, 0x40u);
+        int to = object_find_free_loose_wide();
         Stage6sScatter s;
         Object *p;
         Stage6sScatterOwn *own;
@@ -68,7 +68,7 @@ void stage6s_debris_spurt(unsigned slot, uint8_t count)
     if ((count & 0x03u) != 0)
         return;
     sound_play(0x19);
-    to = object_find_free(0x30u, 0x40u);
+    to = object_find_free_loose();
     if (to < 0)
         return;
     object_start_at_place(KIND_THROWN, slot, (unsigned)to);
@@ -160,7 +160,7 @@ static void wall_pieces(unsigned slot)
     /* its Y pixel's low byte moves by the hitbox offset alone (no carry into the screen); the screen is the stream's: live */
     object_add_px_y_in_screen(o, o->hitbox_dy);
     for (unsigned left = 8; left != 0; left--) {
-        int to = object_find_free(0x30u, 0x40u);
+        int to = object_find_free_loose();
         Object *p;
 
         if (to < 0)

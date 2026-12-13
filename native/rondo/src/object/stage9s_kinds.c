@@ -16,6 +16,11 @@
 #define KIND_SPARK 0x9B
 #define KIND_BREAK_PIECE 0xA4
 #define KIND_ROW_PIECE 0xA6
+#define KIND_BURST_PIECE 0xAE           /* kind $2D's two pieces when it dies, numbered 0 and 1 */
+#define KIND_BURST 0x9C
+#define PIECE_0_PLACE 0x52u             /* the places they start in, the burst after them */
+#define PIECE_1_PLACE 0x53u
+#define BURST_PLACE 0x54u
 #define KIND_SCATTER 0xAC
 #define DAMAGING_HIT 5
 #define SPARK_ATTR 0x10                 /* the sprite attribute its sparks and pieces take */
@@ -419,7 +424,7 @@ void stage9s_kind_30(unsigned slot)
 }
 
 /* @routine 0F6D:3F3 LoadRecordOrBurstWhenFlagged: kind $2D. Its record; dead, sound $16, two pieces (kind $AE, numbered 0 and 1) in
-   slots $52 and $53 and a burst (kind $9C) in slot $54 at its place; then it goes. */
+   their places and a burst (kind $9C) at its place; then it goes. */
 void stage9s_kind_2d(unsigned slot)
 {
     Object *o = &g.objects[slot];
@@ -431,13 +436,13 @@ void stage9s_kind_2d(unsigned slot)
     if ((o->hit_status & 0x80u) == 0)
         return;
     sound_play(0x16);
-    object_clear(0x52);
-    object_start_at_place(0xAE, slot, 0x52);
-    object_clear(0x53);
-    object_start_at_place(0xAE, slot, 0x53);
-    g.objects[0x53].start_arg = 1;
-    object_clear(0x54);
-    object_start_at_place(0x9C, slot, 0x54);
+    object_clear(PIECE_0_PLACE);
+    object_start_at_place(KIND_BURST_PIECE, slot, PIECE_0_PLACE);
+    object_clear(PIECE_1_PLACE);
+    object_start_at_place(KIND_BURST_PIECE, slot, PIECE_1_PLACE);
+    g.objects[PIECE_1_PLACE].start_arg = 1;
+    object_clear(BURST_PLACE);
+    object_start_at_place(KIND_BURST, slot, BURST_PLACE);
     object_clear(slot);
 }
 

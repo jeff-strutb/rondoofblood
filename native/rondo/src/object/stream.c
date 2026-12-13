@@ -16,6 +16,7 @@
 
 #define AXIS_VERTICAL 1u                /* level_axis: the level runs vertically */
 #define AXIS_HEIGHT_FIXED 2u            /* level_axis: horizontal, and its height is fixed */
+#define NUDGED_PLACE 0x41u              /* stage $0E: the place of the object its stream moves on for Maria */
 #define RECORD_MARKED 0x80u             /* flags bit 7: the record's event is marked when the record has been acted on */
 #define END_MARK 0xFFFFu                /* the position of the record that ends the stream */
 #define WALK_FULL_AHEAD 0x0141u         /* the lines a full walk goes ahead of the scroll, and back */
@@ -178,7 +179,7 @@ static void run_record(const StreamRecord *r)
         case STREAM_CALL_PLAYER_HITBOX_ON: the_player()->hitbox_on = 1; break;
         case STREAM_CALL_MARIA_NUDGE_41:
             if (g.character != 0)
-                object_add_px_x_in_screen(&g.objects[0x41], 8);
+                object_add_px_x_in_screen(&g.objects[NUDGED_PLACE], 8);
             break;
         case STREAM_CALL_UNKNOWN:       /* no record of handler 6 in the generated sections carries it */
             fault("run_record", "stream call (none named)", r->call, STREAM_CALL_MARIA_NUDGE_41 + 1u);

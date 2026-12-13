@@ -46,9 +46,9 @@ static void hurt(unsigned slot)
     if ((o->hit_status & DEAD_FLAG) != 0 || o->hit_taken < DAMAGING_HIT)
         return;
     sound_play(0xD2);
-    if (g.objects[0x10].health >= 8)
+    if (object_first_enemy()->health >= 8)
         return;
-    g.objects[0x10].health = 5;
+    object_first_enemy()->health = 5;
     own(slot)->health_kept = 5;
     o->hit_status |= DEAD_FLAG;
 }

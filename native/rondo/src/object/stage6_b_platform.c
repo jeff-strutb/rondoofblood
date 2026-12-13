@@ -44,8 +44,8 @@
 #define PLAYER_CARRIED_Y 0x10u          /* the player above this Y low byte is carried up: the next step of the stage */
 #define NEXT_ENTRY 5u
 #define NEXT_SUB_STEP 2u
-#define SLOT_SHAKER 0x2Eu               /* the slot that shakes about the next one while a pair sinks */
-#define SLOT_SHAKEN 0x2Fu
+#define SHAKER_PLACE 0x2Eu               /* while a pair sinks, the object in this place shakes about the one in the next */
+#define SHAKEN_PLACE 0x2Fu
 #define STATE_SINK 1u
 #define STATE_RISE 2u
 #define STATE_REST 3u                   /* the state from which the pair rests (the reference's last arm takes every state from here on) */
@@ -55,8 +55,6 @@
 #define DROP_SPEED 3                    /* the whole part of the dropped block's Y speed (pixels a frame) */
 #define DROPPED_OFF_PIXEL 0x80u         /* a dropped block is removed once its Y screen is set and its pixel in the screen is this or more */
 #define DROP_NEAR 8u                    /* it counts as having dropped on the pair within this many pixels above it */
-#define SLOT_FIRST_ENEMY 0x10u
-#define SLOT_END_SEARCH 0x50u
 #define KIND_WAITED_FOR 0xC9u
 
 /*
@@ -106,8 +104,8 @@ static void sink_pair(unsigned slot)
     move_second_y(slot, 1);
     object_add_px_y_in_screen(&g.objects[partner], -1);
     move_second_y(partner, -1);
-    object_set_px_x_in_screen(&g.objects[SLOT_SHAKER], (uint8_t)(stage6_random_minus_one_to_one() + object_px_x_in_screen(&g.objects[SLOT_SHAKEN])));
-    object_set_px_y_in_screen(&g.objects[SLOT_SHAKER], (uint8_t)(stage6_random_minus_one_to_one() + object_px_y_in_screen(&g.objects[SLOT_SHAKEN])));
+    object_set_px_x_in_screen(&g.objects[SHAKER_PLACE], (uint8_t)(stage6_random_minus_one_to_one() + object_px_x_in_screen(&g.objects[SHAKEN_PLACE])));
+    object_set_px_y_in_screen(&g.objects[SHAKER_PLACE], (uint8_t)(stage6_random_minus_one_to_one() + object_px_y_in_screen(&g.objects[SHAKEN_PLACE])));
 }
 
 /* The pair set moving at one speed's whole part, both slots. LIVE: the fraction is the pair's last Y speed's (the rise's pull and the dip
@@ -346,7 +344,7 @@ void stage6_wait_for_slot_then_find(unsigned slot)
     }
     if (--FIND_WAIT(o) != 0)
         return;
-    for (unsigned other = SLOT_FIRST_ENEMY; other < SLOT_END_SEARCH; other++) {
+    for (unsigned other = OBJECT_FIRST_ENEMY; other < OBJECT_FIRST_RELEASED; other++) {
         if (g.objects[other].kind == KIND_WAITED_FOR) {
             o->start_arg = (uint8_t)other;
             o->substate = 0;

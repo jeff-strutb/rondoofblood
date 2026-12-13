@@ -7,8 +7,8 @@
 #include "math/math.h"
 #include "object/stage4_s3.h"
 
-#define SLOT_EMIT_FIRST 0x20u           /* the slots the emitter's objects take: $20 to $27 */
-#define SLOT_EMIT_END 0x28u
+#define EMIT_FIRST OBJECT_FIRST_LOOSE_WIDE /* the emitter's objects take the eight places before the loose objects' */
+#define EMIT_END (EMIT_FIRST + 8u)
 #define EMIT_AT_START 4u                /* the emissions it makes when it starts */
 #define EMIT_KIND_MASK 0x07u
 #define SEGMENT_BODY_STATE 3u           /* the body's state from which its segments go on */
@@ -204,7 +204,7 @@ void stage4_kind_34(unsigned slot)
 /*
  * @routine 07DE:28C EmitOneOfEight07DE
  * @routine 07DE:2B1 FindEmptyOf20to27_07DE
- * WHAT IT DOES: Counts EMITTER_COUNT up and, a slot of $20-$27 free, starts the kind the table gives there with the wait
+ * WHAT IT DOES: Counts EMITTER_COUNT up and, one of its eight places free, starts the kind the table gives there with the wait
  * start_arg.
  * WAITS: no.
  */
@@ -214,7 +214,7 @@ static void emit_one_of_eight(unsigned slot)
     int to;
 
     EMITTER_COUNT(o)++;
-    to = object_find_free(SLOT_EMIT_FIRST, SLOT_EMIT_END);
+    to = object_find_free(EMIT_FIRST, EMIT_END);
     if (to < 0)
         return;
     object_start_at_place(stage4_s3_emit_kind(EMITTER_COUNT(o) & EMIT_KIND_MASK), slot, (unsigned)to);

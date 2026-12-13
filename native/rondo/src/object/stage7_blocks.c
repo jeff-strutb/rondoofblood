@@ -27,7 +27,7 @@
 #define SHOVE_EDGE 0x01FCu              /* the screen X (the scroll's and the block's) the block is shoved to */
 #define SOUND_SHOVED_HOME 0x3A
 #define KIND_SHOVED_HOME 0xA7           /* what starts at the player's place once the block is home */
-#define SLOT_SHOVED_HOME 0x41
+#define SHOVED_HOME_PLACE 0x41         /* where it starts: the place after the loose objects' */
 
 /*
  * @routine 0BFB:1F1 ShoveToEdgeWhenHit0BFB
@@ -50,7 +50,7 @@ static void shove_to_edge_when_hit(unsigned slot)
         return;
     sound_play(SOUND_SHOVED_HOME);
     (void)record_object_event(slot);
-    object_start_at_place(KIND_SHOVED_HOME, PLAYER_SLOT, SLOT_SHOVED_HOME);
+    object_start_at_place(KIND_SHOVED_HOME, PLAYER_SLOT, SHOVED_HOME_PLACE);
     o->state++;
 }
 

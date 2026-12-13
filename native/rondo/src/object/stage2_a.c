@@ -13,8 +13,7 @@
 #include "object/stage2_a.h"
 #include "system/progress.h"
 
-#define SLOT_FIRST_FREE 0x30u
-#define SLOT_END_FREE 0x40u
+#define PAIRS_END (OBJECT_FIRST_LOOSE + 6u) /* kind $21 starts its kind $22 object in a free pair of the first six loose places */
 #define HIT_BREAK 5u                    /* a hit of this much or more breaks the object */
 #define THROWN_UP (6u << 8)             /* the piece kind $30 throws is moved up this far (a speed of $FA00 for one move), 16.8 */
 
@@ -145,7 +144,7 @@ void stage2_kind_3d(unsigned slot)
 /*
  * @routine 051B:286 LoadThenSpawnWhileScrolling
  * WHAT IT DOES: In state 0 loads the record. Later, while the screen scrolls right, it counts the 16-bit timer (stage2_a_wait)
- * down. At zero (and in state 0) it looks in slots $30, $32 and $34 for a pair whose two kinds are zero, clears the
+ * down. At zero (and in state 0) it looks through the first six loose places, by twos, for a pair whose two kinds are zero, clears the
  * first, starts a kind $22 object there at its place and sets its timer from a four-entry table by a random number.
  * WAITS: no.
  */
@@ -167,10 +166,10 @@ void stage2_kind_21(unsigned slot)
             return;
         }
     }
-    for (at = SLOT_FIRST_FREE; at < 0x36u; at += 2u)
+    for (at = OBJECT_FIRST_LOOSE; at < PAIRS_END; at += 2u)
         if ((g.objects[at].kind | g.objects[at + 1u].kind) == 0)
             break;
-    if (at >= 0x36u)
+    if (at >= PAIRS_END)
         return;
     object_clear(at);
     object_start_at_place(0x22, slot, at);

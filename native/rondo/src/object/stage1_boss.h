@@ -13,6 +13,10 @@
 
 #include "object/stage1_boss_h_own.h"   /* its own state's views: Stage1Boss, Stage1Fireball, Stage1BossPiece, Stage1Sequence */
 
+/* The boss's place in the table, where its room's stream starts it; its parts follow it from there. */
+#define STAGE1_BOSS_SLOT 0x19u
+static inline Object *stage1_boss(void) { return &g.objects[STAGE1_BOSS_SLOT]; }
+
 #define BOSS_COUNT(o) (OBJECT_OWN(Stage1Boss, o)->timer)
 #define BOSS_CLOCK(o) (OBJECT_OWN(Stage1Boss, o)->clock)
 #define BOSS_ANGLE(o) (OBJECT_OWN(Stage1Boss, o)->angle)

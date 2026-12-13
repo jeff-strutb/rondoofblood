@@ -250,7 +250,7 @@ void stage3s_kind_2e(unsigned slot)
     if (o->state != 0)
         return;
     (void)object_load_record(slot);
-    o->sprite_flip = g.objects[0x10].sprite_flip;
+    o->sprite_flip = object_first_enemy()->sprite_flip;
     o->vx = (int16_t)(((int)(next_random(&g.random) & 0x0Fu) - 8) * 0x100);   /* whole: started in an emptied slot (object_find_free, object.h), the fractions are 0 */
     o->vy = -0x2000;
     object_apply_velocity(slot);

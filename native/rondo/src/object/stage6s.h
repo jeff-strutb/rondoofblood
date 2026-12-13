@@ -12,7 +12,7 @@
 
 static inline uint8_t stage6s_boss_shows_hitbox(void)
 {
-    return OBJECT_OWN(Stage6sBoss, &g.objects[0x10])->shows_hitbox;
+    return OBJECT_OWN(Stage6sBoss, object_first_enemy())->shows_hitbox;
 }
 
 /* stage6s_boss.c */

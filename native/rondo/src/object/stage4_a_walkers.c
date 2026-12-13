@@ -515,7 +515,7 @@ void stage4_kind_22(unsigned slot)
         WALKER_WAIT(o) = 0x50;
         break;
     case 1:
-        if (g.objects[0x54].frame == 0x04)
+        if (object_stage_hold_on())
             break;
         if (object_stop_on_landing(slot, HEIGHT_PROBE, true, false) & PROBE_FLOOR)
             o->state++;

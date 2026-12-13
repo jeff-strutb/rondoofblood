@@ -16,6 +16,7 @@
 #include "system/fault.h"
 
 #define GUARD_SLOT 0x12u
+#define ORBITERS_FIRST 0x18u            /* its eight orbiters (kind $2C) take the table's hex 18 to 1F, each by its number */
 #define KIND_GUARD 0x28
 #define STATE_DRIFT 3
 #define STATE_ATTACK 4
@@ -330,8 +331,8 @@ static void attack(unsigned slot)
 
 /* ---- dead (state 7) ---- */
 
-/* @routine 0CAC:109: at each of eight angles of its turn, the sound the angle's index gives and an orbiter (kind $2C) numbered so in
-   slot $18 plus the index. */
+/* @routine 0CAC:109: at each of eight angles of its turn, the sound the angle's index gives and an orbiter (kind $2C) numbered so, in
+   its place among the orbiters'. */
 static void send_orbiter(unsigned slot)
 {
     uint8_t angle = own(slot)->angle;
@@ -342,7 +343,7 @@ static void send_orbiter(unsigned slot)
         if (angle != stage7s_boss_orbit_angle(n))
             continue;
         sound_play(stage7s_boss_orbit_sound(n));
-        to = 0x18u + n;
+        to = ORBITERS_FIRST + n;
         object_clear(to);
         object_start_at_place(0x2C, slot, to);
         OBJECT_OWN(Stage7sOrbiter, &g.objects[to])->number = (uint8_t)n;
@@ -405,7 +406,7 @@ static void dead(unsigned slot)
         break;
     case 4:                             /* until the first orbiter is gone */
         (void)step_list(slot, S7B_LIST_DEATH_FLOAT);
-        if (g.objects[0x18].kind != 0)
+        if (g.objects[ORBITERS_FIRST].kind != 0)
             break;
         restart_list(o);
         o->substate++;

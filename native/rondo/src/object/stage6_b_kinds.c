@@ -24,7 +24,7 @@
 #define KIND_PIECE_CB 0xCBu             /* the two objects kind $49 keeps at its side */
 #define KIND_PIECE_CA 0xCAu             /* the pieces it bursts into */
 #define KIND_SPARK 0x9Cu                /* and the spark with them */
-#define SLOT_FIRST_SIDE 0x38u           /* and those the two side objects take: $38 to $3F */
+#define SIDE_FIRST (OBJECT_FIRST_LOOSE + 8u) /* the two side objects take the last eight loose places */
 #define SOUND_BREAK 0x19u
 #define DAMAGING_HIT 5u                 /* a hit taken of this or more is damaging; a lighter one is 1 to 4 */
 #define SECTION_BUILT 3u                /* the section whose lists kind $46 builds, and the one it leaves the stage on */
@@ -293,7 +293,7 @@ void stage6_play_until_hit_then_burst(unsigned slot)
  */
 void stage6_start_kind_cb_from_38(unsigned slot)
 {
-    int piece = object_find_free(SLOT_FIRST_SIDE, OBJECT_END_LOOSE);
+    int piece = object_find_free(SIDE_FIRST, OBJECT_END_LOOSE);
 
     if (piece < 0)
         return;

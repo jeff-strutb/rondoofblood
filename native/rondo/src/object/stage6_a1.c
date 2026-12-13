@@ -13,7 +13,7 @@
 
 #define SOUND_BURST 0x19u
 #define SOUND_LIGHT 0x3Au
-#define SOUND_SLOT_29_LOW 0x4Eu
+#define SOUND_WATCHED_LOW 0x4Eu
 #define KIND_RING_SPAWN 0x2Au
 #define KIND_RING_PART 0x2Bu
 #define KIND_WALKER 0x2Cu
@@ -30,8 +30,8 @@
 #define RING_PHASE_STEP 4u
 #define PARTS_OFFSET_TIMES 4u
 #define FREE_FIRST_30 0x30u
-#define SLOT_29 0x29u
-#define LINE_29 0xB0u
+#define WATCHED_PLACE 0x29u             /* the object whose fall it waits on */
+#define WATCHED_LINE 0xB0u
 #define LAST_PART_HIT_REACTION 0x44u
 #define LAST_PART_HITBOX 0x02u
 #define KIND_BONE_SLOT 0x10u
@@ -221,11 +221,11 @@ void stage6_become_kind_2c_in_y(unsigned slot, unsigned part)
  */
 void stage6_sound_when_slot_29_low(unsigned slot)
 {
-    uint16_t y = object_px_y(&g.objects[SLOT_29]);
+    uint16_t y = object_px_y(&g.objects[WATCHED_PLACE]);
 
-    if (y >= 0x100u || y < LINE_29)
+    if (y >= 0x100u || y < WATCHED_LINE)
         return;
-    sound_play(SOUND_SLOT_29_LOW);
+    sound_play(SOUND_WATCHED_LOW);
     g.objects[slot].state++;
 }
 

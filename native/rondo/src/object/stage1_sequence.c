@@ -115,8 +115,8 @@ static void state_0(unsigned slot)
     list_channel_start(0, LIST_KIND_ONCE, 0x84);
     script_slot_start(5, 1, 0x8E);
     object_clear_enemies();
-    g.objects[0x56].frame = 0;
-    g.objects[0x57].frame = 0;
+    g.objects[HUD_SLOT_SHOWN].frame = 0;
+    g.objects[HUD_SLOT_SEQUENCE].frame = 0;
     for (unsigned n = 0; n != 5; n++) {
         unsigned found = free_slot_30();
 

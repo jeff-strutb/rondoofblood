@@ -19,6 +19,14 @@
 #define OBJECT_END_ENEMY 0x54u          /* one past the last slot ClearEnemySlots empties */
 #define OBJECT_END 0x58u                /* one past the last slot the loop runs (OBJECT_SLOTS) */
 
+/* The objects past the enemies' places (hex 54 to 57) are the stage's own, which a clear of the enemies leaves. While the first of them
+   shows frame 4 the enemies that watch it hold: they neither move, count down nor start others. */
+#define OBJECT_HOLD_FRAME 4u
+static inline bool object_stage_hold_on(void) { return g.objects[OBJECT_END_ENEMY].frame == OBJECT_HOLD_FRAME; }
+
+/* The first enemy's place, where a boss room's stream starts its boss: the object its parts follow and look to. */
+static inline Object *object_first_enemy(void) { return &g.objects[OBJECT_FIRST_ENEMY]; }
+
 /* The whole pixel of an object's position (16 bits: the position's bits 8 to 23), and setting it with the fraction kept. */
 static inline uint16_t object_px_x(const Object *o) { return (uint16_t)(o->x >> 8); }
 static inline uint16_t object_px_y(const Object *o) { return (uint16_t)(o->y >> 8); }

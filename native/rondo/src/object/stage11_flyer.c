@@ -22,8 +22,6 @@ enum FlyerState { FLYER_START, FLYER_SWOOP, FLYER_WEAVE, FLYER_LAND, FLYER_TURN,
 #define ATTR_FLASH_START 0x8Fu
 #define ATTR_FADE_BASE 0x8Cu
 #define ATTR_FLASH_FALL 0x8Bu
-#define SPECIAL_SLOT 0x54u              /* the object in slot $54: while its frame is 4 the flyer does not move */
-#define SPECIAL_FRAME 0x04u
 #define SWEEP_SPEED 0x00A0u             /* the X speed (8.8) its sweep's cosine scales */
 #define WEAVE_SPEED 0x0080u             /* the Y speed its weave's sine scales */
 #define SWOOP_LOW_END 0xE0u             /* it goes on to weave when its Y is above this */
@@ -162,7 +160,7 @@ static void swoop_on_cosine(unsigned slot, Object *o)
 {
     Stage11Flyer *f = flyer_of(o);
 
-    if (g.objects[SPECIAL_SLOT].frame == SPECIAL_FRAME)
+    if (object_stage_hold_on())
         return;
     o->vx = sweep_speed(f->angle);
     object_apply_velocity_x(slot);

@@ -15,8 +15,6 @@
 #include "player/player.h"
 #include "system/fault.h"
 
-#define SPECIAL_SLOT 0x54u              /* the object in slot $54: while its frame is 4 the thrower waits */
-#define SPECIAL_FRAME 0x04u
 #define HIT_DEAD 0x80u
 
 /* ---- kind $26: the leaper ---- */
@@ -228,7 +226,7 @@ static void wait_then_throw_by_arg(unsigned slot, Object *o)
 {
     Stage11Thrower *t = OBJECT_OWN(Stage11Thrower, o);
 
-    if (g.objects[SPECIAL_SLOT].frame == SPECIAL_FRAME)
+    if (object_stage_hold_on())
         return;
     if (t->wait != 0) {
         t->wait--;

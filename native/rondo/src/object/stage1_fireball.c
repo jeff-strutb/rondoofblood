@@ -11,7 +11,6 @@
 #include "object/stage1_boss.h"
 #include "system/fault.h"
 
-#define BOSS_SLOT 0x19u
 #define BOSS_PIECE_SLOT 0x18u
 #define RING_FIRST_SLOT 0x20u           /* the ring of seven objects: slots $20 to $26 */
 #define RING_COUNT 7u
@@ -87,7 +86,7 @@ static void state_2(unsigned slot)
  */
 static bool near_boss(const Object *o)
 {
-    const Object *boss = &g.objects[BOSS_SLOT];
+    const Object *boss = stage1_boss();
     unsigned ox = object_px_x_in_screen(o), oy = object_px_y_in_screen(o), bx = object_px_x_in_screen(boss), by = object_px_y_in_screen(boss);
     unsigned dx = ox > bx ? ox - bx : bx - ox;
     unsigned dy = oy > by ? oy - by : by - oy;
@@ -105,7 +104,7 @@ static bool near_boss(const Object *o)
 static void state_3(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    Object *boss = &g.objects[BOSS_SLOT];
+    Object *boss = stage1_boss();
     uint8_t angle;
 
     step_fly_list(slot);
@@ -140,7 +139,7 @@ static void sub_0(unsigned slot)
         object_start_at_place(0x2A, slot, RING_FIRST_SLOT + n);
         PIECE_NUMBER(&g.objects[RING_FIRST_SLOT + n]) = (uint8_t)n;
     }
-    BOSS_SPAWN_HELD(&g.objects[BOSS_SLOT]) = 1;
+    BOSS_SPAWN_HELD(stage1_boss()) = 1;
     o->hitbox_on = 0;
     o->anim_step = 0;
     o->anim_timer = 0;

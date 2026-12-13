@@ -32,9 +32,7 @@ static inline void object_set_start_wait(Object *o, uint16_t wait) { OBJECT_OWN(
 #define KIND_PARTNER 0x25u
 #define KIND_STARTED 0x27u              /* what kind $26 starts */
 #define KIND_ARROW 0x9Cu                /* what the broken cave object shoots */
-#define SLOT_WATCHED 0x54u              /* the walkers do not land while this slot's frame is 4 */
-#define FRAME_WATCHED 4u
-#define SLOT_END_STARTED 0x33u          /* kind $26 starts its object in $30 to $32 */
+#define STARTED_END (OBJECT_FIRST_LOOSE + 3u) /* kind $26 starts its object in the first three loose places */
 #define STATE_BROKEN 0x0Bu
 #define STATE_SHOUT_WAIT 9u             /* the state ChooseNextMove sends it to when the player is far and the roll is even */
 #define PLAYER_SUBSTATE_WATCHED 1u      /* the player's substate that sends the cave object to state 9 */
@@ -140,7 +138,7 @@ void stage6_stop_when_landed(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (g.objects[SLOT_WATCHED].frame == FRAME_WATCHED)
+    if (object_stage_hold_on())
         return;
     if ((object_stop_on_landing(slot, PROBE_HEIGHT, true, false) & PROBE_FLOOR) == 0)
         return;
@@ -637,7 +635,7 @@ void stage6_kind_26(unsigned slot)
     }
     if (!stage6_player_x_in_range(slot))
         return;
-    started = object_find_free(OBJECT_FIRST_LOOSE, SLOT_END_STARTED);
+    started = object_find_free(OBJECT_FIRST_LOOSE, STARTED_END);
     if (started < 0)
         return;
     object_start_at_place(KIND_STARTED, slot, (unsigned)started);

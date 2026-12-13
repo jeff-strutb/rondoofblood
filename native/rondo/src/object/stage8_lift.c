@@ -386,12 +386,18 @@ void stage8_kind_47(unsigned slot)
 #define CARRIER_X 0x70
 #define CARRIER_LEVEL_Y 0x0050
 #define ROOM_CARTS 4
+#define LAST_CART_X 0x76
+
+/* The lift room's carts: each takes two loose places with its rider, in the order started; the first three ride every other lift from
+   the second (hex 11, 13 and 15). */
+static Object *room_cart(unsigned n) { return &g.objects[OBJECT_FIRST_LOOSE + 2u * n]; }
+static unsigned room_cart_lift(unsigned n) { return ROOM_LIFTS_FIRST + 1u + 2u * n; }
 
 /*
  * @routine 0D52:7D7 SetUpLiftRoom0D52
  * WHAT IT DOES: Kind $49, in state 0 only: its own record; sixteen lifts (kind $C7) in slots $10 to $1F at the places and states its
  * table gives; the carrier (kind $BF) in slot $4B at X $70, $50 down the level; four carts with riders started from the carrier's
- * place; the carts in slots $30, $32 and $34 ride the lifts in slots $11, $13 and $15, and the one in $36 is moved to X $76.
+ * place; the first three carts ride the second, fourth and sixth lifts, and the last is moved to X $76.
  */
 void stage8_kind_49(unsigned slot)
 {
@@ -417,10 +423,9 @@ void stage8_kind_49(unsigned slot)
     set_level_y(carrier, CARRIER_LEVEL_Y);
     for (unsigned i = 0; i < ROOM_CARTS; i++)
         start_low_cart(CARRIER_SLOT);
-    OBJECT_OWN(Stage8Cart, &g.objects[0x30])->owner = 0x11;
-    OBJECT_OWN(Stage8Cart, &g.objects[0x32])->owner = 0x13;
-    OBJECT_OWN(Stage8Cart, &g.objects[0x34])->owner = 0x15;
-    object_set_px_x(&g.objects[0x36], 0x76);   /* the cart there was set to X 0 above (screen 0) */
+    for (unsigned n = 0; n + 1u < ROOM_CARTS; n++)
+        OBJECT_OWN(Stage8Cart, room_cart(n))->owner = (uint8_t)room_cart_lift(n);
+    object_set_px_x(room_cart(ROOM_CARTS - 1u), LAST_CART_X);     /* start_low_cart set it to X 0 (screen 0) */
 }
 
 /* ---- kind $5D, the falling block ---- */

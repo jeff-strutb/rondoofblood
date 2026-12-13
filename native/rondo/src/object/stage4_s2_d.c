@@ -23,6 +23,7 @@
 #define WALKER_FIRST 0x30u              /* FindEmptyOf30to34: slots $30 to $34 */
 #define WALKER_END 0x35u
 #define LEADER_SLOT 0x4Du               /* the object the walkers watch */
+#define KIND_SEGMENT 0x35u
 #define LEADER_KIND 0xACu
 #define HEIGHT_WALKER 0x0Cu
 
@@ -233,10 +234,22 @@ void stage4_kind_28(unsigned slot)
     SPAWN_WAIT(o) = stage4_spawn_wait(o->start_arg, next_random(&g.random) & 0x03u);
 }
 
+/* True while a rider's chain is out: the first segment (kind $35) of any of the room's three riders, which start theirs two places after
+   their own (stage4_s2_e.c). */
+static bool rider_segment_out(void)
+{
+    static const uint8_t first_segments[] = { 0x14, 0x1C, 0x24 };
+
+    for (unsigned i = 0; i < sizeof first_segments; i++)
+        if (g.objects[first_segments[i]].kind == KIND_SEGMENT)
+            return true;
+    return false;
+}
+
 /*
  * @routine 07DD:477 EnterFromRandomSide07DD
- * WHAT IT DOES: Loads the record; number 0 faces right, others at random, but half the time not at all while one of slots $14, $1C or
- * $24 holds kind $35 (then cleared). Takes the X for number and facing.
+ * WHAT IT DOES: Loads the record; number 0 faces right, others at random, but half the time not at all while a rider's chain of segments
+ * (kind $35) is out (then cleared). Takes the X for number and facing.
  * WAITS: no.
  */
 static void enter_from_random_side(unsigned slot)
@@ -249,7 +262,7 @@ static void enter_from_random_side(unsigned slot)
     facing = o->start_arg;
     if (facing != 0) {
         if ((next_random(&g.random) & 0x01u) != 0 &&
-            (g.objects[20].kind == 0x35 || g.objects[28].kind == 0x35 || g.objects[36].kind == 0x35)) {
+            rider_segment_out()) {
             object_clear(slot);
             return;
         }

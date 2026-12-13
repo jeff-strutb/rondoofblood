@@ -319,11 +319,11 @@ static void elevator_wait_for_rider(unsigned slot)
         o->frame = 0x07;
     if (!object_contact_with_player(slot, RIDE_WIDTH, RIDE_HEIGHT))
         return;
-    object_clear(0x10);
-    object_start_at_place(0x33, slot, 0x10);
+    object_clear(OBJECT_FIRST_ENEMY);
+    object_start_at_place(0x33, slot, OBJECT_FIRST_ENEMY);
     if (o->start_arg & 0x01u) {
         hold_player_for_ride(slot, 0x40);        /* HoldPlayerForOtherRide0940: marks the other object, goes on again */
-        g.objects[0x10].start_arg = 0x01;
+        object_first_enemy()->start_arg = 0x01;
         o->state++;
         return;
     }

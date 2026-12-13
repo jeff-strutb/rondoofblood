@@ -158,8 +158,6 @@ void stage7_kind_2e(unsigned slot)
 /* ---- kind $33: the spawner of kind $34 ---- */
 
 #define KIND_SPAWNED 0x34
-#define SPAWN_HELD_SLOT 0x54            /* while this slot shows frame 4 it does not count */
-#define SPAWN_HELD_FRAME 4
 #define SPAWN_HELD_X 0x0300             /* nor while the scroll stands at exactly this X */
 
 /*
@@ -177,7 +175,7 @@ void stage7_kind_33(unsigned slot)
         (void)object_load_record(slot);
         return;
     }
-    if (g.objects[SPAWN_HELD_SLOT].frame == SPAWN_HELD_FRAME)
+    if (object_stage_hold_on())
         return;
     if (scroll_level_x(0) == SPAWN_HELD_X)
         return;

@@ -10,6 +10,7 @@
 #include "object/object.h"
 #include "object/stage5_b2.h"
 #include "object/stage5_views.h"
+#include "player/player.h"
 #include "system/fault.h"
 
 #define PROBE_HEIGHT 6u                 /* the height of the probes every handler here asks with */
@@ -34,8 +35,6 @@
 #define FIRST_BOX_FRAME 0x59u           /* kind $2E's frames from this one have a hit box */
 #define SOUND_SLASH 0x46u
 #define SOUND_LAND 0x02u
-#define SLOT_FIRST_OBJECT 0x01u         /* the slots a grabber looks through: 1 to 15 */
-#define SLOT_END_OBJECT 0x10u
 
 /* The list entries of the word tables the shared steppers read (by the record's byte offset, halved). */
 #define LIST_FACING_CHASE 2u            /* StepFramesFacingPlayerC's offset 4 */
@@ -581,13 +580,13 @@ static uint8_t distance_between(uint8_t a, uint8_t b)
 
 /*
  * @routine 093E:04C FindNearby093E
- * WHAT IT DOES: Looks through the slots 1 to 15 for an object on the first screen whose hit box centre (its X offset turned by its
+ * WHAT IT DOES: Looks through the player's own objects (his whip, items and effects) for one on the first screen whose hit box centre (its X offset turned by its
  * facing) is within $3C across and its Y within $30 down of this one's position; keeps its slot as the one it grabbed and answers true, else false.
  * WAITS: no.
  */
 static bool find_nearby(Object *o)
 {
-    for (unsigned other = SLOT_FIRST_OBJECT; other < SLOT_END_OBJECT; other++) {
+    for (unsigned other = PLAYER_FIRST_OWN_SLOT; other < PLAYER_OWN_SLOT_END; other++) {
         const Object *t = &g.objects[other];
         uint8_t offset, centre;
 

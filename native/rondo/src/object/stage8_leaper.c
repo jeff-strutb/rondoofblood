@@ -21,8 +21,6 @@ static Leaper *leaper(Object *o) { return OBJECT_OWN(Leaper, o); }
 #define RISER_ARG 1                     /* the start argument of one that rises into play */
 #define RISER_TOO_NEAR 0x20
 #define NEVER_COUNTS_ARG 0xFF
-#define HELD_SLOT 0x54                  /* while the object here shows frame 4 the leaper does not wait */
-#define HELD_FRAME 4
 #define LOW_Y 0xBC                      /* the Y pixel's low byte from which one with a start argument becomes a piece */
 #define KIND_PIECE 0x9C
 #define LAND_HEIGHT 4
@@ -59,7 +57,7 @@ static void start(unsigned slot, Object *o)
  */
 static void wait_state(unsigned slot, Object *o)
 {
-    if (g.objects[HELD_SLOT].frame == HELD_FRAME)
+    if (object_stage_hold_on())
         return;
     (void)object_play_list(slot, stage8_leaper_list());
     if (o->start_arg == NEVER_COUNTS_ARG || object_x_screen(o) != 0)

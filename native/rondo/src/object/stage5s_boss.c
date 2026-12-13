@@ -17,6 +17,9 @@
 #include "system/fault.h"
 
 #define PLAYER_PUSH_KEPT 0xF9u          /* player_push without bits 1 and 2 */
+#define DROPS_FIRST 0x18u               /* the drops (kind $28) it lets fall when its helpers are gone: the table's hex 18 to 27 */
+#define DROPS_END 0x28u
+#define DROP_WAITED (DROPS_FIRST + 14u)  /* the drop whose fall it waits out before it drops in: the fifteenth */
 
 #include "object/stage5s_boss_own.h"   /* its own state's view: Stage5sBoss */
 
@@ -303,7 +306,7 @@ static void run_state(unsigned slot)
     case 6:                             /* @routine 09EB:067: its helpers gone, the drops (kind $28) in slots $18 to $27, it goes above */
         object_clear(0x11);
         object_clear(0x12);
-        for (unsigned t = 0x18u; t < 0x28u; t++) {
+        for (unsigned t = DROPS_FIRST; t < DROPS_END; t++) {
             object_clear(t);
             start_with_facing(0x28, slot, t);
         }
@@ -314,8 +317,8 @@ static void run_state(unsigned slot)
         o->frame = 0;
         o->state++;
         break;
-    case 7:                             /* @routine 09EB:0AE: waits for slot $26 to empty */
-        if (g.objects[0x26].kind == 0)
+    case 7:                             /* @routine 09EB:0AE: waits for its fifteenth drop to be gone */
+        if (g.objects[DROP_WAITED].kind == 0)
             o->state++;
         break;
     case 8:                             /* @routine 09EB:0B7: drops in; in the water, sound $A1, its tail (kind $29) in slots $12 to $19 */

@@ -417,7 +417,6 @@ void stage10_kind_28(unsigned slot)
 #define CHARGE_NEAR 0x40u
 #define POUNCE_NEAR 0x40u
 #define POUNCE_PAD_NEAR 0x58u
-#define SLOT_THREE 3u                   /* the slot whose use makes it watch the pad */
 #define WAKE_FROM 0x0200u               /* it wakes with the player's level X from $0200 to $02ED */
 #define WAKE_BEFORE 0x02EEu
 #define FRAME_STOPPED 0x2E
@@ -824,7 +823,7 @@ static void pounce_choice(unsigned slot, Object *o)
     unsigned differs;
 
     if (distance >= POUNCE_NEAR) {
-        if (g.objects[SLOT_THREE].kind != 0 && distance < POUNCE_PAD_NEAR) {
+        if (player_attack_object()->kind != 0 && distance < POUNCE_PAD_NEAR) {
             if ((pad_held(0) & PAD_DOWN) == 0)
                 face_into_state_8(slot, o);
             else

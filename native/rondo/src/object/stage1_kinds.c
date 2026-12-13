@@ -234,8 +234,8 @@ void object_kind_28(unsigned slot)
         object_load_record(slot);
         return;
     }
-    object_copy_place(0x19, slot);
-    mode = BOSS_MODE(&g.objects[0x19]);
+    object_copy_place(STAGE1_BOSS_SLOT, slot);
+    mode = BOSS_MODE(stage1_boss());
     if (mode != SEEN_MODE(o)) {
         o->anim_step = 0;
         o->anim_timer = 0;

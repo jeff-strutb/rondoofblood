@@ -552,6 +552,9 @@ extern State g;
 /* The player, Richter or Maria: the table's first object, so the first the object loop runs each frame. */
 #define PLAYER_SLOT 0u
 static inline Object *the_player(void) { return &g.objects[PLAYER_SLOT]; }
+/* The player's attack, Richter's whip or the first of Maria's: the object the player starts in the table's fourth place. */
+#define PLAYER_ATTACK_SLOT 3u
+static inline Object *player_attack_object(void) { return &g.objects[PLAYER_ATTACK_SLOT]; }
 
 /* The level position along X or Y of a scroll entry: its screen number (x_hi_screen / y_hi_screen, a value of its own that
  * the scroll advance counts) with the scroll's pixel byte; derived on each read. */

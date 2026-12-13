@@ -377,7 +377,7 @@ void stage2_kind_45(unsigned slot)
         object_load_record(slot);
         return;
     }
-    if (g.objects[0x10].kind == 0x24)
+    if (object_first_enemy()->kind == 0x24)
         return;
     wait = stage2_a_wait(o);
     if (wait != 0) {

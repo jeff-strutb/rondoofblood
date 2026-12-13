@@ -17,7 +17,7 @@
 
 #define KIND_BOSS 0x36u
 #define KIND_HAND 0x39u
-#define SLOT_DOOR_WATCHER 0x20u
+#define DOOR_WATCHER_PLACE 0x20u
 #define PROBE_HEIGHT_BOSS 0x0Fu
 #define PROBE_HEIGHT_BOUNCE 0x00u
 #define SOUND_LAND 0x4Au
@@ -168,7 +168,7 @@ void stage6_wipe_step_then_open_doors(unsigned slot)
     if (--BOSS_WAIT(o) != 0)
         return;
     object_clear(slot);
-    g.objects[SLOT_DOOR_WATCHER].hit_taken = DOOR_WATCHER_HIT;
+    g.objects[DOOR_WATCHER_PLACE].hit_taken = DOOR_WATCHER_HIT;
     g.stage_door_held = 0;
 }
 

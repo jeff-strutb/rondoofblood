@@ -274,7 +274,7 @@ static void decide_by_distance(unsigned slot, Object *o)
         start_state_6(slot, o);
         return;
     }
-    if (g.objects[3].kind == 0 || distance >= 0x58) {
+    if (player_attack_object()->kind == 0 || distance >= 0x58) {
         wait_while_charged(slot, o);
         return;
     }

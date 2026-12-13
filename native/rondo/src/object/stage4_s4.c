@@ -31,8 +31,7 @@
 #define KIND_SPARK_UP 0x9Cu
 #define KIND_DEBRIS 0x9Bu
 #define KIND_RIDER 0xACu                /* the object in slot $4D the box is passed by */
-#define SLOT_RIDER 0x4Du
-#define SLOT_PLAYER 0u
+#define RIDER_PLACE 0x4Du
 #define PLAYER_KIND_SEVEN_SLOT 5u       /* the slot whose kind 7 the door waits for */
 #define SCRIPT_KIND_ONE 1u
 #define SCRIPT_SPIKES 0x82u
@@ -48,7 +47,7 @@
  */
 static bool right_of_rider_within(const Object *o, uint8_t limit)
 {
-    const Object *rider = &g.objects[SLOT_RIDER];
+    const Object *rider = &g.objects[RIDER_PLACE];
 
     if (rider->kind != KIND_RIDER)
         return false;
@@ -205,7 +204,7 @@ static bool take_hit_by_argument(unsigned slot)
     o->invuln_timer = 0;
     if (o->hit_taken == 0 || o->hit_taken >= 0x05)
         return false;
-    return g.objects[SLOT_PLAYER].state == 0x02;
+    return the_player()->state == 0x02;
 }
 
 /*

@@ -20,8 +20,6 @@
 #include "object/stage9_walkers_own.h"   /* its own state's views: Stage9Spawner, Stage9Walker, Stage9Rider */
 #include "system/fault.h"
 
-#define SPAWNER_GATE_SLOT 0x54u         /* while the object at slot $54 shows frame 4 it starts nothing */
-#define SPAWNER_GATE_FRAME 0x04
 #define WALKER_KIND 0x2C
 #define WALKER_FIRST_SLOT 0x1Au         /* a walker goes in the first empty of $1A, $1C, $1E */
 #define WALKER_END_SLOT 0x20u
@@ -55,7 +53,7 @@ void stage9_kind_2b(unsigned slot)
         (void)object_load_record(slot);
         return;
     }
-    if (g.objects[SPAWNER_GATE_SLOT].frame == SPAWNER_GATE_FRAME)
+    if (object_stage_hold_on())
         return;
     if (s->wait != 0) {
         s->wait--;

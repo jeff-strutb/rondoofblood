@@ -13,7 +13,6 @@
 #include "system/dev_trace.h"
 #include "system/state.h"
 
-#define PLAYER_SLOT 0u
 #define FLUSH_EVERY 60u                 /* a running trace can be compared while the run goes on */
 #define REPORT_EVERY 3600u
 #define FAST_BUDGET_NS 12000000u        /* RONDO_TRACE_FAST: the game's updates in one engine update of 16.7 ms, the rest left to draw */
@@ -143,7 +142,7 @@ bool dev_trace_frame(uint32_t *out)
 void dev_trace_logic_begins(void)
 {
     if (tracing && (rondo_input_pad(&input, frame) & RONDO_NO_DAMAGE))
-        g.objects[PLAYER_SLOT].hit_taken = 0;
+        the_player()->hit_taken = 0;
 }
 
 /* A number 0 to 99 as one packed decimal byte. */

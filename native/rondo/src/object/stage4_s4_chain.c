@@ -317,6 +317,6 @@ void stage4_chain_shake(unsigned slot)
         shake = next_random(&g.random) & 0x07u;
     g.scroll_y[SCROLL_BAND_Y] = scroll_with_px_in_screen(g.scroll_y[SCROLL_BAND_Y], shake);     /* the original writes entry 3's Y low byte only */
     object_set_px_y_in_screen(anchor_b, (uint8_t)(object_chain_base_y(anchor_b) - shake));
-    object_set_px_y_in_screen(&g.objects[0], (uint8_t)(0xAA - shake));
+    object_set_px_y_in_screen(the_player(), (uint8_t)(0xAA - shake));
     object_set_px_y_in_screen(anchor_a, (uint8_t)(object_chain_base_y(anchor_a) - (shake >> 1)));
 }

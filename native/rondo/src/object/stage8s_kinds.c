@@ -29,7 +29,7 @@ static FrameStep step_list(unsigned slot, Stage8sList list)
 
 static uint8_t angle_to_player(unsigned slot)
 {
-    const Object *o = &g.objects[slot], *player = &g.objects[0];
+    const Object *o = &g.objects[slot], *player = the_player();
 
     return angle_between(object_px_x(o), object_px_y(o), object_px_x(player), object_px_y(player));
 }

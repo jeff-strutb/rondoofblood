@@ -204,7 +204,7 @@ static void set_up(Object *o)
  */
 static bool player_waits_at(Object *o)
 {
-    const Object *player = &g.objects[0];
+    const Object *player = the_player();
 
     o->invuln_timer = 0;
     if (o->hit_taken == 0 || o->hit_taken >= FIRST_DAMAGING_HIT)

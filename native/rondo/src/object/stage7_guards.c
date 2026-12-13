@@ -33,7 +33,7 @@ static Guard *guard(Object *o) { return OBJECT_OWN(Guard, o); }
  */
 static void face_player_until_beaten(Object *o)
 {
-    const Object *player = &g.objects[PLAYER_SLOT];
+    const Object *player = the_player();
     uint8_t angle = angle_between(object_px_x(o), object_px_y(o), object_px_x(player), object_px_y(player));
 
     o->frame = (uint8_t)((angle >> 4) + GUARD_FIRST_FRAME);

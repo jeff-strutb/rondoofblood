@@ -251,7 +251,7 @@ static void touch_then_turn(unsigned slot, Object *o)
     o->sprite_attr = TOUCH_ATTR;
     touched = object_contact_with_player(slot, TOUCH_WIDTH, TOUCH_HEIGHT);
     g.player_push = (uint8_t)(g.player_push & PUSH_WALLS);
-    player_vy = g.objects[PLAYER_SLOT].vy;
+    player_vy = the_player()->vy;
     if (!touched || (player_vy >= 0 && player_vy < 0x0100))     /* his Y speed's high byte is 0 */
         return;
     t->side = object_left_of_player(slot);
@@ -550,7 +550,7 @@ void stage11_kind_38(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Stage11Wave *w = OBJECT_OWN(Stage11Wave, o);
-    const Object *player = &g.objects[PLAYER_SLOT];
+    const Object *player = the_player();
     uint8_t player_x;
 
     if (o->state != 0) {
@@ -701,7 +701,7 @@ static void start_six_segments(unsigned slot, Object *o)
 static void home_bobbing(unsigned slot, Object *o)
 {
     Stage11Head *h = OBJECT_OWN(Stage11Head, o);
-    const Object *player = &g.objects[PLAYER_SLOT];
+    const Object *player = the_player();
     uint16_t speed;
 
     (void)object_play_list(slot, stage11_home_list());

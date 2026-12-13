@@ -124,7 +124,7 @@ void stage2_kind_2d(unsigned slot)
 void stage2_kind_3c(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    Object *player = &g.objects[PLAYER_SLOT];
+    Object *player = the_player();
     FrameStep step;
 
     if (o->state == 0) {

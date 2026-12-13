@@ -77,7 +77,7 @@ static void step_while_landed(unsigned slot, Object *o)
  */
 static void dodge_or_count(Object *o)
 {
-    const Object *player = &g.objects[PLAYER_SLOT];
+    const Object *player = the_player();
 
     if (player->state == PLAYER_JUMPING_STATE && (player->vx < 0) == (o->facing_left != 0)) {
         restart_animation(o);

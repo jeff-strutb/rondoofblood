@@ -231,7 +231,7 @@ void stage9_kind_28(unsigned slot)
 void stage9_kind_2e(unsigned slot)
 {
     const Object *o = &g.objects[slot];
-    const Object *player = &g.objects[PLAYER_SLOT];
+    const Object *player = the_player();
     const Object *b = &g.objects[STAGE9_BARREL_SLOT];
     Stage9Bell *bell = stage9_bell();
     Stage9HangingBell *hanging = OBJECT_OWN(Stage9HangingBell, &g.objects[STAGE9_BARREL_SLOT]);
@@ -623,7 +623,7 @@ static bool side_scroll_out(void)
 void stage9_kind_49(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    const Object *player = &g.objects[PLAYER_SLOT];
+    const Object *player = the_player();
     Stage9Side *s = OBJECT_OWN(Stage9Side, o);
 
     if (o->state == 0) {
@@ -675,7 +675,7 @@ void stage9_kind_49(unsigned slot)
 void stage9_kind_47(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    const Object *player = &g.objects[PLAYER_SLOT];
+    const Object *player = the_player();
     FrameStep step;
 
     if (o->state == 0) {

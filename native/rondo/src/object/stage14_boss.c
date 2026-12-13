@@ -99,7 +99,7 @@ static Stage14DragonOwn *dragon_own(unsigned slot)
 static void dragon_hold_player(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    Object *p = &g.objects[PLAYER_SLOT];
+    Object *p = the_player();
     Stage14DragonOwn *own = dragon_own(slot);
     int8_t off;
 
@@ -254,7 +254,7 @@ static void dragon_rise(unsigned slot)
 static void dragon_list_then_aim(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    const Object *p = &g.objects[PLAYER_SLOT];
+    const Object *p = the_player();
 
     object_apply_velocity_y(slot);
     if (object_play_list(slot, stage14_list(S14_LIST_DRAGON_SWOOP)) != FRAME_LIST_ENDED)
@@ -344,7 +344,7 @@ static void dragon_rise_facing(unsigned slot)
 static void dragon_launch_player(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    Object *p = &g.objects[PLAYER_SLOT];
+    Object *p = the_player();
     FrameStep step;
 
     if (o->anim_step < DRAGON_TOSS_STEP)
@@ -518,7 +518,7 @@ static void dragon_check_strike(unsigned slot)
 static void dragon_start_by_side(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint8_t player_x = object_px_x_in_screen(&g.objects[PLAYER_SLOT]);     /* x_lo alone (hit_checks_b2.c:203-210) */
+    uint8_t player_x = object_px_x_in_screen(the_player());     /* x_lo alone (hit_checks_b2.c:203-210) */
 
     if (o->start_arg == 0) {
         if (player_x < DRAGON_SIDE_FROM)
@@ -595,7 +595,7 @@ void stage14_kind_4a(unsigned slot)
 void stage14_kind_4b(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    const Object *p = &g.objects[PLAYER_SLOT];
+    const Object *p = the_player();
 
     if (o->state != 0) {
         (void)object_play_list(slot, stage14_list(S14_LIST_BAT));
@@ -627,7 +627,7 @@ void stage14_kind_4c(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Stage14ShotOwn *own = OBJECT_OWN(Stage14ShotOwn, o);
-    const Object *p = &g.objects[PLAYER_SLOT];
+    const Object *p = the_player();
 
     if (o->state == 0) {
         (void)object_load_record(slot);

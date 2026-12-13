@@ -854,7 +854,7 @@ void stage14_kind_55(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Stage14BirdOwn *own = OBJECT_OWN(Stage14BirdOwn, o);
-    const Object *player = &g.objects[PLAYER_SLOT];
+    const Object *player = the_player();
 
     if (o->state == 0) {
         (void)object_load_record(slot);

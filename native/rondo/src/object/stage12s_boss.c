@@ -445,7 +445,7 @@ static void dead(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Stage12sBoss *b = own(slot);
-    const Object *p = &g.objects[PLAYER_SLOT];
+    const Object *p = the_player();
     Object *core;
     int to;
 

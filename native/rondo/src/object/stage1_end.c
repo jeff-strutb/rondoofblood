@@ -36,7 +36,7 @@ void stage1_kind_2b(unsigned slot)
     unsigned arg = o->start_arg;
 
     player_force_pad(0x10, 0x40);       /* @routine 025A:722 */
-    g.objects[PLAYER_SLOT].frame = 0;
+    the_player()->frame = 0;
     g.fade_active = 1;
     switch (o->state) {
     case 0:

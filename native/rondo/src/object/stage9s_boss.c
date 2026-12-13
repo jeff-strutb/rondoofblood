@@ -59,7 +59,7 @@ static Stage9sBoss *own(unsigned slot)
 
 static Object *player(void)
 {
-    return &g.objects[PLAYER_SLOT];
+    return the_player();
 }
 
 /* @routine 0F6D:365: its list stepped. */
@@ -231,7 +231,7 @@ static bool grab(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (o->hit_taken != TOUCHED || object_px_y_in_screen(player()) == PLAYER_FLOOR_Y || player()->state >= 0x10)
+    if (o->hit_taken != TOUCHED || object_px_y_in_screen(the_player()) == PLAYER_FLOOR_Y || the_player()->state >= 0x10)
         return false;
     o->hit_taken = 0;
     o->hitbox_on = 0;
@@ -284,7 +284,7 @@ static void walk(unsigned slot)
         return;
     (void)step(slot);
     object_apply_velocity_x(slot);
-    if (object_distance_x(slot).distance >= 0x40 || object_px_y_in_screen(player()) == PLAYER_FLOOR_Y) {
+    if (object_distance_x(slot).distance >= 0x40 || object_px_y_in_screen(the_player()) == PLAYER_FLOOR_Y) {
         if (wall_near(slot)) {
             turn(o);
             object_negate_velocity_x(slot);
@@ -313,7 +313,7 @@ static void advance(unsigned slot)
     }
     if (!wall_near(slot))
         return;
-    if (object_px_y_in_screen(player()) == PLAYER_FLOOR_Y) {
+    if (object_px_y_in_screen(the_player()) == PLAYER_FLOOR_Y) {
         tease_start(slot);
         return;
     }
@@ -388,8 +388,8 @@ static void throw_slide(unsigned slot)
 /* @routine 0F6C:6CF: not to the floor's Y: when he stands, his facing turns. */
 static void pulled_into_wall(void)
 {
-    if (player()->state == 0)
-        player()->facing_left = (player()->facing_left ^ 1u) & 1u;
+    if (the_player()->state == 0)
+        the_player()->facing_left = (the_player()->facing_left ^ 1u) & 1u;
 }
 
 /* @routine 0F6C:665: it pulls him in to 8 pixels before him (a pixel a frame, stopped by walls); there, with him standing, it holds
@@ -397,7 +397,7 @@ static void pulled_into_wall(void)
 static void pull(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    Object *p = player();
+    Object *p = the_player();
     uint8_t target;
     bool right;
 

@@ -244,9 +244,9 @@ static void state_4(unsigned slot)
     g.objects[WATCHED_SLOT].state++;
     BOSS_PUSHES(o) = 1;
     o->hitbox_on = 2;
-    PLAYER_PAD_FRAMES(&g.objects[0]) = 2;
+    PLAYER_PAD_FRAMES(the_player()) = 2;
     g.start_pose = 2;
-    PLAYER_PAD(&g.objects[0]) = 0;
+    PLAYER_PAD(the_player()) = 0;
     BOSS_ANGLE(o) = 0xC0;
     BOSS_COUNT(o) = 0x20;
     BOSS_MODE(o) = 1;
@@ -258,8 +258,8 @@ static void spin_start(unsigned slot, bool player_fixed)
 {
     (void)object_play_list(slot, boss_list(BOSS_LIST_SPIN_STEP));
     if (player_fixed) {
-        PLAYER_PAD_FRAMES(&g.objects[0]) = 2;
-        PLAYER_PAD(&g.objects[0]) = 0;
+        PLAYER_PAD_FRAMES(the_player()) = 2;
+        PLAYER_PAD(the_player()) = 0;
     }
     spin_on_circle(slot);
 }

@@ -112,7 +112,7 @@ static uint16_t place_y(const Object *o)
 /* @routine 0046:02D AngleToPlayer: the angle from the object to the player (slot 0). */
 static uint8_t angle_to_player(const Object *o)
 {
-    const Object *player = &g.objects[0];
+    const Object *player = the_player();
 
     return angle_between(place_x(o), place_y(o), place_x(player), place_y(player));
 }
@@ -417,7 +417,7 @@ static void fly_then_state_4(unsigned slot)
 static void aim_beside_player(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    const Object *player = &g.objects[0];
+    const Object *player = the_player();
     uint8_t angle;
 
     angle = angle_between_offset(place_x(o), place_y(o), place_x(player), place_y(player),

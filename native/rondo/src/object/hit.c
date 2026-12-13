@@ -60,9 +60,9 @@ void hit_store_handler(unsigned object, unsigned hit, const HitSpot *spot)
 {
     (void)spot;
     g.objects[object].hit_taken = HIT_KIND(&g.objects[hit]);
-    if (g.objects[0].hit_taken == 0) {
-        g.objects[0].hit_taken = g.objects[object].touch_hit;
-        g.objects[0].health = g.objects[object].touch_value;
+    if (the_player()->hit_taken == 0) {
+        the_player()->hit_taken = g.objects[object].touch_hit;
+        the_player()->health = g.objects[object].touch_value;
     }
 }
 

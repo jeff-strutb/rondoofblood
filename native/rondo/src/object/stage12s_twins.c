@@ -169,7 +169,7 @@ static void attack(unsigned slot, const TwinSide *side)
 {
     Object *o = &g.objects[slot];
     Stage12sTwin *t = own(slot);
-    const Object *p = &g.objects[PLAYER_SLOT];
+    const Object *p = the_player();
     FrameStep s;
 
     switch (o->substate) {

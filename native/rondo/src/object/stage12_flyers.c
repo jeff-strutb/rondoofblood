@@ -21,7 +21,7 @@ static uint8_t random_byte(void)
 static uint8_t angle_to_player(unsigned slot)
 {
     const Object *o = &g.objects[slot];
-    const Object *p = &g.objects[PLAYER_SLOT];
+    const Object *p = the_player();
 
     return angle_between(object_px_x(o), object_px_y(o), object_px_x(p), object_px_y(p));
 }

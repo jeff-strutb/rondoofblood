@@ -414,7 +414,7 @@ static bool scroll_short_of_right_end(void)
  */
 static void enter_from_edge(unsigned slot, Object *o)
 {
-    const Object *player = &g.objects[0];
+    const Object *player = the_player();
     bool from_left;
 
     object_load_record(slot);
@@ -490,9 +490,9 @@ void stage2_kind_48(unsigned slot)
         break;
     case 2:
         g.wave_counter = 0;
-        PLAYER_PAD_FORCE_FRAMES(&g.objects[0]) = 4;
+        PLAYER_PAD_FORCE_FRAMES(the_player()) = 4;
         g.start_pose = 2;
-        PLAYER_PAD_FORCED(&g.objects[0]) = 0x20;
+        PLAYER_PAD_FORCED(the_player()) = 0x20;
         if (--SCENE_COUNT(o) != 0)
             break;
         g.exit_route = exit_route_arrived_number(0);

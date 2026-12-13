@@ -34,7 +34,7 @@ void maria_kind24(unsigned slot);
 /* Maria's object is slot 0 of g.objects. */
 static inline Object *maria_kind_player(void)
 {
-    return &g.objects[0];
+    return the_player();
 }
 
 #endif

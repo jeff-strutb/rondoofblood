@@ -34,7 +34,7 @@ static void restart_animation(Object *o)
    plus the scroll's low and screen). */
 static uint16_t player_level_x(void)
 {
-    const Object *player = &g.objects[PLAYER_SLOT];
+    const Object *player = the_player();
 
     return (uint16_t)(object_px_x(player) + scroll_level_x(0));
 }
@@ -343,7 +343,7 @@ void stage10_kind_28(unsigned slot)
 {
     Object *o = &g.objects[slot];
     G1Chaser *c = OBJECT_OWN(G1Chaser, o);
-    const Object *player = &g.objects[PLAYER_SLOT];
+    const Object *player = the_player();
     Stage10G1ChaseOffset offset;
     uint8_t target, off;
 
@@ -550,7 +550,7 @@ static void slow_by_facing(Object *o)
  */
 static bool player_moves(const Object *o, unsigned *differs)
 {
-    const Object *player = &g.objects[PLAYER_SLOT];
+    const Object *player = the_player();
 
     if (player->vx == 0) {
         *differs = 0;
@@ -580,7 +580,7 @@ static void choose_by_player(unsigned slot, Object *o)
         restart_animation(o);
         return;
     }
-    if (o->state < STATE_STAND && (g.objects[PLAYER_SLOT].facing_left ^ o->facing_left) != 0) {
+    if (o->state < STATE_STAND && (the_player()->facing_left ^ o->facing_left) != 0) {
         w->piece_place = PLACE_AWAY;
         speed_by_player_side(slot, o);
         o->state = STATE_FACE;
@@ -781,7 +781,7 @@ static void turn_back(unsigned slot, Object *o)
  */
 static void face_or_charge(unsigned slot, Object *o)
 {
-    if ((g.objects[PLAYER_SLOT].facing_left ^ o->facing_left) == 0) {
+    if ((the_player()->facing_left ^ o->facing_left) == 0) {
         leap_low(slot, o);
         return;
     }
@@ -795,7 +795,7 @@ static void face_or_charge(unsigned slot, Object *o)
         return;
     }
     slow_by_facing(o);
-    if (object_left_of_player(slot) != o->facing_left && g.objects[PLAYER_SLOT].state == PLAYER_SLIDING) {
+    if (object_left_of_player(slot) != o->facing_left && the_player()->state == PLAYER_SLIDING) {
         OBJECT_OWN(G1Walker, o)->piece_place = PLACE_TURN;
         speed_by_player_side(slot, o);
         o->state = STATE_TURN;

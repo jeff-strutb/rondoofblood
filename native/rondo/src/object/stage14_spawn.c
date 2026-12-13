@@ -43,7 +43,7 @@ static int first_empty(unsigned first, unsigned end)
 /* @routine 161B:112 CapPlayerXOnScreen1: on the scroll's screen 1 the player's X low byte is kept at $36 or more. */
 static void cap_player_x_on_screen_1(void)
 {
-    Object *p = &g.objects[PLAYER_SLOT];
+    Object *p = the_player();
     uint16_t scroll = scroll_level_x(0);
 
     if (scroll < SCREEN_PIXELS || scroll >= 2u * SCREEN_PIXELS)     /* the scroll's screen is 1 (enemies_l8_st26.c:246) */
@@ -169,7 +169,7 @@ static void flier_load(unsigned slot)
         object_set_px_x(o, FLIER_FROM_RIGHT_X);
         o->vx = FLIER_FROM_RIGHT_VX;
     }
-    object_set_px_y(o, (uint16_t)(object_px_y(&g.objects[PLAYER_SLOT]) - FLIER_ABOVE_PLAYER));
+    object_set_px_y(o, (uint16_t)(object_px_y(the_player()) - FLIER_ABOVE_PLAYER));
     if ((next_random(&g.random) & 0x03u) != 0)
         return;
     to = object_find_free(FIRST_SLOT_30, END_SLOT_30);
@@ -630,7 +630,7 @@ static void head_home(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Stage14HeadOwn *own = OBJECT_OWN(Stage14HeadOwn, o);
-    const Object *player = &g.objects[PLAYER_SLOT];
+    const Object *player = the_player();
     uint8_t screen = (uint8_t)(object_px_y(o) >> 8);        /* y_hi, then y_lo apart: the reference's own test (calls_b34.c:924-932) */
 
     if (screen != 0) {

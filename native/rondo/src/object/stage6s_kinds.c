@@ -374,7 +374,7 @@ void stage6s_kind_2b(unsigned slot)
             if (b->kind != KIND_BOSS)
                 continue;
             if (b->frame == 0x11 && object_px_x_in_screen(b) >= 0xB8 && object_x_screen(b) == 0
-                && object_px_x_in_screen(&g.objects[0]) >= 0xC0)
+                && object_px_x_in_screen(the_player()) >= 0xC0)
                 o->state++;
             break;
         }

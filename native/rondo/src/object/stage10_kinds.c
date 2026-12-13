@@ -113,7 +113,7 @@ void stage10_kind_35(unsigned slot)
     Object *o = &g.objects[slot];
 
     if (o->start_arg != 0)
-        g.objects[PLAYER_SLOT].sprite_flip = KEEP_FLIP;
+        the_player()->sprite_flip = KEEP_FLIP;
     {
         uint8_t values[KEEP_BYTES];
 
@@ -344,7 +344,7 @@ void stage10_kind_3b(unsigned slot)
         return;
     }
     d = object_distance_x(slot);
-    if (d.distance < SHIFT_NEAR_X_FROM || d.distance >= SHIFT_NEAR_X_TO || g.objects[PLAYER_SLOT].state != SHIFT_PLAYER_STATE) {
+    if (d.distance < SHIFT_NEAR_X_FROM || d.distance >= SHIFT_NEAR_X_TO || the_player()->state != SHIFT_PLAYER_STATE) {
         own->held_frames = 0;
         return;
     }

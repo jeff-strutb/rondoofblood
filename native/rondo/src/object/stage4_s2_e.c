@@ -81,7 +81,7 @@ void stage4_kind_30(unsigned slot)
 /* @routine 07DD:6AA PlaceAbovePlayer07DD: Y the player's less $10. */
 static void place_above_player(Object *o)
 {
-    const Object *player = &g.objects[PLAYER_SLOT];
+    const Object *player = the_player();
 
     object_set_px_y(o, (uint16_t)(object_px_y(player) - 0x10u));
 }
@@ -115,7 +115,7 @@ static bool scroll_short_of_right_end(void)
 static void enter_by_side_or_float(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    const Object *player = &g.objects[PLAYER_SLOT];
+    const Object *player = the_player();
     uint8_t base, offset;
 
     (void)object_load_record(slot);
@@ -322,7 +322,7 @@ static void raise_six_segments(unsigned slot)
 static void homing_on_player(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    const Object *player = &g.objects[PLAYER_SLOT];
+    const Object *player = the_player();
     AngleVelocity velocity;
     uint8_t aim;
     uint16_t speed;
@@ -353,7 +353,7 @@ static void stop_at_place_of_rider(unsigned slot)
         return;
     /* only substate 0 calls this, and the original's Y register, which its dispatch leaves as the substate doubled, is then 0: it
        reads the start argument of slot 0 (Richter's object) */
-    arg = (uint8_t)(g.objects[PLAYER_SLOT].start_arg & 0x7Fu);
+    arg = (uint8_t)(the_player()->start_arg & 0x7Fu);
     if (object_px_x(o) >= stage4_rider_place(arg))
         return;
     o->vx = 0x0020;

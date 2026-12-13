@@ -79,7 +79,7 @@ static void start_roamer(unsigned slot, Object *o)
 static void roam(unsigned slot, Object *o)
 {
     Stage8Roamer *r = OBJECT_OWN(Stage8Roamer, o);
-    const Object *player = &g.objects[0];
+    const Object *player = the_player();
     Stage8Offset offset;
     uint8_t target;
 

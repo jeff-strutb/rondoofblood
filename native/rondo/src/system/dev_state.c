@@ -27,7 +27,6 @@
 
 #define KEY_1 0x31
 #define KEY_9 0x39
-#define PLAYER_SLOT 0u
 #define STATE_VERSION 2u              /* 2: song places are command numbers (audio_tables.h) */
 #define KEY_BYTES_MAX 256u
 #define AUDIO_KEY "audio"
@@ -332,7 +331,7 @@ static bool invincible;
 
 static void place_line(char *line, size_t size, const char *stamp)
 {
-    const Object *player = &g.objects[PLAYER_SLOT];
+    const Object *player = the_player();
 
     snprintf(line, size, "%s\t%02X\t%02X\t%02X\t%02X\t%02X\t%02X\t%02X\t%02X\t%02u\t%04X\t%04X\t%02X\t%02X\t%d", stamp,
              g.game_mode, g.game_sub_mode, g.sub_step, dev_stage_number(g.stage), g.section_index, g.section_entry, g.character, g.player_health,
@@ -452,7 +451,7 @@ void dev_state_update(const npce_input *input)
         fprintf(stderr, "rondo: invincibility %s\n", invincible ? "on" : "off");
     }
     if (invincible)
-        g.objects[PLAYER_SLOT].hit_taken = 0;   /* the hit given last frame taken away before this frame's logic reads it */
+        the_player()->hit_taken = 0;   /* the hit given last frame taken away before this frame's logic reads it */
     if (NPCE_KEY_PRESSED(input, KEY_1))
         save_begin();
 }

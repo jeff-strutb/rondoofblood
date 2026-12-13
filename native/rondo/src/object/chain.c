@@ -77,7 +77,7 @@ static void set_heading(ChainHead *h, uint8_t angle)
 
 static uint8_t angle_to_player(const Object *o)
 {
-    const Object *player = &g.objects[PLAYER_SLOT];
+    const Object *player = the_player();
 
     return angle_between(object_px_x(o), object_px_y(o), object_px_x(player), object_px_y(player));
 }
@@ -560,7 +560,7 @@ void chain_shot(unsigned slot, const ChainLook *look)
 {
     Object *o = &g.objects[slot];
     ChainShot *s = OBJECT_OWN(ChainShot, o);
-    const Object *player = &g.objects[PLAYER_SLOT];
+    const Object *player = the_player();
     unsigned owner = s->owner;
     uint8_t angle;
 

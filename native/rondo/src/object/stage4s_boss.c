@@ -299,7 +299,7 @@ static uint8_t angle_to(unsigned slot, uint16_t to_x, uint16_t to_y)
 
 static uint8_t angle_to_player(unsigned slot)
 {
-    const Object *player = &g.objects[0];
+    const Object *player = the_player();
 
     return angle_to(slot, object_px_x(player), object_px_y(player));
 }
@@ -380,7 +380,7 @@ static void run_state(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Stage4sBoss *b = own(slot);
-    const Object *player = &g.objects[0];
+    const Object *player = the_player();
     FrameStep step;
     int to;
 

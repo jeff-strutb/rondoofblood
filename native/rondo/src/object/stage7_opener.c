@@ -80,7 +80,7 @@ static uint8_t speed_fraction(uint16_t speed)
 
 static uint8_t angle_to_player(const Object *o)
 {
-    const Object *player = &g.objects[PLAYER_SLOT];
+    const Object *player = the_player();
 
     return angle_between(object_px_x(o), object_px_y(o), object_px_x(player), object_px_y(player));
 }
@@ -154,7 +154,7 @@ static void open_and_start_guards(unsigned slot, Object *o)
  */
 static void steer_toward_player(unsigned slot, Object *o)
 {
-    const Object *player = &g.objects[PLAYER_SLOT];
+    const Object *player = the_player();
     uint8_t target;
 
     (void)object_play_list(slot, stage7_list(STAGE7_LIST_STEER));

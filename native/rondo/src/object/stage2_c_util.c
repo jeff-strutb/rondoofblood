@@ -64,7 +64,7 @@ void stage2_face_player_by_place(unsigned slot)
     bool left;
 
     if (object_px_x(o) < 0x100)
-        left = object_px_x_in_screen(o) >= object_px_x_in_screen(&g.objects[0]);
+        left = object_px_x_in_screen(o) >= object_px_x_in_screen(the_player());
     else
         left = object_px_x_signed(o) >= 0;       /* past the first screen: right of the player unless the pixel is negative */
     o->facing_left = left ? 1 : 0;

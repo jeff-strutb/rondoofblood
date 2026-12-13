@@ -84,10 +84,10 @@ static WaitRun forced_walk(void)
     g.game_sub_mode = 1;
     if (exit_route_asked(g.exit_route)) {
         g.exit_route = EXIT_ROUTE_NONE;
-        PAD_FORCE_FRAMES(&g.objects[0]) = FORCED_FRAMES;
+        PAD_FORCE_FRAMES(the_player()) = FORCED_FRAMES;
     }
-    side = (g.objects[0].facing_left ^ 1u) & 1u;
-    PAD_FORCED(&g.objects[0]) = stage_forced_walk_pad(side);
+    side = (the_player()->facing_left ^ 1u) & 1u;
+    PAD_FORCED(the_player()) = stage_forced_walk_pad(side);
     return WAIT_DONE;
 }
 
@@ -102,8 +102,8 @@ static WaitRun fall_done(uint8_t pad)
         return run;
     g.game_sub_mode = 1;
     g.exit_route = EXIT_ROUTE_NONE;
-    PAD_FORCE_FRAMES(&g.objects[0]) = FALL_FRAMES;
-    PAD_FORCED(&g.objects[0]) = pad;
+    PAD_FORCE_FRAMES(the_player()) = FALL_FRAMES;
+    PAD_FORCED(the_player()) = pad;
     return WAIT_DONE;
 }
 
@@ -124,8 +124,8 @@ static void fall_land(bool right, uint8_t limit)
 {
     stage_player_animation_tick();
     stage_player_animation_sound();
-    if (object_x_screen(&g.objects[0]) != 0
-        && (right ? object_px_x_in_screen(&g.objects[0]) >= limit : object_px_x_in_screen(&g.objects[0]) < limit)) {
+    if (object_x_screen(the_player()) != 0
+        && (right ? object_px_x_in_screen(the_player()) >= limit : object_px_x_in_screen(the_player()) < limit)) {
         g.fall_step++;
         return;
     }
@@ -148,13 +148,13 @@ static WaitRun fall(bool right)
     if (g.fall_step == 2)
         return fall_done(right ? FALL_RIGHT_PAD : FALL_LEFT_PAD);
     if (right) {
-        g.objects[0].vx = FALL_SPEED;
+        the_player()->vx = FALL_SPEED;
     } else {
         if (g.objects[0x50].kind == 0x30) {
             g.fall_step += 2;                       /* the stage's own object stands in his way: the fall is over */
             return WAIT_DONE;
         }
-        g.objects[0].vx = -FALL_SPEED;
+        the_player()->vx = -FALL_SPEED;
     }
     fall_pose();
     if (!right)
@@ -252,7 +252,7 @@ static WaitRun restart_in_place(void)
 /* @routine 024D:448 StageShowStartFrame: the player's frame by character (the overlay's table), then his animation's sound. */
 void stage_show_start_frame(void)
 {
-    g.objects[0].frame = stage_start_frame(g.character & 1);
+    the_player()->frame = stage_start_frame(g.character & 1);
     stage_player_animation_sound();
 }
 
@@ -299,7 +299,7 @@ static WaitRun cleared_finish(void)
         /* DEC8(OBJ->x_lo[0]) (StageClearedScrollToEnd, 024D:5EE): the player is walked back a pixel against the scroll's pixel, so he
            stays where he stands on the map while the camera moves on; the byte alone, as the original's DEC: it wraps at 0 and no borrow
            reaches the screen byte */
-        object_set_px_x_in_screen(&g.objects[0], (uint8_t)(object_px_x_in_screen(&g.objects[0]) - 1u));
+        object_set_px_x_in_screen(the_player(), (uint8_t)(object_px_x_in_screen(the_player()) - 1u));
         run = stage_camera_step();
         if (run == WAIT_ON)
             return run;
@@ -323,12 +323,12 @@ static WaitRun cleared_finish(void)
         if (run == WAIT_ON)
             return run;
         if (g.objects[SLOT_ANNOUNCER].state == 4 && FALL_PULL_LOW(&g.objects[SLOT_ANNOUNCER]) == 0) {
-            PAD_FORCED(&g.objects[0]) = 0x20;
+            PAD_FORCED(the_player()) = 0x20;
             g.exit_step++;
         }
         break;
     case 2:
-        PAD_FORCE_FRAMES(&g.objects[0]) = 0xB8;
+        PAD_FORCE_FRAMES(the_player()) = 0xB8;
         run = stage_player_frame();
         if (run == WAIT_ON)
             return run;
@@ -344,14 +344,14 @@ static WaitRun cleared_finish(void)
         run = scroll_and_objects();
         if (run == WAIT_ON)
             return run;
-        if (object_px_x_in_screen(&g.objects[0]) == WALK_ON_X) {
+        if (object_px_x_in_screen(the_player()) == WALK_ON_X) {
             g.display_delay = 2;                     /* the next section after the walk: the walk cleared, */
-            PAD_FORCE_FRAMES(&g.objects[0]) = 0;
+            PAD_FORCE_FRAMES(the_player()) = 0;
             g.hit_attack_flags = 0;
-            PAD_FORCED(&g.objects[0]) = 0;
+            PAD_FORCED(the_player()) = 0;
             stage_section_next();
             g.clear_kind = 0;                        /* and the stage restarted in place */
-            g.objects[0].frame = 0;
+            the_player()->frame = 0;
         }
         break;
     default:
@@ -382,17 +382,17 @@ static WaitRun cleared_leave(void)
         exit_route_arrived_clear(&g.exit_route);                    /* StageLeaveByRoute keeps the route (A, its low bits) in the byte */
         g.mode_done++;
         g.display_delay = 2;
-        g.objects[0].frame = 0;
+        the_player()->frame = 0;
         return WAIT_DONE;
     }
     g.exit_route = EXIT_ROUTE_NONE;
     g.display_delay = 2;                             /* StageNextSectionAfterWalk */
-    PAD_FORCE_FRAMES(&g.objects[0]) = 0;
+    PAD_FORCE_FRAMES(the_player()) = 0;
     g.hit_attack_flags = 0;
-    PAD_FORCED(&g.objects[0]) = 0;
+    PAD_FORCED(the_player()) = 0;
     stage_section_next();
     g.clear_kind = 0;
-    g.objects[0].frame = 0;
+    the_player()->frame = 0;
     return WAIT_DONE;
 }
 
@@ -539,10 +539,10 @@ WaitRun stage_sub_death(void)
         g.mode_step++;
         break;
     case 1: {
-        uint8_t frame = g.objects[0].frame;
+        uint8_t frame = the_player()->frame;
 
         stage_player_death_objects();
-        if (frame != g.objects[0].frame)
+        if (frame != the_player()->frame)
             stage_player_animation_sound();
         if (g.death_done)
             g.mode_step++;

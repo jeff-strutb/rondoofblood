@@ -82,7 +82,7 @@ static void raft_follow(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    if (g.objects[PLAYER_SLOT].vx != 0) {
+    if (the_player()->vx != 0) {
         o->loop_flags &= (uint8_t)~LOOP_STAYS_PUT;
         object_apply_velocity_x(slot);
         return;
@@ -145,7 +145,7 @@ static void sink_when_due(unsigned slot)
 void stage9_carry_player_y(unsigned slot, bool ridden)
 {
     const Object *o = &g.objects[slot];
-    Object *player = &g.objects[PLAYER_SLOT];
+    Object *player = the_player();
 
     if (!ridden)
         return;
@@ -174,7 +174,7 @@ void stage9_kind_23(unsigned slot)
     }
     note_ridden(slot);
     if (g.sub_step == SUB_STEP_RIDING) {
-        g.raft_rider |= (uint8_t)(g.objects[PLAYER_SLOT].facing_left & RIDER_FACING);
+        g.raft_rider |= (uint8_t)(the_player()->facing_left & RIDER_FACING);
         if (r->ridden)
             g.raft_rider |= RIDER_RODE;
     }

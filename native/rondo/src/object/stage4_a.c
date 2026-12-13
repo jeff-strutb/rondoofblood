@@ -122,16 +122,16 @@ void stage4_kind_3e(unsigned slot)
         record_object_event(slot);
         g.boss_beaten = 0;
         SCENE_WAIT(o) = 0x40;
-        PLAYER_PAD_FORCE_FRAMES(&g.objects[0]) = 0x10;
+        PLAYER_PAD_FORCE_FRAMES(the_player()) = 0x10;
         g.start_pose = 0x02;
-        PLAYER_PAD_FORCED(&g.objects[0]) = 0;
+        PLAYER_PAD_FORCED(the_player()) = 0;
         g.hit_attack_flags = 0x02;
         break;
     case 1:
-        PLAYER_PAD_FORCE_FRAMES(&g.objects[0]) = 0x10;
+        PLAYER_PAD_FORCE_FRAMES(the_player()) = 0x10;
         if (g.time_slow_mode != 0)
             break;
-        PLAYER_PAD_FORCE_FRAMES(&g.objects[0]) = 0xC0;
+        PLAYER_PAD_FORCE_FRAMES(the_player()) = 0xC0;
         sound_command_stop();             /* JSR $4087 (07DA:435) */
         sound_play(0x56);
         g.hit_attack_flags = 0;
@@ -485,7 +485,7 @@ void stage4_kind_4a(unsigned slot)
         break;
     case 1:
         object_play_list(slot, stage4_a_wait_player_list());
-        if (g.objects[0].substate != 0x01)
+        if (the_player()->substate != 0x01)
             break;
         reset_animation(o);
         o->state++;

@@ -109,7 +109,7 @@ void stage2s_kind_26(unsigned slot)
     Object *o = &g.objects[slot];
     Stage2sFollower *f = OBJECT_OWN(Stage2sFollower, o);
     const Object *leader = &g.objects[LEADER];
-    Object *player = &g.objects[PLAYER_SLOT];
+    Object *player = the_player();
 
     if (o->state == 0) {
         (void)object_load_record(slot);

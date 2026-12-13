@@ -54,7 +54,7 @@ static bool scroll_not_at_right_end(void)
  */
 static void start_from_screen_edge(unsigned slot, Object *o)
 {
-    const Object *player = &g.objects[PLAYER_SLOT];
+    const Object *player = the_player();
     uint8_t player_x = object_px_x_in_screen(player);
     bool left = false;
 

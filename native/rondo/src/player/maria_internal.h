@@ -49,7 +49,7 @@ typedef enum MariaState {
 /* Her object (slot 0), the same slot as Richter's. */
 static inline Object *maria(void)
 {
-    return &g.objects[PLAYER_SLOT];
+    return the_player();
 }
 
 /* The reference tests an object's Y high byte against 1 (past the bottom of the first screen down) and $FF (above the top): the

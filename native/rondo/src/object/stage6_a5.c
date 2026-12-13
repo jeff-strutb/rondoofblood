@@ -73,7 +73,7 @@ static void restart_animation(Object *o)
 /* The angle from the object to the player (slot 0). */
 static uint8_t angle_to_player(const Object *o)
 {
-    const Object *player = &g.objects[0];
+    const Object *player = the_player();
 
     return angle_between(object_px_x(o), object_px_y(o), object_px_x(player), object_px_y(player));
 }

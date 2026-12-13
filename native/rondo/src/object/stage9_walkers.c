@@ -121,7 +121,7 @@ static void walker_load(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Stage9Walker *w = OBJECT_OWN(Stage9Walker, o);
-    uint8_t player_x = object_px_x_in_screen(&g.objects[PLAYER_SLOT]);
+    uint8_t player_x = object_px_x_in_screen(the_player());
     unsigned side, partner = slot + 1u;
 
     (void)object_load_record(slot);
@@ -249,7 +249,7 @@ static uint8_t choose_by_distance_and_facing(unsigned slot)
         return 0x03;
     if (pick == 0x01)
         return 0x02;
-    if (pick != 0x02 && (g.objects[slot].facing_left ^ g.objects[PLAYER_SLOT].facing_left) == 0)
+    if (pick != 0x02 && (g.objects[slot].facing_left ^ the_player()->facing_left) == 0)
         return 0x01;
     return 0;
 }

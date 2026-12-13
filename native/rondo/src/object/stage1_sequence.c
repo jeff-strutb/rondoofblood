@@ -26,9 +26,9 @@
  */
 static void set_boss_fixed_fields(void)
 {
-    PLAYER_PAD_FRAMES(&g.objects[0]) = 0x10;
-    g.objects[0].frame = 0;
-    PLAYER_PAD(&g.objects[0]) = 0x40;
+    PLAYER_PAD_FRAMES(the_player()) = 0x10;
+    the_player()->frame = 0;
+    PLAYER_PAD(the_player()) = 0x40;
 }
 
 /*
@@ -215,7 +215,7 @@ static void state_4(unsigned slot)
         return;
     }
     g.game_sub_mode = SUB_MODE_BOSS_WAIT;
-    PLAYER_PAD_FRAMES(&g.objects[0])--;
+    PLAYER_PAD_FRAMES(the_player())--;
     g.start_pose = 1;
     g.stage_flags &= 0xFE;
     stage_spawn_rows_34();
@@ -274,7 +274,7 @@ static void state_7(unsigned slot)
 static void state_8(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    Object *player = &g.objects[0];
+    Object *player = the_player();
 
     step_vertical_scroll_table(o);
     if ((player->state | player->substate) != 0 || step_whole(player->vy) != 0 || g.column_hit[0] == 0)
@@ -320,10 +320,10 @@ static void state_9(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    PLAYER_PAD_FRAMES(&g.objects[0]) = 0x10;
+    PLAYER_PAD_FRAMES(the_player()) = 0x10;
     g.start_pose = 2;
-    PLAYER_PAD(&g.objects[0]) = 0;
-    g.objects[0].frame = 0;
+    PLAYER_PAD(the_player()) = 0;
+    the_player()->frame = 0;
     g.scroll_x[SCROLL_B] = scroll_with_px(g.scroll_x[SCROLL_B], 0x0100);
     SEQUENCE_TIMER(o)--;
     if (SEQUENCE_TIMER(o) == 0) {

@@ -20,8 +20,8 @@
 /* The state and the step to go with it (the record's pair of stores to the object's state and substate). */
 static inline void player_set_state(uint8_t state, uint8_t step)
 {
-    g.objects[0].state = state;
-    g.objects[0].substate = step;
+    the_player()->state = state;
+    the_player()->substate = step;
 }
 
 /* ---- what the entry points of the stage call (player.h declares player_frame) ---- */

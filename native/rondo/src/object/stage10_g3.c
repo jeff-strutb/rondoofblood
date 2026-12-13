@@ -488,7 +488,7 @@ static void maw_shove_away(unsigned slot)
 static void maw_swallow(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    Object *player = &g.objects[PLAYER_SLOT];
+    Object *player = the_player();
     FrameStep step;
 
     if (o->substate != 0)

@@ -175,7 +175,7 @@ static void patrol(unsigned slot, Object *o, unsigned row)
    `add_bytes(sum.value, ~hurt_timer, true)`: value + 256 - hurt_timer passes $FF when the sum before it was not under the timer). */
 static unsigned far_distance_after(uint8_t sum)
 {
-    return (unsigned)sum + g.objects[PLAYER_SLOT].hurt_timer < 0x100u ? OBJECT_FAR_AWAY_CARRIED : OBJECT_FAR_AWAY;
+    return (unsigned)sum + the_player()->hurt_timer < 0x100u ? OBJECT_FAR_AWAY_CARRIED : OBJECT_FAR_AWAY;
 }
 
 /*
@@ -189,7 +189,7 @@ static unsigned far_distance_after(uint8_t sum)
 static void choose_state(unsigned slot, Object *o)
 {
     Stage11Guard *c = OBJECT_OWN(Stage11Guard, o);
-    uint8_t player_substate = g.objects[PLAYER_SLOT].substate;
+    uint8_t player_substate = the_player()->substate;
     unsigned far_distance = player_substate > GUARD_PLAYER_SUBSTATE ? OBJECT_FAR_AWAY_CARRIED : OBJECT_FAR_AWAY;
     uint8_t sum;
 

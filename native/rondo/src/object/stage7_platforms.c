@@ -28,7 +28,7 @@ static SinkingTop *top(Object *o) { return OBJECT_OWN(SinkingTop, o); }
  */
 static void rise_back_and_kick(Object *o)
 {
-    Object *player = &g.objects[PLAYER_SLOT];
+    Object *player = the_player();
 
     if (top(o)->height < stage7_sink_full_height(o->start_arg))
         top(o)->height++;
@@ -46,7 +46,7 @@ static void sink_while_stood_on(Object *o)
 {
     top(o)->stood_on = 1;
     g.player_push |= PUSH_RIDING;
-    g.push_x = (int16_t)-g.objects[PLAYER_SLOT].vx;
+    g.push_x = (int16_t)-the_player()->vx;
     if (top(o)->frames < SINK_TABLE_FRAMES) {
         top(o)->height = (uint8_t)(top(o)->height - stage7_sink_first_drop(top(o)->frames));
         top(o)->frames++;
@@ -64,7 +64,7 @@ static void sink_while_stood_on(Object *o)
  */
 static void sink_under_player(Object *o, unsigned slot)
 {
-    const Object *player = &g.objects[PLAYER_SLOT];
+    const Object *player = the_player();
     bool on_top;
 
     if (object_y_screen(player) == 1 || object_px_y_in_screen(player) >= LOW_FLOOR)

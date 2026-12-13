@@ -405,7 +405,7 @@ static void aim_trail_then_steer(unsigned slot)
 {
     Stage12Lead *l = lead_of(slot);
     const Object *next = &g.objects[slot + 1u];
-    const Object *player = &g.objects[PLAYER_SLOT];
+    const Object *player = the_player();
 
     if (l->steps == 0) {
         l->mode = 0;

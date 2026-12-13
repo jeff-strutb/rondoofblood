@@ -29,7 +29,7 @@ static ObjectDistance axis_distance(uint16_t pixel, uint16_t player_pixel)
  */
 ObjectDistance object_distance_x(unsigned slot)
 {
-    const Object *o = &g.objects[slot], *p = &g.objects[0];
+    const Object *o = &g.objects[slot], *p = the_player();
 
     return axis_distance(object_px_x(o), object_px_x(p));
 }
@@ -41,7 +41,7 @@ ObjectDistance object_distance_x(unsigned slot)
  */
 ObjectDistance object_distance_y(unsigned slot)
 {
-    const Object *o = &g.objects[slot], *p = &g.objects[0];
+    const Object *o = &g.objects[slot], *p = the_player();
 
     return axis_distance(object_px_y(o), object_px_y(p));
 }
@@ -64,7 +64,7 @@ static bool before_player(uint16_t pixel, uint16_t player_pixel)
  */
 bool object_left_of_player(unsigned slot)
 {
-    return before_player(object_px_x(&g.objects[slot]), object_px_x(&g.objects[0]));
+    return before_player(object_px_x(&g.objects[slot]), object_px_x(the_player()));
 }
 
 /*
@@ -74,7 +74,7 @@ bool object_left_of_player(unsigned slot)
  */
 bool object_above_player(unsigned slot)
 {
-    return before_player(object_px_y(&g.objects[slot]), object_px_y(&g.objects[0]));
+    return before_player(object_px_y(&g.objects[slot]), object_px_y(the_player()));
 }
 
 /* The low byte of a position's pixel (the original's X or Y low), and its fraction byte, as the sum reads them. */

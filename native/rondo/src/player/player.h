@@ -14,14 +14,13 @@
 #include "system/state.h"
 #include "system/wait.h"
 
-#define PLAYER_SLOT 0                   /* Richter's object */
 #define PLAYER_FIRST_OWN_SLOT 1         /* the objects he owns: slots 1 to 15 */
 #define PLAYER_OWN_SLOT_END 16
 
 #include "player/player_h_own.h"   /* its own state's view: PlayerOwn */
 
 /* The player's own state. */
-static inline PlayerOwn *player_own(void) { return OBJECT_OWN(PlayerOwn, &g.objects[PLAYER_SLOT]); }
+static inline PlayerOwn *player_own(void) { return OBJECT_OWN(PlayerOwn, the_player()); }
 
 /* Forces the player's pad to `pad` for `frames` frames, as the objects that take hold of him do. */
 static inline void player_force_pad(uint8_t frames, uint8_t pad)

@@ -143,7 +143,7 @@ static void kind_59(unsigned slot, Object *o)
         g.screen_map[SCENE_MAP_ROW][SCENE_MAP_COLUMN] = SCENE_VRAM_PLAYING;
         terrain_screen_set(SCENE_MAP_ROW, SCENE_MAP_COLUMN, SCENE_VRAM_PLAYING);
         player_force_pad(PLAYER_HELD_FRAMES, PLAYER_HELD_PAD);
-        g.objects[0].hitbox_on = 0;
+        the_player()->hitbox_on = 0;
         level_word_by_step(o);
         if (s->count >= SCENE_DEBRIS_FROM) {
             s->count--;
@@ -176,7 +176,7 @@ static void kind_59(unsigned slot, Object *o)
         g.screen_map[SCENE_MAP_ROW][SCENE_MAP_COLUMN] = SCENE_VRAM_PLAYING;
         terrain_screen_set(SCENE_MAP_ROW, SCENE_MAP_COLUMN, SCENE_VRAM_PLAYING);
         g.scroll_x_max = SCENE_FREE_X_MAX;
-        g.objects[0].hitbox_on = 1;
+        the_player()->hitbox_on = 1;
         object_clear(slot);
         break;
     default:

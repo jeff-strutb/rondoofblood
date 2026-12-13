@@ -27,7 +27,7 @@
 static uint8_t angle_to_player(unsigned slot)
 {
     const Object *o = &g.objects[slot];
-    const Object *p = &g.objects[PLAYER_SLOT];
+    const Object *p = the_player();
 
     return angle_between(object_px_x(o), object_px_y(o), object_px_x(p), object_px_y(p));
 }
@@ -229,7 +229,7 @@ static void core_seek_above(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Stage12sCore *c = OBJECT_OWN(Stage12sCore, o);
-    const Object *p = &g.objects[PLAYER_SLOT];
+    const Object *p = the_player();
     uint8_t target;
 
     object_set_velocity_from_angle(o, c->angle, 0x01C0);

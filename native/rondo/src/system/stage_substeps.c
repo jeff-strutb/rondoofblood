@@ -81,12 +81,12 @@ static unsigned route(void)
 static void next_section_after_walk(void)
 {
     g.display_delay = DISPLAY_DELAY;
-    PAD_FORCE_FRAMES(&g.objects[0]) = 0;
+    PAD_FORCE_FRAMES(the_player()) = 0;
     g.hit_attack_flags = 0;
-    PAD_FORCED(&g.objects[0]) = 0;
+    PAD_FORCED(the_player()) = 0;
     stage_section_next();
     g.clear_kind = 0;
-    g.objects[0].frame = 0;
+    the_player()->frame = 0;
 }
 
 /*
@@ -143,13 +143,13 @@ static WaitRun walk_out_scroll(uint8_t *at_step)
     if (at <= 2) {
         g.step_x[0] = step_with_whole(0, (int8_t)hud_walk_scroll_step(r));
         g.scroll_x[0] = scroll_with_fraction(g.scroll_x[0], 0);
-        object_add_px_x_in_screen(&g.objects[0], hud_walk_player_step(r));
+        object_add_px_x_in_screen(the_player(), hud_walk_player_step(r));
     }
     PIECE(3, stage_camera_step());
     *at_step = at;
     if (scroll_and_objects(at_step, 4) == WAIT_ON)
         return WAIT_ON;
-    if (object_px_x_in_screen(&g.objects[0]) != hud_walk_stop_x(route()))
+    if (object_px_x_in_screen(the_player()) != hud_walk_stop_x(route()))
         return WAIT_DONE;
     scroll_speeds_clear();
     g.step_x[0] = step_with_whole(g.step_x[0], 0);        /* reference StageWalkOutScrollAt: WR8(SCROLLE->step_x_hi[0], 0) after the scroll-off call */
@@ -172,17 +172,17 @@ static WaitRun walk_to_stop(uint8_t *at_step)
     if (scroll_and_objects(at_step, 3) == WAIT_ON)
         return WAIT_ON;
     at = *at_step;
-    PAD_FORCE_FRAMES(&g.objects[0]) = WALK_MARK;
-    PAD_FORCED(&g.objects[0]) = hud_walk_stop_x(4 + route());
+    PAD_FORCE_FRAMES(the_player()) = WALK_MARK;
+    PAD_FORCED(the_player()) = hud_walk_stop_x(4 + route());
     PIECE(5, stage_player_frame());
     *at_step = at;
     r = route();
-    object_add_px_x_in_screen(&g.objects[0], -(int)hud_walk_player_step(r));
-    if (object_px_x_in_screen(&g.objects[0]) != hud_walk_stop_x(2 + r))
+    object_add_px_x_in_screen(the_player(), -(int)hud_walk_player_step(r));
+    if (object_px_x_in_screen(the_player()) != hud_walk_stop_x(2 + r))
         return WAIT_DONE;
     exit_route_arrived_clear(&g.exit_route);
-    PAD_FORCE_FRAMES(&g.objects[0]) = 0;
-    PAD_FORCED(&g.objects[0]) = 0;
+    PAD_FORCE_FRAMES(the_player()) = 0;
+    PAD_FORCED(the_player()) = 0;
     g.stage_start = 2;
     stage_player_start_character();
     stage_show_start_frame();
@@ -238,7 +238,7 @@ static WaitRun next_room(uint8_t *at_step)
 
     if (at <= 2) {
         g.step_x[0] = step_with_whole(0, (int8_t)hud_walk_scroll_step(r));
-        object_add_px_x_in_screen(&g.objects[0], hud_walk_player_step(r));
+        object_add_px_x_in_screen(the_player(), hud_walk_player_step(r));
     }
     PIECE(3, stage_camera_step());
     *at_step = at;
@@ -305,16 +305,16 @@ static WaitRun door_walk_out(uint8_t *at_step)
     if (scroll_and_objects(at_step, 3) == WAIT_ON)
         return WAIT_ON;
     at = *at_step;
-    PAD_FORCED(&g.objects[0]) = hud_walk_stop_x(4 + route());
-    PAD_FORCE_FRAMES(&g.objects[0]) = PAD_FORCED(&g.objects[0]);
+    PAD_FORCED(the_player()) = hud_walk_stop_x(4 + route());
+    PAD_FORCE_FRAMES(the_player()) = PAD_FORCED(the_player());
     PIECE(5, stage_player_frame());
     *at_step = at;
     r = route();
     /* reference StageClearedWalkOut (stage_flow_c.c): x_lo += step; only when that byte sum is 0 does x_hi += step (a byte add, wrapping) */
-    object_add_px_x_in_screen(&g.objects[0], hud_walk_scroll_step(r));
-    if (object_px_x_in_screen(&g.objects[0]) == 0)
-        object_set_x_screen(&g.objects[0], (uint8_t)(object_x_screen(&g.objects[0]) + hud_walk_scroll_step(r)));
-    if (object_px_x_in_screen(&g.objects[0]) != hud_walk_stop_x(6 + route()))
+    object_add_px_x_in_screen(the_player(), hud_walk_scroll_step(r));
+    if (object_px_x_in_screen(the_player()) == 0)
+        object_set_x_screen(the_player(), (uint8_t)(object_x_screen(the_player()) + hud_walk_scroll_step(r)));
+    if (object_px_x_in_screen(the_player()) != hud_walk_stop_x(6 + route()))
         return WAIT_DONE;
     if (exit_route_below(g.exit_route, WALK_OUT_SECTION_FROM)) {
         if (!exit_route_is(g.exit_route, DOOR_LIST_A) && !exit_route_is(g.exit_route, DOOR_LIST_B)) {

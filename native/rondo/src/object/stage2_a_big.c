@@ -127,7 +127,7 @@ static void start_state_6(unsigned slot, Object *o)
  */
 static bool player_heading(const Object *o, unsigned *differs)
 {
-    const Object *player = &g.objects[0];
+    const Object *player = the_player();
 
     if (player->vx == 0) {
         *differs = 0;
@@ -165,7 +165,7 @@ static void choose_attack_by_player(unsigned slot, Object *o)
         reset_animation(o);
         return;
     }
-    if (o->state < 3 && (g.objects[0].facing_left ^ o->facing_left) != 0) {
+    if (o->state < 3 && (the_player()->facing_left ^ o->facing_left) != 0) {
         start_state(slot, o, 8, 9);
         return;
     }
@@ -331,7 +331,7 @@ static void land_slow_list_8(unsigned slot, Object *o)
  */
 static void face_off(unsigned slot, Object *o)
 {
-    if ((g.objects[0].facing_left ^ o->facing_left) == 0) {
+    if ((the_player()->facing_left ^ o->facing_left) == 0) {
         start_state_6(slot, o);
         return;
     }
@@ -343,7 +343,7 @@ static void face_off(unsigned slot, Object *o)
         }
     } else {
         slow_by_facing(o);
-        if (object_left_of_player(slot) != o->facing_left && g.objects[0].state == PLAYER_STATE_SLIDING) {
+        if (object_left_of_player(slot) != o->facing_left && the_player()->state == PLAYER_STATE_SLIDING) {
             PIECE_PLACE(o) = 0x0B;
             speed_by_player_side(slot, o);
             o->state = 0x0A;

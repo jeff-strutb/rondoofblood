@@ -20,7 +20,7 @@
 #include "system/fault.h"
 
 /* Maria is object 0. */
-#define MARIA (&g.objects[0])
+#define MARIA (the_player())
 
 /* Object columns by their use on these objects. */
 #define PIECE_NEXT(o) (MARIA_OBJECT_OWN(o)->piece_next)    /* crash kind 0: its next piece's slot less 6, 0 to 8 */

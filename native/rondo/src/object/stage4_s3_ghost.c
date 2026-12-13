@@ -39,7 +39,6 @@
 #define SWAY_SCALE 0x00A0u              /* the sway's scale (X) and the drift's two */
 #define DRIFT_SCALE_Y 0x0080u
 #define DRIFT_SCALE_X 0x00A0u
-#define PLAYER_SLOT 0u
 
 #include "object/stage4_s3_ghost_own.h"   /* its own state's view: Ghost */
 #include "system/fault.h"

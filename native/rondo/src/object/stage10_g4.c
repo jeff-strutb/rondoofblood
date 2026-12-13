@@ -281,7 +281,7 @@ static void lead_turn(unsigned slot)
     Object *o = &g.objects[slot];
     G4Lead *l = lead_of(slot);
     const Object *next = &g.objects[slot + 1u];
-    const Object *player = &g.objects[PLAYER_SLOT];
+    const Object *player = the_player();
     uint8_t angle;
 
     l->angle = (uint8_t)(l->angle + g4_lead_turn(o->facing_left));
@@ -744,7 +744,7 @@ static void faller_circle(unsigned slot)
 {
     Object *o = &g.objects[slot];
     G4Faller *f = OBJECT_OWN(G4Faller, o);
-    const Object *player = &g.objects[PLAYER_SLOT];
+    const Object *player = the_player();
     G4Point point;
     uint8_t aim;
 

@@ -20,7 +20,7 @@
 #include "system/fault.h"
 
 /* Maria is object 0. */
-#define MARIA (&g.objects[0])
+#define MARIA (the_player())
 
 /* Object columns by their use on these objects. */
 #define HIT_RESULT(o) (object_hit_own(o)->strike_report)   /* what the stage's hit handler made of its strike: 1 hit, 2 deflected */

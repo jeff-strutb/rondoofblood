@@ -114,7 +114,7 @@ static void carry_touching_player(unsigned slot)
     if ((g.column_hit[0] | g.column_hit[1] | g.column_hit[2]) != 0)
         RAFT_TOUCHED_BEFORE(o) = 1;
     RAFT_TOUCHING(o) = 1;
-    if (g.objects[0].vx != 0) {
+    if (the_player()->vx != 0) {
         o->loop_flags &= (uint8_t)~LOOP_CARRIES_PLAYER;
         return;
     }

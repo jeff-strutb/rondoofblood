@@ -90,9 +90,9 @@ static WaitRun run_stage_frame(void)
         g.time_slow_mode = 0;
         g.game_sub_mode = SUB_MODE_AFTER;
         if (stage_equal(g.stage, STAGE_FIRST)) {
-            PAD_FORCE_FRAMES(&g.objects[0]) = TIMER_STAGE_ZERO;
+            PAD_FORCE_FRAMES(the_player()) = TIMER_STAGE_ZERO;
         } else {
-            PAD_FORCE_FRAMES(&g.objects[0]) = TIMER_OTHER;
+            PAD_FORCE_FRAMES(the_player()) = TIMER_OTHER;
             g.start_pose = 0;
         }
     }

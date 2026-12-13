@@ -92,7 +92,7 @@ static ShovedBlock *shoved(Object *o) { return OBJECT_OWN(ShovedBlock, o); }
 void stage7_kind_27(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    Object *player = &g.objects[PLAYER_SLOT];
+    Object *player = the_player();
 
     if (o->state == 0) {
         (void)object_load_record(slot);

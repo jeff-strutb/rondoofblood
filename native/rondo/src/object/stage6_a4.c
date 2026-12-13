@@ -341,7 +341,7 @@ void stage6_walk_until_edge(unsigned slot)
         unsigned roll = object_player_distance_sum_far_from(
             slot, ((o->vx >> 8) & WALK_CARRY_BIT) != 0 ? OBJECT_FAR_AWAY_CARRIED : OBJECT_FAR_AWAY);
 
-        if ((roll & WALK_OFF_GROUND_MASK) != 0 && g.objects[0].substate != PLAYER_SUBSTATE_RUNNING)
+        if ((roll & WALK_OFF_GROUND_MASK) != 0 && the_player()->substate != PLAYER_SUBSTATE_RUNNING)
             return;
     }
     o->state = STAND_STATE_LEAVE;

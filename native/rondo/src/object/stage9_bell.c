@@ -85,7 +85,7 @@ static void zero_pushes(void)
  */
 static bool bell_end_after(unsigned slot)
 {
-    const Object *player = &g.objects[PLAYER_SLOT];
+    const Object *player = the_player();
 
     if ((g.objects[slot].substate | g.objects[slot + 2u].substate) != 0)
         return false;
@@ -250,7 +250,7 @@ static void roll_toward_end(unsigned slot)
         return;
     }
     o->vx = ROLL_SLOW;
-    if (g.objects[PLAYER_SLOT].vx != 0) {
+    if (the_player()->vx != 0) {
         o->loop_flags &= (uint8_t)~LOOP_STAYS_PUT;           /* @routine 0EBC:195 RollOnBeyond0EBB */
         object_apply_velocity_x(slot);
         return;
@@ -404,7 +404,7 @@ static void follow_slope(unsigned slot)
 static void bell_load(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    Object *player = &g.objects[PLAYER_SLOT];
+    Object *player = the_player();
 
     terrain_record_load(BELL_SECTION);
     (void)object_load_record(slot);
@@ -509,7 +509,7 @@ static Stage9HangingBell *hanging_of(unsigned slot)
  */
 static bool bell_end_below(unsigned slot)
 {
-    const Object *player = &g.objects[PLAYER_SLOT];
+    const Object *player = the_player();
 
     if ((g.objects[slot].substate | g.objects[slot - 2u].substate) != 0)
         return false;
@@ -712,7 +712,7 @@ static void hang_rise(unsigned slot)
 static void hang_swing(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    Object *player = &g.objects[PLAYER_SLOT];
+    Object *player = the_player();
     Stage9HangingBell *h = hanging_of(slot);
     uint8_t before;
 
@@ -739,7 +739,7 @@ static void hang_swing(unsigned slot)
  */
 static void hang_down(unsigned slot)
 {
-    Object *player = &g.objects[PLAYER_SLOT];
+    Object *player = the_player();
     Stage9HangingBell *h = hanging_of(slot);
 
     hang_step(slot);

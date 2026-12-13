@@ -153,7 +153,7 @@ static void open(unsigned slot, Object *o)
  */
 static void home(unsigned slot, Object *o, Nest *n)
 {
-    const Object *player = &g.objects[PLAYER_SLOT];
+    const Object *player = the_player();
     uint8_t target;
     uint16_t swing;
 
@@ -195,7 +195,7 @@ static void from_side(unsigned slot, Object *o, Nest *n)
     case 0:                             /* TurnBackPastColumn0D5C: leaf_c.c:1459-1470 */
         if (object_px_x(o) >= FIRST_SCREEN_END)
             break;
-        if (object_px_x(o) >= stage8_nest_turn_column(g.objects[PLAYER_SLOT].start_arg)) {
+        if (object_px_x(o) >= stage8_nest_turn_column(the_player()->start_arg)) {
             o->vx = SIDE_TURN_SPEED;
             o->substate++;
         }
@@ -263,7 +263,7 @@ void stage8_kind_25(unsigned slot)
 void stage8_kind_26(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    const Object *player = &g.objects[PLAYER_SLOT];
+    const Object *player = the_player();
     unsigned nest;
     uint8_t angle;
 

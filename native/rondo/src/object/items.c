@@ -95,7 +95,7 @@ bool item_init_from_record(unsigned slot)
     Object *o = &g.objects[slot];
     bool flag = object_load_record(slot);
 
-    o->sprite_flip = g.objects[0].sprite_flip;
+    o->sprite_flip = the_player()->sprite_flip;
     o->hitbox_half_w = 4;
     o->hitbox_half_h = 4;
     ITEM_FRAME(o) = 4;
@@ -293,7 +293,7 @@ void item_start_kind_from_character(unsigned slot)
     if (item_change_kind(g.item_in_hand) == o->kind)
         o->kind = KIND_84;
     object_load_record(slot);
-    o->sprite_flip = g.objects[0].sprite_flip;
+    o->sprite_flip = the_player()->sprite_flip;
     row = (uint8_t)((uint8_t)(o->kind - KIND_84) << 1);
     ITEM_FRAME(o) = item_frame_by_character((uint8_t)(row + g.character));
 }
@@ -326,7 +326,7 @@ void item_change_kind_from_table(unsigned slot)
     object_copy_place(0, slot);
     object_set_px_y(o, (uint16_t)(object_px_y(o) - 8u));
     o->vy = (int16_t)0xFEC0;
-    o->vx = item_change_throw(g.objects[0].facing_left);     /* the sideways speed by the player's facing, a whole speed */
+    o->vx = item_change_throw(the_player()->facing_left);     /* the sideways speed by the player's facing, a whole speed */
 }
 
 /*

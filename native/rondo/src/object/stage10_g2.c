@@ -384,7 +384,7 @@ static void shot_load(unsigned slot, Object *o)
  */
 static void shot_fly(unsigned slot, Object *o, Stage10Shot *s)
 {
-    const Object *player = &g.objects[PLAYER_SLOT];
+    const Object *player = the_player();
 
     object_apply_velocity_x(slot);
     if ((o->hit_status & HIT_DEAD) != 0) {
@@ -942,7 +942,7 @@ static void segment_circle(unsigned slot, Object *o, Stage10Segment *s)
  */
 static void segment_home(unsigned slot, Object *o, Stage10Segment *s)
 {
-    const Object *player = &g.objects[PLAYER_SLOT];
+    const Object *player = the_player();
     uint8_t aim;
 
     if (o->substate == 0) {

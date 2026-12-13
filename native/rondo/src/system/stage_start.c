@@ -225,19 +225,19 @@ static void load_stage_entry(uint8_t saved_screen, uint8_t saved_x)
     } else {
         a = p->start_x;
         if (a != 0) {
-            object_set_px_x_in_screen(&g.objects[0], a);
+            object_set_px_x_in_screen(the_player(), a);
         } else {
             g.x_hi_screen[0] = saved_screen;
             g.scroll_x[0] = scroll_with_screen(g.scroll_x[0], (uint8_t)(saved_screen & 1u));
             g.scroll_x[0] = scroll_with_px_in_screen(g.scroll_x[0], saved_x);
         }
-        object_set_px_y(&g.objects[0], p->start_y);          /* the low byte set, the screen byte 0 */
-        object_set_x_screen(&g.objects[0], 0);
+        object_set_px_y(the_player(), p->start_y);          /* the low byte set, the screen byte 0 */
+        object_set_x_screen(the_player(), 0);
         if (g.character != 0) {
-            unsigned kind = g.objects[0].state;
+            unsigned kind = the_player()->state;
 
             if (kind >= KIND_FIRST && kind - KIND_FIRST < KIND_SPAN) {
-                object_set_px_x_in_screen(&g.objects[0], (uint8_t)(object_px_x_in_screen(&g.objects[0]) + stage_character_offset(kind - KIND_FIRST)));
+                object_set_px_x_in_screen(the_player(), (uint8_t)(object_px_x_in_screen(the_player()) + stage_character_offset(kind - KIND_FIRST)));
             }
         }
     }
@@ -245,7 +245,7 @@ static void load_stage_entry(uint8_t saved_screen, uint8_t saved_x)
     g.raster_arg = 0;
     a = p->facing;
     if (!(a & FIELD_RIGHT))
-        g.objects[0].facing_left = a;
+        the_player()->facing_left = a;
 }
 
 /*
@@ -276,7 +276,7 @@ static void load_entry_keeping_flags(uint8_t saved_screen, uint8_t saved_x)
 static void scroll_set_up_twice(uint8_t screen, uint8_t x)
 {
     clear_scroll_state();
-    g.objects[0].sprite_flip = 0;
+    the_player()->sprite_flip = 0;
     load_entry_keeping_flags(screen, x);
     stage_setup_scroll_first();
     if (stage_raster_has_second_setup(g.raster_effect)) {
@@ -439,7 +439,7 @@ static void music_boss(void)                        /* the music stopped and $5B
 static void start_done(void)                        /* sub-mode 5, the forced pad's frames counted down, the start pose set */
 {
     g.game_sub_mode = 5;
-    PAD_FORCE_FRAMES(&g.objects[0])--;
+    PAD_FORCE_FRAMES(the_player())--;
     g.start_pose = 1;
 }
 

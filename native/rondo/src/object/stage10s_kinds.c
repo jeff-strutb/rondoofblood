@@ -28,7 +28,7 @@
 static uint8_t angle_to_player(unsigned slot)
 {
     const Object *o = &g.objects[slot];
-    const Object *p = &g.objects[PLAYER_SLOT];
+    const Object *p = the_player();
 
     return angle_between(object_px_x(o), object_px_y(o), object_px_x(p), object_px_y(p));
 }
@@ -41,7 +41,7 @@ static uint8_t angle_to_player(unsigned slot)
 void stage10s_kind_21(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    const Object *p = &g.objects[PLAYER_SLOT];
+    const Object *p = the_player();
 
     switch (o->state) {
     case 0:
@@ -88,7 +88,7 @@ void stage10s_kind_23(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Stage10sSpawner *s = OBJECT_OWN(Stage10sSpawner, o);
-    const Object *p = &g.objects[PLAYER_SLOT];
+    const Object *p = the_player();
     int to;
 
     if (o->state == 0) {
@@ -134,7 +134,7 @@ void stage10s_kind_24(unsigned slot)
         pick = r->pick & 7u;
         r->list = stage10s_riser_list_number(pick);
         object_set_px_y(o, 0xDC);       /* Y screen 0, pixel $DC; the fraction is the stream's 0 */
-        object_set_px_x_in_screen(o, object_px_x_in_screen(&g.objects[PLAYER_SLOT]));      /* B: its X screen is the stream's */
+        object_set_px_x_in_screen(o, object_px_x_in_screen(the_player()));      /* B: its X screen is the stream's */
         x = (uint16_t)((object_px_x(o)) + (uint16_t)stage10s_riser_dx(pick));
         object_set_px_x(o, x);
         r->turn = stage10s_riser_turn(pick);

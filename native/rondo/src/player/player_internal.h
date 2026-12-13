@@ -68,7 +68,7 @@ typedef enum PlayerState {
 
 static inline Object *richter(void)
 {
-    return &g.objects[PLAYER_SLOT];
+    return the_player();
 }
 
 /* ---- the pad (player_input.c) ---- */

@@ -58,7 +58,7 @@ void stage11_kind_27(unsigned slot)
  */
 static void start_from_screen_edge(unsigned slot, Object *o)
 {
-    const Object *player = &g.objects[PLAYER_SLOT];
+    const Object *player = the_player();
     uint8_t player_x = object_px_x_in_screen(player);
 
     (void)object_load_record(slot);
@@ -168,7 +168,7 @@ void stage11_kind_3d(unsigned slot)
 {
     Object *o = &g.objects[slot];
     const Object *lead = &g.objects[slot - 1u];
-    const Object *player = &g.objects[PLAYER_SLOT];
+    const Object *player = the_player();
     uint8_t angle;
 
     if (o->state == 0) {

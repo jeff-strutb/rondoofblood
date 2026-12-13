@@ -37,7 +37,6 @@ static inline void object_set_start_wait(Object *o, uint16_t wait) { OBJECT_OWN(
 #define SLOT_FIRST_FREE 0x30u           /* the free slots the arrows and the started objects take */
 #define SLOT_END_FREE 0x40u
 #define SLOT_END_STARTED 0x33u          /* kind $26 starts its object in $30 to $32 */
-#define PLAYER_SLOT 0u
 #define STATE_BROKEN 0x0Bu
 #define STATE_SHOUT_WAIT 9u             /* the state ChooseNextMove sends it to when the player is far and the roll is even */
 #define PLAYER_SUBSTATE_WATCHED 1u      /* the player's substate that sends the cave object to state 9 */
@@ -236,7 +235,7 @@ void stage6_step_with_armor(unsigned slot)
 void stage6_choose_next_move(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    uint8_t substate = g.objects[PLAYER_SLOT].substate;
+    uint8_t substate = the_player()->substate;
     /* Each sum starts a far distance from the carry the test before it left (PlayerDistanceSum): the substate's compare with 1, the
        distance's with $50, then the first sum's own carry. */
     bool carry = substate >= PLAYER_SUBSTATE_WATCHED;
@@ -597,7 +596,7 @@ void stage6_flip_below_row_50_at_right(unsigned slot)
    screen in place of the player's (one 16-bit sum, as the original's byte adds with the carry gave). */
 static uint16_t player_stage_x(const Object *o)
 {
-    return (uint16_t)(scroll_level_x(0) + (object_px_x(o) - object_px_x_in_screen(o)) + object_px_x_in_screen(&g.objects[PLAYER_SLOT]));
+    return (uint16_t)(scroll_level_x(0) + (object_px_x(o) - object_px_x_in_screen(o)) + object_px_x_in_screen(the_player()));
 }
 
 /*

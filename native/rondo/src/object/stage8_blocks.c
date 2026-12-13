@@ -393,7 +393,7 @@ static void slide_fall(Object *o)
 void stage8_kind_32(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    const Object *player = &g.objects[PLAYER_SLOT];
+    const Object *player = the_player();
     unsigned other;
 
     switch (o->state) {

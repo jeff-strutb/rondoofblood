@@ -91,7 +91,7 @@ static uint8_t pick_leap(const Object *o, unsigned choice)
         return 2;
     if (bits == 2)
         return 0;
-    return o->facing_left == g.objects[PLAYER_SLOT].facing_left ? 1 : 0;
+    return o->facing_left == the_player()->facing_left ? 1 : 0;
 }
 
 /*

@@ -90,7 +90,7 @@ void stage6_pick_action_by_chance_and_facing(unsigned slot)
         stage6_pick_action_2(slot);
         return;
     }
-    if (pick == 2 || (g.objects[slot].facing_left ^ g.objects[0].facing_left) != 0) {
+    if (pick == 2 || (g.objects[slot].facing_left ^ the_player()->facing_left) != 0) {
         stage6_pick_action_none(slot);
         return;
     }

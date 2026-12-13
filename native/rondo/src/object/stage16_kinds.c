@@ -290,7 +290,7 @@ void stage16_kind_28(unsigned slot)
     object_set_vy_whole(o, WAVER_VY_WHOLE);
     object_apply_velocity(slot);
     index = (o->facing_left << 2) + (slot - WAVER_FIRST_SLOT);
-    if (object_distance_x(slot).distance < WAVER_NEAR && object_px_y_in_screen(&g.objects[PLAYER_SLOT]) == WAVER_PLAYER_Y)
+    if (object_distance_x(slot).distance < WAVER_NEAR && object_px_y_in_screen(the_player()) == WAVER_PLAYER_Y)
         index += WAVER_NEAR_SKEW;
     w->heading = stage16_waver_heading(fault_index("stage16_kinds.c stage16_kind_28", "waver heading by its facing and slot", index, WAVER_HEADINGS));
 }

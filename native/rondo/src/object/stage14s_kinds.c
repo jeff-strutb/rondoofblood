@@ -38,7 +38,7 @@ static Stage14sArm *arm(unsigned slot)
 static uint8_t angle_to_player(unsigned slot)
 {
     const Object *o = &g.objects[slot];
-    const Object *p = &g.objects[PLAYER_SLOT];
+    const Object *p = the_player();
 
     return angle_between(object_px_x(o), object_px_y(o), object_px_x(p), object_px_y(p));
 }
@@ -168,7 +168,7 @@ void stage14s_kind_23(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Stage14sWait *w = OBJECT_OWN(Stage14sWait, o);
-    const Object *p = &g.objects[PLAYER_SLOT];
+    const Object *p = the_player();
     uint8_t angle;
     int to;
 
@@ -262,7 +262,7 @@ static void grab(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Stage14sArm *a = arm(slot);
-    Object *p = &g.objects[PLAYER_SLOT];
+    Object *p = the_player();
 
     if (g.game_sub_mode == 4)
         return;

@@ -43,7 +43,7 @@ static void scroll_y_screen_set(uint8_t screen)
 void stage4s_kind_21(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    const Object *player = &g.objects[0];
+    const Object *player = the_player();
 
     if (o->state == 0) {
         (void)object_load_record(slot);
@@ -95,7 +95,7 @@ void stage4s_kind_22(unsigned slot)
 void stage4s_kind_23(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    const Object *player = &g.objects[0];
+    const Object *player = the_player();
     uint8_t angle;
 
     if (o->state != 0) {

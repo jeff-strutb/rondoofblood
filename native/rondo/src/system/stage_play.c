@@ -201,8 +201,8 @@ static void sub_step_tally(void)
     g.forced_press = 0;
     g.forced_press_b = 0;
     g.fall_step = 0;
-    TALLY_STEP(&g.objects[0]) = 0;
-    TALLY_WAIT_LEFT(&g.objects[0]) = TALLY_WAIT;
+    TALLY_STEP(the_player()) = 0;
+    TALLY_WAIT_LEFT(the_player()) = TALLY_WAIT;
     restart_fade_if_slowed();
 }
 

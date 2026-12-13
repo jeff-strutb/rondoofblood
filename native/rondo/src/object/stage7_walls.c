@@ -423,7 +423,7 @@ void stage7_kind_4f(unsigned slot)
 static void sink_with_player(unsigned slot, Object *o)
 {
     unsigned pit = PIT(o);
-    Object *player = &g.objects[PLAYER_SLOT];
+    Object *player = the_player();
 
     if (pit >= OBJECT_SLOTS) {
         fault("sink_with_player", "slot", pit, OBJECT_SLOTS);
@@ -472,7 +472,7 @@ void stage7_kind_44(unsigned slot)
         o->state++;
     } else if (state == 2) {
         object_clear(pit);
-        g.objects[PLAYER_SLOT].hitbox_on = 0;
+        the_player()->hitbox_on = 0;
         o->vy = GRAB_SINK_SPEED;
         g.objects[pit].vy = o->vy;
         object_start_at_place(KIND_PIT, PLAYER_SLOT, pit);
@@ -561,7 +561,7 @@ void stage7_kind_4c(unsigned slot)
     }
     if (o->start_arg != 0 && (scroll_level_x(0) >= FLIP_FROM_X || scroll_px_in_screen(g.scroll_x[0]) >= FLIP_FROM_LOW))
         flip = 0;
-    g.objects[PLAYER_SLOT].sprite_flip = flip;
+    the_player()->sprite_flip = flip;
 }
 
 /* ---- kind $4E: tiles swapped when hit ---- */
@@ -582,7 +582,7 @@ void stage7_kind_4e(unsigned slot)
 
     if (o->state == 0) {
         (void)object_load_record(slot);
-        g.objects[PLAYER_SLOT].hitbox_dy = PLAYER_BOX_DOWN;
+        the_player()->hitbox_dy = PLAYER_BOX_DOWN;
         o->hitbox_on |= SWAP_HITBOX_ALWAYS;
         return;
     }
@@ -627,7 +627,7 @@ void stage7_kind_50(unsigned slot)
         o->frame = FADE_FRAME;
         break;
     case 1:
-        if (object_px_y_in_screen(&g.objects[PLAYER_SLOT]) != FADE_PLAYER_Y)
+        if (object_px_y_in_screen(the_player()) != FADE_PLAYER_Y)
             break;
         music_fade(MUSIC_FADE_CD_SHORT);
         o->state++;

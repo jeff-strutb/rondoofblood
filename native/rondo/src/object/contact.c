@@ -35,7 +35,7 @@ bool object_contact_with_player(unsigned slot, uint8_t width, uint8_t height)
 {
     const Object *o = &g.objects[slot];
     Object offset_place;
-    const Object *player = &g.objects[0];
+    const Object *player = the_player();
     int8_t x_offset;
     uint8_t across, up, band_above, band_below, inside;
 

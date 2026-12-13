@@ -166,7 +166,7 @@ void stage6_kind_21(unsigned slot)
         (void)object_load_record(slot);
         return;
     }
-    g.objects[0].sprite_flip = stage6_flip_by_side((object_left_of_player(slot) ^ o->start_arg) & 0x01u);
+    the_player()->sprite_flip = stage6_flip_by_side((object_left_of_player(slot) ^ o->start_arg) & 0x01u);
 }
 
 /*
@@ -400,7 +400,7 @@ int stage6_random_minus_two_to_two(void)
 void stage6_kind_27(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    const Object *player = &g.objects[0];
+    const Object *player = the_player();
     uint8_t x;
 
     if (o->state != 0) {

@@ -293,7 +293,7 @@ void stage6_contact_while_player_moves_y(unsigned slot)
     o->sprite_attr = ATTR_LIGHT;
     if (!object_contact_with_player(slot, BOX_PUSHED_WIDTH, BOX_PUSHED_HEIGHT))
         return;
-    if (g.objects[0].vy >= 0 && g.objects[0].vy < ONE_PIXEL)      /* a Y speed under one pixel a frame, not upward */
+    if (the_player()->vy >= 0 && the_player()->vy < ONE_PIXEL)      /* a Y speed under one pixel a frame, not upward */
         return;
     PUSHED_SIDE(o) = object_left_of_player(slot);
     PUSHED_WAIT(o) = PUSHED_WAIT_FRAMES;

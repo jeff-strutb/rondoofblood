@@ -395,7 +395,7 @@ static void run_state(unsigned slot)
     case 0x0C:                          /* @routine 09EB:2AD: the wave rises, lifting the player on it */
         if (object_contact_with_player(slot, 0x20, 0x2C))
             /* the player's Y pixel low byte alone, no borrow into its screen (live) */
-            object_add_px_y_in_screen(&g.objects[0], -2);
+            object_add_px_y_in_screen(the_player(), -2);
         g.player_push &= PLAYER_PUSH_KEPT;
         shake();
         (void)step_list(slot, S5B_LIST_RISE);

@@ -71,7 +71,7 @@ static void draw_column(const RippleSet *set, unsigned slot, unsigned column, bo
 static void ripple_under_player(RippleSet *set, unsigned slot)
 {
     const Object *o = &g.objects[slot];
-    Object *player = &g.objects[PLAYER_SLOT];
+    Object *player = the_player();
     uint8_t column;
 
     if ((g.column_hit[0] | g.column_hit[1] | g.column_hit[2]) == 0)

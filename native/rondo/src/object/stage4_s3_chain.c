@@ -174,7 +174,7 @@ static void face_frame_toward_player(unsigned slot)
 {
     Object *o = &g.objects[slot];
     const Object *before = &g.objects[slot - 1u];
-    const Object *player = &g.objects[0];
+    const Object *player = the_player();
     uint8_t angle;
 
     o->sprite_attr = before->sprite_attr;

@@ -32,7 +32,7 @@ static void step_fly_list(unsigned slot)
 static void state_0(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    const Object *player = &g.objects[0];
+    const Object *player = the_player();
     uint8_t angle;
 
     object_load_record(slot);

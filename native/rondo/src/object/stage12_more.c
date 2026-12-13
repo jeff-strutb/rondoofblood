@@ -497,7 +497,7 @@ static void carrier_carry(unsigned slot, Object *o)
     if (o->hit_taken == 0)
         return;
     g.player_push |= CARRIER_PUSH_RIDING;
-    g.push_x = (int16_t)(o->vx - g.objects[PLAYER_SLOT].vx);
+    g.push_x = (int16_t)(o->vx - the_player()->vx);
     if (o->state < CARRIER_ARRIVED_STATE)
         return;
     if ((object_probe_terrain(CARRIER_WALL_REQUEST, slot, CARRIER_WALL_HEIGHT, PROBE_LOOK_PLAIN) & PROBE_WALL) == 0)

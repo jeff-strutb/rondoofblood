@@ -108,5 +108,5 @@ void stage2_kind_28(unsigned slot)
         return;
     g.exit_route = EXIT_ROUTE_NONE;
     g.sub_step = STEP_TO_RUN;
-    g.objects[0].vx = 0;
+    the_player()->vx = 0;
 }

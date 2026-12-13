@@ -83,7 +83,7 @@ static uint8_t angle_to(unsigned slot, uint16_t x, uint16_t y)
 
 static uint8_t angle_to_player(unsigned slot)
 {
-    const Object *p = &g.objects[PLAYER_SLOT];
+    const Object *p = the_player();
 
     return angle_to(slot, object_px_x(p), object_px_y(p));
 }
@@ -367,7 +367,7 @@ static void descend(unsigned slot)
         break;
     case 3:                             /* @routine 10CB:72F: the player struck down (his state 9): it is struck; else it breathes
                                            spores (kind $27, sound $1E) at frame $4F in the first empty slot of $30 to $33 */
-        if (g.objects[PLAYER_SLOT].state == 9) {
+        if (the_player()->state == 9) {
             restart_list(o);
             o->substate = 5;
             break;

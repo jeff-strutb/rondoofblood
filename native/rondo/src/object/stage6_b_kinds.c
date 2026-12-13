@@ -39,7 +39,6 @@
 #define MARK_CHANNEL 4u
 #define MARK_LIST 0x87u
 #define LIST_CHANNEL_KIND LIST_KIND_ONCE
-#define PLAYER_SLOT 0u
 #define PLAYER_STATE_LIGHT_HIT_ARG_0 2u /* the state of the player that counts the light hits of the objects whose start argument is 0 */
 #define HITBOX_HALF_HEIGHT_49 0x0Cu
 #define SPRITE_SET_49 6u
@@ -182,7 +181,7 @@ bool stage6_light_hit_check_by_arg(unsigned slot)
        another argument is a fault, and that entry's check */
     if (o->start_arg != 0)
         fault("stage6_light_hit_check_by_arg", "start argument", o->start_arg, 1);
-    return g.objects[PLAYER_SLOT].state == PLAYER_STATE_LIGHT_HIT_ARG_0;
+    return the_player()->state == PLAYER_STATE_LIGHT_HIT_ARG_0;
 }
 
 /*

@@ -168,9 +168,9 @@ void stage2_kind_40(unsigned slot)
         o->state++;
     }
     g.wave_counter = 0;
-    PLAYER_PAD_FORCE_FRAMES(&g.objects[0]) = 4;
+    PLAYER_PAD_FORCE_FRAMES(the_player()) = 4;
     g.start_pose = 2;
-    PLAYER_PAD_FORCED(&g.objects[0]) = 0;
+    PLAYER_PAD_FORCED(the_player()) = 0;
     if (g.script_slots[SCRIPT_SLOT_END].script != 0)
         return;
     g.exit_route = exit_route_arrived_number(0);
@@ -199,7 +199,7 @@ void stage2_kind_3f(unsigned slot)
 void stage2_kind_29(unsigned slot)
 {
     (void)object_load_record(slot);
-    g.objects[0].sprite_flip = SPRITE_FLIP_PLAYER;
+    the_player()->sprite_flip = SPRITE_FLIP_PLAYER;
     (void)record_object_event(slot);
 }
 

@@ -60,7 +60,7 @@ static uint8_t angle_to(unsigned slot, uint16_t x, uint16_t y)
 
 static uint8_t angle_to_player(unsigned slot)
 {
-    const Object *player = &g.objects[0];
+    const Object *player = the_player();
 
     return angle_to(slot, object_px_x(player), object_px_y(player));
 }
@@ -369,7 +369,7 @@ static void dead(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Stage7sBoss *b = own(slot);
-    const Object *player = &g.objects[0];
+    const Object *player = the_player();
 
     g.keeps_last_point = 1;
     switch (o->substate) {
@@ -582,7 +582,7 @@ void stage7s_kind_24(unsigned slot)
         o->state = STATE_DEAD;
         o->substate = 0;
     }
-    if (g.objects[0].state == 9 && o->state == STATE_DRIFT) {                   /* @routine 0CAB:240 */
+    if (the_player()->state == 9 && o->state == STATE_DRIFT) {                   /* @routine 0CAB:240 */
         o->facing_left = 0;
         restart_list(o);
         o->state = 5;

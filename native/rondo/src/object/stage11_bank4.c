@@ -170,7 +170,7 @@ static void start_piece_in_slots_from_28(unsigned slot, Object *o)
 {
     Stage11Thrower *t = OBJECT_OWN(Stage11Thrower, o);
 
-    if (object_px_y_in_screen(&g.objects[PLAYER_SLOT]) < PLAYER_LOW_Y) {
+    if (object_px_y_in_screen(the_player()) < PLAYER_LOW_Y) {
         int piece;
 
         t->pieces++;
@@ -190,7 +190,7 @@ static void start_piece_in_slots_from_28(unsigned slot, Object *o)
  */
 static void spawn_passer_then_restart(unsigned slot, Object *o)
 {
-    if (o->start_arg == PASSER_ARG || object_px_y_in_screen(&g.objects[PLAYER_SLOT]) >= PLAYER_LOW_Y) {
+    if (o->start_arg == PASSER_ARG || object_px_y_in_screen(the_player()) >= PLAYER_LOW_Y) {
         int passer = object_find_free(THROWN_FIRST_SLOT, THROWN_END_SLOT);
 
         if (passer < 0)

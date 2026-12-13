@@ -167,7 +167,7 @@ void stage7s_kind_23(unsigned slot)
 void stage7s_kind_25(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    const Object *player = &g.objects[0];
+    const Object *player = the_player();
     uint8_t angle;
 
     if (o->state == 0) {
@@ -355,7 +355,7 @@ void stage7s_kind_2a(unsigned slot)
 {
     Object *o = &g.objects[slot];
     Stage7sHunter *h = OBJECT_OWN(Stage7sHunter, o);
-    const Object *player = &g.objects[0];
+    const Object *player = the_player();
 
     switch (o->state) {
     case 0:

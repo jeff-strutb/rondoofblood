@@ -346,7 +346,7 @@ static void fall_then_burst(unsigned slot)
 void stage12_kind_3a(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    const Object *p = &g.objects[PLAYER_SLOT];
+    const Object *p = the_player();
     uint8_t angle;
 
     if (o->state != 0) {
@@ -411,7 +411,7 @@ void stage12_kind_3b(unsigned slot)
             object_apply_velocity(slot);
             object_copy_place(slot, PLAYER_SLOT);
             object_copy_place(LEADER_SLOT, slot);
-            g.objects[PLAYER_SLOT].vy = BOUNCE_VY;
+            the_player()->vy = BOUNCE_VY;
             player_force_pad(BOUNCE_PAD_FRAMES, 0);
             return;
         }

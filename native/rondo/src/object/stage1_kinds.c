@@ -214,8 +214,8 @@ void object_kind_2c(unsigned slot)
         object_load_record(slot);
         return;
     }
-    if (object_px_x_in_screen(&g.objects[0]) >= 0xC0)
-        object_set_px_x_in_screen(&g.objects[0], 0xBF);
+    if (object_px_x_in_screen(the_player()) >= 0xC0)
+        object_set_px_x_in_screen(the_player(), 0xBF);
 }
 
 /*
@@ -336,8 +336,8 @@ void object_kind_31(unsigned slot)
     if (!object_load_if_new(slot))
         return;
     /* kind $31 is made only by the sequence's state 8, which empties the slot first and gives it no place: screens and fractions 0 */
-    o->x = (uint32_t)object_px_x_in_screen(&g.objects[0]) << 8;
-    o->y = (uint32_t)object_px_y_in_screen(&g.objects[0]) << 8;
+    o->x = (uint32_t)object_px_x_in_screen(the_player()) << 8;
+    o->y = (uint32_t)object_px_y_in_screen(the_player()) << 8;
     o->scroll_band = (uint8_t)((o->scroll_band & 0xF0) | 0x01);
 }
 

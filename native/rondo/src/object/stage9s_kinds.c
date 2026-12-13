@@ -124,7 +124,7 @@ void stage9s_kind_25(unsigned slot)
 {
     unsigned to = slot + 1u;
 
-    g.objects[0].sprite_flip = 0xC0;
+    the_player()->sprite_flip = 0xC0;
     (void)object_load_record(slot);
     (void)record_object_event(slot);
     object_start_at_place(KIND_ROW_PIECE, slot, to);
@@ -198,7 +198,7 @@ void stage9s_kind_2a(unsigned slot)
     }
     if (g.sub_step != 3)
         return;
-    g.objects[0].sprite_flip = 0;
+    the_player()->sprite_flip = 0;
     object_clear(slot);
 }
 

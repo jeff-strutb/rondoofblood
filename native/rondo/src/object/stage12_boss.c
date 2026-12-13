@@ -250,7 +250,7 @@ static bool on_first_screen_from(const Object *o, unsigned from)
 
 static void moves_rise(unsigned slot, Object *o)
 {
-    const Object *player = &g.objects[PLAYER_SLOT];
+    const Object *player = the_player();
 
     (void)object_play_list(slot, stage12_boss_move_list());
     object_apply_velocity(slot);

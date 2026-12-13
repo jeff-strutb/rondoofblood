@@ -142,7 +142,7 @@ static void rise_pair(unsigned slot)
         rising = o->start_arg;
     }
     move_pair(rising, RISE_SPEED);
-    if (object_px_y_in_screen(&g.objects[0]) >= PLAYER_CARRIED_Y)
+    if (object_px_y_in_screen(the_player()) >= PLAYER_CARRIED_Y)
         return;
     g.section_entry = NEXT_ENTRY;               /* the player is carried to the top: the next step of the stage */
     g.entrance_kind = 0;
@@ -160,7 +160,7 @@ static void rest_pair(unsigned slot)
         PLATFORM_DIPPED(o) = 0;
         return;
     }
-    if (PLATFORM_DIPPED(o) != 0 || object_px_x_in_screen(&g.objects[0]) < DIP_FROM_X)
+    if (PLATFORM_DIPPED(o) != 0 || object_px_x_in_screen(the_player()) < DIP_FROM_X)
         return;
     stage6_sound_once(slot);
     o->vy = DIP_SPEED;
@@ -197,7 +197,7 @@ void stage6_kind_3f(unsigned slot)
         stage6_mark_and_sound_ab(slot);
         break;
     case STATE_SINK:
-        if (object_contact_with_player(slot, BOX_WIDTH, BOX_HEIGHT) && g.objects[0].vy >= 0 &&
+        if (object_contact_with_player(slot, BOX_WIDTH, BOX_HEIGHT) && the_player()->vy >= 0 &&
             object_px_y_in_screen(o) < SINK_LIMIT) {
             sink_pair(slot);
             return;

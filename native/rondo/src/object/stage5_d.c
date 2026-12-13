@@ -615,7 +615,7 @@ void stage5_kind_39(unsigned slot)
 {
     switch (g.objects[slot].state) {
     case STATE_HOP_LOADED: (void)object_load_record(slot); break;
-    case STATE_HOP_IDLE: break;       /* the table's second word is $D564, an RTS (ByState093FD526, stage05_objects_d.c:760): nothing */
+    case STATE_HOP_IDLE: break;       /* the table's second word is $D564, a bare return (ByState093FD526, stage05_objects_d.c:760): nothing */
     case STATE_HOP: hop_from_facing(slot); break;
     default:
         fault("ByState093FD526", "state", (unsigned)(g.objects[slot].state), 3u);

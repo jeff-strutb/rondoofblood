@@ -517,7 +517,7 @@ void stage4_kind_40(unsigned slot)
     case 2: next_when_part_2(slot); break;
     case 3: flag_after_four_waits(slot); break;
     case 4: set_exit_when_flag_cleared(slot); break;
-    case 5: break;                      /* the table's sixth entry is the routine at 07E0:1DD, a bare RTS (stage04_objects_h.c: ByState07E0D929, table $D93B) */
+    case 5: break;                      /* the table's sixth entry is the routine at 07E0:1DD, a bare return (stage04_objects_h.c: ByState07E0D929, table $D93B) */
     /* The original's table has 6 entries (0 to 5), each named by a case above; a state past them indexes code bytes there, so the
      * original has no handler for it. */
     default:

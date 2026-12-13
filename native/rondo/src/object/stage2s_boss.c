@@ -173,8 +173,8 @@ static uint8_t wanted_facing(unsigned slot)
 
 /*
  * @routine 05CB:465: at its walk list's end: 0 walk on, 1 stop now, 2 count down. Begun off the band and off it now, it answers
- * with CLA ($B472), which sets no flags: the caller's BEQ reads the Z the band test's last load or compare left, set only for X
- * low exactly $C8 on the first screen (CMP #$C8 equal). Any other place falls through to the CMP #1, unequal, and counts down.
+ * 0 ($B472) without a test of its own, so the caller reads the band test's last result instead: walk on only for X within the
+ * screen exactly $C8 on the first screen. Any other place is no 0 and no 1, and counts down.
  */
 static unsigned walk_end(unsigned slot)
 {

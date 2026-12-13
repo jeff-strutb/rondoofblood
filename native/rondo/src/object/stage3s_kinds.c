@@ -240,7 +240,7 @@ void stage3s_kind_2d(unsigned slot)
 /*
  * @routine 072D:039 SparkFromSlot10_072D
  * WHAT IT DOES: Kind $2E. In state 0 loads its record, takes slot $10's flip bits, is moved once by a random X step (-8 to 7) and
- * 32 up, and is left at a Y speed of 2. In later states the original's code returns at once (its branch lands on the RTS before the
+ * 32 up, and is left at a Y speed of 2. In later states the original's code returns at once (its branch lands on the return before the
  * code that follows it).
  */
 void stage3s_kind_2e(unsigned slot)

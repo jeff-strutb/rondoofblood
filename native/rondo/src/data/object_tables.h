@@ -209,11 +209,11 @@ uint8_t wall_push_pixels(uint8_t depth);
    (the tables hold it in the record, as tools/tablegen worked it out from the address the record's two arguments held). */
 typedef enum StreamCall {
     STREAM_CALL_UNKNOWN,                /* also every record of a handler other than 6: the code is not met yet */
-    STREAM_CALL_SOUND_58,               /* 1178:67A PlaySound58B, 1018:4D7 PlaySound58A: LDA #$58, JMP SoundCommand */
-    STREAM_CALL_MUSIC_FADE,             /* 1178:67F and 1018:4DC: LDA #$FE, JMP SoundCommand */
-    STREAM_CALL_RASTER_STAGE_1,         /* 0938:7F2 SelectRasterStage1 (and stage 6's $DFF8): LDA #$01, STA $209E */
-    STREAM_CALL_FIELD92_1,              /* stage 4's 07D8:58B: LDA #$01, STA $2092 (the shards' and the boss's flag) */
-    STREAM_CALL_PLAYER_HITBOX_ON,       /* stage 7's 0BF8:29F: LDA #$01, STA $3250 (slot 0's hit test on) */
+    STREAM_CALL_SOUND_58,               /* 1178:67A PlaySound58B, 1018:4D7 PlaySound58A: sound command $58 */
+    STREAM_CALL_MUSIC_FADE,             /* 1178:67F and 1018:4DC: sound command $FE, the music's fade */
+    STREAM_CALL_RASTER_STAGE_1,         /* 0938:7F2 SelectRasterStage1 (and stage 6's $DFF8): the raster stage set to 1 */
+    STREAM_CALL_FIELD92_1,              /* stage 4's 07D8:58B: the boss-beaten flag set (the shards' and the boss's flag) */
+    STREAM_CALL_PLAYER_HITBOX_ON,       /* stage 7's 0BF8:29F: the player's hit test on */
     STREAM_CALL_MARIA_NUDGE_41          /* stage $0E's 1618:438: with Maria ($209F), slot $41's X low byte 8 on, no carry */
 } StreamCall;
 /* One 10-byte stream record: its position along the level, the handler (0 to 6), what its two argument bytes are for that handler,

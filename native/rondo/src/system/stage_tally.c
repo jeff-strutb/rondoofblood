@@ -327,7 +327,7 @@ static void tally_count(void)
             tally_next();
             return;
         }
-        g.hearts--;                                         /* SED SBC #1: one less (it is not 0 here) */
+        g.hearts--;                                         /* one less (it is not 0 here) */
         tally_hearts();
         points = 10;
     }

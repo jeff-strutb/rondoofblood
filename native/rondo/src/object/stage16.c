@@ -65,7 +65,7 @@ static void dispatch(unsigned slot)
     /* the stage objects that wait for a hit */
     case 0x21: stage2_kind_27(slot); break;
     case 0x23: stage2_kind_28(slot); break;
-    /* the overlay's empty handler (the table names an RTS for these entries) */
+    /* the overlay's empty handler (the table names a bare return for these entries) */
     case 0x14: case 0x15: case 0x16: case 0x18:
         break;
     case 0x20: stage2s_kind_20(slot); break;

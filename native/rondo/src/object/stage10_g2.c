@@ -636,7 +636,7 @@ void stage10_kind_33(unsigned slot)
     object_set_px_y_in_screen(o, WAVER_Y);
     object_set_px_x(o, (uint16_t)(object_px_x(o) + (uint16_t)stage10_g2_waver_offset(pick)));
     w->step = stage10_g2_waver_step(pick);
-    (void)object_play_list(slot, stage10_g2_waver_list(w->list));     /* JSR $40A8, RTS (1020:0B8): its list only, no drift */
+    (void)object_play_list(slot, stage10_g2_waver_list(w->list));     /* (1020:0B8) its list only, no drift */
 }
 
 #define STARTER_SUB_MODE 0x03           /* in this game sub-mode it does nothing */

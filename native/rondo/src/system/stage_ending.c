@@ -95,7 +95,7 @@ static void mask_vram_rows(TileWord at, unsigned rows)
 
 /*
  * @routine 024E:866 StepStageEndingFade
- * @routine 0A8F:066 MaskVramRowsByLevel0A8F (stage 7's copy, entered by BRA from $9048)
+ * @routine 0A8F:066 MaskVramRowsByLevel0A8F (stage 7's copy, entered by a branch from $9048)
  * WHAT IT DOES: The ending's fade: masks sprite cells' patterns with random bytes, from the row of the fade table the pick names, the
  * VRAM address moving on by the row's step (a cell, $40 words, or two) each.
  * HOW: The pick folded into a row of four bytes of the table (address, columns, step); the random bytes stepped and the mask routine

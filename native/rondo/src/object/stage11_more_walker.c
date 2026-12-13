@@ -148,7 +148,7 @@ static void walk_forward_until_near(unsigned slot, Object *o)
 
 /*
  * @routine 117C:7C6 WalkBackUntilFar117C
- * @routine 117C:7C5 NoOpStateB (the RTS before it, the early return here)
+ * @routine 117C:7C5 NoOpStateB (the bare return before it, the early return here)
  * WHAT IT DOES: State 3. It walks with the second list, its side its facing turned round; with the player $6C or more away along X it enters state 2.
  * Then StopAtEdgeOrWall117C.
  * WAITS: no.
@@ -335,7 +335,7 @@ static void list_land_then(unsigned slot, Object *o)
 
 /*
  * (the overlay's code at $C18B, the table at $C064's last entry: no routine of its own in the reference. Its disc bytes, sector 117D
- * offset $18B: DEC $35C0,X; BNE to the RTS; STZ $3408,X; STZ $3460,X; LDA #3; STA $27A8,X; RTS.)
+ * offset $18B, are what is written here.)
  * WHAT IT DOES: Move substate 5. Its count goes down; at zero its animation stops and it enters state 3.
  * WAITS: no.
  */

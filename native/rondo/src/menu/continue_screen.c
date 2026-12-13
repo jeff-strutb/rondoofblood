@@ -172,7 +172,7 @@ static void richter_letter_step(unsigned letter)
             o->state++;
             return;
         }
-        object_add_px_x_in_screen(o, RICHTER_STEP_PIXELS);     /* ADC of x_lo */
+        object_add_px_x_in_screen(o, RICHTER_STEP_PIXELS);     /* within the screen: the add carries no further */
         LETTER_COUNT(o)--;
         return;
     }

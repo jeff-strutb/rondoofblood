@@ -229,7 +229,7 @@ bool maria_throw_item(void)
                 object_clear(slot);
                 g.objects[slot].kind = KIND_ITEM7_PART;
                 OBJECT_ATTACK_SLOT(&g.objects[slot]) = attack;
-                return false;           /* the record's TYA: Z from the attack's slot, 3 or 4: never set */
+                return false;           /* the record answers by the attack's slot, 3 or 4: never zero */
             }
         }
         return true;

@@ -413,7 +413,7 @@ static void hurt_land_sound(void)
  * @routine 01DF:5F7 MariaHurtHeldLanding
  * @routine 01DF:601 MariaHurtHeldLandingFeet
  * WHAT IT DOES: The held landing on a marked floor (and on marked ground under her feet): her Y speed's high byte set to 2. Where
- * Richter's matching routine plays the landing's sound, hers called its own address (a JSR to itself that never returned,
+ * Richter's matching routine plays the landing's sound, hers called its own address (a call of itself that never returned,
  * src/rondo/object/maria_hurt.c:835-851): the original froze here for good. A bug, not reproduced: the store, then the frame
  * ends (docs/rondo/native/DEPARTURES.md, entry 1).
  * WAITS: no.

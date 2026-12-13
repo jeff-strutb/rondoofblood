@@ -26,7 +26,7 @@ uint8_t scene_number(void)
  * copied tiles and called the overlay.
  * HOW: What the reads, the mappings and the copy put in the banks is generated at build time (tools/tablegen: every table the game
  * reads, in the context of the loads that wrote it), so here only the calls remain, in the order the steps made them (op $80 two,
- * $82 and $83 one each; SceneCallOverlay's $8006 is JMP VecVramListRun, since no scene reads into bank 4 before a call): each runs
+ * $82 and $83 one each; SceneCallOverlay's $8006 runs the VRAM list, since no scene reads into bank 4 before a call): each runs
  * its VRAM list (data/scene_call_data.h), decoded with the banks as they stood at that call; a stage's third scene's by character. Nothing waits (there is no drive). The
  * scene's overlay is the one the frame calls from here (overlay_set), and the tables picked by the scene loaded are told.
  */

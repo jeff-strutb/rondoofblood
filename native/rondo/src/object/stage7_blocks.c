@@ -63,7 +63,7 @@ void stage7_kind_26(unsigned slot)
     switch (g.objects[slot].state) {
     case 0: (void)object_load_record(slot); break;
     case 1: shove_to_edge_when_hit(slot); break;
-    case 2: break;                      /* the table names a bare return for state 2 (the entry at $B24A is an RTS) */
+    case 2: break;                      /* the table names a bare return for state 2 (the entry at $B24A) */
     default: fault("stage7_kind_26", "state", g.objects[slot].state, 3); break;   /* the table at $B1EB has 3 entries */
     }
 }
@@ -168,7 +168,7 @@ void stage7_kind_28(unsigned slot)
         o->hitbox_dy = BREAK_BOX_DOWN;
         break;
     case 1: break_with_next_slot(slot); break;
-    case 2: break;                      /* the table names a bare return for state 2 (the entry at $B2ED is an RTS) */
+    case 2: break;                      /* the table names a bare return for state 2 (the entry at $B2ED) */
     default: fault("stage7_kind_28", "state", o->state, 3); break;   /* the table at $B2B7 has 3 entries */
     }
 }

@@ -16,7 +16,7 @@
  *   $46  StartOnly161F             $47  CheckedJump161C2C4      $48  BoxByPreviousFrame161C
  *   $49  LoadHopScatter161C        $4A  ChecksThenByState161C   $4B  LoadAimThenList161D
  *   $4C  LoadBySlot161D            $4D  CheckedJump161D5A4      $4E  BoxByPreviousFrame161E
- *   $4F  StartDelayedFallByArg161E $50  (an RTS)                $51  LoadShard161C
+ *   $4F  StartDelayedFallByArg161E $50  (a bare return)         $51  LoadShard161C
  *   $52  CopySlotsFlipped161F      $53  LoadRecordThenDriftAndCount $54  ExitByDoor161F
  *   $55  SwoopingBird161E
  */
@@ -61,7 +61,7 @@ static void dispatch(unsigned slot)
     /* the stage objects that wait for a hit */
     case 0x23: case 0x26: stage2_kind_28(slot); break;
     case 0x25: stage2_kind_27(slot); break;
-    /* the overlay's empty handler (the table names an RTS for each of these: entries $14-$16, $18, $30, $33, $38-$3E and $50) */
+    /* the overlay's empty handler (the table names a bare return for each of these: entries $14-$16, $18, $30, $33, $38-$3E and $50) */
     case 0x14: case 0x15: case 0x16: case 0x18: case 0x30: case 0x33:
     case 0x38: case 0x39: case 0x3A: case 0x3B: case 0x3C: case 0x3D: case 0x3E: case 0x50:
         break;

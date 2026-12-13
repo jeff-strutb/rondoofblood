@@ -59,8 +59,8 @@ void maria_object_at_player_place(unsigned slot)
  * (its row count) while its animation runs; when the animation ends it goes back to state 0, unless her hit timer is
  * below 8, her invincibility runs or the game is in sub-mode 3 (then it is emptied).
  * WAITS: no.
- * UNCLEAR: the terrain read's point. The record (and the bytes at $C5DA..$C5E8) gives it the Y high byte `ADC #0` of the low byte's
- * sum, that is the sum itself (plus the carry of its add), where Richter's twin gives 0. Written as the bytes have it. The branch
+ * UNCLEAR: the terrain read's point. The record (and the bytes at $C5DA..$C5E8) gives it the Y high byte as the low byte's sum with
+ * its carry added, that is the sum itself (plus the carry of its add), where Richter's twin gives 0. Written as the bytes have it. The branch
  * that skips the read on a carry out of that second add is the reference's own `if (s.carry) return`: the carry of the first add
  * leaves the low byte at $0F or less, so low plus the carry never passes $FF.
  */

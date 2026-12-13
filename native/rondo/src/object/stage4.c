@@ -91,7 +91,7 @@ static void dispatch(unsigned slot)
     case 0x40: stage4_kind_40(slot); break;
     case 0x46: stage4_kind_46(slot); break;
     case 0x4B: stage4_kind_4b(slot); break;
-    /* the kinds that do nothing (kind $3B's entry is its own RTS; the others name the overlay's empty handler) */
+    /* the kinds that do nothing (kind $3B's entry is its own bare return; the others name the overlay's empty handler) */
     case 0x3B:
     case 0x14: case 0x15: case 0x16: case 0x18: case 0x41:
         break;

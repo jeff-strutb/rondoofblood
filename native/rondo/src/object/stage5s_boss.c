@@ -472,14 +472,14 @@ static void run_state(unsigned slot)
             g.level_y_word = 0;
             object_clear(slot);
             break;
-        case 2:                         /* the table's third word is $B4AA, an RTS (the last byte of RideWaterThrowing09EB, enemies_stage09_temp.s 09EB:465): nothing */
+        case 2:                         /* the table's third word is $B4AA, a bare return (the last byte of RideWaterThrowing09EB, enemies_stage09_temp.s 09EB:465): nothing */
             break;
         default:
             fault("JumpByPhaseTable09EB431", "substate", (unsigned)(o->substate), 3u);
             break;
         }
         break;
-    case 0x10:                          /* the table's 17th word is $AEA1, an RTS (the last byte of WalkTowardPlayer, 09EA:689): nothing */
+    case 0x10:                          /* the table's 17th word is $AEA1, a bare return (the last byte of WalkTowardPlayer, 09EA:689): nothing */
         break;
     default:
         fault("JumpByStateTableF", "state", (unsigned)(o->state), 17u);

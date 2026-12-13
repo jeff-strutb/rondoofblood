@@ -99,5 +99,5 @@ void maria_death_frame(void)
     object_pull_down(o, DEATH_GRAVITY, FALL_SPEED_TOP);     /* the death's gravity, the fall held at $07xx */
     if (object_y_screen(o) != DEATH_OFF_MAP)
         return;
-    g.death_done = 1;               /* the original's branch into the end of MariaStagePointFrame: LDA #1, STA */
+    g.death_done = 1;               /* the original's branch into the end of MariaStagePointFrame, which sets it */
 }

@@ -89,7 +89,7 @@ static void dispatch(unsigned slot)
     case 0x46: stage5_kind_46(slot); break;
     case 0x48: stage5_kind_48(slot); break;
     case 0x49: stage5_kind_49(slot); break;
-    /* the overlay's empty handler: the table names $ABCC, an RTS (the byte after the table): nothing */
+    /* the overlay's empty handler: the table names $ABCC, a bare return (the byte after the table): nothing */
     case 0x14: case 0x15: case 0x16: case 0x18: break;
     default:     /* the table's addresses end at entry $49: a later entry would run bytes that are not code */
         fault("DispatchByKind0939", "table entry", entry, 73u);

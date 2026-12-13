@@ -260,7 +260,7 @@ static void load_stage_entry(uint8_t saved_screen, uint8_t saved_x)
  * scroll state once more and loads the entry.
  * WAITS: the screen clear's blank.
  */
-/* The entry loaded with g.stage_flags kept across it (the original's PHA of zField8E before LoadStageEntry, PLA after): the
+/* The entry loaded with g.stage_flags kept across it (the original saved the flags before LoadStageEntry and put them back after): the
    bit that keeps the player where he is stays set for a later load. */
 static void load_entry_keeping_flags(uint8_t saved_screen, uint8_t saved_x)
 {
@@ -459,7 +459,7 @@ void stage_entry_reload(void)
     load_stage_entry(screen, x);
     g.stage_flags = flags;
     if (g.raster_effect == 0x0E || g.raster_effect == 0x0F) {
-        /* JSR SetUpStageScrollTwice (050E:0FB): the camera's X kept as the entry just left it, then InitStage's body */
+        /* SetUpStageScrollTwice (050E:0FB): the camera's X kept as the entry just left it, then InitStage's body */
         scroll_set_up_twice(g.x_hi_screen[0], scroll_px_in_screen(g.scroll_x[0]));
     } else if (g.camera_mode == 0x0D || g.camera_mode == 0x11) {
         stage_setup_scroll_first();

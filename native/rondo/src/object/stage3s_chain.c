@@ -466,7 +466,7 @@ void stage3s_kind_24(unsigned slot)
 
 /* @routine 072C:58B (from $BDD0)
  * @routine 072C:5D0 FollowPathAndShow
- * @routine 072C:66E JumpToFollowPathAndShow (one JMP to it)
+ * @routine 072C:66E JumpToFollowPathAndShow (a jump to it alone)
  * the speed the head had `lag` + 4 frames ago, moved by. */
 static void follow_history(unsigned slot, uint8_t lag)
 {

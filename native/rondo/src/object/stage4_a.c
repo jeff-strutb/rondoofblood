@@ -130,7 +130,7 @@ void stage4_kind_3e(unsigned slot)
         if (g.time_slow_mode != 0)
             break;
         PLAYER_PAD_FORCE_FRAMES(the_player()) = 0xC0;
-        sound_command_stop();             /* JSR $4087 (07DA:435) */
+        sound_command_stop();             /* (07DA:435) the sound stopped */
         sound_play(0x56);
         g.hit_attack_flags = 0;
         o->state++;
@@ -453,7 +453,7 @@ void stage4_kind_49(unsigned slot)
         object_set_px_y_in_screen(o, 0xBC);
         o->state++;
         break;
-    case 3:                             /* the table's fourth entry is the routine at 07DB:233, a bare RTS (stage04_objects_a.c: ByState07DAB1F0, table $B202) */
+    case 3:                             /* the table's fourth entry is the routine at 07DB:233, a bare return (stage04_objects_a.c: ByState07DAB1F0, table $B202) */
         break;
     /* The original's table has 4 entries (0 to 3), each named by a case above; a state past them indexes code bytes there, so the
      * original has no handler for it. */

@@ -320,7 +320,7 @@ void item_change_kind_from_table(unsigned slot)
     }
     o->kind = next;
     o->state = 0;
-    o->invuln_timer = 0x60;             /* STA $3A90,X (0519:618): frames before the thrown-off item can be taken again */
+    o->invuln_timer = 0x60;             /* (0519:618) frames before the thrown-off item can be taken again */
     object_copy_place(0, slot);
     object_set_px_y(o, (uint16_t)(object_px_y(o) - 8u));
     o->vy = (int16_t)0xFEC0;

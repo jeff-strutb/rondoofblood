@@ -83,8 +83,8 @@ static void shift_buffer_right(void)
  * @routine 00DD:1A3 SetGlyphVramPlace
  * WHAT IT DOES: The tile word a glyph's tile is drawn at: the object's block of tiles, four tiles (one 64 word cell) on for each
  * glyph number, plus the column offset and the half-column offset as words.
- * HOW: The original added the block's low byte and the column offset with the carry dropped (reference SetGlyphVramPlace, the first
- * ADC after CLC). The low bytes of the five blocks' words (menu_data glyph_places: tiles 320, 1116, 1216, 1180, 1792, 16 words each) are
+ * HOW: The original added the block's low byte and the column offset with the carry dropped (reference SetGlyphVramPlace, its first
+ * add). The low bytes of the five blocks' words (menu_data glyph_places: tiles 320, 1116, 1216, 1180, 1792, 16 words each) are
  * $00, $C0, $00, $C0, $00 and the column offset is 0 or 1 (glyph_pass_by_step), so no sum passes $FF and the dropped carry is never
  * lost: the place is the plain sum.
  * WAITS: no.

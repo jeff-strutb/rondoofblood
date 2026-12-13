@@ -168,7 +168,7 @@ static void gate_fall(unsigned slot)
 /*
  * @routine 0250:1BB StageGateByState
  * WHAT IT DOES: Goes to the state's handler of the gate (the table at $99CD has seven words, read from the stage overlay: 99DB show, 99EF door, 9A55 wait for the
- * room, 9A5F rise, 9A9D advance, 9AC4 fall, 99EA the RTS that only returns (state 6). The eighth word read is the bytes of
+ * room, 9A5F rise, 9A9D advance, 9AC4 fall, 99EA a bare return (state 6). The eighth word read is the bytes of
  * StageGateShow's code at $99DB, so states 7 and up have no entry).
  * WAITS: no.
  */

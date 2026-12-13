@@ -139,7 +139,7 @@ void stage7_kind_2f(unsigned slot)
     case 5:
         o->state++;
         break;
-    case 6:                             /* the table names a bare return for state 6 (the entry at $D481 is an RTS) */
+    case 6:                             /* the table names a bare return for state 6 (the entry at $D481) */
         break;
     default:
         fault("stage7_kind_2f", "state", o->state, 7);   /* the table at $D463 has 7 entries (states 0 to 6) */

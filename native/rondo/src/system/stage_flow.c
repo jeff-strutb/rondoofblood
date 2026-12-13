@@ -336,7 +336,7 @@ static WaitRun cleared_finish(void)
         run = stage_player_frame();
         if (run == WAIT_ON)
             return run;
-        run = player_camera_frame();                /* JSR VecPlayerAndCameraFrame (024D:640 to 649) */
+        run = player_camera_frame();                /* the player and the camera (VecPlayerAndCameraFrame, 024D:640 to 649) */
         if (run == WAIT_ON)
             return run;
         run = stage_player_objects();

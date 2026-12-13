@@ -57,7 +57,7 @@ static WaitRun run_stage_frame(void)
         at = 3;
         /* fall through */
     case 3:
-        run = stage_camera_step();                  /* $80BF StageCameraStep in every stage overlay (JSR MapOverlayBank7, JMP CameraStep) */
+        run = stage_camera_step();                  /* $80BF StageCameraStep in every stage overlay: the camera's step (CameraStep) */
         if (run == WAIT_ON)
             return run;
         at = 4;

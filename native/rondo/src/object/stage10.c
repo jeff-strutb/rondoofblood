@@ -53,7 +53,7 @@ static void dispatch(unsigned slot)
     /* the stage objects that wait for a hit: the stage overlay's code at $8AA4 and $8AFC, stage 2's bytes */
     case 0x21: stage2_kind_27(slot); break;
     case 0x22: stage2_kind_28(slot); break;
-    /* the overlay's empty handler (the table names $AC0B, an RTS) */
+    /* the overlay's empty handler (the table names $AC0B, a bare return) */
     case 0x14: case 0x15: case 0x16: case 0x18:
         break;
     case 0x20: stage10_kind_20(slot); break;

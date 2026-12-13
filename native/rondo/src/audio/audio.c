@@ -195,7 +195,7 @@ void sound_play(uint8_t command)
 
 /*
  * @routine 0045:592 SoundCommandStop
- * WHAT IT DOES: LDA #$FF, JMP the SoundCommand vector ($401B): the stop as a sound command. The kernel's vector at $4087 leads here;
+ * WHAT IT DOES: Gives the sound driver command $FF, the stop, through the sound command entry. The kernel's stop entry leads here;
  * FadeAndStopSound runs into it.
  */
 void sound_command_stop(void)

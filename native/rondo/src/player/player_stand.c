@@ -28,7 +28,7 @@ enum {
     STAND_STEP_CRASH = 2,
     CROUCH_STEP_DOWN = 0,
     CROUCH_STEP_ATTACK = 1,
-    CROUCH_STEP_NOTHING = 2,            /* the table's entry is A8AA, an RTS */
+    CROUCH_STEP_NOTHING = 2,            /* the table's entry is A8AA, a bare return */
     CROUCH_STEP_END = 3,
     CROUCH_STEP_RISE = 4,
     ANIM_WALK = 0x00,
@@ -551,7 +551,7 @@ void player_state_crouch(void)
         crouch_step_attack();
         break;
     case CROUCH_STEP_NOTHING:
-        break;   /* RichterStateCrouch: the table's word for step 2 is A8AA, an RTS */
+        break;   /* RichterStateCrouch: the table's word for step 2 is A8AA, a bare return */
     case CROUCH_STEP_END:
         crouch_step_end();
         break;

@@ -6,7 +6,7 @@
  * each frame's pad is the record's, replacing what the player's buttons read; the end of the pairs ends the demo.
  *
  * Not converted: StageDemoPadRecord and StageDemoPadRecordNext (024D:0F8, 024D:12B), which recorded a demo's pad. The
- * record's own header says nothing reaches them: no JSR, JMP or table of the overlay names $80F8, and the branch before
+ * record's own header says nothing reaches them: no call, jump or table of the overlay names $80F8, and the branch before
  * it goes past it.
  */
 #include "data/player_hurt_tables.h"

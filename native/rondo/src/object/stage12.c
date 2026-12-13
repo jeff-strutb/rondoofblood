@@ -28,7 +28,7 @@
  *   $35  $C878  AnimateByWorkDThenState12DE
  *   $36  $C9E5  PopThenRise12DE
  *   $37  $CA4C  CheckedJump12DE24C
- *   $38  $D025  an RTS
+ *   $38  $D025  a bare return
  *   $39  $CF43  FallingBit12DE
  *   $3A  $CEB6  LoadAimFromAbove12DE
  *   $3B  $CF83  ShieldOnSlot10_12DE
@@ -73,7 +73,7 @@ static void dispatch(unsigned slot)
     case 0x1A: item_start_thrown(slot); break;
     case 0x1B: case 0x1C: case 0x1D: case 0x1E: object_kind_debris(slot); break;
     case 0x1F: item_score_marker(slot); break;
-    /* the overlay's empty handlers (the table names $AC27, an RTS; kind $38 names $D025, another) */
+    /* the overlay's empty handlers (the table names $AC27, a bare return; kind $38 names $D025, another) */
     case 0x14: case 0x15: case 0x16: case 0x18: case 0x38: case 0x3C:
         break;
     case 0x20: stage2s_kind_20(slot); break;

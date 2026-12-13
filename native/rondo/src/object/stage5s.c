@@ -77,7 +77,7 @@ static void dispatch(unsigned slot)
         item_score_marker(slot);
         break;
     /* the overlay's empty handlers */
-    case 0x14: case 0x15: case 0x16: case 0x18:     /* the table names $AB9E, an RTS (the byte after the table): nothing */
+    case 0x14: case 0x15: case 0x16: case 0x18:     /* the table names $AB9E, a bare return (the byte after the table): nothing */
         break;
     case 0x31: secret_pickup(slot, OBJECT_TABLES_STAGE5S); break;
     case 0x32: secret_piece(slot, OBJECT_TABLES_STAGE5S); break;

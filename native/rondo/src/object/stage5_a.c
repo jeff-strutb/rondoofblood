@@ -513,7 +513,7 @@ void stage5_kind_31(unsigned slot)
         (void)object_load_record(slot);
     }
     wave_x = (uint16_t)((uint16_t)g.scroll_x[1] - (uint16_t)g.step_x[1]);   /* the scroll's pixel low byte and fraction less the 8.8 step */
-    /* WavingBackdrop093A (stage05_objects_a.c:673-681): the pixel byte, plus 1 when the fraction byte's bit 7 is set (the ASL's carry), plus 8, in
+    /* WavingBackdrop093A (stage05_objects_a.c:673-681): the pixel byte, plus 1 when the fraction byte's bit 7 is set (the half rounded up), plus 8, in
        five bits: the pixel rounded to the nearest (the fraction's half added) and 8 on, modulo 32 (the byte wrap before the mask changes nothing) */
     phase = (uint8_t)((((uint16_t)(wave_x + WAVE_HALF_PIXEL)) / WAVE_PIXEL + WAVE_PHASE_OFFSET) % WAVE_PHASES);
     copy_wave_columns(phase);

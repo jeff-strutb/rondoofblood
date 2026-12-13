@@ -305,7 +305,7 @@ static void dead(unsigned slot)
         o->frame = 0;
         o->substate++;
         break;
-    case 2:                             /* @routine 0F6B:70A: nothing (the table's entry is a bare RTS) */
+    case 2:                             /* @routine 0F6B:70A: nothing (the table's entry is a bare return) */
         break;
     default:                            /* the table at $B645 has 3 entries */
         fault("stage9s_flyer_dead", "substate", o->substate, 3);

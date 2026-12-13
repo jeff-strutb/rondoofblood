@@ -291,8 +291,8 @@ static void run_state(unsigned slot)
             o->state = 5;
         break;
     case 7:                             /* @routine 0B4B:851: picks its next move by its health */
-        /* LDA $27A8,X / BNE: the test is of the state (7 here, never zero), not the substate, so the list is always stepped and
-           the frame-4 step on (INC $2800,X) never runs */
+        /* the original tests the state (7 here, never zero), not the substate, so the list is always stepped and the step on at
+           frame 4 never runs */
         if (o->state == 0) {
             if (o->frame == 4) {
                 o->substate++;

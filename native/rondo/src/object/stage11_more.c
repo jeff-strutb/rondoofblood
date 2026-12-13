@@ -437,8 +437,7 @@ void stage11_kind_32(unsigned slot)
 
 /*
  * @routine 117E:11D JumpByStateTable117E11D (the table at $C92F; its state 1 is the overlay's code at $C937, which has no routine of its
- * own in the reference: its disc bytes, sector 117E offset $137, are LDA $2B19,X; STA $2B18,X; LDA $32A9,X; CMP #8; BCS to the RTS;
- * LDA $3149,X; AND #$FC; STA $3149,X; LDA $30F0,X; AND #$FD; STA $30F0,X; STZ $2B18,X; INC $27A8,X; RTS)
+ * own in the reference: its disc bytes, sector 117E offset $137, are the state 1 described below)
  * @routine 117E:189 LeapByNextFacing117E
  * @routine 117E:19D FallUnlimited117E
  * WHAT IT DOES: Kind $33. State 0: its record. State 1 (the overlay's code at $C937): it takes the colour of the object after it (its
@@ -717,7 +716,7 @@ static void home_bobbing(unsigned slot, Object *o)
 /*
  * @routine 117E:7F7 CheckThenJump117E7F7 (the table at $D00C: states 0 to 4)
  * @routine 117F:131 (the overlay's code at $D131, which has no routine of its own in the reference: its disc bytes, sector 117F offset
- * $131, are DEC $3510,X; BNE to the RTS; JMP $4054 (ClearObject); RTS)
+ * $131, count its wait down and empty it (ClearObject) at zero: state 4 below)
  * WHAT IT DOES: Kind $3C. Starts its pieces when it is hit (StartPiecesWhenHit117F), then the handler of its state: 0 loads and spawns, 1 waits for
  * the player to come near, 2 starts its six segments, 3 homes bobbing, 4 counts its wait down and goes at zero.
  * WAITS: no.

@@ -327,7 +327,7 @@ static WaitRun door_walk_out(uint8_t *at_step)
     }
     g.section_entry = exit_route_section_entry(g.exit_route);
     g.entrance_kind = (uint8_t)(exit_route_side(g.exit_route) | 2u);
-    stage_sub_step_death();                         /* JMP StageSubStepDeath ($823D): the entrance at that section */
+    stage_sub_step_death();                         /* StageSubStepDeath ($823D): the entrance at that section */
     return WAIT_DONE;
 }
 

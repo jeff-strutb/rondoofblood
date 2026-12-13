@@ -23,8 +23,8 @@ enum {
  * game ran (TileHalfStepAAt9A93, TileHalfStepBAt9AA7, TileNudgeAt9C82, TileLift7At9C87 and the six lifts after it) and runs the
  * overlay's own code for the others. Every handler is written here as the sum its code makes: each handler's code was read from
  * the 05C0 overlay's bytes on the disc (sector 05C0, the table at $9A2C and the routines it names) and its tables of bytes
- * ($9AEF, $9AFF, $9B07, $9B47, $9B87, $9B8F, $9BCF, $9C42, $9C7A), instruction by instruction ($2F and $AF at $9A98 and $9AAC are
- * BBR2 and BBS2 of the column, which skip the INY of the half), and each table row is the sum below for every column and row. The row is a byte: a sum
+ * ($9AEF, $9AFF, $9B07, $9B47, $9B87, $9B8F, $9BCF, $9C42, $9C7A), instruction by instruction (the bytes $2F and $AF at $9A98 and $9AAC
+ * test bit 2 of the column and skip the half's step), and each table row is the sum below for every column and row. The row is a byte: a sum
  * below 0 or past 255 wraps in it, as the original's add did (the attribute $81 with row 0 and column 0 leaves $F8).
  *
  * $80: row plus the column halved.  $81: that less 8.  $82: that less 4.  $83: 3 less the half, plus the row.  $84: the row less 5

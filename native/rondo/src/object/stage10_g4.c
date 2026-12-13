@@ -1020,7 +1020,7 @@ static void scout_load(unsigned slot)
 
     (void)object_load_record(slot);
     s->count = SCOUT_COUNT_START;
-    /* the reference (LoadThenTakeBit7_101C) shifts bit 7 of the start argument into work_l (ROL); the stream empties the slot before it
+    /* the reference (LoadThenTakeBit7_101C) shifts bit 7 of the start argument into the bottom of work_l; the stream empties the slot before it
        starts the object (stream.c, object_clear), so work_l is 0 and the result is the bit alone */
     s->kept = (o->start_arg & 0x80u) != 0;
     o->start_arg &= 0x7Fu;

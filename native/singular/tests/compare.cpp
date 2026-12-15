@@ -176,6 +176,238 @@ int main() {
         }
         CHECK(max_camera==768);
     }
+    for (int health=1;health<=0x5c;++health) {
+        Stats stats; stats.health=health;
+        Entity food{Role::drop,1,0x8b,0,2,0,0};
+        food.pickup.taken=true;
+        bool alive=food.pickup.tick(food,castle,0,stats,0,0,false);
+        CHECK((stats.health | (alive ? int(food.kind)<<8 : 0))==reference_meat(health));
+        if (alive) CHECK(food.pickup.timer==3 && stats.score_add==0);
+    }
+    DropRoll roll;
+    Word roll_seed=0;
+    for (int x=-1;x<=256;++x) for (int player:{0,127,255,256}) {
+        for (auto& byte:roll.slots) byte=advance_random(roll_seed);
+        CHECK(roll.index(x,player,11,3)==reference_roll(roll.slots.data(),x,player,11,3));
+    }
+    for (int distance:{48,111,112,140}) for (unsigned seed:{0u,0x12345678u,3456u}) {
+        Word random=seed;
+        Entity e{Role::serpent,0,0x24,0,3,192*256,128*256};
+        Serpent enemy;
+        for (int tick=0;tick<=1864;++tick) {
+            if (tick==1800) enemy.dead=true;
+            auto original=reference_serpent(tick,distance,tick==1800,seed);
+            auto action=enemy.tick(e,distance,random,tick);
+            CHECK((action==Serpent::clear)==!original.state);
+            if (action==Serpent::clear) break;
+            CHECK(e.px==original.x && e.py==original.y && random==original.random);
+            CHECK(int(enemy.state)==original.state && int(enemy.phase)==original.phase);
+            CHECK(int(enemy.head.frame)==original.frame && int(enemy.head.step)==original.step && int(enemy.head.timer)==original.timer);
+            if (!enemy.dead) CHECK(int(enemy.base.frame)==original.base);
+            CHECK(enemy.dx==original.dx && enemy.dy==original.dy && enemy.w==original.w && enemy.h==original.h);
+            CHECK(original.shots==(action==Serpent::launch ? 3 : 0));
+            CHECK(original.drops==(action==Serpent::splash));
+        }
+    }
+    for (int period:{1,5,23,32}) {
+        EnemyHit hit;
+        hit.health=13;
+        bool dead=false;
+        for (int t=0;t<260;++t) {
+            auto r=reference_enemy_hit(t,t%period==0);
+            if (hit.apply(0x24)) dead=true;
+            if (hit.pause) --hit.pause;
+            hit.finish(t%period==0 && !dead);
+            CHECK(hit.health==r.hp && dead==bool(r.dead));
+            CHECK(bool(hit.flash)==bool(r.flash));
+            CHECK(int(hit.pause)==r.pause && int(hit.immunity)==r.immunity);
+            CHECK(r.score==(dead ? 80 : 0));
+        }
+        CHECK(dead);
+    }
+    for (int mode=0;mode<5;++mode) {
+        Entity e{Role::raft,0,0x2b,0,2,1408*256,346*256};
+        PlatformPush push;
+        RaftMotion raft;
+        for (int t=0;t<1024;++t) {
+            int x=mode==0 ? 8 : mode==1 ? 92+t%73 : 128;
+            int y=mode==1 ? 100+t/73*3 : t%36<24 ? 106 : 72;
+            int vx=mode==2 ? 256 : 0, vy=mode==1 && t%5==0 ? -1 : 0;
+            bool column=mode==1 && t%7==0,scrolling=mode==3,available=mode!=4;
+            auto r=reference_raft(t,x,y,vx,vy,column,scrolling,available);
+            auto action=raft.step(e,push,x+1280,y+224,vx,vy,column,scrolling,available);
+            CHECK((action==RaftMotion::breakup)==bool(r.broken));
+            if (r.broken) break;
+            CHECK(e.px==r.x+1280*256 && e.py==r.y+224*256 && e.vx==r.vx);
+            CHECK(int(e.debris.frame)==r.frame && int(e.debris.step)==r.step && int(e.debris.timer)==r.timer);
+            CHECK(push.top==bool(r.push&1) && push.depth==r.depth && push.speed==r.speed);
+            CHECK(push.side==((r.push&2) ? 1 : (r.push&4) ? -1 : 0) && push.wall==r.wall);
+            CHECK((action==RaftMotion::shed)==bool(r.shed));
+        }
+        if (mode==2 || mode==3) CHECK(raft.pieces==4);
+    }
+    for (int i=0;i<=6;++i) {
+        Entity part{Role::flotsam,0,i==6 ? 0x4cu : 0x4du,0,2,1408*256,346*256};
+        part.start_plank(i,346);
+        for (int t=0;t<100;++t) {
+            auto r=reference_plank(t,i);
+            CHECK((!t || part.step_plank())==bool(r.alive));
+            if (!r.alive) break;
+            CHECK(part.px==r.x+1280*256 && part.py==r.y+224*256);
+            CHECK(part.vx==r.vx && part.vy==r.vy && int(part.debris.frame)==r.frame);
+        }
+    }
+    for (Word kind:{0x43,0x46}) {
+        Entity e{kind==0x43 ? Role::spit : Role::flyer,0,kind,0,3,0,0};
+        e.flight.damage.finish(true);
+        CHECK(e.kind==kind && !e.flight.damage.flash);
+        for (int t=0;t<6;++t) {
+            auto r=reference_flight_hit(t,kind);
+            if (e.role==Role::debris) CHECK(e.step_debris());
+            else CHECK(e.flight.process_hit(e)==(t==0));
+            CHECK(int(e.kind)==r.kind && bool(e.flight.damage.flash)==bool(r.flash));
+            CHECK(int(e.flight.damage.pause)==r.pause);
+            CHECK((e.role==Role::debris)==(t>=3));
+            if (e.role==Role::debris) CHECK(int(e.debris.frame)==r.frame);
+        }
+    }
+    auto shot_room=room;
+    for (int y=0;y<25;++y) shot_room.terrain[y*64+10].attribute=3;
+    grid=&shot_room;
+    for (unsigned row=0;row<3;++row) {
+        Entity shot{Role::spit,1,0x43,row,3,192*256,144*256};
+        for (int tick=0;tick<150;++tick) {
+            auto r=reference_spit(tick,row,terrain);
+            const bool active=shot.step_spit(shot_room);
+            CHECK(active==bool(r.state));
+            if (!active) break;
+            CHECK(shot.px==r.x && shot.py==r.y && shot.vx==r.vx && shot.vy==r.vy);
+            CHECK(shot.delay+1==r.state && int(shot.debris.frame)==r.frame);
+            CHECK(int(shot.debris.step)==r.step && int(shot.debris.timer)==r.timer);
+        }
+        CHECK(shot.delay);
+    }
+    grid=&room;
+    FlightSource source;
+    for (int tick=0;tick<1200;++tick) {
+        bool busy=tick%137<20,available=tick%73>18;
+        CHECK(source.tick(busy,available)==bool(reference_emitter(tick,busy,available)));
+    }
+    for (int camera:{512,1503,1504,1536}) for (int player:{63,64,128,191,192}) for (bool left:{false,true}) {
+        Flight flight;
+        Entity e{Role::flyer,0,0x46,0,3,0,0};
+        for (int tick=0;tick<384;++tick) {
+            auto r=reference_flight(tick,camera,player,left);
+            flight.tick(e,camera,1536,camera+player,128,left);
+            CHECK(e.px-camera*256==r.x && e.py==r.y);
+            CHECK(e.vx==r.vx && e.vy==r.vy && flight.left==r.left);
+            CHECK(int(flight.pose.frame)==r.frame && int(flight.pose.timer)==r.timer && int(flight.pose.step)==r.step);
+        }
+    }
+    unsigned walls=0;
+    for (const auto& wall:castle.events) if (wall.behavior==0x97 && wall.type==Type::object) {
+        ++walls;
+        auto expected=reference_wall(wall.argument);
+        CHECK(expected.last==expected.first+1 && expected.mask==(1<<wall.argument));
+        auto room=castle;
+        auto& events=room.events;
+        events.erase(std::remove_if(events.begin(),events.end(),[&](const Event& e){
+            return e.type!=Type::start && e.id!=wall.id;
+        }),events.end());
+        // Approach on the compiled town terrain with other spawns disabled.
+        const int direction=wall.argument==0 ? 1 : -1;
+        const int x=int(wall.x)-direction*48;
+        const int feet=wall.y+(wall.argument==2 ? 40 : 16);
+        for (auto& e:events) if (e.type==Type::start) { e.x=x; e.y=feet; }
+        Play player(room);
+        bool broken=false;
+        for (int i=0;i<60 && !broken;++i) {
+            player.step({direction,0,false,i==0});
+            int chips=0;
+            for (const auto& o:player.entities()) {
+                if (o.role==Role::rubble) {
+                    CHECK(o.argument<6 && o.vx==expected.vx[o.argument] && o.vy==expected.vy[o.argument]);
+                    CHECK(int(o.debris.frame)==expected.frame[o.argument]);
+                    ++chips;
+                }
+                if (o.role==Role::drop) {
+                    CHECK(int(o.kind)==expected.reward && o.delay==expected.delay-1);
+                    broken=true;
+                }
+            }
+            if (broken) CHECK(chips==6);
+        }
+        CHECK(broken);
+        for (int i=0;i<120;++i) player.step({});
+        for (auto& cell:wall.changes[1]) {
+            CHECK(room.background[cell.index].pattern==cell.tile.pattern);
+            CHECK(room.terrain[cell.index].attribute==cell.terrain.attribute);
+        }
+        Play reset(room);
+        for (auto& cell:wall.changes[0]) CHECK(room.background[cell.index].pattern==cell.tile.pattern);
+    }
+    CHECK(walls==3);
+    for (int x:{203,204,208,211,212}) for (int y:{169,170,171}) for (unsigned held:{0,16}) {
+        Entity secret{Role::decoration,0,0x3c,0,2,1056*256,352*256};
+        for (int t=0;t<170;++t) {
+            auto pressed=t==1 ? held : 0;
+            auto r=reference_secret(t,x,y,pressed);
+            ++secret.age;
+            CHECK(secret.step_secret(x+1024,y+224,pressed)==bool(r.forced));
+            CHECK(int(secret.debris.frame)==r.frame && int(secret.debris.timer)==r.timer && int(secret.debris.step)==r.step);
+            CHECK(secret.x()==1024+r.x && secret.y()==224+r.y);
+        }
+    }
+    int passages=0;
+    for (const auto& wall:castle.events) if (wall.type==Type::object && wall.behavior==0xc2) {
+        auto area=castle;
+        auto& events=area.events;
+        events.erase(std::remove_if(events.begin(),events.end(),[&](const Event& e){
+            return e.type!=Type::start && e.id!=wall.id;
+        }),events.end());
+        for (auto& e:events) if (e.type==Type::start) { e.x=wall.x-48; e.y=wall.y+48; }
+        Play player(area);
+        auto initial=reference_passage(wall.argument,0);
+        auto verify=[&](unsigned pass) {
+            CHECK(wall.changes[pass].size()==32);
+            for (const auto& c:wall.changes[pass]) {
+                CHECK(area.background[c.index].pattern==c.tile.pattern);
+                CHECK(area.background[c.index].palette==c.tile.palette);
+                CHECK(area.terrain[c.index].attribute==c.terrain.attribute);
+            }
+        };
+        verify(0);
+        for (int pass=1;pass<=2;++pass) {
+            auto expected=reference_passage(wall.argument,pass);
+            CHECK(expected.script==initial.script+pass);
+            bool changed=false;
+            for (int i=0;i<90 && !changed;++i) {
+                player.step({0,0,false,i==0});
+                const Entity* piece=nullptr;
+                int chips=0;
+                for (const auto& o:player.entities()) {
+                    if (o.role==Role::masonry) piece=&o;
+                    if (o.role==Role::rubble && !o.age) ++chips;
+                }
+                if (!chips) continue;
+                CHECK(chips==expected.chips && bool(piece)==bool(expected.kind));
+                if (piece) {
+                    CHECK(piece->px-int(wall.x)*256==expected.x-initial.x);
+                    CHECK(piece->py-int(wall.y)*256==expected.y-initial.y);
+                    CHECK(int(piece->immunity)==expected.delay-1);
+                }
+                changed=true;
+            }
+            CHECK(changed);
+            verify(pass);
+            for (int i=0;i<60;++i) player.step({});
+        }
+        verify(2);
+        Play reset(area);
+        verify(0);
+        ++passages;
+    }
+    CHECK(passages==3);
     static int ox,oy;
     auto stair_grid=[](int x,int y)->unsigned char {
         return Footing{castle}.tile(x+ox,y+oy);
@@ -185,6 +417,38 @@ int main() {
         const int length=event.argument,dir=event.behavior ? 1 : -1;
         ox=(int(event.x)+std::min(0,dir*length)-40)&~7;
         oy=int(event.y)-48;
+        for (int d=8;d<length-8;d+=8) for (int offset=0;offset<8;++offset)
+        for (int facing:{-1,1}) for (int held:{0,16}) for (bool strike:{false,true})
+        for (int lift:{0,8}) {
+            const int x=int(event.x)+dir*d+offset,feet=int(event.y)+d+3-lift;
+            CHECK(Footing{castle}.can_drop(x,feet,oy)==bool(reference_drop(x-ox,feet-oy,stair_grid)));
+            int px=x*256+128,py=feet*256+64;
+            Animation a;
+            a.number=strike ? 11 : 1;
+            a.timer=3;
+            Stair landing;
+            auto r=reference_mark(x-ox,feet-oy,facing<0,held,strike,stair_grid);
+            bool landed=landing.land(castle,px,py,facing,held,strike,a);
+            CHECK(landed==(r.state!=3));
+            CHECK(px==r.px+ox*256 && py==r.py+oy*256);
+            if (!landed) continue;
+            CHECK(landing.state==r.state);
+            if (!landing.state) continue;
+            if (!strike && Footing{castle}.floor(x,feet,facing<0)<0) {
+                int hx=x*256+128,hy=feet*256+64;
+                Hurt knock;
+                knock.start(3,0,false);
+                knock.phase=2; knock.vy=256;
+                Animation pose;
+                auto result=knock.step(castle,hx,hy,facing,pose,held,oy);
+                auto original=reference_hurt_mark(x-ox,feet-oy,facing<0,held,stair_grid);
+                CHECK(result && result->state==original.state && int(pose.frame)==original.frame);
+                CHECK(hx==original.px+ox*256 && hy==original.py+oy*256);
+                CHECK(knock.vx==original.vx && knock.vy==original.vy);
+            }
+            CHECK(landing.phase==r.phase && a.number==unsigned(r.animation));
+            CHECK(a.frame==unsigned(r.frame) && a.timer==unsigned(r.timer));
+        }
         for (bool down:{false,true}) for (bool reverse:{false,true}) for (bool strike:{false,true}) {
             int x=int(event.x)+(down ? 0 : dir*length);
             int feet=int(event.y)+(down ? 0 : length);
@@ -219,15 +483,18 @@ int main() {
         }
     }
     CHECK(climbs==56);
-    for (int state:{0,1,2,3,4,5,6,7,8,10}) for (int phase:{0,1}) for (bool left:{false,true}) {
+    World flat=room;
+    for (int y=0;y<25;++y) flat.terrain[y*64+10].attribute=0;
+    auto plain=[](int,int y)->unsigned char {return y>=200 ? 3 : 0;};
+    for (int kind:{1,2,3}) for (int state:{0,1,2,3,4,5,6,7,8,10}) for (int phase:{0,1}) for (bool left:{false,true}) {
         int feet=(state==3 || state==4) ? 152 : 200;
-        int px=152*256,py=feet*256;
+        int px=(kind==3 ? (left ? 40 : 216) : 152)*256,py=feet*256;
         Animation pose;
         Hurt hurt;
-        hurt.start(state,phase,left);
+        hurt.start(state,phase,left,kind);
         for (int i=0;i<100 && hurt.active;++i) {
-            auto r=reference_hurt(i,state,phase,left,feet,terrain);
-            hurt.step(room,px,py,1,pose);
+            auto r=reference_hurt(kind,i,state,phase,left,feet,kind==3 ? +plain : +terrain);
+            hurt.step(kind==3 ? flat : room,px,py,1,pose);
             CHECK(px==r.px && py==r.py);
             CHECK(hurt.vx==r.vx && hurt.vy==r.vy);
             CHECK(int(pose.frame)==r.frame);
@@ -235,6 +502,39 @@ int main() {
         }
         CHECK(!hurt.active);
     }
+    grid=&flat;
+    for (unsigned piece:{0,1}) for (bool left:{false,true}) {
+        Entity part{Role::remains,0,0x4f,piece,2,128*256,176*256};
+        auto first=reference_remains(0,piece,left,terrain);
+        part.vx=first.vx; part.vy=first.vy; part.delay=piece ? 112 : 240;
+        for (int tick=1;tick<=240;++tick) {
+            auto r=reference_remains(tick,piece,left,terrain);
+            CHECK(part.step_remains(flat)==bool(r.puff));
+            CHECK((part.age<0)==(r.kind==0));
+            if (!r.kind) break;
+            CHECK(part.px==r.x && part.py==r.y && part.vx==r.vx && part.vy==r.vy);
+            CHECK(part.kind==unsigned(r.kind) && part.debris.frame==unsigned(r.frame));
+            if (part.kind!=0x4f) break;
+        }
+    }
+    for (int mode=0;mode<16;++mode) {
+        Entity e{Role::walker,1,0x4e,0xcc,2,176*256,104*256};
+        auto& w=e.walker;
+        for (int t=0;t<420;++t) {
+            const int x=(mode&1) ? 200 : 56+(t/35%3)*40;
+            const int speed=(mode&2) ? (t%140<70 ? -256 : 256) : 0;
+            bool left=mode&4, air=mode&8, attack=t%53<32,down=t%71<30;
+            auto r=reference_big(t,x,speed,left,air,attack,down,terrain);
+            auto a=w.big(e,flat,x,speed,0,left,air,attack,down);
+            CHECK(r.script==(a==Walker::conceal ? 4 : a==Walker::emerge ? 5 : -1));
+            CHECK(e.px==r.x && e.py==r.y && e.vx==r.vx && e.vy==r.vy);
+            CHECK(int(w.state)==r.state && int(w.phase)==r.phase && w.left==r.left);
+            CHECK(int(w.pose.frame)==r.frame && int(w.pose.step)==r.step && int(w.pose.timer)==r.timer);
+            CHECK(w.dx==r.dx && w.dy==r.dy && w.half_w==r.w && w.half_h==r.h);
+            if (e.x()<32 || e.x()>225) break;
+        }
+    }
+    grid=&room;
     Footing footing{room};
     for (int x=56;x<=112;++x) for (int y=160;y<224;++y)
         for (bool left:{false,true}) for (int posture=0;posture<3;++posture) {

@@ -9,6 +9,12 @@ extern "C" {
 #include <stdexcept>
 
 namespace singular {
+void Stats::add_points(int points) {
+    const int old=score;
+    score=std::min(999999,score+points);
+    if (((old/1000%10)^(score/1000%10))&10) stock=std::min(99,stock+1);
+}
+
 void Pickup::overlap(Entity& e,int x,int y,int half_w,int half_h,int scroll_x,int scroll_y) {
     const auto& record=object_data_stage2.records[e.kind-0x81];
     int w=e.kind==0x83 ? 4 : record.hitbox_half_w;
@@ -23,11 +29,7 @@ void Pickup::overlap(Entity& e,int x,int y,int half_w,int half_h,int scroll_x,in
 bool Pickup::tick(Entity& e,const World& world,int scroll_y,Stats& stats,int player_px,int player_py,bool left) {
     if (e.kind==0x9f) {
         if (!state) {
-            const int old=stats.score;
-            stats.score=std::min(999999,old+object_data_stage2.item_pickup_score[timer]);
-            // Bits 3 and 1 of the decimal thousands digit mark extra lives.
-            if (((old/1000%10)^(stats.score/1000%10))&10)
-                stats.stock=std::min(99,stats.stock+1);
+            stats.add_points(object_data_stage2.item_pickup_score[timer]);
             frame=object_data_stage2.item_pickup_frame[timer];
             picture=24;
             e.vy=-512;
@@ -42,7 +44,7 @@ bool Pickup::tick(Entity& e,const World& world,int scroll_y,Stats& stats,int pla
         }
         return true;
     }
-    if (!(e.kind>=0x83 && e.kind<=0x88) && !(e.kind>=0x8c && e.kind<=0x92))
+    if (e.kind!=0x8b && !(e.kind>=0x83 && e.kind<=0x88) && !(e.kind>=0x8c && e.kind<=0x92))
         throw std::runtime_error("unsupported pickup kind");
     if (!state && object_data_stage2.item_change_kind[stats.item]==e.kind)
         e.kind=0x84;
@@ -66,6 +68,17 @@ bool Pickup::tick(Entity& e,const World& world,int scroll_y,Stats& stats,int pla
             e.py=player_py-8*256;
             e.vx=object_data_stage2.item_change_throw[left];
             e.vy=-320;
+            return true;
+        }
+        if (e.kind==0x8b) {
+            if (stats.health<0x5c) {
+                stats.health=std::min(0x5c,stats.health+0x28);
+                return false;
+            }
+            timer=3;
+            e.kind=0x9f;
+            state=0;
+            taken=false;
             return true;
         }
         if (e.kind>=0x85) {

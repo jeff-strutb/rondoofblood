@@ -1,4 +1,6 @@
 #include "play.hpp"
+#include "pieces.hpp"
+#include "footing.hpp"
 #include <algorithm>
 #include <cmath>
 extern "C" {
@@ -12,7 +14,17 @@ namespace {
 constexpr int unit=256;
 Word frame(const Entity& e) {
     switch (e.role) {
+    case Role::raft: return raft_base+e.debris.frame-1;
+    case Role::flotsam: return plank_base+e.debris.frame-0x31;
+    case Role::remains: return big_base+e.debris.frame;
+    case Role::puff: return item_base+e.debris.frame;
+    case Role::serpent: return serpent_base+e.serpent.head.frame;
+    case Role::spit: return (e.delay ? item_base : serpent_base)+e.debris.frame;
+    case Role::flyer: return flight_base+e.flight.pose.frame-0x45;
+    case Role::masonry: return 0;
+    case Role::rubble: return item_base+e.debris.frame;
     case Role::decoration:
+        if (e.kind==0x3c) return e.debris.frame ? secret_base+e.debris.frame-0x1c : 0;
         if (e.kind==0x2d) return rise_base+e.debris.frame-0x4e;
         return picture_base+e.debris.frame;
     case Role::breakable:
@@ -26,10 +38,29 @@ Word frame(const Entity& e) {
         return item_base+e.pickup.frame;
     case Role::block: return walker_base+e.block.pose.frame;
     case Role::guard:
-    case Role::walker: return walker_base+e.walker.pose.frame;
+    case Role::walker: return (e.kind==0x4e ? big_base : walker_base)+e.walker.pose.frame;
     }
     throw std::runtime_error("unknown pose");
 }
+}
+
+bool Entity::step_secret(int player_x,int player_y,unsigned pressed) {
+    if (age==1) { rest_x=x(); rest_y=y(); return false; }
+    if (!delay) {
+        // The controller is at (32,128) in the original entry. The trigger
+        // uses the player centre at X 204..211 and Y 170 in that same row.
+        const int local_x=player_x-rest_x+32;
+        if (local_x>=204 && local_x<212 && player_y==rest_y+42 && (pressed&16)) {
+            px=player_x*unit;
+            py=(player_y-40)*unit;
+            delay=1;
+            debris={};
+        }
+        return false;
+    }
+    if (debris.play(stage2_data.c_wait_list)!=Sequence::ended) return true;
+    delay=0; debris.frame=0;
+    return false;
 }
 
 void Entity::animate_picture(Word& random) {
@@ -48,6 +79,25 @@ void Entity::animate_picture(Word& random) {
     }
 }
 
+bool Flight::process_hit(Entity& e) {
+    const bool killed=damage.apply(e.kind);
+    if (killed) {
+        const auto number=object_data_stage2.records[e.kind-1].hit_status&7;
+        if (number==0 || number==7) throw std::runtime_error("unexpected flight death");
+        e.kind=0x9b+number-1;
+    }
+    // Preserve the last pose until the object loop can dispatch debris.
+    if (damage.pause) --damage.pause;
+    else if (damage.health<0) {
+        if (e.role==Role::spit) e.slot=17+e.flags;
+        e.role=Role::debris;
+        e.debris={};
+        e.age=0;
+        e.step_debris();
+    }
+    return killed;
+}
+
 bool Entity::step_debris() {
     const unsigned index=kind-0x9b;
     if (index>=OBJECT_DEBRIS_KINDS) throw std::runtime_error("invalid debris kind");
@@ -63,11 +113,20 @@ bool Entity::step_debris() {
 namespace {
 bool intersects(const Entity& e,int x,int y,int facing,const PlayerHitbox& box) {
     const auto& record=object_data_stage2.records[e.kind-1];
-    const bool walker=e.kind==0x22;
+    const bool walker=e.kind==0x22 || e.kind==0x4e;
     int ox=e.x()+(walker ? (e.walker.left ? -e.walker.dx : e.walker.dx) : 0);
     int oy=e.y()+(walker ? e.walker.dy : 0);
     int w=walker ? e.walker.half_w : record.hitbox_half_w;
     int h=walker ? e.walker.half_h : (e.kind==0x30 || e.kind==0x9c) ? 22 : record.hitbox_half_h;
+    if (e.role==Role::serpent) {
+        ox+=e.serpent.dx; oy+=e.serpent.dy;
+        w=e.serpent.w; h=e.serpent.h;
+    }
+    if (e.role==Role::masonry) {
+        const auto& piece=town_piece(e.argument);
+        w=piece.half_w;
+        h=piece.half_h;
+    }
     return std::abs(ox-x-facing*box.dx)<w+box.half_w && std::abs(oy-y-box.dy)<h+box.half_h;
 }
 }
@@ -78,8 +137,8 @@ bool Play::strikes(const Entity& e) {
     const auto& record=object_data_stage2.records[e.kind-1];
     if (record.hitbox_on>=2) {
         whip.pending=true;
-        whip.ox=e.x()+(e.kind==0x22 ? (e.walker.left ? -e.walker.dx : e.walker.dx) : 0);
-        whip.oy=e.y()+(e.kind==0x22 ? e.walker.dy : 0);
+        whip.ox=e.x()+((e.kind==0x22 || e.kind==0x4e) ? (e.walker.left ? -e.walker.dx : e.walker.dx) : 0);
+        whip.oy=e.y()+((e.kind==0x22 || e.kind==0x4e) ? e.walker.dy : 0);
         whip.wx=x()+facing*box.dx;
         whip.wy=feet()-22+box.dy;
     }
@@ -88,14 +147,62 @@ bool Play::strikes(const Entity& e) {
 
 void Play::contact(const Entity& e) {
     const auto& box=player_data.animation_hitbox[player_data.animation_hitbox_index[pose()]];
+    if (e.role==Role::serpent && !recovery && !pending_damage && e.serpent.remaining==0) {
+        const auto& s=e.serpent;
+        const auto& base=object_data_stage2.records[0x24];
+        if (std::abs(s.base_x/256-4-x()-facing*box.dx)<base.hitbox_half_w+box.half_w &&
+            std::abs(s.base_y/256+32-feet()+22-box.dy)<base.hitbox_half_h+box.half_h) {
+            hitter_x=s.base_x/256;
+            pending_kind=base.byte_0&7;
+            pending_damage=base.byte_1;
+            pending_time=player_data.hit_invulnerable_frames[pending_kind];
+            return;
+        }
+    }
     if (recovery || pending_damage || !intersects(e,x(),feet()-22,facing,box)) return;
     const auto& record=object_data_stage2.records[e.kind-1];
     hitter_x=e.x();
-    pending_damage=record.byte_1;
-    pending_time=player_data.hit_invulnerable_frames[record.byte_0&7];
+    pending_kind=e.kind==0x4e ? e.walker.touch : record.byte_0&7;
+    pending_damage=e.kind==0x4e ? e.walker.value : record.byte_1;
+    pending_time=player_data.hit_invulnerable_frames[pending_kind];
 }
 
-void Play::encounters(int previous_scroll) {
+Word Play::flight_drop(const Entity& target,int camera,Word kind) {
+    const auto& data=object_data_stage2;
+    const auto group=(data.records[kind-1].hit_reaction>>2)&7;
+    if (!group || advance_random(random)>=data.drop_chance_limits[group-1]) return 0;
+    DropRoll roll;
+    for (const auto& o:objects) {
+        if (o.age<0) continue;
+        if (o.slot>=0) {
+            if (o.slot==0) roll.slots[9]=o.y()-scroll_y;
+            if (o.slot==1) roll.slots[10]=&o==&target ? kind : o.kind;
+            if (o.slot==2) roll.slots[11]=o.x()-camera;
+            if (o.slot==3) roll.slots[12]=o.y()-scroll_y;
+        } else if (o.bank==target.bank) {
+            const auto event=std::find_if(world.events.begin(),world.events.end(),
+                [&](const Event& e){return e.id==o.id;});
+            if (event==world.events.end()) continue;
+            switch (event->slot) {
+            case 0x10: roll.slots[0]=o.debris.step; break;
+            case 0x20: roll.slots[1]=o.light.pose.timer; break;
+            case 0x11: roll.slots[2]=o.y()-scroll_y; break;
+            case 0x12: roll.slots[3]=o.px&255; break;
+            case 0x13: roll.slots[4]=o.y()-scroll_y; break;
+            case 0x14: roll.slots[5]=o.x()-camera; break;
+            case 0x15: roll.slots[6]=o.kind; break;
+            case 0x16: roll.slots[7]=o.kind; break;
+            case 0x17: roll.slots[8]=o.px&255; break;
+            }
+        }
+    }
+    const auto& animation=swing>=0 ? attack : jumping ? air.pose : motion;
+    const unsigned index=(group-1)*16+roll.index(target.x()-camera,x()-camera,animation.number,animation.timer);
+    if (index>=data.drop_item_count) throw std::runtime_error("invalid flight drop");
+    return data.drop_item_kinds[index];
+}
+
+void Play::encounters(int previous_scroll,bool scrolling) {
 
     for (Word id : activation.advance({scroll_x,scroll_y})) {
         const auto& e=*std::find_if(world.events.begin(),world.events.end(),
@@ -103,9 +210,14 @@ void Play::encounters(int previous_scroll) {
         if (e.type!=Type::object && e.type!=Type::candle) continue;
         const Word kind=e.behavior&127;
         Role role;
-        if (kind==1 || kind==0x30 || kind==0x31) role=Role::breakable;
-        else if (kind==0x20 || kind==0x3f || kind==0x2d) role=Role::decoration;
+        if (kind==0x2b) role=Role::raft;
+        else if (kind==0x24) role=Role::serpent;
+        else if (kind==0x17 || kind==0x42) role=Role::masonry;
+        else if (kind==1 || kind==0x30 || kind==0x31) role=Role::breakable;
+        else if (kind==0x20 || kind==0x3c || kind==0x3f || kind==0x2d) role=Role::decoration;
+        else if (kind==0x4e) role=Role::walker;
         else if (kind==0x22) role=e.argument && e.argument<128 ? Role::guard : Role::walker;
+        else if (kind==0x45) { emitters.push_back({&e,{}}); continue; }
         else if (kind==0x21) { spawners.push_back({&e,{}}); continue; }
         else continue;
         objects.push_back({role,id,kind,e.argument,e.resource,int(e.x)*unit,int(e.y)*unit});
@@ -114,7 +226,7 @@ void Play::encounters(int previous_scroll) {
     }
     unsigned loose=0,released=0;
     for (const auto& obj:objects) if (obj.slot>=0) {
-        if (obj.role==Role::walker || obj.role==Role::fragment) loose|=1u<<obj.slot;
+        if (obj.role==Role::flotsam || obj.role==Role::remains || obj.role==Role::puff || obj.role==Role::drop || obj.role==Role::flyer || obj.role==Role::walker || obj.role==Role::fragment || obj.role==Role::rubble) loose|=1u<<obj.slot;
         if (obj.role==Role::debris) {
             if (obj.slot>=16) released|=1u<<(obj.slot-16);
             else loose|=1u<<obj.slot;
@@ -133,21 +245,223 @@ void Play::encounters(int previous_scroll) {
         objects.back().slot=slot;
     }
 
+    unsigned shots=0;
+    for (const auto& o:objects) if (o.role==Role::spit) shots|=1u<<o.flags;
+    for (auto& emitter:emitters) {
+        const auto& source=*emitter.source;
+        if (x()<int(source.scroll_start) || x()>=int(source.scroll_end)+256) continue;
+        const bool occupied=std::any_of(objects.begin(),objects.end(),[&](const Entity& o) {
+            return o.kind==0x24 && o.bank==source.resource;
+        });
+        int slot=0;
+        while (slot<16 && (loose&(1u<<slot))) ++slot;
+        if (!emitter.state.tick(occupied,slot<16)) continue;
+        loose|=1u<<slot;
+        Entity flyer{Role::flyer,source.id,0x46,0,source.resource,0,0};
+        flyer.slot=slot;
+        objects.push_back(flyer);
+    }
     std::vector<Entity> created;
     for (auto& e : objects) {
         if (e.age<0) continue;
+        if (e.role==Role::flotsam) {
+            if (!e.step_plank()) e.age=-1;
+            continue;
+        }
+        if (e.role==Role::raft) {
+            int slot=0;
+            while (slot<16 && (loose&(1u<<slot))) ++slot;
+            const Footing terrain{world};
+            bool column=false;
+            for (int i:{0,-8,8}) column|=terrain.tile(x()+i,feet())!=0;
+            auto action=e.raft.step(e,platform,x(),feet()-22,vx,vy,column,
+                                    scrolling,slot<16);
+            if (action==RaftMotion::idle) continue;
+            const bool broken=action==RaftMotion::breakup;
+            if (broken) e.age=-1;
+            for (int i=0;i<(broken ? 6 : 1);++i) {
+                Entity part{Role::flotsam,e.id,broken ? 0x4du : 0x4cu,0,e.bank,
+                            e.x()*unit,e.y()*unit};
+                part.start_plank(i,e.rest_y);
+                if (!broken) {
+                    part.slot=slot;
+                    loose|=1u<<slot;
+                }
+                created.push_back(part);
+            }
+            continue;
+        }
+        if (e.role==Role::serpent) {
+            auto& s=e.serpent;
+            if (s.damage.apply(e.kind)) {
+                s.dead=true;
+                counters.add_points(object_data_stage2.kind_scores[e.kind-0x20]);
+            }
+            if (s.damage.pause) {
+                --s.damage.pause;
+                s.damage.finish(false);
+                if (!s.dead) contact(e);
+                continue;
+            }
+            const int distance=unsigned(e.x()-scroll_x)<256 ? std::abs(x()-e.x()) : 255;
+            auto action=s.tick(e,distance,random,tick);
+            if (action==Serpent::clear) { e.age=-1; continue; }
+            if (action==Serpent::launch) {
+                unsigned number=0;
+                for (unsigned slot=0;slot<6 && number<3;++slot) {
+                    if ((shots&(1u<<slot)) || (released&(2u<<slot))) continue;
+                    shots|=1u<<slot;
+                    Entity spit{Role::spit,e.id,0x43,number++,e.bank,e.px,e.py};
+                    spit.flags=slot;
+                    spit.step_spit(world);
+                    created.push_back(spit);
+                }
+            }
+            if (action==Serpent::splash) {
+                int slot=0;
+                while (slot<16 && (loose&(1u<<slot))) ++slot;
+                if (slot<16) {
+                    const auto& speed=stage2_data.a_drip_speeds[s.drip];
+                    Entity drip{Role::debris,e.id,0x9e,0,e.bank,e.px+std::int8_t(speed.x)*unit,e.py+std::int8_t(speed.y)*unit};
+                    loose|=1u<<slot;
+                    drip.slot=slot;
+                    drip.step_debris();
+                    created.push_back(drip);
+                }
+            }
+            const bool struck=!s.dead && strikes(e);
+            s.damage.finish(struck);
+            if (!s.dead && !struck) contact(e);
+            continue;
+        }
+        if (e.role==Role::spit || e.role==Role::flyer) {
+            const auto original=e.kind;
+            int camera=scroll_x;
+            const Event* source=nullptr;
+            if (e.role==Role::flyer) {
+                source=std::find_if(emitters.begin(),emitters.end(),
+                    [&](const Emitter& entry){return entry.source->id==e.id;})->source;
+                camera=std::clamp(scroll_x,int(source->scroll_start),int(source->scroll_end));
+            }
+            if (e.flight.process_hit(e)) {
+                counters.add_points(object_data_stage2.kind_scores[original-0x20]);
+                if (Word reward=flight_drop(e,camera,original)) {
+                    int slot=0;
+                    while (slot<16 && (loose&(1u<<slot))) ++slot;
+                    if (slot<16) {
+                        loose|=1u<<slot;
+                        Entity drop{Role::drop,e.id,reward,0,e.bank,e.px,e.py};
+                        drop.slot=slot;
+                        created.push_back(drop);
+                    }
+                }
+            }
+            if (e.flight.damage.health<0) continue;
+            if (source) {
+                e.flight.tick(e,camera,source->scroll_end,x(),feet()-22,facing_left());
+                if (e.x() < -32 || e.x()>=int(world.width*8)+32) e.age=-1;
+            } else if (!e.step_spit(world) || e.x()<0) e.age=-1;
+            if (e.age>=0 && !e.delay) {
+                const bool struck=strikes(e);
+                e.flight.damage.finish(struck);
+                if (!struck) contact(e);
+            }
+            continue;
+        }
+        if (e.role==Role::puff) {
+            e.py-=3*unit;
+            if (e.debris.play(stage2_data.b_puff_list)==Sequence::ended) e.age=-1;
+            continue;
+        }
+        if (e.role==Role::remains) {
+            if (e.step_remains(world)) {
+                int slot=0;
+                while (slot<16 && (loose&(1u<<slot))) ++slot;
+                if (slot<16) {
+                    Entity puff{Role::puff,e.id,0x50,0,e.bank,e.px,e.py};
+                    puff.walker.left=e.walker.left;
+                    puff.slot=slot;
+                    loose|=1u<<slot;
+                    created.push_back(puff);
+                }
+            }
+            continue;
+        }
         if (e.role==Role::fragment) { e.step_fragment(); continue; }
         if (e.role==Role::debris) {
             if (!e.step_debris()) e.age=-1;
             continue;
         }
         ++e.age;
-        if (e.role==Role::decoration) { e.animate_picture(random); continue; }
+        if (e.role==Role::rubble) {
+            if (e.y()-scroll_y>=256) { e.age=-1; continue; }
+            e.vy+=0x38;
+            e.px+=e.vx;
+            e.py+=e.vy;
+            continue;
+        }
+        if (e.role==Role::masonry) {
+            const auto& piece=town_piece(e.argument);
+            const auto& route=town_route();
+            const unsigned entry=piece.row*16+e.delay;
+            if (entry>=route.piece_entry_bytes) throw std::runtime_error("bad masonry hit");
+            const auto accepted=e.kind==0x42 ? stage2_data.c_piece_takes_hit[entry] : route.piece_entries[entry];
+            if (!accepted) {
+                if (e.immunity) --e.immunity;
+                else e.delay=strikes(e) ? 5 : 0;
+                continue;
+            }
+            const auto source=std::find_if(world.events.begin(),world.events.end(),
+                [&](const Event& event){return event.id==e.id;});
+            world.apply(*source,++e.breaks);
+            int slot=0;
+            for (Word row=0;row<6;++row) {
+                while (slot<16 && (loose&(1u<<slot))) ++slot;
+                if (slot==16) break;
+                loose|=1u<<slot;
+                Entity chip{Role::rubble,e.id,0x9a,row,e.bank,e.px,e.py};
+                chip.slot=slot;
+                chip.debris.frame=object_data_stage2.item_thrown_frame[1];
+                chip.vx=object_data_stage2.item_thrown_vx[row];
+                chip.vy=object_data_stage2.item_thrown_vy[row];
+                created.push_back(chip);
+            }
+            if (e.breaks<piece.breaks) {
+                const auto speed=stage2_data.c_piece_speeds[e.argument][e.breaks-1];
+                e.vx=speed.vx; e.vy=speed.vy;
+                e.px+=e.vx; e.py+=e.vy;
+                e.delay=0; e.immunity=0x18-1;
+                continue;
+            }
+            if (!piece.kind) { e.age=-1; continue; }
+            e.kind=piece.kind;
+            e.role=Role::drop;
+            e.delay=0x18;
+            e.age=0;
+            continue;
+        }
+        if (e.role==Role::decoration) {
+            if (e.kind==0x3c) secret_pad=e.step_secret(x(),feet()-22,pressed);
+            else e.animate_picture(random);
+            continue;
+        }
         if (e.role==Role::guard || e.role==Role::walker) {
             int slot=0;
             while (slot<16 && (loose&(1u<<slot))) ++slot;
             auto& w=e.walker;
-            auto action=w.tick(e,world,x(),feet()-22,scroll_x,scroll_y,slot<16);
+            const bool big=e.kind==0x4e;
+            if (big && w.damage.apply(e.kind)) {
+                counters.add_points(object_data_stage2.kind_scores[e.kind-0x20]);
+                w.hit=true;
+            }
+            if (big && w.damage.pause) {
+                --w.damage.pause;
+                w.damage.finish(false);
+                if (!w.hit) contact(e);
+                continue;
+            }
+            auto action=big ? w.big(e,world,x(),vx,scroll_x,facing_left(),jumping,whip.active,buttons.history&64) :
+                              w.tick(e,world,x(),feet()-22,scroll_x,scroll_y,slot<16);
             if (action==Walker::conceal || action==Walker::emerge) {
                 const auto& source=*std::find_if(world.events.begin(),world.events.end(),
                     [&](const Event& event){ return event.id==e.id; });
@@ -170,6 +484,27 @@ void Play::encounters(int previous_scroll) {
                 }
             }
             if (w.state==4 && w.phase<2) continue;
+            if (big) {
+                if (action==Walker::burst) {
+                    for (const auto& b:stage2_data.a_bursts) {
+                        while (slot<16 && (loose&(1u<<slot))) ++slot;
+                        if (slot==16) break;
+                        Entity part{Role::remains,e.id,0x4f,b.start_arg,e.bank,e.px,e.py};
+                        part.walker.left=w.left;
+                        part.vx=e.x()<x() ? -b.vx : b.vx;
+                        part.vy=b.vy; part.delay=b.count;
+                        part.slot=slot;
+                        loose|=1u<<slot;
+                        created.push_back(part);
+                    }
+                    e.age=-1;
+                } else {
+                    bool struck=strikes(e);
+                    w.damage.finish(struck);
+                    if (!struck) contact(e);
+                }
+                continue;
+            }
             if (action==Walker::clear) { e.age=-1; continue; }
             if (action==Walker::follow) {
                 Entity block{Role::block,e.id,0x32,0,e.bank,e.px,e.py};
@@ -243,7 +578,16 @@ void Play::encounters(int previous_scroll) {
 std::vector<Actor> Play::actors(const Atlas& atlas) const {
     std::vector<Actor> result;
     for (const auto& e : objects) {
-        result.push_back({atlas.at(frame(e)),e.x(),e.y(),e.walker.left,e.bank,0,e.kind==0x2d});
+        if (e.role==Role::masonry || (e.role==Role::remains && e.flags && !((e.slot^tick)&1))) continue;
+        if (e.role==Role::serpent) {
+            const auto& s=e.serpent;
+            if (s.base.frame && (!s.dead || (tick&1)))
+                result.push_back({atlas.at(serpent_base+s.base.frame),s.base_x/256,s.base_y/256,false,e.bank});
+            if (s.head.frame && (!s.dead || s.remaining==64 || (tick&1)))
+                result.push_back({atlas.at(frame(e)),e.x(),e.y(),false,e.bank,s.damage.flash ? 0x86u : 0u});
+            continue;
+        }
+        result.push_back({atlas.at(frame(e)),e.x(),e.y(),e.role==Role::flyer ? e.flight.left : e.walker.left,e.bank,(e.walker.damage.flash || e.flight.damage.flash) ? 0x86u : 0u,e.kind==0x2d});
     }
     if (spark.frame)
         result.push_back({atlas.at(spark_base+spark.frame-0x7d),spark.x,spark.y,false});

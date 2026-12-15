@@ -1,4 +1,5 @@
 #include "import.hpp"
+#include "pieces.hpp"
 #include <stdexcept>
 extern "C" {
 #include "data/terrain_data.h"
@@ -17,34 +18,46 @@ struct Lane {
 };
 constexpr Lane lanes[] = {{0,0,0}, {1,1,1}, {1,3,0}, {1,5,1}, {1,7,2}, {2,2,1}};
 
-// Stage 1 town scripts 0..3 are absolute tile writes on the top row.
-void compile_concealment(Event& e,const Placement& p,const TerrainRoute& route,Word width) {
+// Resolve the original 64-column video map addresses to absolute town cells.
+void compile_changes(Event& e,const Placement& p,const TerrainRoute& route,Word width) {
     const TileScriptRoute* scripts=nullptr;
     for (const auto& r:tile_script_routes)
         if (stage_same_route(route.stage,r.stage)) scripts=&r;
-    const unsigned first=(e.argument>>4)&7;
-    if (!scripts || first+1>=scripts->count || p.layout!=1)
-        throw std::runtime_error("unmapped walker tile script");
-    for (unsigned pass=0;pass<2;++pass) {
+    const auto* piece=(e.behavior==0x97 || e.behavior==0xc2) ? &town_piece(e.argument) : nullptr;
+    const unsigned first=piece ? piece->script : (e.argument>>4)&7;
+    const unsigned last=piece ? piece->breaks : 1;
+    if (!scripts || first+last>=scripts->count || p.layout!=1)
+        throw std::runtime_error("unmapped town tile script");
+    for (unsigned pass=0;pass<=last;++pass) {
         const auto& script=scripts->scripts[first+pass];
         Word x=script.start.column, y=script.start.row;
-        if (x*8+16!=(e.x-p.column*8+p.left*8) || y*8+24!=(e.y-p.row*8+p.top*8))
-            throw std::runtime_error("walker script origin differs from source placement");
+        const Word anchor=e.x-p.column*8+p.left*8-(piece ? piece->half_w : 16);
+        x+=anchor/512*64;
+        const Word above=piece ? piece->half_h : e.behavior==0x4e ? 32 : 24;
+        const Word source_y=e.y-p.row*8+p.top*8;
+        const Word full_y=source_y+(p.rows ? 32*(source_y/224) : 0);
+        y+=((full_y-above)/512)*64;
+        if (x*8!=anchor || y*8+above!=full_y)
+            throw std::runtime_error("town script origin differs from source placement");
+        const Word first_x=x;
         unsigned palette=16,page=16;
         for (auto op=script.ops;op->kind!=TILE_OP_END;++op) {
             switch (op->kind) {
             case TILE_OP_PALETTE: palette=op->value&15; continue;
             case TILE_OP_ATTRIBUTE_LOW: page=op->value&15; continue;
-            case TILE_OP_NEXT_LINE: x=script.start.column; ++y; continue;
+            case TILE_OP_NEXT_LINE: x=first_x; ++y; continue;
+            case TILE_OP_ASCENDING: case TILE_OP_ALTERNATE_UP:
             case TILE_OP_LITERAL: case TILE_OP_REPEAT: case TILE_OP_TILES: break;
-            default: throw std::runtime_error("unsupported walker tile operation");
+            default: throw std::runtime_error("unsupported town tile operation");
             }
             bool literal=op->kind==TILE_OP_LITERAL;
             for (unsigned i=0;i<(literal ? 1u : op->count);++i,++x) {
-                if (x<p.left || y<p.top || y>=28 || x>=width-p.column+p.left)
-                    throw std::runtime_error("walker tile outside source");
-                Word index=(p.row+y-p.top)*width+p.column+x-p.left;
+                if (x<p.left || y<p.top || (p.rows && (y%32>=28 || y/32>=p.rows)) || x>=width-p.column+p.left)
+                    throw std::runtime_error("town tile outside source");
+                Word index=(p.row+y-p.top-(p.rows ? 4*(y/32) : 0))*width+p.column+x-p.left;
                 Word low=op->kind==TILE_OP_TILES ? op->tiles[i] : op->value;
+                if (op->kind==TILE_OP_ASCENDING) low+=i;
+                if (op->kind==TILE_OP_ALTERNATE_UP) low+=i&1;
                 Word pattern=(literal ? op->high&15 : page)*256+low;
                 Word colour=literal ? op->high>>4 : palette;
                 Word kind=op->kinds[i];
@@ -98,7 +111,7 @@ void import_events(World& world, const Placement& p, const TerrainSection& box,c
                 p.row * tile_size + Word(dy), 1, spawn ? 1u : (p.rows ? 224u : 256u),
                 Word(spawn ? r.kind : r.number), Word(spawn ? r.start_arg : r.target),
                 p.resource, r.handler, r.slot, r.flags, r.event});
-            if (spawn && (r.kind==0x21 || r.kind==0x34)) {
+            if (spawn && (r.kind==0x21 || r.kind==0x34 || r.kind==0x45)) {
                 const auto& source=system_sections[1];
                 if (!stage_same_route(route.stage,source.stage) || lane.entry>=source.count ||
                     !source.entries[lane.entry].present || (r.kind==0x21 && !(data.records[r.kind-1].loop_flags&1)))
@@ -109,8 +122,8 @@ void import_events(World& world, const Placement& p, const TerrainSection& box,c
                 event.scroll_start=shift+entry.x_min_screen*256;
                 event.scroll_end=shift+entry.x_max_screen*256;
             }
-            if (spawn && r.kind==0x22 && (r.start_arg&128))
-                compile_concealment(world.events.back(),p,route,world.width);
+            if (spawn && (r.kind==0x97 || r.kind==0xc2 || ((r.kind==0x22 || r.kind==0x4e) && (r.start_arg&128))))
+                compile_changes(world.events.back(),p,route,world.width);
         }
     }
 }

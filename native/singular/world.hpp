@@ -37,7 +37,7 @@ struct Event {
     Word x, y, width, height; // pixels, half-open bounds
     Word behavior, argument;
     Word resource = 0, handler = 0, slot = 0, flags = 0, progress = 0;
-    std::array<std::vector<CellChange>,2> changes{};
+    std::array<std::vector<CellChange>,3> changes{};
     Word scroll_start=0,scroll_end=0;
 };
 struct World {
@@ -49,7 +49,7 @@ struct World {
 
     World(Word columns, Word rows);
     std::size_t index(Word pixel_x, Word pixel_y) const;
-    void apply(const Event&,bool opened);
+    void apply(const Event&,unsigned pass);
     void animate(std::uint64_t tick, Word wave);
     void write(std::ostream&) const;
     static World read(std::istream&);

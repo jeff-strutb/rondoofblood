@@ -7,7 +7,7 @@
 namespace singular {
 namespace {
 constexpr Word magic = 0x4c475353; // SSGL
-constexpr Word version = 3;
+constexpr Word version = 4;
 constexpr Word max_events = 1u << 20;
 
 void require(bool valid, const char* reason) {
@@ -72,8 +72,8 @@ std::size_t World::index(Word x, Word y) const {
     return std::size_t(y / tile_size) * width + x / tile_size;
 }
 
-void World::apply(const Event& event,bool opened) {
-    for (const auto& c:event.changes[opened]) {
+void World::apply(const Event& event,unsigned pass) {
+    for (const auto& c:event.changes.at(pass)) {
         background.at(c.index)=c.tile;
         terrain.at(c.index)=c.terrain;
     }

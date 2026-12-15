@@ -26,7 +26,10 @@ town records describe the first corridor objects again. The compiler
 checks their translated position and behavior before retaining one set.
 The map stores 96 source records. The play loop handles street lights,
 candles, item drops, the street walker spawner, town guards and bouncing
-blocks. The atlas compiler resolves the original character frame uploads
+blocks. Hold Up during descent to catch ordinary stairs. Down and Jump
+on a stair check the ground below for a valid drop. Three town wall
+sections use the source tile scripts for intact and broken scenery.
+Their collision changes persist until restart. The atlas compiler resolves the original character frame uploads
 and the town's replacement lantern graphics. All actors share the map
 camera. The logical gameplay scroll controls activation even in overview.
 
@@ -44,8 +47,21 @@ all three Stage 1 breakable types, their debris, visible walkers, guards,
 blocks, both heart sizes, score pickups and subweapon exchanges.
 Additional cases exercise floor and wall probes, crouching and turning,
 whip frames, charge palettes, hit sparks, walker contact reactions and
-the two concealed walkers. The stair cases compare the original climb
-handlers on all seven paths, including reversals, pauses and attacks.
+the three concealed window encounters. The corridor tests cover the
+multipart enemy, its three projectile paths, the flyer spawner, flight
+motion and the delay between a whip hit and the first debris frame. The stair cases compare the original climb
+handlers on all seven paths, including reversals, pauses, attacks, drop
+checks and airborne landings with and without a whip swing. Knockback
+landings use the original hurt routine. The town tests strike each of
+six breakable sections on the compiled terrain with other spawns disabled.
+Three need two strikes. The tests check the intermediate opening and restart.
+Raft comparisons cover contact boundaries, swing, bobbing, blocked piece
+slots and all seven falling piece trajectories. The traversal test isolates
+the raft on the compiled map and uses jumps to break it and land below.
+The hidden Up interaction is checked at the edges of its activation range
+and through its animation and input release.
+The single-hit wall tests check tile changes, debris velocities, reward kind and
+pickup delay. Food pickup tests cover every positive health value.
 Pickup comparisons run the original item and hit-test routines with
 a controlled player hitbox. They cover motion, landing, pickup delay,
 contact on both axes, translated coordinates, the heart cap, flicker and
@@ -57,7 +73,7 @@ positions and hits. These checks cannot establish that
 the full game issues the same inputs or events on the same frames.
 
 Open verification work includes full movement and combat sequences,
-marked landings, camera movement, activation and the order of random
+camera movement, activation and the order of random
 draws. Other enemies, hazards, secret routes, bosses, music,
 HUD, item use and finished joins are still pending.
 
@@ -96,7 +112,7 @@ One directive per line, decimal fields, # comments.
   Bounds are half-open pixel rectangles. A point occupies one pixel.
   Type values follow the Type enum in world.hpp.
 
-## Binary version 3
+## Binary version 4
 
 All fields are unsigned little-endian 32-bit integers. The header holds
 the four bytes SSGL, version, tile width, tile height, event count and graphics bank count.
@@ -111,10 +127,10 @@ Two row-major grids follow, each with width times height records.
 The next array holds events in order. Each record contains ID, type,
 x, y, width, height, behavior, argument, resource, handler, slot, flags
 progress, and the start and end of the logical scroll range for a
-screen-bound spawner. Two counted lists of cell changes follow each
+screen-bound spawner or water effect. Three counted lists of cell changes follow each
 record. Each change stores the destination grid index, three background
 fields and two terrain fields. The first list restores the concealed
-scenery and the second opens it. Imported objects preserve the dispatch kind and start
+scenery. Later lists apply successive breaks or the opening of a concealed window. Imported objects preserve the dispatch kind and start
 argument. Script triggers preserve script number and target. Slot and
 progress are source metadata, independent of runtime entity identity.
 The file contains no source placement instructions.

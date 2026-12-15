@@ -44,9 +44,7 @@ int main() {
     g.colours[16] = 511;
     check(render(test, {0,0,4,1},4,1) ==
         std::vector<std::uint8_t>{255,0,0,0,255,0,0,0,255,0,0,0}, "incorrect colour channels");
-    Frame sprite{};
-    sprite[origin_y*frame_width+frame_width/2]=1;
-    sprite[origin_y*frame_width+frame_width/2+3]=1;
+    Frame sprite{0,0,4,1,{1,0,0,1}};
     g.colours[257]=7;
     Actor behind{sprite,0,0,false,1,0,true};
     auto image=render(test,{0,0,4,1},4,1,{behind});

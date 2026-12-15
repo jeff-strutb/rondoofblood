@@ -9,9 +9,24 @@ extern "C" {
 }
 
 namespace singular {
+// PlayerDistanceSum keeps the carry between additions, including when
+// subtracting complemented bytes from the original object slots.
+unsigned DropRoll::index(int x,int player,unsigned animation,unsigned timer) const {
+    const unsigned distance=unsigned(x)>=256 || unsigned(player)>=256 ? 255 :
+        unsigned(x>=player ? x-player+1 : player-x);
+    unsigned sum=distance;
+    for (unsigned i=0;i<slots.size();++i) {
+        const bool subtract=i==3 || i==4 || i==7 || i==8 || i==11 || i==12;
+        sum+=subtract ? 255-slots[i] : slots[i];
+    }
+    if (sum && !(distance==256 && sum==256+13*255)) sum=(sum-1)%255+1;
+    return (sum+animation-timer)&15;
+}
+
 // player_input.c player_read_pad. Button I needs three consecutive samples.
 unsigned Buttons::read(unsigned held) {
-    unsigned previous=history&255;
+    unsigned previous=current;
+    current=held;
     history=(history<<8)|(held&255);
     const auto steady=history&(history>>8)&(history>>16)&~(history>>24)&1u;
     return (held&~previous&0xfeu)|steady;

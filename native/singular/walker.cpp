@@ -2,10 +2,39 @@
 #include <cmath>
 #include <stdexcept>
 extern "C" {
+#include "data/disc_data.h"
 #include "data/stage2_data.h"
 #include "data/object_data.h"
 }
 namespace singular {
+bool FlightSource::tick(bool occupied,bool free_slot) {
+    if (!loaded) { loaded=true; return false; }
+    if (occupied) return false;
+    if (wait) { --wait; return false; }
+    if (!free_slot) return false;
+    wait=0xc0;
+    return true;
+}
+
+void Flight::tick(Entity& e,int camera,int limit,int player_x,int player_y,bool facing_left) {
+    pose.tick(S2A_LIST_STEP_46);
+    if (!e.age++) {
+        const auto across=std::uint8_t(player_x-camera);
+        left=across>=192 || (across>=64 && (camera>=limit-32 || facing_left));
+        e.px=(camera+(left ? -32 : 288))*256;
+        e.py=(player_y-16)*256;
+        e.vx=left ? 320 : -320;
+        pose.frame=object_data_stage2.records[0x45].frame;
+        return;
+    }
+    const unsigned phase=(angle+64)&255;
+    const int magnitude=disc_data.sine[phase&127]&511;
+    e.vy=(phase&128) ? -magnitude : magnitude;
+    e.px+=e.vx;
+    e.py+=e.vy;
+    angle=(angle+2)&255;
+}
+
 // Stage 1 uses plain terrain attributes. Probe offsets are signed words.
 unsigned moveWithProbes(Entity& e,const World& world,unsigned probe,bool stop) {
     auto tile=[&](int x,int y) -> Word {

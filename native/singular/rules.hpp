@@ -3,8 +3,12 @@
 
 struct FrameListData;
 namespace singular {
+struct DropRoll {
+    std::array<std::uint8_t,13> slots{};
+    unsigned index(int x,int player,unsigned animation,unsigned timer) const;
+};
 struct Buttons {
-    unsigned history=0;
+    unsigned history=0,current=0;
     unsigned read(unsigned held);
 };
 struct Animation {

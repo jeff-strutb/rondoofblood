@@ -25,7 +25,7 @@ Play::Play(World& w) : world(w), activation(w) {
 }
 
 void Play::move(Input pad) {
-    Footing terrain{world};
+    Footing terrain{world,platform.side,platform.wall};
     bool entered_fall=false, entered_jump=false;
     looking=false;
     const bool jump = pad.jump && swing<0;
@@ -33,18 +33,20 @@ void Play::move(Input pad) {
     if (grounded && !stair) {
         const bool walking=motion.number==0 || motion.number==0x32;
         int depth=terrain.floor(x(),feet(),facing<0,!walking);
-        if (walking && depth<0) {
+        const bool riding=platform.top && depth<0;
+        if (!riding && walking && depth<0) {
             py+=256;
             depth=terrain.floor(x(),feet(),facing<0,false);
         }
-        if (depth<0) {
+        if (riding) depth=platform.depth;
+        if (!riding && depth<0) {
             fall_delay=crouch==Crouch::landed ? 255 : 4;
             crouch=Crouch::none; grounded=false; jumping=false; vx=0; vy=0x300;
             entered_fall=true; motion.start(16);
         } else if (!jump) py-=depth*256;
     }
     unsigned held=(pad.horizontal>0 ? 32 : pad.horizontal<0 ? 128 : 0) |
-                  (pad.vertical>0 ? 64 : pad.vertical<0 ? 16 : 0) | (buttons.history&3);
+                  (pad.vertical>0 ? 64 : pad.vertical<0 ? 16 : 0) | (buttons.current&3);
     if (grounded && crouch==Crouch::landed) {
         motion.tick();
         if (motion.timer==255) { vx=0; crouch=Crouch::down; }
@@ -94,6 +96,17 @@ void Play::move(Input pad) {
             return;
         }
     }
+    if (stair && jump && stair->phase==0 && pad.vertical>0 &&
+        terrain.can_drop(x(),feet(),scroll_y)) {
+        px+=ledge_nudge(stair->state>=7,facing)*256;
+        stair.reset();
+        jumping=grounded=false;
+        vx=0; vy=0x300;
+        fall_delay=4;
+        motion.start(16);
+        terrain.move(px,py,vx,vy,facing<0,false,true);
+        return;
+    }
     if (stair && (!jump || stair->phase==4 || (stair->phase==0 && pad.vertical>0))) {
         if (stair->phase==1) motion=attack;
         if (!stair->step(world,px,py,facing,held,motion,pressed)) {
@@ -139,14 +152,28 @@ void Play::move(Input pad) {
             entered_jump=true;
             py-=3*256;
             vy=air.vy;
-        } else if (swing<0 || attack.step<3) air.control(pad.horizontal,buttons.history&1,swing>=0);
+        } else if (swing<0 || attack.step<3) air.control(pad.horizontal,buttons.current&1,swing>=0);
         facing=air.facing;
         vx=air.vx;
     }
     if (!grounded && !entered_jump && !entered_fall) {
         int depth=vy>=0 ? terrain.floor(x(),feet(),facing<0) : -1;
-        if (depth>=0) {
-            py-=depth*256;
+        const bool riding=platform.top && vy>=0 && depth<0;
+        Stair landing;
+        if (!riding && depth<0 && vy>=0 && feet()-22-scroll_y>=16 &&
+            landing.land(world,px,py,facing,held,swing>=0,swing>=0 ? attack : motion)) {
+            if (vy/256==7) landing_lock=6;
+            vx=vy=0;
+            jumping=false;
+            if (landing.state) {
+                stair=landing;
+                if (swing>=0) ++swing;
+                return;
+            }
+            depth=0;
+        }
+        if (riding || depth>=0) {
+            py-=(riding ? platform.depth : depth)*256;
             const bool flipped=jumping && air.kind==1;
             if (swing>=0) {
                 attack.number=vy>=0x700 ? 6 : 3;
@@ -189,7 +216,8 @@ void Play::move(Input pad) {
 
 void Play::step(Input pad) {
 
-    const int before=scroll_x;
+    const int before=scroll_x, previous_fixed=scroll_fixed;
+    ++tick;
     advance_random(random);
     if (recovery) --recovery;
     else if (pending_damage) {
@@ -199,29 +227,38 @@ void Play::step(Input pad) {
             crouch!=Crouch::none ? 2 : motion.number==0 ? 1 : 0;
         const int phase=stair ? stair->phase : swing>=0 ? 1 :
             crouch==Crouch::lowering ? 3 : crouch==Crouch::rising ? 4 : 0;
-        hurt.start(state,phase,hitter_x<x());
+        hurt.start(state,phase,hitter_x<x(),pending_kind);
         swing=-1; jumping=false; looking=false; crouch=Crouch::none;
     }
     pending_damage=0;
-    if (forced_down && --forced_down) {
-        pad={0,1}; pressed=64;
+    if (secret_pad) {
+        pad={0,-1}; pressed=buttons.current=16;
+    } else if (landing_lock && --landing_lock) {
+        pad={}; pressed=buttons.current=0;
+    } else if (forced_down && --forced_down) {
+        pad={0,1}; pressed=buttons.current=64;
     } else pressed=buttons.read(unsigned(pad.jump) | (unsigned(pad.attack)<<1) |
         (pad.horizontal>0 ? 32 : pad.horizontal<0 ? 128 : 0) |
         (pad.vertical>0 ? 64 : pad.vertical<0 ? 16 : 0));
     pad.jump=pressed&1;
     if (hurt.active) {
-        hurt.step(world,px,py,facing,motion);
+        auto landing=hurt.step(world,px,py,facing,motion,buttons.current&255,scroll_y);
         vx=hurt.vx; vy=hurt.vy;
         if (hurt.phase!=3) stair.reset();
-        grounded=hurt.phase==1 || hurt.phase==4;
-        if (!hurt.active) {
+        grounded=hurt.phase==1 || hurt.phase==11 || hurt.phase==6 || hurt.phase==8 || hurt.phase==4;
+        if (landing) {
+            landing_lock=6;
+            crouch=Crouch::none;
+            grounded=!landing->state;
+            if (landing->state) stair=*landing;
+        } else if (!hurt.active) {
             if (hurt.falling) {
                 grounded=false;
                 fall_delay=hurt.phase==4 ? 255 : 4;
             } else if (stair) {
                 if (stair->phase==1) stair->phase=0;
             } else {
-                grounded=true; crouch=Crouch::down;
+                grounded=true; crouch=hurt.phase==6 ? Crouch::none : Crouch::down;
             }
         }
     } else {
@@ -234,7 +271,9 @@ void Play::step(Input pad) {
     spark.tick(report.pending && whip.active,report.ox,report.oy,report.wx,report.wy);
     // Only velocity transfers to the scroll. Local corrections such as
     // the eight-pixel pull onto stairs change the player's screen position.
-    const int speed=stair && !hurt.active ? stair->vx : vx;
+    px+=platform.speed;
+    const int speed=(stair && !hurt.active ? stair->vx : vx)+platform.speed;
+    platform={};
     const int past=px-scroll_fixed-128*256;
     scroll_fixed+=std::clamp(past,std::min(speed,0),std::max(speed,0));
     scroll_fixed=std::clamp(scroll_fixed,0,std::max(0,int(world.width*8)-256)*256);
@@ -249,7 +288,7 @@ void Play::step(Input pad) {
         const int level=std::clamp(before,int(water->scroll_start),int(water->scroll_end))-int(water->scroll_start);
         water_phase=15^((level>>1)&15);
     }
-    encounters(before);
+    encounters(before,previous_fixed!=scroll_fixed);
 }
 
 int Play::pose() const {

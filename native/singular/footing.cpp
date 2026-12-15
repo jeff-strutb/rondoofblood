@@ -9,6 +9,17 @@ Word Footing::tile(int x,int y) const {
     return world.terrain[world.index(x,y)].attribute;
 }
 
+// Stage 1 uses the ordinary ladder check in camera modes 0, 12 and 13.
+bool Footing::can_drop(int x,int feet,int camera_y) const {
+    const int y=feet-22;
+    if (unsigned(y-camera_y)>=0xb0) return false;
+    for (int reach=24;y+reach<camera_y+256;reach+=8) {
+        if (tile(x,y+reach)&1)
+            return reach!=24 && !(tile(x,y+reach-8)&5);
+    }
+    return false;
+}
+
 int Footing::floor(int x,int feet,bool left,bool check_above) const {
     for (int i=0;i<3;++i) {
         int at=x+player_data.column_offsets[i*2+left];
@@ -21,6 +32,7 @@ int Footing::floor(int x,int feet,bool left,bool check_above) const {
 }
 
 int Footing::wall(int x,int feet,bool left,Posture posture) const {
+    if (side==(left ? -1 : 1)) return wall_depth;
     const int at=x+player_data.wall_reach[left];
     const int first=posture==Posture::airborne ? 5 : posture==Posture::crouching ? 3 : 0;
     for (int i=first;i<6;++i)

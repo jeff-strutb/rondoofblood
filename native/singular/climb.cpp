@@ -4,6 +4,48 @@ extern "C" {
 #include "data/player_data.h"
 }
 namespace singular {
+// An accepted mark can also lead to an ordinary landing at a stair end.
+// In that case state stays zero and the caller finishes the landing.
+bool Stair::land(const World& world,int& px,int& py,int facing,unsigned held,bool striking,Animation& a) {
+    const Footing terrain{world};
+    const int x=px/256, feet=py/256;
+    auto marked=[&](int y) {
+        const auto hit=terrain.tile(x,y);
+        return (hit&32) || ((held&16) && (hit&4));
+    };
+    int y=feet-(feet&7);
+    if (!marked(feet)) {
+        if (!marked(feet+8)) return false;
+        y+=8;
+    }
+    px=x*256;
+    py=y*256;
+    bool left=false;
+    if (!(terrain.tile(x+8,y-8)&4)) {
+        if (terrain.tile(x-8,y-8)&4) left=true;
+        else if (terrain.tile(x-8,y+8)&4) {
+            if (facing<0) return true;
+        } else {
+            if (facing>0) return true;
+            left=true;
+        }
+    }
+    const int at=2*left+(facing<0);
+    const auto& d=player_data;
+    px+=(left ? d.climb_land_steps_left : d.climb_land_steps_right)[x&7]*256;
+    state=d.climb_land_states[at];
+    phase=striking;
+    if (striking) {
+        a.number=d.climb_land_attack_animations[(state-5)/2];
+        a.tick();
+    } else {
+        a.number=d.climb_land_animations[at];
+        a.frame=d.climb_land_frames[at];
+        a.timer=255;
+    }
+    return true;
+}
+
 bool Stair::start(const World& world,int x,int feet,int facing,unsigned held,Animation& a) {
     Footing terrain{world};
     for (bool high:{false,true}) for (int c=0;c<2;++c) {

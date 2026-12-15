@@ -108,11 +108,11 @@ TerrainPoint stage_tile_read(uint16_t x,uint16_t y) {
 }
 static int script_item;
 void draw_tile_script(const Object* writer,uint8_t item,uint8_t group) {
-    if (group!=0 || writer->kind!=0x22) abort();
+    if (group!=0 || (writer->kind!=0x22 && writer->kind!=0x17 && writer->kind!=0x4e && writer->kind!=0xc2)) abort();
     script_item=item;
 }
 void sound_play(uint8_t command) {
-    if (command!=0x15 && command!=0x2c && command!=0x0c && command!=0x0d && command!=0x62 && command!=2 && command!=0x03 && command!=0x81 && command!=0x82 && command!=0x0b && command!=0x52) abort();
+    if (command!=0x13 && command!=0x3b && command!=0x7f && command!=0x10 && command!=0x7e && command!=0x1f && command!=0x25 && command!=0x1a && command!=0x63 && command!=0x19 && command!=0x15 && command!=0x2c && command!=0x0c && command!=0x0d && command!=0x62 && command!=2 && command!=0x03 && command!=0x81 && command!=0x82 && command!=0x0b && command!=0x52) abort();
 }
 void reference_walker_start(int x,int y,unsigned arg,unsigned char (*terrain)(int,int)) {
     g=(State){0};
@@ -142,6 +142,35 @@ BlockResult reference_block_tick(int hit) {
 }
 
 #include "object/item_views.h"
+#include "object/stage2.h"
+WallResult reference_wall(unsigned argument) {
+    g=(State){0};
+    g.stage.level=1;
+    object_tables_select(OBJECT_TABLES_STAGE2);
+    Object* o=&g.objects[0x48];
+    o->kind=0x17;
+    o->start_arg=argument;
+    o->x=o->y=128*256;
+    WallResult result={0};
+    stage2_kind_17(0x48);
+    result.first=script_item;
+    o->hit_taken=5;
+    stage2_kind_17(0x48);
+    result.last=script_item;
+    result.reward=o->kind;
+    result.delay=o->invuln_timer;
+    result.mask=g.pieces_broken;
+    for (unsigned i=0;i<OBJECT_SLOTS;++i) if (g.objects[i].kind==0x9a) {
+        Object* child=&g.objects[i];
+        unsigned row=THROWN_ROW(child);
+        if (row>=6) abort();
+        item_start_thrown(i);
+        result.vx[row]=child->vx;
+        result.vy[row]=child->vy;
+        result.frame[row]=child->frame;
+    }
+    return result;
+}
 void stock_blend(void) {}
 void score_add_blend(void) {} // Palette changes are outside the pickup comparison.
 static HitHandler pickup_handler(uint8_t kind) {
@@ -217,6 +246,33 @@ MoveResult reference_move(int px,int py,int vx,int vy,int posture,unsigned char 
     if ((vx<0 && !player_wall_left()) || (vx>0 && !player_wall_right()))
         object_apply_velocity_x(0);
     return (MoveResult){o->x,o->y+22*256,o->vx};
+}
+
+#include "player/player_air.h"
+int reference_drop(int x,int feet,unsigned char (*terrain)(int,int)) {
+    g=(State){0};
+    terrain_at=terrain;
+    richter()->x=x*256;
+    richter()->y=(feet-22)*256;
+    return player_ladder_check();
+}
+
+ClimbResult reference_mark(int x,int feet,int left,int held,int strike,unsigned char (*terrain)(int,int)) {
+    g=(State){0};
+    terrain_at=terrain;
+    Object* o=richter();
+    o->x=x*256+128; o->y=(feet-22)*256+64; o->facing_left=left;
+    o->state=3;
+    SUBSTATE(o)=strike;
+    o->animation=strike ? 11 : 1;
+    ANIMATION_TIMER(o)=3;
+    g.pad_held=held;
+    player_read_columns();
+    uint8_t row=0;
+    if (player_on_marked_floor()) player_land_on_marked();
+    else if (player_on_marked_under_feet(&row)) player_land_on_marked_feet(row);
+    return (ClimbResult){o->x,o->y+22*256,o->state,SUBSTATE(o),o->facing_left,
+        o->animation,o->frame,ANIMATION_TIMER(o),ANIMATION_AT(o),0,0};
 }
 
 ClimbResult reference_climb(int x,int feet,int left,int held,unsigned char (*terrain)(int,int)) {
@@ -337,14 +393,25 @@ HiddenResult reference_fragment(int n) {
         PIECE_NUMBER(o),o->hitbox_on};
 }
 
-HurtResult reference_hurt(int tick,int state,int phase,int left,int feet,unsigned char (*terrain)(int,int)) {
+HurtResult reference_hurt_mark(int x,int feet,int left,int held,unsigned char (*terrain)(int,int)) {
+    g=(State){0};
+    terrain_at=terrain;
+    Object* o=richter();
+    o->x=x*256+128; o->y=(feet-22)*256+64; o->facing_left=left;
+    o->vy=256;
+    player_set_state(STATE_HURT,2);
+    g.pad_held=held;
+    player_state_hurt();
+    return (HurtResult){o->x,o->y+22*256,o->vx,o->vy,o->state,SUBSTATE(o),o->frame};
+}
+HurtResult reference_hurt(int kind,int tick,int state,int phase,int left,int feet,unsigned char (*terrain)(int,int)) {
     Object* o=richter();
     if (!tick) {
         g=(State){0}; terrain_at=terrain;
-        o->x=152*256; o->y=(feet-22)*256;
-        o->hit_taken=2;
+        o->x=(kind==3 ? (left ? 40 : 216) : 152)*256; o->y=(feet-22)*256;
+        o->hit_taken=kind;
         HIT_BY_SLOT(o)=16;
-        g.objects[16].x=(left ? 140 : 164)*256;
+        g.objects[16].x=o->x+(left ? -12 : 12)*256;
         player_set_state(STATE_HURT,0);
         STATE_BEFORE_HIT(o)=state;
         STEP_BEFORE_HIT(o)=phase;
@@ -390,4 +457,223 @@ PictureResult reference_picture(unsigned tick,unsigned kind,unsigned arg,unsigne
     else stage2_kind_20(32);
     Object* o=&g.objects[32];
     return (PictureResult){o->frame,o->anim_timer,o->anim_step,o->y,g.random,o->sprite_flip,o->sprite_set};
+}
+
+unsigned reference_roll(const uint8_t* b,int x,int player,unsigned animation,unsigned timer) {
+    g=(State){0};
+    Object* s=g.objects;
+    s[0].x=(uint16_t)player*256u; s[0x36].x=(uint16_t)x*256u;
+    s[0].animation=animation; s[0].hurt_timer=timer;
+    s[0x10].anim_step=b[0]; s[0x20].anim_timer=b[1]; s[0x11].y=b[2]*256;
+    s[0x12].x=b[3]; s[0x13].y=b[4]*256; s[0x14].x=b[5]*256;
+    s[0x15].kind=b[6]; s[0x16].kind=b[7]; s[0x17].x=b[8];
+    s[0x30].y=b[9]*256; s[0x31].kind=b[10]; s[0x32].x=b[11]*256; s[0x33].y=b[12]*256;
+    return object_player_distance_sum(0x36)&15;
+}
+int reference_emitter(int tick,int occupied,int available) {
+    if (!tick) {
+        g=(State){0};
+        object_tables_select(OBJECT_TABLES_STAGE2);
+        g.objects[0x12].kind=0x45;
+    }
+    object_first_enemy()->kind=occupied ? 0x24 : 0;
+    for(unsigned i=0x30;i<0x40;++i) g.objects[i].kind=available ? 0 : 1;
+    stage2_kind_45(0x12);
+    return g.objects[0x30].kind==0x46;
+}
+FlightResult reference_flight(int tick,int camera,int player,int left) {
+    if (!tick) {
+        g=(State){0};
+        object_tables_select(OBJECT_TABLES_STAGE2);
+        g.objects[0x30].kind=0x46;
+        g.x_hi_screen[0]=camera>>8;
+        g.scroll_x[0]=camera*256;
+        g.scroll_x_max=6*256;
+        richter()->x=player*256;
+        richter()->y=128*256;
+        richter()->facing_left=left;
+    }
+    stage2_kind_46(0x30);
+    Object* o=&g.objects[0x30];
+    return (FlightResult){(int32_t)(o->x<<8)>>8,o->y,o->vx,o->vy,o->facing_left,o->frame,o->anim_step,o->anim_timer};
+}
+
+SerpentResult reference_serpent(int tick,int distance,int hit,unsigned seed) {
+    if (!tick) {
+        g=(State){0};
+        object_tables_select(OBJECT_TABLES_STAGE2);
+        g.random=seed;
+        g.objects[16].kind=0x24;
+        g.objects[16].x=192*256;
+        g.objects[16].y=128*256;
+    }
+    Object* o=&g.objects[16];
+    richter()->x=o->x-distance*256;
+    if (hit) o->hit_status|=128;
+    g.wave_counter=tick;
+    stage2_kind_24(16);
+    if (g.objects[18].kind) stage2_kind_25(18);
+    int shots=0,drops=0;
+    for (unsigned i=0x30;i<0x57;++i) {
+        if (g.objects[i].kind==0x43) ++shots;
+        if (g.objects[i].kind==0x9e) ++drops;
+        object_clear(i);
+    }
+    return (SerpentResult){o->x,o->y,o->state,o->substate,o->frame,o->anim_step,o->anim_timer,
+        g.objects[18].frame,o->hitbox_dx,o->hitbox_dy,o->hitbox_half_w,o->hitbox_half_h,shots,drops,g.random};
+}
+
+SpitResult reference_spit(int tick,int row,unsigned char (*terrain)(int,int)) {
+    Object* o=&g.objects[0x51];
+    if (!tick) {
+        g=(State){0};
+        object_tables_select(OBJECT_TABLES_STAGE2);
+        terrain_at=terrain;
+        o->kind=0x43;
+        o->start_arg=row;
+        o->x=192*256; o->y=144*256;
+    }
+    stage2_kind_43(0x51);
+    return (SpitResult){o->x,o->y,o->vx,o->vy,o->state,o->frame,o->anim_timer,o->anim_step};
+}
+
+FlightHitResult reference_flight_hit(int tick,int kind) {
+    unsigned slot=kind==0x43 ? 0x51 : 0x30;
+    Object* o=&g.objects[slot];
+    if (!tick) {
+        g=(State){0};
+        object_tables_select(OBJECT_TABLES_STAGE2);
+        o->kind=kind;
+        object_load_record(slot);
+        o->hit_taken=5;
+    }
+    object_hit(slot,OBJECT_TABLES_STAGE2);
+    if (o->hurt_timer) --o->hurt_timer;
+    else object_kind_debris(slot);
+    o->hit_taken=0;
+    return (FlightHitResult){o->kind,o->sprite_attr==0x86,o->hurt_timer,o->frame,g.score};
+}
+
+EnemyHitResult reference_enemy_hit(int tick,int struck) {
+    Object* o=&g.objects[16];
+    if (!tick) {
+        g=(State){0};
+        object_tables_select(OBJECT_TABLES_STAGE2);
+        o->kind=0x24;
+        object_load_record(16);
+    }
+    object_hit(16,OBJECT_TABLES_STAGE2);
+    if (o->hurt_timer) --o->hurt_timer;
+    o->hit_taken=struck ? 5 : 0;
+    if (o->invuln_timer) { o->hit_taken=0; --o->invuln_timer; }
+    return (EnemyHitResult){(int8_t)o->health,!!(o->hit_status&128),o->sprite_attr==0x86,
+        o->hurt_timer,o->invuln_timer,g.score};
+}
+
+BigResult reference_big(int tick,int x,int speed,int left,int air,int attack,int down,unsigned char (*terrain)(int,int)) {
+    Object* o=&g.objects[0x18];
+    if (!tick) {
+        g=(State){0}; terrain_at=terrain;
+        object_tables_select(OBJECT_TABLES_STAGE2);
+        o->kind=0x4e; o->start_arg=0xcc;
+        o->x=176*256; o->y=104*256;
+    }
+    npce_input input={0};
+    input.controller[0].on=1;
+    input.controller[0].buttons=down ? NPCE_CTL_DOWN : 0;
+    pad_read(&input);
+    richter()->x=x*256; richter()->vx=speed; richter()->state=air ? 3 : 0;
+    richter()->facing_left=left;
+    player_attack_object()->kind=attack;
+    script_item=-1;
+    stage2_kind_4e(0x18);
+    return (BigResult){o->x,o->y,o->vx,o->vy,o->state,o->substate,o->facing_left,o->frame,
+        o->anim_step,o->anim_timer,o->hitbox_dx,o->hitbox_dy,o->hitbox_half_w,o->hitbox_half_h,script_item};
+}
+RemainsResult reference_remains(int tick,int piece,int left,unsigned char (*terrain)(int,int)) {
+    if (!tick) {
+        g=(State){0}; terrain_at=terrain;
+        object_tables_select(OBJECT_TABLES_STAGE2);
+        Object* o=&g.objects[0x18];
+        o->kind=0x4e; o->x=128*256; o->y=176*256; o->state=2; o->hit_status=128;
+        richter()->x=(left ? 160 : 96)*256;
+        stage2_kind_4e(0x18);
+    }
+    object_clear(0x32);
+    stage2_kind_4f(0x30+piece);
+    Object* part=&g.objects[0x30+piece];
+    return (RemainsResult){part->x,part->y,part->vx,part->vy,part->frame,part->kind,g.objects[0x32].kind==0x50};
+}
+PassageResult reference_passage(unsigned argument,int pass) {
+    Object* o=&g.objects[0x24];
+    if (!pass) {
+        g=(State){0};
+        object_tables_select(OBJECT_TABLES_STAGE2);
+        o->kind=0xc2; o->start_arg=argument;
+        o->x=o->y=128*256;
+    }
+    script_item=-1;
+    o->hit_taken=pass ? 5 : 0;
+    stage2_kind_42(0x24);
+    int count=0;
+    for (int i=0x30;i<0x40;++i) if (g.objects[i].kind==0x9a) {
+        ++count;
+        object_clear(i);
+    }
+    return (PassageResult){o->x,o->y,script_item,g.pieces_broken,o->kind,count,o->invuln_timer};
+}
+SecretResult reference_secret(int tick,int x,int y,int pressed) {
+    Object* o=&g.objects[0x29];
+    if (!tick) {
+        g=(State){0};
+        object_tables_select(OBJECT_TABLES_STAGE2);
+        o->kind=0x3c; o->x=32*256; o->y=128*256;
+    }
+    richter()->x=x*256; richter()->y=y*256;
+    g.pad_pressed=pressed;
+    stage2_kind_3c(0x29);
+    return (SecretResult){o->frame,o->anim_step,o->anim_timer,PLAYER_PAD_FORCE_FRAMES(richter()),object_px_x(o),object_px_y(o)};
+}
+
+int reference_meat(int health) {
+    g=(State){0};
+    object_tables_select(OBJECT_TABLES_STAGE2);
+    g.objects[0x48].kind=0x8b;
+    g.player_health=health;
+    stage1_item_effect(0x48);
+    return g.player_health | (g.objects[0x48].kind<<8);
+}
+bool script_slot_start_sole(uint8_t slot,uint8_t script) { abort(); }
+
+RaftResult reference_raft(int tick,int x,int y,int vx,int vy,int column,int scrolling,int available) {
+    Object* o=&g.objects[0x18];
+    if (!tick) {
+        g=(State){0};
+        object_tables_select(OBJECT_TABLES_STAGE2);
+        o->kind=0x2b; o->x=128*256; o->y=122*256;
+    }
+    for (unsigned i=0x30;i<0x40;i++) g.objects[i].kind=available ? 0 : 1;
+    richter()->x=x*256; richter()->y=y*256;
+    richter()->vx=vx; richter()->vy=vy;
+    g.column_hit[0]=column;
+    g.step_x[0]=scrolling;
+    g.player_push=g.push_x=g.player_push_depth=g.push_floor_depth=0;
+    stage2_kind_2b(0x18);
+    return (RaftResult){o->x,o->y,o->vx,o->frame,o->anim_step,o->anim_timer,
+        g.player_push,g.push_x,g.push_floor_depth,g.player_push_depth,
+        g.objects[0x30].kind==0x4c,!o->kind};
+}
+
+PlankResult reference_plank(int tick,int index) {
+    unsigned slot=index==6 ? 0x30 : 0x10+index;
+    Object* o=&g.objects[slot];
+    if (!tick) {
+        g=(State){0};
+        object_tables_select(OBJECT_TABLES_STAGE2);
+        o->kind=index==6 ? 0x4c : 0x4d;
+        o->x=128*256; o->y=122*256;
+    }
+    if (index==6) stage2_kind_4c(slot);
+    else stage2_kind_4d(slot);
+    return (PlankResult){o->x,o->y,o->vx,o->vy,o->frame,o->kind!=0};
 }

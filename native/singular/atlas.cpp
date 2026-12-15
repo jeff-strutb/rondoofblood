@@ -1,5 +1,6 @@
 #include "actor.hpp"
 #include <fstream>
+#include <algorithm>
 #include <stdexcept>
 extern "C" {
 #include "data/sprite_data.h"
@@ -26,24 +27,32 @@ int main(int argc, char** argv) {
     const auto& scene=scene_calls[0x15];
     for (unsigned i=0; i<scene.count; ++i) upload(base,scene.calls[0][i]);
     std::ofstream out(argv[1],std::ios::binary);
+    auto put=[&](unsigned value) { out.put(char(value&255)); out.put(char(value>>8)); };
+    put(0x5341); put(1); put(frame_count);
     for (Word n = 0; n < frame_count; ++n) {
         Frame image{};
         int set=-1;
         Word index=n;
-        if (n && (n<=0x31 || (n>=0x52 && n<=0x54) || n==0x46 || n==0x47 || n==0x72 || n==0x66 || n==0x67 || n==0x32 || n==0x33 || (n>=0x42 && n<=0x44) ||
+        if (n && (n<=0x31 || (n>=0x52 && n<=0x54) || n==0x45 || n==0x51 || n==0x46 || n==0x47 || n==0x72 || (n>=0x62 && n<=0x65) || n==0x66 || n==0x67 || n==0x32 || n==0x33 || (n>=0x42 && n<=0x44) ||
             (n>=0x73 && n<=0x76))) set=0;
         if (n>whip_base && n<=whip_base+31) { set=1; index-=whip_base; }
-        if (n>item_base && (n<=item_base+0x24 || (n>=item_base+0x38 && n<=item_base+0x4d))) { set=3; index-=item_base; }
+        if (n>item_base && ((n<=item_base+0x24 || (n>=item_base+0x2c && n<=item_base+0x37)) || (n>=item_base+0x38 && n<=item_base+0x4d))) { set=3; index-=item_base; }
         if (n>walker_base && n<=walker_base+0x31) { set=4; index-=walker_base; }
         if (n>street_base && n<=street_base+30) { set=7; index-=street_base; }
         if ((n>=picture_base+5 && n<=picture_base+11) || n==picture_base+13 || n==picture_base+19) { set=6; index-=picture_base; }
-        if (n>=rise_base) { set=3; index=0x4e + n-rise_base; }
+        if (n>=plank_base) { set=6; index=0x31+n-plank_base; }
+        else if (n>=raft_base) { set=6; index=1+n-raft_base; }
+        else if (n>=secret_base) { set=6; index=0x1c+n-secret_base; }
+        else if (n>=big_base) { set=8; index=n-big_base; }
+        else if (n>=serpent_base) { set=8; index=n-serpent_base; }
+        else if (n>=flight_base) { set=4; index=0x45+n-flight_base; }
+        else if (n>=rise_base) { set=3; index=0x4e + n-rise_base; }
         else if (n>=spark_base) { set=1; index=0x7d+n-spark_base; }
         else if (n>=flash_base) { set=1; index=0x8e + n-flash_base; }
         if (set>=0) {
             const auto& frame=sets[set][index];
             Store words=base;
-            const int layout=set==6 && index<=11 ? 2 :
+            const int layout=n>=big_base ? 1 : n>=flight_base || (set==6 && index<=11) ? 2 :
                 ((set==7 && index>=7) || n>=rise_base ? 1 : 0);
             for (int area=0;area<=layout;++area) {
                 auto id=system_stages[1].section_lists[area];
@@ -54,25 +63,41 @@ int main(int argc, char** argv) {
                 if (!list || !frame.count) throw std::runtime_error("missing player pose " + std::to_string(index));
                 upload(words,*list);
             }
+            if (frame.count) {
+                int right=-128,bottom=-128;
+                image.x=image.y=127;
+                for (unsigned i=0;i<frame.count;++i) {
+                    const auto& part=frame.parts[i];
+                    image.x=std::min(image.x,int(part.x));
+                    image.y=std::min(image.y,int(part.y));
+                    right=std::max(right,part.x+(part.wide ? 32 : 16));
+                    bottom=std::max(bottom,part.y+(16<<std::min(2,int(part.height_code))));
+                }
+                image.width=right-image.x;
+                image.height=bottom-image.y;
+                image.pixels.resize(image.width*image.height);
+            }
             for (int i=frame.count-1; i>=0; --i) {
                 const auto& part = frame.parts[i];
                 const int w = part.wide ? 32 : 16;
                 const int h = 16 << std::min(2,int(part.height_code));
+                // NativePCE aligns the first cell to the sprite dimensions.
+                const int first=part.cell & ~((w==32 ? 1 : 0) | (h==64 ? 6 : h==32 ? 2 : 0));
                 for (int y=0; y<h; ++y) for (int x=0; x<w; ++x) {
                     int u = part.flip_x ? w-1-x : x;
                     int v = part.flip_y ? h-1-y : y;
-                    int cell = part.cell + u/16 + 2*(v/16);
+                    int cell = first + u/16 + 2*(v/16);
                     unsigned index = 0;
                     for (int plane=0; plane<4; ++plane)
                         index |= ((words.at(cell*64+plane*16+v%16) >> (15-u%16)) & 1) << plane;
                     if (!index) continue;
-                    int dx = frame_width/2+x+part.x, dy = origin_y+y+part.y;
-                    if (dx<0 || dx>=frame_width || dy<0 || dy>=frame_height) throw std::runtime_error("pose outside atlas " + std::to_string(n));
-                    image[dy*frame_width+dx] = (part.front ? 0 : 256) | (part.palette*16+index);
+                    int dx=x+part.x-image.x, dy=y+part.y-image.y;
+                    image.pixels.at(dy*image.width+dx) = (part.front ? 0 : 256) | (part.palette*16+index);
                 }
             }
         }
-        out.write(reinterpret_cast<const char*>(image.data()), sizeof(image));
+        put(image.x+128); put(image.y+128); put(image.width); put(image.height);
+        for (auto ink:image.pixels) put(ink);
     }
     out.close();
     return !out;

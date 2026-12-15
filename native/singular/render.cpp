@@ -44,16 +44,18 @@ std::vector<std::uint8_t> render(const World& world, View view, Word width, Word
         return Word(std::clamp<std::int64_t>((n+span-1)/span,0,size));
     };
     for (const auto& a : actors) {
-        const int left=a.x-frame_width/2, top=a.y-origin_y;
-        const Word right=edge(left+frame_width,view.x,view.width,width);
-        const Word bottom=edge(top+frame_height,view.y,view.height,height);
+        const auto& frame=a.frame;
+        if (!frame.width) continue;
+        const int left=a.x+(a.left ? -frame.x-frame.width : frame.x), top=a.y+frame.y;
+        const Word right=edge(left+frame.width,view.x,view.width,width);
+        const Word bottom=edge(top+frame.height,view.y,view.height,height);
         const Word first=edge(left,view.x,view.width,width);
         const auto& colours=banks.at(a.resource)->colours;
         for (Word j=edge(top,view.y,view.height,height); j<bottom; ++j) {
             const auto v=position(view.y,view.height,j,height)-top;
             for (Word i=first; i<right; ++i) {
                 const auto u=position(view.x,view.width,i,width)-left;
-                const auto ink=a.frame.at(v*frame_width+(a.left ? frame_width-1-u : u));
+                const auto ink=frame.pixels.at(v*frame.width+(a.left ? frame.width-1-u : u));
                 if (!ink || (opaque[j*width+i] && (bool(ink&256)!=a.flip_priority))) continue;
                 const auto colour=(a.attribute&128) ? ((a.attribute&15)*16+(ink&15)) : ink&255;
                 const Word c=colours[256+colour];

@@ -1,0 +1,13 @@
+# Tile destinations and source rectangles. Keep the 224 visible lines
+# from each 256-line source row and align the street with the town floor.
+size 416 84
+# level alternate secret layout dstX dstY bank firstID srcX srcY width rows
+strip 1 0 0 0 0 27 1 100 0 0 128 1
+strip 1 0 0 1 128 0 2 200 0 0 128 3
+strip 1 0 0 2 256 28 3 300 32 32 160 1
+# Original gate beneath the lintel. Verify the solid doorway pattern
+# before opening the passage. Coordinates and extents are in tiles.
+passage 254 42 2 9 2 288
+# World spawn (feet), then derive stair paths from the joined terrain.
+start 1 32 416
+stairs 10

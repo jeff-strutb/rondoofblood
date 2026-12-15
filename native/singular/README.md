@@ -1,0 +1,160 @@
+# Singular world format
+
+Build with CMake, C++17 and SDL3 from the repository root with the extracted C tables in native/rondo/gen.
+The importer needs the NativePCE headers. Set NPCE_ROOT in CMake if the
+checkout is outside the default sibling directory.
+
+```sh
+cmake -S native/singular -B build/singular
+cmake --build build/singular
+ctest --test-dir build/singular --output-on-failure
+./build/singular/singular
+```
+
+The executable loads stage1.world and player.atlas beside the binary.
+Use the arrow keys to move, Up and Down at stair marks, Space to jump, X to attack,
+Tab to toggle live overview, R to restart and Esc to quit. The simulation
+advances at 60 ticks per second. Play uses 400 by 224 logical pixels and
+integer display scaling. Both views sample the same map and actor.
+
+## Connected Stage 1
+
+stage1.txt compiles to a 3328 by 672 pixel map. Seven stair paths and the
+player start are in its event list. The street ends at X 1024 and the town
+ends at X 2048. The gate has an open passage under its lintel. Three
+town records describe the first corridor objects again. The compiler
+checks their translated position and behavior before retaining one set.
+The map stores 96 source records. The play loop handles street lights,
+candles, item drops, the street walker spawner, town guards and bouncing
+blocks. The atlas compiler resolves the original character frame uploads
+and the town's replacement lantern graphics. All actors share the map
+camera. The logical gameplay scroll controls activation even in overview.
+
+The traversal test uses movement and attack inputs to cross both joins in both
+directions. The combat test checks attack timing, damage, collection,
+backtracking and zoom. These are integration checks. Stage 1 still needs gameplay validation.
+
+## Original routine comparisons
+
+Run `(cd build/singular && ./compare)` from the repository root. This test links the
+native C routines into a separate executable and compares their outputs
+with the new simulation. It covers sampled button presses, jump entry,
+air control, animation ticks, random number updates, walker slot selection,
+all three Stage 1 breakable types, their debris, visible walkers, guards,
+blocks, both heart sizes, score pickups and subweapon exchanges.
+Additional cases exercise floor and wall probes, crouching and turning,
+whip frames, charge palettes, hit sparks, walker contact reactions and
+the two concealed walkers. The stair cases compare the original climb
+handlers on all seven paths, including reversals, pauses and attacks.
+Pickup comparisons run the original item and hit-test routines with
+a controlled player hitbox. They cover motion, landing, pickup delay,
+contact on both axes, translated coordinates, the heart cap, flicker and
+expiry. Score tests include the floating marker, point limits and extra
+lives. Exchanges cover both facing directions and all nine initial inventory
+values. Audio and HUD palette blends are stubbed. The walker
+and block tests use a shared test floor and wall with controlled player
+positions and hits. These checks cannot establish that
+the full game issues the same inputs or events on the same frames.
+
+Open verification work includes full movement and combat sequences,
+marked landings, camera movement, activation and the order of random
+draws. Other enemies, hazards, secret routes, bosses, music,
+HUD, item use and finished joins are still pending.
+
+## Source fixture
+
+The build runs `mapc stage1-test.txt stage1-test.world`. This fixture packs
+the three source rectangles side by side to test indexing. It does not
+define playable connections. All six unique Stage 1 object streams are included. The nine source entries
+share three of those streams in pairs. The 99 records cover 90 placed
+objects (including 16 candle records), six scripts and three list actions.
+Items spawned later by object code are not separate stream records.
+World loading uses a seekable binary stream. The simulation reads generated gameplay tables.
+
+## Compiler input
+
+One directive per line, decimal fields, # comments.
+
+- `size columns rows` sets the dimensions in 8-pixel tiles.
+- `place level alternate secret layout column row resource first_id` translates the
+  top left of a source bounding box to a world tile. Every cell in the
+  rectangle is written, including empty source screens. Overlaps fail.
+  Resource IDs are nonzero 24-bit keys for pattern and palette lookup.
+  A nonzero first_id imports object streams for that placement. Zero
+  requests geometry only. IDs increase in source order within a placement.
+  The compiler subtracts the source box origin before translating to world
+  pixels. Scripts and list actions span only their 256-pixel source row.
+- `strip` takes the same fields as place followed by source tile X and Y,
+  width in tiles and number of screen rows. It keeps 224 pixels per row,
+  translating the terrain and stream coordinates with the background.
+- `passage x y width height bank pattern` opens solid tiles matching the
+  expected artwork. All four geometry fields use tile units.
+- `start id x y` sets the player’s feet in world pixels.
+- `stairs first_id` follows diagonal stair marks from each upper landing
+  to its lower floor during compilation.
+- `event id type x y width height behavior argument` adds a world event.
+  Bounds are half-open pixel rectangles. A point occupies one pixel.
+  Type values follow the Type enum in world.hpp.
+
+## Binary version 3
+
+All fields are unsigned little-endian 32-bit integers. The header holds
+the four bytes SSGL, version, tile width, tile height, event count and graphics bank count.
+Two row-major grids follow, each with width times height records.
+
+1. Background cells hold resource, pattern, palette. Zero resource means
+   unassigned. Pattern and palette index the resource’s graphics bank.
+2. Terrain cells hold material and initial collision attribute. Material
+   combines the resource key in the high 24 bits with the original terrain
+   kind in the low byte to retain independently mutable terrain.
+
+The next array holds events in order. Each record contains ID, type,
+x, y, width, height, behavior, argument, resource, handler, slot, flags
+progress, and the start and end of the logical scroll range for a
+screen-bound spawner. Two counted lists of cell changes follow each
+record. Each change stores the destination grid index, three background
+fields and two terrain fields. The first list restores the concealed
+scenery and the second opens it. Imported objects preserve the dispatch kind and start
+argument. Script triggers preserve script number and target. Slot and
+progress are source metadata, independent of runtime entity identity.
+The file contains no source placement instructions.
+
+
+Each graphics bank stores its ID, 512 nine-bit colours, 2,048 patterns of
+eight packed rows each, then a track count and the tracks. A row contains
+eight four-bit indices with the leftmost in the low nibble. Each track
+contains target, index, ticks per step, sample count and samples. Colour
+tracks use simulation ticks. Wave tracks use the supplied water phase.
+World::animate updates the banks independently of visibility. The play loop
+supplies the water phase from logical scroll, independent of zoom.
+
+## Rendering
+
+From the build directory, render the entire fixture or a world rectangle
+to a binary RGB PPM file. The rectangle uses pixel coordinates followed
+by output width and height. Optional final arguments set tick and water
+phase. The preview executable links only the world library.
+
+```sh
+./preview stage1-test.world full.ppm
+./preview stage1-test.world opening.ppm 0 0 400 224 400 224 0 15
+```
+
+The preview tool samples the background grid without actors. The source rectangles
+include repeated scenery and offscreen material used for raster effects.
+They are test inputs, not a connected playable layout. The game renders Richter in the same coordinate transform as the map.
+Moving raster bands are still pending.
+
+## Activation
+
+Activation indexes the loaded event array by X. Keep the array stable for
+the lifetime of the session. Advance it using the logical gameplay scroll
+once per simulation tick. The initial search includes 64 pixels behind
+and 320 ahead. Returning to a position does not issue an active ID again.
+Retire an ID only when it can become eligible on a later approach.
+
+This produces candidate IDs. Remaining object behavior, progress flags, conditional
+spawns and original full-walk-only list effects still need dispatch.
+The Y interval currently assumes horizontal travel and a 256-pixel source
+row. The fixture tests coordinate translation and activation independently
+of a final traversable layout or renderer.

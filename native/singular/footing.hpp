@@ -1,0 +1,14 @@
+#pragma once
+#include "world.hpp"
+namespace singular {
+enum class Posture { standing, crouching, airborne };
+struct Footing {
+    const World& world;
+    // Returns penetration depth in pixels, or -1 when clear.
+    int floor(int x,int feet,bool left,bool check_above=true) const;
+    int wall(int x,int feet,bool left,Posture posture) const;
+    void move(int& px,int& py,int& vx,int vy,bool left_facing,bool jumping,bool falling) const;
+    int drift(bool left) const;
+    Word tile(int x,int y) const;
+};
+}

@@ -1,0 +1,186 @@
+#include "world.hpp"
+#include <istream>
+#include <ostream>
+#include <stdexcept>
+#include <unordered_set>
+
+namespace singular {
+namespace {
+constexpr Word magic = 0x4c475353; // SSGL
+constexpr Word version = 3;
+constexpr Word max_events = 1u << 20;
+
+void require(bool valid, const char* reason) {
+    if (!valid) throw std::runtime_error(reason);
+}
+
+std::size_t cells(Word w, Word h) {
+    require(w && h && w <= (1u << 26) / h, "invalid world dimensions");
+    return std::size_t(w) * h;
+}
+
+void validate(const World& w) {
+    const auto n = cells(w.width, w.height);
+    require(w.background.size() == n && w.terrain.size() == n, "grid size mismatch");
+    require(w.events.size() <= max_events, "too many events");
+    std::unordered_set<Word> ids;
+    for (const auto& g : w.graphics) {
+        require(g.id && ids.insert(g.id).second, "duplicate graphics resource");
+        for (const auto& track : g.tracks) {
+            require(track.ticks && !track.samples.empty() && track.samples.size() <= 65536,
+                    "invalid animation length");
+            if (track.target == Target::colour) {
+                require(track.index < g.colours.size(), "invalid colour index");
+                for (auto c : track.samples) require(c < 512, "invalid animated colour");
+            } else require(track.target == Target::wave && track.index < g.rows.size(), "invalid wave");
+        }
+        for (auto c : g.colours) require(c < 512, "invalid colour");
+    }
+    for (auto t : w.background)
+        require((!t.resource || ids.count(t.resource)) && t.palette < 16 && t.pattern < 2048,
+                "invalid tile reference");
+    ids.clear();
+    for (const auto& e : w.events) {
+        require(e.id && ids.insert(e.id).second, "invalid or duplicate event ID");
+        require(e.type >= Type::enemy && e.type <= Type::stair, "unknown event type");
+        require(e.width && e.height && e.x < w.width * tile_size && e.y < w.height * tile_size &&
+                e.width <= w.width * tile_size - e.x && e.height <= w.height * tile_size - e.y,
+                "event outside world");
+        for (const auto& cells:e.changes) {
+            require(cells.size()<=n,"too many tile changes");
+            for (const auto& c:cells)
+                require(c.index<n && c.tile.resource==e.resource && e.resource &&
+                    w.background[c.index].resource==e.resource && c.tile.pattern<2048 &&
+                    c.tile.palette<16 && (c.terrain.material>>8)==e.resource &&
+                    c.terrain.attribute<256,"invalid tile change");
+        }
+        require(e.scroll_start<=e.scroll_end && e.scroll_end<w.width*8,"invalid scroll interval");
+        if (e.type == Type::stair)
+            require(e.behavior <= 1 && e.argument && e.argument % 8 == 0 &&
+                e.argument < w.height*8-e.y &&
+                (e.behavior ? e.argument < w.width*8-e.x : e.argument <= e.x),
+                "invalid stair endpoints");
+    }
+}
+}
+
+World::World(Word w, Word h) : width(w), height(h), background(cells(w,h)), terrain(background.size()) {}
+
+std::size_t World::index(Word x, Word y) const {
+    if (x / tile_size >= width || y / tile_size >= height)
+        throw std::out_of_range("world position");
+    return std::size_t(y / tile_size) * width + x / tile_size;
+}
+
+void World::apply(const Event& event,bool opened) {
+    for (const auto& c:event.changes[opened]) {
+        background.at(c.index)=c.tile;
+        terrain.at(c.index)=c.terrain;
+    }
+}
+
+void World::animate(std::uint64_t tick, Word wave) {
+    for (auto& g : graphics) for (const auto& t : g.tracks) {
+        const auto clock = t.target == Target::wave ? wave : tick;
+        const auto value = t.samples[(clock / t.ticks) % t.samples.size()];
+        if (t.target == Target::wave) g.rows[t.index] = value;
+        else g.colours[t.index] = value;
+    }
+}
+
+void World::write(std::ostream& out) const {
+    validate(*this);
+    auto put = [&](Word v) {
+        for (unsigned shift = 0; shift < 32; shift += 8)
+            out.put(static_cast<char>((v >> shift) & 255));
+    };
+    put(magic); put(version); put(width); put(height); put(Word(events.size())); put(Word(graphics.size()));
+    for (auto t : background) { put(t.resource); put(t.pattern); put(t.palette); }
+    for (auto t : terrain) { put(t.material); put(t.attribute); }
+    for (const auto& e : events) {
+        put(e.id); put(Word(e.type)); put(e.x); put(e.y);
+        put(e.width); put(e.height); put(e.behavior); put(e.argument);
+        put(e.resource); put(e.handler); put(e.slot); put(e.flags); put(e.progress); put(e.scroll_start); put(e.scroll_end);
+        for (const auto& cells:e.changes) {
+            put(Word(cells.size()));
+            for (const auto& c:cells) {
+                put(c.index); put(c.tile.resource); put(c.tile.pattern); put(c.tile.palette);
+                put(c.terrain.material); put(c.terrain.attribute);
+            }
+        }
+    }
+    for (const auto& g : graphics) {
+        put(g.id);
+        for (const auto& track : g.tracks) {
+            require(track.ticks && !track.samples.empty() && track.samples.size() <= 65536,
+                    "invalid animation length");
+            if (track.target == Target::colour) {
+                require(track.index < g.colours.size(), "invalid colour index");
+                for (auto c : track.samples) require(c < 512, "invalid animated colour");
+            } else require(track.target == Target::wave && track.index < g.rows.size(), "invalid wave");
+        }
+        for (auto c : g.colours) put(c);
+        for (auto row : g.rows) put(row);
+        put(Word(g.tracks.size()));
+        for (const auto& t : g.tracks) {
+            put(Word(t.target)); put(t.index); put(t.ticks); put(Word(t.samples.size()));
+            for (auto v : t.samples) put(v);
+        }
+    }
+    require(bool(out), "world write failed");
+}
+
+World World::read(std::istream& in) {
+    auto get = [&]() {
+        Word v = 0;
+        for (unsigned shift = 0; shift < 32; shift += 8) {
+            int b = in.get();
+            require(b != std::char_traits<char>::eof(), "truncated world");
+            v |= Word(b) << shift;
+        }
+        return v;
+    };
+    require(get() == magic && get() == version, "unsupported world format");
+    const Word w = get(), h = get(), count = get(), banks = get();
+    require(count <= max_events, "too many events");
+    const auto bytes = cells(w,h) * std::uint64_t(20) + count * std::uint64_t(68)
+        + banks * std::uint64_t(4 * (2 + 512 + 2048 * 8));
+    const auto start = in.tellg();
+    in.seekg(0, std::ios::end);
+    require(start >= 0 && in.tellg() - start >= std::streamoff(bytes), "wrong world size");
+    in.seekg(start);
+    World world(w,h);
+    for (auto& t : world.background) t = {get(), get(), get()};
+    for (auto& t : world.terrain) t = {get(), get()};
+    world.events.resize(count);
+    for (auto& e : world.events) {
+        e = {get(), Type(get()), get(), get(), get(), get(), get(), get(),
+             get(), get(), get(), get(), get()};
+        e.scroll_start=get(); e.scroll_end=get();
+        for (auto& cells:e.changes) {
+            Word size=get();
+            require(size<=world.background.size(),"too many tile changes");
+            for (Word i=0;i<size;++i)
+                cells.push_back({get(),{get(),get(),get()},{get(),get()}});
+        }
+    }
+    world.graphics.resize(banks);
+    for (auto& g : world.graphics) {
+        g.id = get();
+        for (auto& c : g.colours) c = get();
+        for (auto& row : g.rows) row = get();
+        const Word tracks = get();
+        require(tracks <= 65536, "too many tracks");
+        for (Word i = 0; i < tracks; ++i) {
+            Track t{Target(get()),get(),get(),{}};
+            const Word length = get();
+            require(length && length <= 65536, "invalid sample count");
+            for (Word j = 0; j < length; ++j) t.samples.push_back(get());
+            g.tracks.push_back(std::move(t));
+        }
+    }
+    require(in.peek() == std::char_traits<char>::eof(), "trailing world data");
+    validate(world);
+    return world;
+}
+}

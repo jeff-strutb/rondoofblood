@@ -1,0 +1,5 @@
+# Test packing only. Adjacent rectangles exercise boundary indexing.
+size 608 128
+place 1 0 0 0 0 0 1 100
+place 1 0 0 1 224 0 2 200
+place 1 0 0 2 416 0 3 300

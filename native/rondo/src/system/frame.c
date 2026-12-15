@@ -40,7 +40,7 @@ WaitRun wait_frames(unsigned frames)
 /*
  * @routine 0043:177 FrameInterrupt
  * WHAT IT DOES: A vertical blank. The count of blanks goes up and, with the pad read, the video is kept up: the
- * screen's timing, the frame's raster effect, the display delay, the first band's scroll.
+ * screen's timing, the frame's raster effect, the first band's scroll.
  * HOW: g.frame_count counts the blank as zFrameCount did; the pad is read from the game's input (system/pad.c) where
  * ex_joysns read it; the video half is video_frame_start. The sound tick is the audio thread's (audio.h).
  */
@@ -120,6 +120,7 @@ void frame_update(const npce_input *input)
     }
     if (!in_logic) {
         in_logic = true;
+        display_delay_count();          /* the display delay counts the game's frames, not a wait's updates */
         dev_trace_logic_begins();       /* the recorded run's test mode (off unless RONDO_TRACE_INPUT is set) */
     }
     if (frame_logic() == WAIT_DONE) {

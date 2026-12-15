@@ -50,10 +50,9 @@ static unsigned sprite_count;
 static npce_sprite sprite_shown_list[SPRITE_LIST_MAX];
 static unsigned sprite_shown_count;
 
-static bool background_wanted;          /* whether the game wants the layer shown */
-static bool sprites_wanted;             /* and the sprites */
-static bool background_shown;           /* what this frame's picture shows: the wanted, with the display delay applied */
-static bool sprites_shown;
+/* The display: on, the picture shows the layer and the sprites; off, the whole picture is the border colour (palette entry 256).
+   display_off turns it off and it stays off; it comes on when the game's display delay (g.display_delay) runs out (display_delay_count). */
+static bool display_on;
 static uint8_t mode;                    /* zVideoMode */
 static unsigned rows = DEFAULT_ROWS;    /* the display's lines */
 
@@ -71,10 +70,7 @@ STATE_KEEP(sprite_list);
 STATE_KEEP(sprite_count);
 STATE_KEEP(sprite_shown_list);
 STATE_KEEP(sprite_shown_count);
-STATE_KEEP(background_wanted);
-STATE_KEEP(sprites_wanted);
-STATE_KEEP(background_shown);
-STATE_KEEP(sprites_shown);
+STATE_KEEP(display_on);
 STATE_KEEP(mode);
 STATE_KEEP(rows);
 
@@ -100,10 +96,7 @@ void video_reset(void)
     palette_dirty = 1;
     sprite_count = 0;
     sprite_shown_count = 0;
-    background_wanted = false;
-    sprites_wanted = false;
-    background_shown = false;
-    sprites_shown = false;
+    display_on = false;
     mode = 0;
     rows = DEFAULT_ROWS;
 }
@@ -380,29 +373,40 @@ unsigned sprite_list_read(const npce_sprite **list)
 
 /*
  * @routine 0043:2D4 ResetDisplayControl
- * WHAT IT DOES: Sets up the display to come on: the layer and the sprites are to be shown, scroll zero, no raster effect, and a four frame delay. Only the interrupt enable reached the
- * controller then; the frame turned the display on when the delay ran out.
+ * WHAT IT DOES: Sets up the display to come on: scroll zero, no raster effect, and the display on in four frames.
  */
 void display_reset(void)
 {
-    background_wanted = true;
-    sprites_wanted = true;
     g.scroll_x[0] = scroll_with_px(g.scroll_x[0], 0);            /* ScrollXLo, ScrollXHi, ScrollYLo, ScrollYHi: entry 0's pixels (the fractions stay) */
     g.scroll_y[0] = scroll_with_px(g.scroll_y[0], 0);
     g.raster_effect = 0;
     g.display_delay = DISPLAY_DELAY_FRAMES;
 }
 
-/* What WaitVblankDisplayOff did once the blank came: the picture's layer and sprites off and no raster effect now,
-   without changing what the game wants (background_wanted, sprites_wanted): the next frame's video turns them back on unless the display
-   delay holds them off.
+/* The display off, from this picture until the game's next display delay runs out (the game sets one as the new scene is
+   ready), and no raster effect now.
    @routine 0043:3D8 WaitVblankDisplayOff */
 void display_off(void)
 {
     g.raster_effect_now = 0;
-    background_shown = false;
-    sprites_shown = false;
+    display_on = false;
     split_plan_begin(0, 0);
+}
+
+void display_set(bool on)
+{
+    display_on = on;
+}
+
+/* A frame of the game's logic begins: the display delay counts it, and the display is off while the delay runs and comes on
+   as it runs out. The delay counts the game's frames, not the updates a wait inside one takes, so a scene still loading
+   across a wait stays hidden. */
+void display_delay_count(void)
+{
+    if (g.display_delay != 0) {
+        g.display_delay--;
+        display_on = g.display_delay == 0;
+    }
 }
 
 void screen_mode_set(uint8_t m)
@@ -421,27 +425,17 @@ void screen_rows_set(unsigned lines)
 }
 
 /*
- * @routine 0043:3EE WriteVdcControl (the wanted layer and sprite enables reaching the screen)
  * @routine 0043:177 FrameInterrupt (its video half, FrameInterrupt's full_frame in src/rondo/system/interrupt.c:148)
  * WHAT IT DOES: At the start of a frame: the screen's timing for its mode, this frame's raster effect and the bands it
- * uses, the layer and sprites shown with the display delay counted down (they are off until it runs out), and the
- * game's scroll entry 0 as the first band.
+ * uses, and the game's scroll entry 0 as the first band.
  */
 void video_frame_start(void)
 {
-    bool delayed = false;
-
     g.raster_effect_now = g.raster_effect;
     if (g.raster_effect_now != 0) {
         g.raster_line = g.raster_arg;
         bands_copy_start(g.raster_effect_now);
     }
-    if (g.display_delay != 0) {
-        g.display_delay--;
-        delayed = g.display_delay != 0;
-    }
-    background_shown = background_wanted && !delayed;
-    sprites_shown = sprites_wanted && !delayed;
     g.band_x[0] = g.scroll_x[0];
     g.band_y[0] = g.scroll_y[0];
     split_plan_begin(g.raster_effect_now, g.raster_line);
@@ -497,9 +491,9 @@ static void dev_vram_check(void)
     }
     if (wanted < 0 || frame++ != wanted)
         return;
-    fprintf(stderr, "vramcheck: frame %ld, mode %u, map %ux%u, scroll %u,%u, background %s, sprites %s, %u sprites\n", frame - 1,
+    fprintf(stderr, "vramcheck: frame %ld, mode %u, map %ux%u, scroll %u,%u, display %s, %u sprites\n", frame - 1,
             (unsigned)mode, map_sizes[map_shape].columns, map_sizes[map_shape].rows, (unsigned)(scroll_px(g.band_x[0]) & 0x3FF), (unsigned)(scroll_px(g.band_y[0]) & 0x1FF),
-            background_shown ? "on" : "off", sprites_shown ? "on" : "off", sprite_count);
+            display_on ? "on" : "off", sprite_count);
     for (unsigned s = 0; s < sprite_count; s++) {
         const npce_sprite *sp = &sprite_list[s];
         unsigned cols = sp->width / 16u, cell_rows = sp->height / 16u, blank = 0, cells = 0;
@@ -603,6 +597,7 @@ void video_draw(void)
     screen.height = (int32_t)rows;
     screen.pixel_width = (uint8_t)(setup.pixel_clock == PIXEL_CLOCK_256 ? NPCE_PIXEL_256
                                    : setup.pixel_clock == PIXEL_CLOCK_341 ? NPCE_PIXEL_341 : NPCE_PIXEL_512);
+    screen.blank = !display_on;
     npce_screen_set(&screen);
 
     if (palette_dirty) {
@@ -633,7 +628,7 @@ void video_draw(void)
     }
 
     memset(&layer, 0, sizeof layer);
-    layer.enabled = background_shown;
+    layer.enabled = display_on;
     layer.tiles = tiles8;
     layer.map = map;
     layer.scroll_x = (int32_t)(scroll_px(g.band_x[0]) & 0x3FF);
@@ -642,5 +637,5 @@ void video_draw(void)
     split_plan_send();
 
     npce_sprites_set(0, sprite_shown_list, sprite_shown_count);
-    npce_sprites_show(0, sprites_shown);
+    npce_sprites_show(0, display_on);
 }

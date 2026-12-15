@@ -639,6 +639,7 @@ void dev_keyframe_apply(uint32_t frame)
         fprintf(stderr, "rondo: keyframe: mode %02X: its scenes are not set up from a keyframe (start at a stage's keyframe)\n",
                 g.game_mode);
     }
+    display_set((b(0x3F30) & 0xC0) != 0);   /* the display as the keyframe's picture had it: VdcCrShadow's layer and sprite bits */
     pad_override(0, b(0x2228), 0);          /* the pad as the BIOS's last read left it (BiosPadState): the new presses are against it */
     fprintf(stderr, "rondo: keyframe: logic frame %u: mode %02X sub-mode %02X, stage %02X, character %u\n", (unsigned)frame, g.game_mode,
             g.game_sub_mode, b(0x2081), g.character);

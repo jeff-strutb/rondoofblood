@@ -63,9 +63,9 @@ address is a parameter of the write.
 | `SelectVramReadAddress` | `video.c:73` | core | no | the `addr` of `vram_read` |
 | `SelectVramData` | `video.c:92` | core | no | none |
 | `ClearVdcControlHigh` | `video.c:111` | core | no | none (control high byte: the interrupt enable, no meaning) |
-| `WaitVblankDisplayOff` | `video.c:139` | core | **yes**, until the next vertical blank | `display_off()` sets `g`'s wanted display off now; the native game has no blank to wait for, so the wait is **one update** (the picture shows blank from the next `draw`): a wait state in the caller |
-| `WriteVdcControl` | `video.c:175` | core | no | `video_control_apply()` (draw reads the layer and sprite enables) |
-| `ResetDisplayControl` | `video.c:203` | core | no | `display_reset()`: control $C8 (sprites and background wanted on), scroll 0, no raster effect, delay 4 |
+| `WaitVblankDisplayOff` | `video.c:139` | core | **yes**, until the next vertical blank | `display_off()` turns the display off (the picture all the border colour) until the game's next display delay runs out; the native game has no blank to wait for, so the wait is **one update**: a wait state in the caller |
+| `WriteVdcControl` | `video.c:175` | core | no | none: `draw` shows the layer and sprites when the display is on (`display_on`), the border colour (`npce_screen.blank`) when off |
+| `ResetDisplayControl` | `video.c:203` | core | no | `display_reset()`: scroll 0, no raster effect, delay 4 (the display comes on as it runs out, `display_delay_count()`, counted once a frame of the game's logic) |
 | `WriteBandScroll` | `video.c:238` | core | no | band 0's scroll read by `draw` |
 | `WriteScreenTiming` | `video.c:273` | core | no | `screen_timing_set()`: `npce_screen` width and borders from `g.video_mode` |
 | `ClearScreenState` | `video.c:354` | core | **yes** (`WaitVblankDisplayOff`) | `screen_clear()` (state) with the one-update wait |

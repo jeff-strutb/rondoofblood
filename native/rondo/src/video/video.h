@@ -101,17 +101,24 @@ void sprite_put(npce_sprite sprite);
 unsigned sprite_list_read(const npce_sprite **list);
 
 /* ---- the display ---- */
-/* @routine 0043:2D4 ResetDisplayControl: layer and sprites to be shown, scroll zero, no raster effect, the delay 4 updates. */
+/* The display: on, the picture shows the layer and the sprites; off, it is all the border colour. It turns off with
+   display_off and stays off; it comes on when the game's display delay (g.display_delay) runs out. */
+/* @routine 0043:2D4 ResetDisplayControl: scroll zero, no raster effect, the display on in 4 frames. */
 void display_reset(void);
-/* The display turned off now: what WaitVblankDisplayOff did before its wait (the wait itself is the caller's, a state). */
+/* The display off from this picture on (WaitVblankDisplayOff; the wait for the blank is the caller's, a state). */
 void display_off(void);
+/* The display on or off now: a recorded run's keyframe start (system/dev_keyframe.c), a development aid. */
+void display_set(bool on);
+/* A frame of the game's logic begins (system/frame.c; not an update a wait takes): the display delay counted down, and the
+   display on as it runs out. */
+void display_delay_count(void);
 /* The screen's mode: 0 the 256-wide timing, 1 the wide one (zVideoMode); ex_scrmod's size is the mode's width. */
 void screen_mode_set(uint8_t mode);
 void screen_rows_set(unsigned lines);                   /* the display height in lines */
 
 /* ---- the frame ---- */
-/* @routine 0043:177 FrameInterrupt (its video half): the screen timing, the raster effect, the display's delay and the
-   first band's scroll, for the picture this update's logic builds. Called by frame_start. */
+/* @routine 0043:177 FrameInterrupt (its video half): the screen timing, the raster effect and the first band's scroll,
+   for the picture this update's logic builds. Called by frame_start. */
 void video_frame_start(void);
 
 /* ---- raster splits (raster.c) ---- */

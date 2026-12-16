@@ -73,6 +73,7 @@ bool Block::tick(Entity& e,const World& world,const Entity* parent) {
     }
     switch (state) {
     case 0:
+        e.walker.damage.health=object_data_stage2.records[0x31].health;
         pose.frame=object_data_stage2.records[0x31].frame;
         state=1;
         break;
@@ -117,6 +118,7 @@ Walker::Action Walker::tick(Entity& e,const World& world,int player_x,int player
     case 0:
         state=e.argument&128 ? 4 : e.argument ? 5 : 1;
         phase=e.argument ? 0 : 1;
+        damage.health=object_data_stage2.records[0x21].health;
         pose.frame=object_data_stage2.records[0x21].frame;
         break;
     case 1:

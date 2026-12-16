@@ -27,11 +27,16 @@ checks their translated position and behavior before retaining one set.
 The map stores 96 source records. The play loop handles street lights,
 candles, item drops, the street walker spawner, town guards and bouncing
 blocks. Hold Up during descent to catch ordinary stairs. Down and Jump
-on a stair check the ground below for a valid drop. Three town wall
+on a stair check the ground below for a valid drop. Six town wall
 sections use the source tile scripts for intact and broken scenery.
-Their collision changes persist until restart. The atlas compiler resolves the original character frame uploads
-and the town's replacement lantern graphics. All actors share the map
+Their collision changes persist until restart. The atlas compiler resolves
+the original character and town uploads. The atlas includes RGB palette
+cycles for hit reactions and invincibility. All actors share the map
 camera. The logical gameplay scroll controls activation even in overview.
+
+When a fall crosses a former room boundary, the camera follows the
+player at the bottom of the view. The raft test checks visibility, camera
+displacement and foreground priority through the fall into lower town.
 
 The traversal test uses movement and attack inputs to cross both joins in both
 directions. The combat test checks attack timing, damage, collection,
@@ -45,6 +50,9 @@ with the new simulation. It covers sampled button presses, jump entry,
 air control, animation ticks, random number updates, walker slot selection,
 all three Stage 1 breakable types, their debris, visible walkers, guards,
 blocks, both heart sizes, score pickups and subweapon exchanges.
+A set of 1,408 seeded input sequences checks fixed-point movement on
+flat ground, near walls and ledges, and around a platform. Each comparison
+runs for up to 512 ticks within the reference camera bounds.
 Additional cases exercise floor and wall probes, crouching and turning,
 whip frames, charge palettes, hit sparks, walker contact reactions and
 the three concealed window encounters. The corridor tests cover the
@@ -55,6 +63,12 @@ checks and airborne landings with and without a whip swing. Knockback
 landings use the original hurt routine. The town tests strike each of
 six breakable sections on the compiled terrain with other spawns disabled.
 Three need two strikes. The tests check the intermediate opening and restart.
+The middle-town tests compare the flying head's orbit, attack response,
+damage, drops of liquid and fall with the source. The atlas resolves distinct
+uploads for the roof, middle town and lower town before drawing any actors.
+The lower-town tests compare all eight segments, their attack changes,
+projectile trajectories and staggered deaths against the original routines.
+A play test fights through both attack patterns using movement and whip inputs.
 Raft comparisons cover contact boundaries, swing, bobbing, blocked piece
 slots and all seven falling piece trajectories. The traversal test isolates
 the raft on the compiled map and uses jumps to break it and land below.
@@ -62,6 +76,12 @@ The hidden Up interaction is checked at the edges of its activation range
 and through its animation and input release.
 The single-hit wall tests check tile changes, debris velocities, reward kind and
 pickup delay. Food pickup tests cover every positive health value.
+The potion tests cover all four frame phases through expiration. Colour
+tests check each of six player scripts for 1,024 ticks. Contact and whip
+damage tests compare health, hit pause, immunity, flash and score for
+walkers, barrels, serpents and large guards. Extra-life tests cover stock
+values from 0 through 99. Ambient emitter tests check both directions
+of scroll, timing and simultaneous particles.
 Pickup comparisons run the original item and hit-test routines with
 a controlled player hitbox. They cover motion, landing, pickup delay,
 contact on both axes, translated coordinates, the heart cap, flicker and
@@ -112,7 +132,7 @@ One directive per line, decimal fields, # comments.
   Bounds are half-open pixel rectangles. A point occupies one pixel.
   Type values follow the Type enum in world.hpp.
 
-## Binary version 4
+## Binary version 5
 
 All fields are unsigned little-endian 32-bit integers. The header holds
 the four bytes SSGL, version, tile width, tile height, event count and graphics bank count.
@@ -127,7 +147,8 @@ Two row-major grids follow, each with width times height records.
 The next array holds events in order. Each record contains ID, type,
 x, y, width, height, behavior, argument, resource, handler, slot, flags
 progress, and the start and end of the logical scroll range for a
-screen-bound spawner or water effect. Three counted lists of cell changes follow each
+screen-bound spawner or water effect, followed by the world Y origin for
+vertically wrapping effects. Three counted lists of cell changes follow each
 record. Each change stores the destination grid index, three background
 fields and two terrain fields. The first list restores the concealed
 scenery. Later lists apply successive breaks or the opening of a concealed window. Imported objects preserve the dispatch kind and start
@@ -136,8 +157,13 @@ progress are source metadata, independent of runtime entity identity.
 The file contains no source placement instructions.
 
 
-Each graphics bank stores its ID, 512 nine-bit colours, 2,048 patterns of
-eight packed rows each, then a track count and the tracks. A row contains
+Each graphics bank stores its ID, a counted RGB888 colour table and 2,048 patterns of
+eight packed rows each, then counted lists of palette bands and tracks.
+The importer converts source colours to RGB at build time. The renderer
+draws the full actor list. Tests exercise 1,024 distinct colours and 1,024
+actors on adjacent scanlines.
+Each band contains its top and exclusive bottom in world pixels, first colour
+index, count and colours. Backgrounds sample by row and sprites by anchor Y. A row contains
 eight four-bit indices with the leftmost in the low nibble. Each track
 contains target, index, ticks per step, sample count and samples. Colour
 tracks use simulation ticks. Wave tracks use the supplied water phase.

@@ -24,9 +24,9 @@ bool EnemyHit::apply(unsigned kind) {
     return health<0;
 }
 
-void EnemyHit::finish(bool struck) {
+void EnemyHit::finish(unsigned hit) {
     if (immunity) --immunity;
-    else if (struck) pending=5;
+    else pending=hit;
 }
 
 bool Entity::step_spit(const World& world) {

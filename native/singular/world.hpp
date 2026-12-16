@@ -13,10 +13,21 @@ struct Track {
     Word index, ticks;
     std::vector<Word> samples;
 };
+struct PaletteBand {
+    Word top,bottom,first;
+    std::vector<Word> values;
+};
 struct Graphics {
     Word id;
+    std::vector<PaletteBand> bands;
+    Word colour(Word index,int y) const {
+        for (const auto& b:bands)
+            if (y>=int(b.top) && y<int(b.bottom) && index>=b.first && index-b.first<b.values.size())
+                return b.values[index-b.first];
+        return colours.at(index);
+    }
     std::vector<Track> tracks;
-    std::array<Word, 512> colours;
+    std::vector<Word> colours=std::vector<Word>(512); // RGB888
     std::array<Word, 2048 * 8> rows; // eight four-bit indices per row, leftmost first
 };
 struct Tile {
@@ -38,7 +49,7 @@ struct Event {
     Word behavior, argument;
     Word resource = 0, handler = 0, slot = 0, flags = 0, progress = 0;
     std::array<std::vector<CellChange>,3> changes{};
-    Word scroll_start=0,scroll_end=0;
+    Word scroll_start=0,scroll_end=0,effect_top=0;
 };
 struct World {
     Word width, height; // tiles

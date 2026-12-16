@@ -111,9 +111,25 @@ void import_events(World& world, const Placement& p, const TerrainSection& box,c
                 p.row * tile_size + Word(dy), 1, spawn ? 1u : (p.rows ? 224u : 256u),
                 Word(spawn ? r.kind : r.number), Word(spawn ? r.start_arg : r.target),
                 p.resource, r.handler, r.slot, r.flags, r.event});
-            if (spawn && (r.kind==0x21 || r.kind==0x34 || r.kind==0x45)) {
+            // The lower-town stream replaces only the backdrop and two
+            // sprite palettes. Keep the street colours live above it.
+            if (r.handler==1 && r.number==0x8b) {
+                const auto* script=system_lists[0][1].effect[r.number>>7][r.number&127];
+                if (!script || script->forever) throw std::runtime_error("unexpected lower town palette");
+                auto& g=world.graphics.back();
+                const auto& event=world.events.back();
+                for (unsigned k=0;k<script->count;++k) {
+                    const auto& entry=script->palettes[k];
+                    g.bands.push_back({event.y,event.y+event.height,entry.first,{}});
+                    for (unsigned j=0;j<entry.blocks*8u;++j)
+                        g.bands.back().values.push_back(source_rgb(entry.colours[j]));
+                }
+            }
+            if (spawn && (r.kind==0x29 || r.kind==0x49 || r.kind==0xad || r.kind==0xae))
+                world.events.back().effect_top=world.events.back().y-(r.across&255);
+            if (spawn && (r.kind==0x21 || r.kind==0x34 || r.kind==0x45 || r.kind==0xae)) {
                 const auto& source=system_sections[1];
-                if (!stage_same_route(route.stage,source.stage) || lane.entry>=source.count ||
+                if (!stage_same_route(route.stage,source.stage) || lane.entry>=source.entry_count ||
                     !source.entries[lane.entry].present || (r.kind==0x21 && !(data.records[r.kind-1].loop_flags&1)))
                     throw std::runtime_error("missing source camera limits");
                 const auto& entry=source.entries[lane.entry];

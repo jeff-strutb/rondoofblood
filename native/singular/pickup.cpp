@@ -1,6 +1,7 @@
 #include "play.hpp"
 extern "C" {
 #include "data/disc_data.h"
+#include "data/player_data.h"
 #include "data/object_data.h"
 #include "data/object_tables.h"
 }
@@ -9,6 +10,15 @@ extern "C" {
 #include <stdexcept>
 
 namespace singular {
+unsigned Stats::potion_tick(Word wave,int& recovery) {
+    if (!potion || (wave&3)) return 0;
+    recovery=128;
+    if (!--potion) { recovery=1; return 9; }
+    for (unsigned i=0;i<6;++i)
+        if (potion==player_data.invincible_marks[i]) return player_data.invincible_scripts[i];
+    return 0;
+}
+
 void Stats::add_points(int points) {
     const int old=score;
     score=std::min(999999,score+points);
@@ -44,8 +54,9 @@ bool Pickup::tick(Entity& e,const World& world,int scroll_y,Stats& stats,int pla
         }
         return true;
     }
-    if (e.kind!=0x8b && !(e.kind>=0x83 && e.kind<=0x88) && !(e.kind>=0x8c && e.kind<=0x92))
+    if (e.kind<0x83 || e.kind==0x89 || e.kind>0x93)
         throw std::runtime_error("unsupported pickup kind");
+    if (!state && e.kind==0x93 && stats.extra_life) e.kind=0x84;
     if (!state && object_data_stage2.item_change_kind[stats.item]==e.kind)
         e.kind=0x84;
     const bool small=e.kind==0x83;
@@ -68,6 +79,19 @@ bool Pickup::tick(Entity& e,const World& world,int scroll_y,Stats& stats,int pla
             e.py=player_py-8*256;
             e.vx=object_data_stage2.item_change_throw[left];
             e.vy=-320;
+            return true;
+        }
+        if (e.kind==0x8a) {
+            stats.potion=128;
+            return false;
+        }
+        if (e.kind==0x93) {
+            stats.extra_life=true;
+            stats.stock=std::min(99,stats.stock+1);
+            timer=4;
+            e.kind=0x9f;
+            state=0;
+            taken=false;
             return true;
         }
         if (e.kind==0x8b) {

@@ -8,8 +8,15 @@ struct Frame {
     std::vector<std::uint16_t> pixels;
 };
 constexpr Word whip_base=128, item_base=160, walker_base=240, street_base=304, picture_base=336;
-constexpr Word flash_base=356, spark_base=360, rise_base=362, flight_base=386, serpent_base=391, big_base=432, secret_base=552, raft_base=560, plank_base=564, frame_count=571;
+constexpr Word flash_base=356, spark_base=360, rise_base=362, flight_base=386, serpent_base=391, big_base=432, secret_base=552, raft_base=560, plank_base=564, chain_base=571, head_base=579, mote_base=592, frame_count=597;
+using SpritePalette=std::array<Word,16>;
+constexpr unsigned player_scripts[]={8,9,17,18,19,20};
 class Atlas {
+    struct Cycle {
+        unsigned duration=0,rounds=0;
+        std::vector<SpritePalette> frames;
+    };
+    std::array<Cycle,21> cycles;
     std::vector<Frame> frames;
 public:
     explicit Atlas(std::istream& in) : frames(frame_count) {
@@ -18,7 +25,7 @@ public:
             if (!in) throw std::runtime_error("truncated sprite atlas");
             return int(lo+256*hi);
         };
-        if (read()!=0x5341 || read()!=1 || read()!=frame_count)
+        if (read()!=0x5341 || read()!=2 || read()!=frame_count)
             throw std::runtime_error("incompatible sprite atlas");
         for (auto& frame:frames) {
             frame.x=read()-128; frame.y=read()-128;
@@ -34,7 +41,29 @@ public:
                 ink=value;
             }
         }
+        for (unsigned script:player_scripts) {
+            auto& cycle=cycles[script];
+            cycle.duration=read()+1;
+            cycle.rounds=read();
+            unsigned count=read();
+            if (!count || count>63) throw std::runtime_error("bad palette cycle");
+            cycle.frames.resize(count);
+            for (auto& palette:cycle.frames) for (auto& colour:palette) {
+                Word low=read();
+                colour=low|(Word(read())<<16);
+                if (colour>0xffffff) throw std::runtime_error("invalid sprite colour");
+            }
+        }
         if (in.peek()!=std::char_traits<char>::eof()) throw std::runtime_error("trailing sprite data");
+    }
+    const SpritePalette* player_palette(unsigned script,Word age) const {
+        if (!script) return nullptr;
+        const auto& cycle=cycles.at(script);
+        if (cycle.frames.empty()) throw std::runtime_error("unknown player palette");
+        const auto step=age/cycle.duration;
+        // A finished list leaves its last palette in place.
+        if (cycle.rounds && step/cycle.frames.size()>=cycle.rounds) return &cycle.frames.back();
+        return &cycle.frames[step%cycle.frames.size()];
     }
     const Frame& at(Word i) const { return frames.at(i); }
 };
@@ -45,5 +74,6 @@ struct Actor {
     Word resource=1;
     unsigned attribute=0;
     bool flip_priority=false;
+    const SpritePalette* palette=nullptr;
 };
 }

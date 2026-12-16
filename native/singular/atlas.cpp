@@ -1,9 +1,11 @@
 #include "actor.hpp"
+#include "import.hpp"
 #include <fstream>
 #include <algorithm>
 #include <stdexcept>
 extern "C" {
 #include "data/sprite_data.h"
+#include "data/object_data.h"
 #include "data/player_data.h"
 #include "data/scene_call_data.h"
 #include "data/system_lists_data.h"
@@ -23,12 +25,30 @@ int main(int argc, char** argv) {
                 words.at(p.tile.tile*16+p.tile.word+k)=p.words[k];
         }
     };
+    // The three town streams write different artwork into shared cells.
+    // Compile each pose with its source upload so they can coexist.
+    auto stream_upload=[&](unsigned entry) -> const VramPieceList& {
+        const auto& stream=object_data_stage2.sections[entry];
+        const VramPieceList* upload=nullptr;
+        for (unsigned i=0;i+1<stream.count;++i) {
+            const auto& r=stream.records[i];
+            if (r.handler!=2) continue;
+            if (upload) throw std::runtime_error("ambiguous town upload");
+            upload=lists.vram[r.number>>7][r.number&127].list;
+        }
+        if (!upload) throw std::runtime_error("missing town upload");
+        return *upload;
+    };
+    const auto& roof=stream_upload(3);
+    const auto& middle=stream_upload(5);
+    const auto& lower=stream_upload(7);
     Store base{};
+
     const auto& scene=scene_calls[0x15];
     for (unsigned i=0; i<scene.count; ++i) upload(base,scene.calls[0][i]);
     std::ofstream out(argv[1],std::ios::binary);
     auto put=[&](unsigned value) { out.put(char(value&255)); out.put(char(value>>8)); };
-    put(0x5341); put(1); put(frame_count);
+    put(0x5341); put(2); put(frame_count);
     for (Word n = 0; n < frame_count; ++n) {
         Frame image{};
         int set=-1;
@@ -40,7 +60,10 @@ int main(int argc, char** argv) {
         if (n>walker_base && n<=walker_base+0x31) { set=4; index-=walker_base; }
         if (n>street_base && n<=street_base+30) { set=7; index-=street_base; }
         if ((n>=picture_base+5 && n<=picture_base+11) || n==picture_base+13 || n==picture_base+19) { set=6; index-=picture_base; }
-        if (n>=plank_base) { set=6; index=0x31+n-plank_base; }
+        if (n>=mote_base) { set=6; index=0x0e + n-mote_base; }
+        else if (n>=head_base) { set=6; index=0x24+n-head_base; }
+        else if (n>=chain_base) { set=6; index=0x14+n-chain_base; }
+        else if (n>=plank_base) { set=6; index=0x31+n-plank_base; }
         else if (n>=raft_base) { set=6; index=1+n-raft_base; }
         else if (n>=secret_base) { set=6; index=0x1c+n-secret_base; }
         else if (n>=big_base) { set=8; index=n-big_base; }
@@ -53,11 +76,14 @@ int main(int argc, char** argv) {
             const auto& frame=sets[set][index];
             Store words=base;
             const int layout=n>=big_base ? 1 : n>=flight_base || (set==6 && index<=11) ? 2 :
-                ((set==7 && index>=7) || n>=rise_base ? 1 : 0);
+                ((set==4 && index>=0x28) || (set==7 && index>=7) || n>=rise_base ? 1 : 0);
             for (int area=0;area<=layout;++area) {
                 auto id=system_stages[1].section_lists[area];
                 upload(words,*lists.vram[id>>7][id&127].list);
             }
+            if (n>=head_base && n<mote_base) upload(words,middle);
+            else if (n>=chain_base) upload(words,lower);
+            else if (n>=big_base && n<secret_base) upload(words,roof);
             if (!set) {
                 const auto* list=lists.vram[0][player_data.animation_sounds[index]].list;
                 if (!list || !frame.count) throw std::runtime_error("missing player pose " + std::to_string(index));
@@ -98,6 +124,23 @@ int main(int argc, char** argv) {
         }
         put(image.x+128); put(image.y+128); put(image.width); put(image.height);
         for (auto ink:image.pixels) put(ink);
+    }
+    for (unsigned script:player_scripts) {
+        const auto* cycle=lists.effect[0][script];
+        if (!cycle) throw std::runtime_error("missing player palette");
+        put(cycle->hold);
+        put(cycle->forever ? 0 : cycle->rounds+1);
+        put(cycle->count);
+        for (unsigned i=0;i<cycle->count;++i) {
+            const auto& entry=cycle->palettes[i];
+            if ((entry.first&511)!=256 || entry.blocks!=2)
+                throw std::runtime_error("unexpected player palette range");
+            for (int k=0;k<16;++k) {
+                Word colour=source_rgb(entry.colours[k]);
+                put(colour&65535);
+                put(colour>>16);
+            }
+        }
     }
     out.close();
     return !out;

@@ -42,6 +42,7 @@ struct Air {
 int walking_speed(int facing);
 int backstep_speed(int facing);
 int ledge_nudge(bool high,int facing);
+int scaled_sine(unsigned phase,int scale);
 Word advance_random(Word& state);
 struct SpawnerState {
     bool initialized=false;

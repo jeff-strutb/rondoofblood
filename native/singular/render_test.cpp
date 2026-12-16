@@ -1,6 +1,7 @@
 #include "render.hpp"
 #include <algorithm>
 #include <fstream>
+#include <sstream>
 #include <stdexcept>
 
 using namespace singular;
@@ -38,20 +39,53 @@ int main() {
     auto& g = test.graphics[0];
     g.id = 1;
     g.rows[0] = 0x321;
-    g.colours[17] = 7 << 3;
-    g.colours[18] = 7 << 6;
-    g.colours[19] = 7;
-    g.colours[16] = 511;
+    g.colours[17] = 0xff0000;
+    g.colours[18] = 0x00ff00;
+    g.colours[19] = 0xff;
+    g.colours[16] = 0xffffff;
     check(render(test, {0,0,4,1},4,1) ==
         std::vector<std::uint8_t>{255,0,0,0,255,0,0,0,255,0,0,0}, "incorrect colour channels");
+    g.colours.resize(528);
+    g.colours[513]=0x123456;
+    test.background[0].palette=32;
+    g.bands.push_back({1,3,513,{0x987654}});
+    g.rows[1]=1;
+    std::stringstream bytes;
+    test.write(bytes);
+    auto rgb=World::read(bytes);
+    check(render(rgb,{0,0,1,2},1,2)==std::vector<std::uint8_t>{18,52,86,152,118,84},
+          "expanded colours or band boundaries lost");
+    test.background[0].palette=1;
     Frame sprite{0,0,4,1,{1,0,0,1}};
-    g.colours[257]=7;
+    g.colours[257]=0xff;
     Actor behind{sprite,0,0,false,1,0,true};
     auto image=render(test,{0,0,4,1},4,1,{behind});
     check(image[0]==255 && image[2]==0 && image[11]==255,"sprite background priority");
     behind.attribute=0x81;
-    g.colours[273]=7<<6;
+    g.colours[273]=0xff00;
     behind.flip_priority=false;
     image=render(test,{0,0,4,1},4,1,{behind});
     check(image[1]==255 && image[10]==255,"sprite palette override");
+
+    // One scanline of distinct RGB colours and another of independent actors.
+    World dense(128,1);
+    dense.graphics.resize(1);
+    auto& art=dense.graphics.front();
+    art.id=1;
+    art.colours.resize(512+128*16);
+    art.colours[257]=0x2468ac;
+    art.rows[0]=0x87654321;
+    for (Word i=0;i<128;++i) {
+        dense.background[i]={1,0,32+i};
+        for (Word j=0;j<8;++j) art.colours[512+i*16+j+1]=0x100000+i*8+j;
+    }
+    Frame dot{0,0,1,1,{1}};
+    std::vector<Actor> actors;
+    for (int i=0;i<1024;++i) actors.push_back({dot,i,1,false});
+    const auto scene=render(dense,{0,0,1024,2},1024,2,actors);
+    for (int i=0;i<1024;++i) {
+        const int j=3*i,k=j+3072;
+        check(scene[j]==16 && scene[j+1]==i/256 && scene[j+2]==i%256,"RGB colour lost");
+        check(scene[k]==36 && scene[k+1]==104 && scene[k+2]==172,"sprite lost");
+    }
 }

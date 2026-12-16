@@ -18,7 +18,7 @@ struct EnemyHit {
     unsigned immunity=0,pause=0,flash=0,pending=0;
     int health=0;
     bool apply(unsigned kind);
-    void finish(bool struck);
+    void finish(unsigned hit);
 };
 struct Serpent {
     unsigned state=0,phase=0,clock=0,next=0,moves=0,side=0,remaining=0,drip=0;

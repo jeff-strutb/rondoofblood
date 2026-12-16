@@ -1,6 +1,7 @@
 #include "rules.hpp"
 #include <stdexcept>
 extern "C" {
+#include "data/disc_data.h"
 #include "data/player_data.h"
 #include "data/player_object_data.h"
 #include "data/stage2_data.h"
@@ -163,6 +164,11 @@ void Whip::tick(unsigned state,int swing,int facing,unsigned pressed,Animation& 
     struck|=pending; pending=false;
     box=active ? player_data.frame_hitboxes[frame] : 0;
     active=true;
+}
+
+int scaled_sine(unsigned phase,int scale) {
+    const int product=(disc_data.sine[phase&127]&511)*scale;
+    return std::int16_t((phase&128 ? -product : product)>>8);
 }
 
 Word advance_random(Word& state) {

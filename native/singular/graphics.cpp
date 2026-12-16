@@ -117,6 +117,9 @@ Graphics graphics(const Placement& p) {
     } else if (p.layout == 1) {
         for (auto n : {9,6,7}) cycle(g, lists.effect[1][n]);
     } else cycle(g, lists.effect[1][10]);
+    for (auto& colour:g.colours) colour=source_rgb(colour);
+    for (auto& t:g.tracks) if (t.target==Target::colour)
+        for (auto& colour:t.samples) colour=source_rgb(colour);
     return g;
 }
 }

@@ -1,6 +1,11 @@
 #include "footing.hpp"
 #include "play.hpp"
 #include "reference.h"
+#include "import.hpp"
+extern "C" {
+#include "data/object_data.h"
+#include "data/system_lists_data.h"
+}
 #include "rules.hpp"
 #include <algorithm>
 #include <fstream>
@@ -85,6 +90,45 @@ int main() {
         CHECK(stair.start(room,x,200,left ? -1 : 1,dir,a)==bool(r.state));
     }
     room.events.push_back({1,Type::start,152,200,1,1,0,0});
+    for (int shape:{0,1,2,3}) {
+        World floor=room;
+        for (int y=0;y<25;++y) floor.terrain[y*64+10].attribute=0;
+        if (shape==1) for (int y=14;y<25;++y) for (int x:{13,24})
+            floor.terrain[y*64+x].attribute=3;
+        if (shape==2) for (int y=25;y<30;++y) for (int x=0;x<64;++x)
+            if (x<17 || x>20) floor.terrain[y*64+x].attribute=0;
+        if (shape==3) for (int x=12;x<26;++x) floor.terrain[20*64+x].attribute=1;
+        grid=&floor;
+        for (Word seed=1;seed<=(shape ? 128 : 1024);++seed) {
+            reference_ground_start(terrain);
+            Play play(floor);
+            Word random=seed;
+            unsigned held=0;
+            for (int t=0;t<512;++t) {
+                if (t%(1+seed%13)==0) {
+                    random=random*1664525+1013904223;
+                    const unsigned dirs[]={0,32,128,0,64,96,192,16};
+                    held=dirs[(random>>20)&7] | ((random>>26)&3);
+                }
+                auto r=reference_ground(held);
+                play.step({(held&32) ? 1 : (held&128) ? -1 : 0,(held&64) ? 1 : (held&16) ? -1 : 0,
+                           bool(held&1),bool(held&2)});
+                bool match=r.frame==play.pose() && r.x==play.x() && r.feet==play.feet() &&
+                    r.left==play.facing_left() && r.whip==int(play.current_whip().frame) &&
+                    bool(r.hitbox)==bool(play.current_whip().box);
+                if (!match) std::cerr<<"sequence "<<seed<<" tick "<<t<<" input "<<held
+                    <<" ref "<<r.state<<"."<<r.phase<<" "<<r.x<<" "<<r.feet<<" "<<r.frame<<" "<<r.left<<" "<<r.whip
+                    <<" actual "<<play.x()<<" "<<play.feet()<<" "<<play.pose()<<" "<<play.facing_left()<<" "<<play.current_whip().frame<<"\n";
+                CHECK(match);
+                const auto k=play.kinematics();
+                if (r.px!=k.x || r.py!=k.y || r.vx!=k.vx || r.vy!=k.vy)
+                    std::cerr<<seed<<" "<<t<<" "<<held<<" "<<r.state<<"."<<r.phase<<" original "<<r.px<<" "<<r.py<<" "<<r.vx<<" "<<r.vy<<" actual "<<k.x<<" "<<k.y<<" "<<k.vx<<" "<<k.vy<<"\n";
+                CHECK(r.px==k.x && r.py==k.y && r.vx==k.vx && r.vy==k.vy);
+                if (r.x<56 || r.x>228) break;
+            }
+        }
+        grid=&room;
+    }
     for (int direction:{-1,1}) for (int attack_at:{-1,2,15,36,52}) {
         reference_ground_start(terrain);
         Play play(room);
@@ -176,6 +220,44 @@ int main() {
         }
         CHECK(max_camera==768);
     }
+    std::ifstream poses("player.atlas",std::ios::binary);
+    Atlas atlas(poses);
+    for (unsigned script:player_scripts) {
+        const auto& list=*system_lists[0][1].effect[0][script];
+        unsigned timer=0,cursor=0,round=0;
+        const PackedPalette* current=nullptr;
+        for (unsigned t=0;t<1024;++t) {
+            if (timer) --timer;
+            else if (list.forever || round<=list.rounds) {
+                current=&list.palettes[cursor++];
+                timer=list.hold;
+                if (cursor==list.count) { cursor=0; ++round; }
+            }
+            const auto* colours=atlas.player_palette(script,t);
+            for (unsigned i=0;i<16;++i) CHECK((*colours)[i]==source_rgb(current->colours[i]));
+        }
+    }
+    for (int stock=0;stock<=99;++stock) {
+        Stats stats; stats.stock=stock;
+        Entity life{Role::drop,1,0x93,0,2,0,0};
+        life.pickup.taken=true;
+        CHECK(life.pickup.tick(life,castle,0,stats,0,0,false));
+        CHECK((stats.stock | life.kind<<8 | life.pickup.timer<<16 | stats.extra_life<<24)==reference_life(stock));
+    }
+    for (int phase=0;phase<4;++phase) {
+        Stats stats;
+        Entity potion{Role::drop,1,0x8a,0,2,0,0};
+        potion.pickup.taken=true;
+        CHECK(!potion.pickup.tick(potion,castle,0,stats,0,0,false));
+        int recovery=0;
+        for (int t=0;t<520;++t) {
+            auto r=reference_potion(t,phase,terrain);
+            auto script=stats.potion_tick(t+phase,recovery);
+            if (recovery) --recovery;
+            CHECK(r.timer==stats.potion && r.recovery==recovery);
+            CHECK(r.hit==(stats.potion ? 2 : 1) && r.script==script && !r.item);
+        }
+    }
     for (int health=1;health<=0x5c;++health) {
         Stats stats; stats.health=health;
         Entity food{Role::drop,1,0x8b,0,2,0,0};
@@ -209,19 +291,19 @@ int main() {
             CHECK(original.drops==(action==Serpent::splash));
         }
     }
-    for (int period:{1,5,23,32}) {
+    for (int kind:{0x22,0x24,0x32,0x4e}) for (int attack:{2,5}) for (int period:{1,5,23,32}) {
         EnemyHit hit;
-        hit.health=13;
+        hit.health=object_data_stage2.records[kind-1].health;
         bool dead=false;
-        for (int t=0;t<260;++t) {
-            auto r=reference_enemy_hit(t,t%period==0);
-            if (hit.apply(0x24)) dead=true;
+        for (int t=0;t<520;++t) {
+            auto r=reference_enemy_hit(t,t%period==0 ? attack : 0,kind);
+            if (hit.apply(kind)) dead=true;
             if (hit.pause) --hit.pause;
-            hit.finish(t%period==0 && !dead);
+            hit.finish(t%period==0 && !dead ? attack : 0);
             CHECK(hit.health==r.hp && dead==bool(r.dead));
             CHECK(bool(hit.flash)==bool(r.flash));
             CHECK(int(hit.pause)==r.pause && int(hit.immunity)==r.immunity);
-            CHECK(r.score==(dead ? 80 : 0));
+            CHECK(r.score==(dead ? object_data_stage2.kind_scores[kind-0x20] : 0));
         }
         CHECK(dead);
     }
@@ -257,9 +339,119 @@ int main() {
             CHECK(part.vx==r.vx && part.vy==r.vy && int(part.debris.frame)==r.frame);
         }
     }
+    for (int left:{0,1}) for (unsigned i=0;i<5;++i) for (Word seed:{0u,0x45u,0xfac21632u}) {
+        Entity shot{Role::chain_shot,1,i==4 ? 0x3au : 0x3bu,i,2,128*256,190*256};
+        shot.walker.left=left;
+        Word random=seed;
+        for (int t=0;t<256;++t) {
+            auto a=reference_chain_shot(t,i,left,seed,terrain);
+            bool live=shot.step_chain_shot(room,random);
+            // The original retires shots at the edge of its 256-pixel view.
+            if (!a.state && shot.x()>=256) break;
+            CHECK(live==bool(a.state));
+            if (!live) break;
+            CHECK(shot.px==a.x && shot.py==a.y && shot.vx==a.vx && shot.vy==a.vy);
+            CHECK(int(shot.debris.frame)==a.frame && int(shot.debris.timer)==a.timer && int(shot.debris.step)==a.step);
+        }
+    }
+    for (Word arg:{0u,1u}) for (Word seed:{0u,0x3496u,0xf3ba02u}) for (int direction:{-1,0,1}) {
+        Event source{1,Type::object,1040,128,1,1,0xae,arg,2};
+        MoteSource emitter{&source};
+        Word random=seed;
+        int left=1200;
+        for (int t=0;t<4000;++t) {
+            const int speed=direction*((t/80)%2 ? -1 : 1);
+            left+=speed;
+            bool available=t%5!=0;
+            auto r=reference_mote(t,arg,speed,seed,available);
+            if (emitter.particles.empty()) emitter.emit(random,left,available);
+            else if (!emitter.particles.front().step(left,0,speed,!arg)) emitter.particles.clear();
+            CHECK(random==r.random && !emitter.particles.empty()==bool(r.alive));
+            if (!r.alive) continue;
+            const auto& m=emitter.particles.front();
+            CHECK(((m.px-left*256)&0xffffff)==r.x && (m.py&0xffffff)==r.y);
+            CHECK(m.vx==r.vx && m.vy==r.vy && m.fading==bool(r.fading));
+            CHECK(int(m.pose.frame)==r.frame && int(m.pose.timer)==r.timer && int(m.pose.step)==r.step);
+        }
+    }
+    for (Word arg:{0u,1u}) {
+        Event source{1,Type::object,1040,128,1,1,0xae,arg,2};
+        source.slot=arg ? 0x28 : 0x40;
+        source.scroll_start=1024;
+        source.scroll_end=1792;
+        MoteSource emitter{&source};
+        Word random=0;
+        int left=1200;
+        for (int t=0;t<2048;++t) {
+            int speed=t%170<85 ? 1 : -1;
+            MoteResult parts[16]{};
+            auto seed=reference_particles(t,arg,speed,parts);
+            emitter.update(random,left,left+speed);
+            left+=speed;
+            CHECK(seed==random);
+            for (auto& m:emitter.particles) {
+                CHECK(m.order<16);
+                auto& r=parts[m.order];
+                CHECK(r.alive && ((m.px-left*256)&0xffffff)==r.x && m.py==r.y);
+                CHECK(int(m.pose.frame)==r.frame && m.fading==bool(r.fading));
+                r.alive=0;
+            }
+            for (auto r:parts) CHECK(!r.alive);
+        }
+    }
+    for (int player:{8,96,128,230}) for (int y:{24,88,188}) for (int period:{0,23,75}) {
+        FlyingHead head{128,88};
+        Entity body{Role::flyer,1,0x4a,0,2,0,0};
+        Word random=0;
+        for (int t=0;t<1100;++t) {
+            bool attack=t%41==2,strike=period && t>=300 && !(t%period),available=(t%7)!=0;
+            auto r=reference_head(t,player,y,attack,strike,available);
+            auto effects=head.update(body,player,y,attack,random,t,available);
+            CHECK(effects.drip==bool(r.drip) && effects.splash==bool(r.splash) && random==r.random);
+            if (effects.drip || effects.splash) {
+                CHECK(std::uint16_t(effects.x+(effects.drip ? effects.dx : effects.sx))==r.ex);
+                CHECK(std::uint16_t(effects.y+(effects.drip ? -12 : effects.sy))==r.ey);
+            }
+            CHECK((body.age<0)==!r.state);
+            if (!r.state) break;
+            CHECK(int(head.state)==r.state && int(head.phase)==r.phase);
+            CHECK(body.x()==r.x && body.y()==r.y);
+            CHECK(int(body.debris.frame)==r.frame && int(body.debris.step)==r.step && int(body.debris.timer)==r.timer);
+            auto& hit=body.walker.damage;
+            hit.apply(0x4a);
+            if (hit.pause) --hit.pause;
+            hit.finish(strike && hit.health>=0 ? 5 : 0);
+            CHECK(hit.health==r.hp);
+            if (r.hp<0 && head.state!=4) advance_random(random);
+        }
+    }
+    for (int player:{64,128,192}) for (int period:{0,24,59}) {
+        Chain chain({1,Type::object,1104,600,1,1,0x35,0,2},player+976);
+        for (int t=0;t<1100;++t) {
+            bool strike=period && t>=300 && !(t%period);
+            auto r=reference_chain(t,player,strike);
+            Word action=chain.step(t,true,true);
+            CHECK(int(action)==r.action);
+            for (int i=0;i<8;++i) {
+                const auto& e=chain.parts[i];
+                auto a=r.parts[i];
+                CHECK((e.age>=0)==bool(a.kind));
+                if (!a.kind) continue;
+                CHECK(e.px==a.x+976*256 && e.py==a.y+448*256);
+                CHECK(int(e.debris.frame)==a.frame && int(e.debris.timer)==a.timer && int(e.debris.step)==a.step);
+                CHECK(e.walker.left==bool(a.left) && e.walker.dx==a.dx && e.walker.dy==a.dy);
+                CHECK(e.walker.half_w==a.w && e.walker.half_h==a.h);
+            }
+            auto& hit=chain.parts.back().walker.damage;
+            if (chain.parts.back().age>=0) {
+                CHECK(hit.health==r.hp && int(hit.pause)==r.pause);
+                hit.finish(strike && hit.health>=0 ? 5 : 0);
+            }
+        }
+    }
     for (Word kind:{0x43,0x46}) {
         Entity e{kind==0x43 ? Role::spit : Role::flyer,0,kind,0,3,0,0};
-        e.flight.damage.finish(true);
+        e.flight.damage.finish(5);
         CHECK(e.kind==kind && !e.flight.damage.flash);
         for (int t=0;t<6;++t) {
             auto r=reference_flight_hit(t,kind);

@@ -14,7 +14,7 @@ Play::Play(World& w) : world(w), activation(w) {
         py=int(e.y)*256;
         scroll_x=std::max(0,x()-128);
         scroll_fixed=scroll_x*256;
-        scroll_y=std::max(0,feet()-200);
+        scroll_y=std::clamp(feet()-200,0,std::max(0,int(world.height*8)-224));
         found=true;
     }
     if (!found) throw std::runtime_error("no player start");
@@ -174,7 +174,7 @@ void Play::move(Input pad) {
         }
         if (riding || depth>=0) {
             py-=(riding ? platform.depth : depth)*256;
-            const bool flipped=jumping && air.kind==1;
+            const bool flipped=jumping && air.kind==1 && (swing<0 || vy>=0x700);
             if (swing>=0) {
                 attack.number=vy>=0x700 ? 6 : 3;
                 attack.tick();
@@ -219,10 +219,14 @@ void Play::step(Input pad) {
     const int before=scroll_x, previous_fixed=scroll_fixed;
     ++tick;
     advance_random(random);
-    if (recovery) --recovery;
+    auto script=counters.potion_tick(tick,recovery);
+    if (recovery) {
+        if (!--recovery) script=9;
+    }
     else if (pending_damage) {
         counters.health=std::max(0,counters.health-pending_damage);
         recovery=pending_time;
+        script=8;
         const int state=stair ? stair->state : jumping ? 3 : !grounded ? 4 :
             crouch!=Crouch::none ? 2 : motion.number==0 ? 1 : 0;
         const int phase=stair ? stair->phase : swing>=0 ? 1 :
@@ -230,6 +234,7 @@ void Play::step(Input pad) {
         hurt.start(state,phase,hitter_x<x(),pending_kind);
         swing=-1; jumping=false; looking=false; crouch=Crouch::none;
     }
+    if (script) { palette_script=script; palette_start=tick; }
     pending_damage=0;
     if (secret_pad) {
         pad={0,-1}; pressed=buttons.current=16;
@@ -282,6 +287,9 @@ void Play::step(Input pad) {
         const int desired=std::clamp(feet()-200,0,std::max(0,int(world.height*8)-224));
         scroll_y+=std::clamp(desired-scroll_y,-2,2);
     }
+    // A continuous fall can cross an entire former room. Follow the feet
+    // at the bottom edge without panning during an ordinary jump.
+    scroll_y=std::max(scroll_y,std::min(feet(),int(world.height*8))-224);
     // Kind 34 uses the previous camera sample. Mode 12 clears step 6
     // before the water runs, so it consumes no random number.
     if (water) {

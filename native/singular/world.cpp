@@ -3,11 +3,13 @@
 #include <ostream>
 #include <stdexcept>
 #include <unordered_set>
+#include <unordered_map>
 
 namespace singular {
 namespace {
 constexpr Word magic = 0x4c475353; // SSGL
-constexpr Word version = 4;
+constexpr Word version = 5;
+constexpr Word max_colours=1u<<24;
 constexpr Word max_events = 1u << 20;
 
 void require(bool valid, const char* reason) {
@@ -24,20 +26,31 @@ void validate(const World& w) {
     require(w.background.size() == n && w.terrain.size() == n, "grid size mismatch");
     require(w.events.size() <= max_events, "too many events");
     std::unordered_set<Word> ids;
+    std::unordered_map<Word,std::size_t> palettes;
     for (const auto& g : w.graphics) {
+        require(g.colours.size()>=512 && g.colours.size()<=max_colours && !(g.colours.size()%16),
+                "invalid colour count");
+        palettes.emplace(g.id,g.colours.size()/16);
         require(g.id && ids.insert(g.id).second, "duplicate graphics resource");
         for (const auto& track : g.tracks) {
             require(track.ticks && !track.samples.empty() && track.samples.size() <= 65536,
                     "invalid animation length");
             if (track.target == Target::colour) {
                 require(track.index < g.colours.size(), "invalid colour index");
-                for (auto c : track.samples) require(c < 512, "invalid animated colour");
+                for (auto c : track.samples) require(c <= 0xffffff, "invalid animated colour");
             } else require(track.target == Target::wave && track.index < g.rows.size(), "invalid wave");
         }
-        for (auto c : g.colours) require(c < 512, "invalid colour");
+        require(g.bands.size()<=512,"too many palette bands");
+        for (const auto& band:g.bands) {
+            require(band.top<band.bottom && band.bottom<=w.height*tile_size &&
+                    band.first<g.colours.size() && !band.values.empty() && band.values.size()<=g.colours.size()-band.first,
+                    "invalid palette band");
+            for (auto c:band.values) require(c<=0xffffff,"invalid band colour");
+        }
+        for (auto c : g.colours) require(c <= 0xffffff, "invalid colour");
     }
     for (auto t : w.background)
-        require((!t.resource || ids.count(t.resource)) && t.palette < 16 && t.pattern < 2048,
+        require((!t.resource || (ids.count(t.resource) && t.palette<palettes.at(t.resource))) && t.pattern < 2048,
                 "invalid tile reference");
     ids.clear();
     for (const auto& e : w.events) {
@@ -51,9 +64,10 @@ void validate(const World& w) {
             for (const auto& c:cells)
                 require(c.index<n && c.tile.resource==e.resource && e.resource &&
                     w.background[c.index].resource==e.resource && c.tile.pattern<2048 &&
-                    c.tile.palette<16 && (c.terrain.material>>8)==e.resource &&
+                    c.tile.palette<palettes.at(e.resource) && (c.terrain.material>>8)==e.resource &&
                     c.terrain.attribute<256,"invalid tile change");
         }
+        require(e.effect_top<=e.y,"invalid effect origin");
         require(e.scroll_start<=e.scroll_end && e.scroll_end<w.width*8,"invalid scroll interval");
         if (e.type == Type::stair)
             require(e.behavior <= 1 && e.argument && e.argument % 8 == 0 &&
@@ -100,7 +114,7 @@ void World::write(std::ostream& out) const {
     for (const auto& e : events) {
         put(e.id); put(Word(e.type)); put(e.x); put(e.y);
         put(e.width); put(e.height); put(e.behavior); put(e.argument);
-        put(e.resource); put(e.handler); put(e.slot); put(e.flags); put(e.progress); put(e.scroll_start); put(e.scroll_end);
+        put(e.resource); put(e.handler); put(e.slot); put(e.flags); put(e.progress); put(e.scroll_start); put(e.scroll_end); put(e.effect_top);
         for (const auto& cells:e.changes) {
             put(Word(cells.size()));
             for (const auto& c:cells) {
@@ -111,16 +125,14 @@ void World::write(std::ostream& out) const {
     }
     for (const auto& g : graphics) {
         put(g.id);
-        for (const auto& track : g.tracks) {
-            require(track.ticks && !track.samples.empty() && track.samples.size() <= 65536,
-                    "invalid animation length");
-            if (track.target == Target::colour) {
-                require(track.index < g.colours.size(), "invalid colour index");
-                for (auto c : track.samples) require(c < 512, "invalid animated colour");
-            } else require(track.target == Target::wave && track.index < g.rows.size(), "invalid wave");
-        }
+        put(Word(g.colours.size()));
         for (auto c : g.colours) put(c);
         for (auto row : g.rows) put(row);
+        put(Word(g.bands.size()));
+        for (const auto& band:g.bands) {
+            put(band.top); put(band.bottom); put(band.first); put(Word(band.values.size()));
+            for (auto c:band.values) put(c);
+        }
         put(Word(g.tracks.size()));
         for (const auto& t : g.tracks) {
             put(Word(t.target)); put(t.index); put(t.ticks); put(Word(t.samples.size()));
@@ -143,8 +155,8 @@ World World::read(std::istream& in) {
     require(get() == magic && get() == version, "unsupported world format");
     const Word w = get(), h = get(), count = get(), banks = get();
     require(count <= max_events, "too many events");
-    const auto bytes = cells(w,h) * std::uint64_t(20) + count * std::uint64_t(68)
-        + banks * std::uint64_t(4 * (2 + 512 + 2048 * 8));
+    const auto bytes = cells(w,h) * std::uint64_t(20) + count * std::uint64_t(76)
+        + banks * std::uint64_t(4 * (4 + 512 + 2048 * 8));
     const auto start = in.tellg();
     in.seekg(0, std::ios::end);
     require(start >= 0 && in.tellg() - start >= std::streamoff(bytes), "wrong world size");
@@ -156,7 +168,7 @@ World World::read(std::istream& in) {
     for (auto& e : world.events) {
         e = {get(), Type(get()), get(), get(), get(), get(), get(), get(),
              get(), get(), get(), get(), get()};
-        e.scroll_start=get(); e.scroll_end=get();
+        e.scroll_start=get(); e.scroll_end=get(); e.effect_top=get();
         for (auto& cells:e.changes) {
             Word size=get();
             require(size<=world.background.size(),"too many tile changes");
@@ -167,8 +179,23 @@ World World::read(std::istream& in) {
     world.graphics.resize(banks);
     for (auto& g : world.graphics) {
         g.id = get();
-        for (auto& c : g.colours) c = get();
+        const Word colours=get();
+        require(colours>=512 && colours<=max_colours && !(colours%16),"invalid colour count");
+        for (Word i=0;i<colours;++i) {
+            auto c=get();
+            if (i<g.colours.size()) g.colours[i]=c;
+            else g.colours.push_back(c);
+        }
         for (auto& row : g.rows) row = get();
+        const Word bands=get();
+        require(bands<=512,"too many palette bands");
+        for (Word i=0;i<bands;++i) {
+            PaletteBand band{get(),get(),get(),{}};
+            const Word size=get();
+            require(size && size<=colours,"invalid palette band length");
+            for (Word j=0;j<size;++j) band.values.push_back(get());
+            g.bands.push_back(std::move(band));
+        }
         const Word tracks = get();
         require(tracks <= 65536, "too many tracks");
         for (Word i = 0; i < tracks; ++i) {

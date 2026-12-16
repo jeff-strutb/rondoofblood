@@ -112,7 +112,15 @@ void draw_tile_script(const Object* writer,uint8_t item,uint8_t group) {
     script_item=item;
 }
 void sound_play(uint8_t command) {
-    if (command!=0x13 && command!=0x3b && command!=0x7f && command!=0x10 && command!=0x7e && command!=0x1f && command!=0x25 && command!=0x1a && command!=0x63 && command!=0x19 && command!=0x15 && command!=0x2c && command!=0x0c && command!=0x0d && command!=0x62 && command!=2 && command!=0x03 && command!=0x81 && command!=0x82 && command!=0x0b && command!=0x52) abort();
+    switch (command) {
+    case 2: case 3: case 0x0b: case 0x0c: case 0x0d:
+    case 0x10: case 0x13: case 0x15: case 0x19: case 0x1a: case 0x1f:
+    case 0x25: case 0x2c: case 0x31: case 0x32: case 0x3b:
+    case 0x52: case 0x62: case 0x63:
+    case 0x7c: case 0x7d: case 0x7e: case 0x7f: case 0x80: case 0x81: case 0x82: case 0x83:
+        return;
+    default: fprintf(stderr,"sound %x\n",command); abort();
+    }
 }
 void reference_walker_start(int x,int y,unsigned arg,unsigned char (*terrain)(int,int)) {
     g=(State){0};
@@ -306,7 +314,9 @@ void list_channel_start(uint8_t channel,ListChannelKind kind,uint8_t list) { if(
 #include "video/video.h"
 static WaterResult water;
 static int drawing_water;
+static int testing_potion,potion_script;
 void script_slot_start(uint8_t slot,uint8_t kind,uint8_t script) {
+    if (testing_potion && slot==7 && kind==1) { potion_script=script; return; }
     if (!drawing_water || kind!=4 || slot!=8+water.scripts || !(script&128)) abort();
     ++water.scripts;
 }
@@ -342,7 +352,7 @@ GroundResult reference_ground(unsigned held) {
     if ((o->vx<0 && !player_wall_left()) || (o->vx>0 && !player_wall_right()))
         object_apply_velocity_x(0);
     if (g.objects[3].kind) player_whip_frame(3);
-    return (GroundResult){object_px_x(o),o->facing_left,o->state,SUBSTATE(o),o->frame,g.objects[3].frame,g.objects[3].hitbox_on,object_px_y(o)+22};
+    return (GroundResult){object_px_x(o),o->facing_left,o->state,SUBSTATE(o),o->frame,g.objects[3].frame,g.objects[3].hitbox_on,object_px_y(o)+22,o->x,o->y+22*256,o->vx,o->vy};
 }
 
 WhipResult reference_whip(int tick,int state,int left,int pressed,int hit) {
@@ -554,17 +564,17 @@ FlightHitResult reference_flight_hit(int tick,int kind) {
     return (FlightHitResult){o->kind,o->sprite_attr==0x86,o->hurt_timer,o->frame,g.score};
 }
 
-EnemyHitResult reference_enemy_hit(int tick,int struck) {
+EnemyHitResult reference_enemy_hit(int tick,int struck,int kind) {
     Object* o=&g.objects[16];
     if (!tick) {
         g=(State){0};
         object_tables_select(OBJECT_TABLES_STAGE2);
-        o->kind=0x24;
+        o->kind=kind;
         object_load_record(16);
     }
     object_hit(16,OBJECT_TABLES_STAGE2);
     if (o->hurt_timer) --o->hurt_timer;
-    o->hit_taken=struck ? 5 : 0;
+    o->hit_taken=struck;
     if (o->invuln_timer) { o->hit_taken=0; --o->invuln_timer; }
     return (EnemyHitResult){(int8_t)o->health,!!(o->hit_status&128),o->sprite_attr==0x86,
         o->hurt_timer,o->invuln_timer,g.score};
@@ -635,6 +645,31 @@ SecretResult reference_secret(int tick,int x,int y,int pressed) {
     return (SecretResult){o->frame,o->anim_step,o->anim_timer,PLAYER_PAD_FORCE_FRAMES(richter()),object_px_x(o),object_px_y(o)};
 }
 
+PotionResult reference_potion(int tick,int phase,unsigned char (*terrain)(int,int)) {
+    if (!tick) {
+        reference_ground_start(terrain);
+        object_tables_select(OBJECT_TABLES_STAGE2);
+        g.objects[0x30].kind=0x8a;
+        stage1_item_effect(0x30);
+    }
+    g.wave_counter=tick+phase;
+    testing_potion=1;
+    potion_script=0;
+    reference_ground(0);
+    testing_potion=0;
+    return (PotionResult){g.invincible_timer,HIT_TIMER(richter()),HIT_KIND(richter()),potion_script,g.objects[0x30].kind};
+}
+
+int reference_life(int stock) {
+    g=(State){0};
+    object_tables_select(OBJECT_TABLES_STAGE2);
+    Object* o=&g.objects[0x48];
+    o->kind=0x93;
+    g.stock=stock;
+    stage1_item_effect(0x48);
+    return g.stock | (o->kind<<8) | (MARKER_VALUE(o)<<16) | (g.extra_life_taken<<24);
+}
+
 int reference_meat(int health) {
     g=(State){0};
     object_tables_select(OBJECT_TABLES_STAGE2);
@@ -676,4 +711,134 @@ PlankResult reference_plank(int tick,int index) {
     if (index==6) stage2_kind_4c(slot);
     else stage2_kind_4d(slot);
     return (PlankResult){o->x,o->y,o->vx,o->vy,o->frame,o->kind!=0};
+}
+
+ChainResult reference_chain(int tick,int player,int strike) {
+    if (!tick) {
+        g=(State){0};
+        object_tables_select(OBJECT_TABLES_STAGE2);
+        richter()->x=player*256;
+        g.objects[16].kind=0x35;
+        g.objects[16].x=128*256; g.objects[16].y=152*256;
+    }
+    ChainResult result={0};
+    g.wave_counter=tick;
+    for (int i=0;i<8;i++) {
+        Object* o=&g.objects[16+i];
+        if (o->kind!=0x35) continue;
+        object_hit(16+i,OBJECT_TABLES_STAGE2);
+        if (o->hurt_timer) --o->hurt_timer;
+        else stage2_kind_35(16+i);
+        if (o->kind!=0x35) { result.action=o->kind; continue; }
+        result.parts[i]=(SegmentResult){o->kind,o->x,o->y,o->frame,o->anim_step,o->anim_timer,
+            o->hitbox_dx,o->hitbox_dy,o->hitbox_half_w,o->hitbox_half_h,o->facing_left};
+        if (i==7) {
+            o->hit_taken=strike ? 5 : 0;
+            if (o->invuln_timer) { --o->invuln_timer; o->hit_taken=0; }
+            result.hp=(int8_t)o->health;
+            result.pause=o->hurt_timer;
+            result.flash=o->sprite_attr==0x86;
+        }
+    }
+    for (int i=0x19;i<0x40;i++) if (g.objects[i].kind) {
+        if (g.objects[i].kind>=0x80 && g.objects[i].kind<0x9b) result.drop=g.objects[i].kind;
+        else result.action=g.objects[i].kind;
+        object_clear(i);
+    }
+    result.score=g.score;
+    return result;
+}
+
+SpitResult reference_chain_shot(int tick,int index,int left,unsigned seed,unsigned char (*terrain)(int,int)) {
+    unsigned slot=index==4 ? 0x30 : 0x1c+index;
+    Object* o=&g.objects[slot];
+    if (!tick) {
+        g=(State){0};
+        object_tables_select(OBJECT_TABLES_STAGE2);
+        terrain_at=terrain;
+        g.random=seed;
+        o->kind=index==4 ? 0x3a : 0x3b;
+        o->x=128*256; o->y=190*256;
+        o->facing_left=left;
+    }
+    if (index==4) stage2_kind_3a(slot);
+    else stage2_kind_3b(slot);
+    return (SpitResult){o->x,o->y,o->vx,o->vy,o->state,o->frame,o->anim_timer,o->anim_step};
+}
+
+HeadResult reference_head(int tick,int x,int y,int attack,int strike,int available) {
+    Object* o=&g.objects[16],*body=&g.objects[17];
+    if (!tick) {
+        g=(State){0};
+        object_tables_select(OBJECT_TABLES_STAGE2);
+        o->kind=0x49; o->x=128*256; o->y=88*256;
+    }
+    g.wave_counter=tick;
+    g.pad_pressed=attack ? 2 : 0;
+    richter()->x=x*256; richter()->y=y*256;
+    for (int i=0x30;i<0x40;i++) {
+        object_clear(i);
+        if (!available) g.objects[i].kind=1;
+    }
+    stage2_kind_49(16);
+    Object* piece=&g.objects[0x30];
+    HeadResult r={o->state,o->substate,object_px_x(body),object_px_y(body),body->frame,
+        body->anim_step,body->anim_timer,0,piece->kind==0x4b,piece->kind==0x9d,
+        object_px_x(piece),object_px_y(piece),g.random};
+    if (body->kind) {
+        object_hit(17,OBJECT_TABLES_STAGE2);
+        if (body->hurt_timer) --body->hurt_timer;
+        else stage2_kind_4a(17);
+        body->hit_taken=strike ? 5 : 0;
+        if (body->invuln_timer) { --body->invuln_timer; body->hit_taken=0; }
+        r.hp=(int8_t)body->health;
+    }
+    return r;
+}
+
+MoteResult reference_mote(int tick,int arg,int speed,unsigned seed,int available) {
+    Object* source=&g.objects[0x28];
+    Object* o=&g.objects[0x30];
+    if (!tick) {
+        g=(State){0};
+        g.random=seed;
+        object_tables_select(OBJECT_TABLES_STAGE2);
+        source->kind=0xae;
+        source->start_arg=arg;
+    }
+    g.speed_x[0]=speed;
+    if (o->kind) o->x=(o->x-speed*256)&OBJ_POS_MASK;
+    if (!o->kind) {
+        if (!available) for (int i=0x30;i<0x40;i++) g.objects[i].kind=1;
+        stage2_kind_2e(0x28);
+        if (!available) for (int i=0x30;i<0x40;i++) object_clear(i);
+    }
+    if (o->kind) stage2_kind_2f(0x30);
+    return (MoteResult){!!o->kind,o->x,o->y,o->vx,o->vy,o->frame,o->anim_timer,
+        o->anim_step,!!(o->sprite_attr&16),g.random};
+}
+
+unsigned reference_particles(int tick,int arg,int speed,MoteResult* parts) {
+    unsigned source=arg ? 0x28 : 0x40;
+    if (!tick) {
+        g=(State){0};
+        object_tables_select(OBJECT_TABLES_STAGE2);
+        g.objects[source].kind=0xae;
+        g.objects[source].start_arg=arg;
+    }
+    g.speed_x[0]=speed;
+    for (unsigned i=0x28;i<=0x40;++i) {
+        Object* o=&g.objects[i];
+        if (i==source) stage2_kind_2e(i);
+        else if (o->kind) {
+            if (o->state) o->x=(o->x-speed*256)&OBJ_POS_MASK;
+            stage2_kind_2f(i);
+        }
+    }
+    for (unsigned i=0;i<16;i++) {
+        Object* o=&g.objects[0x30+i];
+        parts[i]=(MoteResult){!!o->kind,o->x,o->y,o->vx,o->vy,o->frame,o->anim_timer,
+                            o->anim_step,!!(o->sprite_attr&16),g.random};
+    }
+    return g.random;
 }

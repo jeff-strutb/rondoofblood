@@ -13,17 +13,26 @@ int main() {
     constexpr int distance=95, height=416;
     std::ifstream input("stage1.world",std::ios::binary);
     auto world=World::read(input);
+    std::ifstream poses("player.atlas",std::ios::binary);
+    Atlas atlas(poses);
     {
         auto copy=world;
         copy.events.erase(std::remove_if(copy.events.begin(),copy.events.end(),[](const Event& e) {
-            return e.type!=Type::start && e.behavior!=0x2b;
+            return e.type!=Type::start && e.behavior!=0x2b && e.behavior!=0x29;
         }),copy.events.end());
         for (auto& e:copy.events) if (e.type==Type::start) { e.x=1352; e.y=352; }
         Play ride(copy);
         int touches=0,broken=0,carried=0,prior=0,older=0;
         for (int t=0;t<305;++t) {
-            const int before=ride.x();
+            const int before=ride.x(),feet=ride.feet(),top=ride.camera(400,224,false).y;
             ride.step({t<47 ? 1 : 0,0,t<4 || (t>=75 && t<200 && (t-75)%60<4)});
+            const auto actors=ride.actors(atlas);
+            if (actors.empty() || (t<75 && actors.back().flip_priority) ||
+                (ride.feet()==656 && !actors.back().flip_priority))
+                throw std::runtime_error("incorrect priority during raft descent");
+            const int next=ride.camera(400,224,false).y;
+            if (ride.feet()>next+224 || next-top>std::max(2,ride.feet()-feet) || top-next>2)
+                throw std::runtime_error("camera lost the player or jumped during raft descent");
             int parts=0;
             for (const auto& obj:ride.entities()) {
                 if (obj.kind==0x4c && !obj.age) ++touches;
@@ -43,8 +52,61 @@ int main() {
             !ride.on_ground() || ride.feet()!=656)
             throw std::runtime_error("raft crossing or breakup failed");
     }
-    std::ifstream poses("player.atlas",std::ios::binary);
-    Atlas atlas(poses);
+    {
+        auto copy=world;
+        for (auto& e:copy.events) if (e.type==Type::start) { e.x=1200; e.y=640; }
+        Play lower(copy);
+        auto segments=[&](const Play& game) {
+            int count=0;
+            for (const auto& actor:game.actors(atlas))
+                for (Word n=chain_base;n<=chain_base+4;n++) if (&actor.frame==&atlas.at(n)) ++count;
+            return count;
+        };
+        if (segments(lower)!=8) throw std::runtime_error("missing lower town segments");
+        for (int i=0;i<70;i++) lower.step({});
+        auto pixels=render(copy,lower.camera(400,224,false),400,224,lower.actors(atlas));
+        std::ofstream out("chain.ppm",std::ios::binary);
+        out<<"P6\n400 224\n255\n";
+        out.write(reinterpret_cast<char*>(pixels.data()),pixels.size());
+        bool bouncing=false,wobbling=false;
+        for (int t=0;t<1500;++t) {
+            const int phase=t%58;
+            lower.step({lower.on_ground() && lower.x()>1180 ? -1 : 0,0,phase<4,phase>=9 && phase<13});
+            for (const auto& o:lower.entities()) if (o.role==Role::chain_shot) {
+                bouncing|=o.kind==0x3a;
+                wobbling|=o.kind==0x3b;
+            }
+        }
+        if (!bouncing || !wobbling || segments(lower) || lower.stats().score<30 || !lower.stats().health)
+            throw std::runtime_error("lower town fight failed");
+        Play restarted(copy);
+        if (segments(restarted)!=8) throw std::runtime_error("lower town restart failed");
+    }
+    {
+        auto copy=world;
+        for (auto& e:copy.events) if (e.type==Type::start) { e.x=1504; e.y=352; }
+        Play middle(copy);
+        bool expanded=false,hit=false,falling=false,bubbles=false;
+        for (int t=0;t<320;++t) {
+            middle.step({0,0,false,t>40 && t%32<4});
+            for (const auto& a:middle.actors(atlas)) {
+                for (Word n=head_base;n<head_base+6;++n) if (&a.frame==&atlas.at(n)) {
+                    expanded|=std::abs(a.x-1536)>32;
+                    hit|=a.attribute==0x86;
+                    falling|=a.y>384;
+                    if (t>280) throw std::runtime_error("flying head did not clear");
+                }
+            }
+            for (const auto& e:middle.entities()) bubbles|=e.role==Role::bubble;
+            if (t!=40) continue;
+            auto pixels=render(copy,middle.camera(400,224,false),400,224,middle.actors(atlas));
+            std::ofstream out("head.ppm",std::ios::binary);
+            out<<"P6\n400 224\n255\n";
+            out.write(reinterpret_cast<char*>(pixels.data()),pixels.size());
+        }
+        if (!expanded || !hit || !falling || !bubbles)
+            throw std::runtime_error("incomplete flying head combat sequence");
+    }
     int records=0,stairs=0;
     for (const auto& e : world.events) {
         if (e.type==Type::stair) ++stairs;
@@ -91,6 +153,14 @@ int main() {
                 if ((o.kind==0x4e || o.kind==0x22 || o.kind==0x32 || o.role==Role::flyer) && !o.walker.hit &&
                     o.walker.state!=4 && std::abs(o.y()-p.feet()+22)<34 &&
                     ahead>0 && ahead<(o.kind==0x4e ? reach : 72)) pad.attack=true;
+            }
+        }
+        // Let an incoming barrel descend into whip range before approaching.
+        if (p.on_ground() && pad.horizontal>0 && p.x()<2048) {
+            for (const auto& o:p.entities()) if (o.role==Role::block && o.block.state==3 &&
+                o.x()>x && o.x()-x<104 && o.y()<y && o.y()>y-112) {
+                pad.horizontal=0;
+                pad.attack=o.vy>0 && o.y()>y-84 && !p.current_whip().active;
             }
         }
         if (p.x()>2200 && p.on_ground() && !pad.jump && pad.horizontal>0) {

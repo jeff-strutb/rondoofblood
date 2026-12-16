@@ -15,7 +15,9 @@ std::vector<std::uint8_t> render(const World& world, View view, Word width, Word
     auto position = [](std::int32_t start, Word span, Word i, Word size) {
         return start + std::int64_t((std::uint64_t(i)*span + span/2) / size);
     };
-    auto channel = [](Word bits) { return std::uint8_t(((bits & 7) * 255 + 3) / 7); };
+    auto write_rgb=[](std::uint8_t* dst,Word rgb) {
+        dst[0]=rgb>>16; dst[1]=rgb>>8; dst[2]=rgb;
+    };
     for (Word j = 0; j < height; ++j) {
         const auto y = position(view.y, view.height, j, height);
         if (y < 0 || y >= world.height*8) continue;
@@ -29,12 +31,10 @@ std::vector<std::uint8_t> render(const World& world, View view, Word width, Word
                 const Word row = bank->rows.at(t.pattern*8 + y%8);
                 const Word index = (row >> (4*(x%8))) & 15;
                 opaque[j*width+i]=index!=0;
-                colour = bank->colours.at(index ? t.palette*16+index : 0);
+                colour = bank->colour(index ? t.palette*16+index : 0,int(y));
             }
             auto* dst = pixels.data() + (j*width+i)*3;
-            dst[0] = channel(colour >> 3);
-            dst[1] = channel(colour >> 6);
-            dst[2] = channel(colour);
+            write_rgb(dst,colour);
         }
     }
     // Invert the same pixel-centre sampling used by the background.
@@ -50,7 +50,7 @@ std::vector<std::uint8_t> render(const World& world, View view, Word width, Word
         const Word right=edge(left+frame.width,view.x,view.width,width);
         const Word bottom=edge(top+frame.height,view.y,view.height,height);
         const Word first=edge(left,view.x,view.width,width);
-        const auto& colours=banks.at(a.resource)->colours;
+        const auto* sprites=banks.at(a.resource);
         for (Word j=edge(top,view.y,view.height,height); j<bottom; ++j) {
             const auto v=position(view.y,view.height,j,height)-top;
             for (Word i=first; i<right; ++i) {
@@ -58,9 +58,9 @@ std::vector<std::uint8_t> render(const World& world, View view, Word width, Word
                 const auto ink=frame.pixels.at(v*frame.width+(a.left ? frame.width-1-u : u));
                 if (!ink || (opaque[j*width+i] && (bool(ink&256)!=a.flip_priority))) continue;
                 const auto colour=(a.attribute&128) ? ((a.attribute&15)*16+(ink&15)) : ink&255;
-                const Word c=colours[256+colour];
+                const Word c=a.palette && colour<16 ? (*a.palette)[colour] : sprites->colour(256+colour,a.y);
                 auto* dst=pixels.data()+(j*width+i)*3;
-                dst[0]=channel(c>>3); dst[1]=channel(c>>6); dst[2]=channel(c);
+                write_rgb(dst,c);
             }
         }
     }

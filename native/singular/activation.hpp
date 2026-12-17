@@ -17,7 +17,7 @@ public:
     // A retired entity is eligible on a later approach unless consumed.
     void retire(Word id);
 private:
-    std::vector<const Event*> ordered;
+    std::vector<const Event*> ordered,vertical;
     std::unordered_set<Word> issued;
     bool started = false;
     PlayPosition previous{};

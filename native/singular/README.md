@@ -13,18 +13,26 @@ ctest --test-dir build/singular --output-on-failure
 
 The executable loads stage1.world and player.atlas beside the binary.
 Use the arrow keys to move, Up and Down at stair marks, Space to jump, X to attack,
-Tab to toggle live overview, R to restart and Esc to quit. The simulation
+Up and X to use the equipped subweapon, C for an item crash, Tab to toggle live overview, R to restart and Esc to quit. The simulation
 advances at 60 ticks per second. Play uses 400 by 224 logical pixels and
 integer display scaling. Both views sample the same map and actor.
 
 ## Connected Stage 1
 
-stage1.txt compiles to a 3328 by 672 pixel map. Seven stair paths and the
+stage1.txt compiles to a 4096 by 960 pixel map. Seven stair paths and the
 player start are in its event list. The street ends at X 1024 and the town
 ends at X 2048. The gate has an open passage under its lintel. Three
 town records describe the first corridor objects again. The compiler
 checks their translated position and behavior before retaining one set.
-The map stores 96 source records. The play loop handles street lights,
+The map stores 137 source records. The courtyard begins at X 3328.
+The shaft and bridge are present below the corridor and still need their playable route.
+The courtyard test walks from X 3250 through the arena lock, checks the
+36 changed cells, exercises live combat and checks restoration on restart.
+The boss, its two claws, projectile families and gauge have separate
+frame comparisons against the C routines. Five controlled inventory tests
+follow the fight through defeat and reward collection using player inputs.
+
+The play loop handles street lights,
 candles, item drops, the street walker spawner, town guards and bouncing
 blocks. Hold Up during descent to catch ordinary stairs. Down and Jump
 on a stair check the ground below for a valid drop. Six town wall
@@ -77,17 +85,29 @@ and through its animation and input release.
 The single-hit wall tests check tile changes, debris velocities, reward kind and
 pickup delay. Food pickup tests cover every positive health value.
 The potion tests cover all four frame phases through expiration. Colour
-tests check each of six player scripts for 1,024 ticks. Contact and whip
+tests check each of seven player scripts for 1,024 ticks. Contact and whip
 damage tests compare health, hit pause, immunity, flash and score for
 walkers, barrels, serpents and large guards. Extra-life tests cover stock
 values from 0 through 99. Ambient emitter tests check both directions
 of scroll, timing and simultaneous particles.
+The item selection comparisons cover all nine inventory values, heart
+counts from 0 through 99, first use, occupied throw slots and stair input.
+All seven ordinary subweapons use the source attack and animation tables.
+Crash tests compare the player and active projectile positions for every
+inventory value. Stopwatch comparisons cover the skip tables, the twelve
+pieces with and without targets, and the end of both slowdown modes.
+The arcing throw tests compare
+the release, interrupted throws, repeated throws, deflection, flight and
+expiration with the original routines. A separate street test starts
+with the item equipped and breaks the first light on the descending arc.
 Pickup comparisons run the original item and hit-test routines with
 a controlled player hitbox. They cover motion, landing, pickup delay,
 contact on both axes, translated coordinates, the heart cap, flicker and
 expiry. Score tests include the floating marker, point limits and extra
 lives. Exchanges cover both facing directions and all nine initial inventory
-values. Audio and HUD palette blends are stubbed. The walker
+values. The HUD comparison checks the panel’s low bit plane and item selection
+against the original stage tick for 600 frames. It covers all heart counts,
+health changes and six-step score rolls. Audio is stubbed in these tests. The walker
 and block tests use a shared test floor and wall with controlled player
 positions and hits. These checks cannot establish that
 the full game issues the same inputs or events on the same frames.
@@ -95,7 +115,7 @@ the full game issues the same inputs or events on the same frames.
 Open verification work includes full movement and combat sequences,
 camera movement, activation and the order of random
 draws. Other enemies, hazards, secret routes, bosses, music,
-HUD, item use and finished joins are still pending.
+crash interactions with moving targets and finished joins are still pending.
 
 ## Source fixture
 
@@ -132,7 +152,7 @@ One directive per line, decimal fields, # comments.
   Bounds are half-open pixel rectangles. A point occupies one pixel.
   Type values follow the Type enum in world.hpp.
 
-## Binary version 5
+## Binary version 8
 
 All fields are unsigned little-endian 32-bit integers. The header holds
 the four bytes SSGL, version, tile width, tile height, event count and graphics bank count.
@@ -148,7 +168,9 @@ The next array holds events in order. Each record contains ID, type,
 x, y, width, height, behavior, argument, resource, handler, slot, flags
 progress, and the start and end of the logical scroll range for a
 screen-bound spawner or water effect, followed by the world Y origin for
-vertically wrapping effects. Three counted lists of cell changes follow each
+vertically wrapping effects and the source object family. The next four fields are
+the destination X, feet, camera left and camera top for a silent door
+transfer. All four are zero for ordinary events. Three counted lists of cell changes follow each
 record. Each change stores the destination grid index, three background
 fields and two terrain fields. The first list restores the concealed
 scenery. Later lists apply successive breaks or the opening of a concealed window. Imported objects preserve the dispatch kind and start
@@ -158,7 +180,11 @@ The file contains no source placement instructions.
 
 
 Each graphics bank stores its ID, a counted RGB888 colour table and 2,048 patterns of
-eight packed rows each, then counted lists of palette bands and tracks.
+eight packed rows each, then counted lists of scroll bands, palette bands and tracks.
+A scroll band stores left, exclusive right, top, exclusive bottom, repeat width,
+maximum camera travel, rate in eighths, automatic speed in 1/256 pixels
+per tick and eight wave offsets stored with a bias of 32768. Distances
+are in pixels.
 The importer converts source colours to RGB at build time. The renderer
 draws the full actor list. Tests exercise 1,024 distinct colours and 1,024
 actors on adjacent scanlines.
@@ -185,7 +211,10 @@ phase. The preview executable links only the world library.
 The preview tool samples the background grid without actors. The source rectangles
 include repeated scenery and offscreen material used for raster effects.
 They are test inputs, not a connected playable layout. The game renders Richter in the same coordinate transform as the map.
-Moving raster bands are still pending.
+The connected street uses the source skyline and riverbank scroll rates.
+The panorama repeats the painted portion of each band beyond its original
+viewing range. Zoom retains the play camera’s scroll sample. The HUD stays
+in the play view while its counters continue to advance in overview.
 
 ## Activation
 

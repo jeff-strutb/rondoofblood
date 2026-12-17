@@ -23,10 +23,37 @@ void compile_changes(Event& e,const Placement& p,const TerrainRoute& route,Word 
     const TileScriptRoute* scripts=nullptr;
     for (const auto& r:tile_script_routes)
         if (stage_same_route(route.stage,r.stage)) scripts=&r;
-    const auto* piece=(e.behavior==0x97 || e.behavior==0xc2) ? &town_piece(e.argument) : nullptr;
+    if (e.family==Family::courtyard) {
+        if (!scripts || !scripts->count) throw std::runtime_error("missing courtyard script");
+        const auto& script=scripts->scripts[0];
+        auto line=script.start;
+        Word x=line.column,page=16,colour=16;
+        for (auto op=script.ops;op->kind!=TILE_OP_END;++op) {
+            switch (op->kind) {
+            case TILE_OP_SET_ADDRESS: line=op->place; x=line.column; break;
+            case TILE_OP_NEXT_LINE: ++line.row; x=line.column; break;
+            case TILE_OP_ATTRIBUTE_LOW: page=op->value&15; break;
+            case TILE_OP_PALETTE: colour=op->value&15; break;
+            case TILE_OP_ASCENDING:
+                for (unsigned i=0;i<op->count;++i,++x) {
+                    // Effect 13 samples the second 256-pixel background row.
+                    if (line.row<32 || line.row>=60 || x>=64 || colour>=16 || page>=16)
+                        throw std::runtime_error("invalid courtyard script address");
+                    const Word index=(p.row+line.row-32)*width+p.column+x;
+                    const Word kind=op->kinds[i];
+                    e.changes[1].push_back({index,{p.resource,page*256+op->value+i,colour},
+                        {(p.resource<<8)|kind,route.records[p.layout].values[kind]}});
+                }
+                break;
+            default: throw std::runtime_error("unsupported courtyard tile operation");
+            }
+        }
+        return;
+    }
+    const auto* piece=(e.behavior==0x97 || e.behavior==0xc2) ? &town_piece(e.argument,e.family) : nullptr;
     const unsigned first=piece ? piece->script : (e.argument>>4)&7;
     const unsigned last=piece ? piece->breaks : 1;
-    if (!scripts || first+last>=scripts->count || p.layout!=1)
+    if (!scripts || first+last>=scripts->count || (p.layout!=1 && e.family!=Family::shaft))
         throw std::runtime_error("unmapped town tile script");
     for (unsigned pass=0;pass<=last;++pass) {
         const auto& script=scripts->scripts[first+pass];
@@ -37,7 +64,7 @@ void compile_changes(Event& e,const Placement& p,const TerrainRoute& route,Word 
         const Word source_y=e.y-p.row*8+p.top*8;
         const Word full_y=source_y+(p.rows ? 32*(source_y/224) : 0);
         y+=((full_y-above)/512)*64;
-        if (x*8!=anchor || y*8+above!=full_y)
+        if (e.family!=Family::shaft && (x*8!=anchor || y*8+above!=full_y))
             throw std::runtime_error("town script origin differs from source placement");
         const Word first_x=x;
         unsigned palette=16,page=16;
@@ -69,6 +96,39 @@ void compile_changes(Event& e,const Placement& p,const TerrainRoute& route,Word 
 }
 
 void import_events(World& world, const Placement& p, const TerrainSection& box,const TerrainRoute& route) {
+    if (p.level==1 && p.secret && !p.layout) {
+        const auto& objects=p.alternate ? object_data_stage3s : object_data_stage2s;
+        Word id=p.first_id;
+        if (objects.section_count!=1+p.alternate || p.left || p.top)
+            throw std::runtime_error("unexpected boss route layout");
+        for (unsigned s=0;s<objects.section_count;++s) {
+            const auto& stream=objects.sections[s];
+            if (!stream.count || stream.records[stream.count-1].position!=0xffff ||
+                stream.axis!=(p.alternate && !s))
+                throw std::runtime_error("unexpected boss stream");
+            for (unsigned i=0;i+1<stream.count;++i) {
+                const auto& r=stream.records[i];
+                if (r.handler!=0 && r.handler!=5) throw std::runtime_error("unknown boss action");
+                const Word x=stream.axis ? r.across : r.position;
+                const Word y=stream.axis ? r.position : r.across;
+                if (x>=(p.rows ? p.columns*8 : box.columns*256) ||
+                    y>=(p.rows ? p.rows*224 : box.rows*256))
+                    throw std::runtime_error("placement cuts a boss record");
+                const Type type=(r.kind&127)==1 ? Type::candle : Type::object;
+                Event e{id++,type,p.column*8+x,p.row*8+y,1,1,r.kind,r.start_arg,
+                        p.resource,r.handler,r.slot,r.flags,r.event};
+                e.family=!p.alternate ? Family::courtyard : stream.axis ? Family::shaft : Family::bridge;
+                e.scroll_start=p.column*8+(e.family==Family::bridge ? 256 : 0);
+                e.scroll_end=p.column*8+512;
+                e.effect_top=p.row*8;
+                if ((e.family==Family::courtyard && e.behavior==0x21) ||
+                    (e.family==Family::shaft && e.behavior==0x97))
+                    compile_changes(e,p,route,world.width);
+                world.events.push_back(e);
+            }
+        }
+        return;
+    }
     if (p.level != 1 || p.alternate || p.secret || p.layout > 2)
         throw std::runtime_error("no stream mapping for this source");
     const auto& data = object_data_stage2;
@@ -137,6 +197,18 @@ void import_events(World& world, const Placement& p, const TerrainSection& box,c
                 const int shift=int(p.column*8)-int(p.left*8)-box.origin_column*256;
                 event.scroll_start=shift+entry.x_min_screen*256;
                 event.scroll_end=shift+entry.x_max_screen*256;
+                if (p.rows && r.kind==0x34) {
+                    // Camera mode $12 halves the step three times, then adds
+                    // the quarter and eighth for the skyline. Effect 21's
+                    // compares at 63 and 71 take effect one scanline later.
+                    if (entry.camera_mode!=0x12 || entry.raster_effect!=21)
+                        throw std::runtime_error("unexpected street raster");
+                    const Word x=event.scroll_start, travel=event.scroll_end-x;
+                    const Word y=p.row*8;
+                    auto& scroll=world.graphics.back().scroll;
+                    scroll.push_back({x,x+travel+256,y,y+64,640,travel,3});
+                    scroll.push_back({x,x+travel+256,y+64,y+72,64,travel,4});
+                }
             }
             if (spawn && (r.kind==0x97 || r.kind==0xc2 || ((r.kind==0x22 || r.kind==0x4e) && (r.start_arg&128))))
                 compile_changes(world.events.back(),p,route,world.width);
@@ -186,6 +258,19 @@ World compile(Word width, Word height, const std::vector<Placement>& placements)
             world.background[i] = {p.resource, tile.tile, tile.palette};
             world.terrain[i] = {(p.resource << 8) | kind, route->records[p.layout].values[kind]};
         }
+    }
+    for (auto& e:world.events) if (e.family==Family::courtyard)
+        for (const auto& c:e.changes[1])
+            e.changes[0].push_back({c.index,world.background.at(c.index),world.terrain.at(c.index)});
+    for (const auto& p:placements) if (p.level==1 && p.alternate && p.secret && p.first_id) {
+        const auto& route=system_sections[14];
+        const auto& start=route.entries[0];
+        if (!route.stage.route_second || !route.stage.secret || !start.present || start.camera_mode!=1)
+            throw std::runtime_error("invalid shaft entry");
+        const Word left=p.column*8+start.x,top=p.row*8+start.y;
+        for (auto& gate:world.events)
+            if (gate.family==Family::town && gate.behavior==0x99 && gate.argument==4)
+                gate.destination={left+start.start_x,top+start.start_y+22,left,top};
     }
     // The returning town stream preloads three objects in the first
     // corridor screen. Keep the corridor records after proving identity.

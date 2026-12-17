@@ -31,6 +31,27 @@ int main() {
     check(render(w, {0,0,4864,1024},1216,256) != initial, "palette animation missing");
     w.animate(0,15);
     check(render(w, {0,0,4864,1024},1216,256) == initial, "non-deterministic frame");
+    // Exercise camera mode $12 and raster effect 21 with the connected map.
+    // The original 256-pixel view never needs the widescreen extensions.
+    std::ifstream street_file("stage1.world",std::ios::binary);
+    auto street=World::read(street_file);
+    auto& bands=street.graphics.front().scroll;
+    check(bands.size()==2,"street bands missing");
+    auto source=street;
+    source.graphics.front().scroll.clear();
+    const auto raw=render(source,{0,216,1024,224},1024,224);
+    for (int x:{0,1,2,3,7,8,127,255,512,767,768,512,8,0}) {
+        const auto frame=render(street,{x,216,256,224,0,x},256,224);
+        const auto scaled=render(street,{0,216,1024,224,0,x},512,112);
+        for (int y:{0,1,62,63,64,65,70,71,72,73,191,192,199,200,223}) {
+            const int sx=y<64 ? x*3/8 : y<72 ? x/2 : x;
+            auto row=frame.begin()+y*256*3;
+            check(std::equal(row,row+256*3,raw.begin()+(y*1024+sx)*3),"street scroll rate");
+            if (y%2) for (int i=1-x%2;i<256;i+=2)
+                check(std::equal(row+3*i,row+3*i+3,scaled.begin()+3*((y/2)*512+(x+i)/2)),
+                      "street scroll changed on zoom");
+        }
+    }
     // Known planar pattern with the leftmost pixel selecting red, then
     // green and blue. Index zero uses the global backdrop.
     World test(1,1);

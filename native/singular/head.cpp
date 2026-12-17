@@ -7,14 +7,12 @@ extern "C" {
 }
 
 namespace singular {
-namespace {
 unsigned aim(int dx,int dy) {
     unsigned x=std::abs(dx),y=std::abs(dy);
     while ((x|y)>=16) { x>>=1; y>>=1; }
     const unsigned a=disc_data.arctangent[y][x];
     if (dy<0) return dx<0 ? a+128 : 1-a;
     return dx<0 ? 129-a : a;
-}
 }
 
 FlyingHead::Effects FlyingHead::update(Entity& body,int player_x,int player_y,bool attack,
@@ -95,7 +93,8 @@ void Play::update_heads(unsigned& loose) {
             return i;
         };
         int slot=next_slot();
-        auto effects=head.motion.update(body,x(),feet()-22,pressed&2,random,tick,slot<16);
+        auto effects=head.motion.state && stopwatch.skips(body.kind,tick) ? FlyingHead::Effects{} :
+            head.motion.update(body,x(),feet()-22,pressed&2,random,tick,slot<16);
         if (effects.drip || effects.splash) {
             const int px=effects.x+(effects.drip ? effects.dx : effects.sx);
             const int py=effects.y+(effects.drip ? -12 : effects.sy);

@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include "player/player_internal.h"
+#include "player/player_air.h"
 #include "player/player_state.h"
 #include "object/stage2_a.h"
 #include "data/object_tables.h"
@@ -94,6 +95,7 @@ unsigned reference_pad(unsigned held) {
     in.controller[0].on=1;
     if(held&1) in.controller[0].buttons|=NPCE_CTL_EAST;
     if(held&2) in.controller[0].buttons|=NPCE_CTL_SOUTH;
+    if(held&4) in.controller[0].buttons|=NPCE_CTL_BACK;
     pad_read(&in);
     player_read_pad();
     return g.pad_pressed;
@@ -111,12 +113,19 @@ void draw_tile_script(const Object* writer,uint8_t item,uint8_t group) {
     if (group!=0 || (writer->kind!=0x22 && writer->kind!=0x17 && writer->kind!=0x4e && writer->kind!=0xc2)) abort();
     script_item=item;
 }
+#include "audio/audio.h"
+static int testing_death,testing_prize,prize_script;
+void music_fade(MusicFade fade) { if (!testing_death && !testing_prize) abort(); }
+void sound_command_stop(void) { if (!testing_death && !testing_prize) abort(); }
 void sound_play(uint8_t command) {
+    if (testing_prize && (command==0x51 || command==0x5c)) return;
     switch (command) {
-    case 2: case 3: case 0x0b: case 0x0c: case 0x0d:
+    case 0x18: case 0x29: case 0x2a: case 0x84: case 0x85: case 0x86: case 0x87:
+    case 0x60: case 0xf: case 0x54:
+    case 2: case 3: case 5: case 6: case 7: case 8: case 9: case 0x11: case 0x0b: case 0x0c: case 0x0d:
     case 0x10: case 0x13: case 0x15: case 0x19: case 0x1a: case 0x1f:
-    case 0x25: case 0x2c: case 0x31: case 0x32: case 0x3b:
-    case 0x52: case 0x62: case 0x63:
+    case 0x25: case 0x2c: case 0x31: case 0x32: case 0x33: case 0x35: case 0x36: case 0x3b: case 0x3d: case 0x3e:
+    case 0x52: case 0x5f: case 0x62: case 0x63: case 0x65:
     case 0x7c: case 0x7d: case 0x7e: case 0x7f: case 0x80: case 0x81: case 0x82: case 0x83:
         return;
     default: fprintf(stderr,"sound %x\n",command); abort();
@@ -179,8 +188,56 @@ WallResult reference_wall(unsigned argument) {
     }
     return result;
 }
-void stock_blend(void) {}
-void score_add_blend(void) {} // Palette changes are outside the pickup comparison.
+#include "hud/hud.h"
+#include "data/system_data.h"
+static uint16_t gauge_words[512];
+void object_spawn_stage_row(unsigned index) {
+    const SystemSpawnRow* row=&system_stages[13].spawn_rows[index];
+    Object* o=&g.objects[row->slot];
+    o->frame=row->frame;
+    o->x=row->x_in_screen*256;
+    o->y=row->y_in_screen*256;
+}
+GaugeResult reference_gauge(int t,int health,uint32_t seed) {
+    if (!t) {
+        g=(State){0};
+        g.stage.level=1; g.stage.secret=true;
+        g.stage_flags=4;
+        g.random=seed;
+        for (int i=0;i<512;++i) gauge_words[i]=seed;
+    }
+    g.wave_counter=t; g.objects[16].health=health;
+    stage_gauge_frame();
+    const Object* o=&g.objects[85];
+    return (GaugeResult){o->x>>8,o->y,o->vy,g.boss_gauge_shown,!!o->frame,g.random,gauge_words};
+}
+static int hud_list;
+static uint16_t panel[0x800];
+uint16_t* reference_hud_start(void) {
+    g=(State){0};
+    g.stage.level=1;
+    g.objects[87].frame=1;
+    g.hearts_shown=5;
+    g.hud.stock_timer=192;
+    g.game_sub_mode=1;
+    hud_list=0;
+    return panel;
+}
+int reference_hud_frame(void) { return g.objects[87].frame; }
+int reference_hud_list(void) { return hud_list; }
+int reference_hud(int health,int score,int hearts,int item,int wave,int stock,int add) {
+    g.stock=stock;
+    g.score_add=add;
+    hud_list=0;
+    g.player_health=health;
+    g.score=score;
+    g.hearts=hearts;
+    g.item_in_hand=item;
+    g.wave_counter=wave;
+    player_check_item_hearts();
+    stage_tick();
+    return g.objects[86].frame;
+}
 static HitHandler pickup_handler(uint8_t kind) {
     if (kind!=1) abort();
     return hit_store_handler;
@@ -194,10 +251,12 @@ void reference_pickup_start(int kind,int x,int y,int hearts,unsigned char (*terr
     g.hearts=hearts; g.stock=3;
     hit_test_all(pickup_handler);
 }
+void reference_life_taken(int taken) { g.extra_life_taken=taken; }
 PickupResult reference_pickup_tick(int dx,int dy) {
     Object* o=&g.objects[0x30];
     if (o->kind==0x83) item_hurt_check_then_jump_by_state(0x30,item_collect_hearts);
     else if (o->kind==0x9f) item_score_marker(0x30);
+    else if (o->kind==0x93) item_run_state(0x30,stage1_item_effect,NULL);
     else if (o->kind>=0x8c) item_run_state(0x30,item_change_kind_from_table,NULL);
     else item_run_state(0x30,o->kind==0x84 ? item_collect_hearts : item_collect_score,NULL);
     Object* player=&g.objects[0];
@@ -310,21 +369,114 @@ ClimbResult reference_climb(int x,int feet,int left,int held,unsigned char (*ter
 
 #include "system/channels.h"
 // Pose uploads are checked separately by the renderer.
-void list_channel_start(uint8_t channel,ListChannelKind kind,uint8_t list) { if(channel!=7 || kind!=LIST_KIND_ONCE) abort(); }
+static int testing_loop,dispatch_count;
+static void count_step(unsigned slot) { ++dispatch_count; }
+int reference_skip(int kind,int tick,int slow) {
+    const ObjectStage stage={OBJECT_TABLES_STAGE2,count_step};
+    g=(State){0};
+    object_tables_select(stage.tables);
+    Object* o=&g.objects[16];
+    o->kind=kind;
+    o->x=128*256; o->y=100*256;
+    object_load_record(16);
+    g.wave_counter=tick;
+    g.time_slow_mode=slow;
+    testing_loop=1;
+    dispatch_count=0;
+    objects_run_with(&stage);
+    testing_loop=0;
+    return !dispatch_count;
+}
+static UseResult use;
+static int testing_use;
+UseResult reference_use(int item,int hearts,int first,unsigned occupied,int pressed,int held,int climbing) {
+    g=(State){0};
+    g.item_in_hand=item;
+    g.item_first_use=first;
+    g.hearts=hearts;
+    g.pad_pressed=pressed;
+    g.pad_held=held;
+    for (int i=5;i<16;++i) if (occupied&(1u<<i)) g.objects[i].kind=1;
+    use=(UseResult){.kind=-1};
+    testing_use=1;
+    if (climbing ? player_use_item_or_up_press() : player_use_item()) {
+        use.kind=g.attack_kind;
+        if (use.kind) {
+            player_attack_with_animation(player_attack_animation(use.kind));
+            for (int i=5;i<16;++i) if (g.objects[i].kind==item) use.slot=i;
+        }
+    }
+    testing_use=0;
+    use.hearts=g.hearts;
+    use.first=g.item_first_use;
+    return use;
+}
+UseResult reference_crash(int item,int hearts,int first,unsigned occupied,int pressed) {
+    g=(State){0};
+    g.item_in_hand=item;
+    g.item_first_use=first;
+    g.hearts=hearts;
+    g.pad_pressed=pressed;
+    for (int i=3;i<16;++i) if (occupied&(1u<<i)) g.objects[i].kind=1;
+    use=(UseResult){0};
+    testing_use=1;
+    use.kind=player_try_item_crash();
+    testing_use=0;
+    use.hearts=g.hearts;
+    use.first=g.item_first_use;
+    return use;
+}
+void list_channel_start(uint8_t channel,ListChannelKind kind,uint8_t list) {
+    if (testing_prize && channel==5 && list==0x81) return;
+    if (channel==5 && kind==LIST_KIND_ONCE && list>=0x82 && list<=0xad) return;
+    if (channel==2 && kind==LIST_KIND_ONCE && list>=0x61 && list<=0x65) { hud_list=list; return; }
+    if (testing_death && channel==6 && list==0x60 && kind==LIST_KIND_ONCE) return;
+    if (testing_use && channel==6 && kind==LIST_KIND_ONCE) { use.list=list; return; }
+    if (channel!=7 || kind!=LIST_KIND_ONCE) abort();
+}
 #include "video/video.h"
 static WaterResult water;
 static int drawing_water;
 static int testing_potion,potion_script;
 void script_slot_start(uint8_t slot,uint8_t kind,uint8_t script) {
+    if (testing_prize && slot==5 && kind==1) { prize_script=script; return; }
+    if ((slot==2 || slot==11) && kind==4 && script>=6 && script<=18) return;
+    if (testing_death && slot==7 && kind==1 && (script==1 || script==11)) return;
+    if (slot==1 && kind==4 && script>=19 && script<=23) return;
+    if (testing_loop && slot==0 && kind==4) return;
+    if (testing_use && slot==6 && kind==1) { use.script=script; return; }
+    if (!testing_potion && testing_use && slot==7 && kind==1 && (script==12 || script==9)) return;
     if (testing_potion && slot==7 && kind==1) { potion_script=script; return; }
     if (!drawing_water || kind!=4 || slot!=8+water.scripts || !(script&128)) abort();
     ++water.scripts;
 }
+static uint16_t boss_picture[0x1000];
+static uint16_t dissolve[44][16];
 uint16_t tile_word(unsigned tile,unsigned word) {
+    if (tile>=0x7e0 && (tile-0x7e0)*16+word<512) return gauge_words[(tile-0x7e0)*16+word];
+    if (tile>=0x500 && tile<0x600 && word<16) return boss_picture[(tile-0x500)*16+word];
+    if (tile>=0x600 && tile<0x680 && word<16) return panel[(tile-0x600)*16+word];
+    if (tile>=0x6c0 && tile<0x6ec && word<16) return dissolve[tile-0x6c0][word];
     if (!drawing_water || tile<0x180 || tile>=0x18f || word>=8) abort();
     return water.rows[tile-0x180][word];
 }
 void tile_words_put(unsigned tile,unsigned word,const uint16_t *words,unsigned count) {
+    if (tile>=0x7e0 && (tile-0x7e0)*16+word<512 && count==1) {
+        gauge_words[(tile-0x7e0)*16+word]=*words;
+        return;
+    }
+    if (tile>=0x500 && tile<0x600 && word<16 && count==1) {
+        boss_picture[(tile-0x500)*16+word]=*words;
+        return;
+    }
+    if (tile>=0x600 && tile<0x680 && word<16 && count==1) {
+        panel[(tile-0x600)*16+word]=*words;
+        return;
+    }
+    if (tile>=0x6c0 && tile<0x6ec && word<16 && count==1) {
+        dissolve[tile-0x6c0][word]=*words;
+        return;
+    }
     if (!drawing_water || tile!=0x180+water.writes || tile>=0x18f || word || count!=8) abort();
     for (unsigned i=0;i<count;++i) water.rows[tile-0x180][i]=words[i];
     ++water.writes;
@@ -336,18 +488,114 @@ void reference_ground_start(unsigned char (*terrain)(int,int)) {
     player_stand();
 }
 #include "player/player_objects_internal.h"
+void reference_death_start(int x,int y,int left) {
+    g=(State){0};
+    testing_death=1;
+    g.stage.level=1;
+    richter()->x=x; richter()->y=y; richter()->facing_left=left;
+    player_leap_clearing_others();
+}
+int reference_death_step(int frame) {
+    g.frame_tick=frame;
+    player_death_objects();
+    if (g.death_done) testing_death=0;
+    return g.death_done;
+}
+ProjectileResult reference_death_slot(int slot) {
+    Object* o=&g.objects[slot];
+    return (ProjectileResult){!!o->kind,o->x,o->y,o->vx,o->vy,o->animation,
+        ANIMATION_AT(o),ANIMATION_TIMER(o),o->frame,o->state};
+}
+ProjectileResult reference_arc(int t,int left,int hurt,int deflect) {
+    Object* o=&g.objects[5];
+    if (!t) {
+        g=(State){0};
+        o->kind=2;
+        richter()->x=128*256;
+        richter()->y=156*256;
+    }
+    richter()->state=hurt ? STATE_HURT : 0;
+    richter()->facing_left=left;
+    ANIMATION_AT(richter())=t;
+    if (deflect) HIT_RESULT(o)=HIT_DEFLECTED;
+    player_kind2_frame(5);
+    return (ProjectileResult){!!o->kind,o->x,o->y,o->vx,o->vy,o->animation,ANIMATION_AT(o),
+        ANIMATION_TIMER(o),o->frame,o->hitbox_on};
+}
+
+void reference_equip(int item,int hearts) {
+    richter()->x=128*256;
+    g.item_in_hand=item;
+    g.hearts=hearts;
+}
+int reference_companion(int tick) {
+    player_companion_by_kind(1);
+    const Object* o=&g.objects[1];
+    return o->kind && (!(o->sprite_attr&16) || !(tick&1)) ? o->frame : 0;
+}
+#include "player/player_crashes_own.h"
+int reference_dissolve(void) {
+    Object* o=&g.objects[5];
+    return o->state==6 ? 64-OBJECT_OWN(CrashOwn,o)->pair_rows_left : 0;
+}
+int reference_visible(int slot,int tick) {
+    const Object* o=&g.objects[slot];
+    return o->kind && o->frame && (!(o->sprite_attr&16) || ((slot^tick)&1));
+}
+void reference_target(int x,int y) {
+    Object* o=&g.objects[16];
+    o->hitbox_on=2; o->kind=0x22;
+    o->x=x*256; o->y=y*256;
+}
+int reference_slow(void) { return g.time_slow_mode; }
+int reference_hearts(void) { return g.hearts; }
+void reference_projectile_step(int slot) {
+    Object* o=&g.objects[slot];
+    switch (o->kind) {
+    case 0: break;
+    case 2: player_kind2_frame(slot); break;
+    case 3: player_kind3_frame(slot); break;
+    case 16: player_kind16_frame(slot); break;
+    case 6: player_kind6_frame(slot); break;
+    case 8: player_kind8_frame(slot); break;
+    case 7: player_kind7_frame(slot); break;
+    case 5: player_kind5_frame(slot); break;
+    case 4: player_kind4_frame(slot); break;
+    case 18: player_kind18_frame(slot); break;
+    case 19: player_kind19_frame(slot); break;
+    case 20: player_kind20_frame(slot); break;
+    case 14: player_kind14_frame(slot); break;
+    case 15: player_kind15_frame(slot); break;
+    case 17: player_kind17_frame(slot); break;
+    case 11: player_kind11_frame(slot); break;
+    case 13: player_kind13_frame(slot); break;
+    case 12: player_kind12_frame(slot); break;
+    case 10: player_kind10_frame(slot); break;
+    case 9: player_kind9_frame(slot); break;
+    default: abort();
+    }
+}
+ProjectileResult reference_projectile_slot(int slot) {
+    Object* o=&g.objects[slot];
+    return (ProjectileResult){!!o->kind,o->x,o->y,o->vx,o->vy,o->animation,ANIMATION_AT(o),
+        ANIMATION_TIMER(o),o->frame,o->hitbox_on};
+}
 GroundResult reference_ground(unsigned held) {
     npce_input in={0};
     in.controller[0].on=1;
     if(held&1) in.controller[0].buttons|=NPCE_CTL_EAST;
     if(held&2) in.controller[0].buttons|=NPCE_CTL_SOUTH;
+    if(held&4) in.controller[0].buttons|=NPCE_CTL_BACK;
     if(held&16) in.controller[0].buttons|=NPCE_CTL_UP;
     if(held&32) in.controller[0].buttons|=NPCE_CTL_RIGHT;
     if(held&64) in.controller[0].buttons|=NPCE_CTL_DOWN;
     if(held&128) in.controller[0].buttons|=NPCE_CTL_LEFT;
     pad_read(&in);
     Object* o=richter();
+    if (!testing_potion) ++g.wave_counter;
+    testing_use=1;
     player_frame();
+    testing_use=0;
     player_move_y_if_moving();
     if ((o->vx<0 && !player_wall_left()) || (o->vx>0 && !player_wall_right()))
         object_apply_velocity_x(0);
@@ -434,7 +682,6 @@ HurtResult reference_hurt(int kind,int tick,int state,int phase,int left,int fee
         object_apply_velocity_x(0);
     return (HurtResult){o->x,o->y+22*256,o->vx,o->vy,o->state,SUBSTATE(o),o->frame};
 }
-void fade_and_stop_sound(void) { abort(); }
 
 #include "object/stage2_b.h"
 #include "object/stage2_c.h"
@@ -678,7 +925,7 @@ int reference_meat(int health) {
     stage1_item_effect(0x48);
     return g.player_health | (g.objects[0x48].kind<<8);
 }
-bool script_slot_start_sole(uint8_t slot,uint8_t script) { abort(); }
+bool script_slot_start_sole(uint8_t slot,uint8_t script) { if (slot!=3 || (script!=1 && script!=2)) abort(); return true; }
 
 RaftResult reference_raft(int tick,int x,int y,int vx,int vy,int column,int scrolling,int available) {
     Object* o=&g.objects[0x18];
@@ -841,4 +1088,126 @@ unsigned reference_particles(int tick,int arg,int speed,MoteResult* parts) {
                             o->anim_step,!!(o->sprite_attr&16),g.random};
     }
     return g.random;
+}
+
+#include "object/stage2s.h"
+#include "object/stage2s_boss_own.h"
+void music_track_again(void) {}
+void sound_fade_music(void) {}
+#include "object/stage2s_kinds_own.h"
+#include "player/player.h"
+GrabResult reference_grab(int t,unsigned index,int left,int hit,int player) {
+    unsigned slot=17+index;
+    Object *o=&g.objects[slot], *boss=&g.objects[16], *p=richter();
+    if (!t) {
+        g=(State){0};
+        g.stage.level=1; g.stage.secret=true;
+        object_tables_select(OBJECT_TABLES_STAGE2S);
+        o->kind=0x26;
+        stage2s_kind_26(slot);
+        p->x=player*256+44; p->y=177*256+19;
+        p->vx=-91; p->vy=189;
+    }
+    boss->x=(t<10 ? 128 : t<19 ? 0 : 124)*256+17;
+    boss->y=(130-t)*256+21;
+    boss->vx=-504;
+    boss->state=t<12 ? 4 : 3; boss->substate=left ? 2 : 3;
+    boss->facing_left=left;
+    o->hit_taken=t==1 ? hit : 0;
+    player_own()->pad_force_frames=0;
+    stage2s_kind_26(slot);
+    Stage2sFollower* f=OBJECT_OWN(Stage2sFollower,o);
+    return (GrabResult){p->x,p->y,p->vx,p->vy,o->x,o->y,f->aim_x,f->aim_y,
+                        !!o->hitbox_on,f->aimed,player_own()->pad_force_frames};
+}
+BossResult reference_shot(int tick,int kind,int left,int player,uint32_t seed) {
+    Object* o=&g.objects[19];
+    if (!tick) {
+        g=(State){0};
+        g.stage.level=1; g.stage.secret=true;
+        object_tables_select(OBJECT_TABLES_STAGE2S);
+        g.random=seed; o->kind=kind; o->facing_left=left;
+        o->x=128*256+17; o->y=64*256+97;
+    }
+    object_set_px_x(richter(),player);
+    if (kind==0x25) stage2s_kind_25(19);
+    if (kind==0x28) stage2s_kind_28(19);
+    if (kind==0x29) stage2s_kind_29(19);
+    int emitted=g.objects[48].kind!=0;
+    object_clear(48);
+    return (BossResult){o->x,o->y,o->vx,o->vy,o->state,o->substate,o->frame,
+        o->anim_timer,o->anim_step,o->sprite_attr,o->facing_left,!!o->hitbox_on,
+        !!o->touch_hit,!!o->kind,emitted,0,0,0,0,g.random};
+}
+BossResult reference_boss(int tick,int player,int locked,int kill,uint32_t seed) {
+    Object* o=&g.objects[16];
+    if (!tick) {
+        g=(State){0};
+        g.stage.level=1; g.stage.secret=true;
+        object_tables_select(OBJECT_TABLES_STAGE2S);
+        g.random=seed;
+        o->kind=0x24;
+        o->y=64*256;
+    }
+    object_set_px_x(richter(),player);
+    g.x_hi_screen[0]=locked ? 2 : 0;
+    if (kill) o->hit_status|=128;
+    stage2s_kind_24(16);
+    const Stage2sBoss* b=OBJECT_OWN(Stage2sBoss,o);
+    int action=o->kind==0x22 ? 4 : g.objects[32].kind==0x9e ? 3 :
+        g.objects[19].kind ? 2 : g.objects[32].kind ? 1 : 0;
+    object_clear(32);
+    object_clear(19);
+    return (BossResult){o->x,o->y,o->vx,o->vy,o->state,o->substate,o->frame,
+        o->anim_timer,o->anim_step,o->sprite_attr,o->facing_left,!!o->hitbox_on,
+        !!o->touch_hit,!!(g.stage_flags&4),action,b->count,b->attacks,b->frames,b->dissolve,g.random};
+}
+
+#include "object/secret_pickup.h"
+#include "object/secret_pickup_own.h"
+PrizeResult reference_prize(int t,int hit,unsigned char (*terrain)(int,int)) {
+    Object* o=&g.objects[16];
+    testing_prize=1;
+    if (!t) {
+        g=(State){0}; terrain_at=terrain;
+        g.stage.level=1; g.stage.secret=true;
+        object_tables_select(OBJECT_TABLES_STAGE2S);
+        o->kind=0x22;
+    }
+    g.wave_counter=t;
+    o->hit_taken=hit;
+    secret_pickup(16,OBJECT_TABLES_STAGE2S);
+    PrizeResult r={0};
+    for (int i=0;i<=8;++i) {
+        unsigned slot=i ? 31+i : 16;
+        Object* p=&g.objects[slot];
+        if (i && p->kind) secret_piece(slot,OBJECT_TABLES_STAGE2S);
+        r.obj[i]=(PrizeObject){p->x,p->y,p->vx,p->vy,p->state,p->frame,p->anim_timer,p->anim_step};
+    }
+    r.random=g.random; r.script=prize_script; r.done=g.sub_step==6;
+    r.timer=OBJECT_OWN(SecretPickupOwn,o)->timer;
+    r.count=OBJECT_OWN(SecretPickupOwn,o)->count;
+    testing_prize=0;
+    return r;
+}
+
+#include "object/stage3s.h"
+LiftResult reference_lift(int t,int down,int arg,int x,int y,int vy) {
+    Object *base=&g.objects[64],*piece=&g.objects[72];
+    if (!t) {
+        g=(State){0};
+        g.stage.level=1; g.stage.secret=true; g.stage.route_second=true;
+        object_tables_select(OBJECT_TABLES_STAGE3S);
+        base->kind=down ? 0xa8 : 0xa7; piece->kind=down ? 0xaa : 0xa9;
+        base->start_arg=arg; base->x=piece->x=(down ? 140 : 104)*256;
+        base->y=piece->y=192*256;
+    }
+    object_set_px_x(richter(),x); object_set_px_y(richter(),y);
+    richter()->vy=vy; g.wave_counter=t;
+    g.player_push=0; g.push_floor_depth=0; g.push_y=0; g.player_push_depth=0;
+    if (down) { stage3s_kind_28(64); stage3s_kind_2a(72); }
+    else { stage3s_kind_27(64); stage3s_kind_29(72); }
+    object_clear(48);
+    return (LiftResult){base->y,piece->y,piece->state,piece->frame,piece->anim_step,piece->anim_timer,
+                        g.player_push,g.push_floor_depth,g.push_y,g.player_push_depth};
 }

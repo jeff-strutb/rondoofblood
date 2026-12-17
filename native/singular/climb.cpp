@@ -6,7 +6,7 @@ extern "C" {
 namespace singular {
 // An accepted mark can also lead to an ordinary landing at a stair end.
 // In that case state stays zero and the caller finishes the landing.
-bool Stair::land(const World& world,int& px,int& py,int facing,unsigned held,bool striking,Animation& a) {
+bool Stair::land(const World& world,int& px,int& py,int facing,unsigned held,bool striking,Animation& a,unsigned attack_kind) {
     const Footing terrain{world};
     const int x=px/256, feet=py/256;
     auto marked=[&](int y) {
@@ -36,7 +36,7 @@ bool Stair::land(const World& world,int& px,int& py,int facing,unsigned held,boo
     state=d.climb_land_states[at];
     phase=striking;
     if (striking) {
-        a.number=d.climb_land_attack_animations[(state-5)/2];
+        a.number=d.climb_land_attack_animations[attack_kind*2+(state-5)/2];
         a.tick();
     } else {
         a.number=d.climb_land_animations[at];
@@ -65,7 +65,7 @@ bool Stair::start(const World& world,int x,int feet,int facing,unsigned held,Ani
     return false;
 }
 
-bool Stair::step(const World& world,int& px,int& py,int& facing,unsigned held,Animation& a,unsigned pressed) {
+bool Stair::step(const World& world,int& px,int& py,int& facing,unsigned held,Animation& a,unsigned pressed,unsigned attack_kind) {
     const int way=state-5;
     const bool high=way>=2;
     auto reverse=[&] {
@@ -82,7 +82,7 @@ bool Stair::step(const World& world,int& px,int& py,int& facing,unsigned held,An
             facing=-facing;
             state=player_data.climb_back_states[way];
         }
-        a.number=player_data.crash_frames[state>=7 ? 4 : 0];
+        a.number=player_data.crash_frames[attack_kind+(state>=7 ? 4 : 0)];
         a.tick();
         if (a.timer==255) {
             a.frame=player_data.crash_end_frames[state>=7];
@@ -130,7 +130,7 @@ bool Stair::step(const World& world,int& px,int& py,int& facing,unsigned held,An
             const bool marked=Footing{world}.tile(px/256+offset.across,py/256-22+offset.down)&4;
             if ((high || marked) && (latched || ((held&2) && (pressed&16)))) {
                 if ((dir&0xa0) && (dir&0xa0)!=player_data.climb_pad_on_across[way]) reverse();
-                a.start(player_data.crash_frames[state>=7 ? 4 : 0]);
+                a.start(player_data.crash_frames[attack_kind+(state>=7 ? 4 : 0)]);
                 latched=false;
                 phase=1;
             } else if (!marked) {

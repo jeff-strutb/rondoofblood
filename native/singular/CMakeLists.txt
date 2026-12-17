@@ -4,6 +4,20 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(NPCE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../../nativepce" CACHE PATH "NativePCE checkout for source data headers")
 add_library(world
+    ../rondo/gen/object_tables_stage2s_data.c
+    ../rondo/gen/object_tables_stage3s_data.c
+    ../rondo/gen/stage2s_data.c
+    ../rondo/gen/stage3s_data.c
+    courtyard_data.c
+    courtyard.cpp
+    reward.cpp
+    shaft.cpp
+    ../rondo/gen/secret_pickup_data.c
+    death.cpp
+    hud.cpp
+    ../rondo/gen/hud_data.c
+    ../rondo/gen/system_data.c
+    ../rondo/gen/standins_done_data.c
     motes.cpp
     head.cpp
     chain.cpp
@@ -21,6 +35,8 @@ add_library(world
     activation.cpp
     render.cpp
     play.cpp
+    attacks.cpp
+    projectiles.cpp
     encounters.cpp
     rules.cpp
     walker.cpp
@@ -29,11 +45,11 @@ add_library(world
     ../rondo/gen/stage2_data.c)
 target_include_directories(world PRIVATE ../rondo/src ${NPCE_ROOT}/include)
 add_library(importer
+    ../rondo/gen/video_data.c
     ../rondo/gen/tile_script_data.c
     import.cpp
     graphics.cpp
     ../rondo/gen/stage2_data.c
-    ../rondo/gen/system_data.c
     ../rondo/gen/system_lists_data.c
     ../rondo/gen/scene_call_data.c
     ../rondo/gen/terrain_data.c
@@ -71,6 +87,8 @@ add_custom_command(OUTPUT stage1.world
   COMMAND mapc ${CMAKE_CURRENT_SOURCE_DIR}/stage1.txt stage1.world
   DEPENDS mapc stage1.txt VERBATIM)
 add_custom_target(stage1 ALL DEPENDS stage1.world)
+add_dependencies(render_test stage1)
+add_dependencies(source_test stage1)
 add_executable(atlasc atlas.cpp ../rondo/gen/player_data.c ../rondo/gen/sprite_data.c)
 target_include_directories(atlasc PRIVATE ../rondo/src ${NPCE_ROOT}/include)
 target_link_libraries(atlasc PRIVATE importer)
@@ -97,9 +115,17 @@ file(GLOB object_tables CONFIGURE_DEPENDS ${original}/gen/object_tables_stage*_d
 add_executable(compare
     tests/compare.cpp
     tests/reference.c
+    ${original}/src/object/stage2s_boss.c
+    ${original}/src/object/stage2s_kinds.c
+    ${original}/src/object/stage3s_kinds.c
+    ${original}/src/data/stage3s_tables.c
+    ${original}/src/data/stage2s_tables.c
+    ${original}/src/data/secret_pickup_tables.c
+    ${original}/src/object/secret_pickup.c
     ${original}/src/object/stage2_c_head.c
     ${original}/src/object/stage2_c_chain.c
     ${original}/src/object/stage2_c_util.c
+    ${original}/src/object/loop.c
     ${original}/src/object/contact.c
     ${original}/src/object/stage2_b_raft.c
     ${original}/src/object/stage2_c_pieces.c
@@ -118,10 +144,23 @@ add_executable(compare
     ${original}/src/object/hit.c
     ${original}/src/object/items.c
     ${original}/src/data/disc_tables.c
+    ${original}/src/data/hud_tables.c
+    ${original}/src/hud/number_blend.c
+    ${original}/src/hud/stage_tick.c
+    ${original}/src/hud/gauge.c
+    ${original}/src/hud/stage_sequence.c
     ${original}/src/system/state.c
     ${original}/src/system/progress.c
     ${original}/src/data/player_camera_tables.c
     ${original}/gen/player_camera_data.c
+    ${original}/src/player/maria_objects.c
+    ${original}/src/player/player_objects.c
+    ${original}/src/system/standins_done.c
+    ${original}/src/data/standins_done_tables.c
+    ${original}/src/player/player_start.c
+    ${original}/src/player/player_death.c
+    ${original}/src/player/player_crashes.c
+    ${original}/src/player/player_items_objects.c
     ${original}/src/player/player_object_util.c
     ${original}/src/player/player_whip.c
     ${original}/src/data/player_object_tables.c

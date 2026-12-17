@@ -1,4 +1,6 @@
 #include "world.hpp"
+#include "activation.hpp"
+#include <algorithm>
 #include <fstream>
 #include <stdexcept>
 extern "C" {
@@ -43,4 +45,33 @@ int main() {
         }
     }
     if (checked != w.events.size()) throw std::runtime_error("unexpected additional records");
+
+    std::ifstream game("stage1.world",std::ios::binary);
+    const auto connected=World::read(game);
+    int count=0;
+    for (auto family:{Family::courtyard,Family::shaft,Family::bridge}) {
+        const bool first=family==Family::courtyard,vertical=family==Family::shaft;
+        const auto& stream=first ? object_data_stage2s.sections[0] : object_data_stage3s.sections[!vertical];
+        for (unsigned i=0;i+1<stream.count;++i) {
+            const auto& r=stream.records[i];
+            const auto id=(first ? 400 : vertical ? 500 : 526)+i;
+            const auto it=std::find_if(connected.events.begin(),connected.events.end(),
+                [&](const Event& e){return e.id==id;});
+            if (it==connected.events.end() || it->family!=family ||
+                it->x!=(first ? 3328 : 2048)+(vertical ? r.across : r.position) ||
+                it->y!=(first ? 200 : 448)+(vertical ? r.position : r.across) ||
+                it->behavior!=r.kind || it->argument!=r.start_arg || it->flags!=r.flags ||
+                it->handler!=r.handler || it->slot!=r.slot || it->progress!=r.event)
+                throw std::runtime_error("boss route differs from source");
+            ++count;
+        }
+    }
+    if (count!=41) throw std::runtime_error("incomplete boss streams");
+    Activation activation(connected);
+    auto has=[](const std::vector<Word>& ids,Word id){
+        return std::find(ids.begin(),ids.end(),id)!=ids.end();
+    };
+    if (!has(activation.advance({2048,704}),525) || has(activation.advance({2048,564}),500) ||
+        !has(activation.advance({2048,563}),500) || has(activation.advance({2048,560}),500))
+        throw std::runtime_error("wrong vertical activation edge");
 }

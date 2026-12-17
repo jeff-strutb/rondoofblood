@@ -1,4 +1,8 @@
 #include "render.hpp"
+#include "import.hpp"
+extern "C" {
+#include "data/system_data.h"
+}
 #include <unordered_map>
 #include <algorithm>
 #include <stdexcept>
@@ -8,6 +12,11 @@ std::vector<std::uint8_t> render(const World& world, View view, Word width, Word
     if (!view.width || !view.height || !width || !height || width > (1u<<27) / height)
         throw std::invalid_argument("invalid viewport");
     std::vector<std::uint8_t> pixels(std::size_t(width)*height*3);
+    const auto& stage=system_stages[1];
+    std::array<bool,32> flashed{};
+    if (view.flash) for (unsigned i=0;i<stage.flash_palette_count;++i)
+        flashed.at(stage.flash_palettes[i]/16)=true;
+    const auto flash_rgb=source_rgb(stage.flash_colours[view.flash&63]);
     std::vector<bool> opaque(std::size_t(width)*height);
     std::unordered_map<Word,const Graphics*> banks;
     for (const auto& g : world.graphics) banks.emplace(g.id, &g);
@@ -18,20 +27,37 @@ std::vector<std::uint8_t> render(const World& world, View view, Word width, Word
     auto write_rgb=[](std::uint8_t* dst,Word rgb) {
         dst[0]=rgb>>16; dst[1]=rgb>>8; dst[2]=rgb;
     };
+    struct Span { int left,right,period,offset; Word top,bottom; };
+    std::vector<Span> spans;
+    for (const auto& g:world.graphics) for (const auto& b:g.scroll) {
+        const int offset=b.offset(view.follow_x,world.animation_tick);
+        spans.push_back({int(b.left),int(b.right),int(b.period),offset,b.top,b.bottom});
+    }
     for (Word j = 0; j < height; ++j) {
         const auto y = position(view.y, view.height, j, height);
         if (y < 0 || y >= world.height*8) continue;
+        std::vector<const Span*> active;
+        for (const auto& b:spans) if (y>=b.top && y<b.bottom) active.push_back(&b);
         for (Word i = 0; i < width; ++i) {
             const auto x = position(view.x, view.width, i, width);
             if (x < 0 || x >= world.width*8) continue;
-            const auto& t = world.background[(y/8)*world.width + x/8];
+            auto sample=x;
+            for (const auto* span:active) {
+                const auto& b=*span;
+                if (x<b.left || x>=b.right) continue;
+                const int local=int(x)-b.left+b.offset;
+                sample=b.left+(local%b.period+b.period)%b.period;
+                break;
+            }
+            const auto& t = world.background[(y/8)*world.width + sample/8];
             Word colour = 0;
             if (t.resource) {
                 if (!bank || bank->id != t.resource) bank = banks.at(t.resource);
                 const Word row = bank->rows.at(t.pattern*8 + y%8);
-                const Word index = (row >> (4*(x%8))) & 15;
+                const Word index = (row >> (4*(sample%8))) & 15;
                 opaque[j*width+i]=index!=0;
-                colour = bank->colour(index ? t.palette*16+index : 0,int(y));
+                const auto entry=index ? t.palette*16+index : 0;
+                colour = view.flash && entry<512 && flashed[entry/16] ? flash_rgb : bank->colour(entry,int(y));
             }
             auto* dst = pixels.data() + (j*width+i)*3;
             write_rgb(dst,colour);
@@ -58,9 +84,9 @@ std::vector<std::uint8_t> render(const World& world, View view, Word width, Word
                 const auto ink=frame.pixels.at(v*frame.width+(a.left ? frame.width-1-u : u));
                 if (!ink || (opaque[j*width+i] && (bool(ink&256)!=a.flip_priority))) continue;
                 const auto colour=(a.attribute&128) ? ((a.attribute&15)*16+(ink&15)) : ink&255;
-                const Word c=a.palette && colour<16 ? (*a.palette)[colour] : sprites->colour(256+colour,a.y);
+                const Word c=a.palette && colour-a.palette_base<16 ? (*a.palette)[colour-a.palette_base] : sprites->colour(256+colour,a.y);
                 auto* dst=pixels.data()+(j*width+i)*3;
-                write_rgb(dst,c);
+                write_rgb(dst,view.flash && flashed[16+colour/16] ? flash_rgb : c);
             }
         }
     }

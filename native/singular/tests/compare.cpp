@@ -1,3 +1,5 @@
+#include "hud.hpp"
+#include "courtyard.hpp"
 #include "footing.hpp"
 #include "play.hpp"
 #include "reference.h"
@@ -22,6 +24,90 @@ static void compare_pose(const Animation& a,JumpResult r) {
     CHECK(a.timer==unsigned(r.timer));
 }
 int main() {
+    for (Word down:{0u,1u}) for (Word arg=0;arg<4;++arg) {
+        Event block{},rider{};
+        block.x=down ? 140 : 104; block.argument=arg; block.behavior=down ? 0xa8 : 0xa7;
+        rider.y=192;
+        Lift lift{&block,&rider};
+        for (int t=0;t<8192;++t) {
+            const int x=int(block.x)+(t/127%45)-22,y=80+(t/7%80),vy=t%37 ? 0 : -1;
+            auto r=reference_lift(t,down,arg,x,y,vy);
+            PlatformPush push;
+            lift.step(0,x,y,vy,push);
+            CHECK((lift.base&0xffffff)==r.base && (lift.surface&0xffffff)==r.surface);
+            CHECK(lift.state==r.state && lift.pose.frame==r.frame);
+            CHECK(lift.pose.step==r.step && lift.pose.timer==r.timer);
+            CHECK(push.top==bool(r.push&1) && push.depth==r.depth && push.vertical==r.vy);
+            CHECK(push.side==((r.push&2) ? 1 : (r.push&4) ? -1 : 0) && push.wall==r.wall);
+        }
+    }
+    for (Word seed:{0u,65535u,0x91334u}) {
+        Word random=seed;
+        BossGauge gauge;
+        for (int t=0;t<500 && !gauge.done;++t) {
+            int health=t<100 ? 92 : t<160 ? 48 : -7;
+            gauge.step(health,t,random);
+            auto r=reference_gauge(t,health,seed);
+            CHECK(r.x==gauge.x && r.y==gauge.py && r.vy==gauge.vy);
+            CHECK(r.shown==gauge.shown && r.visible==!gauge.done && random==r.random);
+            for (int i=0;i<512;++i) CHECK(r.words[i]==((seed&gauge.keep[i])|gauge.bits[i]));
+        }
+        CHECK(gauge.done);
+    }
+    for (unsigned i:{0u,1u}) for (bool left:{false,true})
+    for (int hit=0;hit<=5;++hit) for (int player=0;player<256;player+=7) {
+        Claw claw;
+        CourtyardBoss b;
+        int x=player*256+44,y=177*256+19,vx=-91,vy=189;
+        for (int t=0;t<25;++t) {
+            auto r=reference_grab(t,i,left,hit,player);
+            b.px=(t<10 ? 128 : t<19 ? 0 : 124)*256+17;
+            b.py=(130-t)*256+21; b.vx=-504;
+            b.state=t<12 ? 4 : 3; b.phase=left ? 2 : 3;
+            b.left=left;
+            claw.touched=t==1 && hit>0 && hit<5;
+            CHECK(claw.step(b,i,x,y,vx,vy)*2==r.forced);
+            CHECK((x&0xffffff)==r.x && (y&0xffffff)==r.y && vx==r.vx && vy==r.vy);
+            CHECK((claw.px&0xffffff)==r.px && (claw.py&0xffffff)==r.py);
+            CHECK(claw.dx==r.dx && claw.dy==r.dy && claw.active==r.active && claw.aimed==r.aimed);
+        }
+    }
+    for (unsigned kind:{0x25u,0x28u,0x29u}) for (Word seed=0;seed<256;++seed) {
+        CourtShot shot{kind,128*256+17,64*256+97,bool(seed&1)};
+        Word random=seed;
+        for (int t=0;t<512;++t) {
+            auto r=reference_shot(t,kind,seed&1,seed,seed);
+            CHECK(shot.step(seed,random)==r.action);
+            CHECK(shot.alive==r.gauge && random==r.random);
+            if (!shot.alive) break;
+            CHECK((shot.px&0xffffff)==r.px && (shot.py&0xffffff)==r.py);
+            CHECK(shot.vx==r.vx && shot.vy==r.vy && shot.state==r.state);
+            CHECK(shot.pose.frame==r.frame && shot.pose.timer==r.timer && shot.pose.step==r.step);
+            CHECK(shot.dangerous()==r.hit && shot.left==r.face);
+        }
+    }
+    for (Word seed:{0u,1u,0x92847u,0x71bedefau}) {
+        CourtyardBoss boss;
+        Word random=seed;
+        unsigned attacks=0;
+        for (int t=0;t<11000;++t) {
+            const int player=(seed&1) ? 127 : (t/200%2 ? 32 : 224);
+            const bool locked=t>700,kill=t==9400;
+            auto r=reference_boss(t,player,locked,kill,seed);
+            auto action=boss.step(player,locked,kill,random);
+            CHECK(r.action==action);
+            if (action==CourtyardBoss::reward) break;
+            if (action!=CourtyardBoss::none) attacks|=1u<<action;
+            CHECK((boss.px&0xffffff)==r.px && (boss.py&0xffffff)==r.py);
+            CHECK(boss.vx==r.vx && boss.vy==r.vy);
+            CHECK(boss.state==r.state && boss.phase==r.phase && boss.frames==r.frames);
+            CHECK(boss.pose.frame==r.frame && boss.pose.timer==r.timer && boss.pose.step==r.step);
+            CHECK(boss.left==r.face && boss.hittable==r.hit && boss.touch==r.touch);
+            CHECK(boss.gauge==r.gauge && boss.attribute==r.attr && boss.attacks==r.attacks);
+            CHECK(boss.count==r.count && random==r.random && (boss.fade*19%64)==r.fade);
+        }
+        CHECK(boss.state==6 && attacks==14);
+    }
     Buttons buttons;
     for (unsigned sequence=0;sequence<256;++sequence)
         for (unsigned i=0;i<4;++i) {
@@ -83,6 +169,28 @@ int main() {
         if (unsigned(x)>=512 || unsigned(y)>=256) return 0;
         return grid->terrain[grid->index(x,y)].attribute;
     };
+    for (int take:{281,320,512}) {
+        Reward prize;
+        Word random=0;
+        for (int t=0;t<take+16;++t) {
+            auto r=reference_prize(t,t==take,terrain);
+            prize.taken=t==take;
+            prize.step(room,0,0,t,random);
+            CHECK(prize.done==r.done && random==r.random && prize.script==r.script);
+            if (prize.done) break;
+            const auto& o=r.obj[0];
+            CHECK(prize.body.px==o.x && prize.body.py==o.y && prize.body.vy==o.vy);
+            CHECK(prize.pose.frame==o.frame && prize.pose.step==o.step && prize.pose.timer==o.timer);
+            CHECK(prize.state==o.state && prize.timer==r.timer && prize.count==r.count);
+            if (prize.visible) for (int i=0;i<8;++i) {
+                const auto& p=prize.pieces[i];
+                const auto& a=r.obj[i+1];
+                CHECK(p.px==a.x && p.py==a.y && p.vx==a.vx && p.vy==a.vy);
+                CHECK(p.state==a.state && p.pose.frame==a.frame && p.pose.timer==a.timer && p.pose.step==a.step);
+            }
+        }
+        CHECK(prize.done);
+    }
     for (int left:{0,1}) for (int x=60;x<100;++x) for (int dir:{16,64}) {
         Animation a; a.start(1);
         Stair stair;
@@ -222,6 +330,205 @@ int main() {
     }
     std::ifstream poses("player.atlas",std::ios::binary);
     Atlas atlas(poses);
+    for (int x:{8,32,128,240,248}) for (bool left:{false,true}) for (int phase:{0,1}) {
+        Death death;
+        death.start(x*256+35,178*256+128,left);
+        reference_death_start(death.px,death.py,left);
+        for (int t=1;t<360 && !death.done;++t) {
+            bool done=reference_death_step(t+phase);
+            death.step(t+phase,0);
+            CHECK(done==death.done);
+            auto body=reference_death_slot(0);
+            CHECK(body.frame==death.body.frame);
+            CHECK(body.x==(death.px&0xffffff) && body.y==(death.py&0xffffff));
+            CHECK(body.vx==death.vx && body.vy==death.vy);
+            for (int slot=1;slot<16;++slot) {
+                const auto& p=death.parts[slot];
+                auto r=reference_death_slot(slot);
+                CHECK(r.frame==p.frame && r.armed==p.state);
+                CHECK((p.px&0xffffff)==r.x && (p.py&0xffffff)==r.y);
+                CHECK(p.vx==r.vx && p.vy==r.vy);
+            }
+        }
+        CHECK(death.done && death.body_fade==64 && death.piece_fade==64);
+    }
+    {
+        Hud hud(atlas,castle);
+        auto words=reference_hud_start();
+        auto compare_panel=[&](const Frame& panel,bool seed,int frame) {
+            // Read the four original parts in sprite order, reconstructing plane zero.
+            for (auto part:std::vector<std::array<int,5>>{{0,0,0x194,32,32},{0,32,0x198,16,64},
+                                                          {32,0,0x180,32,16},{64,0,frame==2 ? 0x180 : 0x190,32,16}}) {
+                auto [x,y,cell,w,h]=part;
+                for (int row=0;row<h;++row) for (int col=0;col<w;col+=16) {
+                    unsigned value=0;
+                    for (int i=0;i<16;++i)
+                        value=value*2+(panel.pixels.at((y+row)*panel.width+x+(frame==2 && x==64 ? 31-col-i : col+i))&1);
+                    auto& original=words[(cell-0x180+row/16*2+col/16)*64+row%16];
+                    if (seed) original=value;
+                    else CHECK(value==original);
+                }
+            }
+        };
+        compare_panel(atlas.at(stock_base),true,1);
+        const auto& lists=system_lists[0][1];
+        Stats stats;
+        for (int t=0;t<600;++t) {
+            if (t==100) stats.health=1;
+            if (t==210) stats.health=92;
+            if (t%13==0) stats.score=(stats.score+12347)%1000000;
+            stats.hearts=t%100;
+            stats.item=t%9;
+            if (t==270) ++stats.stock;
+            stats.score_add=t*9;
+            hud.step(atlas,stats,t);
+            int icon=reference_hud(stats.health,stats.score,stats.hearts,stats.item,t,stats.stock,stats.score_add);
+            if (int list=reference_hud_list()) {
+                const auto& upload=*lists.vram[0][list].list->busy;
+                for (unsigned j=0;j<upload.count;++j) {
+                    const auto& part=upload.pieces[j];
+                    std::copy_n(part.words,part.count,words+(part.tile.tile-0x600)*16+part.tile.word);
+                }
+            }
+            std::vector<Actor> actors;
+            hud.append(actors,atlas,stats,{345,212,400,224});
+            CHECK(actors.size()==(icon ? 2 : 1));
+            if (icon) CHECK(&actors.back().frame==&atlas.at(item_base+icon));
+            compare_panel(actors.front().frame,false,reference_hud_frame());
+        }
+    }
+    for (int item:{0,1,2,3,4,6,7,8}) for (bool left:{false,true}) {
+        Stats initial; initial.item=item; initial.hearts=99;
+        World flat=room; flat.events.front().x=128;
+        grid=&flat;
+        Play play(flat,initial);
+        reference_ground_start(terrain);
+        reference_equip(item,99);
+        for (int t=0;t<520;++t) {
+            int held=t==1 ? 4 : t==0 && left ? 128 : 0;
+            auto ref=reference_ground(held);
+            play.step({held==128 ? -1 : 0,0,false,false,held==4});
+            CHECK(play.stats().hearts==reference_hearts());
+            CHECK(play.pose()==ref.frame && play.feet()==ref.feet);
+            auto actors=play.actors(atlas);
+            int visible=0;
+            const int helper=reference_companion(t+1);
+            for (int slot=item==6 ? 4 : 5;slot<16;++slot) reference_projectile_step(slot);
+            for (int slot=item==6 ? 4 : 5;slot<16;++slot) if (reference_visible(slot,t+1)) {
+                auto shot=reference_projectile_slot(slot);
+                const auto& actor=actors.at(visible++);
+                Word frame;
+                switch (item) {
+                    case 0: frame=blade_base+shot.frame-(shot.frame<0x6e ? 0x5b : 0x6c); break;
+                    case 3: frame=cross_base+shot.frame-0x87+reference_dissolve(); break;
+                    case 4: frame=rain_base+(shot.frame==0x75); break;
+                    case 6: frame=shot.frame<0x4a ? item_base+shot.frame : clock_base+shot.frame-0x4a; break;
+                    case 7: frame=shield_frame; break;
+                    case 8: frame=shot.frame==0x12 ? item_base+0x12 : chain_tail; break;
+                    default: frame=arc_base+shot.frame-0x20; break;
+                }
+                CHECK(&actor.frame==&atlas.at(frame));
+                CHECK(actor.x==std::int16_t(shot.x>>8) && actor.y==std::int16_t(shot.y>>8));
+            }
+            if (helper) CHECK(&actors.at(visible++).frame==&atlas.at(item_base+helper));
+            CHECK(actors.size()==visible+1);
+        }
+    }
+    for (int hearts:{9,10,99}) for (int cancel:{-1,10,55}) for (int turn:{-1,9,43}) {
+        Stats initial; initial.item=5; initial.hearts=hearts;
+        World flat=room; flat.events.front().x=128;
+        grid=&flat;
+        Play play(flat,initial);
+        reference_ground_start(terrain);
+        reference_equip(5,hearts);
+        for (int t=0;t<144;++t) {
+            Input pad{t==turn ? -1 : 0,0,cancel>=0 && t>=cancel && t<cancel+5,false,t==0};
+            auto ref=reference_ground((pad.horizontal ? 128 : 0)|(pad.jump ? 1 : 0)|(pad.crash ? 4 : 0));
+            play.step(pad);
+            CHECK(play.stats().hearts==reference_hearts());
+            CHECK(play.pose()==ref.frame && play.facing_left()==ref.left && play.feet()==ref.feet);
+            auto actors=play.actors(atlas);
+            int visible=0;
+            for (int slot=5;slot<16;++slot) {
+                reference_projectile_step(slot);
+                const auto shot=reference_projectile_slot(slot);
+                if (!shot.alive || !shot.frame) continue;
+                const auto& actor=actors.at(visible++);
+                CHECK(&actor.frame==&atlas.at(volley_base+shot.frame-0x39));
+                CHECK(actor.x==std::int16_t(shot.x>>8) && actor.y==std::int16_t(shot.y>>8));
+            }
+            CHECK(actors.size()==visible+1);
+        }
+    }
+    for (int item:{2,3,4,5,6,7,8}) for (int hearts:{0,1,20,21,51,52,99}) for (bool left:{false,true})
+    for (int jump:{-1,5,20,32}) for (int shape=0;shape<(item==4 ? 5 : 1);++shape) {
+        Stats initial; initial.item=item; initial.hearts=hearts; initial.first_use=true;
+        World flat=room; flat.events.front().x=128;
+        if (shape) for (int y=0;y<32;++y) for (int x=0;x<64;++x) {
+            if (x>=14 && x<=18) continue;
+            auto& attr=flat.terrain[y*64+x].attribute;
+            if (shape==1 && y==25) attr=0x21;
+            if (shape==2 && (x==7 || x==25) && y>=20) attr=3;
+            if (shape==3 && (x<8 || x>23) && y==25) attr=0;
+            if (shape==4 && y==25) attr=0x11;
+        }
+        grid=&flat;
+        Play play(flat,initial);
+        reference_ground_start(terrain);
+        reference_equip(item,hearts);
+        for (int t=0;t<(item==6 ? 520 : 240);++t) {
+            bool fire=t==jump+1 || t==jump+27 || t==jump+53;
+            bool rising=jump>=0 && t<jump;
+            unsigned held=(rising ? 1 : 0) | (fire ? 18 : 0) | (t==0 && left ? 128 : 0);
+            auto ref=reference_ground(held);
+            play.step({t==0 && left ? -1 : 0,fire ? -1 : 0,rising,fire});
+            CHECK(play.stats().hearts==reference_hearts());
+            CHECK(play.pose()==ref.frame && play.current_whip().frame==ref.whip);
+            const auto actors=play.actors(atlas);
+            int visible=0;
+            int companion=reference_companion(t+1);
+            for (int slot=item==6 ? 4 : 5;slot<16;++slot) reference_projectile_step(slot);
+            for (int slot=item==6 ? 4 : 5;slot<16;++slot) {
+                auto k=reference_projectile_slot(slot);
+                if (!k.alive || !k.frame) continue;
+                if (item==6) {
+                    const auto& face=actors.at(visible++);
+                    auto index=k.frame<0x4a ? item_base+k.frame : clock_base+k.frame-0x4a;
+                    CHECK(&face.frame==&atlas.at(index));
+                    CHECK(face.x==std::int16_t(k.x>>8) && face.y==std::int16_t(k.y>>8));
+                    continue;
+                }
+                if (item==8) {
+                    if (slot!=5 && !((slot^(t+1))&1)) continue;
+                    const auto& part=actors.at(visible++);
+                    CHECK(k.frame==(slot==5 ? 0x12 : 0x2c));
+                    CHECK(&part.frame==&atlas.at(slot==5 ? item_base+0x12 : chain_tail));
+                    CHECK(part.x==std::int16_t(k.x>>8) && part.y==std::int16_t(k.y>>8));
+                    continue;
+                }
+                if (item==7) {
+                    CHECK(k.frame>=0x52 && k.frame<=0x54);
+                    const auto& held=actors.at(visible++);
+                    CHECK(&held.frame==&atlas.at(held_base+k.frame-0x52));
+                    CHECK(held.x==k.x/256 && held.y==k.y/256);
+                    continue;
+                }
+                CHECK(item==2 ? k.frame>=0x20 && k.frame<0x28 :
+                      item==3 ? k.frame>=0x28 && k.frame<=0x38 :
+                      item==4 ? k.frame>=0x55 && k.frame<=0x60 : k.frame>=0x39 && k.frame<=0x49);
+                const auto& actor=actors.at(visible++);
+                CHECK(&actor.frame==&atlas.at(item==4 ? flask_base+k.frame-0x55 : item==5 ? volley_base+k.frame-0x39 : arc_base+k.frame-0x20));
+                CHECK(actor.frame.width && actor.palette==&atlas.projectile_palettes[item-2]);
+                CHECK(actor.x==std::int16_t(k.x>>8) && actor.y==std::int16_t(k.y>>8));
+            }
+            if (companion) {
+                CHECK(&actors.at(visible++).frame==&atlas.at(item_base+companion));
+            }
+            CHECK(play.slowed()==bool(reference_slow()));
+            CHECK(actors.size()==visible+1+(ref.whip!=0));
+        }
+    }
+    grid=&room;
     for (unsigned script:player_scripts) {
         const auto& list=*system_lists[0][1].effect[0][script];
         unsigned timer=0,cursor=0,round=0;
@@ -236,6 +543,71 @@ int main() {
             const auto* colours=atlas.player_palette(script,t);
             for (unsigned i=0;i<16;++i) CHECK((*colours)[i]==source_rgb(current->colours[i]));
         }
+    }
+    for (bool left:{false,true}) for (int hit:{-1,3,4,5,12})
+    for (int bounce=-1;bounce<=36;++bounce) {
+        Projectile arc;
+        bool alive=true;
+        for (int t=0;t<128 && alive;++t) {
+            bool deflected=t>=5 && t==bounce;
+            auto r=reference_arc(t,left,t==hit,deflected);
+            alive=arc.tick(128,156,left ? -1 : 1,t,t==hit,deflected,0,0);
+            CHECK(alive==bool(r.alive));
+            if (!alive) break;
+            CHECK((arc.px&0xffffff)==r.x && (arc.py&0xffffff)==r.y && arc.vx==r.vx && arc.vy==r.vy);
+            CHECK(arc.animation==r.animation && arc.frame==r.frame && arc.step==r.step);
+            CHECK(arc.timer==r.timer && arc.armed==bool(r.armed));
+        }
+        CHECK(!alive);
+    }
+    for (int x:{24,128,232}) for (int y:{20,144,208}) {
+        Stopwatch watch;
+        reference_ground_start(terrain);
+        reference_equip(6,99);
+        reference_target(x,y);
+        for (int t=0;t<540;++t) {
+            reference_ground(t ? 0 : 4);
+            watch.update(t ? 0 : 16,{x,y});
+            for (int slot=4;slot<16;++slot) reference_projectile_step(slot);
+            CHECK(watch.active==(reference_slow()==2));
+            if (!watch.active) break;
+            for (int i=0;i<12;++i) {
+                auto p=reference_projectile_slot(i+4);
+                const auto& q=watch.pieces[i];
+                CHECK(p.frame==q.frame && p.armed==q.armed);
+                CHECK(p.x==(q.px&0xffffff) && p.y==(q.py&0xffffff));
+            }
+        }
+        CHECK(!watch.active);
+    }
+    for (int slow:{0,1,2}) for (unsigned kind=1;kind<=object_data_stage2.record_count;++kind)
+    for (int tick=0;tick<8;++tick) {
+        Stopwatch watch;
+        watch.active=slow; watch.crash=slow==2;
+        CHECK(watch.skips(kind,tick)==reference_skip(kind,tick,slow));
+    }
+    for (int item=0;item<=8;++item) for (int hearts=0;hearts<=99;++hearts)
+    for (bool first:{false,true}) for (int slot=0;slot<16;++slot) for (int pressed:{0,4}) {
+        Stats stats;
+        stats.item=item; stats.hearts=hearts; stats.first_use=first;
+        unsigned occupied=1u<<slot;
+        auto expected=reference_crash(item,hearts,first,occupied,pressed);
+        auto result=stats.crash(pressed,occupied);
+        CHECK(result.kind==expected.kind && result.list==expected.list && result.script==expected.script);
+        CHECK(stats.hearts==expected.hearts && stats.first_use==expected.first);
+    }
+    for (int item=0;item<=8;++item) for (int hearts=0;hearts<=99;++hearts)
+    for (bool first:{false,true}) for (unsigned mask=0;mask<16;++mask)
+    for (int pressed:{0,2,16,18}) for (bool climbing:{false,true}) {
+        const unsigned occupied=(mask&1)<<5 | (mask&2)<<7 | (mask&4)<<9 | (mask&8)<<12;
+        Stats stats;
+        stats.item=item; stats.hearts=hearts; stats.first_use=first;
+        const int held=pressed==2 ? 2 : 18;
+        auto expected=reference_use(item,hearts,first,occupied,pressed,held,climbing);
+        auto result=stats.use_item(pressed,held,climbing,occupied);
+        CHECK(result.kind==expected.kind && result.slot==expected.slot);
+        CHECK(result.list==expected.list && result.script==expected.script);
+        CHECK(stats.hearts==expected.hearts && stats.first_use==expected.first);
     }
     for (int stock=0;stock<=99;++stock) {
         Stats stats; stats.stock=stock;
@@ -291,11 +663,11 @@ int main() {
             CHECK(original.drops==(action==Serpent::splash));
         }
     }
-    for (int kind:{0x22,0x24,0x32,0x4e}) for (int attack:{2,5}) for (int period:{1,5,23,32}) {
+    for (int kind:{0x22,0x24,0x32,0x4e}) for (int attack:{2,5,6,7,8,9,10,13}) for (int period:{1,5,23,32}) {
         EnemyHit hit;
         hit.health=object_data_stage2.records[kind-1].health;
         bool dead=false;
-        for (int t=0;t<520;++t) {
+        for (int t=0;t<1024;++t) {
             auto r=reference_enemy_hit(t,t%period==0 ? attack : 0,kind);
             if (hit.apply(kind)) dead=true;
             if (hit.pause) --hit.pause;
@@ -497,7 +869,7 @@ int main() {
         }
     }
     unsigned walls=0;
-    for (const auto& wall:castle.events) if (wall.behavior==0x97 && wall.type==Type::object) {
+    for (const auto& wall:castle.events) if (wall.family==Family::town && wall.behavior==0x97 && wall.type==Type::object) {
         ++walls;
         auto expected=reference_wall(wall.argument);
         CHECK(expected.last==expected.first+1 && expected.mask==(1<<wall.argument));
@@ -769,6 +1141,30 @@ int main() {
             int gain=touch<400 ? (kind==0x83 ? 1 : 5) : 0;
             CHECK(stats.hearts==std::min(99,start+gain));
         }
+    }
+    // A later 1-up converts to a large heart at initialization.
+    for (bool previous:{false,true}) for (int touch:{20,300,400}) {
+        Stats stats;
+        stats.extra_life=previous;
+        Entity e{Role::drop,1,0x93,0,1,150*256,120*256};
+        reference_pickup_start(e.kind,e.x(),e.y(),stats.hearts,terrain);
+        reference_life_taken(previous);
+        e.delay=16;
+        auto& h=e.pickup;
+        h.overlap(e,0,0,8,20,0,0);
+        bool alive=true;
+        for (int i=0;i<400 && alive;++i) {
+            int dx=i>=touch ? 0 : 40;
+            auto r=reference_pickup_tick(dx,0);
+            alive=h.tick(e,room,0,stats,0,0,false);
+            CHECK(alive==bool(r.alive));
+            CHECK(r.stock==stats.stock && r.hearts==stats.hearts && r.score==stats.score);
+            if (!alive) break;
+            if (e.kind!=0x9f) h.overlap(e,e.x()+dx,e.y(),8,20,0,0);
+            CHECK(r.kind==int(e.kind) && r.state==int(h.state) && r.frame==int(h.frame));
+            CHECK(r.x==e.px && r.y==e.py && r.vx==e.vx && r.vy==e.vy);
+        }
+        CHECK(!alive && stats.extra_life==(previous || touch<400));
     }
     for (unsigned kind=0x85;kind<=0x88;++kind)
     for (int score:{0,1999,3999,5999,7999,9999,999998})

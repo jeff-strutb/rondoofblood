@@ -1,4 +1,5 @@
 #include "play.hpp"
+#include "family.hpp"
 #include "footing.hpp"
 extern "C" {
 #include "data/stage2_data.h"
@@ -8,12 +9,12 @@ extern "C" {
 namespace singular {
 // Hit tests run after dispatch. The following update consumes the hit,
 // including the first tick of both the flash and the movement pause.
-bool EnemyHit::apply(unsigned kind) {
+bool EnemyHit::apply(unsigned kind,Family family) {
     if (flash) --flash;
     const auto hit=pending;
     pending=0;
     if (!hit || health<0) return false;
-    const auto& data=object_data_stage2;
+    const auto& data=object_tables(family);
     const auto& record=data.records[kind-1];
     const auto loss=data.hit_damage[record.nibble*16+hit];
     if (!loss) return false;

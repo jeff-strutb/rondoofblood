@@ -1,3 +1,4 @@
+#include "hud.hpp"
 #include "play.hpp"
 #include <SDL3/SDL.h>
 #include <filesystem>
@@ -31,9 +32,10 @@ int main(int argc, char** argv) try {
     auto play_texture=texture(400,224);
     auto overview_texture=texture(1200,672);
     std::optional<Play> session(std::in_place,world);
+    Hud hud(atlas,world);
     bool zoom=false,quit=false;
     std::uint64_t tick=0, last=SDL_GetTicksNS(), accumulated=0;
-    bool jump=false,attack=false;
+    bool jump=false,attack=false,crash=false;
     while (!quit) {
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
@@ -42,9 +44,10 @@ int main(int argc, char** argv) try {
             switch (e.key.key) {
                 case SDLK_ESCAPE: quit=true; break;
                 case SDLK_TAB: zoom=!zoom; break;
+                case SDLK_C: crash=true; break;
                 case SDLK_X: attack=true; break;
                 case SDLK_SPACE: jump=true; break;
-                case SDLK_R: session.emplace(world); tick=0; break;
+                case SDLK_R: session.emplace(world); hud=Hud(atlas,world); tick=0; break;
             }
         }
         auto& play=*session;
@@ -57,19 +60,26 @@ int main(int argc, char** argv) try {
             accumulated-=1000000000;
             play.step({keys[SDL_SCANCODE_RIGHT]-keys[SDL_SCANCODE_LEFT],
                        keys[SDL_SCANCODE_DOWN]-keys[SDL_SCANCODE_UP],
-                       jump || keys[SDL_SCANCODE_SPACE],attack || keys[SDL_SCANCODE_X]});
+                       jump || keys[SDL_SCANCODE_SPACE],attack || keys[SDL_SCANCODE_X],
+                       crash || keys[SDL_SCANCODE_C]});
+            crash=false;
             attack=false;
             jump=false;
             world.animate(++tick,play.wave());
-            if (!play.stats().health || play.feet()>int(world.height*8)+64) {
-                session.emplace(world);
+            hud.step(atlas,play.stats(),tick,!play.dying());
+            if (play.restart_due()) {
+                const auto next=play.next_life();
+                session.emplace(world,next);
+                hud=Hud(atlas,world);
                 break;
             }
         }
 
         auto view=session->camera(400,224,zoom);
         const int w=zoom ? 1200 : 400, h=zoom ? 672 : 224;
-        auto pixels=render(world,view,w,h,session->actors(atlas));
+        auto actors=session->actors(atlas);
+        if (!zoom) hud.append(actors,atlas,session->stats(),view,session->courtyard());
+        auto pixels=render(world,view,w,h,actors);
         auto current=zoom ? overview_texture : play_texture;
         require(SDL_UpdateTexture(current,nullptr,pixels.data(),w*3));
         require(SDL_RenderTexture(renderer,current,nullptr,nullptr));

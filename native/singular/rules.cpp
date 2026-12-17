@@ -1,10 +1,12 @@
 #include "rules.hpp"
+#include "family.hpp"
 #include <stdexcept>
+#include <algorithm>
 extern "C" {
 #include "data/disc_data.h"
 #include "data/player_data.h"
-#include "data/player_object_data.h"
 #include "data/stage2_data.h"
+#include "courtyard_data.h"
 #include "data/object_data.h"
 #include "data/object_tables.h"
 }
@@ -106,66 +108,6 @@ void Air::gravity() {
     if (vy>=0x700) vy&=~255;
 }
 
-static auto object_animation(unsigned number) {
-    const auto& data=player_object_data;
-    for (unsigned i=0;i<data.animation_count;++i)
-        if (data.animations[i].number==number) return data.animations[i].list;
-    throw std::runtime_error("missing player object animation");
-}
-
-void Spark::tick(bool hit,int ox,int oy,int wx,int wy) {
-    if (!frame && !hit) return;
-    const auto list=object_animation(0x1a);
-    if (!frame) {
-        x=((ox+wx)/2+ox)/2;
-        y=(oy+wy)/2;
-        step=0;
-        timer=list.steps[0].hold;
-    }
-    if (!--timer) {
-        ++step;
-        if (step>=list.count) throw std::runtime_error("invalid spark step");
-        timer=list.steps[step].hold;
-    }
-    frame=timer==255 ? 0 : list.steps[step].frame;
-}
-
-void Whip::tick(unsigned state,int swing,int facing,unsigned pressed,Animation& attack) {
-    if (swing<0 || swing==0) *this={};
-    if (swing<0 || (swing && !active)) return;
-    const unsigned number=player_data.whip_animations[state];
-    if (number==255) { *this={}; return; }
-    const auto list=object_animation(number);
-    if (active) {
-        ++count;
-        if (count>=12 && (pressed&player_data.charge_pads[facing<0])) charged=true;
-        if (!extended && step==6 && struck) {
-            timer+=4; attack.timer=timer-1; extended=true;
-        }
-        if (!--timer) ++step;
-    }
-    if (step>=list.count) throw std::runtime_error("invalid whip step");
-    auto entry=list.steps[step];
-    if (!timer) timer=entry.hold;
-    if (timer==255) { *this={}; return; }
-    frame=entry.frame;
-    if (count>=14) {
-        unsigned at=count-14;
-        if (at>=PLAYER_CHARGE_COLOURS) throw std::runtime_error("invalid whip duration");
-        attribute=128|player_data.charge_colours[at];
-    }
-    if (charged && frame && frame<=28 && frame%7==0) {
-        frame=0x8e + frame/7-1;
-        // The two bytes immediately before RichterFlashFlags belong to
-        // the charge colour table (player_tables.c, player_flash_flags).
-        attribute=128|(count<14 ? player_data.charge_colours[PLAYER_CHARGE_COLOURS+count-14]
-                                : player_data.flash_flags[count-14]);
-    }
-    struck|=pending; pending=false;
-    box=active ? player_data.frame_hitboxes[frame] : 0;
-    active=true;
-}
-
 int scaled_sine(unsigned phase,int scale) {
     const int product=(disc_data.sine[phase&127]&511)*scale;
     return std::int16_t((phase&128 ? -product : product)>>8);
@@ -208,21 +150,23 @@ Sequence::Result Sequence::play(const FrameListData* data) {
     return changed;
 }
 
-int Light::tick(unsigned hit,unsigned argument,unsigned flags,unsigned occupied) {
+int Light::tick(unsigned hit,unsigned argument,unsigned flags,unsigned occupied,Family family) {
     const unsigned type=kind&127;
     if (!state) {
-        pose.frame=type==0x31 ? 7 : 1;
+        pose.frame=type==0x27 ? 0x12 : type==0x31 ? 7 : 1;
         state=1;
         return -1;
     }
-    if (type==1) pose.play(object_data_stage2.item_lists[ITEM_LIST_RELEASE]);
+    if (type==1) pose.play(object_tables(family).item_lists[ITEM_LIST_RELEASE]);
+    else if (type==0x27) pose.play(courtyard_light_list());
     else if (type==0x30) pose.tick(S2A_LIST_THROWN_PIECE);
     else if (type==0x31) pose.tick(S2A_LIST_BREAK_AT_FIVE);
     else throw std::runtime_error("unknown breakable kind");
     if (hit<5) return -1;
     marked=flags&0x80;
-    piece_kind=type==0x30 ? 0x9c : 0x9b;
-    piece_y=type==0x30 ? -6 : 0;
+    const bool thrown=type==0x30 || type==0x27;
+    piece_kind=thrown ? 0x9c : 0x9b;
+    piece_y=thrown ? -6 : 0;
     kind=argument;
     immunity=16;
     state=0;

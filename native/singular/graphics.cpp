@@ -1,10 +1,14 @@
 #include "import.hpp"
 #include <array>
+#include <algorithm>
 #include <stdexcept>
 extern "C" {
 #include "data/scene_call_data.h"
 #include "data/system_lists_data.h"
 #include "data/system_data.h"
+#include "data/disc_data.h"
+#include "data/video_data.h"
+#include "video/picture_places.h"
 #include "data/stage2_data.h"
 }
 
@@ -34,36 +38,47 @@ void cycle(Graphics& g, const EffectPaletteList* script) {
     }
 }
 using Patterns = std::array<std::uint16_t, 2048 * 16>;
-void apply(Patterns& patterns, const VramPieceList& list) {
+using Kept = std::array<std::uint16_t,512>;
+void apply(Patterns& patterns, const VramPieceList& list,const Kept* kept=nullptr) {
     if (!list.busy) throw std::runtime_error("missing graphics upload");
     for (unsigned i = 0; i < list.busy->count; ++i) {
         const auto& p = list.busy->pieces[i];
-        if (p.in_map || p.kept || !p.words)
-            throw std::runtime_error("unsupported graphics upload");
+        if (p.in_map || (p.kept ? !kept : !p.words))
+            throw std::runtime_error("invalid pattern upload");
         for (unsigned j = 0; j < p.count; ++j)
-            patterns.at(p.tile.tile * 16 + p.tile.word + j) = p.words[j];
+            patterns.at(p.tile.tile * 16 + p.tile.word + j) =
+                p.kept ? kept->at(p.kept_from+j) : p.words[j];
     }
 }
 }
 
 Graphics graphics(const Placement& p) {
-    if (p.level != 1 || p.alternate || p.secret || p.layout > 2)
+    if (p.level!=1 || (p.secret ? p.layout!=0 : (p.alternate || p.layout>2)))
         throw std::runtime_error("no graphics mapping for this source");
     Graphics g{};
     g.id = p.resource;
     Patterns patterns{};
-    const auto& scene = scene_calls[0x15];
+    const StageId id{std::uint8_t(p.level),bool(p.alternate),bool(p.secret),false};
+    const DiscStage* disc=nullptr;
+    for (const auto& source:disc_data.stages)
+        if (stage_same_route(id,source.stage)) disc=&source;
+    unsigned route=0;
+    while (route<SYSTEM_LISTS_ROUTES && !stage_same_route(system_lists[0][route].stage,id)) ++route;
+    if (!disc || !disc->scene || route>=SYSTEM_LISTS_ROUTES || route>=SYSTEM_STAGES ||
+        !stage_same_route(system_stages[route].stage,id))
+        throw std::runtime_error("missing route graphics data");
+    const auto& scene = scene_calls[disc->scene+2];
     for (unsigned i = 0; i < scene.count; ++i) apply(patterns, scene.calls[0][i]);
-    const auto& lists = system_lists[0][1];
-    const auto& stage = system_stages[1];
-    if (lists.stage.level != 1 || !stage_same_route(stage.stage, lists.stage))
-        throw std::runtime_error("unexpected Stage 1 graphics tables");
+    Kept kept;
+    std::copy_n(patterns.begin()+KEPT_FIRST_TILE*16,kept.size(),kept.begin());
+    const auto& lists = system_lists[0][route];
+    const auto& stage = system_stages[route];
     // Later uploads replace only part of the previous pattern and colour banks.
     for (Word layout = 0; layout <= p.layout; ++layout) {
         auto n = stage.section_lists[layout];
         const auto* upload = lists.vram[n >> 7][n & 127].list;
         if (!upload) throw std::runtime_error("missing tile list");
-        apply(patterns, *upload);
+        apply(patterns, *upload,&kept);
         n = stage.section_scripts[layout * 2];
         const auto* script = lists.effect[n >> 7][n & 127];
         if (!script) throw std::runtime_error("missing palette list");
@@ -79,7 +94,60 @@ Graphics graphics(const Placement& p) {
             g.rows[t*8+y] = decode(planes);
         }
     }
-    if (p.layout == 0) {
+    const Word left=p.column*8,top=p.row*8,right=left+p.columns*8;
+    if (p.secret && p.alternate) {
+        const auto& entry=system_sections[route].entries[1];
+        if (entry.camera_mode!=0x11 || entry.raster_effect!=17)
+            throw std::runtime_error("unexpected bridge raster");
+        const Word start=left+entry.x,finish=left+entry.x_max_screen*256+256;
+        auto band=[&](Word first,Word last,Word rate,Word drift) {
+            g.scroll.push_back({start,finish,top+first,top+last,512,finish-start-256,rate,drift});
+        };
+        band(0,40,4,64);
+        Word y=40;
+        for (const auto& split:video_data.effect17) {
+            const Word end=split.line+1;
+            if (split.y_add+1!=y) throw std::runtime_error("unexpected bridge split");
+            if (split.band==5) band(y,end,2,32);
+            else if (split.band==6) band(y,end,1,16);
+            else if (split.band==3) band(y,end,1,0);
+            else if (split.band) throw std::runtime_error("unknown bridge band");
+            y=end;
+        }
+        band(y,224,2,0);
+    }
+    if (p.rows && p.secret && !p.alternate) {
+        // Effect 13. The first two bands run continuously. The remaining
+        // rates come from camera mode $10's three successive halvings.
+        const auto& entry=system_sections[route].entries[0];
+        if (entry.camera_mode!=16 || entry.raster_effect!=13 || p.columns!=96)
+            throw std::runtime_error("unexpected courtyard raster");
+        g.scroll.push_back({left,right,top,top+32,512,512,0,128});
+        Word line=32;
+        for (auto step:video_data.effect13) {
+            if (step.y_add+1!=256+line || (step.band!=5 && (step.band<1 || step.band>3)))
+                throw std::runtime_error("unexpected courtyard split");
+            const Word end=step.line+1;
+            g.scroll.push_back({left,right,top+line,top+end,512,512,
+                                step.band==5 ? 0u : 8u>>step.band,step.band==5 ? 64u : 0u});
+            line=end;
+        }
+    }
+    if (p.rows && !p.secret && p.layout==2) {
+        const auto& entry=system_sections[route].entries[2];
+        if (entry.camera_mode!=19 || entry.raster_effect!=15 || p.columns!=160)
+            throw std::runtime_error("unexpected corridor raster");
+        // Effect 15's twenty two-line bands move at five eighths of
+        // scroll plus $10 subpixels. Only the water samples the wave.
+        g.scroll.push_back({left,right,top,top+144,768,1024,3});
+        for (Word step=1;step<=20;++step) {
+            ScrollBand b{left,right,top+142+2*step,top+144+2*step,16,1024,5,16};
+            for (Word phase=0;phase<8;++phase)
+                b.wave[phase]=std::int16_t(video_data.water_wave[(phase+step)&7]);
+            g.scroll.push_back(b);
+        }
+    }
+    if (!p.secret && p.layout == 0) {
         cycle(g, lists.effect[1][8]);
         // The water writer replaces two low planes on ten patterns and
         // only the lowest plane on the following five.
@@ -116,7 +184,7 @@ Graphics graphics(const Placement& p) {
         }
     } else if (p.layout == 1) {
         for (auto n : {9,6,7}) cycle(g, lists.effect[1][n]);
-    } else cycle(g, lists.effect[1][10]);
+    } else if (!p.secret) cycle(g, lists.effect[1][10]);
     for (auto& colour:g.colours) colour=source_rgb(colour);
     for (auto& t:g.tracks) if (t.target==Target::colour)
         for (auto& colour:t.samples) colour=source_rgb(colour);

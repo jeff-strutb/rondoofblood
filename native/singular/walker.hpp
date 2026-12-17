@@ -6,7 +6,7 @@ struct Entity;
 unsigned moveWithProbes(Entity&,const World&,unsigned probe,bool stop);
 struct PlatformPush {
     bool top=false;
-    int depth=0,speed=0,side=0,wall=0;
+    int depth=0,speed=0,side=0,wall=0,vertical=0,fraction=0;
 };
 struct RaftMotion {
     unsigned angle=0,bob=0,pieces=0;
@@ -17,7 +17,7 @@ struct RaftMotion {
 struct EnemyHit {
     unsigned immunity=0,pause=0,flash=0,pending=0;
     int health=0;
-    bool apply(unsigned kind);
+    bool apply(unsigned kind,Family family=Family::town);
     void finish(unsigned hit);
 };
 struct Serpent {

@@ -18,6 +18,41 @@ struct Animation {
 private:
     void read();
 };
+struct ChainPath {
+    struct Speed { int vx,vy; };
+    std::array<Speed,64> history{};
+    unsigned angle=0,speed=0;
+};
+struct Projectile {
+    unsigned kind=0,state=0,count=0,trail=0;
+    int anchor=0,speed=0;
+    bool marked=false;
+    int px=0,py=0,vx=0,vy=0;
+    unsigned animation=0,step=0,timer=0,frame=0,box=0;
+    bool left=false,armed=false,deflected=false;
+    void read_step();
+    void animate();
+    void begin(unsigned number);
+    bool returning(int x,int y,int dy,int facing,unsigned attack_step,bool hurt,
+                   int scroll_x,int scroll_y,Projectile* trails);
+    bool chain(unsigned slot,ChainPath&,Projectile* first,int x,int y,int facing,
+               unsigned attack_step,bool hurt,int scroll_x,int scroll_y);
+    bool volley(unsigned slot,int x,int y,int facing,unsigned attack_step,bool hurt,
+             int scroll_x,int scroll_y);
+    bool struck=false;
+    bool flask(const World&,int x,int y,int facing,unsigned attack_step,bool hurt,
+               int scroll_y,Projectile* next);
+    bool tick_trail(int facing);
+    bool tick(int x,int y,int facing,unsigned attack_step,bool hurt,bool deflected,
+              int scroll_x,int scroll_y);
+};
+struct Stopwatch {
+    std::array<Projectile,12> pieces{};
+    bool active=false,crash=false;
+    struct Target { int x,y; };
+    void update(unsigned start,Target target);
+    bool skips(unsigned kind,unsigned wave,Family family=Family::town) const;
+};
 struct Spark {
     int x=0,y=0;
     unsigned frame=0,step=0,timer=0;
@@ -42,6 +77,7 @@ struct Air {
 int walking_speed(int facing);
 int backstep_speed(int facing);
 int ledge_nudge(bool high,int facing);
+unsigned aim(int dx,int dy);
 int scaled_sine(unsigned phase,int scale);
 Word advance_random(Word& state);
 struct SpawnerState {
@@ -61,6 +97,6 @@ struct Light {
     int piece_y=0;
     bool marked=false;
     Sequence pose;
-    int tick(unsigned hit,unsigned argument,unsigned flags,unsigned occupied);
+    int tick(unsigned hit,unsigned argument,unsigned flags,unsigned occupied,Family family=Family::town);
 };
 }

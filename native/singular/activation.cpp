@@ -6,8 +6,9 @@ Activation::Activation(const World& world) {
     for (const auto& e : world.events) {
         if (e.type == Type::object || e.type == Type::candle || e.type == Type::enemy ||
             e.type == Type::item || e.type == Type::trigger)
-            ordered.push_back(&e);
+            (e.family==Family::shaft ? vertical : ordered).push_back(&e);
     }
+    std::stable_sort(vertical.begin(),vertical.end(),[](auto a,auto b){ return a->y<b->y; });
     std::stable_sort(ordered.begin(), ordered.end(),
         [](auto a, auto b) { return a->x < b->x; });
 }
@@ -48,6 +49,22 @@ std::vector<Word> Activation::advance(PlayPosition now) {
         for (auto i = end; i != first;) visit(**--i);
     } else {
         for (auto i = first; i != end; ++i) visit(**i);
+    }
+    auto vertical_visit=[&](const Event& e) {
+        // The shaft stream sorts by Y and can place objects beyond the
+        // shaft itself. Its across coordinate does not gate activation.
+        auto inside=[&](PlayPosition view) {
+            return Position(view.left)<Position(e.scroll_start)+256 &&
+                Position(view.left)+256>e.scroll_start &&
+                Position(e.y)>=Position(view.top)-behind && Position(e.y)<=Position(view.top)+ahead;
+        };
+        if (inside(now) && !(started && inside(previous)) && issued.insert(e.id).second)
+            result.push_back(e.id);
+    };
+    if (started && top<previous.top) {
+        for (auto i=vertical.rbegin();i!=vertical.rend();++i) vertical_visit(**i);
+    } else {
+        for (const auto* e:vertical) vertical_visit(*e);
     }
     previous = now;
     started = true;

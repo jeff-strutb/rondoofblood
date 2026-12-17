@@ -1,4 +1,5 @@
 #include "play.hpp"
+#include "family.hpp"
 extern "C" {
 #include "data/disc_data.h"
 #include "data/player_data.h"
@@ -10,6 +11,40 @@ extern "C" {
 #include <stdexcept>
 
 namespace singular {
+AttackStart Stats::crash(unsigned pressed,unsigned occupied) {
+    if (!(pressed&4) || (occupied&0xfff8) || hearts<player_data.item_costs[item]) return {0};
+    hearts-=player_data.item_costs[item];
+    first_use=false;
+    return {1,0,player_data.item_crash_lists[item],player_data.item_crash_scripts[item]};
+}
+
+AttackStart Stats::use_item(unsigned pressed,unsigned held,bool climbing,unsigned occupied) {
+    constexpr unsigned attack=2,up=16;
+    if (!(pressed&attack) && !(climbing && (held&attack) && (pressed&up))) return {};
+    const auto& data=player_data;
+    if (!(held&up) || item<2 || hearts<data.item_use_costs[item]) return {0};
+
+    // Occupancy bits describe gameplay objects, including the auxiliary
+    // effects between the three independent throw slots.
+    constexpr unsigned a=5,b=8,c=11;
+    const unsigned slot=!(occupied&(1u<<a)) ? a : !(occupied&(1u<<b)) ? b : c;
+    if (occupied&(1u<<slot)) return {0};
+    if (item<=5) {
+        if (first_use && occupied) return {0};
+        if (slot!=a && hearts<data.item_second_costs[item]) return {0};
+        if (slot==c && hearts<data.item_third_costs[item]) return {0};
+    } else if (item!=7 && occupied) return {0};
+
+    AttackStart start{data.item_attacks[item],slot};
+    if (first_use && item!=7) {
+        start.list=data.item_use_lists[item];
+        start.script=data.item_use_scripts[item];
+        first_use=false;
+    }
+    hearts-=data.item_use_costs[item];
+    return start;
+}
+
 unsigned Stats::potion_tick(Word wave,int& recovery) {
     if (!potion || (wave&3)) return 0;
     recovery=128;
@@ -26,7 +61,7 @@ void Stats::add_points(int points) {
 }
 
 void Pickup::overlap(Entity& e,int x,int y,int half_w,int half_h,int scroll_x,int scroll_y) {
-    const auto& record=object_data_stage2.records[e.kind-0x81];
+    const auto& record=object_tables(e.family).records[e.kind-0x81];
     int w=e.kind==0x83 ? 4 : record.hitbox_half_w;
     int h=e.kind==0x83 ? 4 : record.hitbox_half_h;
     taken=state && record.hitbox_on && !e.delay &&
@@ -39,8 +74,8 @@ void Pickup::overlap(Entity& e,int x,int y,int half_w,int half_h,int scroll_x,in
 bool Pickup::tick(Entity& e,const World& world,int scroll_y,Stats& stats,int player_px,int player_py,bool left) {
     if (e.kind==0x9f) {
         if (!state) {
-            stats.add_points(object_data_stage2.item_pickup_score[timer]);
-            frame=object_data_stage2.item_pickup_frame[timer];
+            stats.add_points(object_tables(e.family).item_pickup_score[timer]);
+            frame=object_tables(e.family).item_pickup_frame[timer];
             picture=24;
             e.vy=-512;
             ++state;
@@ -57,18 +92,18 @@ bool Pickup::tick(Entity& e,const World& world,int scroll_y,Stats& stats,int pla
     if (e.kind<0x83 || e.kind==0x89 || e.kind>0x93)
         throw std::runtime_error("unsupported pickup kind");
     if (!state && e.kind==0x93 && stats.extra_life) e.kind=0x84;
-    if (!state && object_data_stage2.item_change_kind[stats.item]==e.kind)
+    if (!state && object_tables(e.family).item_change_kind[stats.item]==e.kind)
         e.kind=0x84;
     const bool small=e.kind==0x83;
     if (e.kind==0x88) {
-        if (sparkle.play(object_data_stage2.item_lists[ITEM_LIST_KIND88])==Sequence::changed)
+        if (sparkle.play(object_tables(e.family).item_lists[ITEM_LIST_KIND88])==Sequence::changed)
             frame=sparkle.frame;
         picture=frame;
     }
     if (taken) {
         if (e.kind>=0x8c && e.kind<=0x92) {
-            unsigned previous=object_data_stage2.item_change_kind[stats.item];
-            stats.item=object_data_stage2.item_change_field[e.kind-0x80];
+            unsigned previous=object_tables(e.family).item_change_kind[stats.item];
+            stats.item=object_tables(e.family).item_change_field[e.kind-0x80];
             stats.first_use=true;
             if (!previous) return false;
             e.kind=previous;
@@ -77,7 +112,7 @@ bool Pickup::tick(Entity& e,const World& world,int scroll_y,Stats& stats,int pla
             taken=false;
             e.px=player_px;
             e.py=player_py-8*256;
-            e.vx=object_data_stage2.item_change_throw[left];
+            e.vx=object_tables(e.family).item_change_throw[left];
             e.vy=-320;
             return true;
         }
@@ -107,19 +142,19 @@ bool Pickup::tick(Entity& e,const World& world,int scroll_y,Stats& stats,int pla
         }
         if (e.kind>=0x85) {
             timer=e.kind-0x85;
-            stats.score_add=std::min(9999,stats.score_add+object_data_stage2.item_score_add[timer]);
+            stats.score_add=std::min(9999,stats.score_add+object_tables(e.family).item_score_add[timer]);
             e.kind=0x9f;
             state=0;
             taken=false;
             return true;
         }
-        stats.hearts=std::min(99,stats.hearts+object_data_stage2.item_heart_add[e.kind-0x83]);
+        stats.hearts=std::min(99,stats.hearts+object_tables(e.family).item_heart_add[e.kind-0x83]);
         return false;
     }
     auto probe=[&](unsigned row) {
         unsigned terrain=0;
         for (int i=0;i<3;++i) {
-            const auto& c=object_data_stage2.probes[row][i];
+            const auto& c=object_tables(e.family).probes[row][i];
             if (!c.present) continue;
             int x=e.x()+std::int16_t(c.dx),y=e.y()+std::int16_t(c.dy);
             if (unsigned(x)<world.width*8 && unsigned(y)<world.height*8)
@@ -137,8 +172,8 @@ bool Pickup::tick(Entity& e,const World& world,int scroll_y,Stats& stats,int pla
     };
     switch (state) {
     case 0:
-        frame=object_data_stage2.records[e.kind-0x81].frame;
-        picture=small ? 4 : object_data_stage2.item_frame_by_character[(e.kind-0x84)*2];
+        frame=object_tables(e.family).records[e.kind-0x81].frame;
+        picture=small ? 4 : object_tables(e.family).item_frame_by_character[(e.kind-0x84)*2];
         if (small) timer=96;
         ++state;
         break;

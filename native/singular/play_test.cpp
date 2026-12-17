@@ -1,5 +1,6 @@
 #include <algorithm>
 #include "play.hpp"
+#include "hud.hpp"
 #include <fstream>
 #include <stdexcept>
 #include <iostream>
@@ -15,6 +16,87 @@ int main() {
     auto world=World::read(input);
     std::ifstream poses("player.atlas",std::ios::binary);
     Atlas atlas(poses);
+    {
+        auto copy=world;
+        for (auto& e:copy.events) if (e.type==Type::start) { e.x=1940; e.y=656; }
+        Play shaft(copy);
+        int transfers=0,rides=0;
+        for (unsigned t=0;t<1340;++t) {
+            const int before=shaft.x(),y=shaft.feet();
+            shaft.step({shaft.x()<2151 || t>=969 ? 1 : 0,0,t>=981 && t<1009});
+            if (shaft.x()-before>2) {
+                if (shaft.x()!=2081 || shaft.feet()!=880) throw std::runtime_error("shaft destination");
+                ++transfers;
+            }
+            if (shaft.on_ground() && y==shaft.feet()+1) ++rides;
+            shaft.actors(atlas);
+        }
+        if (transfers!=1 || rides<300 || shaft.x()<2560 || shaft.feet()!=576)
+            throw std::runtime_error("lower gate, lift and bridge traversal");
+    }
+    {
+        auto copy=world;
+        for (auto& e:copy.events) if (e.type==Type::start) { e.x=3250; e.y=408; }
+        const auto watcher=std::find_if(copy.events.begin(),copy.events.end(),[](const Event& e){
+            return e.family==Family::courtyard && e.behavior==0x21;
+        });
+        if (watcher==copy.events.end() || watcher->changes[1].size()!=36)
+            throw std::runtime_error("missing courtyard tile script");
+        auto check_tiles=[&](unsigned pass) {
+            for (const auto& c:watcher->changes[pass]) {
+                const auto& tile=copy.background.at(c.index);
+                if (tile.pattern!=c.tile.pattern || tile.palette!=c.tile.palette ||
+                    copy.terrain.at(c.index).material!=c.terrain.material)
+                    throw std::runtime_error("courtyard tile script");
+            }
+        };
+        Play fight(copy);
+        Hud panel(atlas,copy);
+        bool saw_shot=false,entered=false;
+        for (unsigned t=0;t<2400 && !fight.dying();++t) {
+            fight.step({fight.x()<3970 ? 1 : 0});
+            copy.animate(t,fight.wave());
+            panel.step(atlas,fight.stats(),t);
+            auto actors=fight.actors(atlas);
+            auto view=fight.camera(400,224,false);
+            const auto hud_start=actors.size();
+            panel.append(actors,atlas,fight.stats(),view,fight.courtyard());
+            const auto a=fight.courtyard();
+            if (!a) throw std::runtime_error("courtyard activation");
+            check_tiles(a->locked);
+            if (a->locked && a->origin!=3840) throw std::runtime_error("courtyard lock");
+            if (a->gauge.started && !a->gauge.done) {
+                if (actors.at(hud_start).x-view.x!=int(view.width)-256+a->gauge.x ||
+                    actors.at(hud_start).frame.width!=32 || actors.at(hud_start).frame.height!=96)
+                    throw std::runtime_error("widescreen gauge placement");
+                if (!entered) render(copy,view,400,224,actors);
+            }
+            entered|=a->boss.gauge;
+            saw_shot|=!a->shots.empty();
+            if (entered && saw_shot && fight.stats().health<92) break;
+        }
+        if (!entered || !saw_shot || fight.stats().health>=92)
+            throw std::runtime_error("courtyard fight");
+        // Controlled inventory. Only movement and crash input after spawn.
+        for (int item:{1,3,4,6,8}) {
+            Stats initial;
+            initial.item=item; initial.hearts=99;
+            Play attempt(copy,initial);
+            for (int t=0;t<5500 && !attempt.dying();++t) {
+                const auto& a=*attempt.courtyard();
+                if (a.reward.done) break;
+                const int target=a.boss.gauge ? 3968 : 3970;
+                const int dx=target-attempt.x();
+                attempt.step({(dx>1)-(dx< -1),0,false,false,a.boss.gauge && a.boss.state<5 && t%30==0});
+                attempt.actors(atlas);
+            }
+            const auto& a=*attempt.courtyard();
+            if (attempt.dying() || a.damage.health>=0 || !a.gauge.done || !a.reward.done)
+                throw std::runtime_error("courtyard defeat and reward");
+        }
+        Play restart(copy);
+        check_tiles(0);
+    }
     {
         auto copy=world;
         copy.events.erase(std::remove_if(copy.events.begin(),copy.events.end(),[](const Event& e) {
@@ -112,7 +194,7 @@ int main() {
         if (e.type==Type::stair) ++stairs;
         else if (e.type!=Type::start) ++records;
     }
-    if (!poses || records!=96 || stairs!=7) throw std::runtime_error("incomplete assets");
+    if (!poses || records!=137 || stairs!=7) throw std::runtime_error("incomplete assets");
     auto check_scenery=[&](bool opened) {
         unsigned changed=0;
         for (const auto& e:world.events) if ((e.behavior==0x22 || e.behavior==0x4e) && !e.changes[0].empty()) {

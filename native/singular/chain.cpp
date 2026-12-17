@@ -22,7 +22,7 @@ Chain::Chain(const Event& source,int player_x) {
     parts.back().walker.damage.health=16;
 }
 
-Word Chain::step(unsigned wave,bool loose,bool pool) {
+Word Chain::step(unsigned wave,bool loose,bool pool,bool skip) {
     Word action=0;
     for (unsigned i=0;i<parts.size();++i) {
         auto& e=parts[i];
@@ -32,8 +32,9 @@ Word Chain::step(unsigned wave,bool loose,bool pool) {
         if (i==7) {
             hit.apply(0x35);
             if (hit.pause) { --hit.pause; continue; }
-            if (hit.health<0) dying=true;
+            if (!skip && hit.health<0) dying=true;
         }
+        if (skip) continue;
         if (dying) {
             if (!e.delay) {
                 e.delay=1;
@@ -116,7 +117,7 @@ void Play::update_chains(unsigned& loose) {
                 (e.role==Role::chain_shot || e.role==Role::debris))
                 pool|=1u<<(e.argument-0x19);
         int slot=free_slot();
-        const Word action=chain.step(tick,slot<16,pool!=0xffff);
+        const Word action=chain.step(tick,slot<16,pool!=0xffff,stopwatch.skips(0x35,tick));
         if (alive && hit.health<0) {
             counters.add_points(object_data_stage2.kind_scores[0x35-0x20]);
             if (Word reward=eligible ? enemy_drop(mouth,scroll_x,0x35) : 0; reward && slot<16) {

@@ -4,6 +4,34 @@
 extern "C" {
 #endif
 typedef struct {
+    int px,py,vx,vy,state,phase,frame,timer,step,attr,face,hit,touch,gauge,action,count,attacks,frames,fade;
+    uint32_t random;
+} BossResult;
+typedef struct { int x,y,vx,vy,px,py,dx,dy,active,aimed,forced; } GrabResult;
+GrabResult reference_grab(int t,unsigned index,int left,int hit,int player);
+BossResult reference_shot(int tick,int kind,int left,int player,uint32_t seed);
+BossResult reference_boss(int tick,int player,int locked,int kill,uint32_t seed);
+typedef struct { int x,y,vy,shown,visible; uint32_t random; const uint16_t* words; } GaugeResult;
+GaugeResult reference_gauge(int t,int health,uint32_t seed);
+typedef struct {int x,y,vx,vy,state,frame,timer,step;} PrizeObject;
+typedef struct {PrizeObject obj[9]; int timer,count,script,done; uint32_t random;} PrizeResult;
+PrizeResult reference_prize(int t,int hit,unsigned char (*terrain)(int,int));
+typedef struct { int base,surface,state,frame,step,timer,push,depth,vy,wall; } LiftResult;
+LiftResult reference_lift(int t,int down,int arg,int x,int y,int vy);
+uint16_t* reference_hud_start(void);
+int reference_hud_frame(void);
+int reference_hud_list(void);
+int reference_hud(int health,int score,int hearts,int item,int wave,int stock,int add);
+typedef struct { int alive,x,y,vx,vy,animation,step,timer,frame,armed; } ProjectileResult;
+void reference_death_start(int x,int y,int left);
+int reference_death_step(int frame);
+ProjectileResult reference_death_slot(int slot);
+ProjectileResult reference_arc(int t,int left,int hurt,int deflect);
+typedef struct { int kind,slot,list,script,hearts,first; } UseResult;
+int reference_skip(int kind,int tick,int slow);
+UseResult reference_crash(int item,int hearts,int first,unsigned occupied,int pressed);
+UseResult reference_use(int item,int hearts,int first,unsigned occupied,int pressed,int held,int climbing);
+typedef struct {
     int vx, vy, y, left, kind, animation, frame, timer, step;
 } JumpResult;
 typedef struct {
@@ -29,6 +57,7 @@ typedef struct { int x,y,vx,vy,state,frame,timer,angle,delay,taken,hearts,alive,
 void reference_item_start(int held,int left);
 void reference_score_start(int score,int add,int stock);
 void reference_pickup_start(int kind,int x,int y,int hearts,unsigned char (*terrain)(int,int));
+void reference_life_taken(int taken);
 PickupResult reference_pickup_tick(int dx,int dy);
 typedef struct { int y,vy,frame,step,timer,alive; } DebrisResult;
 void reference_debris_start(unsigned kind);
@@ -44,6 +73,15 @@ ClimbResult reference_climb(int x,int feet,int left,int held,unsigned char (*ter
 typedef struct {int x,left,state,phase,frame,whip,hitbox,feet,px,py,vx,vy;} GroundResult;
 void reference_ground_start(unsigned char (*terrain)(int,int));
 GroundResult reference_ground(unsigned held);
+void reference_equip(int item,int hearts);
+void reference_projectile_step(int slot);
+ProjectileResult reference_projectile_slot(int slot);
+int reference_companion(int tick);
+int reference_hearts(void);
+void reference_target(int x,int y);
+int reference_slow(void);
+int reference_dissolve(void);
+int reference_visible(int slot,int tick);
 typedef struct {unsigned active,frame,attr,box,step,timer,player_timer,struck,spark,sx,sy;} WhipResult;
 WhipResult reference_whip(int tick,int state,int left,int pressed,int hit);
 typedef struct {int px,py,vx,vy,state,phase,frame,left,script,box;} HiddenResult;

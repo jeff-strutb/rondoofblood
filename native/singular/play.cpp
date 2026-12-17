@@ -1,11 +1,14 @@
 #include "footing.hpp"
 #include "play.hpp"
+extern "C" {
+#include "data/player_data.h"
+}
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
 namespace singular {
-Play::Play(World& w) : world(w), activation(w) {
+Play::Play(World& w,Stats initial) : world(w), activation(w), counters(initial) {
     for (const auto& e:w.events) w.apply(e,false);
     bool found = false;
     for (const auto& e : w.events) if (e.type==Type::start) {
@@ -20,6 +23,7 @@ Play::Play(World& w) : world(w), activation(w) {
     if (!found) throw std::runtime_error("no player start");
     for (const auto& e:w.events)
         if (e.type==Type::object && e.behavior==0x34) water=&e;
+        else if (e.destination.feet) shaft_gate=&e;
     motion.start(1);
     encounters(scroll_x);
 }
@@ -29,6 +33,24 @@ void Play::move(Input pad) {
     bool entered_fall=false, entered_jump=false;
     looking=false;
     const bool jump = pad.jump && swing<0;
+    if (barrage>=0) {
+        if (!stair && pad.horizontal) facing=pad.horizontal;
+        if (!barrage || jump || (!stair && !platform.top && terrain.floor(x(),feet(),facing<0)<0)) {
+            barrage=-1;
+            counters.first_use=true;
+            if (stair) {
+                motion.frame=player_data.crash_end_frames[stair->state>=7];
+                motion.number=player_data.crash_end_animations[stair->state>=7];
+                motion.timer=255;
+            } else motion.start(1);
+            if (!jump && (stair || terrain.floor(x(),feet(),facing<0)>=0)) return;
+        } else {
+            --barrage;
+            motion.tick();
+            for (auto& shot:projectiles) if (!shot.kind) { shot.kind=12; break; }
+            return;
+        }
+    }
     const bool duck=crouch!=Crouch::none;
     if (grounded && !stair) {
         const bool walking=motion.number==0 || motion.number==0x32;
@@ -56,7 +78,7 @@ void Play::move(Input pad) {
     if (grounded && !stair && !jump) {
         if (swing>=0) {
             if (attack.step<3 && (pressed&(facing>0 ? 128 : 32))) facing=-facing;
-            if (attack.step<6 && duck!=(pad.vertical>0)) {
+            if (!attack_kind && attack.step<6 && duck!=(pad.vertical>0)) {
                 crouch=duck ? Crouch::none : Crouch::down;
                 attack.number=duck ? 3 : 6;
             }
@@ -69,11 +91,15 @@ void Play::move(Input pad) {
             }
             return;
         }
+        if (start_crash()) return;
         if (pressed&2) {
             if (crouch==Crouch::rising) crouch=Crouch::none;
             if (pad.horizontal) facing=pad.horizontal;
             vx=vy=0; swing=0;
-            attack.start(crouch==Crouch::none ? 3 : 6);
+            if (start_attack(false)) {
+                crouch=Crouch::none;
+                attack.start(player_data.attack_animations[attack_kind]);
+            } else attack.start(crouch==Crouch::none ? 3 : 6);
             return;
         }
         if (duck) {
@@ -108,10 +134,13 @@ void Play::move(Input pad) {
         return;
     }
     if (stair && (!jump || stair->phase==4 || (stair->phase==0 && pad.vertical>0))) {
+        if (!stair->phase && motion.timer==255 && start_crash()) return;
         if (stair->phase==1) motion=attack;
-        if (!stair->step(world,px,py,facing,held,motion,pressed)) {
+        if (!stair->step(world,px,py,facing,held,motion,pressed,swing>=0 ? attack_kind : 0)) {
             stair.reset(); grounded=true;
         } else if (stair->phase==1) {
+            if (swing<0 && start_attack(true))
+                motion.start(player_data.crash_frames[attack_kind+(stair->state>=7 ? 4 : 0)]);
             attack=motion;
             ++swing;
         } else swing=-1;
@@ -157,11 +186,12 @@ void Play::move(Input pad) {
         vx=air.vx;
     }
     if (!grounded && !entered_jump && !entered_fall) {
+        if (swing<0 && (pressed&4)) queued_crash=true;
         int depth=vy>=0 ? terrain.floor(x(),feet(),facing<0) : -1;
         const bool riding=platform.top && vy>=0 && depth<0;
         Stair landing;
         if (!riding && depth<0 && vy>=0 && feet()-22-scroll_y>=16 &&
-            landing.land(world,px,py,facing,held,swing>=0,swing>=0 ? attack : motion)) {
+            landing.land(world,px,py,facing,held,swing>=0,swing>=0 ? attack : motion,attack_kind)) {
             if (vy/256==7) landing_lock=6;
             vx=vy=0;
             jumping=false;
@@ -176,11 +206,11 @@ void Play::move(Input pad) {
             py-=(riding ? platform.depth : depth)*256;
             const bool flipped=jumping && air.kind==1 && (swing<0 || vy>=0x700);
             if (swing>=0) {
-                attack.number=vy>=0x700 ? 6 : 3;
+                attack.number=vy>=0x700 && !attack_kind ? 6 : player_data.land_attack_animations[attack_kind];
                 attack.tick();
                 ++swing;
                 if (attack.timer==255) swing=-1;
-                else if (vy>=0x700) { crouch=Crouch::down; forced_down=16; }
+                else if (!attack_kind && vy>=0x700) { crouch=Crouch::down; forced_down=16; }
             }
             if (swing>=0) vx=0;
             else if (flipped || vy>=0x700) {
@@ -200,6 +230,7 @@ void Play::move(Input pad) {
         }
     }
     if (!grounded && !entered_jump && !entered_fall) {
+        if (swing<0 && (pressed&4)) queued_crash=true;
         if (swing>=0) {
             attack.tick();
             ++swing;
@@ -207,7 +238,7 @@ void Play::move(Input pad) {
                 swing=-1; air.pose=attack; air.pose.frame=0x12;
             }
         } else if (pressed&2) {
-            swing=0; attack.start(11);
+            swing=0; attack.start(player_data.air_attack_animations[start_attack(false)]);
         }
     }
     terrain.move(px,py,vx,vy,facing<0,jumping,!grounded && !jumping);
@@ -216,15 +247,34 @@ void Play::move(Input pad) {
 
 void Play::step(Input pad) {
 
+    check_gate();
     const int before=scroll_x, previous_fixed=scroll_fixed;
     ++tick;
+    if (flash && !(++flash&15)) flash=0;
     advance_random(random);
+    if (dying()) { step_death(); return; }
+    // Apply the original off-bottom test only at the bottom of the world.
+    if (feet()-22>=int(world.height*8)-224+255) {
+        counters.health=0;
+        life=Life::fall;
+        life_timer=96;
+        swing=-1;
+        vx=0;
+        pressed=0;
+        update_attacks();
+        encounters(scroll_x);
+        return;
+    }
     auto script=counters.potion_tick(tick,recovery);
     if (recovery) {
         if (!--recovery) script=9;
     }
     else if (pending_damage) {
         counters.health=std::max(0,counters.health-pending_damage);
+        if (!counters.health) {
+            life=Life::leap;
+            return;
+        }
         recovery=pending_time;
         script=8;
         const int state=stair ? stair->state : jumping ? 3 : !grounded ? 4 :
@@ -232,21 +282,26 @@ void Play::step(Input pad) {
         const int phase=stair ? stair->phase : swing>=0 ? 1 :
             crouch==Crouch::lowering ? 3 : crouch==Crouch::rising ? 4 : 0;
         hurt.start(state,phase,hitter_x<x(),pending_kind);
+        barrage=-1; queued_crash=false;
         swing=-1; jumping=false; looking=false; crouch=Crouch::none;
     }
     if (script) { palette_script=script; palette_start=tick; }
     pending_damage=0;
-    if (secret_pad) {
+    if (arena && arena->forced) {
+        --arena->forced;
+        pad={}; pressed=buttons.current=0;
+    } else if (secret_pad) {
         pad={0,-1}; pressed=buttons.current=16;
     } else if (landing_lock && --landing_lock) {
         pad={}; pressed=buttons.current=0;
     } else if (forced_down && --forced_down) {
         pad={0,1}; pressed=buttons.current=64;
-    } else pressed=buttons.read(unsigned(pad.jump) | (unsigned(pad.attack)<<1) |
+    } else pressed=buttons.read(unsigned(pad.jump) | (unsigned(pad.attack)<<1) | (unsigned(pad.crash)<<2) |
         (pad.horizontal>0 ? 32 : pad.horizontal<0 ? 128 : 0) |
         (pad.vertical>0 ? 64 : pad.vertical<0 ? 16 : 0));
     pad.jump=pressed&1;
-    if (hurt.active) {
+    if (crash_phase) crash_jump();
+    else if (hurt.active) {
         auto landing=hurt.step(world,px,py,facing,motion,buttons.current&255,scroll_y);
         vx=hurt.vx; vy=hurt.vy;
         if (hurt.phase!=3) stair.reset();
@@ -269,21 +324,34 @@ void Play::step(Input pad) {
     } else {
         move(pad);
     }
-    const unsigned state=stair ? stair->state : jumping ? 3 : !grounded ? 4 :
-                         crouch!=Crouch::none ? 2 : 0;
-    const auto report=whip;
-    whip.tick(state,swing,facing,pressed,attack);
-    spark.tick(report.pending && whip.active,report.ox,report.oy,report.wx,report.wy);
+    update_attacks();
     // Only velocity transfers to the scroll. Local corrections such as
     // the eight-pixel pull onto stairs change the player's screen position.
     px+=platform.speed;
+    if (platform.vertical && grounded && !stair)
+        py=(py&~255)+platform.fraction+platform.vertical;
     const int speed=(stair && !hurt.active ? stair->vx : vx)+platform.speed;
     platform={};
     const int past=px-scroll_fixed-128*256;
     scroll_fixed+=std::clamp(past,std::min(speed,0),std::max(speed,0));
     scroll_fixed=std::clamp(scroll_fixed,0,std::max(0,int(world.width*8)-256)*256);
+    if (in_shaft) {
+        const auto& dest=shaft_gate->destination;
+        const int left=dest.left, bottom=dest.top;
+        // The shaft opens directly onto the bridge. Let horizontal travel
+        // follow Richter out of the shaft and back without resetting scroll.
+        scroll_fixed=std::clamp(px-128*256,left*256,(left+512)*256);
+        vertical_scroll=std::clamp(py-(22+128)*256,(bottom-256)*256,bottom*256);
+        scroll_y=vertical_scroll>>8;
+    }
+    if (arena && arena->locked) {
+        const int edge=arena->entry->scroll_end;
+        scroll_fixed=edge*256;
+        if (px<(edge+17)*256 && speed<0) px=(edge+16)*256;
+        if (px>=(edge+240)*256 && speed>0) px=(edge+240)*256;
+    }
     scroll_x=scroll_fixed/256;
-    if (grounded || stair) {
+    if (!in_shaft && (grounded || stair)) {
         const int desired=std::clamp(feet()-200,0,std::max(0,int(world.height*8)-224));
         scroll_y+=std::clamp(desired-scroll_y,-2,2);
     }
@@ -297,9 +365,12 @@ void Play::step(Input pad) {
         water_phase=15^((level>>1)&15);
     }
     encounters(before,previous_fixed!=scroll_fixed);
+    if (arena && arena->boss.gauge)
+        arena->gauge.step(arena->damage.health,tick,random);
 }
 
 int Play::pose() const {
+    if (dying() && life!=Life::leap) return death.body.frame;
     if (swing>=0) return attack.frame;
     if (looking) return 0x47;
     return jumping ? air.pose.frame : motion.frame;
@@ -307,10 +378,10 @@ int Play::pose() const {
 
 View Play::camera(Word width, Word height, bool overview) const {
     if (!width || !height) throw std::invalid_argument("empty viewport");
-    if (!overview) return {std::clamp(scroll_x+128-int(width)/2,0,std::max(0,int(world.width*8)-int(width))),
-                           scroll_y,width,height};
+    const int follow=std::clamp(scroll_x+128-int(width)/2,0,std::max(0,int(world.width*8)-int(width)));
+    if (!overview) return {follow,scroll_y,width,height,flash,scroll_x};
     const auto scale=std::max((world.width*8+width-1)/width,(world.height*8+height-1)/height);
     return {(int(world.width*8)-int(width*scale))/2,(int(world.height*8)-int(height*scale))/2,
-            width*scale,height*scale};
+            width*scale,height*scale,flash,scroll_x};
 }
 }

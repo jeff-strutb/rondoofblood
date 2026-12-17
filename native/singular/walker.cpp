@@ -1,4 +1,5 @@
 #include "play.hpp"
+#include "family.hpp"
 #include <cmath>
 #include <stdexcept>
 extern "C" {
@@ -45,7 +46,7 @@ unsigned moveWithProbes(Entity& e,const World& world,unsigned probe,bool stop) {
     if (e.vy<0x700) e.vy+=0x38;
     unsigned hits=0;
     if (e.vy>=0) for (int i=0;i<3;++i) {
-        const auto& c=object_data_stage2.probes[probe][i];
+        const auto& c=object_tables(e.family).probes[probe][i];
         if (!c.present) continue;
         const int x=e.x()+std::int16_t(c.dx), y=e.y()+std::int16_t(c.dy);
         if (!(tile(x,y)&0x21) || (stop && (tile(x,y-8)&1))) continue;
@@ -54,7 +55,7 @@ unsigned moveWithProbes(Entity& e,const World& world,unsigned probe,bool stop) {
         break;
     }
     for (int i=0;i<2;++i) {
-        const auto& c=object_data_stage2.probes[probe+1][(e.vx<0 ? 0 : 2)+i];
+        const auto& c=object_tables(e.family).probes[probe+1][(e.vx<0 ? 0 : 2)+i];
         if (!c.present) continue;
         const int x=e.x()+std::int16_t(c.dx), y=e.y()+std::int16_t(c.dy);
         if (!(tile(x,y)&2)) continue;

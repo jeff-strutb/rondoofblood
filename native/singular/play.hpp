@@ -1,19 +1,20 @@
 #pragma once
 #include "render.hpp"
 #include "activation.hpp"
+#include "courtyard.hpp"
 #include "walker.hpp"
 #include <optional>
 
 namespace singular {
-struct Input { int horizontal = 0, vertical = 0; bool jump = false, attack = false; };
+struct Input { int horizontal = 0, vertical = 0; bool jump = false, attack = false, crash = false; };
 struct Stair {
     int state=0,phase=0,reach=0,turn=0,vx=0,vy=0;
     bool latched=false;
-    bool land(const World&,int& px,int& py,int facing,unsigned held,bool striking,Animation&);
+    bool land(const World&,int& px,int& py,int facing,unsigned held,bool striking,Animation&,unsigned attack_kind=0);
     bool start(const World&,int x,int feet,int facing,unsigned held,Animation&);
-    bool step(const World&,int& px,int& py,int& facing,unsigned held,Animation&,unsigned pressed=0);
+    bool step(const World&,int& px,int& py,int& facing,unsigned held,Animation&,unsigned pressed=0,unsigned attack_kind=0);
 };
-enum class Role { head, bubble, segment, chain_shot, raft, flotsam, remains, puff, serpent, spit, flyer, masonry, rubble, decoration, breakable, drop, walker, guard, block, debris, fragment };
+enum class Role { wyvern, head, bubble, segment, chain_shot, raft, flotsam, remains, puff, serpent, spit, flyer, masonry, rubble, decoration, breakable, drop, walker, guard, block, debris, fragment };
 struct Hurt {
     bool active=false,right=false,falling=false;
     int hit=2,previous=0,before=0,phase=0,remaining=0,vx=0,vy=0;
@@ -48,6 +49,7 @@ struct Entity {
     unsigned breaks=0,immunity=0;
     int rest_x=0,rest_y=0,effect_top=0;
     bool flip_priority=false;
+    Family family=Family::town;
     bool step_secret(int player_x,int player_y,unsigned pressed);
     bool step_remains(const World&);
     void start_plank(int index,int origin_y);
@@ -91,18 +93,83 @@ struct Chain {
     unsigned phase=0,remains=0,origin=0;
     bool dying=false;
     Chain(const Event&,int player_x);
-    Word step(unsigned wave,bool loose,bool pool);
+    Word step(unsigned wave,bool loose,bool pool,bool skip=false);
+};
+struct AttackStart {
+    int kind=-1; // No attack. Zero selects the whip.
+    unsigned slot=0,list=0,script=0;
 };
 struct Stats {
+    static Stats new_run() {
+        Stats stats;
+        stats.hearts=10;
+        stats.first_use=true;
+        return stats;
+    }
+    AttackStart crash(unsigned pressed,unsigned occupied);
+    AttackStart use_item(unsigned pressed,unsigned held,bool climbing,unsigned occupied);
     void add_points(int);
     int health=0x5c, hearts=5, score=0, item=0, score_add=0, stock=3;
     bool first_use=false,extra_life=false;
     unsigned potion=0;
     unsigned potion_tick(Word wave,int& recovery);
 };
+struct Death {
+    int px=0,py=0,vx=0,vy=0;
+    Animation body;
+    std::array<Projectile,16> parts{};
+    bool scattered=false,done=false;
+    unsigned body_fade=0,piece_fade=0,remaining=0;
+    void start(int x,int y,bool left);
+    void step(unsigned frame,int scroll);
+};
+struct BossGauge {
+    int shown=0,x=0,py=0,vy=0;
+    unsigned flash=0;
+    bool started=false,falling=false,done=false;
+    std::array<std::uint16_t,512> keep{},bits{};
+    void step(int health,Word wave,Word& random);
+    void draw(Frame& image,const Frame& base) const;
+};
+struct Reward {
+    Entity body{Role::drop,0,0x22,0,0,0,0};
+    Sequence pose{};
+    unsigned state=0,timer=0,script=0,count=0,erosion=0;
+    bool taken=false,done=false,visible=false;
+    struct Piece {
+        int px=0,py=0,vx=0,vy=0;
+        unsigned state=0,wait=0;
+        Sequence pose{};
+    };
+    std::array<Piece,8> pieces{};
+    void step(const World&,int left,int top,Word wave,Word& random);
+};
+struct Lift {
+    const Event *block,*rider;
+    int base=0,surface=0,state=0;
+    Sequence pose{};
+    bool step(int origin,int x,int y,int vy,PlatformPush&);
+};
+struct Arena {
+    const Event* entry;
+    Entity body;
+    EnemyHit damage{};
+    BossGauge gauge{};
+    Reward reward{};
+    CourtyardBoss boss{};
+    bool locked=false;
+    int origin=0;
+    std::vector<CourtShot> shots{};
+    std::array<Claw,2> claws{};
+    int forced=0;
+};
 class Play {
 public:
-    explicit Play(World&);
+    explicit Play(World&,Stats initial=Stats::new_run());
+    bool restart_due() const { return life==Life::restart; }
+    bool game_over() const { return life==Life::over; }
+    bool dying() const { return life!=Life::playing; }
+    Stats next_life() const;
     void step(Input);
     int x() const { return px / 256; }
     int feet() const { return py / 256; }
@@ -118,9 +185,13 @@ public:
     bool climbing() const { return stair.has_value(); }
     bool on_ground() const { return grounded; }
     View camera(Word width, Word height, bool overview) const;
+    bool slowed() const { return stopwatch.active; }
+    const Arena* courtyard() const { return arena ? &*arena : nullptr; }
     Word wave() const { return water_phase; }
 private:
     World& world;
+    std::optional<Arena> arena;
+    void update_arena();
     Activation activation;
     std::vector<Entity> objects;
     std::vector<Chain> chains;
@@ -135,7 +206,37 @@ private:
     struct Emitter { const Event* source; FlightSource state; };
     std::vector<Emitter> emitters;
     PlatformPush platform;
+    struct Drip { int x,py,vy; Word frame,bank; };
+    std::vector<Drip> drips;
+    std::vector<Lift> lifts;
+    void step_lifts();
     Stats counters;
+    enum class Life { playing,leap,scatter,fall,check,wait,charge,stock,restart,over };
+    Life life=Life::playing;
+    Death death;
+    std::uint8_t life_timer=0;
+    void step_death();
+    std::array<Projectile,11> projectiles{};
+    Stopwatch stopwatch;
+    Stopwatch::Target clock_target() const;
+    ChainPath path;
+    unsigned companion=0;
+    unsigned attack_kind=0;
+    unsigned start_attack(bool climbing);
+    unsigned occupied_slots() const;
+    void update_attacks();
+    int barrage=-1;
+    unsigned crash_phase=0,crash_timer=0;
+    bool blade_attack=false;
+    unsigned flash=0;
+    bool crossing(Projectile&);
+    bool links(Projectile&,unsigned);
+    bool rain(Projectile&,unsigned slot);
+    void crash_jump();
+    bool radial(Projectile&,unsigned slot);
+    bool queued_crash=false;
+    bool start_crash();
+    unsigned strike_kind(const Entity&);
     Hurt hurt;
     int pending_kind=0,hitter_x=0;
     Word palette_script=0,palette_start=0;
@@ -157,6 +258,10 @@ private:
     int scroll_x = 0, scroll_y = 0, scroll_fixed=0;
     bool grounded = true, jumping = false;
     const Event* water=nullptr;
+    const Event* shaft_gate=nullptr;
+    bool in_shaft=false;
+    int vertical_scroll=0;
+    void check_gate();
     Word water_phase=15;
     std::optional<Stair> stair;
     int landing_lock=0,fall_delay=0,forced_down=0;

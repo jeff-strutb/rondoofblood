@@ -21,6 +21,7 @@ bool Play::start_crash() {
     const unsigned request=pressed|(queued_crash ? 4 : 0);
     queued_crash=false;
     if (!counters.crash(request,occupied_slots()).kind) return false;
+    sounds.push_back(0x65);
     vx=vy=0;
     crouch=Crouch::none;
     if (counters.item!=5) {
@@ -115,6 +116,7 @@ bool Play::links(Projectile& p,unsigned slot) {
     }
     if (!lead.kind) return false;
     if (!p.state) {
+        if (slot==1) sounds.push_back(9);
         p.anchor=data.kind20_angles[slot+5];
         p.frame=slot==1 ? 0x12 : 0x2c;
         p.box=player_data.frame_hitboxes[p.frame];
@@ -173,6 +175,7 @@ bool Play::crossing(Projectile& p) {
         if (unsigned(p.py>>8)>=256) {
             p.py&=65535;
             p.px=(p.px&~0xff00)|((p.px+0x4000)&0xff00);
+            sounds.push_back(player_object_data.kind18_sounds[(p.px>>15)&1]);
         }
         pair();
         break;
@@ -194,7 +197,7 @@ bool Play::rain(Projectile& p,unsigned slot) {
         if (!p.state) {
             if (air.pose.step!=2) {
                 if (!flash) flash=33;
-            } else { p.timer=160; p.state=1; }
+            } else { sounds.push_back(0x33); p.timer=160; p.state=1; }
             return true;
         }
         if (!--p.timer) return false;
@@ -240,6 +243,8 @@ bool Play::radial(Projectile& p,unsigned slot) {
         p.anchor=data.kind11_angles[5+slot];
         p.speed=blade ? 0x160 : 0x100;
         p.count=blade ? 60 : 64;
+        if (!blade) sounds.push_back(0x3d);
+        sounds.push_back(0x3e);
         p.begin(blade ? 0x17 : 8);
         p.state=1;
         return true;
@@ -293,7 +298,7 @@ bool Play::radial(Projectile& p,unsigned slot) {
 
 unsigned Play::start_attack(bool climbing) {
     attack_kind=0;
-    if (counters.item<2) return 0;
+    if (counters.item<2) { sounds.push_back(3); return 0; }
     const unsigned occupied=occupied_slots()&0xffe0;
     // A stair attack may have been latched before reaching the mark.
     auto start=counters.use_item(pressed|2,buttons.current,climbing,occupied);
@@ -301,6 +306,7 @@ unsigned Play::start_attack(bool climbing) {
         projectiles.at(start.slot-5).kind=counters.item;
         attack_kind=start.kind;
     }
+    if (!attack_kind) sounds.push_back(3);
     return attack_kind;
 }
 
@@ -315,12 +321,15 @@ void Play::update_attacks() {
     const auto lead=projectiles[0].kind;
     const unsigned start_clock=lead==6 || lead==16 ? lead : 0;
     stopwatch.update(start_clock,stopwatch.active && stopwatch.crash ? clock_target() : Stopwatch::Target{-1,0});
-    if (start_clock) projectiles[0]={};
+    if (start_clock) { sounds.push_back(0x5f); projectiles[0]={}; }
     for (auto& shot:projectiles) {
         if (!shot.kind) continue;
         bool alive;
+        shot.sound=0;
         switch (shot.kind) {
         case 2:
+            if (shot.animation && shot.armed && !(tick&7)) sounds.push_back(6);
+            if (shot.deflected) sounds.push_back(0x11);
             alive=shot.tick(x(),feet()-22,facing,attack.step,hurt.active,shot.deflected,scroll_x,scroll_y);
             shot.deflected=false;
             break;
@@ -386,6 +395,7 @@ void Play::update_attacks() {
         case 9: alive=shot.tick_trail(facing); break;
         default: throw std::runtime_error("unknown player projectile");
         }
+        if (shot.sound) sounds.push_back(shot.sound);
         if (!alive) shot={};
     }
     spark.tick(report.pending && whip.active,report.ox,report.oy,report.wx,report.wy);

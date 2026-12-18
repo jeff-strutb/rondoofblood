@@ -40,6 +40,8 @@ struct Projectile {
     bool volley(unsigned slot,int x,int y,int facing,unsigned attack_step,bool hurt,
              int scroll_x,int scroll_y);
     bool struck=false;
+    unsigned bounce_timer=0;
+    std::uint8_t sound=0;
     bool flask(const World&,int x,int y,int facing,unsigned attack_step,bool hurt,
                int scroll_y,Projectile* next);
     bool tick_trail(int facing);

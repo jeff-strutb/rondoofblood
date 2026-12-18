@@ -18,8 +18,26 @@ int main() {
     Atlas atlas(poses);
     {
         auto copy=world;
+        for (auto& e:copy.events) if (e.type==Type::start) { e.x=2240; e.y=768; }
+        Stats stored; stored.item=4; stored.hearts=99; Play cache(copy,stored);
+        for (int t=0;t<180;++t) {
+            cache.step({0,0,false,false,t==0});
+            cache.actors(atlas);
+            if (t!=24) continue;
+            int hearts=0,chips=0;
+            for (const auto& e:cache.entities()) if (e.id==505) {
+                hearts+=e.kind==0x84;
+                chips+=e.kind==0x9a;
+            }
+            if (hearts!=3 || chips!=6) throw std::runtime_error("shaft cache burst");
+        }
+    }
+    {
+        auto copy=world;
         for (auto& e:copy.events) if (e.type==Type::start) { e.x=1940; e.y=656; }
-        Play shaft(copy);
+        Stats inventory;
+        inventory.hearts=99; inventory.item=4;
+        Play shaft(copy,inventory);
         int transfers=0,rides=0;
         for (unsigned t=0;t<1340;++t) {
             const int before=shaft.x(),y=shaft.feet();
@@ -29,10 +47,32 @@ int main() {
                 ++transfers;
             }
             if (shaft.on_ground() && y==shaft.feet()+1) ++rides;
+            copy.animate(t,shaft.wave(),shaft.shaft_phase());
+            if (transfers && shaft.shaft_phase()!=unsigned(shaft.camera(400,224,false).y&15))
+                throw std::runtime_error("shaft scroll phase");
             shaft.actors(atlas);
         }
         if (transfers!=1 || rides<300 || shaft.x()<2560 || shaft.feet()!=576)
             throw std::runtime_error("lower gate, lift and bridge traversal");
+        const auto* arena=shaft.active_arena();
+        if (!arena || !arena->bridge) throw std::runtime_error("bridge activation");
+        for (int t=0;t<7000 && !shaft.dying() && !arena->reward.done;++t) {
+            const auto& b=*arena->bridge;
+            const int dx=2688-shaft.x();
+            shaft.step({(dx>1)-(dx< -1),0,false,false,b.gauge && b.head.state==2 && !(t%30)});
+            copy.animate(t+1340,shaft.wave(),shaft.shaft_phase());
+            const auto actors=shaft.actors(atlas);
+            auto view=shaft.camera(400,224,false);
+            if (view.x+400>2816 || view.y!=448)
+                throw std::runtime_error("bridge widescreen camera bounds");
+            if (t==520 || t==900) {
+                auto pixels=render(copy,view,400,224,actors);
+                if (std::all_of(pixels.begin(),pixels.end(),[](auto v){return v==0;}))
+                    throw std::runtime_error("empty bridge frame");
+            }
+        }
+        if (shaft.dying() || !arena->reward.done || !arena->gauge.done || arena->damage.health>=0)
+            throw std::runtime_error("bridge fight and reward");
     }
     {
         auto copy=world;
@@ -60,8 +100,8 @@ int main() {
             auto actors=fight.actors(atlas);
             auto view=fight.camera(400,224,false);
             const auto hud_start=actors.size();
-            panel.append(actors,atlas,fight.stats(),view,fight.courtyard());
-            const auto a=fight.courtyard();
+            panel.append(actors,atlas,fight.stats(),view,fight.active_arena());
+            const auto a=fight.active_arena();
             if (!a) throw std::runtime_error("courtyard activation");
             check_tiles(a->locked);
             if (a->locked && a->origin!=3840) throw std::runtime_error("courtyard lock");
@@ -82,16 +122,19 @@ int main() {
             Stats initial;
             initial.item=item; initial.hearts=99;
             Play attempt(copy,initial);
+            int cue=0;
             for (int t=0;t<5500 && !attempt.dying();++t) {
-                const auto& a=*attempt.courtyard();
+                const auto& a=*attempt.active_arena();
                 if (a.reward.done) break;
                 const int target=a.boss.gauge ? 3968 : 3970;
                 const int dx=target-attempt.x();
                 attempt.step({(dx>1)-(dx< -1),0,false,false,a.boss.gauge && a.boss.state<5 && t%30==0});
                 attempt.actors(atlas);
+                if (int(attempt.score())!=cue && int(attempt.score())!=++cue)
+                    throw std::runtime_error("courtyard cue order");
             }
-            const auto& a=*attempt.courtyard();
-            if (attempt.dying() || a.damage.health>=0 || !a.gauge.done || !a.reward.done)
+            const auto& a=*attempt.active_arena();
+            if (cue!=4 || attempt.dying() || a.damage.health>=0 || !a.gauge.done || !a.reward.done)
                 throw std::runtime_error("courtyard defeat and reward");
         }
         Play restart(copy);

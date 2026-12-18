@@ -12,11 +12,13 @@ void Hurt::start(int state,int substate,bool from_left,int kind) {
 }
 
 std::optional<Stair> Hurt::step(const World& world,int& px,int& py,int facing,Animation& pose,unsigned held,int scroll_y) {
+    sound=0;
     Footing terrain{world};
     auto ground=[&](bool above) {
         return terrain.floor(px/256,py/256,facing<0,above);
     };
     if (!phase) {
+        sound=hit==3 ? 0x63 : 0x62;
         int depth=ground(false);
         if (depth<0) { py+=256; depth=ground(false); }
         if (depth>=0) py-=depth*256;
@@ -50,6 +52,7 @@ std::optional<Stair> Hurt::step(const World& world,int& px,int& py,int facing,An
             py-=depth*256;
             vy=0;
             vx=player_data.thrown_land_speeds_x[right];
+            sound=2;
             phase=8;
             pose.start(pose.timer==255 ? 0x20 : 0x21);
         }
@@ -92,11 +95,13 @@ std::optional<Stair> Hurt::step(const World& world,int& px,int& py,int facing,An
         int depth=vy>=0 ? ground(true) : -1;
         if (depth>=0) {
             py-=depth*256;
+            sound=2;
             phase=4; pose.start(7); vx=vy=0;
         } else {
             Stair landing;
             if (vy>=0 && py/256-22-scroll_y>=16 &&
                 landing.land(world,px,py,facing,held,false,pose)) {
+                sound=2;
                 active=false;
                 vx=vy=0;
                 if (!landing.state) pose.start(1);

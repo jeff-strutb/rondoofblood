@@ -9,7 +9,7 @@
 namespace singular {
 namespace {
 constexpr Word magic = 0x4c475353; // SSGL
-constexpr Word version = 8;
+constexpr Word version = 9;
 constexpr Word max_colours=1u<<24;
 constexpr Word max_events = 1u << 20;
 
@@ -39,7 +39,12 @@ void validate(const World& w) {
             if (track.target == Target::colour) {
                 require(track.index < g.colours.size(), "invalid colour index");
                 for (auto c : track.samples) require(c <= 0xffffff, "invalid animated colour");
-            } else require(track.target == Target::wave && track.index < g.rows.size(), "invalid wave");
+            } else {
+                require(track.index<g.rows.size(),"invalid animated row");
+                require(track.target==Target::wave ||
+                        (track.target==Target::vertical && track.samples.size()==16 && track.ticks==1),
+                        "invalid row animation");
+            }
         }
         require(g.scroll.size()<=512,"too many scroll bands");
         for (const auto& b:g.scroll) {
@@ -115,12 +120,12 @@ int ScrollBand::offset(int camera,std::uint64_t tick) const {
     return int(sample%period)-int(move)+wave[(tick>>3)&7];
 }
 
-void World::animate(std::uint64_t tick, Word wave) {
+void World::animate(std::uint64_t tick, Word wave, Word vertical) {
     animation_tick=tick;
     for (auto& g : graphics) for (const auto& t : g.tracks) {
-        const auto clock = t.target == Target::wave ? wave : tick;
+        const auto clock = t.target==Target::vertical ? vertical : t.target==Target::wave ? wave : tick;
         const auto value = t.samples[(clock / t.ticks) % t.samples.size()];
-        if (t.target == Target::wave) g.rows[t.index] = value;
+        if (t.target != Target::colour) g.rows[t.index] = value;
         else g.colours[t.index] = value;
     }
 }

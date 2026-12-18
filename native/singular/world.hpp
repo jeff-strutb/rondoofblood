@@ -7,7 +7,7 @@
 namespace singular {
 using Word = std::uint32_t;
 constexpr Word tile_size = 8;
-enum class Target : Word { colour, wave };
+enum class Target : Word { colour, wave, vertical };
 struct Track {
     Target target;
     Word index, ticks;
@@ -72,7 +72,7 @@ struct World {
     World(Word columns, Word rows);
     std::size_t index(Word pixel_x, Word pixel_y) const;
     void apply(const Event&,unsigned pass);
-    void animate(std::uint64_t tick, Word wave);
+    void animate(std::uint64_t tick, Word wave, Word vertical=0);
     void write(std::ostream&) const;
     static World read(std::istream&);
 };

@@ -3,6 +3,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+int reference_sound(unsigned index);
 typedef struct {
     int px,py,vx,vy,state,phase,frame,timer,step,attr,face,hit,touch,gauge,action,count,attacks,frames,fade;
     uint32_t random;
@@ -18,6 +19,10 @@ typedef struct {PrizeObject obj[9]; int timer,count,script,done; uint32_t random
 PrizeResult reference_prize(int t,int hit,unsigned char (*terrain)(int,int));
 typedef struct { int base,surface,state,frame,step,timer,push,depth,vy,wall; } LiftResult;
 LiftResult reference_lift(int t,int down,int arg,int x,int y,int vy);
+typedef struct { int px,py,vx,vy,frame,step,timer,attr,left,behind,hit,w,h,live; } BridgePose;
+typedef struct { BridgePose parts[23],spark; int state,phase,mode,count,mask,side,angle,picks,action,fade,thrown; uint32_t random; } BridgeResult;
+BridgePose reference_missile(int t,int index,int left);
+BridgeResult reference_bridge(int tick,int player,int kill,uint32_t seed,int slow);
 uint16_t* reference_hud_start(void);
 int reference_hud_frame(void);
 int reference_hud_list(void);
@@ -26,6 +31,7 @@ typedef struct { int alive,x,y,vx,vy,animation,step,timer,frame,armed; } Project
 void reference_death_start(int x,int y,int left);
 int reference_death_step(int frame);
 ProjectileResult reference_death_slot(int slot);
+ProjectileResult reference_returning(int t,int left,int deflect);
 ProjectileResult reference_arc(int t,int left,int hurt,int deflect);
 typedef struct { int kind,slot,list,script,hearts,first; } UseResult;
 int reference_skip(int kind,int tick,int slow);

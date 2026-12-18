@@ -26,6 +26,7 @@ struct CourtyardBoss {
     std::uint8_t frames=0,attacks=0;
     bool left=false,outside=false,hittable=false,touch=true,gauge=false;
     Sequence pose;
+    std::uint8_t sound=0;
     enum Action { none, bounce, runner, debris, reward };
     int piece=0;
     Action step(int player,bool locked,bool killed,Word& random);

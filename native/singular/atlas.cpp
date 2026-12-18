@@ -8,6 +8,7 @@ extern "C" {
 #include "data/sprite_data.h"
 #include "data/gate_data.h"
 #include "data/secret_pickup_data.h"
+#include "data/stage3s_data.h"
 #include "data/frame_list.h"
 #include "data/object_data.h"
 #include "data/player_data.h"
@@ -57,6 +58,10 @@ int main(int argc, char** argv) {
     const auto shaft_saved=shaft;
     const auto load=system_stages[14].section_lists[0];
     upload(shaft,*system_lists[0][14].vram[load>>7][load&127].list,&shaft_saved);
+    std::array<bool,129> bridge_frames{};
+    for (unsigned i=1;i<=14;++i) bridge_frames[i]=true;
+    for (auto list:stage3s_data.chain_lists)
+        for (unsigned i=0;i<list->count;++i) bridge_frames.at(list->pairs[i].frame)=true;
     const auto& courtyard=system_lists[0][13];
     const auto& yard_scene=scene_calls[0x18];
     Store yard{};
@@ -84,7 +89,11 @@ int main(int argc, char** argv) {
         if (n>walker_base && n<=walker_base+0x31) { set=4; index-=walker_base; }
         if (n>street_base && n<=street_base+30) { set=7; index-=street_base; }
         if ((n>=picture_base+5 && n<=picture_base+11) || n==picture_base+13 || n==picture_base+19) { set=6; index-=picture_base; }
-        if (n==gate_frame) { set=5; index=gate_routes[1].first_frames[0]; }
+        if (n>=bridge_base) {
+            index=n>=bridge_fade ? 0x5f : n-bridge_base;
+            if (index && bridge_frames.at(index)) set=4;
+        }
+        else if (n==gate_frame) { set=5; index=gate_routes[1].first_frames[0]; }
         else if (n>=shaft_base) { set=7; index=0x12+n-shaft_base; }
         else if (n>=reward_piece) { set=3; index=0x67+n-reward_piece; }
         else if (n>=reward_base) { set=7; index=1+(n-reward_base)%17; }
@@ -140,7 +149,17 @@ int main(int argc, char** argv) {
                 auto id=system_stages[1].section_lists[area];
                 upload(words,*lists.vram[id>>7][id&127].list);
             }
-            if (n==gate_frame) {
+            if (n>=bridge_base) {
+                words=shaft;
+                if (n>=bridge_fade) for (unsigned i=0;i<=n-bridge_fade;++i) {
+                    const unsigned step=((i+1)*19)&63;
+                    for (const auto& pattern:stage3s_data.chain_patterns)
+                        for (unsigned k=step>>4;k<STAGE3S_CHAIN_PATTERN_WORDS;k+=4) {
+                            auto at=pattern[k];
+                            words.at(at.tile*16+at.word)&=~(1u<<(step&15));
+                        }
+                }
+            } else if (n==gate_frame) {
                 const auto id=gate_routes[1].list_offsets[0]+index;
                 upload(words,*lists.vram[0][id].list);
             } else if (n>=shaft_base) words=shaft;

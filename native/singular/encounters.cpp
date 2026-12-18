@@ -8,6 +8,7 @@
 extern "C" {
 #include "data/player_data.h"
 #include "data/stage2_data.h"
+#include "data/stage3s_data.h"
 #include "data/object_data.h"
 }
 
@@ -15,6 +16,11 @@ namespace singular {
 namespace {
 constexpr int unit=256;
 Word frame(const Entity& e) {
+    if (e.family==Family::shaft && e.kind==0x9c && e.light.kind==0x2b && !e.age)
+        return shaft_base+object_tables(e.family).records[e.light.kind-1].frame-0x12;
+    if ((e.family==Family::shaft || e.family==Family::bridge) &&
+        (e.kind==0x2b || e.kind==0x2c))
+        return shaft_base+object_tables(e.family).records[e.kind-1].frame-0x12;
     if (e.family==Family::courtyard) {
         if (e.role==Role::debris && e.kind==0x9e && e.debris.frame)
             return court_burst+e.debris.frame-0x4e;
@@ -23,7 +29,7 @@ Word frame(const Entity& e) {
             return court_light+e.light.pose.frame-0x12;
     }
     switch (e.role) {
-    case Role::wyvern: break;
+    case Role::boss: break;
     case Role::head:
     case Role::bubble: return e.debris.frame ? head_base+e.debris.frame-0x24 : 0;
     case Role::segment:
@@ -133,6 +139,9 @@ bool intersects(const Entity& e,int x,int y,int facing,const PlayerHitbox& box) 
     int oy=e.y()+(walker ? e.walker.dy : 0);
     int w=walker ? e.walker.half_w : record.hitbox_half_w;
     int h=walker ? e.walker.half_h : (e.kind==0x30 || e.kind==0x9c) ? 22 : record.hitbox_half_h;
+    if (e.family==Family::bridge && (e.kind==0x25 || e.kind==0x26)) {
+        w=e.walker.half_w; h=e.walker.half_h;
+    }
     if (e.role==Role::serpent) {
         ox+=e.serpent.dx; oy+=e.serpent.dy;
         w=e.serpent.w; h=e.serpent.h;
@@ -151,7 +160,7 @@ bool Play::strikes(const Entity& e) {
     const auto& box=player_data.object_hitboxes[whip.box];
     if (!intersects(e,x(),feet()-22,facing,box)) return false;
     const auto& record=object_tables(e.family).records[e.kind-1];
-    if ((e.role==Role::wyvern || record.hitbox_on>=2)) {
+    if ((e.role==Role::boss || record.hitbox_on>=2)) {
         whip.pending=true;
         whip.ox=e.x()+((e.kind==0x22 || e.kind==0x4e || e.role==Role::segment) ? (e.walker.left ? -e.walker.dx : e.walker.dx) : 0);
         whip.oy=e.y()+((e.kind==0x22 || e.kind==0x4e || e.role==Role::segment) ? e.walker.dy : 0);
@@ -185,7 +194,7 @@ Stopwatch::Target Play::clock_target() const {
         else if (e.role==Role::flyer || e.role==Role::chain_shot || (e.role==Role::spit && !e.delay))
             consider(e,e.flight.damage.health,0);
     }
-    if (arena && arena->boss.hittable) consider(arena->body,arena->damage.health,0);
+    if (arena && (arena->boss.hittable || (arena->bridge && arena->bridge->head.hit))) consider(arena->body,arena->damage.health,0);
     for (const auto& h:heads) if (h.body.debris.frame) consider(h.body,h.body.walker.damage.health,1);
     for (const auto& c:chains) consider(c.parts.back(),c.parts.back().walker.damage.health,7);
     return target;
@@ -210,22 +219,25 @@ unsigned Play::strike_kind(const Entity& e) {
             if (!intersects(e,k.px>>8,k.py>>8,k.left ? -1 : 1,player_data.object_hitboxes[k.box&63])) continue;
             if (!k.kind || (k.kind==13 && k.state==3)) return 13;
             if (k.kind==15) {
-                k.struck=(e.role==Role::wyvern || record.hitbox_on>=2);
+                k.struck=(e.role==Role::boss || record.hitbox_on>=2);
                 k.anchor=e.x(); k.speed=e.y();
                 return 11;
             }
-            if (k.kind==20) { k.struck=(e.role==Role::wyvern || record.hitbox_on>=2); return 10; }
+            if (k.kind==20) { k.struck=(e.role==Role::boss || record.hitbox_on>=2); return 10; }
             if (k.kind==8) return 10;
             if (k.kind==7) {
-                k.struck|=(e.role==Role::wyvern || record.hitbox_on>=2);
+                k.struck|=(e.role==Role::boss || record.hitbox_on>=2);
                 return 13;
             }
             if (k.kind==5 || k.kind==12) {
-                k.struck=(e.role==Role::wyvern || record.hitbox_on==2);
+                k.struck=(e.role==Role::boss || record.hitbox_on==2);
                 k.deflected=record.pace&1;
                 return k.deflected ? 0 : 6;
             }
-            if (k.kind==3) return 9;
+            if (k.kind==3) {
+                k.deflected=record.pace&2;
+                return k.deflected ? 0 : 9;
+            }
             if (k.kind==4 || k.kind==10) return 7;
             k.deflected=record.pace&128;
             return k.deflected ? 5 : 8;
@@ -336,7 +348,37 @@ void Play::check_gate() {
     in_shaft=true;
 }
 
+void Play::update_reward(Arena& a) {
+    const auto& source=*a.entry;
+    const int now=a.origin;
+    auto& r=a.reward;
+    r.step(world,now,source.effect_top,tick,random);
+    if (r.sound) sounds.push_back(r.sound);
+    if (r.visible && r.state<6 && !dying()) {
+        const auto& box=player_data.animation_hitbox[player_data.animation_hitbox_index[pose()]];
+        const auto& record=object_tables(source.family).records[0x21];
+        r.taken=std::abs(r.body.x()-x()-facing*box.dx)<record.hitbox_half_w+box.half_w &&
+                std::abs(r.body.y()-feet()+22-box.dy)<record.hitbox_half_h+box.half_h;
+    }
+}
+
+Score Play::score() const {
+    if (arena) {
+        if (arena->reward.state) return Score::clear;
+        if (arena->boss.gauge || (arena->bridge && arena->bridge->gauge)) return Score::battle;
+        if (arena->locked || (arena->bridge && arena->bridge->head.state==1 &&
+            arena->bridge->head.pose.step>=2)) return Score::intro;
+        if (!arena->bridge && x()>=int(arena->entry->scroll_start)) return Score::approach;
+    }
+    return in_shaft ? Score::approach : Score::town;
+}
+
 void Play::update_arena() {
+    if (arena && arena->bridge) {
+        if (arena->bridge->head.state || (in_shaft && x()>=int(arena->entry->scroll_start)))
+            update_bridge(*arena);
+        return;
+    }
     if (!arena || (x()<int(arena->entry->x) && !arena->boss.state)) return;
     auto& a=*arena;
     auto& b=a.boss;
@@ -355,22 +397,15 @@ void Play::update_arena() {
                 world.apply(e,1);
     }
     auto& d=a.damage;
-    if (b.state==6) {
-        auto& r=a.reward;
-        r.step(world,now,source.effect_top,tick,random);
-        if (r.visible && r.state<6 && !dying()) {
-            const auto& box=player_data.animation_hitbox[player_data.animation_hitbox_index[pose()]];
-            const auto& record=object_tables(source.family).records[0x21];
-            r.taken=std::abs(r.body.x()-x()-facing*box.dx)<record.hitbox_half_w+box.half_w &&
-                    std::abs(r.body.y()-feet()+22-box.dy)<record.hitbox_half_h+box.half_h;
-        }
-    }
+    if (b.state==6) update_reward(a);
     if (d.apply(a.body.kind,a.body.family))
-        counters.add_points(object_tables(a.body.family).kind_scores[a.body.kind-0x20]);
+        award(object_tables(a.body.family).kind_scores[a.body.kind-0x20]);
+    hit_sound(a.body,d);
     if (d.pause) --d.pause;
     const bool paused=b.state && stopwatch.skips(a.body.kind,tick,source.family);
     const auto action=b.state==6 || paused ? CourtyardBoss::none :
         b.step(x()-now,a.locked,d.health<0,random);
+    if (!paused && b.sound) sounds.push_back(b.sound);
     if (action==CourtyardBoss::bounce)
         a.shots.push_back({0x25,b.px,b.py,b.left});
     if (action==CourtyardBoss::runner)
@@ -402,7 +437,7 @@ void Play::update_arena() {
         const bool emit=(!shot.state || !stopwatch.skips(shot.kind,tick,source.family)) &&
                         shot.step(x()-now,random);
         if (shot.alive && shot.dangerous()) {
-            Entity hazard{Role::wyvern,source.id,shot.kind,0,source.resource,
+            Entity hazard{Role::boss,source.id,shot.kind,0,source.resource,
                           now*unit+shot.px,int(source.effect_top)*unit+shot.py};
             hazard.family=source.family;
             if (!attack_hit(hazard)) contact(hazard);
@@ -413,7 +448,7 @@ void Play::update_arena() {
         auto& claw=*it;
         claw.touched=false;
         if (!claw.active || unsigned(claw.px)>=65536 || unsigned(claw.py)>=65536) continue;
-        Entity grip{Role::wyvern,source.id,0x26,0,source.resource,
+        Entity grip{Role::boss,source.id,0x26,0,source.resource,
                     now*unit+claw.px,top*unit+claw.py};
         grip.family=source.family;
         const auto hit=attack_hit(grip);
@@ -456,16 +491,29 @@ void Play::encounters(int previous_scroll,bool scrolling) {
                 lifts.push_back({&e,&*rider});
                 continue;
             }
-            if (e.family==Family::courtyard && kind==0x24) {
-                Entity body{Role::wyvern,id,kind,e.argument,e.resource,int(e.x)*unit,int(e.y)*unit};
+            if ((e.family==Family::courtyard || e.family==Family::bridge) && kind==0x24) {
+                Entity body{Role::boss,id,kind,e.argument,e.resource,int(e.x)*unit,int(e.y)*unit};
                 body.family=e.family;
                 arena=Arena{&e,body};
                 arena->damage.health=object_tables(e.family).records[kind-1].health;
                 arena->origin=e.scroll_start;
-                arena->boss.py=body.py-int(e.effect_top)*unit;
+                arena->reward.body.family=e.family;
+                if (e.family==Family::bridge) {
+                    auto& b=arena->bridge.emplace();
+                    b.head.px=body.px-int(e.scroll_start)*unit;
+                    b.head.py=body.py-int(e.effect_top)*unit;
+                } else arena->boss.py=body.py-int(e.effect_top)*unit;
                 continue;
             }
-            const bool scenery=e.family==Family::courtyard && kind==0x20;
+            if (e.family==Family::shaft && kind==0x2b) {
+                Entity cache{Role::breakable,id,kind,e.argument,e.resource,int(e.x)*unit,int(e.y)*unit};
+                cache.family=e.family;
+                cache.light.kind=kind;
+                objects.push_back(cache);
+                continue;
+            }
+            const bool scenery=(e.family==Family::courtyard && kind==0x20) ||
+                               ((e.family==Family::shaft || e.family==Family::bridge) && kind==0x2c);
             if (!scenery && kind!=1 && !(e.family==Family::courtyard && kind==0x27)) continue;
             Entity obj{scenery ? Role::decoration : Role::breakable,id,kind,e.argument,e.resource,
                        int(e.x)*unit,int(e.y)*unit};
@@ -556,7 +604,7 @@ void Play::encounters(int previous_scroll,bool scrolling) {
     }
     std::vector<Entity> created;
     auto reward_kill=[&](const Entity& e,Word kind,int camera,bool eligible) {
-        counters.add_points(object_data_stage2.kind_scores[kind-0x20]);
+        award(object_data_stage2.kind_scores[kind-0x20]);
         if (!eligible) return;
         Word reward=enemy_drop(e,camera,kind);
         if (!reward) return;
@@ -576,6 +624,7 @@ void Play::encounters(int previous_scroll,bool scrolling) {
             reward_kill(e,e.kind,scroll_x,eligible);
             dead=true;
         }
+        hit_sound(e,damage);
         if (!damage.pause) return false;
         --damage.pause;
         damage.finish(0);
@@ -666,6 +715,7 @@ void Play::encounters(int previous_scroll,bool scrolling) {
             if (e.flight.process_hit(e)) {
                 reward_kill(e,original,camera,eligible);
             }
+            hit_sound(e,e.flight.damage);
             if (e.flight.damage.health<0) continue;
             if (e.age && stopwatch.skips(e.kind,tick)) {
                 // Motion pauses while the hit test below still runs.
@@ -762,7 +812,7 @@ void Play::encounters(int previous_scroll,bool scrolling) {
             continue;
         }
         if (e.role==Role::decoration) {
-            if (e.family==Family::courtyard) {
+            if (e.family!=Family::town) {
                 const int band=e.flags&7;
                 if (arena && arena->locked && band==2) { e.age=-1; continue; }
                 const int now=std::clamp(scroll_x,e.effect_top,e.rest_y);
@@ -859,6 +909,29 @@ void Play::encounters(int previous_scroll,bool scrolling) {
             }
             continue;
         }
+        if (e.role==Role::breakable && e.family==Family::shaft && e.kind==0x2b) {
+            if (e.delay<5) {
+                e.delay=strike_kind(e);
+                continue;
+            }
+            sounds.push_back(0x19);
+            for (const auto& speed:stage3s_data.break_speeds) {
+                Entity heart{Role::drop,e.id,0x84,0,e.bank,e.px,e.py,speed.vx,speed.vy};
+                heart.family=e.family;
+                if (heart.pickup.tick(heart,world,scroll_y,counters,px,py-22*unit,facing_left()))
+                    created.push_back(heart);
+            }
+            const auto& data=object_tables(e.family);
+            for (unsigned i=0;i<6;++i) {
+                Entity chip{Role::rubble,e.id,0x9a,i,e.bank,e.px,e.py,
+                            data.item_thrown_vx[i],data.item_thrown_vy[i]};
+                chip.family=e.family;
+                chip.debris.frame=data.item_thrown_frame[1];
+                created.push_back(chip);
+            }
+            e.kind=0x9c; e.role=Role::debris; e.age=0; e.delay=0;
+            continue;
+        }
         if (e.role==Role::breakable) {
             // Hit testing writes the hit consumed on the next object update.
             const int piece=e.light.tick(e.delay,e.argument,e.flags,released,e.family);
@@ -887,6 +960,7 @@ void Play::encounters(int previous_scroll,bool scrolling) {
         e.light.kind=0;
         if (!e.pickup.state) e.flip_priority=behind_scenery(e.x(),e.y());
         if (!e.pickup.tick(e,world,scroll_y,counters,px,py-22*unit,facing_left())) e.age=-1;
+        if (e.pickup.sound) sounds.push_back(e.pickup.sound);
     }
     objects.erase(std::remove_if(objects.begin(),objects.end(),[&](const Entity& e) {
         return e.age<0 || e.y()>int(world.height*8)+64;
@@ -923,6 +997,19 @@ std::vector<Actor> Play::actors(const Atlas& atlas) const {
         for (const auto& p:r.pieces) if (p.pose.frame)
             result.push_back({atlas.at(reward_piece+p.pose.frame-0x67),
                               p.px>>8,p.py>>8,false,arena->body.bank,0,false,palette,112});
+    }
+    if (arena && arena->bridge) {
+        const auto& a=*arena;
+        const auto& b=*a.bridge;
+        auto draw=[&](const BridgePart& p,unsigned fade) {
+            if (!p.pose.frame || p.py<0 || p.py>=65536) return;
+            const auto id=fade ? bridge_fade+std::min(fade,64u)-1 : bridge_base+p.pose.frame;
+            result.push_back({atlas.at(id),a.origin+(p.px>>8),int(a.entry->effect_top)+(p.py>>8),
+                              p.left,a.body.bank,p.attr,p.behind});
+        };
+        for (const auto& p:a.missiles) draw(p,0);
+        for (auto it=b.parts.rbegin();it!=b.parts.rend();++it) if (it->state==1) draw(*it,0);
+        draw(b.head,b.fade);
     }
     if (arena && arena->boss.pose.frame) {
         const auto& a=*arena;

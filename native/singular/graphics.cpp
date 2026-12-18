@@ -115,6 +115,24 @@ Graphics graphics(const Placement& p) {
             y=end;
         }
         band(y,224,2,0);
+        // Kind $21 selects one upload for each low nibble of vertical scroll.
+        cycle(g,lists.effect[1][0x11]);
+        std::array<Track,32> rows{};
+        for (unsigned i=0;i<rows.size();++i)
+            rows[i]={Target::vertical,0x114*8+i,1,{}};
+        for (unsigned phase=0;phase<16;++phase) {
+            const auto* list=lists.vram[1][0x2e + phase].list;
+            if (!list || !list->busy || list->busy->count!=1)
+                throw std::runtime_error("unexpected shaft upload");
+            const auto& run=list->busy->pieces[0];
+            if (run.kept || run.in_map || !run.words || run.tile.tile!=0x114 || run.tile.word || run.count!=64)
+                throw std::runtime_error("unexpected shaft pattern range");
+            for (unsigned i=0;i<rows.size();++i) {
+                const unsigned k=i/8*16+i%8;
+                rows[i].samples.push_back(decode(run.words[k]|(Word(run.words[k+8])<<16)));
+            }
+        }
+        for (auto& row:rows) g.tracks.push_back(std::move(row));
     }
     if (p.rows && p.secret && !p.alternate) {
         // Effect 13. The first two bands run continuously. The remaining

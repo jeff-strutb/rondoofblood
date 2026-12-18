@@ -6,12 +6,13 @@ extern "C" {
 
 namespace singular {
 void Reward::step(const World& world,int left,int top,Word wave,Word& random) {
-    const auto& d=*secret_pickup_tables[OBJECT_TABLES_STAGE2S];
+    const auto& d=*secret_pickup_tables[body.family==Family::bridge ? OBJECT_TABLES_STAGE3S : OBJECT_TABLES_STAGE2S];
+    sound=0;
     if (done) return;
-    if (taken && state<6) { state=6; timer=16; }
+    if (taken && state<6) { sound=0x0b; state=6; timer=16; }
     switch (state) {
     case 0:
-        body.family=Family::courtyard;
+        if (body.family!=Family::bridge) body.family=Family::courtyard;
         body.px=(left+128)*256;
         body.py=(top+48)*256;
         timer=192; script=0x82;
@@ -35,9 +36,12 @@ void Reward::step(const World& world,int left,int top,Word wave,Word& random) {
         break;
     case 4:
         pose.play(d.fall_list);
-        if (moveWithProbes(body,world,0,true)&1) ++state;
+        if (moveWithProbes(body,world,0,true)&1) { sound=0x2c; ++state; }
         break;
-    case 5: pose.play(d.fall_list); break;
+    case 5:
+        pose.play(d.fall_list);
+        if (pose.frame==0x0d) sound=0x51;
+        break;
     case 6:
         ++erosion;
         if (!--timer) { done=true; return; }

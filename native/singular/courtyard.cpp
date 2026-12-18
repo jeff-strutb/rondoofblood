@@ -93,6 +93,7 @@ bool CourtShot::step(int player,Word& random) {
 
 CourtyardBoss::Action CourtyardBoss::step(int player,bool locked,bool killed,Word& random) {
     static const auto d=read_courtyard();
+    sound=0;
     ++frames;
     auto restart=[&]{ pose.step=pose.timer=0; };
     auto place=[&](int x,int y) { px=256*x+(px&255); py=256*y+(py&255); };
@@ -118,7 +119,7 @@ CourtyardBoss::Action CourtyardBoss::step(int player,bool locked,bool killed,Wor
             if (locked) { count=96; ++phase; }
             break;
         case 3:
-            if (!--count) { place(272,16); ++phase; }
+            if (!--count) { sound=0x84; place(272,16); ++phase; }
             break;
         case 4:
             pose.play(d.swoop);
@@ -133,6 +134,7 @@ CourtyardBoss::Action CourtyardBoss::step(int player,bool locked,bool killed,Wor
             }
             break;
         case 6:
+            if (!(frames&31)) sound=0x29;
             pose.play(d.walk);
             move();
             if ((py>>8)>=64) { gauge=true; ++state; phase=0; }
@@ -140,6 +142,7 @@ CourtyardBoss::Action CourtyardBoss::step(int player,bool locked,bool killed,Wor
         }
         break;
     case 3: {
+        if (!(frames&31)) sound=0x29;
         auto off=[&]{ return (px>>8)<56 || (px>>8)>=200; };
         auto side=[&]{ return (px>>8)<(player&255); };
         switch (phase) {
@@ -172,6 +175,7 @@ CourtyardBoss::Action CourtyardBoss::step(int player,bool locked,bool killed,Wor
         case 0: restart(); phase=d.attacks[attacks++&7]; break;
         case 1:
             if (pose.play(d.crouch)==Sequence::ended) {
+                sound=0x85;
                 vx=d.jump_speed[left]; vy=1536; ++phase;
             }
             break;
@@ -189,14 +193,19 @@ CourtyardBoss::Action CourtyardBoss::step(int player,bool locked,bool killed,Wor
                 if (vy==0 || vy==-1) return_to_walk();
             }
             break;
-        case 4:
-            if (pose.play(d.sweep)==Sequence::ended) return_to_walk();
-            else if (pose.step>=10 && !(frames&3)) return bounce;
+        case 4: {
+            const auto change=pose.play(d.sweep);
+            if (change==Sequence::ended) return_to_walk();
+            else {
+                if (change==Sequence::changed && pose.step==10) sound=0x2a;
+                if (pose.step>=10 && !(frames&3)) return bounce;
+            }
             break;
+        }
         case 5: {
             const auto change=pose.play(d.throwing);
             if (change==Sequence::ended) return_to_walk();
-            else if (change==Sequence::changed && pose.frame==0x14) return runner;
+            else if (change==Sequence::changed && pose.frame==0x14) { sound=0x86; return runner; }
             break;
         }
         }
@@ -210,7 +219,8 @@ CourtyardBoss::Action CourtyardBoss::step(int player,bool locked,bool killed,Wor
         switch (phase) {
         case 0:
             hittable=false; vy=0; restart(); count=64; ++phase; break;
-        case 1: case 3: ++phase; break;
+        case 3: sound=0x87; ++phase; break;
+        case 1: ++phase; break;
         case 2: vy=0; restart(); ++phase; break;
         case 4:
             sink();
@@ -221,7 +231,7 @@ CourtyardBoss::Action CourtyardBoss::step(int player,bool locked,bool killed,Wor
             for (int i=0;i<3;++i) if (count==d.attr_counts[i]) attribute=d.attributes[i];
             if (count) --count;
             if (((py>>8)&255)>=184) { vy=64; ++phase; }
-            for (int i=0;i<8;++i) if ((frames&63)==d.throw_counts[i]) { piece=i; return debris; }
+            for (int i=0;i<8;++i) if ((frames&63)==d.throw_counts[i]) { sound=0x18; piece=i; return debris; }
             break;
         case 6:
             py+=vy;

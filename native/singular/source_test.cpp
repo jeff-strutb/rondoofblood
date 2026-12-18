@@ -1,10 +1,12 @@
 #include "world.hpp"
+#include "import.hpp"
 #include "activation.hpp"
 #include <algorithm>
 #include <fstream>
 #include <stdexcept>
 extern "C" {
 #include "data/object_data.h"
+#include "data/system_lists_data.h"
 }
 using namespace singular;
 
@@ -47,7 +49,29 @@ int main() {
     if (checked != w.events.size()) throw std::runtime_error("unexpected additional records");
 
     std::ifstream game("stage1.world",std::ios::binary);
-    const auto connected=World::read(game);
+    auto connected=World::read(game);
+    const auto bank=std::find_if(connected.graphics.begin(),connected.graphics.end(),
+                                 [](const Graphics& g){ return g.id==5; });
+    if (bank==connected.graphics.end()) throw std::runtime_error("missing shaft graphics");
+    const auto& lists=system_lists[0][14];
+    const auto& cycle=*lists.effect[1][0x11];
+    for (unsigned t=0;t<48;++t) {
+        unsigned phase=(31-t%16)&15;
+        connected.animate(t,0,phase);
+        const auto& palette=cycle.palettes[(t/cycle.hold)%cycle.count];
+        for (unsigned j=0;j<palette.blocks*8u;++j)
+            if (bank->colours.at(palette.first+j)!=source_rgb(palette.colours[j]))
+                throw std::runtime_error("shaft palette mismatch");
+        const auto& source=lists.vram[1][0x2e + phase].list->busy->pieces[0];
+        for (unsigned tile=0;tile<4;++tile) for (unsigned y=0;y<8;++y) {
+            auto row=bank->rows.at((source.tile.tile+tile)*8+y);
+            for (unsigned x=0;x<8;++x) for (unsigned bit=0;bit<4;++bit) {
+                auto plane=source.words[tile*16+y+(bit/2)*8];
+                if (((row>>(4*x+bit))&1)!=((plane>>(7-x+8*(bit%2)))&1))
+                    throw std::runtime_error("shaft tile mismatch");
+            }
+        }
+    }
     int count=0;
     for (auto family:{Family::courtyard,Family::shaft,Family::bridge}) {
         const bool first=family==Family::courtyard,vertical=family==Family::shaft;

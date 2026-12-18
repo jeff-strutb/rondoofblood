@@ -1,4 +1,5 @@
 #include "hud.hpp"
+#include "bridge.hpp"
 #include "courtyard.hpp"
 #include "footing.hpp"
 #include "play.hpp"
@@ -23,7 +24,74 @@ static void compare_pose(const Animation& a,JumpResult r) {
     CHECK(a.step==unsigned(r.step));
     CHECK(a.timer==unsigned(r.timer));
 }
+static void compare_sounds(const Play& run,int item,int frame) {
+    unsigned i=0;
+    for (auto command:run.sound_commands()) {
+        if (command!=reference_sound(i))
+            std::cerr<<"item "<<item<<" frame "<<frame<<" expected "<<reference_sound(i)<<" got "<<int(command)<<'\n';
+        CHECK(command==reference_sound(i));
+        ++i;
+    }
+    if (reference_sound(i)) std::cerr<<"item "<<item<<" frame "<<frame<<" missing "<<reference_sound(i)<<'\n';
+    CHECK(!reference_sound(i));
+}
 int main() {
+    for (int index=0;index<4;++index) for (bool left:{false,true}) {
+        BridgePart shot;
+        shot.px=128*256+98; shot.py=36*256+209;
+        for (int t=0;t<140;++t) {
+            auto q=reference_missile(t,index,left);
+            shot.projectile(index,left);
+            CHECK(reference_sound(0)==(!t && left ? 0x25 : shot.burst ? 0x23 : 0));
+            CHECK((shot.px&0xffffff)==q.px && (shot.py&0xffffff)==q.py);
+            CHECK(shot.vx==q.vx && shot.vy==q.vy && shot.left==q.left);
+            CHECK(shot.hit==q.hit && shot.w==q.w && shot.h==q.h);
+            CHECK(shot.pose.frame==q.frame && shot.pose.step==q.step && shot.pose.timer==q.timer);
+        }
+    }
+    for (int slow:{0,1,2}) for (Word seed:{1u,0x19df835au,0x333u}) {
+        BridgeBoss b;
+        b.head.px=132*256; b.head.py=220*256;
+        Word random=seed;
+        for (int t=0;t<12000;++t) {
+            const int x=(t%200+20)*256+91;
+            bool kill=t>8800 && b.head.py>=0 && b.head.py<0x10000;
+            auto r=reference_bridge(t,x,kill,seed,slow);
+            bool skip=slow && b.gauge && object_data_stage3s.slow_skips[slow-1][16+(t&7)];
+            auto action=b.step(x,106*256+137,kill,false,random,skip);
+            try {
+                if (action==BridgeBoss::spark) {
+                    BridgePart p;
+                    p.spark(b.head,random);
+                    CHECK((p.px&0xffffff)==r.spark.px && (p.py&0xffffff)==r.spark.py);
+                    CHECK(p.vx==r.spark.vx && p.vy==r.spark.vy && !r.spark.frame);
+                    CHECK(p.behind==r.spark.behind);
+                }
+                CHECK(action==r.action && random==r.random);
+                unsigned at=0;
+                if (b.sound) CHECK(reference_sound(at++)==b.sound);
+                if (b.head.burst) CHECK(reference_sound(at++)==0x23);
+                for (const auto& part:b.parts) if (part.burst) CHECK(reference_sound(at++)==0x23);
+                CHECK(reference_sound(at)==0);
+                if (action==BridgeBoss::reward) break;
+                CHECK(b.head.state==r.state && b.phase==r.phase && b.mode==r.mode);
+                CHECK(b.count==r.count && b.mask==r.mask && b.side==r.side);
+                CHECK(b.picks==r.picks && b.angle==r.angle && b.thrown==r.thrown && (b.fade*19%64)==r.fade);
+                for (unsigned i=0;i<23;++i) {
+                    const auto& p=i ? b.parts[i-1] : b.head;
+                    const auto& q=r.parts[i];
+                    CHECK(q.live==(!i || p.state==1));
+                    if (!q.live) continue;
+                    CHECK((p.px&0xffffff)==q.px && (p.py&0xffffff)==q.py);
+                    CHECK(p.vx==q.vx && p.vy==q.vy);
+                    CHECK(p.pose.frame==q.frame && p.pose.timer==q.timer && p.pose.step==q.step);
+                    CHECK(p.attr==q.attr && p.behind==q.behind && p.left==q.left);
+                    CHECK(p.hit==q.hit && p.w==q.w && p.h==q.h);
+                }
+            } catch (...) { std::cerr<<"bridge tick "<<t<<" slow "<<slow<<" phase "<<b.phase<<"\n"; throw; }
+        }
+        CHECK(b.head.state==4);
+    }
     for (Word down:{0u,1u}) for (Word arg=0;arg<4;++arg) {
         Event block{},rider{};
         block.x=down ? 140 : 104; block.argument=arg; block.behavior=down ? 0xa8 : 0xa7;
@@ -96,6 +164,7 @@ int main() {
             auto r=reference_boss(t,player,locked,kill,seed);
             auto action=boss.step(player,locked,kill,random);
             CHECK(r.action==action);
+            CHECK(reference_sound(0)==boss.sound && !reference_sound(1));
             if (action==CourtyardBoss::reward) break;
             if (action!=CourtyardBoss::none) attacks|=1u<<action;
             CHECK((boss.px&0xffffff)==r.px && (boss.py&0xffffff)==r.py);
@@ -176,6 +245,7 @@ int main() {
             auto r=reference_prize(t,t==take,terrain);
             prize.taken=t==take;
             prize.step(room,0,0,t,random);
+            CHECK(reference_sound(0)==(t ? prize.sound : 0x5c));
             CHECK(prize.done==r.done && random==r.random && prize.script==r.script);
             if (prize.done) break;
             const auto& o=r.obj[0];
@@ -414,6 +484,7 @@ int main() {
             int visible=0;
             const int helper=reference_companion(t+1);
             for (int slot=item==6 ? 4 : 5;slot<16;++slot) reference_projectile_step(slot);
+            compare_sounds(play,item,t);
             for (int slot=item==6 ? 4 : 5;slot<16;++slot) if (reference_visible(slot,t+1)) {
                 auto shot=reference_projectile_slot(slot);
                 const auto& actor=actors.at(visible++);
@@ -457,6 +528,7 @@ int main() {
                 CHECK(&actor.frame==&atlas.at(volley_base+shot.frame-0x39));
                 CHECK(actor.x==std::int16_t(shot.x>>8) && actor.y==std::int16_t(shot.y>>8));
             }
+            compare_sounds(play,5,t);
             CHECK(actors.size()==visible+1);
         }
     }
@@ -488,6 +560,7 @@ int main() {
             int visible=0;
             int companion=reference_companion(t+1);
             for (int slot=item==6 ? 4 : 5;slot<16;++slot) reference_projectile_step(slot);
+            compare_sounds(play,item,t);
             for (int slot=item==6 ? 4 : 5;slot<16;++slot) {
                 auto k=reference_projectile_slot(slot);
                 if (!k.alive || !k.frame) continue;
@@ -542,6 +615,21 @@ int main() {
             }
             const auto* colours=atlas.player_palette(script,t);
             for (unsigned i=0;i<16;++i) CHECK((*colours)[i]==source_rgb(current->colours[i]));
+        }
+    }
+    for (bool left:{false,true}) for (int bounce=7;bounce<130;++bounce) {
+        Projectile cross,trails[2];
+        for (int t=0;t<260;++t) {
+            cross.deflected=t==bounce;
+            auto r=reference_returning(t,left,cross.deflected);
+            bool alive=cross.returning(128,156,0,left ? -1 : 1,t,false,0,0,trails);
+            CHECK(reference_sound(0)==cross.sound);
+            CHECK(alive==bool(r.alive));
+            if (!alive) break;
+            CHECK((cross.px&0xffffff)==r.x && (cross.py&0xffffff)==r.y);
+            CHECK(cross.vx==r.vx && cross.vy==r.vy);
+            CHECK(cross.animation==r.animation && cross.frame==r.frame && cross.step==r.step);
+            CHECK(cross.timer==r.timer && cross.armed==bool(r.armed));
         }
     }
     for (bool left:{false,true}) for (int hit:{-1,3,4,5,12})
@@ -670,6 +758,7 @@ int main() {
         for (int t=0;t<1024;++t) {
             auto r=reference_enemy_hit(t,t%period==0 ? attack : 0,kind);
             if (hit.apply(kind)) dead=true;
+            CHECK(hit.sound==reference_sound(0));
             if (hit.pause) --hit.pause;
             hit.finish(t%period==0 && !dead ? attack : 0);
             CHECK(hit.health==r.hp && dead==bool(r.dead));
@@ -1059,6 +1148,7 @@ int main() {
         for (int i=0;i<100 && hurt.active;++i) {
             auto r=reference_hurt(kind,i,state,phase,left,feet,kind==3 ? +plain : +terrain);
             hurt.step(kind==3 ? flat : room,px,py,1,pose);
+            CHECK(reference_sound(0)==hurt.sound);
             CHECK(px==r.px && py==r.py);
             CHECK(hurt.vx==r.vx && hurt.vy==r.vy);
             CHECK(int(pose.frame)==r.frame);
@@ -1128,6 +1218,7 @@ int main() {
             auto r=reference_pickup_tick(dx,dy);
             auto& h=e.pickup;
             alive=h.tick(e,room,0,stats,0,0,false);
+            CHECK(reference_sound(0)==h.sound);
             CHECK(alive==bool(r.alive) && stats.hearts==r.hearts);
             if (!alive) break;
             h.overlap(e,e.x()+dx,e.y()+dy,8,20,0,0);
@@ -1157,6 +1248,7 @@ int main() {
             int dx=i>=touch ? 0 : 40;
             auto r=reference_pickup_tick(dx,0);
             alive=h.tick(e,room,0,stats,0,0,false);
+            CHECK(reference_sound(0)==h.sound);
             CHECK(alive==bool(r.alive));
             CHECK(r.stock==stats.stock && r.hearts==stats.hearts && r.score==stats.score);
             if (!alive) break;
@@ -1184,6 +1276,7 @@ int main() {
             int dx=i>=touch ? 0 : 40;
             auto r=reference_pickup_tick(dx,0);
             alive=h.tick(e,room,0,stats,0,0,false);
+            CHECK(reference_sound(0)==h.sound);
             CHECK(alive==bool(r.alive));
             CHECK(r.score==stats.score && r.add==stats.score_add && r.stock==stats.stock);
             if (!alive) break;
@@ -1214,6 +1307,7 @@ int main() {
             auto r=reference_pickup_tick(dx,0);
             int old=stats.item;
             alive=h.tick(e,room,0,stats,player_x,player_y,left);
+            CHECK(reference_sound(0)==h.sound);
             if (old!=stats.item) ++swaps;
             CHECK(alive==bool(r.alive));
             CHECK(r.item==stats.item && r.first_use==stats.first_use && r.hearts==stats.hearts);
@@ -1244,6 +1338,7 @@ int main() {
             const int dx=axis ? 0 : d, dy=axis ? d : 0;
             auto r=reference_pickup_tick(dx,dy);
             bool alive=e.pickup.tick(e,shifted,256,stats,0,0,false);
+            CHECK(reference_sound(0)==e.pickup.sound);
             CHECK(alive==bool(r.alive) && stats.hearts==r.hearts);
             if (!alive) break;
             CHECK(e.px==r.x+512*256 && e.py==r.y+256*256);

@@ -2,6 +2,7 @@
 #include "render.hpp"
 #include "activation.hpp"
 #include "courtyard.hpp"
+#include "bridge.hpp"
 #include "walker.hpp"
 #include <optional>
 
@@ -14,8 +15,9 @@ struct Stair {
     bool start(const World&,int x,int feet,int facing,unsigned held,Animation&);
     bool step(const World&,int& px,int& py,int& facing,unsigned held,Animation&,unsigned pressed=0,unsigned attack_kind=0);
 };
-enum class Role { wyvern, head, bubble, segment, chain_shot, raft, flotsam, remains, puff, serpent, spit, flyer, masonry, rubble, decoration, breakable, drop, walker, guard, block, debris, fragment };
+enum class Role { boss, head, bubble, segment, chain_shot, raft, flotsam, remains, puff, serpent, spit, flyer, masonry, rubble, decoration, breakable, drop, walker, guard, block, debris, fragment };
 struct Hurt {
+    std::uint8_t sound=0;
     bool active=false,right=false,falling=false;
     int hit=2,previous=0,before=0,phase=0,remaining=0,vx=0,vy=0;
     void start(int state,int substate,bool from_left,int kind=2);
@@ -24,6 +26,7 @@ struct Hurt {
 };
 struct Stats;
 struct Pickup {
+    std::uint8_t sound=0;
     Sequence sparkle{};
     unsigned picture=0;
     unsigned state=0,frame=0,timer=0;
@@ -108,7 +111,7 @@ struct Stats {
     }
     AttackStart crash(unsigned pressed,unsigned occupied);
     AttackStart use_item(unsigned pressed,unsigned held,bool climbing,unsigned occupied);
-    void add_points(int);
+    bool add_points(int);
     int health=0x5c, hearts=5, score=0, item=0, score_add=0, stock=3;
     bool first_use=false,extra_life=false;
     unsigned potion=0;
@@ -132,6 +135,7 @@ struct BossGauge {
     void draw(Frame& image,const Frame& base) const;
 };
 struct Reward {
+    std::uint8_t sound=0;
     Entity body{Role::drop,0,0x22,0,0,0,0};
     Sequence pose{};
     unsigned state=0,timer=0,script=0,count=0,erosion=0;
@@ -157,15 +161,21 @@ struct Arena {
     BossGauge gauge{};
     Reward reward{};
     CourtyardBoss boss{};
+    std::optional<BridgeBoss> bridge{};
+    std::vector<BridgePart> missiles{},sparks{};
     bool locked=false;
     int origin=0;
     std::vector<CourtShot> shots{};
     std::array<Claw,2> claws{};
     int forced=0;
 };
+enum class Score { town, approach, intro, battle, clear };
 class Play {
 public:
     explicit Play(World&,Stats initial=Stats::new_run());
+    bool alternate_route() const { return in_shaft; }
+    Score score() const;
+    const auto& sound_commands() const { return sounds; }
     bool restart_due() const { return life==Life::restart; }
     bool game_over() const { return life==Life::over; }
     bool dying() const { return life!=Life::playing; }
@@ -186,12 +196,21 @@ public:
     bool on_ground() const { return grounded; }
     View camera(Word width, Word height, bool overview) const;
     bool slowed() const { return stopwatch.active; }
-    const Arena* courtyard() const { return arena ? &*arena : nullptr; }
+    const Arena* active_arena() const { return arena ? &*arena : nullptr; }
+    Word shaft_phase() const { return in_shaft ? (scroll_y-int(shaft_gate->destination.top))&15 : 0; }
     Word wave() const { return water_phase; }
 private:
     World& world;
+    std::vector<std::uint8_t> sounds;
+    void hit_sound(const Entity& e,const EnemyHit& damage) {
+        if (damage.sound && unsigned(e.x()-scroll_x)<256 && unsigned(e.y()-scroll_y)<256)
+            sounds.push_back(damage.sound);
+    }
+    void award(int points) { if (counters.add_points(points)) sounds.push_back(0x52); }
     std::optional<Arena> arena;
     void update_arena();
+    void update_bridge(Arena&);
+    void update_reward(Arena&);
     Activation activation;
     std::vector<Entity> objects;
     std::vector<Chain> chains;

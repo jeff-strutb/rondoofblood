@@ -10,6 +10,7 @@ namespace singular {
 // Hit tests run after dispatch. The following update consumes the hit,
 // including the first tick of both the flash and the movement pause.
 bool EnemyHit::apply(unsigned kind,Family family) {
+    sound=0;
     if (flash) --flash;
     const auto hit=pending;
     pending=0;
@@ -22,6 +23,9 @@ bool EnemyHit::apply(unsigned kind,Family family) {
     pause=data.hit_hurt_frames[hit];
     flash=3;
     health-=loss;
+    const unsigned death=record.hit_reaction>>5;
+    if (health>=0) sound=data.hit_sound_commands[(record.hit_status>>3)&3];
+    else if (death) sound=data.hit_play_sound_commands[death-1];
     return health<0;
 }
 

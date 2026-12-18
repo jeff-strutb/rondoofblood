@@ -81,11 +81,14 @@ void Play::step_death() {
         palette_start=tick;
         life=Life::scatter;
         break;
-    case Life::scatter:
+    case Life::scatter: {
+        const bool before=death.scattered;
         death.step(tick,scroll_x);
+        if (!before && death.scattered) sounds.push_back(0x60);
         px=death.px; py=death.py+22*256;
         if (death.done) life=Life::charge;
         break;
+    }
     case Life::fall:
         // If any owned objects survive, the byte timer wraps next tick.
         if (!--life_timer && !occupied_slots() && !companion) {

@@ -192,7 +192,7 @@ void Play::move(Input pad) {
         Stair landing;
         if (!riding && depth<0 && vy>=0 && feet()-22-scroll_y>=16 &&
             landing.land(world,px,py,facing,held,swing>=0,swing>=0 ? attack : motion,attack_kind)) {
-            if (vy/256==7) landing_lock=6;
+            if (vy/256==7) { landing_lock=6; sounds.push_back(2); }
             vx=vy=0;
             jumping=false;
             if (landing.state) {
@@ -205,6 +205,7 @@ void Play::move(Input pad) {
         if (riding || depth>=0) {
             py-=(riding ? platform.depth : depth)*256;
             const bool flipped=jumping && air.kind==1 && (swing<0 || vy>=0x700);
+            if ((flipped || vy>=0x700) && (swing<0 || !attack_kind)) sounds.push_back(2);
             if (swing>=0) {
                 attack.number=vy>=0x700 && !attack_kind ? 6 : player_data.land_attack_animations[attack_kind];
                 attack.tick();
@@ -246,7 +247,7 @@ void Play::move(Input pad) {
 }
 
 void Play::step(Input pad) {
-
+    sounds.clear();
     check_gate();
     const int before=scroll_x, previous_fixed=scroll_fixed;
     ++tick;
@@ -256,6 +257,7 @@ void Play::step(Input pad) {
     // Apply the original off-bottom test only at the bottom of the world.
     if (feet()-22>=int(world.height*8)-224+255) {
         counters.health=0;
+        sounds.push_back(0x60);
         life=Life::fall;
         life_timer=96;
         swing=-1;
@@ -265,13 +267,19 @@ void Play::step(Input pad) {
         encounters(scroll_x);
         return;
     }
+    if (!(tick&3)) {
+        if (counters.potion==128) sounds.push_back(0x31);
+        if (counters.potion==16) sounds.push_back(0x32);
+    }
     auto script=counters.potion_tick(tick,recovery);
     if (recovery) {
         if (!--recovery) script=9;
     }
     else if (pending_damage) {
-        counters.health=std::max(0,counters.health-pending_damage);
+        const bool preserve=arena && arena->bridge && arena->bridge->head.state>=3;
+        counters.health=std::max(int(preserve),counters.health-pending_damage);
         if (!counters.health) {
+            sounds.push_back(0x64);
             life=Life::leap;
             return;
         }
@@ -303,6 +311,7 @@ void Play::step(Input pad) {
     if (crash_phase) crash_jump();
     else if (hurt.active) {
         auto landing=hurt.step(world,px,py,facing,motion,buttons.current&255,scroll_y);
+        if (hurt.sound) sounds.push_back(hurt.sound);
         vx=hurt.vx; vy=hurt.vy;
         if (hurt.phase!=3) stair.reset();
         grounded=hurt.phase==1 || hurt.phase==11 || hurt.phase==6 || hurt.phase==8 || hurt.phase==4;
@@ -341,6 +350,7 @@ void Play::step(Input pad) {
         // The shaft opens directly onto the bridge. Let horizontal travel
         // follow Richter out of the shaft and back without resetting scroll.
         scroll_fixed=std::clamp(px-128*256,left*256,(left+512)*256);
+        if (px>=(left+512+240)*256 && speed>0) px=(left+512+240)*256;
         vertical_scroll=std::clamp(py-(22+128)*256,(bottom-256)*256,bottom*256);
         scroll_y=vertical_scroll>>8;
     }
@@ -365,7 +375,7 @@ void Play::step(Input pad) {
         water_phase=15^((level>>1)&15);
     }
     encounters(before,previous_fixed!=scroll_fixed);
-    if (arena && arena->boss.gauge)
+    if (arena && (arena->boss.gauge || (arena->bridge && arena->bridge->gauge)))
         arena->gauge.step(arena->damage.health,tick,random);
 }
 
@@ -378,7 +388,9 @@ int Play::pose() const {
 
 View Play::camera(Word width, Word height, bool overview) const {
     if (!width || !height) throw std::invalid_argument("empty viewport");
-    const int follow=std::clamp(scroll_x+128-int(width)/2,0,std::max(0,int(world.width*8)-int(width)));
+    const int right=in_shaft && arena && arena->bridge ?
+        int(arena->entry->scroll_end)+256 : int(world.width*8);
+    const int follow=std::clamp(scroll_x+128-int(width)/2,0,std::max(0,right-int(width)));
     if (!overview) return {follow,scroll_y,width,height,flash,scroll_x};
     const auto scale=std::max((world.width*8+width-1)/width,(world.height*8+height-1)/height);
     return {(int(world.width*8)-int(width*scale))/2,(int(world.height*8)-int(height*scale))/2,

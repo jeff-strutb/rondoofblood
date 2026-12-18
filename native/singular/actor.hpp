@@ -9,7 +9,8 @@ struct Frame {
 };
 constexpr Word whip_base=128, item_base=160, walker_base=240, street_base=304, picture_base=336;
 constexpr Word flash_base=356, spark_base=360, rise_base=362, flight_base=386, serpent_base=391, big_base=432, secret_base=552, raft_base=560, plank_base=564, chain_base=571, head_base=579, mote_base=592, arc_base=597, flask_base=622, volley_base=634, held_base=651, chain_tail=654, clock_base=655, blade_base=663, rain_base=672, shield_frame=674, cross_base=675, hud_base=744;
-constexpr Word death_base=745, piece_base=death_base+65, stock_base=piece_base+75, court_base=stock_base+4, court_light=court_base+5, wyvern_base=court_light+4, wyvern_fade=wyvern_base+64, court_burst=wyvern_fade+65, gauge_frame=court_burst+24, reward_base=gauge_frame+1, reward_piece=reward_base+17*9, shaft_base=reward_piece+5, gate_frame=shaft_base+9, frame_count=gate_frame+1;
+constexpr Word death_base=745, piece_base=death_base+65, stock_base=piece_base+75, court_base=stock_base+4, court_light=court_base+5, wyvern_base=court_light+4, wyvern_fade=wyvern_base+64, court_burst=wyvern_fade+65, gauge_frame=court_burst+24, reward_base=gauge_frame+1, reward_piece=reward_base+17*9, shaft_base=reward_piece+5, gate_frame=shaft_base+9, bridge_base=gate_frame+1;
+constexpr Word bridge_fade=bridge_base+129, frame_count=bridge_fade+64;
 using SpritePalette=std::array<Word,16>;
 constexpr unsigned player_scripts[]={8,9,11,12,17,18,19,20};
 class Atlas {

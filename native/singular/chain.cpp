@@ -117,9 +117,11 @@ void Play::update_chains(unsigned& loose) {
                 (e.role==Role::chain_shot || e.role==Role::debris))
                 pool|=1u<<(e.argument-0x19);
         int slot=free_slot();
+        hit.sound=0;
         const Word action=chain.step(tick,slot<16,pool!=0xffff,stopwatch.skips(0x35,tick));
+        hit_sound(mouth,hit);
         if (alive && hit.health<0) {
-            counters.add_points(object_data_stage2.kind_scores[0x35-0x20]);
+            award(object_data_stage2.kind_scores[0x35-0x20]);
             if (Word reward=eligible ? enemy_drop(mouth,scroll_x,0x35) : 0; reward && slot<16) {
                 Entity drop{Role::drop,mouth.id,reward,0,mouth.bank,mouth.px,mouth.py};
                 drop.slot=slot;

@@ -54,10 +54,12 @@ unsigned Stats::potion_tick(Word wave,int& recovery) {
     return 0;
 }
 
-void Stats::add_points(int points) {
+bool Stats::add_points(int points) {
     const int old=score;
     score=std::min(999999,score+points);
-    if (((old/1000%10)^(score/1000%10))&10) stock=std::min(99,stock+1);
+    if (!(((old/1000%10)^(score/1000%10))&10)) return false;
+    stock=std::min(99,stock+1);
+    return true;
 }
 
 void Pickup::overlap(Entity& e,int x,int y,int half_w,int half_h,int scroll_x,int scroll_y) {
@@ -72,9 +74,10 @@ void Pickup::overlap(Entity& e,int x,int y,int half_w,int half_h,int scroll_x,in
 }
 
 bool Pickup::tick(Entity& e,const World& world,int scroll_y,Stats& stats,int player_px,int player_py,bool left) {
+    sound=0;
     if (e.kind==0x9f) {
         if (!state) {
-            stats.add_points(object_tables(e.family).item_pickup_score[timer]);
+            if (stats.add_points(object_tables(e.family).item_pickup_score[timer])) sound=0x52;
             frame=object_tables(e.family).item_pickup_frame[timer];
             picture=24;
             e.vy=-512;
@@ -101,6 +104,7 @@ bool Pickup::tick(Entity& e,const World& world,int scroll_y,Stats& stats,int pla
         picture=frame;
     }
     if (taken) {
+        sound=0x0b;
         if (e.kind>=0x8c && e.kind<=0x92) {
             unsigned previous=object_tables(e.family).item_change_kind[stats.item];
             stats.item=object_tables(e.family).item_change_field[e.kind-0x80];
@@ -121,6 +125,7 @@ bool Pickup::tick(Entity& e,const World& world,int scroll_y,Stats& stats,int pla
             return false;
         }
         if (e.kind==0x93) {
+            sound=0x52;
             stats.extra_life=true;
             stats.stock=std::min(99,stats.stock+1);
             timer=4;
@@ -131,6 +136,7 @@ bool Pickup::tick(Entity& e,const World& world,int scroll_y,Stats& stats,int pla
         }
         if (e.kind==0x8b) {
             if (stats.health<0x5c) {
+                sound=0;
                 stats.health=std::min(0x5c,stats.health+0x28);
                 return false;
             }
@@ -148,6 +154,7 @@ bool Pickup::tick(Entity& e,const World& world,int scroll_y,Stats& stats,int pla
             taken=false;
             return true;
         }
+        sound=object_tables(e.family).item_heart_sound[e.kind-0x83];
         stats.hearts=std::min(99,stats.hearts+object_tables(e.family).item_heart_add[e.kind-0x83]);
         return false;
     }

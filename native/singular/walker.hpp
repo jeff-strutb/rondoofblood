@@ -17,6 +17,7 @@ struct RaftMotion {
 struct EnemyHit {
     unsigned immunity=0,pause=0,flash=0,pending=0;
     int health=0;
+    std::uint8_t sound=0;
     bool apply(unsigned kind,Family family=Family::town);
     void finish(unsigned hit);
 };

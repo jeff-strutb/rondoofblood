@@ -111,7 +111,7 @@ void Play::update_heads(unsigned& loose) {
         auto& hit=body.walker.damage;
         const bool eligible=hit.pending>=5;
         if (hit.apply(body.kind)) {
-            counters.add_points(object_data_stage2.kind_scores[body.kind-0x20]);
+            award(object_data_stage2.kind_scores[body.kind-0x20]);
             slot=next_slot();
             if (Word reward=eligible ? enemy_drop(body,scroll_x,body.kind) : 0; reward && slot<16) {
                 Entity drop{Role::drop,body.id,reward,0,body.bank,body.px,body.py};
@@ -120,6 +120,7 @@ void Play::update_heads(unsigned& loose) {
                 objects.push_back(drop);
             }
         }
+        hit_sound(body,hit);
         if (hit.pause) --hit.pause;
         if (body.debris.frame && hit.health>=0) {
             const unsigned struck=attack_hit(body);

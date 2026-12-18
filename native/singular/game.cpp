@@ -1,4 +1,5 @@
 #include "hud.hpp"
+#include "music.hpp"
 #include "play.hpp"
 #include <SDL3/SDL.h>
 #include <filesystem>
@@ -33,6 +34,7 @@ int main(int argc, char** argv) try {
     auto overview_texture=texture(1200,672);
     std::optional<Play> session(std::in_place,world);
     Hud hud(atlas,world);
+    std::optional<Music> music(std::in_place,smoke);
     bool zoom=false,quit=false;
     std::uint64_t tick=0, last=SDL_GetTicksNS(), accumulated=0;
     bool jump=false,attack=false,crash=false;
@@ -47,7 +49,7 @@ int main(int argc, char** argv) try {
                 case SDLK_C: crash=true; break;
                 case SDLK_X: attack=true; break;
                 case SDLK_SPACE: jump=true; break;
-                case SDLK_R: session.emplace(world); hud=Hud(atlas,world); tick=0; break;
+                case SDLK_R: music->restart(); session.emplace(world); hud=Hud(atlas,world); tick=0; break;
             }
         }
         auto& play=*session;
@@ -65,10 +67,12 @@ int main(int argc, char** argv) try {
             crash=false;
             attack=false;
             jump=false;
-            world.animate(++tick,play.wave());
+            music->step(play);
+            world.animate(++tick,play.wave(),play.shaft_phase());
             hud.step(atlas,play.stats(),tick,!play.dying());
             if (play.restart_due()) {
                 const auto next=play.next_life();
+                music->restart();
                 session.emplace(world,next);
                 hud=Hud(atlas,world);
                 break;
@@ -78,7 +82,7 @@ int main(int argc, char** argv) try {
         auto view=session->camera(400,224,zoom);
         const int w=zoom ? 1200 : 400, h=zoom ? 672 : 224;
         auto actors=session->actors(atlas);
-        if (!zoom) hud.append(actors,atlas,session->stats(),view,session->courtyard());
+        if (!zoom) hud.append(actors,atlas,session->stats(),view,session->active_arena());
         auto pixels=render(world,view,w,h,actors);
         auto current=zoom ? overview_texture : play_texture;
         require(SDL_UpdateTexture(current,nullptr,pixels.data(),w*3));
@@ -86,6 +90,7 @@ int main(int argc, char** argv) try {
         require(SDL_RenderPresent(renderer));
         if (smoke) { if (zoom) quit=true; zoom=true; }
     }
+    music.reset();
     SDL_DestroyTexture(overview_texture);
     SDL_DestroyTexture(play_texture);
     SDL_DestroyRenderer(renderer);

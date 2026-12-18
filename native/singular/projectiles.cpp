@@ -58,6 +58,7 @@ bool Projectile::tick_trail(int facing) {
 
 bool Projectile::returning(int x,int y,int dy,int facing,unsigned attack_step,bool hurt,
                            int scroll_x,int scroll_y,Projectile* trails) {
+    sound=0;
     const auto& data=player_object_data;
     if (state<2 && hurt) return false;
     if (!state) {
@@ -77,8 +78,34 @@ bool Projectile::returning(int x,int y,int dy,int facing,unsigned attack_step,bo
         if (++count==2) ++state;
         return true;
     }
+    if (state==4) {
+        const unsigned sx=(px>>8)-scroll_x,sy=(py>>8)-scroll_y;
+        if (sy>=256 || (sx>=256 && (sx&255)>=64 && (sx&255)<192)) return false;
+        px+=vx; py+=vy; vy+=56;
+        animate();
+        return bounce_timer && --bounce_timer;
+    }
+    if (state==2 && deflected) {
+        count=0x30;
+        bounce_timer=0x40;
+        vx=data.kind3_deflect_speeds[left];
+        sound=0x11;
+    } else if (state==3 && (!bounce_timer || !--bounce_timer) && deflected) {
+        vx=data.bounce_speeds_x[!left];
+        vy=player_data.object_speeds_y[2];
+        bounce_timer=0x60;
+        animation=10;
+        armed=false;
+        sound=0x11;
+        ++state;
+        return true;
+    }
+    deflected=false;
     if (count==255) return false;
     animation=data.kind3_animations[count++>>4];
+    if (animation==11) {
+        if (!(count&3)) sound=8;
+    } else if (!(count&15)) sound=7;
     if (state==3) {
         const int sx=(px>>8)-scroll_x,sy=(py>>8)-scroll_y;
         if (unsigned(sx)<256 && unsigned(sy)<256 &&
@@ -121,6 +148,7 @@ bool Projectile::chain(unsigned slot,ChainPath& path,Projectile* first,int x,int
         armed=box!=0;
         state=1;
         if (!slot) {
+            sound=9;
             for (unsigned i=1;i<11;++i) first[i].kind=8;
             path.angle=0xa4;
             path.speed=0x100;
@@ -155,10 +183,12 @@ bool Projectile::chain(unsigned slot,ChainPath& path,Projectile* first,int x,int
 
 bool Projectile::volley(unsigned slot,int x,int y,int facing,unsigned attack_step,bool hurt,
                      int scroll_x,int scroll_y) {
+    sound=0;
     if (!state) {
         if (kind==5 && hurt) return false;
         if (kind==5 && attack_step!=4) return true;
         left=facing<0;
+        sound=7;
         px=(x+10*facing)*256;
         py=(y-11)*256;
         vx=facing*player_data.object_speeds_x[2];
@@ -187,6 +217,7 @@ bool Projectile::volley(unsigned slot,int x,int y,int facing,unsigned attack_ste
     if (struck) {
         if (deflected) {
             armed=false;
+            sound=0x11;
             vx=player_object_data.bounce_speeds_x[left];
             vy=player_data.object_speeds_y[2];
             begin(13);
@@ -208,6 +239,7 @@ bool Projectile::volley(unsigned slot,int x,int y,int facing,unsigned attack_ste
 
 bool Projectile::flask(const World& world,int x,int y,int facing,unsigned attack_step,
                        bool hurt,int scroll_y,Projectile* next) {
+    sound=0;
     const Footing terrain{world};
     auto below=[&](int offset) {
         if ((((py>>8)-scroll_y)&255)+offset>255) return 0u;
@@ -220,6 +252,7 @@ bool Projectile::flask(const World& world,int x,int y,int facing,unsigned attack
         py+=vy;
     };
     auto land=[&](bool splash) {
+        sound=5;
         marked=splash;
         py&=~2047;
         vx=vy=0;

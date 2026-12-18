@@ -1,7 +1,8 @@
 # Singular world format
 
 Build with CMake, C++17 and SDL3 from the repository root with the extracted C tables in native/rondo/gen.
-The importer needs the NativePCE headers. Set NPCE_ROOT in CMake if the
+The importer needs the NativePCE headers and the audio mixer uses its source.
+The build also expects the extracted CD tracks and ADPCM banks in native/rondo/assets. Set NPCE_ROOT in CMake if the
 checkout is outside the default sibling directory.
 
 ```sh
@@ -17,6 +18,16 @@ Up and X to use the equipped subweapon, C for an item crash, Tab to toggle live 
 advances at 60 ticks per second. Play uses 400 by 224 logical pixels and
 integer display scaling. Both views sample the same map and actor.
 
+## Sound
+
+The build reads the route keys in disc_data and the CD track manifest.
+It packages two FLAC tracks and three ADPCM banks beside the executable.
+NativePCE mixes the tracks, synthesized music and sampled effects. Both
+views share that mix. The game selects the boss track when the gauge
+activates and starts the clear music when the reward appears.
+The soundtrack test runs the lower route with a headless mixer and checks
+the cue order and PCM output. Individual effects are still being connected.
+
 ## Connected Stage 1
 
 stage1.txt compiles to a 4096 by 960 pixel map. Seven stair paths and the
@@ -25,7 +36,9 @@ ends at X 2048. The gate has an open passage under its lintel. Three
 town records describe the first corridor objects again. The compiler
 checks their translated position and behavior before retaining one set.
 The map stores 137 source records. The courtyard begins at X 3328.
-The shaft and bridge are present below the corridor and still need their playable route.
+The lower gate leads to the shaft. Rising and falling platforms connect the entrance to the upper bridge. The bridge boss has a 192-frame velocity history shared by 22 segments.
+The route test starts in lower town with a fixed inventory and checks
+the silent transfer, platform ride, jump, bridge fight and reward collection.
 The courtyard test walks from X 3250 through the arena lock, checks the
 36 changed cells, exercises live combat and checks restoration on restart.
 The boss, its two claws, projectile families and gauge have separate
@@ -107,14 +120,14 @@ expiry. Score tests include the floating marker, point limits and extra
 lives. Exchanges cover both facing directions and all nine initial inventory
 values. The HUD comparison checks the panel’s low bit plane and item selection
 against the original stage tick for 600 frames. It covers all heart counts,
-health changes and six-step score rolls. Audio is stubbed in these tests. The walker
+health changes and six-step score rolls. The C comparison captures sound commands before mixing. The walker
 and block tests use a shared test floor and wall with controlled player
 positions and hits. These checks cannot establish that
 the full game issues the same inputs or events on the same frames.
 
 Open verification work includes full movement and combat sequences,
 camera movement, activation and the order of random
-draws. Other enemies, hazards, secret routes, bosses, music,
+draws. Other enemies, hazards, secret routes, bosses, sound effects,
 crash interactions with moving targets and finished joins are still pending.
 
 ## Source fixture
@@ -152,7 +165,7 @@ One directive per line, decimal fields, # comments.
   Bounds are half-open pixel rectangles. A point occupies one pixel.
   Type values follow the Type enum in world.hpp.
 
-## Binary version 8
+## Binary version 9
 
 All fields are unsigned little-endian 32-bit integers. The header holds
 the four bytes SSGL, version, tile width, tile height, event count and graphics bank count.
@@ -192,7 +205,7 @@ Each band contains its top and exclusive bottom in world pixels, first colour
 index, count and colours. Backgrounds sample by row and sprites by anchor Y. A row contains
 eight four-bit indices with the leftmost in the low nibble. Each track
 contains target, index, ticks per step, sample count and samples. Colour
-tracks use simulation ticks. Wave tracks use the supplied water phase.
+tracks use simulation ticks. Wave tracks use the supplied water phase. Vertical tracks select one of 16 pattern rows using the shaft scroll position.
 World::animate updates the banks independently of visibility. The play loop
 supplies the water phase from logical scroll, independent of zoom.
 

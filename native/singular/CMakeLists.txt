@@ -10,6 +10,7 @@ add_library(world
     ../rondo/gen/stage3s_data.c
     courtyard_data.c
     courtyard.cpp
+    bridge.cpp
     reward.cpp
     shaft.cpp
     ../rondo/gen/secret_pickup_data.c
@@ -73,7 +74,7 @@ target_link_libraries(activation_test PRIVATE world)
 add_dependencies(activation_test stage1_fixture)
 add_test(NAME activation COMMAND activation_test)
 add_executable(source_test source_test.cpp)
-target_include_directories(source_test PRIVATE ../rondo/src)
+target_include_directories(source_test PRIVATE ../rondo/src ${NPCE_ROOT}/include)
 target_link_libraries(source_test PRIVATE importer)
 add_dependencies(source_test stage1_fixture)
 add_test(NAME source_records COMMAND source_test)
@@ -99,11 +100,40 @@ target_link_libraries(play_test PRIVATE world)
 add_dependencies(play_test stage1 poses)
 add_test(NAME traversal COMMAND play_test)
 find_package(SDL3 CONFIG REQUIRED)
+add_executable(scorec scorec.cpp)
+target_include_directories(scorec PRIVATE ../rondo/src ${NPCE_ROOT}/include)
+target_link_libraries(scorec PRIVATE world)
+set(cdda ${CMAKE_CURRENT_SOURCE_DIR}/../rondo/assets/cdda)
+file(GLOB tracks CONFIGURE_DEPENDS "${cdda}/*.flac" "${cdda}/../adpcm/adpcm.*.adpcm")
+set(score_files town.flac battle.flac town.adpcm courtyard.adpcm bridge.adpcm)
+add_custom_command(OUTPUT ${score_files} COMMAND scorec "${cdda}"
+    DEPENDS scorec "${cdda}/tracks.csv" ${tracks} VERBATIM)
+add_custom_target(score DEPENDS ${score_files})
+if(APPLE)
+    set(NPCE_HOST macos CACHE STRING "NativePCE audio host")
+elseif(WIN32)
+    set(NPCE_HOST windows CACHE STRING "NativePCE audio host")
+else()
+    set(NPCE_HOST linux CACHE STRING "NativePCE audio host")
+endif()
+set(NPCE_RENDER none CACHE STRING "SDL handles display")
+add_subdirectory(${NPCE_ROOT} npce EXCLUDE_FROM_ALL)
+add_library(score_audio music.cpp music.c
+    ../rondo/src/audio/driver.c ../rondo/src/audio/channel.c ../rondo/src/audio/psg.c
+    ../rondo/src/audio/sequence.c ../rondo/src/audio/voice.c
+    ../rondo/src/system/fault.c ../rondo/src/data/audio_tables.c ../rondo/gen/audio_data.c)
+target_include_directories(score_audio PRIVATE ../rondo/src ${NPCE_ROOT}/src/engine)
+target_link_libraries(score_audio PRIVATE npce world)
 add_executable(singular game.cpp)
-target_link_libraries(singular PRIVATE world SDL3::SDL3)
-add_dependencies(singular stage1 poses)
+target_link_libraries(singular PRIVATE SDL3::SDL3 score_audio)
+add_dependencies(singular stage1 poses score)
+add_executable(music_test music_test.cpp)
+target_link_libraries(music_test PRIVATE score_audio)
+add_dependencies(music_test score stage1)
+add_test(NAME soundtrack COMMAND music_test)
+set_tests_properties(soundtrack PROPERTIES ENVIRONMENT "NPCE_DEV_SOUND_RATE=48000;NPCE_DEV_SOUND_F32=0")
 add_test(NAME display COMMAND singular --smoke)
-set_tests_properties(display PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_RENDER_DRIVER=software" TIMEOUT 10)
+set_tests_properties(display PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy;SDL_RENDER_DRIVER=software" TIMEOUT 10)
 add_executable(combat_test combat_test.cpp)
 target_link_libraries(combat_test PRIVATE world)
 add_dependencies(combat_test stage1 poses)
@@ -118,6 +148,7 @@ add_executable(compare
     ${original}/src/object/stage2s_boss.c
     ${original}/src/object/stage2s_kinds.c
     ${original}/src/object/stage3s_kinds.c
+    ${original}/src/object/stage3s_chain.c
     ${original}/src/data/stage3s_tables.c
     ${original}/src/data/stage2s_tables.c
     ${original}/src/data/secret_pickup_tables.c

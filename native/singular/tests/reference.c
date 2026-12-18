@@ -117,9 +117,14 @@ void draw_tile_script(const Object* writer,uint8_t item,uint8_t group) {
 static int testing_death,testing_prize,prize_script;
 void music_fade(MusicFade fade) { if (!testing_death && !testing_prize) abort(); }
 void sound_command_stop(void) { if (!testing_death && !testing_prize) abort(); }
+static uint8_t commands[64];
+static unsigned sound_count;
+int reference_sound(unsigned index) { return index<sound_count ? commands[index] : 0; }
 void sound_play(uint8_t command) {
+    if (sound_count<sizeof commands) commands[sound_count++]=command;
     if (testing_prize && (command==0x51 || command==0x5c)) return;
     switch (command) {
+    case 0x23: case 0x88: case 0x89: case 0x8a:
     case 0x18: case 0x29: case 0x2a: case 0x84: case 0x85: case 0x86: case 0x87:
     case 0x60: case 0xf: case 0x54:
     case 2: case 3: case 5: case 6: case 7: case 8: case 9: case 0x11: case 0x0b: case 0x0c: case 0x0d:
@@ -253,6 +258,7 @@ void reference_pickup_start(int kind,int x,int y,int hearts,unsigned char (*terr
 }
 void reference_life_taken(int taken) { g.extra_life_taken=taken; }
 PickupResult reference_pickup_tick(int dx,int dy) {
+    sound_count=0;
     Object* o=&g.objects[0x30];
     if (o->kind==0x83) item_hurt_check_then_jump_by_state(0x30,item_collect_hearts);
     else if (o->kind==0x9f) item_score_marker(0x30);
@@ -450,9 +456,11 @@ void script_slot_start(uint8_t slot,uint8_t kind,uint8_t script) {
     if (!drawing_water || kind!=4 || slot!=8+water.scripts || !(script&128)) abort();
     ++water.scripts;
 }
+static uint16_t bridge_picture[512];
 static uint16_t boss_picture[0x1000];
 static uint16_t dissolve[44][16];
 uint16_t tile_word(unsigned tile,unsigned word) {
+    if (tile>=608 && tile<640 && word<16) return bridge_picture[(tile-608)*16+word];
     if (tile>=0x7e0 && (tile-0x7e0)*16+word<512) return gauge_words[(tile-0x7e0)*16+word];
     if (tile>=0x500 && tile<0x600 && word<16) return boss_picture[(tile-0x500)*16+word];
     if (tile>=0x600 && tile<0x680 && word<16) return panel[(tile-0x600)*16+word];
@@ -461,6 +469,7 @@ uint16_t tile_word(unsigned tile,unsigned word) {
     return water.rows[tile-0x180][word];
 }
 void tile_words_put(unsigned tile,unsigned word,const uint16_t *words,unsigned count) {
+    if (tile>=608 && tile<640 && word<16 && count==1) { bridge_picture[(tile-608)*16+word]=*words; return; }
     if (tile>=0x7e0 && (tile-0x7e0)*16+word<512 && count==1) {
         gauge_words[(tile-0x7e0)*16+word]=*words;
         return;
@@ -506,6 +515,22 @@ ProjectileResult reference_death_slot(int slot) {
     return (ProjectileResult){!!o->kind,o->x,o->y,o->vx,o->vy,o->animation,
         ANIMATION_AT(o),ANIMATION_TIMER(o),o->frame,o->state};
 }
+ProjectileResult reference_returning(int t,int left,int deflect) {
+    Object* o=&g.objects[5];
+    if (!t) {
+        g=(State){0};
+        o->kind=3;
+        richter()->x=128*256;
+        richter()->y=156*256;
+        richter()->facing_left=left;
+    }
+    ANIMATION_AT(richter())=t;
+    if (deflect) HIT_RESULT(o)=HIT_DEFLECTED;
+    sound_count=0;
+    player_kind3_frame(5);
+    return reference_projectile_slot(5);
+}
+
 ProjectileResult reference_arc(int t,int left,int hurt,int deflect) {
     Object* o=&g.objects[5];
     if (!t) {
@@ -581,6 +606,7 @@ ProjectileResult reference_projectile_slot(int slot) {
         ANIMATION_TIMER(o),o->frame,o->hitbox_on};
 }
 GroundResult reference_ground(unsigned held) {
+    sound_count=0;
     npce_input in={0};
     in.controller[0].on=1;
     if(held&1) in.controller[0].buttons|=NPCE_CTL_EAST;
@@ -663,6 +689,7 @@ HurtResult reference_hurt_mark(int x,int feet,int left,int held,unsigned char (*
     return (HurtResult){o->x,o->y+22*256,o->vx,o->vy,o->state,SUBSTATE(o),o->frame};
 }
 HurtResult reference_hurt(int kind,int tick,int state,int phase,int left,int feet,unsigned char (*terrain)(int,int)) {
+    sound_count=0;
     Object* o=richter();
     if (!tick) {
         g=(State){0}; terrain_at=terrain;
@@ -812,6 +839,7 @@ FlightHitResult reference_flight_hit(int tick,int kind) {
 }
 
 EnemyHitResult reference_enemy_hit(int tick,int struck,int kind) {
+    sound_count=0;
     Object* o=&g.objects[16];
     if (!tick) {
         g=(State){0};
@@ -1152,6 +1180,7 @@ BossResult reference_boss(int tick,int player,int locked,int kill,uint32_t seed)
     object_set_px_x(richter(),player);
     g.x_hi_screen[0]=locked ? 2 : 0;
     if (kill) o->hit_status|=128;
+    sound_count=0;
     stage2s_kind_24(16);
     const Stage2sBoss* b=OBJECT_OWN(Stage2sBoss,o);
     int action=o->kind==0x22 ? 4 : g.objects[32].kind==0x9e ? 3 :
@@ -1166,6 +1195,7 @@ BossResult reference_boss(int tick,int player,int locked,int kill,uint32_t seed)
 #include "object/secret_pickup.h"
 #include "object/secret_pickup_own.h"
 PrizeResult reference_prize(int t,int hit,unsigned char (*terrain)(int,int)) {
+    sound_count=0;
     Object* o=&g.objects[16];
     testing_prize=1;
     if (!t) {
@@ -1210,4 +1240,73 @@ LiftResult reference_lift(int t,int down,int arg,int x,int y,int vy) {
     object_clear(48);
     return (LiftResult){base->y,piece->y,piece->state,piece->frame,piece->anim_step,piece->anim_timer,
                         g.player_push,g.push_floor_depth,g.push_y,g.player_push_depth};
+}
+
+#include "object/stage3s_chain_own.h"
+static void bridge_dispatch(unsigned slot) {
+    if (slot==16) stage3s_kind_24(slot);
+    else if (slot<=38) stage3s_kind_25(slot);
+}
+BridgeResult reference_bridge(int tick,int player,int kill,uint32_t seed,int slow) {
+    Object* o=&g.objects[16];
+    if (!tick) {
+        g=(State){0};
+        g.stage.level=1; g.stage.secret=true; g.stage.route_second=true;
+        object_tables_select(OBJECT_TABLES_STAGE3S);
+        o->kind=0x24; o->x=132*256; o->y=220*256; o->event_id=1;
+        g.random=seed;
+    }
+    richter()->x=player; richter()->y=106*256+137;
+    if (kill) {
+        o->hit_status|=128;
+        o->pace=(o->pace&0x87)|4;
+    }
+    sound_count=0;
+    const ObjectStage stage={OBJECT_TABLES_STAGE3S,bridge_dispatch};
+    g.time_slow_mode=slow;
+    g.wave_counter=tick;
+    testing_loop=1;
+    objects_run_with(&stage);
+    testing_loop=0;
+    Stage3sChainHead* h=OBJECT_OWN(Stage3sChainHead,o);
+    BridgeResult r={0};
+    r.state=o->state; r.phase=o->substate; r.mode=h->mode; r.count=h->count;
+    r.mask=h->layer_mask; r.side=h->side; r.angle=h->angle; r.picks=h->picks;
+    r.fade=h->dissolve; r.thrown=h->thrown;
+    r.action=o->kind==0x22 ? 3 : g.objects[39].kind==0x26 ? 1 : g.objects[39].kind==0x2e ? 2 : 0;
+    for (unsigned i=0;i<23;++i) {
+        Object* p=&g.objects[16+i];
+        r.parts[i]=(BridgePose){p->x,p->y,p->vx,p->vy,p->frame,p->anim_step,p->anim_timer,
+            p->sprite_attr,p->facing_left,!!(p->sprite_flip&128),p->hitbox_on,p->hitbox_half_w,p->hitbox_half_h,!!p->kind};
+    }
+    for (unsigned i=39;i<88;++i) {
+        if (g.objects[i].kind==0x26) r.action=1;
+        if (g.objects[i].kind==0x2e) {
+            r.action=2;
+            stage3s_kind_2e(i);
+            Object* p=&g.objects[i];
+            r.spark=(BridgePose){p->x,p->y,p->vx,p->vy,p->frame,p->anim_step,p->anim_timer,
+                p->sprite_attr,p->facing_left,!!(p->sprite_flip&128),p->hitbox_on,p->hitbox_half_w,p->hitbox_half_h,!!p->kind};
+        }
+        object_clear(i);
+    }
+    r.random=g.random;
+    return r;
+}
+
+BridgePose reference_missile(int t,int index,int left) {
+    Object* p=&g.objects[40];
+    if (!t) {
+        g=(State){0};
+        g.stage.level=1; g.stage.secret=true; g.stage.route_second=true;
+        object_tables_select(OBJECT_TABLES_STAGE3S);
+        g.objects[16].facing_left=left;
+        p->kind=0x26; p->x=128*256+98; p->y=36*256+209;
+        p->facing_left=left;
+        OBJECT_OWN(Stage3sChainPart,p)->index=index;
+    }
+    sound_count=0;
+    stage3s_kind_26(40);
+    return (BridgePose){p->x,p->y,p->vx,p->vy,p->frame,p->anim_step,p->anim_timer,
+        p->sprite_attr,p->facing_left,!!(p->sprite_flip&128),p->hitbox_on,p->hitbox_half_w,p->hitbox_half_h,!!p->kind};
 }

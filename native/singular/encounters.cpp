@@ -605,6 +605,26 @@ void Play::encounters(int previous_scroll,bool scrolling,bool opening) {
         objects.push_back(flyer);
     }
     std::vector<Entity> created;
+    auto burst_pieces=[&](Word id,DebrisBurst burst,unsigned frame) {
+        int slot=0;
+        for (Word row=0;row<6;++row) {
+            while (slot<16 && (loose&(1u<<slot))) ++slot;
+            if (slot==16) break;
+            loose|=1u<<slot;
+            Entity chip{Role::rubble,id,0x9a,row,burst.bank,burst.x,burst.y};
+            chip.slot=slot;
+            chip.family=burst.family;
+            const auto& tables=object_tables(burst.family);
+            chip.debris.frame=tables.item_thrown_frame[frame];
+            chip.vx=tables.item_thrown_vx[row];
+            chip.vy=tables.item_thrown_vy[row];
+            created.push_back(chip);
+        }
+    };
+    if (falling_debris) {
+        burst_pieces(0,*falling_debris,0);
+        falling_debris.reset();
+    }
     auto reward_kill=[&](const Entity& e,Word kind,int camera,bool eligible) {
         award(object_data_stage2.kind_scores[kind-0x20]);
         if (!eligible) return;
@@ -784,20 +804,7 @@ void Play::encounters(int previous_scroll,bool scrolling,bool opening) {
             }
             world.apply(activation.source(e.id),++e.breaks);
             sounds.push_back(passage ? 0x7f : 0x19);
-            int slot=0;
-            for (Word row=0;row<6;++row) {
-                while (slot<16 && (loose&(1u<<slot))) ++slot;
-                if (slot==16) break;
-                loose|=1u<<slot;
-                Entity chip{Role::rubble,e.id,0x9a,row,e.bank,e.px,e.py};
-                chip.slot=slot;
-                chip.family=e.family;
-                const auto& tables=object_tables(e.family);
-                chip.debris.frame=tables.item_thrown_frame[1];
-                chip.vx=tables.item_thrown_vx[row];
-                chip.vy=tables.item_thrown_vy[row];
-                created.push_back(chip);
-            }
+            burst_pieces(e.id,{e.px,e.py,e.bank,e.family},1);
             if (e.breaks<piece.breaks) {
                 if (e.kind==0x42) {
                     const auto speed=stage2_data.c_piece_speeds[e.argument][e.breaks-1];

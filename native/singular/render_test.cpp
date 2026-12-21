@@ -35,6 +35,24 @@ int main() {
     // The original 256-pixel view never needs the widescreen extensions.
     std::ifstream street_file("stage1.world",std::ios::binary);
     auto street=World::read(street_file);
+    const auto gate=[](const World& map,int follow) {
+        return render(map,{3224,328,104,96,0,follow},104,96);
+    };
+    street.animate(0,0);
+    const auto still=gate(street,2048);
+    for (int follow:{2049,2591,3071,3072,3328})
+        check(gate(street,follow)==still,"gate moved with parallax");
+    // The existing fire bands continue around the broken edge of the
+    // courtyard. Their samples repeat every sixteen horizontal pixels.
+    for (unsigned t:{0,7,37,81}) {
+        street.animate(t,0);
+        const auto flames=render(street,{3152,368,24,40,0,3072},24,40);
+        for (int y=0;y<40;++y) {
+            const auto first=flames.begin()+y*24*3;
+            check(std::equal(first,first+8*3,first+16*3),"fire stops at courtyard join");
+        }
+    }
+    street.animate(0,0);
     auto& bands=street.graphics.front().scroll;
     check(bands.size()==2,"street bands missing");
     auto source=street;

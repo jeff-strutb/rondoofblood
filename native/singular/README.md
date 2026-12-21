@@ -35,7 +35,13 @@ player start are in its event list. The street ends at X 1024 and the town
 ends at X 2048. The gate has an open passage under its lintel. Three
 town records describe the first corridor objects again. The compiler
 checks their translated position and behavior before retaining one set.
-The map stores 137 source records. The courtyard begins at X 3328.
+The connected map omits the last decorative red tree at the courtyard
+entrance and stores 136 source records. The courtyard begins at X 3328.
+The compiler draws a 160 by 224 pixel approach to the courtyard with
+a low round arch, a grey turret, paving, animated fire and clouds.
+The approach shares the corridor fire palette cycle. Beyond the last
+visible source column of each courtyard plane, the compiler extends the
+sky and wall for widescreen and overview. The original terrain stays in place.
 The lower gate leads to the shaft. Rising and falling platforms connect the entrance to the upper bridge. The bridge boss has a 192-frame velocity history shared by 22 segments.
 The route test starts in lower town with a fixed inventory and checks
 the silent transfer, platform ride, jump, bridge fight and reward collection.
@@ -72,7 +78,7 @@ controllable frame. The connected simulation advances its population and
 random sequence through the original opening timing before that tick.
 Only the test harness selects the original town entrance.
 
-Eight runs cover 3,395 frames across the street and town. They exercise
+Eleven runs cover 3,989 frames across the street and town. They exercise
 idle movement, wall contact, three random seeds for street combat, an
 extended fight, stair traversal and the hidden town trigger. The checks
 include Richter's fixed-point position and velocity, state, pose, whip,
@@ -82,6 +88,12 @@ original room runs out of terrain, the comparison uses the original C
 block routine on the connected grid to check vertical motion. The secret
 run requires the hidden animation to appear and compares its position,
 frame, step and timer.
+
+Three stair runs check catching the stairs mid-attack, reversing after
+landing and falling through when Up is released. The fall checks six
+debris pieces against the original frame trace. On the final tick,
+Richter reaches the lower town floor. The test uses the C camera routine
+with the connected terrain for that vertical correction.
 
 These scripts do not cover an uninterrupted Stage 1 clear, every object
 handler or rendered pixels. The town camera can move across the former
@@ -194,7 +206,7 @@ One directive per line, decimal fields, # comments.
   Bounds are half-open pixel rectangles. A point occupies one pixel.
   Type values follow the Type enum in world.hpp.
 
-## Binary version 10
+## Binary version 11
 
 All fields are unsigned little-endian 32-bit integers. The header holds
 the four bytes SSGL, version, tile width, tile height, event count and graphics bank count.
@@ -230,7 +242,8 @@ Each graphics bank stores its ID, a counted RGB888 colour table and 2,048 patter
 eight packed rows each, then counted lists of scroll bands, palette bands and tracks.
 A scroll band stores left, exclusive right, top, exclusive bottom, repeat width,
 maximum camera travel, rate in eighths, automatic speed in 1/256 pixels
-per tick and eight wave offsets stored with a bias of 32768. Distances
+per tick and eight wave offsets stored with a bias of 32768. The bands
+end at the silhouette of the turret and the broken wall. Distances
 are in pixels.
 The importer converts source colours to RGB at build time. The renderer
 draws the full actor list. Tests exercise 1,024 distinct colours and 1,024
@@ -238,7 +251,7 @@ actors on adjacent scanlines.
 Each band contains its top and exclusive bottom in world pixels, first colour
 index, count and colours. Backgrounds sample by row and sprites by anchor Y. A row contains
 eight four-bit indices with the leftmost in the low nibble. Each track
-contains target, index, ticks per step, sample count and samples. Colour
+contains target, index, ticks per step, sample count and samples. Colour and pattern
 tracks use simulation ticks. Wave tracks use the supplied water phase. Vertical tracks select one of 16 pattern rows using the shaft scroll position.
 World::animate updates the banks independently of visibility. The play loop
 supplies the water phase from logical scroll, independent of zoom.
@@ -247,12 +260,14 @@ supplies the water phase from logical scroll, independent of zoom.
 
 From the build directory, render the entire fixture or a world rectangle
 to a binary RGB PPM file. The rectangle uses pixel coordinates followed
-by output width and height. Optional final arguments set tick and water
-phase. The preview executable links only the world library.
+by output width and height. Optional final arguments set tick, water
+phase and the logical play camera X. The default camera centres the
+original 256-pixel view within the requested rectangle. The preview executable links only the world library.
 
 ```sh
 ./preview stage1-test.world full.ppm
-./preview stage1-test.world opening.ppm 0 0 400 224 400 224 0 15
+./preview stage1-test.world opening.ppm 0 0 400 224 400 224 0 15 0
+./preview stage1.world courtyard.ppm 3060 200 400 224 400 224 192 15 3132
 ```
 
 The preview tool samples the background grid without actors. The source rectangles

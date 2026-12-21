@@ -260,7 +260,7 @@ int main() {
         if (e.type==Type::stair) ++stairs;
         else if (e.type!=Type::start) ++records;
     }
-    if (!poses || records!=137 || stairs!=7) throw std::runtime_error("incomplete assets");
+    if (!poses || records!=136 || stairs!=7) throw std::runtime_error("incomplete assets");
     auto check_scenery=[&](bool opened) {
         unsigned changed=0;
         for (const auto& e:world.events) if ((e.behavior==0x22 || e.behavior==0x4e) && !e.changes[0].empty()) {

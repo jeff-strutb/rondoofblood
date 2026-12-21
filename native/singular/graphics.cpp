@@ -146,8 +146,12 @@ Graphics graphics(const Placement& p) {
             if (step.y_add+1!=256+line || (step.band!=5 && (step.band<1 || step.band>3)))
                 throw std::runtime_error("unexpected courtyard split");
             const Word end=step.line+1;
-            g.scroll.push_back({left,right,top+line,top+end,512,512,
-                                step.band==5 ? 0u : 8u>>step.band,step.band==5 ? 64u : 0u});
+            const Word rate=step.band==5 ? 0u : 8u>>step.band;
+            // The two clouds wrap in the original map. The remaining
+            // planes have additional art beyond the original camera range.
+            const Word period=step.band==5 ? 512 : right-left;
+            g.scroll.push_back({left,right,top+line,top+end,period,512,
+                                rate,step.band==5 ? 64u : 0u});
             line=end;
         }
     }

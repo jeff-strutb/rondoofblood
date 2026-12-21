@@ -9,7 +9,7 @@
 namespace singular {
 namespace {
 constexpr Word magic = 0x4c475353; // SSGL
-constexpr Word version = 10;
+constexpr Word version = 11;
 constexpr Word max_colours=1u<<24;
 constexpr Word max_events = 1u << 20;
 
@@ -41,7 +41,7 @@ void validate(const World& w) {
                 for (auto c : track.samples) require(c <= 0xffffff, "invalid animated colour");
             } else {
                 require(track.index<g.rows.size(),"invalid animated row");
-                require(track.target==Target::wave ||
+                require(track.target==Target::wave || track.target==Target::pattern ||
                         (track.target==Target::vertical && track.samples.size()==16 && track.ticks==1),
                         "invalid row animation");
             }
@@ -122,11 +122,12 @@ void World::apply(const Event& event,unsigned pass) {
     }
 }
 
-int ScrollBand::offset(int camera,std::uint64_t tick) const {
-    const auto move=std::clamp<std::int64_t>(std::int64_t(camera)-left,0,travel);
+int ScrollBand::offset(int camera,std::uint64_t tick,unsigned fraction) const {
+    const auto move=std::clamp<std::int64_t>((std::int64_t(camera)-left)*256+fraction,
+                                             0,std::int64_t(travel)*256);
     const auto drift=(tick%(std::uint64_t(period)*256))*speed;
-    const auto sample=(move*rate*32+drift)/256;
-    return int(sample%period)-int(move)+wave[(tick>>3)&7];
+    const auto sample=(move*rate/8+drift)/256;
+    return int(sample%period)-int(move/256)+wave[(tick>>3)&7];
 }
 
 void World::animate(std::uint64_t tick, Word wave, Word vertical) {

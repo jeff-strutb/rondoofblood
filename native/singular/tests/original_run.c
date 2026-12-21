@@ -62,6 +62,7 @@ static void update(const npce_input *input) {
         p->state,p->substate,p->frame,p->x,p->y,p->vx,p->vy,p->facing_left,
         g.objects[3].frame,g.objects[3].hitbox_on,g.player_health,g.hearts,
         g.item_in_hand,g.score,g.score_add,g.stock);
+    fprintf(trace," %u %u %u",g.scroll_x[1],g.scroll_x[2],g.scroll_x[3]);
     for (unsigned i=16;i<OBJECT_SLOTS;++i) {
         const Object *o=&g.objects[i];
         if (!o->kind) continue;

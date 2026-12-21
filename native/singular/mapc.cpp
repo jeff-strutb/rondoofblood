@@ -1,8 +1,11 @@
 #include "import.hpp"
+#include "dispatch.hpp"
+#include <algorithm>
 #include <fstream>
 #include <iostream>
 #include <sstream>
 #include <stdexcept>
+namespace singular { void courtyard_gate(World&,Word,Word,Word,Word); }
 using namespace singular;
 
 int main(int argc, char** argv) try {
@@ -14,6 +17,9 @@ int main(int argc, char** argv) try {
     std::vector<Event> events;
     struct Passage { Word x, y, width, height, bank, pattern; };
     std::vector<Passage> passages;
+    struct Gate { Word x,y,bank,id; };
+    std::vector<Gate> gates;
+    std::vector<Word> omit_scenery;
     std::string line;
     unsigned number = 0;
     while (std::getline(in, line)) {
@@ -38,6 +44,14 @@ int main(int argc, char** argv) try {
         } else if (op == "stairs" && !stair_id) {
             row >> stair_id;
             if (!stair_id) row.setstate(std::ios::failbit);
+        } else if (op == "omit_scenery") {
+            Word id=0;
+            row >> id;
+            omit_scenery.push_back(id);
+        } else if (op == "courtyard_gate") {
+            Gate gate{};
+            row >> gate.x >> gate.y >> gate.bank >> gate.id;
+            gates.push_back(gate);
         } else if (op == "passage") {
             Passage p{};
             row >> p.x >> p.y >> p.width >> p.height >> p.bank >> p.pattern;
@@ -54,6 +68,14 @@ int main(int argc, char** argv) try {
     }
     if (!in.eof() || sources.empty()) throw std::runtime_error("missing or unreadable source layout");
     auto world = compile(width, height, sources);
+    for (Word id:omit_scenery) {
+        auto it=std::find_if(world.events.begin(),world.events.end(),[&](const Event& e){return e.id==id;});
+        if (it==world.events.end() || action_for(*it)!=Action::scenery || it->family!=Family::town ||
+            it->behavior!=0xbf || it->changes[0].size())
+            throw std::runtime_error("expected a decorative town picture");
+        world.events.erase(it);
+    }
+    for (auto g:gates) courtyard_gate(world,g.x,g.y,g.bank,g.id);
     for (auto p : passages) {
         if (!p.width || !p.height || p.x >= width || p.y >= height ||
             p.width > width-p.x || p.height > height-p.y)

@@ -269,6 +269,8 @@ private:
     Hurt hurt;
     int pending_kind=0,hitter_x=0;
     Word palette_script=0,palette_start=0;
+    struct DebrisBurst { int x,y; Word bank; Family family; };
+    std::optional<DebrisBurst> falling_debris;
     int swing=-1, recovery=0, pending_damage=0, pending_time=0;
     Buttons buttons;
     bool secret_pad=false;

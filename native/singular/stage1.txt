@@ -15,4 +15,8 @@ passage 254 42 2 9 2 288
 passage 286 64 1 8 5 319
 # World spawn (feet), then derive stair paths from the joined terrain.
 start 1 32 416
+# Courtyard wall and the burning approach.
+# Remove the last red tree where the town opens into the courtyard.
+omit_scenery 317
+courtyard_gate 396 25 3 6
 stairs 10

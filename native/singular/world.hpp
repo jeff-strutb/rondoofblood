@@ -7,7 +7,7 @@
 namespace singular {
 using Word = std::uint32_t;
 constexpr Word tile_size = 8;
-enum class Target : Word { colour, wave, vertical };
+enum class Target : Word { colour, wave, vertical, pattern };
 struct Track {
     Target target;
     Word index, ticks;
@@ -21,7 +21,7 @@ struct ScrollBand {
     Word left,right,top,bottom,period,travel,rate; // rate in eighths of camera movement
     Word speed=0; // automatic movement in 1/256 pixels per tick
     std::array<std::int16_t,8> wave{};
-    int offset(int camera,std::uint64_t tick) const;
+    int offset(int camera,std::uint64_t tick,unsigned fraction=0) const;
 };
 struct Graphics {
     Word id;

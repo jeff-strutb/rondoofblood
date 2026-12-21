@@ -30,7 +30,7 @@ std::vector<std::uint8_t> render(const World& world, View view, Word width, Word
     struct Span { int left,right,period,offset; Word top,bottom; };
     std::vector<Span> spans;
     for (const auto& g:world.graphics) for (const auto& b:g.scroll) {
-        const int offset=b.offset(view.follow_x,world.animation_tick);
+        const int offset=b.offset(view.follow_x,world.animation_tick,view.fraction);
         spans.push_back({int(b.left),int(b.right),int(b.period),offset,b.top,b.bottom});
     }
     for (Word j = 0; j < height; ++j) {

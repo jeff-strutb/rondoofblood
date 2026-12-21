@@ -218,8 +218,20 @@ void Play::move(Input pad) {
         if (swing<0 && (pressed&4)) queued_crash=true;
         int depth=vy>=0 ? terrain.floor(x(),feet(),facing<0) : -1;
         const bool riding=platform.top && vy>=0 && depth<0;
+        auto check_debris=[&] {
+            for (int i=0;i<3;++i) {
+                const int at=x()+player_data.column_offsets[2*i+(facing<0)];
+                if (!(terrain.tile(at,feet())&8)) continue;
+                sounds.push_back(0x23);
+                const auto bank=world.terrain[world.index(at,feet())].material>>8;
+                falling_debris=DebrisBurst{px,py-6*256,bank,in_shaft ? Family::shaft : Family::town};
+                break;
+            }
+        };
+        const bool probing=!riding && depth<0 && vy>=0;
+        if (probing && !jumping) check_debris();
         Stair landing;
-        if (!riding && depth<0 && vy>=0 && terrain.can_land_on_mark(x(),feet(),scroll_y) &&
+        if (probing && terrain.can_land_on_mark(x(),feet(),scroll_y) &&
             landing.land(world,px,py,facing,held,swing>=0,swing>=0 ? attack : motion,attack_kind)) {
             if (vy/256==7) { landing_lock=6; sounds.push_back(2); }
             vx=vy=0;
@@ -231,6 +243,7 @@ void Play::move(Input pad) {
             }
             depth=0;
         }
+        if (probing && jumping) check_debris();
         if (riding || depth>=0) {
             py-=(riding ? platform.depth : depth)*256;
             const bool flipped=jumping && air.kind==1 && (swing<0 || vy>=0x700);
@@ -430,9 +443,9 @@ View Play::camera(Word width, Word height, bool overview) const {
     const int right=in_shaft && arena && arena->bridge ?
         int(arena->entry->scroll_end)+256 : int(world.width*8);
     const int follow=std::clamp(scroll_x+128-int(width)/2,0,std::max(0,right-int(width)));
-    if (!overview) return {follow,scroll_y,width,height,flash,scroll_x};
+    if (!overview) return {follow,scroll_y,width,height,flash,scroll_x,unsigned(scroll_fixed&255)};
     const auto scale=std::max((world.width*8+width-1)/width,(world.height*8+height-1)/height);
     return {(int(world.width*8)-int(width*scale))/2,(int(world.height*8)-int(height*scale))/2,
-            width*scale,height*scale,flash,scroll_x};
+            width*scale,height*scale,flash,scroll_x,unsigned(scroll_fixed&255)};
 }
 }

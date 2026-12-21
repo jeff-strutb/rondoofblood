@@ -46,13 +46,14 @@ bool Mote::step(int left,int top,int camera_speed,bool rising) {
     return true;
 }
 
-void MoteSource::update(Word& random,int before,int now) {
+void MoteSource::update(Word& random,int before,int now,SlowMode mode,Word tick) {
     const auto scroll=[&](int x) {return std::clamp(x,int(source->scroll_start),int(source->scroll_end));};
     const int left=scroll(now),speed=left-scroll(before);
     const bool early=source->slot<0x40;
     // A particle created before the pass claims its order before any
     // retirements, but only initializes on its first dispatch.
-    const bool created=early && emit(random,left,true);
+    const bool running=!timer || !skip_object(mode,0x2e,tick);
+    const bool created=early && running && emit(random,left,true);
     const auto last=particles.end()-int(created);
     particles.erase(std::remove_if(particles.begin(),last,[&](Mote& p) {
         if (!p.life) {
@@ -60,8 +61,9 @@ void MoteSource::update(Word& random,int before,int now) {
             p.life=128+(advance_random(random)&127);
             return false;
         }
+        if (skip_object(mode,0x2f,tick)) return false;
         return !p.step(left,source->effect_top,speed,!source->argument);
     }),last);
-    if (!early) emit(random,left,true);
+    if (!early && running) emit(random,left,true);
 }
 }

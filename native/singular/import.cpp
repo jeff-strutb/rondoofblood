@@ -1,6 +1,8 @@
 #include "import.hpp"
+#include "dispatch.hpp"
 #include "pieces.hpp"
 #include <stdexcept>
+#include <optional>
 extern "C" {
 #include "data/terrain_data.h"
 #include "data/system_lists_data.h"
@@ -50,7 +52,9 @@ void compile_changes(Event& e,const Placement& p,const TerrainRoute& route,Word 
         }
         return;
     }
-    const auto* piece=(e.behavior==0x97 || e.behavior==0xc2) ? &town_piece(e.argument,e.family) : nullptr;
+    std::optional<TilePieceRecord> piece;
+    if (e.behavior==0x97 || e.behavior==0xc2)
+        piece=town_piece(e.argument,e.family,e.behavior);
     const unsigned first=piece ? piece->script : (e.argument>>4)&7;
     const unsigned last=piece ? piece->breaks : 1;
     if (!scripts || first+last>=scripts->count || (p.layout!=1 && e.family!=Family::shaft))
@@ -185,9 +189,10 @@ void import_events(World& world, const Placement& p, const TerrainSection& box,c
                         g.bands.back().values.push_back(source_rgb(entry.colours[j]));
                 }
             }
-            if (spawn && (r.kind==0x29 || r.kind==0x49 || r.kind==0xad || r.kind==0xae))
+            const bool concealed=(r.kind==0x22 || r.kind==0x4e) && (r.start_arg&128);
+            if (spawn && (concealed || r.kind==0x29 || r.kind==0x49 || r.kind==0xad || r.kind==0xae))
                 world.events.back().effect_top=world.events.back().y-(r.across&255);
-            if (spawn && (r.kind==0x21 || r.kind==0x34 || r.kind==0x45 || r.kind==0xae)) {
+            if (spawn && (concealed || r.kind==0x21 || r.kind==0x34 || r.kind==0x45 || r.kind==0xad || r.kind==0xae)) {
                 const auto& source=system_sections[1];
                 if (!stage_same_route(route.stage,source.stage) || lane.entry>=source.entry_count ||
                     !source.entries[lane.entry].present || (r.kind==0x21 && !(data.records[r.kind-1].loop_flags&1)))
@@ -210,7 +215,7 @@ void import_events(World& world, const Placement& p, const TerrainSection& box,c
                     scroll.push_back({x,x+travel+256,y+64,y+72,64,travel,4});
                 }
             }
-            if (spawn && (r.kind==0x97 || r.kind==0xc2 || ((r.kind==0x22 || r.kind==0x4e) && (r.start_arg&128))))
+            if (spawn && (r.kind==0x97 || r.kind==0xc2 || concealed))
                 compile_changes(world.events.back(),p,route,world.width);
         }
     }
@@ -256,7 +261,26 @@ World compile(Word width, Word height, const std::vector<Placement>& placements)
             const auto i = (p.row + y) * width + p.column + x;
             if (world.background[i].resource) throw std::runtime_error("overlapping placements");
             world.background[i] = {p.resource, tile.tile, tile.palette};
-            world.terrain[i] = {(p.resource << 8) | kind, route->records[p.layout].values[kind]};
+            auto& terrain=world.terrain[i];
+            terrain={(p.resource << 8) | kind, route->records[p.layout].values[kind]};
+            if (p.rows) {
+                terrain.rows_left=28-y%28;
+                if (terrain.rows_left!=1) continue;
+                // Reduce the four cropped rows to the result of the downward
+                // probe. The last visible tile can still change during play.
+                Word above=0;
+                for (Word row=28;row<32;++row) {
+                    const auto below=route->sets[screen].block[(row/4)*8+(sx/4)%8];
+                    const auto index=route->blocks[below].kind[4*(row%4)+sx%4];
+                    const auto attr=route->records[p.layout].values[index];
+                    if (attr&1) {
+                        if (row==28) terrain.drop_end=DropEnd::check_last_tile;
+                        else if (!(above&5)) terrain.drop_end=DropEnd::clear;
+                        break;
+                    }
+                    above=attr;
+                }
+            }
         }
     }
     for (auto& e:world.events) if (e.family==Family::courtyard)
@@ -291,6 +315,7 @@ World compile(Word width, Word height, const std::vector<Placement>& placements)
             it = events.erase(it);
         }
     }
+    validate_streams(world);
     for (const auto& e:world.events) world.apply(e,false);
     world.animate(0,15);
     return world;

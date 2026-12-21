@@ -32,11 +32,11 @@ int main(int argc, char** argv) try {
     };
     auto play_texture=texture(400,224);
     auto overview_texture=texture(1200,672);
-    std::optional<Play> session(std::in_place,world);
+    std::optional<Play> session(std::in_place,world,Stats::new_run(),Play::StageOpening{});
     Hud hud(atlas,world);
     std::optional<Music> music(std::in_place,smoke);
     bool zoom=false,quit=false;
-    std::uint64_t tick=0, last=SDL_GetTicksNS(), accumulated=0;
+    std::uint64_t tick=session->elapsed(), last=SDL_GetTicksNS(), accumulated=0;
     bool jump=false,attack=false,crash=false;
     while (!quit) {
         SDL_Event e;
@@ -49,7 +49,12 @@ int main(int argc, char** argv) try {
                 case SDLK_C: crash=true; break;
                 case SDLK_X: attack=true; break;
                 case SDLK_SPACE: jump=true; break;
-                case SDLK_R: music->restart(); session.emplace(world); hud=Hud(atlas,world); tick=0; break;
+                case SDLK_R:
+                    music->restart();
+                    session.emplace(world,Stats::new_run(),Play::StageOpening{});
+                    hud=Hud(atlas,world);
+                    tick=session->elapsed();
+                    break;
             }
         }
         auto& play=*session;

@@ -5,6 +5,8 @@
 #include "bridge.hpp"
 #include "walker.hpp"
 #include <optional>
+#include <deque>
+#include <map>
 
 namespace singular {
 struct Input { int horizontal = 0, vertical = 0; bool jump = false, attack = false, crash = false; };
@@ -22,7 +24,7 @@ struct Hurt {
     int hit=2,previous=0,before=0,phase=0,remaining=0,vx=0,vy=0;
     void start(int state,int substate,bool from_left,int kind=2);
     std::optional<Stair> step(const World&,int& px,int& py,int facing,Animation&,
-                              unsigned held=0,int scroll_y=0);
+                              unsigned held=0,int scroll_y=0,int scroll_fraction=0);
 };
 struct Stats;
 struct Pickup {
@@ -53,6 +55,7 @@ struct Entity {
     int rest_x=0,rest_y=0,effect_top=0;
     bool flip_priority=false;
     Family family=Family::town;
+    std::uint8_t secret_sound=0;
     bool step_secret(int player_x,int player_y,unsigned pressed);
     bool step_remains(const World&);
     void start_plank(int index,int origin_y);
@@ -78,7 +81,7 @@ struct MoteSource {
     unsigned timer=0,point=0;
     std::vector<Mote> particles;
     bool emit(Word& random,int left,bool available);
-    void update(Word& random,int before,int now);
+    void update(Word& random,int before,int now,SlowMode mode=SlowMode::normal,Word tick=0);
 };
 struct FlyingHead {
     int x,y,step=1,radius=8192,height=4096,growth=0;
@@ -172,7 +175,11 @@ struct Arena {
 enum class Score { town, approach, intro, battle, clear };
 class Play {
 public:
-    explicit Play(World&,Stats initial=Stats::new_run());
+    struct StageOpening { Word seed=0; };
+    explicit Play(World&,Stats initial=Stats::new_run(),std::optional<StageOpening> opening={});
+    Word elapsed() const { return tick; }
+    Word random_state() const { return random; }
+    int horizontal_scroll() const { return scroll_fixed; }
     bool alternate_route() const { return in_shaft; }
     Score score() const;
     const auto& sound_commands() const { return sounds; }
@@ -183,6 +190,8 @@ public:
     void step(Input);
     int x() const { return px / 256; }
     int feet() const { return py / 256; }
+    struct PlayerState { int state,phase; };
+    PlayerState player_state() const;
     struct Kinematics { int x,y,vx,vy; };
     Kinematics kinematics() const { return {px,py,vx,vy}; }
     int pose() const;
@@ -196,7 +205,8 @@ public:
     bool on_ground() const { return grounded; }
     View camera(Word width, Word height, bool overview) const;
     bool slowed() const { return stopwatch.active; }
-    const Arena* active_arena() const { return arena ? &*arena : nullptr; }
+    const Arena* active_arena() const;
+    const auto& encounters_by_area() const { return arenas; }
     Word shaft_phase() const { return in_shaft ? (scroll_y-int(shaft_gate->destination.top))&15 : 0; }
     Word wave() const { return water_phase; }
 private:
@@ -207,8 +217,8 @@ private:
             sounds.push_back(damage.sound);
     }
     void award(int points) { if (counters.add_points(points)) sounds.push_back(0x52); }
-    std::optional<Arena> arena;
-    void update_arena();
+    std::deque<Arena> arenas;
+    void update_arena(Arena&);
     void update_bridge(Arena&);
     void update_reward(Arena&);
     Activation activation;
@@ -265,7 +275,9 @@ private:
     Air air;
     Animation motion,attack;
     Word tick=0,random=0;
-    void encounters(int previous_scroll,bool scrolling=false);
+    std::map<std::pair<Word,Word>,Word> ambient_random;
+    Word& effect_random(const Event& source);
+    void encounters(int previous_scroll,bool scrolling=false,bool opening=false);
     void update_chains(unsigned& loose);
     void contact(const Entity&);
     Word enemy_drop(const Entity&,int camera,Word kind);

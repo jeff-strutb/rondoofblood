@@ -114,7 +114,8 @@ bool Stair::step(const World& world,int& px,int& py,int& facing,unsigned held,An
     } else if (phase==4) {
         if (!--a.timer) { a.start(1); return false; }
     } else {
-        latched|=bool(pressed&2);
+        if (pressed&1) latched=false;
+        else latched|=bool(pressed&2);
         auto before=a.step;
         vx=vy=0;
         a.tick();

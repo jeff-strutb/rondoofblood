@@ -105,7 +105,9 @@ unsigned reference_pad(unsigned held) {
 #include "system/tile_script.h"
 #include "audio/audio.h"
 static unsigned char (*terrain_at)(int,int);
+static unsigned char (*scroll_grid)(int,int);
 TerrainPoint stage_tile_read(uint16_t x,uint16_t y) {
+    if (terrain_at==scroll_grid && scroll_grid) x+=scroll_level_x(0);
     return (TerrainPoint){terrain_at((int16_t)x,(int16_t)y),x&7,y&7};
 }
 static int script_item;
@@ -153,6 +155,13 @@ WalkerResult reference_walker_tick(int x,int y,int hit) {
 }
 
 #include "object/stage2_a_walker_own.h"
+void reference_throw(int x,int y,int vx,int vy,unsigned char (*terrain)(int,int)) {
+    reference_walker_start(0,0,0,terrain);
+    Object* o=&g.objects[0x31];
+    o->kind=0x32;
+    o->state=3;
+    o->x=x; o->y=y; o->vx=vx; o->vy=vy;
+}
 BlockResult reference_block_tick(int hit) {
     Object* o=&g.objects[0x31];
     if (!o->kind) return (BlockResult){0};
@@ -166,6 +175,7 @@ BlockResult reference_block_tick(int hit) {
 #include "object/item_views.h"
 #include "object/stage2.h"
 WallResult reference_wall(unsigned argument) {
+    sound_count=0;
     g=(State){0};
     g.stage.level=1;
     object_tables_select(OBJECT_TABLES_STAGE2);
@@ -306,6 +316,8 @@ TerrainResult reference_terrain(int x,int feet,int left,int posture,unsigned cha
 }
 
 #include "player/player_camera_internal.h"
+#include "player/player_camera.h"
+void maria_read_columns(void) { abort(); }
 PlayerWallProbe maria_wall(uint8_t side) { abort(); }
 bool maria_floor(void) { abort(); }
 MoveResult reference_move(int px,int py,int vx,int vy,int posture,unsigned char (*terrain)(int,int)) {
@@ -315,9 +327,7 @@ MoveResult reference_move(int px,int py,int vx,int vy,int posture,unsigned char 
     o->x=px; o->y=py-22*256;
     o->state=posture==2 ? STATE_AIR : posture==1 ? STATE_FALL : STATE_STAND;
     o->vx=vx; o->vy=vy;
-    player_move_y_if_moving();
-    if ((vx<0 && !player_wall_left()) || (vx>0 && !player_wall_right()))
-        object_apply_velocity_x(0);
+    player_camera_frame();
     return (MoveResult){o->x,o->y+22*256,o->vx};
 }
 
@@ -491,10 +501,21 @@ void tile_words_put(unsigned tile,unsigned word,const uint16_t *words,unsigned c
     ++water.writes;
 }
 
+void reference_place(int x,int feet) {
+    richter()->x=x*256;
+    richter()->y=(feet-22)*256;
+}
 void reference_ground_start(unsigned char (*terrain)(int,int)) {
+    scroll_grid=NULL;
     g=(State){0}; terrain_at=terrain;
     richter()->x=152*256; richter()->y=178*256;
     player_stand();
+}
+void reference_follow(int scroll,int limit) {
+    scroll_grid=terrain_at;
+    richter()->x-=scroll*256;
+    g.scroll_x[0]=scroll*256;
+    g.scroll_x_max=limit;
 }
 #include "player/player_objects_internal.h"
 void reference_death_start(int x,int y,int left) {
@@ -622,11 +643,15 @@ GroundResult reference_ground(unsigned held) {
     testing_use=1;
     player_frame();
     testing_use=0;
-    player_move_y_if_moving();
-    if ((o->vx<0 && !player_wall_left()) || (o->vx>0 && !player_wall_right()))
-        object_apply_velocity_x(0);
+    player_camera_frame();
     if (g.objects[3].kind) player_whip_frame(3);
-    return (GroundResult){object_px_x(o),o->facing_left,o->state,SUBSTATE(o),o->frame,g.objects[3].frame,g.objects[3].hitbox_on,object_px_y(o)+22,o->x,o->y+22*256,o->vx,o->vy};
+    int x=o->x;
+    if (scroll_grid && terrain_at==scroll_grid) {
+        g.scroll_x[0]+=g.step_x[0];
+        g.x_hi_screen[0]=g.scroll_x[0]>>16;
+        x+=g.scroll_x[0];
+    }
+    return (GroundResult){x/256,o->facing_left,o->state,SUBSTATE(o),o->frame,g.objects[3].frame,g.objects[3].hitbox_on,object_px_y(o)+22,x,o->y+22*256,o->vx,o->vy};
 }
 
 WhipResult reference_whip(int tick,int state,int left,int pressed,int hit) {
@@ -686,6 +711,7 @@ HurtResult reference_hurt_mark(int x,int feet,int left,int held,unsigned char (*
     player_set_state(STATE_HURT,2);
     g.pad_held=held;
     player_state_hurt();
+    player_camera_frame();
     return (HurtResult){o->x,o->y+22*256,o->vx,o->vy,o->state,SUBSTATE(o),o->frame};
 }
 HurtResult reference_hurt(int kind,int tick,int state,int phase,int left,int feet,unsigned char (*terrain)(int,int)) {
@@ -704,9 +730,7 @@ HurtResult reference_hurt(int kind,int tick,int state,int phase,int left,int fee
     if (o->state==STATE_HURT) player_state_hurt();
     else if (o->state==STATE_LAND_CROUCH) player_state_land_crouch();
     else abort();
-    player_move_y_if_moving();
-    if ((o->vx<0 && !player_wall_left()) || (o->vx>0 && !player_wall_right()))
-        object_apply_velocity_x(0);
+    player_camera_frame();
     return (HurtResult){o->x,o->y+22*256,o->vx,o->vy,o->state,SUBSTATE(o),o->frame};
 }
 
@@ -890,6 +914,7 @@ RemainsResult reference_remains(int tick,int piece,int left,unsigned char (*terr
     return (RemainsResult){part->x,part->y,part->vx,part->vy,part->frame,part->kind,g.objects[0x32].kind==0x50};
 }
 PassageResult reference_passage(unsigned argument,int pass) {
+    sound_count=0;
     Object* o=&g.objects[0x24];
     if (!pass) {
         g=(State){0};
@@ -908,6 +933,7 @@ PassageResult reference_passage(unsigned argument,int pass) {
     return (PassageResult){o->x,o->y,script_item,g.pieces_broken,o->kind,count,o->invuln_timer};
 }
 SecretResult reference_secret(int tick,int x,int y,int pressed) {
+    sound_count=0;
     Object* o=&g.objects[0x29];
     if (!tick) {
         g=(State){0};

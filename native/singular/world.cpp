@@ -9,7 +9,7 @@
 namespace singular {
 namespace {
 constexpr Word magic = 0x4c475353; // SSGL
-constexpr Word version = 9;
+constexpr Word version = 10;
 constexpr Word max_colours=1u<<24;
 constexpr Word max_events = 1u << 20;
 
@@ -64,6 +64,13 @@ void validate(const World& w) {
     for (auto t : w.background)
         require((!t.resource || (ids.count(t.resource) && t.palette<palettes.at(t.resource))) && t.pattern < 2048,
                 "invalid tile reference");
+    for (std::size_t i=0;i<n;++i) {
+        const auto& cell=w.terrain[i];
+        require(cell.rows_left<=28 && cell.rows_left<=w.height-i/w.width &&
+                (cell.rows_left<=1 || w.terrain[i+w.width].rows_left==cell.rows_left-1) &&
+                (cell.rows_left==1 || cell.drop_end==DropEnd::blocked) &&
+                cell.drop_end<=DropEnd::clear,"invalid stair probe");
+    }
     ids.clear();
     for (const auto& e : w.events) {
         require(e.id && ids.insert(e.id).second, "invalid or duplicate event ID");
@@ -109,7 +116,9 @@ std::size_t World::index(Word x, Word y) const {
 void World::apply(const Event& event,unsigned pass) {
     for (const auto& c:event.changes.at(pass)) {
         background.at(c.index)=c.tile;
-        terrain.at(c.index)=c.terrain;
+        auto& cell=terrain.at(c.index);
+        cell.material=c.terrain.material;
+        cell.attribute=c.terrain.attribute;
     }
 }
 
@@ -138,7 +147,7 @@ void World::write(std::ostream& out) const {
     };
     put(magic); put(version); put(width); put(height); put(Word(events.size())); put(Word(graphics.size()));
     for (auto t : background) { put(t.resource); put(t.pattern); put(t.palette); }
-    for (auto t : terrain) { put(t.material); put(t.attribute); }
+    for (auto t : terrain) { put(t.material); put(t.attribute); put(t.rows_left); put(Word(t.drop_end)); }
     for (const auto& e : events) {
         put(e.id); put(Word(e.type)); put(e.x); put(e.y);
         put(e.width); put(e.height); put(e.behavior); put(e.argument);
@@ -190,7 +199,7 @@ World World::read(std::istream& in) {
     require(get() == magic && get() == version, "unsupported world format");
     const Word w = get(), h = get(), count = get(), banks = get();
     require(count <= max_events, "too many events");
-    const auto bytes = cells(w,h) * std::uint64_t(20) + count * std::uint64_t(96)
+    const auto bytes = cells(w,h) * std::uint64_t(28) + count * std::uint64_t(96)
         + banks * std::uint64_t(4 * (5 + 512 + 2048 * 8));
     const auto start = in.tellg();
     in.seekg(0, std::ios::end);
@@ -198,7 +207,7 @@ World World::read(std::istream& in) {
     in.seekg(start);
     World world(w,h);
     for (auto& t : world.background) t = {get(), get(), get()};
-    for (auto& t : world.terrain) t = {get(), get()};
+    for (auto& t : world.terrain) t = {get(), get(), get(), DropEnd(get())};
     world.events.resize(count);
     for (auto& e : world.events) {
         e = {get(), Type(get()), get(), get(), get(), get(), get(), get(),

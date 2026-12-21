@@ -63,6 +63,32 @@ The traversal test uses movement and attack inputs to cross both joins in both
 directions. The combat test checks attack timing, damage, collection,
 backtracking and zoom. These are integration checks. Stage 1 still needs gameplay validation.
 
+## Frame comparisons with the original game
+
+CTest runs the original C game headlessly, then feeds the same inputs to
+the connected map. Each line of a tests/*.pads file gives a decimal tick
+count and a hexadecimal controller mask. The first tick is the first
+controllable frame. The connected simulation advances its population and
+random sequence through the original opening timing before that tick.
+Only the test harness selects the original town entrance.
+
+Eight runs cover 3,395 frames across the street and town. They exercise
+idle movement, wall contact, three random seeds for street combat, an
+extended fight, stair traversal and the hidden town trigger. The checks
+include Richter's fixed-point position and velocity, state, pose, whip,
+inventory, score, random sequence, sound commands and selected objects.
+The town run requires a thrown block to cross into the street. Once the
+original room runs out of terrain, the comparison uses the original C
+block routine on the connected grid to check vertical motion. The secret
+run requires the hidden animation to appear and compares its position,
+frame, step and timer.
+
+These scripts do not cover an uninterrupted Stage 1 clear, every object
+handler or rendered pixels. The town camera can move across the former
+boundary, and lights can remain active beyond the original removal range.
+The two bosses keep independent encounter state. The overlap test checks
+that activating another encounter preserves the first.
+
 ## Original routine comparisons
 
 Run `(cd build/singular && ./compare)` from the repository root. This test links the
@@ -81,7 +107,10 @@ multipart enemy, its three projectile paths, the flyer spawner, flight
 motion and the delay between a whip hit and the first debris frame. The stair cases compare the original climb
 handlers on all seven paths, including reversals, pauses, attacks, drop
 checks and airborne landings with and without a whip swing. Knockback
-landings use the original hurt routine. The town tests strike each of
+landings use the original hurt routine. Drop tests sweep every pixel of
+the seven stairs at three camera heights against the uncropped source.
+Another 1,080 input sequences compare stair catches, jumps, drops and
+whip timing frame by frame. The town tests strike each of
 six breakable sections on the compiled terrain with other spawns disabled.
 Three need two strikes. The tests check the intermediate opening and restart.
 The middle-town tests compare the flying head's orbit, attack response,
@@ -165,7 +194,7 @@ One directive per line, decimal fields, # comments.
   Bounds are half-open pixel rectangles. A point occupies one pixel.
   Type values follow the Type enum in world.hpp.
 
-## Binary version 9
+## Binary version 10
 
 All fields are unsigned little-endian 32-bit integers. The header holds
 the four bytes SSGL, version, tile width, tile height, event count and graphics bank count.
@@ -173,9 +202,14 @@ Two row-major grids follow, each with width times height records.
 
 1. Background cells hold resource, pattern, palette. Zero resource means
    unassigned. Pattern and palette index the resource’s graphics bank.
-2. Terrain cells hold material and initial collision attribute. Material
+2. Terrain cells hold material, initial collision attribute, visible rows remaining
+   and the result of a stair probe past the last visible row. Material
    combines the resource key in the high 24 bits with the original terrain
    kind in the low byte to retain independently mutable terrain.
+   On cropped strips the row count includes the current tile. The probe
+   result records whether the hidden rows block descent, require checking
+   the last visible tile, or allow descent. Probes always read live
+   terrain for visible tiles, independently of camera movement.
 
 The next array holds events in order. Each record contains ID, type,
 x, y, width, height, behavior, argument, resource, handler, slot, flags

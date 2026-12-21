@@ -90,6 +90,29 @@ int main() {
                     throw std::runtime_error("courtyard tile script");
             }
         };
+        // Exercise overlapping activation windows without moving the actual
+        // map. A second, lower boss comes into range during the approach.
+        {
+            auto adjacent=copy;
+            auto bridge=std::find_if(adjacent.events.begin(),adjacent.events.end(),[](const Event& e){
+                return e.family==Family::bridge && e.behavior==0x24;
+            });
+            if (bridge==adjacent.events.end()) throw std::runtime_error("missing bridge boss");
+            bridge->x=3550; bridge->y=450;
+            bridge->scroll_start=3418; bridge->scroll_end=3674;
+            Play approach(adjacent);
+            const auto* first=approach.active_arena();
+            if (!first || first->bridge) throw std::runtime_error("wrong initial arena");
+            for (int t=0;t<250;++t) {
+                approach.step({1});
+                if (approach.active_arena()!=first) throw std::runtime_error("arena replaced");
+            }
+            const auto& areas=approach.encounters_by_area();
+            if (areas.size()!=2 || !first->boss.state || !areas.back().bridge ||
+                areas.back().bridge->head.state)
+                throw std::runtime_error("neighboring boss activation");
+            approach.actors(atlas);
+        }
         Play fight(copy);
         Hud panel(atlas,copy);
         bool saw_shot=false,entered=false;
@@ -255,7 +278,7 @@ int main() {
         if (changed!=3) throw std::runtime_error("missing concealed walker");
     };
     check_scenery(false);
-    Play p(world);
+    Play p(world,Stats::new_run(),Play::StageOpening{});
     unsigned ticks=0;
     Word defeated=0,kills=0;
     bool pictured=false,emerged=false,burst=false;
@@ -302,7 +325,8 @@ int main() {
             }
         }
         p.step(pad);
-        world.animate(++ticks,p.wave());
+        ++ticks;
+        world.animate(p.elapsed(),p.wave());
         for (const auto& e:p.entities()) {
             if (e.role==Role::serpent) {
                 if (!pictured && e.serpent.head.frame && e.x()-p.x()<130) {

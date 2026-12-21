@@ -63,7 +63,7 @@ int main(int argc, char** argv) try {
             const auto& t = world.background[i];
             if (t.resource != p.bank || t.pattern != p.pattern || world.terrain[i].attribute != 3)
                 throw std::runtime_error("passage does not match source gate");
-            world.terrain[i] = {};
+            world.terrain[i].material=world.terrain[i].attribute=0;
         }
     }
     if (stair_id) {

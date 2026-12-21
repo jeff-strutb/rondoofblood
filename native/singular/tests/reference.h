@@ -58,6 +58,7 @@ typedef struct { int x,y,vx,vy,state,phase,frame,timer,step,dx,dy,w,h,alive; } W
 void reference_walker_start(int x,int y,unsigned arg, unsigned char (*terrain)(int,int));
 WalkerResult reference_walker_tick(int x,int y,int hit);
 typedef struct { int x,y,vx,vy,state,frame,timer,step,bounces,count,alive; } BlockResult;
+void reference_throw(int x,int y,int vx,int vy,unsigned char (*terrain)(int,int));
 BlockResult reference_block_tick(int hit);
 typedef struct { int x,y,vx,vy,state,frame,timer,angle,delay,taken,hearts,alive,kind,score,add,stock,picture,item,first_use; } PickupResult;
 void reference_item_start(int held,int left);
@@ -77,6 +78,8 @@ int reference_drop(int x,int feet,unsigned char (*terrain)(int,int));
 ClimbResult reference_mark(int x,int feet,int left,int held,int strike,unsigned char (*terrain)(int,int));
 ClimbResult reference_climb(int x,int feet,int left,int held,unsigned char (*terrain)(int,int));
 typedef struct {int x,left,state,phase,frame,whip,hitbox,feet,px,py,vx,vy;} GroundResult;
+void reference_place(int x,int feet);
+void reference_follow(int scroll,int limit);
 void reference_ground_start(unsigned char (*terrain)(int,int));
 GroundResult reference_ground(unsigned held);
 void reference_equip(int item,int hearts);

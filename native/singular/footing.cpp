@@ -9,15 +9,36 @@ Word Footing::tile(int x,int y) const {
     return world.terrain[world.index(x,y)].attribute;
 }
 
-// Stage 1 uses the ordinary ladder check in camera modes 0, 12 and 13.
-bool Footing::can_drop(int x,int feet,int camera_y) const {
+bool Footing::can_land_on_mark(int x,int feet,int camera_y) const {
     const int y=feet-22;
-    if (unsigned(y-camera_y)>=0xb0) return false;
-    for (int reach=24;y+reach<camera_y+256;reach+=8) {
-        if (tile(x,y+reach)&1)
-            return reach!=24 && !(tile(x,y+reach-8)&5);
+    if (unsigned(x)>=world.width*8 || unsigned(y)>=world.height*8) return false;
+    const auto rows=world.terrain[world.index(x,y)].rows_left;
+    // Both original marked-floor probes skip the first sixteen pixels.
+    return rows ? rows<=26 : y-camera_y>=16;
+}
+
+bool Footing::stair_drop(int x,int feet,int camera_y) const {
+    const int y=feet-22;
+    if (unsigned(x)>=world.width*8 || unsigned(y)>=world.height*8) return false;
+    const auto index=world.index(x,y);
+    const auto rows=world.terrain[index].rows_left;
+    if (!rows) {
+        if (unsigned(y-camera_y)>=0xb0) return false;
+        for (int reach=24;y+reach<camera_y+256;reach+=8) {
+            if (tile(x,y+reach)&1)
+                return reach!=24 && !(tile(x,y+reach-8)&5);
+        }
+        return false;
     }
-    return false;
+    if (rows<=6) return false; // player centre at or below source Y 0xb0
+    for (Word offset=3;offset<rows;++offset) {
+        const auto cell=index+offset*world.width;
+        if (world.terrain[cell].attribute&1)
+            return offset!=3 && !(world.terrain[cell-world.width].attribute&5);
+    }
+    const auto& last=world.terrain[index+(rows-1)*world.width];
+    return last.drop_end==DropEnd::clear ||
+           (last.drop_end==DropEnd::check_last_tile && !(last.attribute&5));
 }
 
 int Footing::floor(int x,int feet,bool left,bool check_above) const {
@@ -40,7 +61,7 @@ int Footing::wall(int x,int feet,bool left,Posture posture) const {
     return -1;
 }
 
-void Footing::move(int& px,int& py,int& vx,int vy,bool left_facing,bool jumping,bool falling) const {
+void Footing::move(int& px,int& py,int vx,int vy,bool left_facing,bool jumping,bool falling) const {
     // Follow mode corrects floor penetration before the horizontal move.
     py=std::max(22*256,py+vy);
     if (vy>0) py-=std::max(0,floor(px/256,py/256,left_facing))*256;
@@ -48,19 +69,17 @@ void Footing::move(int& px,int& py,int& vx,int vy,bool left_facing,bool jumping,
     if (!vx) return;
     const bool left=vx<0;
     const auto posture=jumping || falling ? Posture::airborne : Posture::standing;
-    const int depth=wall(px/256,feet,left,posture);
+    // Wall correction snaps the player to a whole screen pixel. The
+    // fractional part of the logical scroll remains in world coordinates.
+    const int x=(px-scroll_fraction)/256;
+    const int depth=wall(x,feet,left,posture);
     if (depth<0) px+=vx;
-    else if (jumping) {
-        if (vy>=0) vx=0;
-    } else {
-        int x=px/256;
+    else if (!jumping) {
         int pushed=x+(left ? 7-depth : -depth);
-        px=(wall(pushed,feet,!left,posture)<0 ? pushed : x)*256;
-        vx=0;
+        px=(wall(pushed,feet,!left,posture)<0 ? pushed : x)*256+scroll_fraction;
     }
     // Apply the edge limits once, at the outer bounds of the world.
     int bounded=std::clamp(px,16*256,(int(world.width*8)-16)*256);
-    if (bounded!=px) vx=0;
     px=bounded;
 }
 int Footing::drift(bool left) const { return player_data.fall_drift_speeds[left]; }

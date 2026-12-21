@@ -11,9 +11,9 @@ void Hurt::start(int state,int substate,bool from_left,int kind) {
     phase=0; active=true;
 }
 
-std::optional<Stair> Hurt::step(const World& world,int& px,int& py,int facing,Animation& pose,unsigned held,int scroll_y) {
+std::optional<Stair> Hurt::step(const World& world,int& px,int& py,int facing,Animation& pose,unsigned held,int scroll_y,int scroll_fraction) {
     sound=0;
-    Footing terrain{world};
+    Footing terrain{world,0,0,scroll_fraction};
     auto ground=[&](bool above) {
         return terrain.floor(px/256,py/256,facing<0,above);
     };
@@ -99,7 +99,7 @@ std::optional<Stair> Hurt::step(const World& world,int& px,int& py,int facing,An
             phase=4; pose.start(7); vx=vy=0;
         } else {
             Stair landing;
-            if (vy>=0 && py/256-22-scroll_y>=16 &&
+            if (vy>=0 && terrain.can_land_on_mark(px/256,py/256,scroll_y) &&
                 landing.land(world,px,py,facing,held,false,pose)) {
                 sound=2;
                 active=false;

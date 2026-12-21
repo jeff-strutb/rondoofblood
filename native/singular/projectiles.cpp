@@ -369,7 +369,13 @@ bool Projectile::tick(int x,int y,int facing,unsigned attack_step,bool hurt,bool
 }
 
 bool Stopwatch::skips(unsigned kind,unsigned wave,Family family) const {
-    if (!active) return false;
+    return skip_object(mode(),
+                       kind,wave,family);
+}
+
+bool skip_object(SlowMode mode,unsigned kind,unsigned wave,Family family) {
+    if (mode==SlowMode::normal) return false;
+    const bool crash=mode==SlowMode::strong;
     const auto& tables=object_tables(family);
     const auto pace=tables.records[(kind-1)&127].pace;
     const auto row=crash ? (pace&96)>>2 : pace&24;

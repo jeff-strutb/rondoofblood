@@ -142,8 +142,7 @@ add_test(NAME combat COMMAND combat_test)
 # Reference routines are linked exclusively into the differential tests.
 set(original ${CMAKE_CURRENT_SOURCE_DIR}/../rondo)
 file(GLOB object_tables CONFIGURE_DEPENDS ${original}/gen/object_tables_stage*_data.c)
-add_executable(compare
-    tests/compare.cpp
+add_library(reference STATIC
     tests/reference.c
     ${original}/src/object/stage2s_boss.c
     ${original}/src/object/stage2s_kinds.c
@@ -207,6 +206,7 @@ add_executable(compare
     ${original}/src/player/player_input.c
     ${original}/src/player/player_air.c
     ${original}/src/system/pad.c
+    ${original}/src/player/player_camera.c
     ${original}/src/player/player_camera_move.c
     ${original}/src/player/player_moves.c
     ${original}/src/object/stage2_a.c
@@ -222,13 +222,48 @@ add_executable(compare
     ${original}/gen/player_data.c
     ${original}/gen/stage2_data.c
     ${object_tables})
+target_include_directories(reference PRIVATE . ${original}/src ${NPCE_ROOT}/include)
+add_executable(compare tests/compare.cpp)
 target_include_directories(compare PRIVATE . ${original}/src ${NPCE_ROOT}/include)
-target_compile_options(compare PRIVATE -ffunction-sections -fdata-sections)
+target_compile_options(reference PRIVATE -ffunction-sections -fdata-sections)
 if(APPLE)
-    target_link_options(compare PRIVATE -Wl,-dead_strip)
+    target_link_options(reference INTERFACE -Wl,-dead_strip)
 else()
-    target_link_options(compare PRIVATE -Wl,--gc-sections)
+    target_link_options(reference INTERFACE -Wl,--gc-sections)
 endif()
-target_link_libraries(compare PRIVATE importer)
-add_dependencies(compare stage1 poses)
+target_link_libraries(compare PRIVATE reference importer)
+add_dependencies(compare stage1 stage1_fixture poses)
 add_test(NAME reference_comparison COMMAND compare)
+
+# Run the complete original simulation in its own process. Its State and
+# object tables must never be shared with the game or the comparison reader.
+file(GLOB_RECURSE baseline_sources CONFIGURE_DEPENDS "${original}/src/*.c")
+list(REMOVE_ITEM baseline_sources "${original}/src/system/main.c" "${original}/src/system/dev_record.c")
+file(GLOB baseline_tables CONFIGURE_DEPENDS "${original}/gen/*.c")
+set(run_format "${CMAKE_CURRENT_SOURCE_DIR}/../../tests/rondo/runs/trace")
+add_executable(original_run tests/original_run.c ${baseline_sources} ${baseline_tables}
+    ${run_format}/rondo_trace.c)
+target_include_directories(original_run PRIVATE ${original}/src ${run_format})
+target_compile_definitions(original_run PRIVATE RONDO_DEV RONDO_STOP_ON_FAULT)
+target_link_libraries(original_run PRIVATE npce npce_font)
+add_executable(run_comparison tests/run_compare.cpp)
+target_link_libraries(run_comparison PRIVATE reference importer)
+target_include_directories(run_comparison PRIVATE ${original}/src ${NPCE_ROOT}/include)
+add_dependencies(run_comparison stage1 original_run)
+function(trace_test name script seed entry)
+    add_test(NAME original_${name} COMMAND original_run
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/${script}.pads" ${name}.trace)
+    set_tests_properties(original_${name} PROPERTIES FIXTURES_SETUP ${name}_trace TIMEOUT 30
+        ENVIRONMENT "PORT_RESDIR=${original}/assets;RONDO_START_STAGE=2;RONDO_START_SECTION=${entry};RONDO_START_ENTRY=${entry};RONDO_START_RANDOM=${seed},0")
+    add_test(NAME compare_${name} COMMAND run_comparison ${name}.trace ${seed} ${entry}
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/${script}.pads" ${script})
+    set_tests_properties(compare_${name} PROPERTIES FIXTURES_REQUIRED ${name}_trace)
+endfunction()
+trace_test(idle idle 0 0)
+trace_test(wall wall 0 0)
+trace_test(street street 0 0)
+trace_test(street_a street 123456789 0)
+trace_test(street_b street 987654321 0)
+trace_test(fight fight 0 0)
+trace_test(town town 0 1)
+trace_test(secret secret 0 1)

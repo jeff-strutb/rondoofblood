@@ -48,11 +48,14 @@ struct Projectile {
     bool tick(int x,int y,int facing,unsigned attack_step,bool hurt,bool deflected,
               int scroll_x,int scroll_y);
 };
+enum class SlowMode { normal, watch, strong };
+bool skip_object(SlowMode mode,unsigned kind,unsigned wave,Family family=Family::town);
 struct Stopwatch {
     std::array<Projectile,12> pieces{};
     bool active=false,crash=false;
     struct Target { int x,y; };
     void update(unsigned start,Target target);
+    SlowMode mode() const { return !active ? SlowMode::normal : crash ? SlowMode::strong : SlowMode::watch; }
     bool skips(unsigned kind,unsigned wave,Family family=Family::town) const;
 };
 struct Spark {

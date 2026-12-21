@@ -1,6 +1,7 @@
 #include "world.hpp"
 #include "import.hpp"
 #include "activation.hpp"
+#include "dispatch.hpp"
 #include <algorithm>
 #include <fstream>
 #include <stdexcept>
@@ -50,6 +51,29 @@ int main() {
 
     std::ifstream game("stage1.world",std::ios::binary);
     auto connected=World::read(game);
+    validate_streams(connected);
+    auto reject=[](const World& bad) {
+        try { validate_streams(bad); }
+        catch (const std::runtime_error&) { return; }
+        throw std::runtime_error("unmapped or unpaired record accepted");
+    };
+    for (const auto type:{Type::object,Type::trigger}) {
+        auto bad=connected;
+        auto it=std::find_if(bad.events.begin(),bad.events.end(),
+            [type](const Event& e){return e.type==type;});
+        if (it==bad.events.end()) throw std::runtime_error("missing source type");
+        it->behavior=0xff;
+        reject(bad);
+    }
+    for (const auto action:{Action::platform,Action::platform_rider}) {
+        auto bad=connected;
+        auto it=std::find_if(bad.events.begin(),bad.events.end(),[action](const Event& e){
+            return e.family==Family::shaft && action_for(e)==action;
+        });
+        if (it==bad.events.end()) throw std::runtime_error("missing platform");
+        bad.events.erase(it);
+        reject(bad);
+    }
     const auto bank=std::find_if(connected.graphics.begin(),connected.graphics.end(),
                                  [](const Graphics& g){ return g.id==5; });
     if (bank==connected.graphics.end()) throw std::runtime_error("missing shaft graphics");
@@ -95,7 +119,9 @@ int main() {
     auto has=[](const std::vector<Word>& ids,Word id){
         return std::find(ids.begin(),ids.end(),id)!=ids.end();
     };
-    if (!has(activation.advance({2048,704}),525) || has(activation.advance({2048,564}),500) ||
+    if (!has(activation.advance({2048,704}),525)) throw std::runtime_error("missing shaft activation");
+    activation.relocate();
+    if (has(activation.advance({2048,564}),500) ||
         !has(activation.advance({2048,563}),500) || has(activation.advance({2048,560}),500))
         throw std::runtime_error("wrong vertical activation edge");
 }

@@ -1,5 +1,6 @@
 #include "play.hpp"
 #include "family.hpp"
+#include "dispatch.hpp"
 #include "courtyard_data.h"
 #include "pieces.hpp"
 #include "footing.hpp"
@@ -65,6 +66,7 @@ Word frame(const Entity& e) {
 }
 
 bool Entity::step_secret(int player_x,int player_y,unsigned pressed) {
+    secret_sound=0;
     if (age==1) { rest_x=x(); rest_y=y(); return false; }
     if (!delay) {
         // The controller is at (32,128) in the original entry. The trigger
@@ -78,7 +80,9 @@ bool Entity::step_secret(int player_x,int player_y,unsigned pressed) {
         }
         return false;
     }
-    if (debris.play(stage2_data.c_wait_list)!=Sequence::ended) return true;
+    const auto result=debris.play(stage2_data.c_wait_list);
+    if (result==Sequence::changed) secret_sound=0x3b;
+    if (result!=Sequence::ended) return true;
     delay=0; debris.frame=0;
     return false;
 }
@@ -148,7 +152,7 @@ bool intersects(const Entity& e,int x,int y,int facing,const PlayerHitbox& box) 
     }
     if (e.family==Family::courtyard && e.kind==0x27) h=20;
     if (e.role==Role::masonry) {
-        const auto& piece=town_piece(e.argument,e.family);
+        const auto& piece=town_piece(e.argument,e.family,e.kind);
         w=piece.half_w;
         h=piece.half_h;
     }
@@ -178,9 +182,8 @@ Stopwatch::Target Play::clock_target() const {
         if (e.age<0 || health<0 || unsigned(sx)>=256 || unsigned(sy)>=256) return;
         unsigned slot=0x30+e.slot;
         if (e.slot<0) {
-            auto event=std::find_if(world.events.begin(),world.events.end(),
-                                    [&](const Event& a){return a.id==e.id;});
-            if (event==world.events.end()) return;
+            auto event=activation.find(e.id);
+            if (!event) return;
             slot=event->slot+offset;
         }
         if (slot<best) { best=slot; target={sx,sy}; }
@@ -194,7 +197,8 @@ Stopwatch::Target Play::clock_target() const {
         else if (e.role==Role::flyer || e.role==Role::chain_shot || (e.role==Role::spit && !e.delay))
             consider(e,e.flight.damage.health,0);
     }
-    if (arena && (arena->boss.hittable || (arena->bridge && arena->bridge->head.hit))) consider(arena->body,arena->damage.health,0);
+    for (const auto& a:arenas)
+        if (a.boss.hittable || (a.bridge && a.bridge->head.hit)) consider(a.body,a.damage.health,0);
     for (const auto& h:heads) if (h.body.debris.frame) consider(h.body,h.body.walker.damage.health,1);
     for (const auto& c:chains) consider(c.parts.back(),c.parts.back().walker.damage.health,7);
     return target;
@@ -289,9 +293,8 @@ Word Play::enemy_drop(const Entity& target,int camera,Word kind) {
             if (o.slot==2) roll.slots[11]=o.x()-camera;
             if (o.slot==3) roll.slots[12]=o.y()-scroll_y;
         } else if (o.bank==target.bank) {
-            const auto event=std::find_if(world.events.begin(),world.events.end(),
-                [&](const Event& e){return e.id==o.id;});
-            if (event==world.events.end()) continue;
+            const auto event=activation.find(o.id);
+            if (!event) continue;
             switch (event->slot) {
             case 0x10: roll.slots[0]=o.debris.step; break;
             case 0x20: roll.slots[1]=o.light.pose.timer; break;
@@ -345,6 +348,7 @@ void Play::check_gate() {
     scroll_fixed=scroll_x*unit;
     vertical_scroll=scroll_y*unit;
     platform={};
+    activation.relocate();
     in_shaft=true;
 }
 
@@ -362,8 +366,22 @@ void Play::update_reward(Arena& a) {
     }
 }
 
+const Arena* Play::active_arena() const {
+    // A nearby trigger can be in the activation window before Richter
+    // reaches it. Only the local arena owns the HUD and camera.
+    const Arena* approaching=nullptr;
+    for (const auto& a:arenas) {
+        const auto& source=*a.entry;
+        if (unsigned(feet()-22-int(source.effect_top)) >= (a.bridge ? 256u : 224u)) continue;
+        if (x()>=int(source.scroll_start) && x()<int(source.scroll_end)+256) return &a;
+        if (scroll_x<int(source.scroll_start) && scroll_x+256>int(source.scroll_start))
+            approaching=&a;
+    }
+    return approaching;
+}
+
 Score Play::score() const {
-    if (arena) {
+    if (const auto* arena=active_arena()) {
         if (arena->reward.state) return Score::clear;
         if (arena->boss.gauge || (arena->bridge && arena->bridge->gauge)) return Score::battle;
         if (arena->locked || (arena->bridge && arena->bridge->head.state==1 &&
@@ -373,16 +391,16 @@ Score Play::score() const {
     return in_shaft ? Score::approach : Score::town;
 }
 
-void Play::update_arena() {
-    if (arena && arena->bridge) {
-        if (arena->bridge->head.state || (in_shaft && x()>=int(arena->entry->scroll_start)))
-            update_bridge(*arena);
+void Play::update_arena(Arena& a) {
+    const auto& source=*a.entry;
+    const bool local=active_arena()==&a;
+    if (a.bridge) {
+        if (a.bridge->head.state || (local && in_shaft && x()>=int(source.scroll_start)))
+            update_bridge(a);
         return;
     }
-    if (!arena || (x()<int(arena->entry->x) && !arena->boss.state)) return;
-    auto& a=*arena;
     auto& b=a.boss;
-    const auto& source=*a.entry;
+    if (!b.state && (!local || x()<int(source.x))) return;
     const int start=source.scroll_start,end=source.scroll_end;
     const int now=std::clamp(scroll_x,start,end);
     if (b.state) {
@@ -390,7 +408,7 @@ void Play::update_arena() {
         b.px-=unit*(((now-start)>>band)-((a.origin-start)>>band));
     }
     a.origin=now;
-    if (!a.locked && now==end) {
+    if (local && !a.locked && now==end) {
         a.locked=true;
         for (const auto& e:world.events)
             if (e.resource==source.resource && e.family==source.family && e.behavior==0x21)
@@ -467,70 +485,48 @@ void Play::update_arena() {
         [](const CourtShot& s){return !s.alive;}),a.shots.end());
 }
 
-void Play::encounters(int previous_scroll,bool scrolling) {
+Word& Play::effect_random(const Event& source) {
+    // Decorations outside the player's source bounds stay live without
+    // consuming the random values that decide the local encounter.
+    if (x()>=int(source.scroll_start) && x()<int(source.scroll_end)+256 &&
+        unsigned(feet()-22-int(source.effect_top))<224) return random;
+    return ambient_random.try_emplace(std::make_pair(source.scroll_start,source.effect_top),random).first->second;
+}
+
+void Play::encounters(int previous_scroll,bool scrolling,bool opening) {
+    const auto mode=opening ? SlowMode::strong : stopwatch.mode();
 
     for (Word id : activation.advance({scroll_x,scroll_y})) {
-        const auto& e=*std::find_if(world.events.begin(),world.events.end(),
-            [id](const Event& e){return e.id==id;});
-        if (e.type!=Type::object && e.type!=Type::candle) continue;
+        const auto& e=activation.source(id);
         const Word kind=e.behavior&127;
-        if (e.family!=Family::town) {
-            if (e.family==Family::shaft && kind==0x17) {
-                Entity piece{Role::masonry,id,kind,e.argument,e.resource,int(e.x)*unit,int(e.y)*unit};
-                piece.family=e.family;
-                objects.push_back(piece);
-                continue;
-            }
-            if (e.family==Family::shaft && (kind==0x27 || kind==0x28)) {
-                const auto rider=std::find_if(world.events.begin(),world.events.end(),[&](const Event& r){
-                    return r.resource==e.resource && r.family==e.family && r.slot==e.slot+8 &&
-                           r.behavior==e.behavior+2;
-                });
-                if (rider==world.events.end() || e.argument>=4)
-                    throw std::runtime_error("unpaired shaft platform");
-                lifts.push_back({&e,&*rider});
-                continue;
-            }
-            if ((e.family==Family::courtyard || e.family==Family::bridge) && kind==0x24) {
-                Entity body{Role::boss,id,kind,e.argument,e.resource,int(e.x)*unit,int(e.y)*unit};
-                body.family=e.family;
-                arena=Arena{&e,body};
-                arena->damage.health=object_tables(e.family).records[kind-1].health;
-                arena->origin=e.scroll_start;
-                arena->reward.body.family=e.family;
-                if (e.family==Family::bridge) {
-                    auto& b=arena->bridge.emplace();
-                    b.head.px=body.px-int(e.scroll_start)*unit;
-                    b.head.py=body.py-int(e.effect_top)*unit;
-                } else arena->boss.py=body.py-int(e.effect_top)*unit;
-                continue;
-            }
-            if (e.family==Family::shaft && kind==0x2b) {
-                Entity cache{Role::breakable,id,kind,e.argument,e.resource,int(e.x)*unit,int(e.y)*unit};
-                cache.family=e.family;
-                cache.light.kind=kind;
-                objects.push_back(cache);
-                continue;
-            }
-            const bool scenery=(e.family==Family::courtyard && kind==0x20) ||
-                               ((e.family==Family::shaft || e.family==Family::bridge) && kind==0x2c);
-            if (!scenery && kind!=1 && !(e.family==Family::courtyard && kind==0x27)) continue;
-            Entity obj{scenery ? Role::decoration : Role::breakable,id,kind,e.argument,e.resource,
-                       int(e.x)*unit,int(e.y)*unit};
-            obj.family=e.family;
-            obj.flags=e.flags;
-            if (scenery) {
-                obj.rest_x=std::clamp(scroll_x,int(e.scroll_start),int(e.scroll_end));
-                obj.effect_top=e.scroll_start;
-                obj.rest_y=e.scroll_end;
-            }
-            if (!scenery) obj.light.kind=e.behavior;
-            objects.push_back(obj);
+        const auto action=action_for(e);
+        Role role;
+        switch (action) {
+        case Action::palette: case Action::upload: case Action::shaft_animation:
+        case Action::old_transition: case Action::old_scroll_limit:
+        case Action::water: case Action::transfer: case Action::courtyard_lock:
+        case Action::platform_rider:
+            continue;
+        case Action::platform:
+            lifts.push_back({&e,&lift_partner(world,e)});
+            continue;
+        case Action::boss: {
+            Entity body{Role::boss,id,kind,e.argument,e.resource,int(e.x)*unit,int(e.y)*unit};
+            body.family=e.family;
+            arenas.push_back(Arena{&e,body});
+            auto& arena=arenas.back();
+            arena.damage.health=object_tables(e.family).records[kind-1].health;
+            arena.origin=e.scroll_start;
+            arena.reward.body.family=e.family;
+            if (e.family==Family::bridge) {
+                auto& b=arena.bridge.emplace();
+                b.head.px=body.px-int(e.scroll_start)*unit;
+                b.head.py=body.py-int(e.effect_top)*unit;
+            } else arena.boss.py=body.py-int(e.effect_top)*unit;
             continue;
         }
-        Role role;
-        if (kind==0x29) { foreground.push_back(&e); continue; }
-        if (kind==0x2e) {
+        case Action::foreground: foreground.push_back(&e); continue;
+        case Action::motes: {
             // Both ends of the roof start the same effect.
             const bool active=std::any_of(motes.begin(),motes.end(),[&](const MoteSource& m) {
                 return m.source->resource==e.resource && m.source->progress==e.progress;
@@ -538,27 +534,33 @@ void Play::encounters(int previous_scroll,bool scrolling) {
             if (!active) motes.push_back({&e});
             continue;
         }
-        if (kind==0x49) {
+        case Action::head: {
             Entity body{Role::head,id,0x4a,0,e.resource,scroll_x*unit,int(e.effect_top)*unit};
             body.effect_top=e.effect_top;
             heads.push_back({{int(e.x),int(e.y)},body});
             continue;
         }
-        if (kind==0x35) { chains.emplace_back(e,x()); continue; }
-        if (kind==0x2b) role=Role::raft;
-        else if (kind==0x24) role=Role::serpent;
-        else if (kind==0x17 || kind==0x42) role=Role::masonry;
-        else if (kind==1 || kind==0x30 || kind==0x31) role=Role::breakable;
-        else if (kind==0x20 || kind==0x3c || kind==0x3f || kind==0x2d) role=Role::decoration;
-        else if (kind==0x4e) role=Role::walker;
-        else if (kind==0x22) role=e.argument && e.argument<128 ? Role::guard : Role::walker;
-        else if (kind==0x45) { emitters.push_back({&e,{}}); continue; }
-        else if (kind==0x21) { spawners.push_back({&e,{}}); continue; }
-        else continue;
-        objects.push_back({role,id,kind,e.argument,e.resource,int(e.x)*unit,int(e.y)*unit});
-        objects.back().flags=e.flags;
-        if (kind==0x2d) objects.back().effect_top=e.effect_top;
-        if (role==Role::breakable) objects.back().light.kind=e.behavior;
+        case Action::chain: chains.emplace_back(e,x()); continue;
+        case Action::flyer_source: emitters.push_back({&e,{}}); continue;
+        case Action::walker_source: spawners.push_back({&e,{}}); continue;
+        case Action::raft: role=Role::raft; break;
+        case Action::serpent: role=Role::serpent; break;
+        case Action::masonry: role=Role::masonry; break;
+        case Action::light: case Action::cache: role=Role::breakable; break;
+        case Action::scenery: role=Role::decoration; break;
+        case Action::walker: role=Role::walker; break;
+        case Action::guard: role=Role::guard; break;
+        }
+        Entity obj{role,id,kind,e.argument,e.resource,int(e.x)*unit,int(e.y)*unit};
+        obj.family=e.family;
+        obj.flags=e.flags;
+        if (action==Action::scenery && e.family!=Family::town) {
+            obj.rest_x=std::clamp(scroll_x,int(e.scroll_start),int(e.scroll_end));
+            obj.effect_top=e.scroll_start;
+            obj.rest_y=e.scroll_end;
+        } else if (kind==0x2d || role==Role::walker) obj.effect_top=e.effect_top;
+        if (role==Role::breakable) obj.light.kind=action==Action::cache ? kind : e.behavior;
+        objects.push_back(obj);
     }
     unsigned loose=0,released=0;
     for (const auto& obj:objects) if (obj.slot>=0) {
@@ -568,12 +570,12 @@ void Play::encounters(int previous_scroll,bool scrolling) {
             else loose|=1u<<obj.slot;
         }
     }
-    for (auto& m:motes) m.update(random,previous_scroll,scroll_x);
+    for (auto& m:motes) m.update(effect_random(*m.source),previous_scroll,scroll_x,mode,tick);
     update_chains(loose);
     update_heads(loose);
     for (auto& s : spawners) {
         const auto& e=*s.source;
-        if (s.state.initialized && stopwatch.skips(0x21,tick)) continue;
+        if (s.state.initialized && skip_object(mode,0x21,tick)) continue;
         const auto travel=[&](int x) {
             return std::clamp(x,int(e.scroll_start),int(e.scroll_end))-int(e.scroll_start);
         };
@@ -589,7 +591,7 @@ void Play::encounters(int previous_scroll,bool scrolling) {
     for (const auto& o:objects) if (o.role==Role::spit) shots|=1u<<o.flags;
     for (auto& emitter:emitters) {
         const auto& source=*emitter.source;
-        if (emitter.state.loaded && stopwatch.skips(0x45,tick)) continue;
+        if (emitter.state.loaded && skip_object(mode,0x45,tick)) continue;
         if (x()<int(source.scroll_start) || x()>=int(source.scroll_end)+256) continue;
         const bool occupied=std::any_of(objects.begin(),objects.end(),[&](const Entity& o) {
             return o.kind==0x24 && o.bank==source.resource;
@@ -617,7 +619,7 @@ void Play::encounters(int previous_scroll,bool scrolling) {
         created.push_back(drop);
     };
     step_lifts();
-    update_arena();
+    for (auto& a:arenas) update_arena(a);
     auto hurt=[&](Entity& e,EnemyHit& damage,bool& dead) {
         const bool eligible=damage.pending>=5;
         if (damage.apply(e.kind)) {
@@ -627,6 +629,10 @@ void Play::encounters(int previous_scroll,bool scrolling) {
         hit_sound(e,damage);
         if (!damage.pause) return false;
         --damage.pause;
+        // hit.c keeps the actor's own death routine running for reaction
+        // zero. loop.c counts down hurt time even when dispatch continues.
+        const auto& record=object_tables(e.family).records[e.kind-1];
+        if ((record.pace&4) || (dead && !(record.hit_status&7))) return false;
         damage.finish(0);
         if (!dead) contact(e);
         return true;
@@ -672,7 +678,7 @@ void Play::encounters(int previous_scroll,bool scrolling) {
             auto& s=e.serpent;
             if (hurt(e,s.damage,s.dead)) continue;
             const int distance=unsigned(e.x()-scroll_x)<256 ? std::abs(x()-e.x()) : 255;
-            auto action=s.state && stopwatch.skips(e.kind,tick) ? Serpent::none : s.tick(e,distance,random,tick);
+            auto action=s.state && skip_object(mode,e.kind,tick) ? Serpent::none : s.tick(e,distance,random,tick);
             if (action==Serpent::clear) { e.age=-1; continue; }
             if (action==Serpent::launch) {
                 unsigned number=0;
@@ -717,7 +723,7 @@ void Play::encounters(int previous_scroll,bool scrolling) {
             }
             hit_sound(e,e.flight.damage);
             if (e.flight.damage.health<0) continue;
-            if (e.age && stopwatch.skips(e.kind,tick)) {
+            if (e.age && skip_object(mode,e.kind,tick)) {
                 // Motion pauses while the hit test below still runs.
             } else if (source) {
                 e.flight.tick(e,camera,source->scroll_end,x(),feet()-22,facing_left());
@@ -765,19 +771,19 @@ void Play::encounters(int previous_scroll,bool scrolling) {
             continue;
         }
         if (e.role==Role::masonry) {
-            const auto& piece=town_piece(e.argument,e.family);
-            const auto& route=town_route(e.family);
+            const auto& piece=town_piece(e.argument,e.family,e.kind);
             const unsigned entry=piece.row*16+e.delay;
-            if (entry>=route.piece_entry_bytes) throw std::runtime_error("bad masonry hit");
-            const auto accepted=e.kind==0x42 ? stage2_data.c_piece_takes_hit[entry] : route.piece_entries[entry];
+            const bool passage=e.kind==0x42;
+            const auto size=passage ? std::size(stage2_data.c_piece_takes_hit) : town_route(e.family).piece_entry_bytes;
+            if (entry>=size) throw std::runtime_error("bad masonry hit");
+            const auto accepted=passage ? stage2_data.c_piece_takes_hit[entry] : town_route(e.family).piece_entries[entry];
             if (!accepted) {
                 if (e.immunity) --e.immunity;
                 else e.delay=strike_kind(e);
                 continue;
             }
-            const auto source=std::find_if(world.events.begin(),world.events.end(),
-                [&](const Event& event){return event.id==e.id;});
-            world.apply(*source,++e.breaks);
+            world.apply(activation.source(e.id),++e.breaks);
+            sounds.push_back(passage ? 0x7f : 0x19);
             int slot=0;
             for (Word row=0;row<6;++row) {
                 while (slot<16 && (loose&(1u<<slot))) ++slot;
@@ -805,6 +811,7 @@ void Play::encounters(int previous_scroll,bool scrolling) {
                 continue;
             }
             if (!piece.kind) { e.age=-1; continue; }
+            e.vx=e.vy=0;
             e.kind=piece.kind;
             e.role=Role::drop;
             e.delay=0x18;
@@ -814,14 +821,22 @@ void Play::encounters(int previous_scroll,bool scrolling) {
         if (e.role==Role::decoration) {
             if (e.family!=Family::town) {
                 const int band=e.flags&7;
-                if (arena && arena->locked && band==2) { e.age=-1; continue; }
+                if (band==2 && std::any_of(arenas.begin(),arenas.end(),[&](const Arena& a){
+                    return a.locked && a.entry->resource==e.bank && a.entry->family==e.family;
+                })) { e.age=-1; continue; }
                 const int now=std::clamp(scroll_x,e.effect_top,e.rest_y);
                 e.px+=unit*((now-e.rest_x)-((now>>band)-(e.rest_x>>band)));
                 e.rest_x=now;
                 continue;
             }
-            if (e.kind==0x3c) secret_pad=e.step_secret(x(),feet()-22,pressed);
-            else e.animate_picture(random);
+            if (e.kind==0x3c) {
+                secret_pad=e.step_secret(x(),feet()-22,pressed);
+                if (e.secret_sound) sounds.push_back(e.secret_sound);
+            }
+            else if (e.kind==0x2d && e.age==1) {
+                const auto& source=activation.source(e.id);
+                e.animate_picture(effect_random(source));
+            } else e.animate_picture(random);
             continue;
         }
         if (e.role==Role::guard || e.role==Role::walker) {
@@ -830,13 +845,16 @@ void Play::encounters(int previous_scroll,bool scrolling) {
             while (slot<16 && (loose&(1u<<slot))) ++slot;
             auto& w=e.walker;
             const bool big=e.kind==0x4e;
-            auto action=w.state && stopwatch.skips(e.kind,tick) ? Walker::none : big ? w.big(e,world,x(),vx,scroll_x,facing_left(),jumping,whip.active,buttons.history&64) :
+            // The widening view can expose windows on another floor.
+            // Keep the scenery intact until the player reaches its row.
+            if (w.state==4 && w.phase==1 && unsigned(feet()-22-e.effect_top)>=224) continue;
+            auto action=w.state && skip_object(mode,e.kind,tick) ? Walker::none : big ? w.big(e,world,x(),vx,scroll_x,facing_left(),jumping,whip.active,buttons.history&64) :
                               w.tick(e,world,x(),feet()-22,scroll_x,scroll_y,slot<16);
             if (action==Walker::conceal || action==Walker::emerge) {
-                const auto& source=*std::find_if(world.events.begin(),world.events.end(),
-                    [&](const Event& event){ return event.id==e.id; });
+                const auto& source=activation.source(e.id);
                 world.apply(source,action==Walker::emerge);
                 if (action==Walker::emerge) {
+                    sounds.push_back(0x81);
                     for (const auto& sibling:world.events) {
                         if (sibling.resource!=source.resource || sibling.slot!=source.slot+1 ||
                             sibling.x!=source.x || sibling.behavior!=0xad) continue;
@@ -882,6 +900,7 @@ void Play::encounters(int previous_scroll,bool scrolling) {
                 created.push_back(block);
             }
             if (action==Walker::burst) {
+                sounds.push_back(0x15);
                 Entity piece{Role::debris,e.id,0,0,e.bank,e.px,e.py};
                 w.debris(piece);
                 piece.step_debris();
@@ -901,12 +920,14 @@ void Play::encounters(int previous_scroll,bool scrolling) {
             const Entity* parent=nullptr;
             if (e.block.state==1) for (const auto& candidate:objects)
                 if (candidate.role==Role::guard && candidate.id==e.id) { parent=&candidate; break; }
+            const unsigned before=e.block.bounces;
             if (!e.block.tick(e,world,parent)) e.age=-1;
             else if (e.block.state<4 && !e.block.hit) {
                 const auto struck=attack_hit(e);
                 e.walker.damage.finish(struck);
                 if (!struck) contact(e);
             }
+            if (!before && e.block.bounces) sounds.push_back(0x2c);
             continue;
         }
         if (e.role==Role::breakable && e.family==Family::shaft && e.kind==0x2b) {
@@ -957,6 +978,9 @@ void Play::encounters(int previous_scroll,bool scrolling) {
             e.step_debris();
             continue;
         }
+        // A shattered light leaves its slot in state zero for one tick.
+        // objects_run_with skips scroll_axis until the pickup has loaded.
+        if (e.light.kind) e.px+=(scroll_x-previous_scroll)*unit;
         e.light.kind=0;
         if (!e.pickup.state) e.flip_priority=behind_scenery(e.x(),e.y());
         if (!e.pickup.tick(e,world,scroll_y,counters,px,py-22*unit,facing_left())) e.age=-1;
@@ -985,38 +1009,38 @@ std::vector<Actor> Play::actors(const Atlas& atlas) const {
     }
     for (const auto& d:drips)
         result.push_back({atlas.at(shaft_base+d.frame-0x12),d.x,d.py>>8,false,d.bank});
-    if (arena) for (const auto& shot:arena->shots) if (shot.pose.frame)
-        result.push_back({atlas.at(wyvern_base+shot.pose.frame),arena->origin+(shot.px>>8),
-                          int(arena->entry->effect_top)+(shot.py>>8),shot.left,arena->body.bank});
-    if (arena && arena->reward.state && !arena->reward.done) {
-        const auto& r=arena->reward;
-        const auto* palette=&atlas.reward_palettes.at(r.script-0x82);
-        if (r.pose.frame && r.erosion<8)
-            result.push_back({atlas.at(reward_base+17*r.erosion+r.pose.frame-1),
-                              r.body.x(),r.body.y(),false,arena->body.bank,0,false,palette,112});
-        for (const auto& p:r.pieces) if (p.pose.frame)
-            result.push_back({atlas.at(reward_piece+p.pose.frame-0x67),
-                              p.px>>8,p.py>>8,false,arena->body.bank,0,false,palette,112});
-    }
-    if (arena && arena->bridge) {
-        const auto& a=*arena;
-        const auto& b=*a.bridge;
-        auto draw=[&](const BridgePart& p,unsigned fade) {
-            if (!p.pose.frame || p.py<0 || p.py>=65536) return;
-            const auto id=fade ? bridge_fade+std::min(fade,64u)-1 : bridge_base+p.pose.frame;
-            result.push_back({atlas.at(id),a.origin+(p.px>>8),int(a.entry->effect_top)+(p.py>>8),
-                              p.left,a.body.bank,p.attr,p.behind});
-        };
-        for (const auto& p:a.missiles) draw(p,0);
-        for (auto it=b.parts.rbegin();it!=b.parts.rend();++it) if (it->state==1) draw(*it,0);
-        draw(b.head,b.fade);
-    }
-    if (arena && arena->boss.pose.frame) {
-        const auto& a=*arena;
-        const auto& b=a.boss;
-        const auto sprite=b.fade ? wyvern_fade+std::min(b.fade,64u) : wyvern_base+b.pose.frame;
-        result.push_back({atlas.at(sprite),a.body.x(),a.body.y(),b.left,a.body.bank,
-                          a.damage.flash ? 0x86u : b.attribute});
+    for (const auto& a:arenas) {
+        for (const auto& shot:a.shots) if (shot.pose.frame)
+            result.push_back({atlas.at(wyvern_base+shot.pose.frame),a.origin+(shot.px>>8),
+                              int(a.entry->effect_top)+(shot.py>>8),shot.left,a.body.bank});
+        if (a.reward.state && !a.reward.done) {
+            const auto& r=a.reward;
+            const auto* palette=&atlas.reward_palettes.at(r.script-0x82);
+            if (r.pose.frame && r.erosion<8)
+                result.push_back({atlas.at(reward_base+17*r.erosion+r.pose.frame-1),
+                                  r.body.x(),r.body.y(),false,a.body.bank,0,false,palette,112});
+            for (const auto& p:r.pieces) if (p.pose.frame)
+                result.push_back({atlas.at(reward_piece+p.pose.frame-0x67),
+                                  p.px>>8,p.py>>8,false,a.body.bank,0,false,palette,112});
+        }
+        if (a.bridge) {
+            const auto& b=*a.bridge;
+            auto draw=[&](const BridgePart& p,unsigned fade) {
+                if (!p.pose.frame || p.py<0 || p.py>=65536) return;
+                const auto id=fade ? bridge_fade+std::min(fade,64u)-1 : bridge_base+p.pose.frame;
+                result.push_back({atlas.at(id),a.origin+(p.px>>8),int(a.entry->effect_top)+(p.py>>8),
+                                  p.left,a.body.bank,p.attr,p.behind});
+            };
+            for (const auto& p:a.missiles) draw(p,0);
+            for (auto it=b.parts.rbegin();it!=b.parts.rend();++it) if (it->state==1) draw(*it,0);
+            draw(b.head,b.fade);
+        }
+        if (a.boss.pose.frame) {
+            const auto& b=a.boss;
+            const auto sprite=b.fade ? wyvern_fade+std::min(b.fade,64u) : wyvern_base+b.pose.frame;
+            result.push_back({atlas.at(sprite),a.body.x(),a.body.y(),b.left,a.body.bank,
+                              a.damage.flash ? 0x86u : b.attribute});
+        }
     }
     for (const auto& m:motes) for (const auto& p:m.particles) {
         if (!p.pose.frame || (p.fading && !((tick^p.order)&1))) continue;

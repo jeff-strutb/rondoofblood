@@ -279,6 +279,7 @@ int main() {
         grid=&floor;
         for (Word seed=1;seed<=(shape ? 128 : 1024);++seed) {
             reference_ground_start(terrain);
+            reference_follow(24,256);
             Play play(floor);
             Word random=seed;
             unsigned held=0;
@@ -988,7 +989,7 @@ int main() {
                     broken=true;
                 }
             }
-            if (broken) CHECK(chips==6);
+            if (broken) { CHECK(chips==6); compare_sounds(player,wall.argument,i); }
         }
         CHECK(broken);
         for (int i=0;i<120;++i) player.step({});
@@ -1007,6 +1008,7 @@ int main() {
             auto r=reference_secret(t,x,y,pressed);
             ++secret.age;
             CHECK(secret.step_secret(x+1024,y+224,pressed)==bool(r.forced));
+            CHECK(secret.secret_sound==reference_sound(0));
             CHECK(int(secret.debris.frame)==r.frame && int(secret.debris.timer)==r.timer && int(secret.debris.step)==r.step);
             CHECK(secret.x()==1024+r.x && secret.y()==224+r.y);
         }
@@ -1043,6 +1045,7 @@ int main() {
                     if (o.role==Role::rubble && !o.age) ++chips;
                 }
                 if (!chips) continue;
+                compare_sounds(player,wall.argument,i);
                 CHECK(chips==expected.chips && bool(piece)==bool(expected.kind));
                 if (piece) {
                     CHECK(piece->px-int(wall.x)*256==expected.x-initial.x);
@@ -1065,43 +1068,100 @@ int main() {
     auto stair_grid=[](int x,int y)->unsigned char {
         return Footing{castle}.tile(x+ox,y+oy);
     };
+    {
+        auto area=castle;
+        area.events.erase(std::remove_if(area.events.begin(),area.events.end(),
+            [](const Event& e){return e.type!=Type::start;}),area.events.end());
+        ox=1024; oy=224;
+        std::ifstream fixture("stage1-test.world",std::ios::binary);
+        static const auto original=World::read(fixture);
+        static int row,origin;
+        auto source_grid=[](int x,int y)->unsigned char {
+            return Footing{original}.tile(origin+x,row*256+y);
+        };
+        // Check every centre height along each stair, with independent camera positions.
+        for (const auto& stair:castle.events) if (stair.type==Type::stair) {
+            for (int d=0;d<=int(stair.argument);++d) {
+                const int feet=stair.y+d;
+                const int x=stair.x+(stair.behavior ? d : -d);
+                const bool street=x<1024;
+                row=street ? 0 : (feet-22)/224;
+                origin=(street ? 0 : 1792-1024)+(x&~255);
+                const int top=street ? 216 : 224*row;
+                const bool expected=reference_drop(x&255,feet-top,source_grid);
+                for (int camera:{feet-200,feet-112,feet-40})
+                    CHECK(Footing{area}.stair_drop(x,feet,camera)==expected);
+            }
+        }
+        row=1;
+        origin=1792;
+        area.events.front().x=1116;
+        area.events.front().y=416;
+        for (int hold:{1,12}) for (int strike:{-1,5,13,23,30,33,35,39,46,54})
+        for (int launch:{34,39,46,54,65,80}) for (int dx:{0,-1,1}) for (int dy:{0,-1,1}) {
+            Play leap(area);
+            reference_ground_start(source_grid);
+            reference_place(1116-ox,416-oy);
+            for (int i=0;i<launch+35;++i) {
+                int horizontal=i<34 ? 1 : i<launch ? 0 : dx;
+                int vertical=i<4 ? 0 : i<launch ? -1 : dy;
+                bool jump=i<3 || (i>=launch && i<launch+3);
+                bool press=strike>=0 && i>=strike && i<strike+hold;
+                auto r=reference_ground(jump | (press ? 2 : 0) | (horizontal>0 ? 32 : horizontal<0 ? 128 : 0) |
+                                        (vertical<0 ? 16 : vertical>0 ? 64 : 0));
+                leap.step({horizontal,vertical,jump,press});
+                auto k=leap.kinematics();
+                CHECK(k.x==r.px+ox*256 && k.y==r.py+oy*256);
+                CHECK(leap.current_whip().frame==r.whip);
+                CHECK(leap.pose()==r.frame && leap.facing_left()==bool(r.left));
+                CHECK(leap.climbing()==(r.state>=5 && r.state<=8));
+                compare_sounds(leap,0,i);
+            }
+        }
+    }
     int climbs=0;
     for (const auto& event:castle.events) if (event.type==Type::stair) {
         const int length=event.argument,dir=event.behavior ? 1 : -1;
         ox=(int(event.x)+std::min(0,dir*length)-40)&~7;
-        oy=int(event.y)-48;
         for (int d=8;d<length-8;d+=8) for (int offset=0;offset<8;++offset)
         for (int facing:{-1,1}) for (int held:{0,16}) for (bool strike:{false,true})
         for (int lift:{0,8}) {
             const int x=int(event.x)+dir*d+offset,feet=int(event.y)+d+3-lift;
-            CHECK(Footing{castle}.can_drop(x,feet,oy)==bool(reference_drop(x-ox,feet-oy,stair_grid)));
+            oy=x<1024 ? 216 : ((feet-22)/224)*224;
             int px=x*256+128,py=feet*256+64;
             Animation a;
             a.number=strike ? 11 : 1;
             a.timer=3;
             Stair landing;
             auto r=reference_mark(x-ox,feet-oy,facing<0,held,strike,stair_grid);
-            bool landed=landing.land(castle,px,py,facing,held,strike,a);
+            const bool eligible=Footing{castle}.can_land_on_mark(x,feet,feet-112);
+            CHECK(eligible==Footing{castle}.can_land_on_mark(x,feet,feet-24));
+            bool landed=eligible && landing.land(castle,px,py,facing,held,strike,a);
             CHECK(landed==(r.state!=3));
             CHECK(px==r.px+ox*256 && py==r.py+oy*256);
-            if (!landed) continue;
-            CHECK(landing.state==r.state);
-            if (!landing.state) continue;
-            if (!strike && Footing{castle}.floor(x,feet,facing<0)<0) {
+            if (!strike && (!eligible || landing.state) && Footing{castle}.floor(x,feet,facing<0)<0) {
                 int hx=x*256+128,hy=feet*256+64;
                 Hurt knock;
                 knock.start(3,0,false);
-                knock.phase=2; knock.vy=256;
+                knock.phase=2; knock.vy=256; knock.right=false;
                 Animation pose;
-                auto result=knock.step(castle,hx,hy,facing,pose,held,oy);
+                auto result=knock.step(castle,hx,hy,facing,pose,held,feet-112);
                 auto original=reference_hurt_mark(x-ox,feet-oy,facing<0,held,stair_grid);
-                CHECK(result && result->state==original.state && int(pose.frame)==original.frame);
+                if (eligible) {
+                    CHECK(result && result->state==original.state && int(pose.frame)==original.frame);
+                } else {
+                    CHECK(!result && knock.active && knock.phase==original.phase);
+                }
                 CHECK(hx==original.px+ox*256 && hy==original.py+oy*256);
                 CHECK(knock.vx==original.vx && knock.vy==original.vy);
             }
+            if (!landed) continue;
+            CHECK(landing.state==r.state);
+            if (!landing.state) continue;
             CHECK(landing.phase==r.phase && a.number==unsigned(r.animation));
             CHECK(a.frame==unsigned(r.frame) && a.timer==unsigned(r.timer));
         }
+        oy=int(event.y)-48;
         for (bool down:{false,true}) for (bool reverse:{false,true}) for (bool strike:{false,true}) {
             int x=int(event.x)+(down ? 0 : dir*length);
             int feet=int(event.y)+(down ? 0 : length);

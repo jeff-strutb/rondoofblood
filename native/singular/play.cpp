@@ -1,14 +1,16 @@
 #include "footing.hpp"
 #include "play.hpp"
+#include "dispatch.hpp"
 extern "C" {
 #include "data/player_data.h"
+#include "data/system_data.h"
 }
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
 namespace singular {
-Play::Play(World& w,Stats initial) : world(w), activation(w), counters(initial) {
+Play::Play(World& w,Stats initial,std::optional<StageOpening> opening) : world(w), activation(w), counters(initial) {
     for (const auto& e:w.events) w.apply(e,false);
     bool found = false;
     for (const auto& e : w.events) if (e.type==Type::start) {
@@ -21,15 +23,41 @@ Play::Play(World& w,Stats initial) : world(w), activation(w), counters(initial) 
         found=true;
     }
     if (!found) throw std::runtime_error("no player start");
-    for (const auto& e:w.events)
-        if (e.type==Type::object && e.behavior==0x34) water=&e;
-        else if (e.destination.feet) shaft_gate=&e;
+    for (const auto& e:w.events) if (e.type==Type::object) {
+        const auto action=action_for(e);
+        if (action==Action::water) water=&e;
+        if (action==Action::transfer) shaft_gate=&e;
+    }
     motion.start(1);
+    if (opening) {
+        random=opening->seed;
+        advance_random(random); // frame.c advances before the initial object walk
+    }
     encounters(scroll_x);
+    if (!opening) return;
+
+    // Stage 1 starts with the street already running. Advance the population
+    // through the two synchronized title anchors before giving control to
+    // the player. Their last step consumes one random number per fade column.
+    const auto& stage=system_stages[1];
+    unsigned step=0, hold=0x20;
+    for (;;) {
+        advance_random(random);
+        ++tick;
+        encounters(scroll_x,false,true);
+        if (!--hold) {
+            if (++step==SYSTEM_ENDING_STEPS) break;
+            hold=stage.ending_timers[step];
+        }
+        if (step==SYSTEM_ENDING_STEPS-1) {
+            const unsigned row=hold<32 ? hold/16 : 2+(hold&1);
+            for (unsigned i=0;i<stage.ending_fade[row].columns;++i) advance_random(random);
+        }
+    }
 }
 
 void Play::move(Input pad) {
-    Footing terrain{world,platform.side,platform.wall};
+    Footing terrain{world,platform.side,platform.wall,scroll_fixed&255};
     bool entered_fall=false, entered_jump=false;
     looking=false;
     const bool jump = pad.jump && swing<0;
@@ -123,7 +151,7 @@ void Play::move(Input pad) {
         }
     }
     if (stair && jump && stair->phase==0 && pad.vertical>0 &&
-        terrain.can_drop(x(),feet(),scroll_y)) {
+        terrain.stair_drop(x(),feet(),scroll_y)) {
         px+=ledge_nudge(stair->state>=7,facing)*256;
         stair.reset();
         jumping=grounded=false;
@@ -137,13 +165,14 @@ void Play::move(Input pad) {
         if (!stair->phase && motion.timer==255 && start_crash()) return;
         if (stair->phase==1) motion=attack;
         if (!stair->step(world,px,py,facing,held,motion,pressed,swing>=0 ? attack_kind : 0)) {
-            stair.reset(); grounded=true;
+            stair.reset(); grounded=true; vx=vy=0;
         } else if (stair->phase==1) {
             if (swing<0 && start_attack(true))
                 motion.start(player_data.crash_frames[attack_kind+(stair->state>=7 ? 4 : 0)]);
             attack=motion;
             ++swing;
         } else swing=-1;
+        if (stair) { vx=stair->vx; vy=stair->vy; }
         return;
     }
     if (jump && (grounded || stair)) {
@@ -190,7 +219,7 @@ void Play::move(Input pad) {
         int depth=vy>=0 ? terrain.floor(x(),feet(),facing<0) : -1;
         const bool riding=platform.top && vy>=0 && depth<0;
         Stair landing;
-        if (!riding && depth<0 && vy>=0 && feet()-22-scroll_y>=16 &&
+        if (!riding && depth<0 && vy>=0 && terrain.can_land_on_mark(x(),feet(),scroll_y) &&
             landing.land(world,px,py,facing,held,swing>=0,swing>=0 ? attack : motion,attack_kind)) {
             if (vy/256==7) { landing_lock=6; sounds.push_back(2); }
             vx=vy=0;
@@ -246,6 +275,16 @@ void Play::move(Input pad) {
     if (jumping) air.vx=vx;
 }
 
+Play::PlayerState Play::player_state() const {
+    if (hurt.active) return hurt.phase==4 ? PlayerState{10,0} : PlayerState{9,hurt.phase};
+    if (stair) return {stair->state,stair->phase};
+    if (crouch==Crouch::landed) return {10,0};
+    const int phase=swing>=0 ? 1 : crouch==Crouch::lowering ? 3 : crouch==Crouch::rising ? 4 : 0;
+    if (!grounded) return {jumping ? 3 : 4,phase};
+    if (crouch!=Crouch::none) return {2,phase};
+    return {swing<0 && (motion.number==0 || motion.number==0x32) ? 1 : 0,phase};
+}
+
 void Play::step(Input pad) {
     sounds.clear();
     check_gate();
@@ -271,6 +310,7 @@ void Play::step(Input pad) {
         if (counters.potion==128) sounds.push_back(0x31);
         if (counters.potion==16) sounds.push_back(0x32);
     }
+    const auto* arena=active_arena();
     auto script=counters.potion_tick(tick,recovery);
     if (recovery) {
         if (!--recovery) script=9;
@@ -285,18 +325,16 @@ void Play::step(Input pad) {
         }
         recovery=pending_time;
         script=8;
-        const int state=stair ? stair->state : jumping ? 3 : !grounded ? 4 :
-            crouch!=Crouch::none ? 2 : motion.number==0 ? 1 : 0;
-        const int phase=stair ? stair->phase : swing>=0 ? 1 :
-            crouch==Crouch::lowering ? 3 : crouch==Crouch::rising ? 4 : 0;
+        const auto [state,phase]=player_state();
         hurt.start(state,phase,hitter_x<x(),pending_kind);
         barrage=-1; queued_crash=false;
         swing=-1; jumping=false; looking=false; crouch=Crouch::none;
     }
     if (script) { palette_script=script; palette_start=tick; }
     pending_damage=0;
-    if (arena && arena->forced) {
-        --arena->forced;
+    const bool held_by_boss=arena && arena->forced;
+    for (auto& a:arenas) if (a.forced) --a.forced;
+    if (held_by_boss) {
         pad={}; pressed=buttons.current=0;
     } else if (secret_pad) {
         pad={0,-1}; pressed=buttons.current=16;
@@ -310,7 +348,7 @@ void Play::step(Input pad) {
     pad.jump=pressed&1;
     if (crash_phase) crash_jump();
     else if (hurt.active) {
-        auto landing=hurt.step(world,px,py,facing,motion,buttons.current&255,scroll_y);
+        auto landing=hurt.step(world,px,py,facing,motion,buttons.current&255,scroll_y,scroll_fixed&255);
         if (hurt.sound) sounds.push_back(hurt.sound);
         vx=hurt.vx; vy=hurt.vy;
         if (hurt.phase!=3) stair.reset();
@@ -339,7 +377,7 @@ void Play::step(Input pad) {
     px+=platform.speed;
     if (platform.vertical && grounded && !stair)
         py=(py&~255)+platform.fraction+platform.vertical;
-    const int speed=(stair && !hurt.active ? stair->vx : vx)+platform.speed;
+    const int speed=vx+platform.speed;
     platform={};
     const int past=px-scroll_fixed-128*256;
     scroll_fixed+=std::clamp(past,std::min(speed,0),std::max(speed,0));
@@ -375,8 +413,8 @@ void Play::step(Input pad) {
         water_phase=15^((level>>1)&15);
     }
     encounters(before,previous_fixed!=scroll_fixed);
-    if (arena && (arena->boss.gauge || (arena->bridge && arena->bridge->gauge)))
-        arena->gauge.step(arena->damage.health,tick,random);
+    for (auto& a:arenas) if (a.boss.gauge || (a.bridge && a.bridge->gauge))
+        a.gauge.step(a.damage.health,tick,random);
 }
 
 int Play::pose() const {
@@ -388,6 +426,7 @@ int Play::pose() const {
 
 View Play::camera(Word width, Word height, bool overview) const {
     if (!width || !height) throw std::invalid_argument("empty viewport");
+    const auto* arena=active_arena();
     const int right=in_shaft && arena && arena->bridge ?
         int(arena->entry->scroll_end)+256 : int(world.width*8);
     const int follow=std::clamp(scroll_x+128-int(width)/2,0,std::max(0,right-int(width)));

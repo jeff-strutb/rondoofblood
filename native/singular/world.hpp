@@ -40,8 +40,11 @@ struct Graphics {
 struct Tile {
     Word resource, pattern, palette;
 };
+enum class DropEnd : Word { blocked, check_last_tile, clear };
 struct Terrain {
     Word material, attribute;
+    Word rows_left=0;
+    DropEnd drop_end=DropEnd::blocked;
 };
 enum class Type : Word { enemy = 1, candle, item, trigger, effect, music, arena, transfer, object, start, stair };
 struct CellChange {

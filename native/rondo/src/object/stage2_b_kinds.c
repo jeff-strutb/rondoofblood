@@ -29,6 +29,7 @@
 #define SPRITE_FLIP_PLAYER 0xC0u        /* both flips, for the player's sprite while the scene runs */
 
 #include "object/stage2_b_kinds_own.h"   /* its own state's view: WaitsOnce */
+#include "world/world.h"
 
 #define DONE_FLAG(o) (OBJECT_OWN(WaitsOnce, o)->done)
 
@@ -139,7 +140,7 @@ void stage2_kind_44(unsigned slot)
         return;
     if (((g.stage_door_held ^ 0x01u) & g.door_ready) == 0)
         return;
-    if (o->hit_taken == 0 || o->hit_taken >= 0x03u)
+    if (o->hit_taken == 0 || o->hit_taken >= 0x03u || world_joined())   /* the joined map: he walks on himself (world/world.c) */
         return;
     g.exit_route = exit_route_arrived_with(o->start_arg);
     g.sub_step = SUB_STEP_LEAVE;

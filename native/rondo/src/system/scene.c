@@ -9,6 +9,7 @@
 #include "system/scene.h"
 #include "system/state.h"
 #include "video/video.h"
+#include "world/place.h"
 
 static uint8_t number;
 STATE_KEEP(number);
@@ -46,3 +47,9 @@ WaitRun scene_load(uint8_t scene)
     return WAIT_DONE;
 }
 
+
+/* What of this is a room's own (world/place.h). */
+void scene_place_parts(void)
+{
+    place_part(&number, sizeof number);
+}

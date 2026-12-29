@@ -59,7 +59,7 @@ static void whip_strike(unsigned slot)
     Object *o = &g.objects[slot];
     uint8_t hitter = HIT_BY_SLOT(o);
 
-    if (hitter >= SLOT_FIRST_ENEMY && g.objects[hitter].hitbox_on >= STRIKING) {
+    if (hitter >= SLOT_FIRST_ENEMY && object_hit_by(o)->hitbox_on >= STRIKING) {
         whip_spark(slot);
         g.whip_struck = 1;
     }
@@ -192,7 +192,7 @@ void player_kind7_frame(unsigned slot)
     o->frame = player_object_kind7_frame(him->state);
     if (KIND7_STRUCK(o) == 0) {
         hitter = HIT_BY_SLOT(o);
-        if (hitter >= SLOT_FIRST_ENEMY && g.objects[hitter].hitbox_on >= STRIKING)
+        if (hitter >= SLOT_FIRST_ENEMY && object_hit_by(o)->hitbox_on >= STRIKING)
             KIND7_STRUCK(o)++;
     }
     player_object_at_player_place(slot);

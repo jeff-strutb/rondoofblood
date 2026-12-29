@@ -261,6 +261,10 @@ typedef void (*HitHandler)(unsigned object, unsigned hit, const HitSpot *spot);
 /* @routine 024F:543 HitStoreHandler, 024F:568 HitReportHandler: the two handlers every stage's table has. */
 void hit_store_handler(unsigned object, unsigned hit, const HitSpot *spot);
 void hit_report_handler(unsigned object, unsigned hit, const HitSpot *spot);
+/* The object that hit one of the player's things (its HIT_BY_SLOT), be it in this room or, in a joined map, in another. */
+const Object *object_hit_by(const Object *o);
+/* The hit tests that follow are of another room than the player's: he may stand above or below its screen. */
+void hits_elsewhere(bool on);
 /* @routine 024F:413 ComputeHitboxPositions */
 void hitboxes_compute(void);
 /* The handlers of the stage overlay's table (stage_hits.c), for hit_test_all and hit_test_object. */

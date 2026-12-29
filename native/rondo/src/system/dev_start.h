@@ -26,6 +26,20 @@ void dev_start_section(void);
 /* The original's random bytes and frame tick as its first stage frame began, when RONDO_START_RANDOM gives them (once). */
 void dev_start_random(void);
 
+/* RONDO_DEV_ORIGINAL: the original's rooms one at a time in place of the joined map, to compare the two. */
+bool dev_original_rooms(void);
+/* RONDO_DEV_COLOURS: the joined map's fires in the original's own steps of colour (video/glow.h), to compare the two. */
+bool dev_original_colours(void);
+
+/* As a frame's logic ends: RONDO_DEV_SAFE keeps the player's health full and lets nothing hit him, RONDO_DEV_PUT="update,x,y ..." puts him at
+   places of the screen, RONDO_DEV_BROKEN=bits starts with those walls broken, RONDO_DEV_BEAT=update has the enemies there take their last hit,
+   RONDO_DEV_OBJECTS=update lists the objects, and RONDO_DEV_WHERE says where he is (the update, the sub-mode,
+   the camera's place in the level, his own on the screen, his state), to walk the joined map by a script. */
+void dev_walk(uint32_t update);
+
+/* RONDO_DEV_CAMERA=update,x,y: true at that update, when the camera of the player's room goes to that place of the level. */
+bool dev_camera_put(int *x, int *y);
+
 /* The sub-mode's step set as a given update begins, when RONDO_DEV_SUB_STEP asks (a development aid). */
 void dev_sub_step(uint32_t update);
 #else
@@ -34,6 +48,10 @@ static inline bool dev_start_take(void) { return false; }
 static inline void dev_start_apply(void) {}
 static inline void dev_start_section(void) {}
 static inline void dev_start_random(void) {}
+static inline bool dev_original_rooms(void) { return false; }
+static inline bool dev_original_colours(void) { return false; }
+static inline bool dev_camera_put(int *x, int *y) { (void)x; (void)y; return false; }
+static inline void dev_walk(uint32_t update) { (void)update; }
 static inline void dev_sub_step(uint32_t update) { (void)update; }
 #endif
 

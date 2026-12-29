@@ -5,6 +5,7 @@
 #include "object/object.h"
 #include "object/stage2_c.h"
 #include "system/progress.h"
+#include "video/view.h"
 
 #define CHAIN_FIRST 0x10u               /* the segmented creature's eight slots */
 #define CHAIN_END 0x18u
@@ -63,8 +64,8 @@ void stage2_face_player_by_place(unsigned slot)
     Object *o = &g.objects[slot];
     bool left;
 
-    if (object_px_x(o) < 0x100)
-        left = object_px_x_in_screen(o) >= object_px_x_in_screen(the_player());
+    if (view_shows_x(object_px_x_signed(o)))
+        left = object_px_x_signed(o) >= object_px_x_signed(the_player());
     else
         left = object_px_x_signed(o) >= 0;       /* past the first screen: right of the player unless the pixel is negative */
     o->facing_left = left ? 1 : 0;
@@ -99,6 +100,6 @@ void stage2_clear_off_first_screen(unsigned slot)
 {
     const Object *o = &g.objects[slot];
 
-    if (object_px_y(o) >= 0x100 || object_px_x(o) >= 0x100)
+    if (object_px_y(o) >= 0x100 || !view_shows_x(object_px_x_signed(o)))
         object_clear(slot);
 }

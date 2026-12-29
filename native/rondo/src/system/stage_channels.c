@@ -20,6 +20,7 @@
 #include "system/stage.h"
 #include "system/state.h"
 #include "video/video.h"
+#include "world/place.h"
 
 #define CHANNELS 8
 #define KIND_LIST_OF_LISTS 1
@@ -199,7 +200,17 @@ static void run_channel(ListChannel *c)
 WaitRun stage_channels_frame(void)
 {
     for (int slot = CHANNELS - 1; slot >= 0; slot--)
-        if (g.list_channels[slot].kind != 0)
+        if (g.list_channels[slot].kind != 0) {
+            video_shared_writing(place_channel_of_player((unsigned)slot));
             run_channel(&g.list_channels[slot]);
+            video_shared_writing(false);
+        }
     return WAIT_DONE;
+}
+
+/* What of this is a room's own (world/place.h). */
+void channels_place_parts(void)
+{
+    place_part(&list_anchor_x, sizeof list_anchor_x);
+    place_part(&list_anchor_y, sizeof list_anchor_y);
 }

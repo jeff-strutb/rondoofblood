@@ -11,6 +11,8 @@
 #include "system/channels.h"
 #include "system/dev_state.h"
 #include "system/fault.h"
+#include "video/view.h"
+#include "world/place.h"
 
 #define PACE_RUNS_WHEN_HURT 0x04u       /* pace bit 2: the object runs on the frames its hurt timer counts down */
 #define FLAG_STAYS_PUT 0x01u            /* loop_flags bit 0: no scroll */
@@ -29,6 +31,14 @@ static void scroll_axis(uint32_t *position, int8_t speed)
 }
 
 /* The far-off-screen test of one axis: the pixel is outside the first 256 and its low byte is on the far side of the half. */
+/* Along a level in a picture that may be wider: as far past where objects come in as the original's 128 dots are past its 64. */
+static bool past_side(const Object *o)
+{
+    int x = object_px_x_signed(o);
+
+    return x < -(view_reach() + VIEW_REACH) || x >= VIEW_SCREEN_WIDTH + view_reach() + VIEW_REACH;
+}
+
 static bool past_edge(uint32_t position)
 {
     uint8_t high = (uint8_t)(position >> 16), low = (uint8_t)(position >> 8);
@@ -42,9 +52,9 @@ static bool past_edge(uint32_t position)
    screen, or $100 to $13F), or from $FFC0 (the 64 before it). */
 static bool in_hold_window(const Object *o)
 {
-    uint16_t x = object_px_x(o);
+    int x = object_px_x_signed(o);
 
-    return x < 0x140 || x >= 0xFFC0;
+    return x >= -view_reach() && x < VIEW_SCREEN_WIDTH + view_reach();
 }
 
 /* Whether the player's time-slowing mode skips this object on this frame (the skip tables are the overlay's). */
@@ -127,7 +137,7 @@ void objects_run_with(const ObjectStage *stage)
                 scroll_axis(&o->y, g.speed_y[band]);
             }
             if ((o->loop_flags & FLAG_NOT_CLEARED_FAR_OFF) == 0
-                && (past_edge(o->x) || past_edge(o->y))) {
+                && ((view_reach() == VIEW_REACH ? past_edge(o->x) : past_side(o)) || past_edge(o->y))) {
                 object_clear(slot);
                 continue;
             }
@@ -227,4 +237,10 @@ void objects_stage_bind(StageId stage)
     if (stage_objects[0].prepare)
         stage_objects[0].prepare();
     objects_stage_set(stage_objects[0].objects);
+}
+
+/* What of this is a room's own (world/place.h). */
+void loop_place_parts(void)
+{
+    place_part(&current_stage, sizeof current_stage);
 }

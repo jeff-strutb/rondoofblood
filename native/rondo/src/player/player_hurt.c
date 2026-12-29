@@ -405,7 +405,7 @@ static void hurt_start(void)
     if (kind == HIT_KIND_SPIKE) {
         o->hit_taken = HIT_SPIKE_BECOMES;
     } else {
-        const Object *hitter = &g.objects[HIT_BY_SLOT(o)];
+        const Object *hitter = object_hit_by(o);
 
         KNOCK_RIGHT(o) = false;
         if (object_px_x(hitter) >= 0x100) {

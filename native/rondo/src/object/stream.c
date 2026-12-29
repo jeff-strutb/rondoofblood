@@ -13,6 +13,9 @@
 #include "system/dev_state.h"
 #include "system/fault.h"
 #include "system/progress.h"
+#include "video/view.h"
+#include "world/place.h"
+#include "world/world.h"
 
 #define AXIS_VERTICAL 1u                /* level_axis: the level runs vertically */
 #define AXIS_HEIGHT_FIXED 2u            /* level_axis: horizontal, and its height is fixed */
@@ -54,6 +57,12 @@ static bool section_has_records(void)
 }
 
 /* The scroll along the level's axis (the level position) and the speed this frame. */
+/* The scroll along X as the stream and the objects' places go by it: in a joined map the camera may stand left of the room's start. */
+static uint16_t stream_scroll_x(void)
+{
+    return world_joined() ? (uint16_t)world_level_x(scroll_level_x(0)) : scroll_level_x(0);
+}
+
 typedef struct Axis {
     uint16_t scroll;
     int8_t speed;
@@ -67,7 +76,7 @@ static Axis level_axis_scroll(void)
         a.scroll = scroll_level_y(0);
         a.speed = g.speed_y[0];
     } else {
-        a.scroll = scroll_level_x(0);
+        a.scroll = stream_scroll_x();
         a.speed = g.speed_x[0];
     }
     return a;
@@ -81,15 +90,17 @@ static Axis level_axis_scroll(void)
  * position comes off as well.
  * WAITS: no.
  */
-static void place_object(const StreamRecord *r)
+static void place_object(const StreamRecord *r, unsigned slot)
 {
     Object *o;
     uint16_t scroll_x, scroll_y;
 
-    object_clear(r->slot);
-    o = &g.objects[r->slot];
+    if (!world_room_has(g.level_axis == AXIS_VERTICAL ? r->across : r->position))      /* another room's of the same stretch of level */
+        return;
+    object_clear(slot);
+    o = &g.objects[slot];
     o->kind = r->kind;
-    scroll_x = scroll_level_x(0);
+    scroll_x = stream_scroll_x();
     if (g.level_axis != AXIS_VERTICAL) {
         uint16_t across = (uint16_t)(r->across - scroll_y_offset_level());
 
@@ -118,6 +129,37 @@ static void record_if_marked(const StreamRecord *r)
         record_event(r->event);
 }
 
+static bool window_changed;             /* only what stands in the level is placed: what the walk starts has begun already */
+
+#define SLOTS_ALIKE 16u                 /* the slots come in sixteens, by what they are for */
+#define KIND_PAIRED 0x24u               /* this one keeps a second object two slots on */
+
+/* Whether nothing is in the slot, nor where the kind keeps its second object. */
+static bool slot_free(unsigned slot, uint8_t kind)
+{
+    return g.objects[slot].kind == 0 && ((kind & 0x7Fu) != KIND_PAIRED || g.objects[slot + 2u].kind == 0);
+}
+
+/* The record's object in a picture wider than the original's could be: it is there once, and where the slot it is to have is still that of
+   one that the original would have let go by now, it has another of the same sixteen. */
+static void place_in_wide_view(const StreamRecord *r)
+{
+    unsigned first = r->slot / SLOTS_ALIKE * SLOTS_ALIKE;
+
+    for (unsigned slot = OBJECT_FIRST_ENEMY; slot < OBJECT_END_ENEMY; slot++)
+        if (g.objects[slot].kind != 0 && g.objects[slot].event_id == r->event)
+            return;
+    if (g.objects[r->slot].kind == 0) {
+        place_object(r, r->slot);
+        return;
+    }
+    for (unsigned slot = first + SLOTS_ALIKE - 3u; slot >= first && slot >= OBJECT_FIRST_ENEMY; slot--)
+        if (slot_free(slot, r->kind)) {
+            place_object(r, slot);
+            return;
+        }
+}
+
 /*
  * @routine 0046:7A5 RunStreamRecord
  * @routine 0046:7F9 StreamSpawnIfFree
@@ -142,10 +184,16 @@ static void run_record(const StreamRecord *r)
 
     if (g.event_flags[r->event >> 3] & (1u << (r->event & 7)))
         return;
+    if (view_reach() > VIEW_REACH && (r->handler == HANDLER_SPAWN_IF_FREE || r->handler == HANDLER_SPAWN_IF_OTHER)) {
+        place_in_wide_view(r);
+        return;
+    }
+    if (window_changed && r->handler != HANDLER_SPAWN_IF_FREE && r->handler != HANDLER_SPAWN_IF_OTHER)
+        return;
     switch (r->handler) {
     case HANDLER_SPAWN_IF_FREE:
         if (g.objects[r->slot].kind == 0)
-            place_object(r);
+            place_object(r, r->slot);
         break;
     case HANDLER_START_SCRIPT:
         script_slot_start(r->target, 1, r->number);
@@ -168,7 +216,7 @@ static void run_record(const StreamRecord *r)
     case HANDLER_SPAWN_IF_OTHER:
         at = &g.objects[r->slot];
         if (at->kind == 0 || at->event_id != r->event)
-            place_object(r);
+            place_object(r, r->slot);
         break;
     case HANDLER_CALL:
         switch (r->call) {
@@ -291,6 +339,29 @@ static void walk_lines(uint16_t walk, bool back, uint16_t lines)
     } while (lines != 0);
 }
 
+static unsigned reach_walked;           /* how far outside the screen the room's objects are in play */
+STATE_KEEP(reach_walked);
+
+/* Down a high level the picture is never larger than the original's. */
+static unsigned reach_now(void)
+{
+    return g.level_axis == AXIS_VERTICAL ? VIEW_REACH : (unsigned)view_reach();
+}
+
+/* The full walk of a joined map's room: over all that the picture reaches of it, and nothing before its start. */
+static void walk_window(int scroll)
+{
+    int first = scroll < 0 ? 0 : scroll, last = scroll + VIEW_SCREEN_WIDTH + (int)reach_now(), before = scroll - (int)reach_now();
+
+    reach_walked = reach_now();
+    if (last >= first)
+        walk_lines((uint16_t)first, false, (uint16_t)(last - first + 1));
+    if (first > 0)
+        walk_lines((uint16_t)first, true, (uint16_t)(first - (before < 0 ? 0 : before) + 1));
+    if (before < 0)
+        g.level_stream = 0;             /* the first of it is what comes next from the left */
+}
+
 /*
  * @routine 0046:53E StreamFullWalk
  * WHAT IT DOES: Walks the stream across the screen and back when a level section is entered, so everything that belongs on
@@ -303,8 +374,12 @@ void object_stream_full_walk(void)
     uint16_t scroll = level_axis_scroll().scroll;
 
     g.level_full_walk = 1;
-    walk_lines(scroll, false, WALK_FULL_AHEAD);
-    walk_lines(scroll, true, WALK_FULL_BEHIND);
+    if (world_joined()) {
+        walk_window((int16_t)scroll);
+    } else {
+        walk_lines(scroll, false, WALK_FULL_AHEAD);
+        walk_lines(scroll, true, WALK_FULL_BEHIND);
+    }
     g.level_full_walk = 0;
 }
 
@@ -324,15 +399,27 @@ void object_stream_scroll_step(void)
     Axis a = level_axis_scroll();
     uint16_t scroll = a.scroll;
 
+    if (world_joined() && reach_walked != reach_now()) {        /* the window has another shape: what it shows more of has what belongs there */
+        window_changed = true;
+        walk_window((int16_t)scroll);
+        window_changed = false;
+    }
     if (a.speed == 0)
         return;
     if (a.speed >= 0) {
-        walk_forward((uint16_t)(scroll + EDGE_AHEAD), a.speed);
-    } else {
-        int16_t edge = (int16_t)(scroll - EDGE_BEHIND);
+        int16_t edge = (int16_t)(scroll + VIEW_SCREEN_WIDTH + reach_now());
 
-        if (edge < 0)
+        if (world_joined() && edge < 0)         /* all of the picture is before the level's start */
             return;
+        walk_forward((uint16_t)edge, a.speed);
+    } else {
+        int16_t edge = (int16_t)(scroll - reach_now());
+
+        if (edge < 0) {
+            if (world_joined())
+                g.level_stream = 0;
+            return;
+        }
         walk_back((uint16_t)edge, (uint8_t)-a.speed);
     }
 }
@@ -353,4 +440,11 @@ void object_stream_section(unsigned section)
     if (s.clear_event_flags)
         for (unsigned i = 0; i < sizeof g.event_flags; i++)
             g.event_flags[i] = 0;
+}
+
+/* What of this is a room's own (world/place.h). */
+void stream_place_parts(void)
+{
+    place_part(&stream_section_number, sizeof stream_section_number);
+    place_part(&reach_walked, sizeof reach_walked);
 }

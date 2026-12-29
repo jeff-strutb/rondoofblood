@@ -141,7 +141,7 @@ static void frame_object_set(void)
  * HOW: The frame object is slot 87's frame. The sequence runs when paused bit 1 is set or the count in STOCK_TIMER
  * runs out; the blends are the stock, the score added and the score.
  */
-WaitRun stage_tick(void)
+static WaitRun tick(void)
 {
     /* Slots 86 and 87 hold no object (the stage spawn rows set no kind, and no kind's spawn range reaches them: NOTES fix5_state item 2); the
        original kept the HUD's state in their own columns, so a kind there would have overwritten it, which g.hud cannot follow: a
@@ -172,4 +172,14 @@ WaitRun stage_tick(void)
     if (g.stage_flags & FLAG_GAUGE)
         return stage_gauge_frame();
     return WAIT_DONE;
+}
+
+WaitRun stage_tick(void)
+{
+    WaitRun run;
+
+    video_shared_writing(true);         /* what it writes to the tiles is the status bar's: it goes with the player to the next room */
+    run = tick();
+    video_shared_writing(false);
+    return run;
 }

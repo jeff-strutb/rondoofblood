@@ -18,6 +18,7 @@
 #include "data/maria_tables.h"
 #include "player/maria_e2.h"
 #include "player/player_internal.h"
+#include "world/world.h"
 
 enum {
     COLUMNS = 5,                        /* the probe columns under her */
@@ -76,6 +77,8 @@ TerrainPoint maria_read_below(uint8_t x, uint8_t dy)
     unsigned sum = (unsigned)object_px_y_in_screen(richter()) + dy;
     uint8_t row = (uint8_t)sum;
 
+    if (world_way_down())               /* the ground goes on under the screen */
+        return stage_tile_read(x, (uint16_t)(object_px_y(richter()) + dy));
     if (sum > 0xFF)
         return nothing_read(x, row);
     return stage_tile_read(x, row);
@@ -92,6 +95,8 @@ TerrainPoint maria_read_above(uint8_t x, uint8_t dy)
     unsigned sum = (unsigned)object_px_y_in_screen(richter()) + dy;
     uint8_t row = (uint8_t)sum;
 
+    if (world_way_up())                 /* and over it */
+        return stage_tile_read(x, (uint16_t)(object_px_y(richter()) + dy - 0x100));
     if (sum <= 0xFF)
         return nothing_read(x, row);
     return stage_tile_read(x, row);

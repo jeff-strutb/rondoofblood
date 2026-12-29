@@ -10,6 +10,8 @@
 #include "system/dev_state.h"
 #include "system/fault.h"
 #include "system/state.h"
+#include "world/place.h"
+#include "world/world.h"
 
 #define RING 64u                        /* the picture's map ring: the columns and rows a ring place names */
 #define PIXELS_PER_CELL 8
@@ -148,18 +150,18 @@ void terrain_screen_set(unsigned row, unsigned column, uint8_t map)
 
 /* The stage's place of a scroll's edge (terrain_grid.h terrain_world_x): the level position, moved a screen where the scroll's own screen
    has the other parity. */
-static int world_edge(unsigned level, uint32_t scroll)
+static int world_edge(int level, uint32_t scroll)
 {
-    int edge = (int)level;
+    int edge = level;
 
-    if ((((level / 0x100u) ^ scroll_screen(scroll)) & 1u) != 0)
-        edge += (level % 0x100u) >= 0x80u ? -0x100 : 0x100;
+    if ((((unsigned)(level >> 8) ^ scroll_screen(scroll)) & 1u) != 0)
+        edge += ((unsigned)level % 0x100u) >= 0x80u ? -0x100 : 0x100;
     return edge;
 }
 
 int terrain_world_x(int rel)
 {
-    return world_edge(scroll_level_x(0), g.scroll_x[0]) + rel;
+    return world_edge(world_joined() ? world_level_x(scroll_level_x(0)) : scroll_level_x(0), g.scroll_x[0]) + rel;
 }
 
 int terrain_world_y(int rel)
@@ -266,4 +268,43 @@ uint8_t terrain_value_at(int x, int y)
     int at = index_of(terrain_cell_of(x), terrain_cell_of(y));
 
     return value[at >= 0 ? cell[at] : blank_kind];
+}
+
+/* What of this is a room's own (world/place.h). */
+/* Where each kept room's terrain is, so that the ground of a room can be read in another's turn. */
+static struct {
+    Box box;
+    const uint8_t *cell;
+    uint8_t value[TERRAIN_KINDS_MAX];
+    uint8_t blank;
+} kept_ground[PLACE_COUNT];
+
+uint8_t terrain_value_in_place(unsigned place, int x, int y)
+{
+    int column = terrain_cell_of(x), row = terrain_cell_of(y);
+    const Box *b;
+
+    place = fault_index("terrain_value_in_place", "place", place, PLACE_COUNT);
+    b = &kept_ground[place].box;
+    if (kept_ground[place].cell == NULL || column < (int)b->column || column >= (int)(b->column + b->columns) || row < (int)b->row
+        || row >= (int)(b->row + b->rows))
+        return kept_ground[place].value[kept_ground[place].blank];
+    return kept_ground[place].value[kept_ground[place].cell[(row - (int)b->row) * (int)b->columns + column - (int)b->column]];
+}
+
+void terrain_place_parts(void)
+{
+    unsigned place;
+
+    if (place_being_kept(&place)) {
+        kept_ground[place].box = box;
+        kept_ground[place].cell = place_next() + sizeof box;
+        memcpy(kept_ground[place].value, value, sizeof value);
+        kept_ground[place].blank = blank_kind;
+    }
+    place_part(&box, sizeof box);
+    place_part(cell, (size_t)box.columns * box.rows);       /* the box is in place first, as it says how many there are */
+    place_part(&value, sizeof value);
+    place_part(&blank_kind, sizeof blank_kind);
+    place_part(&record_now, sizeof record_now);
 }

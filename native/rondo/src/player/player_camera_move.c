@@ -11,6 +11,7 @@
 
 #include "data/player_camera_tables.h"
 #include "player/player_camera_internal.h"
+#include "world/world.h"
 
 /* One axis of the camera: the player's place and speed, the scroll's, the step the frame gives the scroll, and its limits. */
 typedef struct Axis {
@@ -129,6 +130,64 @@ static Moved move_forward(const Axis *a, uint16_t next)
     set_step(a, step);
     set_place(a, (uint16_t)(next - step));
     return MOVED_BOTH;
+}
+
+/* ---- the camera in a joined map (world/world.h) ----
+   The same two moves by the camera's place told from the level's start, before which it may stand, and by limits that are not there where
+   the way on is open. Within a room, whose limits are the original's, they give what the original's give, to the fraction. */
+typedef struct Joined {
+    int32_t at, min, max;               /* the camera's place and its limits, in 256ths of a dot */
+} Joined;
+
+static bool joined(Joined *j)
+{
+    int min, max;
+
+    if (!world_camera_limits(&min, &max))
+        return false;
+    j->at = (int32_t)world_level_x(scroll_level_x(0)) * 0x100 + scroll_fraction(g.scroll_x[0]);
+    j->min = min * 0x100;
+    j->max = max * 0x100;
+    return true;
+}
+
+static void joined_forward(const Axis *a, const Joined *j, uint16_t next)
+{
+    bool past = place(a) >= SCREEN_MIDDLE * 0x100;
+    int16_t step = past ? a->speed : (int16_t)(next - (SCREEN_MIDDLE << 8));
+
+    if (next < SCREEN_MIDDLE * 0x100 || j->at >= j->max) {
+        set_place(a, next);
+        return;
+    }
+    if (j->at + step < j->max) {
+        if (!past)
+            set_place(a, SCREEN_MIDDLE << 8);
+    } else {
+        step = (int16_t)(j->max - j->at);
+        set_place(a, (uint16_t)(next - step));
+    }
+    set_step(a, step);
+}
+
+static void joined_back(const Axis *a, const Joined *j, uint16_t next)
+{
+    bool past = place(a) >= SCREEN_MIDDLE * 0x100;
+    int32_t left = j->at - j->min;
+    int16_t step = past ? (int16_t)(next - (SCREEN_MIDDLE << 8)) : a->speed;
+
+    if (next >= SCREEN_MIDDLE * 0x100 || left <= 0) {
+        set_place(a, next);
+        return;
+    }
+    if (left + step >= 0) {
+        if (past)
+            set_place(a, SCREEN_MIDDLE << 8);
+    } else {                            /* he moves by the overshoot, as the original has it going left */
+        set_place(a, (uint16_t)(place(a) + left + step));
+        step = (int16_t)-left;
+    }
+    set_step(a, step);
 }
 
 /* The scroll takes the step: at the middle he is put there and the step is what lies past it; else the step is his speed. */
@@ -351,7 +410,13 @@ void player_move_right(void)
     Axis a = axis_x();
     uint16_t next = player_next_x();
 
+    Joined j;
+
     set_step(&a, 0);
+    if (joined(&j) && (next < PLAYER_MAX_X * 0x100 || j.at < j.max)) {
+        joined_forward(&a, &j, next);
+        return;
+    }
     if (next >= PLAYER_MAX_X * 0x100) {
         player_at_right_edge();
         return;
@@ -371,6 +436,12 @@ void player_move_left(void)
     Axis a = axis_x();
     uint16_t next = player_next_x();
 
+    Joined j;
+
+    if (joined(&j) && (next >= (PLAYER_MIN_X + 1) * 0x100 || j.at > j.min)) {
+        joined_back(&a, &j, next);
+        return;
+    }
     if (next < (PLAYER_MIN_X + 1) * 0x100) {            /* the place's pixel byte is at or under the left edge */
         player_at_left_edge();
         return;
@@ -427,12 +498,20 @@ void player_x_on_screen(void)
 {
     XWay way = player_x_way();
     Axis a = axis_x();
+    Joined j;
     uint16_t next;
 
     if (way == X_NOWHERE)
         return;
     if (way == X_LEFT ? player_wall_left() : player_wall_right())
         return;
+    if (joined(&j) && (j.min != j.max || j.at != j.min)) {      /* a room no wider than the screen, with a way out of it open */
+        if (way == X_LEFT)
+            player_move_left();
+        else
+            player_move_right();
+        return;
+    }
     next = player_next_x();
     set_place(&a, next);                /* the low byte and the fraction; the screen byte stays */
     if (next >= PLAYER_MAX_X * 0x100)

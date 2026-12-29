@@ -18,6 +18,7 @@
 #include "player/maria_d4.h"
 #include "player/maria_internal.h"
 #include "system/fault.h"
+#include "video/view.h"
 
 /* Maria is object 0. */
 #define MARIA (the_player())
@@ -259,7 +260,7 @@ static void item3_rush(unsigned slot)
         OBJECT_FLY_ANGLE(o) = (uint8_t)(OBJECT_FLY_ANGLE(o) + maria_item3_turn(o->facing_left + 2u));
     maria_object_velocity_from_work(slot);
     maria_object_move(slot);
-    if (object_px_x(o) >= 0x100 && object_px_x_in_screen(o) >= I3_EDGE_LEFT && object_px_x_in_screen(o) < I3_EDGE_RIGHT)
+    if (view_margin() != 0 ? view_past_x(object_px_x_signed(o), I3_EDGE_LEFT) : (object_px_x(o) >= 0x100 && object_px_x_in_screen(o) >= I3_EDGE_LEFT && object_px_x_in_screen(o) < I3_EDGE_RIGHT))
         object_clear(slot);
 }
 
@@ -480,7 +481,7 @@ void maria_item8(unsigned slot)
     maria_object_move(slot);
     /* the reference reads the hitbox column at hit_by_slot, a byte the hit test stored (maria_objects_items2.c:474-475); the column
        is OBJECT_SLOTS long, so a larger value is a fault and reads slot 0's */
-    if (g.objects[fault_index("maria_item8", "hit_by_slot", HIT_BY_SLOT(o), OBJECT_SLOTS)].hitbox_on == STRUCK
+    if (object_hit_by(o)->hitbox_on == STRUCK
         && (HIT_RESULT(o) == 1 || HIT_RESULT(o) == 2)) {
         ANIMATION_TIMER(o) = 1;
         HIT_RESULT(o) = 0;

@@ -3,16 +3,24 @@
  * drops use as a roll (src/rondo/object/sensing.c, camera.c).
  */
 
+#include <stdlib.h>
+
 #include "object/object.h"
 #include "system/fault.h"
+#include "video/view.h"
+
+#define OBJECT_NEAR_MOST 0xFF            /* the furthest that is still told apart from far away */
 
 /* |object - player| on one axis as a byte, or FAR_AWAY when either is outside the first 256 pixels. */
-static ObjectDistance axis_distance(uint16_t pixel, uint16_t player_pixel)
+static ObjectDistance axis_distance(uint16_t pixel, uint16_t player_pixel, bool seen)
 {
     ObjectDistance d = { OBJECT_FAR_AWAY, true, false };
 
-    if ((pixel | player_pixel) < 0x100u) {
-        int difference = (int)pixel - (int)player_pixel;
+    if (seen) {
+        int difference = (int)(int16_t)pixel - (int)(int16_t)player_pixel;
+
+        if (abs(difference) > OBJECT_NEAR_MOST)
+            difference = difference < 0 ? -OBJECT_NEAR_MOST : OBJECT_NEAR_MOST;
 
         d.far = false;
         d.further = difference >= 0;
@@ -31,7 +39,7 @@ ObjectDistance object_distance_x(unsigned slot)
 {
     const Object *o = &g.objects[slot], *p = the_player();
 
-    return axis_distance(object_px_x(o), object_px_x(p));
+    return axis_distance(object_px_x(o), object_px_x(p), view_shows_x(object_px_x_signed(o)) && view_shows_x(object_px_x_signed(p)));
 }
 
 /*
@@ -43,7 +51,7 @@ ObjectDistance object_distance_y(unsigned slot)
 {
     const Object *o = &g.objects[slot], *p = the_player();
 
-    return axis_distance(object_px_y(o), object_px_y(p));
+    return axis_distance(object_px_y(o), object_px_y(p), (object_px_y(o) | object_px_y(p)) < 0x100u);
 }
 
 /* One axis of SideOfPlayer: a high byte that is not zero decides by its sign (negative is before the player); zero compares the

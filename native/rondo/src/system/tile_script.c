@@ -8,6 +8,7 @@
 #include "system/dev_state.h"
 #include "system/tile_script.h"
 #include "video/video.h"
+#include "world/place.h"
 
 /* What tiles are written with: the palette, and the tile page (the tile number's high bits, 0 to 15, above the script's byte). */
 static uint8_t palette;
@@ -127,4 +128,11 @@ void draw_tile_script(const Object *writer, uint8_t item, uint8_t group)
     set_address(&s, script->start);
     run_script(&s, script);
     terrain_anchor_clear();
+}
+
+/* What of this is a room's own (world/place.h). */
+void tile_script_place_parts(void)
+{
+    place_part(&palette, sizeof palette);
+    place_part(&tile_page, sizeof tile_page);
 }

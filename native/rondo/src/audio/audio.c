@@ -170,10 +170,19 @@ void audio_update(void)
  * HOW: A message to the music code, with the stage and the character that decide which voice a voice command is. A
  * voice command also asks the game's copy of the unit, to count how long the voice lasts.
  */
+static bool sound_held;
+
+void sound_hold(bool on)
+{
+    sound_held = on;
+}
+
 void sound_play(uint8_t command)
 {
     AudioMessage m = { 0 };
 
+    if (sound_held)
+        return;
     dev_record_event(DEV_RECORD_SOUND, command);
 
     m.kind = MSG_COMMAND;

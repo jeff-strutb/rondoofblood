@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "system/dev_state.h"
+#include "system/layers.h"
 #include "system/reset.h"
 #include "system/state.h"
 #include "video/video.h"
@@ -56,6 +57,7 @@ WaitRun screen_clear(void)
     g.scroll_y_max = 0;
     memset(g.band_y_frac_step, 0, sizeof g.band_y_frac_step);
     map_clear(map_entry(PIXEL_BLANK_TILE, 0));
+    layers_ring_forget();
     return WAIT_DONE;
 }
 

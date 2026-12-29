@@ -14,6 +14,7 @@
 #include "system/fault.h"
 #include "system/progress.h"
 #include "system/tile_script.h"
+#include "world/world.h"
 
 /*
  * @routine 05CC:4D8 LoadFrameByArg05CC
@@ -53,7 +54,8 @@ void stage2s_kind_21(unsigned slot)
     }
     if (g.x_hi_screen[0] != OPEN_SCREEN)
         return;
-    g.scroll_x_min_screen = OPEN_SCREEN;
+    if (!world_joined())                /* the whole courtyard is his to fight in: nothing stands where the screen would end */
+        g.scroll_x_min_screen = OPEN_SCREEN;
     for (unsigned other = CLEAR_FIRST; other < CLEAR_END; other++) {
         const Object *p = &g.objects[other];
 

@@ -10,6 +10,7 @@
 #include "data/video_data.h"
 #include "system/dev_state.h"
 #include "system/fault.h"
+#include "world/place.h"
 
 
 
@@ -173,4 +174,12 @@ bool sprite_draw_order(uint8_t value, uint8_t order[SPRITE_ORDER_ENTRIES])
         return false;
     memcpy(order, o->order, SPRITE_ORDER_ENTRIES);
     return true;
+}
+
+/* What of this is a room's own (world/place.h). */
+void sprite_tables_place_parts(void)
+{
+    place_part(&sprite_scene, sizeof sprite_scene);
+    place_part(&sprite_character, sizeof sprite_character);
+    place_part(&sprite_loaded, sizeof sprite_loaded);
 }

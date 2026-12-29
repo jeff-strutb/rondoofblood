@@ -9,6 +9,7 @@
 #include "object/stage2_c.h"
 
 #include "object/stage2_c_pieces_own.h"   /* its own state's view: Stage2cPiece */
+#include "video/view.h"
 
 #define PIECE_NEXT(o) (OBJECT_OWN(Stage2cPiece, o)->next)
 #define PIECE_PLACE(o) (OBJECT_OWN(Stage2cPiece, o)->place)
@@ -133,7 +134,7 @@ void stage2_kind_2f(unsigned slot)
     RAIN_COUNT(o) = (uint8_t)(RAIN_COUNT(o) + 2u);
     /* gone when its X is left of the first screen, and with start argument 0 also when its Y is above it (the original or-ed the
        Y screen's bit 7, or with another argument only its bit 0, into the X screen and tested bit 7: the sign of the pixel) */
-    if (object_px_x_signed(o) < 0 || (o->start_arg == 0 && object_above_screen(o))) {
+    if (object_px_x_signed(o) < -view_shown() || (o->start_arg == 0 && object_above_screen(o))) {
         object_clear(slot);
         return;
     }

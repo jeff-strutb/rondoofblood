@@ -41,6 +41,8 @@ void audio_update(void);
  * the character that choose which voice are those of the game now.
  */
 void sound_play(uint8_t command);
+/* While held, sound_play sends nothing: a room of the joined map gets ready where no one hears it (world/world.c). */
+void sound_hold(bool on);
 /* @routine 0043:33F SoundStopAll: stops every sound channel (the driver's command $FF). */
 void sound_stop_all(void);
 /* @routine 0045:592 SoundCommandStop (the kernel's vector at $4087, the tail of FadeAndStopSound): SoundCommand $FF, the stop

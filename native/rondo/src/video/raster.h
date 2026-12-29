@@ -6,6 +6,7 @@
 #ifndef RONDO_RASTER_H
 #define RONDO_RASTER_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 /*
@@ -33,6 +34,10 @@
 void split_plan_begin(uint8_t effect, uint8_t first_line);
 /* Sends the bands: from each band's line on, its scroll (api.md 3.6). */
 void split_plan_send(void);
+/* What the plan and the first band give each line of a picture `height` lines high: the map's place at column 0 (map_x, map_y), and
+   whether sprites show there. The rule is the console's, as split_plan_send's changes have it: line 0 shows the first band's row, a
+   band from line n shows the row after its Y at n, and each line after that the next row. */
+void split_plan_lines(int height, int map_x[], int map_y[], bool sprites_shown[]);
 
 /* For the raster effects of the later stages (each in its owner's file, called from split_plan_begin): band `band` of the game's scroll holds
    from picture line `line` on; the working band (band 8) takes band `x_from_band`'s X

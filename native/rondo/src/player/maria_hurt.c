@@ -80,7 +80,7 @@ void maria_hurt_side(void)
         if (kind == HIT_KIND_FOUR) {
             KNOCK_RIGHT(o) = true;
         } else {
-            const Object *hitter = &g.objects[HIT_BY_SLOT(o)];
+            const Object *hitter = object_hit_by(o);
 
             if (object_px_x(hitter) >= 0x100) {
                 if (object_px_x_signed(hitter) < 0)

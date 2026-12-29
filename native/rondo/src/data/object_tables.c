@@ -11,6 +11,7 @@
 #include "data/object_tables.h"
 #include "system/dev_state.h"
 #include "system/fault.h"
+#include "world/place.h"
 
 /* The list a reader gives for one the tables have none of: no pairs, so it ends at its first step. */
 static const FrameListData no_list[1] = { { NULL, 0, NULL, 0 } };
@@ -383,3 +384,9 @@ unsigned stream_section_count(void)
     return selected()->section_count;
 }
 #endif
+
+/* What of this is a room's own (world/place.h). */
+void object_tables_place_parts(void)
+{
+    place_part(&selected_stage, sizeof selected_stage);
+}

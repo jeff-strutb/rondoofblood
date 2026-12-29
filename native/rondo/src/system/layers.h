@@ -10,7 +10,10 @@
 #ifndef RONDO_LAYERS_H
 #define RONDO_LAYERS_H
 
+#include <stdbool.h>
 #include <stdint.h>
+
+#include "npce/npce.h"
 
 /* @routine 0256:180 ScrollXAddWrap: adds `amount` to entry `entry`'s scroll X and moves its screen back by two plus the carry,
    wrapping within sixteen screens. */
@@ -44,5 +47,21 @@ void layers_select(uint8_t stage);
 void scroll_speeds_clear(void);
 void scroll_speeds_from_bands(void);
 void scroll_y_from_level_word(void);
+
+/* The columns a wide picture's margins show of scroll entry `entry`'s rows, those the map does not hold yet (video/view.h). */
+void columns_to_margins(unsigned entry);
+/* The map entry of the level's tile at `column`, `row`, whether the map holds it or not; and the same as it stands now, with what the stage
+   has changed there. */
+npce_map_entry level_entry(int column, int row);
+npce_map_entry level_entry_now(int column, int row);
+/* The dot of the level that the map holds at its dot `x`, `y`; false when what stands there is none of the level's blocks. */
+bool level_dot_of_map(int x, int y, int *level_x, int *level_y);
+/* Whether the level goes on along the map's line `y` as the camera moves. If not the line shows what was drawn there at the room's start, and
+   goes round. */
+bool layers_line_goes_on(int y);
+/* The map's entry at `column`, `row` was changed: it is changed in the level (video/video.c calls it for all but the level's own drawing). */
+void level_entry_changed(unsigned column, unsigned row, npce_map_entry entry);
+/* The map has been cleared: it holds none of the level's blocks. */
+void layers_ring_forget(void);
 
 #endif

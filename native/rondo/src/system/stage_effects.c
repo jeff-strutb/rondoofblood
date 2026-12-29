@@ -14,7 +14,9 @@
 #include "system/fault.h"
 #include "system/stage.h"
 #include "system/state.h"
+#include "video/glow.h"
 #include "video/video.h"
+#include "world/place.h"
 
 #define TOP_SLOT 11
 #define PAUSED_SLOT_A 2                 /* the slots a paused frame runs */
@@ -66,10 +68,11 @@ static unsigned down(unsigned component, unsigned amount)
  * entry held a pointer to blocks of a ninth-bit byte, top first, and eight colours' low bytes; the tables hold the nine-bit words).
  * The colours go to the palette in order.
  */
-static void load_packed_palette(const PackedPalette *p)
+static void load_packed_palette(const PackedPalette *p, GlowKind glow, unsigned frames)
 {
     unsigned first = fault_index("load_packed_palette", "colour", p->first, COLOURS);
 
+    glow_written(glow, first, 8u * p->blocks, p->colours, frames);
     for (unsigned block = 0; block < p->blocks; block++)
         palette_write((uint16_t)(first + 8 * block), 8, p->colours + 8 * block);
 }
@@ -90,12 +93,12 @@ static void effect_list(ScriptSlot *s)
             return;
         }
         list = system_effect_list(s->script);
-        s->timer = list->hold;
+        s->timer = (uint8_t)glow_hold(g.stage, s->script, list->hold);
         for (;;) {
             /* the original took the entry at (cursor << 2) + 2 in a byte: its lists have at most 63 entries (tools/tablegen/
                gen_system_lists.c stops on more), so the cursor is below the count, or at it, where the list's end mark was */
             if (s->cursor < list->count) {
-                load_packed_palette(&list->palettes[s->cursor]);
+                load_packed_palette(&list->palettes[s->cursor], glow_of_list(g.stage, s->script), s->timer + 1u);
                 s->cursor++;
                 break;
             }
@@ -273,6 +276,7 @@ static void effect_dispatch(unsigned slot)
  */
 WaitRun stage_effects_frame(void)
 {
+    glow_frame();
     if (g.paused & 1) {
         if (g.script_slots[PAUSED_SLOT_A].kind != 0)
             effect_dispatch(PAUSED_SLOT_A);
@@ -288,4 +292,11 @@ WaitRun stage_effects_frame(void)
         if (g.script_slots[slot].kind != 0)
             effect_dispatch((unsigned)slot);
     return WAIT_DONE;
+}
+
+/* What of this is a room's own (world/place.h). */
+void effects_place_parts(void)
+{
+    place_part(&saved_background, sizeof saved_background);
+    place_part(&saved_sprites, sizeof saved_sprites);
 }

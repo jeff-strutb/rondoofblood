@@ -12,6 +12,7 @@
 #include "system/fault.h"
 #include "system/stage.h"
 #include "system/state.h"
+#include "world/place.h"
 
 #define NO_WRITER 0xFFu
 
@@ -178,4 +179,10 @@ const StageEntryRecord *system_entry_record(StageId stage, unsigned entry)
 
     entry = fault_index("system_entry_record", "entry", entry, s->entry_count);
     return &s->entries[entry];
+}
+
+/* What of this is a room's own (world/place.h). */
+void system_lists_place_parts(void)
+{
+    place_part(&writer, sizeof writer);
 }

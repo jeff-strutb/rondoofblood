@@ -14,8 +14,14 @@
 #include "system/dev_state.h"
 #include "system/fault.h"
 #include "system/state.h"
+#include "video/compose.h"
+#include "video/glow.h"
 #include "video/raster.h"
+#include "system/layers.h"
 #include "video/video.h"
+#include "video/view.h"
+#include "world/place.h"
+#include "world/world.h"
 
 #define CELLS (TILE_COUNT / CELL_TILES)
 #define DISPLAY_DELAY_FRAMES 4
@@ -26,6 +32,9 @@ typedef struct Tile {
     uint16_t word[TILE_WORDS];
 } Tile;
 static Tile tile_store[TILE_COUNT];
+static uint8_t texel_dirty[TILE_COUNT];             /* the same, since the composed picture last unpacked it */
+static bool shared_writing;             /* the status bar's code runs: what it writes is no room's */
+static uint8_t shared_tile[TILE_COUNT];
 static uint8_t tile_dirty[TILE_COUNT];              /* a tile's 16 words changed since the last picture (the words are the game's) */
 /* The background map: one grid for each shape the game sets, keyed by (column, row); the shape now is the one shown and written. */
 typedef struct MapSize { unsigned columns, rows; } MapSize;
@@ -41,14 +50,17 @@ static uint8_t map_shape;                           /* a MapShape */
 static uint8_t map_dirty;
 static uint16_t palette[PALETTE_COLOURS];
 static uint8_t palette_dirty;
-static npce_sprite sprite_list[SPRITE_LIST_MAX];
+static npce_sprite sprite_list[SPRITE_LIST_WIDE];
 static unsigned sprite_count;
 /* The list the picture shows: the one the last frame's logic built, taken as the frame starts, where the controller's DMA copied
    the sprite table from video memory at the blank (the frame interrupt sets VSYNC DMA after the sprite writer, 69:4277). The cells
    the list names are put in place by the list channels at the start of the frame that shows it (RunListChannels, before the logic),
    so list and cells agree on the screen as they did on the console. */
-static npce_sprite sprite_shown_list[SPRITE_LIST_MAX];
+static npce_sprite sprite_shown_list[SPRITE_LIST_WIDE];
 static unsigned sprite_shown_count;
+/* Which of each list stand on the screen itself (the status bar), not in the room: they stay when the view leaves the room's camera. */
+static bool sprite_on_screen[SPRITE_LIST_WIDE], sprite_shown_on_screen[SPRITE_LIST_WIDE];
+static bool putting_on_screen;
 
 /* The display: on, the picture shows the layer and the sprites; off, the whole picture is the border colour (palette entry 256).
    display_off turns it off and it stays off; it comes on when the game's display delay (g.display_delay) runs out (display_delay_count). */
@@ -74,6 +86,36 @@ STATE_KEEP(display_on);
 STATE_KEEP(mode);
 STATE_KEEP(rows);
 
+/* The dots the picture shows past the original's screen on each side, by the window's shape. RONDO_DEV_MARGIN: a development aid, as many
+   dots as it says whatever the window; "43 600:0 900:213" changes them at those frames, as a window pulled to another shape does. */
+static int margin_shown(void)
+{
+    npce_display window = npce_display_info();
+#ifdef RONDO_DEV
+    const char *text = getenv("RONDO_DEV_MARGIN");
+
+    if (text) {
+        static int frames;
+        char *rest;
+        int dots = (int)strtol(text, &rest, 10);
+
+        frames++;
+        while (*rest != '\0') {
+            int from = (int)strtol(rest, &rest, 10), then = *rest == ':' ? (int)strtol(rest + 1, &rest, 10) : dots;
+
+            if (*rest != '\0' && *rest != ' ')
+                break;
+            if (frames >= from)
+                dots = then;
+        }
+        return dots < 0 ? 0 : dots > view_margin() ? view_margin() : dots;
+    }
+#endif
+    if (!window.width || !window.height)        /* no window: pictures written headless */
+        return view_margin_shown(VIEW_WINDOW_WIDE, VIEW_WINDOW_HIGH);
+    return view_margin_shown(window.width, window.height);
+}
+
 void video_init(void)
 {
     tiles8 = npce_tiles_create(8, TILE_COUNT, 1);
@@ -92,6 +134,7 @@ void video_reset(void)
     memset(tile_store, 0, sizeof tile_store);
     memset(palette, 0, sizeof palette);
     memset(tile_dirty, 1, sizeof tile_dirty);
+    memset(texel_dirty, 1, sizeof texel_dirty);
     map_dirty = 1;
     palette_dirty = 1;
     sprite_count = 0;
@@ -106,10 +149,11 @@ void video_reset(void)
 void video_state_loaded(void)
 {
     memset(tile_dirty, 1, sizeof tile_dirty);
+    memset(texel_dirty, 1, sizeof texel_dirty);
     map_remake = 1;
     map_dirty = 1;
     palette_dirty = 1;
-    for (unsigned i = 0; i < SPRITE_LIST_MAX; i++) {
+    for (unsigned i = 0; i < SPRITE_LIST_WIDE; i++) {
         sprite_list[i].tiles = cells16;
         sprite_shown_list[i].tiles = cells16;
     }
@@ -194,6 +238,7 @@ npce_map_entry map_entry_of(uint8_t attribute, uint8_t tile)
 void map_put(unsigned column, unsigned row, npce_map_entry entry)
 {
     *map_cell("map_put", column, row) = entry;
+    level_entry_changed(column, row, entry);
     map_dirty = 1;
 }
 
@@ -203,6 +248,7 @@ void map_put_row(unsigned column, unsigned row, const npce_map_entry *entries, u
 
     for (unsigned i = 0; i < count; i++) {
         *map_cell("map_put_row", at.column, at.row) = entries[i];
+        level_entry_changed(at.column, at.row, entries[i]);
         at = map_place_after(at, 1);
     }
     map_dirty = 1;
@@ -214,6 +260,7 @@ void map_fill(unsigned column, unsigned row, npce_map_entry entry, unsigned coun
 
     for (unsigned i = 0; i < count; i++) {
         *map_cell("map_fill", at.column, at.row) = entry;
+        level_entry_changed(at.column, at.row, entry);
         at = map_place_after(at, 1);
     }
     map_dirty = 1;
@@ -249,6 +296,9 @@ static void tile_changed(unsigned tile, unsigned word)
 {
     unsigned t = tile + word / TILE_WORDS;
 
+    if (shared_writing)
+        shared_tile[t < TILE_COUNT ? t : 0] = 1;
+    texel_dirty[t < TILE_COUNT ? t : 0] = 1;
     tile_dirty[t < TILE_COUNT ? t : 0] = 1;         /* a tile past the store was a fault in store_word, which wrote tile 0 */
 }
 
@@ -355,10 +405,16 @@ void sprites_clear(void)
     sprite_count = 0;
 }
 
+void sprites_put_on_screen(bool on)
+{
+    putting_on_screen = on;
+}
+
 void sprite_put(npce_sprite sprite)
 {
-    if (sprite_count < SPRITE_LIST_MAX) {
+    if (sprite_count < (view_margin() != 0 ? SPRITE_LIST_WIDE : SPRITE_LIST_MAX)) {
         sprite.tiles = cells16;
+        sprite_on_screen[sprite_count] = putting_on_screen;
         sprite_list[sprite_count++] = sprite;
     }
 }
@@ -429,6 +485,11 @@ void screen_rows_set(unsigned lines)
  * WHAT IT DOES: At the start of a frame: the screen's timing for its mode, this frame's raster effect and the bands it
  * uses, and the game's scroll entry 0 as the first band.
  */
+void video_view_latch(void)
+{
+    view_shown_set(margin_shown());
+}
+
 void video_frame_start(void)
 {
     g.raster_effect_now = g.raster_effect;
@@ -440,6 +501,7 @@ void video_frame_start(void)
     g.band_y[0] = g.scroll_y[0];
     split_plan_begin(g.raster_effect_now, g.raster_line);
     memcpy(sprite_shown_list, sprite_list, sprite_count * sizeof sprite_list[0]);    /* the sprite table's DMA at the blank */
+    memcpy(sprite_shown_on_screen, sprite_on_screen, sizeof sprite_on_screen);
     sprite_shown_count = sprite_count;
 }
 
@@ -564,6 +626,13 @@ static void dev_vram_check(void)
         }
         snprintf(path, sizeof path, "%s/tiles.bin", getenv("RONDO_DEV_DUMP"));
         if ((f = fopen(path, "wb"))) { fwrite(tile_store, sizeof tile_store[0], TILE_COUNT, f); fclose(f); }
+        snprintf(path, sizeof path, "%s/sprites.txt", getenv("RONDO_DEV_DUMP"));
+        if ((f = fopen(path, "w"))) {
+            for (unsigned i = 0; i < sprite_count; i++)
+                fprintf(f, "%d %d %u %u %u %u %u %u %u\n", (int)sprite_list[i].x, (int)sprite_list[i].y, sprite_list[i].width, sprite_list[i].height,
+                        sprite_list[i].cell, sprite_list[i].palette, sprite_list[i].in_front, sprite_list[i].hflip, sprite_list[i].vflip);
+            fclose(f);
+        }
     }
     for (unsigned p = 0; p < PALETTE_COLOURS / 16u; p++) {
         unsigned set = 0;
@@ -580,26 +649,266 @@ static void dev_vram_check(void)
         fprintf(stderr, "vramcheck: tiles holding something: %u of %u\n", written, TILE_COUNT);
     }
 }
+
+/* RONDO_DEV_COMPOSE: the original's picture put together in memory too, to compare the two ways dot for dot. */
+static bool dev_composed(void)
+{
+    return getenv("RONDO_DEV_COMPOSE") != NULL;
+}
 #else
 static void dev_vram_check(void) {}
+static bool dev_composed(void) { return false; }
 #endif
+
+/* ---- the picture put together in memory (compose.h) ---- */
+
+static ComposeTiles texels;             /* the store unpacked, tile by tile as it changes */
+static npce_image composed[VIEW_MARGIN_MAX + 1];       /* by the picture's margin, each made when a window first has that shape */
+static int composed_height[VIEW_MARGIN_MAX + 1];
+
+static npce_map_entry map_entry_around(const void *unused, int column, int row)
+{
+    const MapSize *size = &map_sizes[map_shape];
+
+    (void)unused;
+    return *grid_cell(map_shape, (unsigned)column & (size->columns - 1u), (unsigned)row & (size->rows - 1u));
+}
+
+/* The same for a line that shows the level: its columns and rows are the level's. */
+static npce_map_entry map_entry_of_level(const void *unused, int column, int row)
+{
+    (void)unused;
+    return level_entry_now(column, row);
+}
+
+/* The composed picture shown: a full-colour image in the layer's place, and no sprites. */
+static void send_composed(int width, int height)
+{
+    unsigned size = (unsigned)(width - VIEW_SCREEN_WIDTH) / 2u;
+    npce_layer layer;
+
+    if (composed_height[size] != height) {
+        composed[size] = npce_image_create((uint32_t)width, (uint32_t)height, NPCE_IMAGE_RGBA);
+        composed_height[size] = height;
+    }
+    npce_image_write(composed[size], compose_picture());
+    memset(&layer, 0, sizeof layer);
+    layer.enabled = 1;
+    layer.image = composed[size];
+    npce_layer_set(0, &layer);
+    npce_sprites_show(0, 0);
+}
+
+/* The room's lines, for the drawing that follows: the dot of the level at the left of the room's own screen where the line shows the level,
+   and the map's own where it does not. Each band of the screen has its own place in the level. */
+typedef struct RoomLine {
+    int x, y;
+    bool of_level;
+} RoomLine;
+
+static RoomLine room_lines[PICTURE_HEIGHT_MAX];
+static bool sprites_shown[PICTURE_HEIGHT_MAX];
+
+static void room_lines_find(void)
+{
+    static int map_x[PICTURE_HEIGHT_MAX], map_y[PICTURE_HEIGHT_MAX];
+    int across = (int)map_sizes[map_shape].columns * 8, down = (int)map_sizes[map_shape].rows * 8;
+
+    split_plan_lines(PICTURE_HEIGHT_MAX, map_x, map_y, sprites_shown);
+    for (int y = 0; y < PICTURE_HEIGHT_MAX; y++) {
+        RoomLine *line = &room_lines[y];
+        int level_x, level_y;
+
+        *line = (RoomLine){ map_x[y], map_y[y] % down, false };
+        if (view_margin() != 0 && layers_line_goes_on(line->y) && level_dot_of_map((map_x[y] + VIEW_SCREEN_WIDTH / 2) % across, line->y, &level_x, &level_y))
+            *line = (RoomLine){ world_level_x(level_x) - VIEW_SCREEN_WIDTH / 2, level_y, true };
+        else if (world_level_x(scroll_level_x(0)) < across / 2)
+            line->x = (line->x + across / 2) % across - across / 2;     /* a slower band, by the level's own start and to the left of it */
+    }
+}
+
+static uint32_t colours_now[PALETTE_COLOURS];
+
+/* The room's tiles unpacked and its colours as they show, for the drawing that follows. */
+static void composed_art(void)
+{
+    for (unsigned t = 0; t < TILE_COUNT; t++) {
+        if (texel_dirty[t]) {
+            compose_tile_unpack(tile_store[t].word, texels.texel[t]);
+            texel_dirty[t] = 0;
+        }
+    }
+    for (unsigned i = 0; i < PALETTE_COLOURS; i++)
+        colours_now[i] = glow_colour(i, palette[i]);
+}
+
+/* What scenery's entries are read through: the scenery where it has a piece, and the room's background elsewhere. */
+typedef struct SceneryOver {
+    ComposeEntry entry;
+    bool (*piece)(const void *scenery, int column, int row);
+    const void *scenery;
+    bool blends;
+} SceneryOver;
+
+static npce_map_entry scenery_or(ComposeEntry background, const SceneryOver *over, int column, int row)
+{
+    if (over->piece(over->scenery, column, row))
+        return over->entry(over->scenery, column, row);
+    if (over->blends)
+        return (npce_map_entry){ .tile = COMPOSE_NOTHING };
+    return background(NULL, column, row);
+}
+
+static npce_map_entry scenery_over_map(const void *over, int column, int row)
+{
+    return scenery_or(map_entry_around, over, column, row);
+}
+
+static npce_map_entry scenery_over_level(const void *over, int column, int row)
+{
+    return scenery_or(map_entry_of_level, over, column, row);
+}
+
+void video_room_scenery(PictureBox box, int dx, int dy, int level_x, int level_y, bool still, ComposeEntry entry,
+                        bool (*piece)(const void *scenery, int column, int row), const void *scenery, const Blend *blend)
+{
+    static ComposeLine lines[PICTURE_HEIGHT_MAX];
+    SceneryOver over = { entry, piece, scenery, blend && !blend->map_goes_on };
+
+    composed_art();
+    room_lines_find();
+    for (int y = 0; y < PICTURE_HEIGHT_MAX; y++) {
+        int own = y + dy;
+
+        lines[y] = (ComposeLine){ level_x, level_y + y, scenery_over_level, true };
+        if (still || own < 0 || own >= PICTURE_HEIGHT_MAX)
+            continue;
+        lines[y].x = room_lines[own].x + dx;                    /* a band may have a pace of its own */
+        lines[y].y = room_lines[own].y;
+        if (!room_lines[own].of_level)
+            lines[y].entry = scenery_over_map;
+    }
+    compose_background(box, lines, &over, &texels, colours_now, blend, level_x, level_y);
+}
+
+void video_room_dots(PictureBox box, const uint16_t *dots)
+{
+    composed_art();
+    compose_dots(box, dots, colours_now);
+}
+
+void video_room_background(PictureBox box, int dx, int dy)
+{
+    static ComposeLine lines[PICTURE_HEIGHT_MAX];
+
+    composed_art();
+    room_lines_find();
+    for (int y = 0; y < PICTURE_HEIGHT_MAX; y++) {
+        int own = y + dy;               /* the room's own screen's line at the picture's line y */
+
+        if (own < 0 || own >= PICTURE_HEIGHT_MAX) {     /* past the room's screen, up or down a high room: the level goes on from its edge */
+            int edge = own < 0 ? 0 : PICTURE_HEIGHT_MAX - 1;
+
+            lines[y] = (ComposeLine){ room_lines[edge].x + dx, room_lines[edge].y + own - edge, map_entry_of_level, room_lines[edge].of_level };
+        } else {
+            lines[y] = (ComposeLine){ room_lines[own].x + dx, room_lines[own].y, room_lines[own].of_level ? map_entry_of_level : map_entry_around, true };
+        }
+    }
+    compose_background(box, lines, NULL, &texels, colours_now, NULL, 0, 0);
+}
+
+void video_room_sprites(int dx, int dy, PictureBox but)
+{
+    bool shown[PICTURE_HEIGHT_MAX];
+    int margin = view_shown();
+    int map_x[PICTURE_HEIGHT_MAX], map_y[PICTURE_HEIGHT_MAX];
+
+    composed_art();
+    split_plan_lines(PICTURE_HEIGHT_MAX, map_x, map_y, sprites_shown);
+    for (int y = 0; y < PICTURE_HEIGHT_MAX; y++)
+        shown[y] = y + dy < 0 || y + dy >= PICTURE_HEIGHT_MAX || sprites_shown[y + dy];     /* past the room's screen nothing hides them */
+    for (unsigned i = 0; i < sprite_shown_count; i++)
+        compose_sprite(&sprite_shown_list[i], sprite_shown_on_screen[i] ? margin : -dx, sprite_shown_on_screen[i] ? 0 : -dy,
+                       (const uint16_t (*)[TILE_WORDS])(const void *)tile_store, colours_now, sprite_shown_on_screen[i] ? sprites_shown : shown, but);
+}
+
+/* ---- the tiles and colours of the player's own things and the status bar, the same in every room ---- */
+
+static Tile shared_store[TILE_COUNT];
+static const uint16_t shared_palette[] = { SPRITE_COLOUR(0, 0), SPRITE_COLOUR(2, 0) };  /* his, and the status bar's, which flashes */
+#define SHARED_PALETTES (sizeof shared_palette / sizeof shared_palette[0])
+static uint16_t shared_colours[SHARED_PALETTES][16];
+
+void video_shared_writing(bool on)
+{
+    shared_writing = on;
+}
+
+void video_shared_tiles_keep(void)
+{
+    memcpy(shared_store, tile_store, sizeof shared_store);
+    for (unsigned i = 0; i < SHARED_PALETTES; i++)
+        memcpy(shared_colours[i], &palette[shared_palette[i]], sizeof shared_colours[i]);
+}
+
+void video_shared_tiles_bring(void)
+{
+    for (unsigned t = 0; t < TILE_COUNT; t++)
+        if (shared_tile[t])
+            tile_words_put(t, 0, shared_store[t].word, TILE_WORDS);
+    for (unsigned i = 0; i < SHARED_PALETTES; i++)
+        memcpy(&palette[shared_palette[i]], shared_colours[i], sizeof shared_colours[i]);
+}
+
+/* The bands take the scroll as it stands, as the frame's start gives them (scroll_speeds_from_bands and the columns due go by the
+   difference of the two). */
+void video_bands_follow(void)
+{
+    if (g.raster_effect != 0)
+        bands_copy_start(g.raster_effect);
+    g.band_x[0] = g.scroll_x[0];
+    g.band_y[0] = g.scroll_y[0];
+}
+
+static void draw_composed(int height)
+{
+    int margin = view_shown(), width = VIEW_SCREEN_WIDTH + 2 * margin;
+
+    compose_begin(width, height, 0xFF000000u);
+    if (world_joined()) {
+        world_draw(height);
+    } else {
+        video_room_background((PictureBox){ 0, 0, width, height }, -margin, 0);
+        video_room_sprites(-margin, 0, (PictureBox){ 0, 0, 0, 0 });
+    }
+    send_composed(width, height);
+}
 
 void video_draw(void)
 {
     npce_screen screen;
     npce_layer layer;
     ScreenSetup setup = screen_setup(mode);
+    bool joined = world_joined();       /* else the original's own picture */
+    int shown = joined ? view_shown() : 0;
 
     dev_vram_check();
 
     memset(&screen, 0, sizeof screen);
-    screen.width = (int32_t)setup.width;
+    screen.width = (int32_t)setup.width + 2 * shown;
     screen.height = (int32_t)rows;
     screen.pixel_width = (uint8_t)(setup.pixel_clock == PIXEL_CLOCK_256 ? NPCE_PIXEL_256
                                    : setup.pixel_clock == PIXEL_CLOCK_341 ? NPCE_PIXEL_341 : NPCE_PIXEL_512);
     screen.blank = !display_on;
     npce_screen_set(&screen);
 
+    if (joined || dev_composed()) {
+        if (display_on)
+            draw_composed((int)rows);
+        npce_palette_write(0, PALETTE_COLOURS, palette);        /* the border's colour */
+        palette_dirty = 1;
+        return;
+    }
     if (palette_dirty) {
         npce_palette_write(0, PALETTE_COLOURS, palette);
         palette_dirty = 0;
@@ -638,4 +947,21 @@ void video_draw(void)
 
     npce_sprites_set(0, sprite_shown_list, sprite_shown_count);
     npce_sprites_show(0, display_on);
+}
+
+/* What of this is a room's own (world/place.h). */
+void video_place_parts(void)
+{
+    place_part(&tile_store, sizeof tile_store);
+    place_part(&tile_dirty, sizeof tile_dirty);
+    place_part(&texels, sizeof texels);
+    place_part(&texel_dirty, sizeof texel_dirty);
+    place_part(&grid_board, sizeof grid_board);
+    place_part(&palette, sizeof palette);
+    place_part(&sprite_list, sizeof sprite_list);
+    place_part(&sprite_count, sizeof sprite_count);
+    place_part(&sprite_shown_list, sizeof sprite_shown_list);
+    place_part(&sprite_shown_count, sizeof sprite_shown_count);
+    place_part(&sprite_on_screen, sizeof sprite_on_screen);
+    place_part(&sprite_shown_on_screen, sizeof sprite_shown_on_screen);
 }

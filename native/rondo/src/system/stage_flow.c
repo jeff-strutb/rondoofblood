@@ -17,6 +17,7 @@
 #include "system/stage.h"
 #include "system/state.h"
 #include "video/video.h"
+#include "world/world.h"
 
 #define SOUND_FADE 0xFE
 #define SOUND_STOP 0xFF
@@ -229,6 +230,7 @@ static WaitRun restart_in_place(void)
     WaitRun run;
 
     if (at == 0) {
+        world_stage_starting();
         run = screen_clear();
         if (run == WAIT_ON)
             return run;
@@ -248,6 +250,7 @@ static WaitRun restart_in_place(void)
         g.paused = 0;
         g.game_sub_mode = 1;
         g.restart_entry = g.section_entry;
+        world_stage_started();          /* the joined map's other rooms start again with it */
         at = 0;
     }
     return WAIT_DONE;

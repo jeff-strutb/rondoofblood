@@ -97,7 +97,9 @@ does ([DEPARTURES.md](docs/rondo/native/DEPARTURES.md), "The terrain ring").
 - **The hardware finder** (`npce-find-hardware`) lists 61 raster lines for
   review (the stages' raster effects, kept as per-line state for
   `npce_lines`).
-- **Enhancements:** none yet.
+- **Enhancements:** Stage 1 as one joined map, played without breaks between
+  its rooms, in any window shape from 4:3 to 32:9, in progress
+  (`docs/rondo/native/DEPARTURES.md`); every other stage is the original's 4:3.
 
 ### Building it from source
 

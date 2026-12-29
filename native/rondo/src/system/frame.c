@@ -21,6 +21,7 @@
 #include "system/wait.h"
 #include "video/object_sprites.h"
 #include "video/video.h"
+#include "world/world.h"
 
 static unsigned wait_left;              /* the updates the running wait still has to go (0: none running) */
 STATE_KEEP(wait_left);
@@ -48,7 +49,9 @@ void frame_start(const npce_input *input)
 {
     g.frame_count++;
     pad_read(input);
+    video_view_latch();
     video_frame_start();
+    world_picture_starts();             /* only here: another room's frame starts its own picture, not the joined one */
 }
 
 /*
@@ -93,6 +96,7 @@ static WaitRun frame_logic(void)
         /* fall through */
     case 3:
         object_sprites_write();         /* the frame's last call: the sprite writer's bank is mapped for it, in every scene and stage */
+        world_rooms_frame();            /* the joined map's other rooms in sight */
         break;
     default:
         /* `logic_at` is this function's own resume point (0 to 3, set above); the original has no table for it. Past 3 the frame's
@@ -126,6 +130,7 @@ void frame_update(const npce_input *input)
     if (frame_logic() == WAIT_DONE) {
         in_logic = false;
         dev_trace_logic_ends();
+        dev_walk((uint32_t)npce_updates());
     }
     audio_update();
     dev_log_frame(logic_at, wait_left);

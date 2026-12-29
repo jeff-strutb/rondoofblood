@@ -23,10 +23,16 @@
 #include "data/data.h"
 #include "data/video_tables.h"
 
+/* A box of the picture: x0 and y0 its first dot, x1 and y1 past its last. */
+typedef struct PictureBox {
+    int x0, y0, x1, y1;
+} PictureBox;
+
 #define TILE_WORDS 16u                  /* a tile: 8 x 8 texels, planar, 16 words */
 #define CELL_TILES 4u                   /* a sprite cell: 16 x 16 texels, four tiles */
 #define TILE_COUNT 2048u                /* the pattern store's tiles */
 #define SPRITE_LIST_MAX 64
+#define SPRITE_LIST_WIDE 320            /* a wide picture's list (view.h): it shows more than the screen the 64 were for */
 #define PALETTE_COLOURS 512
 #define PIXEL_BLANK_TILE 0x0110         /* the tile ClearScreenState writes over the whole map */
 
@@ -97,6 +103,7 @@ void palette_load_packed(uint16_t first, const uint8_t *blocks);
 void sprites_clear(void);                               /* ex_satclr: the list empty */
 /* ex_sprput: one more, if the list holds fewer than 64. The sprite's `tiles` is the game's cells. */
 void sprite_put(npce_sprite sprite);
+void sprites_put_on_screen(bool on);                    /* the ones put while on stand on the screen, not in the room: the status bar */
 /* The frame's list as it stands, and its length (for the lockstep record, system/dev_record.c). */
 unsigned sprite_list_read(const npce_sprite **list);
 
@@ -125,5 +132,44 @@ void video_frame_start(void);
 /* @routine 0043:3FC RasterStart: the bands this frame's effect uses are copied from the game's scroll. Called by
    video_frame_start. */
 void bands_copy_start(uint8_t effect);
+
+/* ---- a room of a joined map drawn into the composed picture (video/compose.h, world/world.c) ---- */
+/* How scenery is laid over what is already in the picture, for a join between two rooms' art. Its places are the level's dots. */
+typedef struct Blend {
+    bool map_goes_on;                   /* where it has no piece the room's own map goes on; else what is there stays */
+    bool backdrop;                      /* where its texel is 0 the room's backdrop colour is drawn; else what is there stays */
+    int16_t fade_from, fade_to;         /* none of it at `fade_from` and all of it at `fade_to`, by the console's kind of dither between them;
+                                           the same number: no fade */
+    bool fade_down;                     /* the fade goes down the lines, not along the dots */
+    const int16_t *edge;                /* a ragged left edge: for each `edge_lines` lines from `edge_y` down, the first dot of it; NULL none */
+    uint8_t edge_lines, edge_count;
+    int16_t edge_y;
+    const int16_t *crest;               /* a ragged top: for each `crest_dots` dots from `crest_x` on, the first line of it; NULL none */
+    uint8_t crest_dots, crest_count;
+    int16_t crest_x;
+} Blend;
+
+/* Where a background's map entry comes from: the entry at a column and a row of the map the source draws from. */
+typedef npce_map_entry (*ComposeEntry)(const void *map, int column, int row);
+/* `dx`, `dy`: the picture's first dot on the room's own screen. The background fills the box; its sprites come after every room's
+   background, the first drawn in front. */
+void video_room_background(PictureBox box, int dx, int dy);
+/* Scenery past the room's edge, from the level itself: `entry` gives what stands at a place of it. `level_x`, `level_y`: the level's dot at the
+   picture's first. `still`: every line moves with the level; else the room's bands keep their pace, and where `piece` says the scenery has
+   none, the room's map goes on. `blend`: laid over the picture instead of filling the box. */
+void video_room_scenery(PictureBox box, int dx, int dy, int level_x, int level_y, bool still, ComposeEntry entry,
+                        bool (*piece)(const void *scenery, int column, int row), const void *scenery, const Blend *blend);
+/* Dots drawn over the scenery: `dots` the box's, row by row, each an entry of the room's palette; 0 where nothing is. */
+void video_room_dots(PictureBox box, const uint16_t *dots);
+#define SPRITE_COLOUR(palette, colour) (256u + (palette) * 16u + (colour))      /* the entry of a sprite palette's colour */
+/* None of them inside `but`, another room's own picture. */
+void video_room_sprites(int dx, int dy, PictureBox but);
+/* The tiles the status bar's code writes are the player's: marked while it runs, and taken along to the next room. */
+void video_shared_writing(bool on);
+void video_shared_tiles_keep(void);
+void video_shared_tiles_bring(void);
+void video_bands_follow(void);
+/* The window's shape as the frame about to be played is to have it (video/view.h). */
+void video_view_latch(void);
 
 #endif

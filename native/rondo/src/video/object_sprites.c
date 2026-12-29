@@ -13,12 +13,16 @@
 #include "system/state.h"
 #include "video/object_sprites.h"
 #include "video/video.h"
+#include "video/view.h"
+#include "world/world.h"
 
 #define SPRITE_ROOM 64                  /* 63 and the entry that finds the room gone: the table's 64 */
 #define Y_BIAS 0x40
 #define X_BIAS 0x20
 #define Y_LIMIT 0x130                   /* a part shows with its Y word below this, counted from 0 */
 #define X_LIMIT 0x120
+#define ROOM_LINES 224
+#define JOIN_DOTS 128                   /* the longest way between two rooms (world/rooms.c) */
 #define SKIP_ALTERNATE_FRAMES 0x10      /* an object whose attribute has this bit shows on alternate frames */
 
 /* The object a draw-order entry names: the table's entries are slot numbers, so one past the slots is a fault (slot 0). */
@@ -34,6 +38,7 @@ static bool emit_object(unsigned object, int *room)
     unsigned ypos = (unsigned)(object_px_y(o) + Y_BIAS) & 0xFFFFu;
     unsigned xpos = (unsigned)(object_px_x(o) + X_BIAS) & 0xFFFFu;
     unsigned parts = sprite_frame_parts(o->sprite_set, o->frame);
+    int margin = view_margin();
 
     for (unsigned index = 0; index < parts; index++) {
         SpritePart part = sprite_frame_part(o->sprite_set, o->frame, index);
@@ -47,10 +52,24 @@ static bool emit_object(unsigned object, int *room)
         bool flip_x = part.flip_x, front;
         npce_sprite sprite;
 
-        if (y >= Y_LIMIT)
+        if (margin != 0) {              /* between two rooms the view is up to a room above or below the screen of the one he is in */
+            int top = (int16_t)(uint16_t)y;
+
+            if (top >= Y_LIMIT + ROOM_LINES || top < -ROOM_LINES)
+                continue;
+            y = (unsigned)top;
+        } else if (y >= Y_LIMIT) {
             continue;
-        if (x >= X_LIMIT || (x < 0x100 && x < sprite_least_x(wide) && (x >> 8) == 0))
+        }
+        if (margin != 0) {              /* a wide picture shows a part with any of it inside the picture */
+            int left = (int16_t)(uint16_t)(x - X_BIAS), out = margin;
+
+            if (left >= VIEW_SCREEN_WIDTH + out || left + (wide ? 32 : 16) <= -out)
+                continue;
+            x = (unsigned)(left + X_BIAS);
+        } else if (x >= X_LIMIT || (x < 0x100 && x < sprite_least_x(wide) && (x >> 8) == 0)) {
             continue;
+        }
         if (o->facing_left)
             flip_x = !flip_x;
         /* The part's attribute byte (front in bit 7, the pattern's bits 8 to 10 in bits 4 to 6, the palette in bits 0 to 3) took the
@@ -66,7 +85,7 @@ static bool emit_object(unsigned object, int *room)
         if (o->sprite_flip & 0x80u)
             front = !front;
         memset(&sprite, 0, sizeof sprite);
-        sprite.x = (int32_t)x - X_BIAS;
+        sprite.x = (int32_t)x - X_BIAS;         /* x as a signed place: one left of the picture wraps back below 0 */
         sprite.y = (int32_t)y - Y_BIAS;
         sprite.width = wide ? 32 : 16;
         sprite.height = (uint16_t)(part.height_code == 0 ? 16 : part.height_code == 1 ? 32 : 64);
@@ -103,7 +122,7 @@ static void keep_last_entry(void)
 void object_sprites_write(void)
 {
     uint8_t list[SPRITE_ORDER_ENTRIES];
-    int room = SPRITE_ROOM - 1;
+    int room = view_margin() != 0 ? SPRITE_LIST_WIDE - 1 : SPRITE_ROOM - 1;
 
     sprites_clear();
     if (!sprite_draw_order(g.raster_stage, list))
@@ -115,11 +134,14 @@ void object_sprites_write(void)
 
         if (shows && (o->sprite_attr & SKIP_ALTERNATE_FRAMES))
             shows = ((object ^ g.frame_tick) & 1u) != 0;
+        sprites_put_on_screen(object >= OBJECT_END_ENEMY);
         if (shows && emit_object(object, &room)) {
             keep_last_entry();          /* the room ran out: the 64th was written */
             return;
         }
     }
+    if (view_margin() != 0)             /* the console's table and what it kept are the original picture's */
+        return;
     if (room == 0) {                    /* 63 written, the count left zero: no clear, the 64th stands as it was */
         if (last_entry_set)
             sprite_put(last_entry);

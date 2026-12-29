@@ -9,6 +9,7 @@
 #include "player/player_terrain.h"
 #include "system/fault.h"
 #include "system/state.h"
+#include "world/world.h"
 
 enum {
     END_HANDLED = 0x9C,                 /* attributes $80 to here are slope handlers; from here an attribute is itself the answer */
@@ -78,7 +79,7 @@ TerrainPoint probe_tile_read(uint16_t x, uint16_t y)
     TerrainPoint point = { 0, 0, 0 };
     int sx = terrain_world_x((int16_t)x);               /* the point's place in the stage's world, in pixels */
     int sy = terrain_world_y((int16_t)y);
-    uint8_t attribute = terrain_value_at(sx, sy);
+    uint8_t attribute = world_ground(sx, sy);
 
     point.across = (uint8_t)((unsigned)sx & 7u);
     point.down = (uint8_t)((unsigned)sy & 7u);

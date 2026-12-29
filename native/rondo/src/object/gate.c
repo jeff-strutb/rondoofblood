@@ -10,6 +10,7 @@
 #include "object/object.h"
 #include "system/channels.h"
 #include "system/fault.h"
+#include "world/world.h"
 
 #define STATE_SHOW 0u
 #define STATE_DOOR 1u
@@ -79,7 +80,7 @@ static void gate_door_touched(unsigned slot)
             list_channel_start(LIST_CHANNEL_DOOR, LIST_KIND_ONCE, (uint8_t)((high >> 4) | 0x80u));
         return;
     }
-    if (o->start_arg >= 2 && o->start_arg < 6)
+    if (o->start_arg >= 2 && o->start_arg < 6 && !world_joined())    /* in a joined map the music goes over when he does */
         music_fade(MUSIC_FADE_CD_SHORT);
 }
 
@@ -186,4 +187,34 @@ void object_kind_19(unsigned slot)
         fault("object_kind_19", "gate state", g.objects[slot].state, STATE_OVER + 1u);
         break;
     }
+}
+
+bool gate_is_open(const Object *gate)
+{
+    return gate->state == STATE_ADVANCE;
+}
+
+void gate_stays_open(Object *gate)
+{
+    unsigned side = gate->start_arg & 0x01u;
+
+    if (gate->state == STATE_OVER)
+        return;
+    gate->state = STATE_OVER;
+    GATE_STEP(gate) = STEPS_OPEN - 1;
+    gate->frame = (uint8_t)(gate_first_frame(side) + STEPS_OPEN - 1);
+}
+
+void gate_shuts(Object *gate)
+{
+    gate->state = STATE_FALL;
+    GATE_STEP(gate) = STEPS_OPEN;
+    GATE_WAIT(gate) = STEP_FRAMES;
+}
+
+void gate_opens_for_return(Object *gate)
+{
+    gate->state = STATE_RISE;
+    GATE_STEP(gate) = 0;
+    GATE_WAIT(gate) = 1;
 }

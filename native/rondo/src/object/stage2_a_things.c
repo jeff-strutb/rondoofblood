@@ -14,6 +14,8 @@
 
 
 #include "object/stage2_a_things_own.h"   /* its own state's view: Stage2Thing */
+#include "video/view.h"
+#include "world/world.h"
 
 #define THING_CLOCK(o) (OBJECT_OWN(Stage2Thing, o)->clock)
 #define SWAY_MOVES(o) (OBJECT_OWN(Stage2Thing, o)->sway_moves)
@@ -192,7 +194,7 @@ static void drip(unsigned slot)
     drop = object_find_free_loose();
     if (drop < 0)
         return;
-    if (object_px_x(o) < 0x100)
+    if (view_shows_x(object_px_x_signed(o)))
         object_sound_if_on_first_screen(0x15, slot);
     object_start_at_place(0x9E, slot, (unsigned)drop);
     /* the drop is new: its speeds are whole pixels, the table's bytes */
@@ -424,10 +426,10 @@ static void enter_from_edge(unsigned slot, Object *o)
         from_left = !scroll_short_of_right_end() || player->facing_left != 0;
     if (from_left) {
         o->facing_left = 1;
-        object_set_px_x(o, 0xFFE0);     /* the place's fraction stays */
+        object_set_px_x(o, (uint16_t)(-0x20 - view_shown()));     /* the place's fraction stays */
         o->vx = 0x0140;
     } else {
-        object_set_px_x(o, 0x0120);
+        object_set_px_x(o, (uint16_t)(0x0120 + view_shown()));
         o->vx = (int16_t)0xFEC0;
     }
     object_set_px_y(o, (uint16_t)(object_px_y(player) - 0x10u));
@@ -477,6 +479,8 @@ void stage2_kind_48(unsigned slot)
         object_load_record(slot);
         break;
     case 1:
+        if (world_joined())             /* the joined map: he walks on into the town himself (world/world.c) */
+            break;
         if (g.x_hi_screen[0] < 3)
             break;
         object_clear(0x41);

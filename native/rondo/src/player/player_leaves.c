@@ -13,6 +13,7 @@
 #include "player/player_internal.h"
 #include "player/player_state.h"
 #include "player/player_terrain.h"
+#include "video/view.h"
 
 enum {
     FACING_LEFT = 1,
@@ -128,9 +129,9 @@ void player_clear_object_if_off_range(unsigned slot)
 
     /* The reference (richter: ClearObjectIfOffRange): Y high zero, else cleared; X high zero keeps it; else X low in $40 to $BF clears it. */
     if (object_px_y(o) < 0x100) {
-        if (object_px_x(o) < 0x100)
+        if (view_margin() != 0 ? !view_past_x(object_px_x_signed(o), OFF_RANGE_LOW) : object_px_x(o) < 0x100)
             return;
-        if (object_px_x_in_screen(o) < OFF_RANGE_LOW || object_px_x_in_screen(o) >= OFF_RANGE_HIGH)
+        if (view_margin() == 0 && (object_px_x_in_screen(o) < OFF_RANGE_LOW || object_px_x_in_screen(o) >= OFF_RANGE_HIGH))
             return;
     }
     object_clear(slot);

@@ -16,6 +16,7 @@
 #define STATE_HURT 6u                   /* the state a hit sends it to */
 
 #include "object/stage2_a_walker_own.h"   /* its own state's views: Stage2Walker, BouncingBlock */
+#include "video/view.h"
 
 #define WALK_CLOCK(o) (OBJECT_OWN(Stage2Walker, o)->clock)
 #define WALK_SIDE(o) (OBJECT_OWN(Stage2Walker, o)->side)
@@ -126,7 +127,7 @@ static void step_jump_then_land(unsigned slot, Object *o)
 /* @routine 051B:3C3 StepListB37FUnlessFar: beyond the first screen, or when the walking list ends, to the next state. */
 static void step_walk_unless_far(unsigned slot, Object *o)
 {
-    if (object_px_x(o) < 0x100 && object_play_list(slot, stage2_a_list(S2A_LIST_WALK_START)) != FRAME_LIST_ENDED)
+    if (view_shows_x(object_px_x_signed(o)) && object_play_list(slot, stage2_a_list(S2A_LIST_WALK_START)) != FRAME_LIST_ENDED)
         return;
     reset_animation(o);
     o->state++;
@@ -220,7 +221,7 @@ static void state_4(unsigned slot, Object *o)
         o->substate++;
         break;
     case 1:
-        if (object_px_x(o) >= 0x100 || (uint8_t)(object_px_x_in_screen(o) >> 4) >= (uint8_t)(o->start_arg & 0x0Fu))
+        if (!view_shows_x(object_px_x_signed(o)) || object_px_x_signed(o) >= (int)(o->start_arg & 0x0Fu) * 0x10)
             break;
         draw_tile_script(o, (uint8_t)(((o->start_arg & 0x70u) >> 4) + 1u), 0);
         object_clear(slot + 1u);

@@ -13,6 +13,7 @@
 #include "system/fault.h"
 #include "system/layers.h"
 #include "system/state.h"
+#include "world/world.h"
 
 #define COLUMN_BIT 0x20
 #define PARALLAX_FIRST 1
@@ -102,6 +103,7 @@ static void column_due(unsigned entry, unsigned index)
     } else if ((scroll_px_in_screen(g.scroll_x[entry]) ^ scroll_px_in_screen(g.band_x[entry])) & COLUMN_BIT) {
         draw_block_column(entry, index);
     }
+    columns_to_margins(entry);
 }
 
 /* Entry `entry` advanced along X, and the column it crossed drawn by the step's sign. */
@@ -185,6 +187,10 @@ static void camera_bands_blocks(uint8_t blocks)
  */
 static void camera_mode_01(void)
 {
+    if (world_joined()) {               /* the camera goes along the world in a room no wider than the screen too */
+        scroll_x_advance(0);
+        column_due(0, sign_of(g.step_x[0]));
+    }
     scroll_y_advance(0);
     keep_screen_byte();
     row_due(0, sign_of(g.step_y[0]));

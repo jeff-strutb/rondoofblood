@@ -3,11 +3,15 @@
  * its sound). Written from src/rondo/object/hitbox_position.c, hit_test.c, hit_handling.c and hit_copies.c; the tables
  * are the object overlay's (data/object_tables.h), by `overlay`.
  */
+#include <stdlib.h>
+
 #include "audio/audio.h"
 #include "data/object_tables.h"
 #include "math/math.h"
 #include "object/object.h"
+#include "system/fault.h"
 #include "system/progress.h"
+#include "video/view.h"
 
 #define HIT_TEST_LAST_SLOT 0x57u        /* the objects the hit test runs on, from here down to OBJECT_FIRST_ENEMY */
 #define HITBOX_FIRST_SIDE_BIT 0x80u     /* hitbox_on bit 7: tests the first other-side slot only, else the last */
@@ -82,12 +86,6 @@ void hit_report_handler(unsigned object, unsigned hit, const HitSpot *spot)
     g.objects[object].hit_taken = HIT_KIND(&g.objects[hit]);
 }
 
-/* |a - b| of two bytes (the original takes the two's complement of the difference after a borrow: the same value). */
-static uint8_t byte_distance(uint8_t a, uint8_t b)
-{
-    return a >= b ? (uint8_t)(a - b) : (uint8_t)(b - a);
-}
-
 /*
  * @routine 024F:466 HitTestObject
  * @routine 05BF:778 HitTestObjectLong
@@ -100,6 +98,33 @@ static uint8_t byte_distance(uint8_t a, uint8_t b)
  * under the sum of the half sizes (the sums are bytes).
  * WAITS: no.
  */
+/* What hit one of the player's things in another room of a joined map, whose slots are not the ones here when it is asked about. */
+static bool elsewhere;
+static struct {
+    uint8_t slot;
+    Object object;
+} hitters[HITBOX_SLOTS];
+
+void hits_elsewhere(bool on)
+{
+    elsewhere = on;
+}
+
+const Object *object_hit_by(const Object *o)
+{
+    unsigned number = (unsigned)(o - g.objects), slot = HIT_BY_SLOT(&g.objects[number]);
+
+    if (number < HITBOX_SLOTS && slot != 0 && hitters[number].slot == slot)
+        return &hitters[number].object;
+    return &g.objects[fault_index("object_hit_by", "hit_by_slot", slot, OBJECT_SLOTS)];
+}
+
+/* How far apart the two are along an axis, and whether that is under `reach`. */
+static bool within(int a, int b, uint8_t reach)
+{
+    return abs(a - b) < reach;
+}
+
 void hit_test_object(unsigned slot, HitHandler (*handler_of)(uint8_t kind))
 {
     Object *o = &g.objects[slot];
@@ -114,7 +139,7 @@ void hit_test_object(unsigned slot, HitHandler (*handler_of)(uint8_t kind))
         return;
     x = (uint16_t)(object_px_x(o) + faced_offset(o));
     spot.x_in_screen = (uint8_t)x;
-    if (x >= 0x100)
+    if (!view_shows_x((int16_t)x))
         return;
     y = (uint16_t)(object_px_y(o) + o->hitbox_dy);
     spot.y_in_screen = (uint8_t)y;
@@ -127,13 +152,14 @@ void hit_test_object(unsigned slot, HitHandler (*handler_of)(uint8_t kind))
 
         other = start - n;
         t = &g.objects[other];
-        if (t->hitbox_on == 0 || (g.hitbox_pos.x[other] | g.hitbox_pos.y[other]) >= 0x100)
+        if (t->hitbox_on == 0 || !view_shows_x((int16_t)g.hitbox_pos.x[other])
+            || (g.hitbox_pos.y[other] >= 0x100 && !elsewhere))
             continue;
         wide = (uint8_t)(o->hitbox_half_w + t->hitbox_half_w);
         tall = (uint8_t)(o->hitbox_half_h + t->hitbox_half_h);
-        if (byte_distance(spot.x_in_screen, (uint8_t)g.hitbox_pos.x[other]) >= wide)
+        if (!within((int16_t)x, (int16_t)g.hitbox_pos.x[other], wide))
             continue;
-        if (byte_distance(spot.y_in_screen, (uint8_t)g.hitbox_pos.y[other]) >= tall)
+        if (!within((int16_t)y, (int16_t)g.hitbox_pos.y[other], tall))
             continue;
         found = true;
     }
@@ -141,6 +167,9 @@ void hit_test_object(unsigned slot, HitHandler (*handler_of)(uint8_t kind))
         return;
     HIT_BY_SLOT(&g.objects[other]) = (uint8_t)slot;
     g.hit_slot = (uint8_t)other;
+    hitters[other].slot = elsewhere ? (uint8_t)slot : 0;
+    if (elsewhere)
+        hitters[other].object = *o;
     kind = HIT_KIND(&g.objects[other]);
     if (kind != 0) {
         HitHandler handler = handler_of(kind);
@@ -178,7 +207,7 @@ void hit_test_all(HitHandler (*handler_of)(uint8_t kind))
  */
 void object_sound_if_on_first_screen(uint8_t command, unsigned slot)
 {
-    if ((object_px_x(&g.objects[slot]) | object_px_y(&g.objects[slot])) < 0x100u)
+    if (view_shows_x(object_px_x_signed(&g.objects[slot])) && object_px_y(&g.objects[slot]) < 0x100u)
         sound_play(command);
 }
 

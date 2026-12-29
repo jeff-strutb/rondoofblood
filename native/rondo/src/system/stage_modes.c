@@ -303,6 +303,21 @@ WaitRun mode_stage(void)
     return WAIT_DONE;
 }
 
+/* What the original does between two stages, for one entered on foot (world/world.c): a way back marks nothing. */
+void stage_mark_passed(StageId from)
+{
+    StageId entered = g.stage;
+
+    if (!entered.secret)
+        return;
+    g.stage = from;
+    mark_stage(g.stages_visited);
+    g.stage = entered;
+    mark_stage(g.stages_reached);
+    if (g.save_slot.chosen)
+        (void)save_progress();
+}
+
 /*
  * @routine 0045:2FE ModeStageCleared
  * @routine 0045:306 StageClearedNext

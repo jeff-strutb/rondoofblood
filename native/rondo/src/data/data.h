@@ -75,4 +75,10 @@ uint16_t sine_word(unsigned step);
 /* The angle for the vector's four-bit Y and X (each below 16): 0 to 255. */
 uint8_t arctangent(unsigned y, unsigned x);
 
+/* ---- the prologue's horses, for the start of stage 1 (world/horse.c) ---- */
+#define HORSE_BODY_CELLS 6u
+#define CELL_DOTS 16
+/* One of the cells of a frame of their gallop that hold the near horse's body: its dots row by row, in the horses' palette. */
+void horse_body_cell(unsigned cell, uint8_t dots[CELL_DOTS * CELL_DOTS]);
+
 #endif

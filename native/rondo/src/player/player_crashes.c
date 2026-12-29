@@ -60,6 +60,7 @@ enum {
 };
 
 #include "player/player_crashes_own.h"   /* its own state's views: CrashOwn, WobbleOwn, ChainOwn, LinkOwn */
+#include "video/view.h"
 
 #define CRASH_OWN(o) OBJECT_OWN(CrashOwn, o)
 #define FLIGHT_ANGLE(o) (CRASH_OWN(o)->flight_angle)
@@ -327,7 +328,7 @@ static bool find_target(unsigned *target)
     for (other = SLOT_FIRST_ENEMY; other != SLOT_END_ENEMY; other++) {
         const Object *e = &g.objects[other];
 
-        if (e->hitbox_on == STRIKING && !object_health_none(e) && (object_px_x(e) | object_px_y(e)) < 0x100) {
+        if (e->hitbox_on == STRIKING && !object_health_none(e) && view_shows_x(object_px_x_signed(e)) && object_px_y(e) < 0x100) {
             *target = other;
             return true;
         }
@@ -502,7 +503,7 @@ static void kind11_fly(unsigned slot)
         object_clear(slot);
         return;
     }
-    if (object_px_x(o) >= 0x100 && object_px_x_in_screen(o) >= 0x20 && object_px_x_in_screen(o) < 0xE0) {
+    if (view_margin() != 0 ? view_past_x(object_px_x_signed(o), 0x20) : (object_px_x(o) >= 0x100 && object_px_x_in_screen(o) >= 0x20 && object_px_x_in_screen(o) < 0xE0)) {
         object_clear(slot);
         return;
     }
@@ -717,9 +718,9 @@ static void kind8_fly(unsigned slot)
             object_clear(slot);
             return;
         }
-        if (object_px_x(o) < 0x100)
+        if (view_margin() != 0 ? !view_past_x(object_px_x_signed(o), 0x60) : object_px_x(o) < 0x100)
             return;
-        if (object_px_x_in_screen(o) >= 0x60 && object_px_x_in_screen(o) < 0xA0)
+        if (view_margin() != 0 || (object_px_x_in_screen(o) >= 0x60 && object_px_x_in_screen(o) < 0xA0))
             object_clear(slot);
         return;
     }
@@ -846,20 +847,20 @@ void player_kind14_frame(unsigned slot)
  * slot from $30 to $3F at that object's place, $10 up and wobbling across by the wave counter.
  * WAITS: no.
  */
-static void kind15_shot(unsigned other)
+static void kind15_shot(const Object *other)
 {
     int across;
     int target;
 
-    if (g.objects[other].hitbox_on < STRIKING)
+    if (other->hitbox_on < STRIKING)
         return;
     across = (int)((g.wave_counter >> 3) & 0x1F) - 0x10;
     target = object_find_free(SHOT_FIRST, SHOT_END);
     if (target < 0)
         return;
     g.objects[target].kind = KIND_SHOT;
-    player_object_to_point((unsigned)target, (uint16_t)(player_object_x(other) + (uint16_t)across),
-                           (uint16_t)(player_object_y(other) - SHOT_RISE));
+    player_object_to_point((unsigned)target, (uint16_t)(object_px_x(other) + (uint16_t)across),
+                           (uint16_t)(object_px_y(other) - SHOT_RISE));
 }
 
 /*
@@ -876,7 +877,7 @@ void player_kind15_frame(unsigned slot)
     player_object_mark_on(slot);
     player_object_scroll_and_move(slot);
     if (HIT_BY_SLOT(o) != 0)
-        kind15_shot(HIT_BY_SLOT(o));
+        kind15_shot(object_hit_by(o));
     if (object_y_screen(o) == 1) {
         object_clear(slot);
         return;
@@ -1171,6 +1172,11 @@ static void kind19_fly(unsigned slot)
     }
     player_object_scroll_and_move(slot);
     o->vx = (int16_t)(o->vx + player_object_kind19_pull(o->facing_left));
+    if (view_margin() != 0) {
+        if (view_past_x(object_px_x_signed(o), 0x20))
+            object_clear(slot);
+        return;
+    }
     if (object_px_x(o) < 0x100)
         return;
     if (object_px_x_signed(o) < 0) {
@@ -1210,7 +1216,7 @@ static void kind20_struck(unsigned slot)
     Object *o = &g.objects[slot];
 
     LINK_STOP(&g.objects[SLOT_KIND20_LEAD]) = 0;
-    if (g.objects[HIT_BY_SLOT(o)].hitbox_on >= STRIKING) {
+    if (object_hit_by(o)->hitbox_on >= STRIKING) {
         LINK_STOP(&g.objects[SLOT_KIND20_LEAD]) = 1;
         HIT_BY_SLOT(o) = 0;
     }

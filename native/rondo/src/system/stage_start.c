@@ -24,6 +24,7 @@
 #include "system/stage.h"
 #include "system/state.h"
 #include "video/video.h"
+#include "world/world.h"
 
 #define SCRIPT_SLOT 6
 #define LIST_CHANNEL_KIND LIST_KIND_ONCE
@@ -288,6 +289,17 @@ static void scroll_set_up_twice(uint8_t screen, uint8_t x)
     load_stage_entry(screen, x);
 }
 
+void stage_room_scroll_set_up(void)
+{
+    g.raster_effect = 0;
+    clear_scroll_state();
+    memset(g.band_x, 0, sizeof g.band_x);
+    memset(g.band_y, 0, sizeof g.band_y);
+    map_clear(map_entry(PIXEL_BLANK_TILE, 0));
+    layers_ring_forget();
+    scroll_set_up_twice(0, 0);
+}
+
 WaitRun stage_init(void)
 {
     static uint8_t at;
@@ -436,6 +448,19 @@ static void music_boss(void)                        /* the music stopped and $5B
     start_sound(0x5B);
 }
 
+/* The music a stage starts with, when g.stage_flags lets it. */
+void stage_music_start(void)
+{
+    if (g.stage.secret)
+        music_by_stage();
+    else if (stage_equal(g.stage, STAGE_KEEPS_MUSIC))
+        music_keep();
+    else if (stage_equal(g.stage, STAGE_BOSS))
+        music_boss();
+    else
+        music_track_again();                        /* the first stage: the track the load chose, from its start */
+}
+
 static void start_done(void)                        /* sub-mode 5, the forced pad's frames counted down, the start pose set */
 {
     g.game_sub_mode = 5;
@@ -504,6 +529,7 @@ WaitRun stage_sub_start(void)
     WaitRun run;
 
     if (at == 0) {
+        world_stage_starting();
         run = game_reset();
         if (run == WAIT_ON)
             return run;
@@ -529,6 +555,7 @@ WaitRun stage_sub_start(void)
         player_stage_start();
         at = 0;
     }
+    world_stage_started();
     if (!(g.stage_flags & FIELD8E_SKIP_SECOND_PAIR)) {                /* StageStartPlain */
         if (stage_equal(g.stage, STAGE_BOSS)) {
             music_boss();
@@ -538,13 +565,6 @@ WaitRun stage_sub_start(void)
         start_done();
         return WAIT_DONE;
     }
-    if (g.stage.secret)
-        music_by_stage();
-    else if (stage_equal(g.stage, STAGE_KEEPS_MUSIC))
-        music_keep();
-    else if (stage_equal(g.stage, STAGE_BOSS))
-        music_boss();
-    else
-        music_track_again();                        /* the first stage: the track the load chose, from its start */
+    stage_music_start();
     return WAIT_DONE;
 }

@@ -33,6 +33,17 @@ WaitRun stage_enter(void);
  * video memory. WAIT_ON until done.
  */
 WaitRun stage_load(void);
+/* ---- a joined map of more than one stage (world/world.c) ---- */
+/* The stage's own art and tables brought in over what is there, without its sounds: `g.stage` is the stage after it. */
+void stage_art_load(StageId stage);
+/* g.stage_flags as the stage's load sets it. */
+uint8_t stage_start_flags(StageId stage);
+/* He has walked from stage `from` into g.stage: its voices, its music, and what the original marks and saves between the two. */
+void stage_entered_on_foot(StageId from);
+/* The music a stage starts with once its load has chosen its track. */
+void stage_music_start(void);
+/* The stage marked as visited, or as reached, and the save slot with it (stage_modes.c). */
+void stage_mark_passed(StageId from);
 /* From the object core: binds its table readers to the banks the stage's scenes filled; called once the load is done. */
 void objects_stage_bind(StageId stage);
 /* Whether the boss rush's scene ($5E, which only stage $0C's boss rush asks for: object/stage12_more.c) is the last load over the
@@ -112,5 +123,8 @@ void stage_objects_set_up(void);                /* @routine 024E:25F SetUpStageO
 WaitRun stage_paused_step(void);
 /* Sub-mode 6 of a long-build stage overlay: the tally after the boss (system/stage_tally.c). */
 WaitRun stage_sub_tally(void);
+
+/* The section's scroll, camera and map set up at g.section_entry with nothing waited for: a room of a joined map (world/). */
+void stage_room_scroll_set_up(void);
 
 #endif

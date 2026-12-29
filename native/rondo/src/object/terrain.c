@@ -9,6 +9,7 @@
 #include "object/terrain_grid.h"
 #include "system/dev_terrain.h"
 #include "system/stage.h"
+#include "world/world.h"
 
 #define FIRST_HANDLED 0x80u
 #define END_HANDLED 0x9Cu               /* from here an attribute is itself the answer */
@@ -117,7 +118,7 @@ TerrainPoint stage_tile_read(uint16_t x, uint16_t y)
     int sy = terrain_world_y((int16_t)y);
     /* the recorded runs' terrain check may give the original's attribute where its map ring held another cell (a development aid:
        nothing without RONDO_DEV, system/dev_terrain.h) */
-    uint8_t attribute = dev_terrain_read(x, y, sx, sy, terrain_value_at(sx, sy));
+    uint8_t attribute = dev_terrain_read(x, y, sx, sy, world_ground(sx, sy));
 
     point.across = (uint8_t)((unsigned)sx & 7u);
     point.down = (uint8_t)((unsigned)sy & 7u);

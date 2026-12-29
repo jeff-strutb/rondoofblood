@@ -13,6 +13,7 @@
 #include "system/dev_trace.h"
 #include "system/frame.h"
 #include "system/start.h"
+#include "video/view.h"
 #include "video/video.h"
 
 static void init(void)
@@ -57,6 +58,7 @@ int main(int argc, char **argv)
     game.title = "Rondo of Blood";
     game.id = "rondo";
     game.update_hz = 60;
+    game.window_aspect = (float)VIEW_WINDOW_WIDE / VIEW_WINDOW_HIGH;  /* the joined stages' wide view (video/view.h); the others stand in the middle of it */
     game.init = init;
     game.update = update;
     game.draw = draw;

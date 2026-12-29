@@ -7,6 +7,7 @@
 #include "audio/audio.h"
 #include "data/data.h"
 #include "data/system_tables.h"
+#include "data/tally_tables.h"
 #include "system/dev_state.h"
 #include "system/overlay.h"
 #include "system/reset.h"
@@ -17,6 +18,8 @@
 #include "system/state.h"
 #include "video/picture_places.h"
 #include "video/video.h"
+#include "world/place.h"
+#include "world/world.h"
 
 #define SCENE_MENU_A 4
 #define SCENE_MENU_B 6
@@ -118,6 +121,52 @@ static bool redirect(StageId stage)
     return false;
 }
 
+uint8_t stage_start_flags(StageId stage)
+{
+    return stage.secret ? 9 : stage_equal(stage, STAGE_FIRST) ? 1 : 0;
+}
+
+/* The stage's scenes are in: what is kept of them, and its code and tables. */
+static void scenes_loaded(void)
+{
+    boss_banks = false;
+    if (g.stage.secret || stage_equal(g.stage, STAGE_KEEPS_VRAM_A) || stage_equal(g.stage, STAGE_KEEPS_VRAM_B))
+        save_vram();
+}
+
+/* Its sounds: the voices, and the track it plays. */
+static void sounds_load(void)
+{
+    unsigned track;
+
+    adpcm_load(stage_adpcm(g.stage, g.character));
+    if (stage_cd_track(g.stage, &track))
+        music_track_select(track);
+}
+
+static void code_bind(void)
+{
+    overlay_set(stage_overlay());               /* from here the frame is the stage's */
+    objects_stage_bind(g.stage);                /* the object core binds its tables to the stage's banks */
+}
+
+void stage_art_load(StageId stage)
+{
+    g.stage = stage;
+    (void)scene_load(stage_scene(stage, g.character));          /* a load from the program's own tables: nothing waits (scene.c) */
+    (void)scene_load(stage_second_scene(stage));
+    scenes_loaded();
+    code_bind();
+}
+
+void stage_entered_on_foot(StageId from)
+{
+    stage_mark_passed(from);
+    tally_scene_loaded(scene_number());
+    sounds_load();
+    stage_music_start();
+}
+
 /*
  * @routine 0048:57C StageLoad
  * WHAT IT DOES: Loads the stage in g.stage: the character's scene if another is loaded, the stage's two scenes, its ADPCM
@@ -129,13 +178,10 @@ WaitRun stage_load(void)
 {
     static uint8_t at;
     STATE_KEEP_LOCAL(at);
-    unsigned track;
     WaitRun run;
 
     if (at == 0) {
-        g.stage_flags = g.stage.secret ? 9 : 0;
-        if (!g.stage.secret && stage_equal(g.stage, STAGE_FIRST))
-            g.stage_flags++;
+        g.stage_flags = stage_start_flags(g.stage);
         if (g.character != g.character_loaded) {
             g.character_loaded = g.character;
             at = 1;
@@ -150,6 +196,7 @@ WaitRun stage_load(void)
         at = 2;
     }
     if (at == 2) {
+        world_scenes_loading();
         run = scene_load(stage_scene(g.stage, g.character));
         if (run == WAIT_ON)
             return run;
@@ -159,14 +206,10 @@ WaitRun stage_load(void)
         run = scene_load(stage_second_scene(g.stage));
         if (run == WAIT_ON)
             return run;
-        boss_banks = false;
-        if (g.stage.secret || stage_equal(g.stage, STAGE_KEEPS_VRAM_A) || stage_equal(g.stage, STAGE_KEEPS_VRAM_B))
-            save_vram();
-        adpcm_load(stage_adpcm(g.stage, g.character));
-        if (stage_cd_track(g.stage, &track))
-            music_track_select(track);
-        overlay_set(stage_overlay());               /* from here the frame is the stage's */
-        objects_stage_bind(g.stage);              /* the object core binds its tables to the stage's banks */
+        scenes_loaded();
+        world_scenes_loaded();
+        sounds_load();
+        code_bind();
         at = 0;
     }
     return WAIT_DONE;
@@ -247,4 +290,11 @@ WaitRun stage_enter(void)
         return run;
     at = 0;
     return WAIT_DONE;
+}
+
+/* What of this is a room's own (world/place.h). */
+void stage_load_place_parts(void)
+{
+    place_part(&kept, sizeof kept);
+    place_part(&boss_banks, sizeof boss_banks);
 }

@@ -8,6 +8,7 @@
 #include "player/maria_e2.h"
 #include "player/maria_objects_internal.h"
 #include "system/channels.h"
+#include "video/view.h"
 
 enum {
     SLOT_KIND_ITEM4 = 4, SLOT_KIND_ITEM4_EXTRA = 0x0C, ITEM4_EXTRA_KEPT_STATE = 2, KIND_COMPANION = 3,
@@ -142,8 +143,8 @@ bool maria_object_hit_by_checked(unsigned slot)
     Object *o = &g.objects[slot];
     unsigned hitter = HIT_BY_SLOT(o);
 
-    if (hitter >= MARIA_FIRST_ENEMY_SLOT && hitter < OBJECT_SLOTS && g.objects[hitter].hitbox_on == MARIA_STRIKING &&
-        (g.objects[hitter].health & HITTER_ALIVE_MASK) == 0) {
+    if (hitter >= MARIA_FIRST_ENEMY_SLOT && hitter < OBJECT_SLOTS && object_hit_by(o)->hitbox_on == MARIA_STRIKING &&
+        (object_hit_by(o)->health & HITTER_ALIVE_MASK) == 0) {
         o->hitbox_on = 0;
         HIT_BY_SLOT(o) = 0;
         OBJECT_WALL_TURNS(o)--;
@@ -219,6 +220,8 @@ bool maria_object_far_off_screen(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
+    if (view_margin() != 0)
+        return view_past_x(object_px_x_signed(o), EDGE_RIGHT_X);
     if (object_px_x(o) < 0x100)
         return false;
     if (object_x_screen(o) == 0xFF)

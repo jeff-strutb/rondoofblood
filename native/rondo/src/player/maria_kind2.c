@@ -13,6 +13,7 @@
 #include "player/maria_kinds.h"
 #include "player/player_internal.h"
 #include "system/fault.h"
+#include "video/view.h"
 
 /* Maria's object columns by the use kind 2 makes of them. */
 #define WALL_TURNS(o) (MARIA_OBJECT_OWN(o)->wall_turns)        /* the turns it has left at walls */
@@ -37,6 +38,8 @@ enum {
 /* True on a screen past the first with its X low from $10 to $EF: the test states 2 and 5 empty the object by. */
 static bool in_middle_of_later_screen(const Object *o)
 {
+    if (view_margin() != 0)
+        return view_past_x(object_px_x_signed(o), EDGE_LEFT);
     return object_px_x(o) >= 0x100 && object_px_x_in_screen(o) < EDGE_RIGHT && object_px_x_in_screen(o) >= EDGE_LEFT;
 }
 

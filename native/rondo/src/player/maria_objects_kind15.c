@@ -19,6 +19,7 @@
 #include "system/channels.h"
 #include "system/fault.h"
 #include "system/state.h"
+#include "video/view.h"
 
 /* ---- the object's columns by their use on these kinds (the fly angle and the swoop speed are maria.h's) ---- */
 #define RAIN_COUNT(o) (MARIA_OBJECT_OWN(o)->rain_count)        /* the pieces of kind 11 it has dropped */
@@ -395,6 +396,11 @@ static void ride_on(unsigned slot)
     maria_object_move(slot);
     o->vx = (int16_t)(o->vx + KIND15_RIDE_ADD + maria_kind15_ride_speed(o->facing_left));
     steer_by_pad(slot);
+    if (view_margin() != 0) {
+        if (view_past_x(object_px_x_signed(o), KIND15_EDGE_RIGHT))
+            object_clear(slot);
+        return;
+    }
     if (object_px_x(o) < 0x100)
         return;
     if (o->vx < 0) {
@@ -421,7 +427,7 @@ static void kind15_ride(unsigned slot)
     if (slot == SLOT_FIRST) {
         /* the reference (maria_objects_kind15.c:662-663) reads the hitbox and health columns at hit_by_slot, a byte the hit
            test stored; the columns are OBJECT_SLOTS long, so a larger value is a fault and reads slot 0's */
-        hitter = &g.objects[fault_index("kind15_ride", "hit_by_slot", HIT_BY_SLOT(o), OBJECT_SLOTS)];
+        hitter = object_hit_by(o);
         if (hitter->hitbox_on >= HITBOX_STRIKING && !object_health_none(hitter)) {
             o->anim_timer = KIND15_RIDE_WAIT;
             maria_object_stop(slot);

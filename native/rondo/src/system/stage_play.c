@@ -19,6 +19,7 @@
 #include "system/stage.h"
 #include "system/state.h"
 #include "video/video.h"
+#include "world/world.h"
 
 #define PAUSED_ON 0x01                  /* g.paused: the stage is paused */
 #define PAUSED_MENU 0x02                /* the pause screen is up */
@@ -244,7 +245,11 @@ static void sub_step_clear_kind(void)
 /* The sub-step the play step's callees asked for in g.sub_step: the overlay's table by its number. */
 static void run_asked_step(void)
 {
-    unsigned step = g.sub_step;
+    unsigned step;
+
+    if (world_takes_way_out())          /* to another room of the joined map */
+        return;
+    step = g.sub_step;
 
     g.sub_step = 0;
     switch (step) {
@@ -345,6 +350,7 @@ WaitRun stage_sub_play(void)
             run = player_camera_frame();
             if (run == WAIT_ON)
                 return run;
+            world_camera_settles();
         }
         at = 3;
         /* fall through */
@@ -396,6 +402,7 @@ WaitRun stage_sub_play(void)
         break;
     }
     run_asked_step();
+    world_play_frame_ends();
     at = 0;
     return WAIT_DONE;
 }

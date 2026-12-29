@@ -66,5 +66,7 @@ int terrain_world_y(int rel);
 int terrain_cell_of(int pixel);
 /* The value (attribute) at the world position (x, y) in pixels. */
 uint8_t terrain_value_at(int x, int y);
+/* The same of a room of a joined map that is kept (world/place.h). */
+uint8_t terrain_value_in_place(unsigned place, int x, int y);
 
 #endif

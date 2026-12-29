@@ -21,6 +21,7 @@
 #define FLICKER 0x10u                   /* sprite attribute bit 4 */
 
 #include "object/stage2_c_chain_own.h"   /* its own state's views: Stage2Segment, WobblingShot */
+#include "video/view.h"
 
 #define ANGLE(o) (OBJECT_OWN(Stage2Segment, o)->angle)
 #define HEAD_LIST(o) (OBJECT_OWN(Stage2Segment, o)->head_list)
@@ -139,7 +140,8 @@ static void throw_from_slot_pool(unsigned slot)
         return;
     object_clear(to);
     stage2_copy_facing(slot, to);
-    if (stage2_place_ahead(slot, to, 0x000C) != 0)
+    (void)stage2_place_ahead(slot, to, 0x000C);
+    if (!view_shows_x(object_px_x_signed(&g.objects[to])))
         return;
     object_set_px_y(&g.objects[to], object_px_y(o));
     if (object_y_screen(o) != 0)
@@ -245,7 +247,7 @@ static void segment_dies(unsigned slot)
         throw_remains(slot);
         return;
     }
-    if (object_px_x(o) < 0x100)
+    if (view_shows_x(object_px_x_signed(o)))
         sound_play(stage2_segment_sound(index));
     px_x = object_px_x(o);
     px_y = object_px_y(o);

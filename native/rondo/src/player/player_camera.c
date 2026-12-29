@@ -13,6 +13,7 @@
 #include "data/player_camera_tables.h"
 #include "player/player_camera_internal.h"
 #include "system/fault.h"
+#include "world/world.h"
 
 enum {
     LEVEL_END_FROM_X = 0xC0,            /* in the last stretch of the screen at the level's end: $C0 up to $EB */
@@ -161,6 +162,8 @@ static void camera_mode_vertical(void)
 {
     Object *o = richter();
 
+    if (world_joined())
+        g.step_x[0] = 0;
     player_x_on_screen();
     g.step_y[0] = 0;
     if (o->vy == 0)

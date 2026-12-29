@@ -132,3 +132,45 @@ Places where the native port deliberately does not do what the record does. Ther
   (0 unproven in either run). Without the test mode's aid, a run differs from the original from its first wrap on, by what that
   read did: in the game the item drifts on up, where the original's was pushed by a wall that is not there.
 - Status: applied.
+
+## Stage 1 is one joined map, shown wide (in progress)
+
+- Kind: change by Jeff's choice. Jeff, 2026-12: "go stage by stage, and integrate all of its screens as one complete cohesive
+  map", "fillilng in 'empty' screen space in a way that organically fits the art and style of the original screens to properly
+  support true widescreen. Start with Stage 1", and "when Ricther is standing in an identical place, the original's view and this
+  view match 1:1".
+- Record: the stage is three stage bytes ($02 the field, town and street; $82 the courtyard; $83 the shaft and bridge), each of
+  rooms loaded one at a time behind a fade, 256 dots wide.
+- Native: the rooms stand in one world (`world/rooms.c`) and each keeps its own state as he leaves and comes back
+  (`world/place.c`), so an enemy beaten stays beaten, a broken wall stays broken and nothing starts again at an old room edge.
+- **Every room in the picture is played.** Its enemies move, hit and are hit, and its walls and floors hold, wherever he stands; no
+  old room edge is a line in the play. The player is never walked, stopped or frozen between two rooms, and there is no fade: he goes
+  over in the middle of a step, a jump or a blow, and the view follows him as it does everywhere else.
+- The one place where the view differs from the original's: in the last half screen before an old open room end the original's view
+  stops, and this one goes on following him.
+- In the lower hall the original's view stays shut until the wall is broken away whole, and he stops at the screen's edge if he climbs
+  into the hole when only its upper block is gone. Here he goes on through, and the view with him.
+- **The picture is as wide as the window is**, from 4 to 3 (the original's 256 dots) out to 32 to 9 (684, 214 more on each side;
+  `video/view.h`). The middle 256 are the original's picture for the place he stands in, dot for dot.
+- An object is placed, and lives, by the picture's edge and not by the original screen's. In a wide window an enemy further off is
+  awake earlier, and one that flies in comes from the picture's edge, so the enemies' moves differ from the original's there.
+- What the picture shows past a room's own level goes on from that level's own tiles (`Fill`, `Piece` and `Blend`, `world/rooms.h`),
+  with pictures drawn for it in the rooms' own colours (`Drawing`, `world/stage1_art.c`): fires in the shapes of the courtyard's
+  torches, the whole horse at the field's start, from stage 0's (`world/horse.c`), a tower and a gate at the right end of both bosses'
+  grounds, and smoke and flames that move (`world/smoke.c`).
+- The original left ground out between two of its rooms: 96 dots between the field and the town, where the town's first house is a
+  burning ruin over the field's hill, and a plume of smoke with flames at its foot stands between the two skies; and 128 between the
+  street and the courtyard, where the courtyard's wall comes to a broken end in the street's fire and the red sky goes over into the
+  night. He walks across both himself.
+- The floors of two rooms that meet are one floor in the world: the field stands 8 dots higher than the town's rooms do, and the
+  courtyard 24, by which the view glides on the way.
+- The gates open as he touches them and stay open; only the one between the shaft and the bridge shuts behind him.
+- The wyvern's fight is not penned into one screen: he has the whole courtyard, and it follows him.
+- The red sky's colours glow from one to the next (`video/glow.c`). The original changes them at once, several times a second, which
+  over so much sky is a hard flicker.
+- The field's end scene (stage 2's kind $48, which kills the enemies, fades and walks him out) is idle: he walks into the town
+  himself.
+- The shaft and bridge stand in the world where the street above them is, and only the town's lower hall is seen with either
+  (`PART_ABOVE`, `PART_BELOW`), so the two are never in one picture.
+- Every other stage is as the original's, 256 dots in the middle of the window. A traced run has the original's rooms.
+- Status: in progress; Stage 1 only.

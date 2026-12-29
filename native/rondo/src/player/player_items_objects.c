@@ -42,6 +42,7 @@ enum {
 };
 
 #include "player/player_items_objects_own.h"   /* its own state's views: BoomerangOwn, FlaskOwn */
+#include "video/view.h"
 
 #define BOOMERANG_COUNT(o) (OBJECT_OWN(BoomerangOwn, o)->boomerang_count)
 #define BOOMERANG_TRAIL(o) (OBJECT_OWN(BoomerangOwn, o)->boomerang_trail)
@@ -84,7 +85,7 @@ static void kind2_fly(unsigned slot)
         object_clear(slot);
         return;
     }
-    if (object_x_screen(o) != 0 && object_px_x_in_screen(o) >= 0x10 && object_px_x_in_screen(o) < 0xF0) {
+    if (view_margin() != 0 ? view_past_x(object_px_x_signed(o), 0x10) : (object_x_screen(o) != 0 && object_px_x_in_screen(o) >= 0x10 && object_px_x_in_screen(o) < 0xF0)) {
         object_clear(slot);
         return;
     }
@@ -414,14 +415,14 @@ void player_kind5_fly(unsigned slot)
     Object *o = &g.objects[slot];
 
     player_clear_object_if_off_range(slot);
-    if (g.objects[HIT_BY_SLOT(o)].hitbox_on == STRIKING) {
+    if (object_hit_by(o)->hitbox_on == STRIKING) {
         if (HIT_RESULT(o) == HIT_LANDED) {
             player_object_stop_x(slot);
             o->frame = KIND5_FRAME_STOPPED;
             ANIMATION_TIMER(o) = KIND5_STOP_FRAMES;
             o->state++;
             o->hitbox_on = 0;
-            if (g.objects[HIT_BY_SLOT(o)].hitbox_on != 0) {
+            if (object_hit_by(o)->hitbox_on != 0) {
                 o->hitbox_on = 1;
                 ANIMATION_TIMER(o) = KIND5_STUCK_FRAMES;
             }

@@ -14,6 +14,7 @@
 
 #include "player/player_internal.h"
 #include "player/player_terrain.h"
+#include "world/world.h"
 
 enum {
     COLUMNS = 5,                        /* the probe columns under him */
@@ -66,6 +67,8 @@ TerrainPoint player_read_below(uint8_t x, uint8_t dy)
     unsigned sum = (unsigned)object_px_y_in_screen(richter()) + dy;
     uint8_t row = (uint8_t)sum;
 
+    if (world_way_down())               /* the ground goes on under the screen */
+        return stage_tile_read(x, (uint16_t)(object_px_y(richter()) + dy));
     if (sum > FIRST_SCREEN_LAST_ROW)
         return nothing_read(x, row);
     return stage_tile_read(x, row);
@@ -83,6 +86,8 @@ TerrainPoint player_read_above(uint8_t x, uint8_t dy)
     unsigned sum = (unsigned)object_px_y_in_screen(richter()) + dy;
     uint8_t row = (uint8_t)sum;
 
+    if (world_way_up())                 /* and over it */
+        return stage_tile_read(x, (uint16_t)(object_px_y(richter()) + dy - 0x100));
     if (sum <= FIRST_SCREEN_LAST_ROW)
         return nothing_read(x, row);
     return stage_tile_read(x, row);

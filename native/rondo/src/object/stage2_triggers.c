@@ -5,6 +5,7 @@
  */
 #include "object/object.h"
 #include "object/stage2.h"
+#include "world/world.h"
 
 #define RECORD_FLAG 0x80u               /* set in the hit box byte after the record is loaded */
 #define NUMBER_MASK_A 0x0Fu
@@ -72,7 +73,7 @@ void stage2_kind_27(unsigned slot)
         return;
     }
     o->invuln_timer = 0;
-    if (g.pad_overrides[TRIGGER_COUNT(o) & 0x03u] == 0) {
+    if (g.pad_overrides[TRIGGER_COUNT(o) & 0x03u] == 0 || world_leads_on(TRIGGER_NUMBER(o))) {
         o->hit_taken = 0;
         return;
     }
@@ -98,7 +99,7 @@ void stage2_kind_28(unsigned slot)
         return;
     }
     o->invuln_timer = 0;
-    if ((o->start_arg & 0x80u) != 0 && g.door_ready == 0) {
+    if (((o->start_arg & 0x80u) != 0 && g.door_ready == 0) || world_leads_on(TRIGGER_NUMBER(o))) {
         o->hit_taken = 0;
         return;
     }

@@ -7,6 +7,7 @@
 #include "player/maria_internal.h"
 #include "player/maria_kinds.h"
 #include "player/player_internal.h"
+#include "video/view.h"
 
 /* Maria's object columns by the use these kinds make of them. */
 #define SPAWNED(o) (MARIA_OBJECT_OWN(o)->spawned)      /* kind 17: false until it has made kind 23 */
@@ -134,7 +135,7 @@ void maria_kind23(unsigned slot)
     maria_object_move(slot);
     maria_object_fall_capped(slot);
     /* maria_objects_kind23.c:162-164: X high not 0 and X low from $10 to $EF; the whole X is $100 or more exactly when X high is not 0 */
-    if (object_px_x(o) >= 0x100 && object_px_x_in_screen(o) >= EDGE_LEFT && object_px_x_in_screen(o) < EDGE_RIGHT)
+    if (view_margin() != 0 ? view_past_x(object_px_x_signed(o), EDGE_LEFT) : (object_px_x(o) >= 0x100 && object_px_x_in_screen(o) >= EDGE_LEFT && object_px_x_in_screen(o) < EDGE_RIGHT))
         object_clear(slot);
 }
 

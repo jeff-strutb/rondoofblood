@@ -18,6 +18,7 @@
 #include "video/raster.h"
 #include "video/raster_more.h"
 #include "video/video.h"
+#include "world/place.h"
 
 #define WORK_BAND 8                     /* band 8 of the tables: where most effects build their next scroll */
 #define PLAN_MAX 160                    /* the most bands an effect writes (effect 26's $70 steps are the most) */
@@ -231,6 +232,32 @@ void split_plan_send(void)
         npce_line(events[i].line, (npce_line_field)events[i].field, events[i].value);
 }
 
+void split_plan_lines(int height, int map_x[], int map_y[], bool sprites_shown[])
+{
+    int x = band_scroll_x(0), y = band_scroll_y(0);
+    bool shown = true;
+
+    for (int line = 0; line < height; line++) {
+        for (unsigned i = 0; i < plan_count; i++) {
+            if (plan[i].line == (uint32_t)line) {
+                x = plan[i].x;
+                y = plan[i].y + 1;
+            }
+        }
+        for (unsigned i = 0; i < event_count; i++) {
+            if (events[i].line != (uint32_t)line)
+                continue;
+            if (events[i].field == NPCE_LINE_SPRITES_ON)
+                shown = events[i].value != 0;
+            else                        /* the palette's changes by line are the later stages' */
+                fault("split_plan_lines", "line change", (unsigned)events[i].field, NPCE_LINE_SPRITES_ON);
+        }
+        map_x[line] = x;
+        map_y[line] = y++;
+        sprites_shown[line] = shown;
+    }
+}
+
 /* ---- what a stage's own raster effect needs to write its plan (the effects of the stages past the first are in system/ files of
    their owners; each calls these) ---- */
 
@@ -269,3 +296,12 @@ void split_sprites_on_from(uint32_t line)
     split_line_event(line + RASTER_SPRITE_LAG, NPCE_LINE_SPRITES_ON, 1);
 }
 
+
+/* What of this is a room's own (world/place.h). */
+void raster_place_parts(void)
+{
+    place_part(&plan, sizeof plan);
+    place_part(&plan_count, sizeof plan_count);
+    place_part(&events, sizeof events);
+    place_part(&event_count, sizeof event_count);
+}

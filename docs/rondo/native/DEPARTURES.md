@@ -156,16 +156,27 @@ Places where the native port deliberately does not do what the record does. Ther
   awake earlier, and one that flies in comes from the picture's edge, so the enemies' moves differ from the original's there.
 - What the picture shows past a room's own level goes on from that level's own tiles (`Fill`, `Piece` and `Blend`, `world/rooms.h`),
   with pictures drawn for it in the rooms' own colours (`Drawing`, `world/stage1_art.c`): fires in the shapes of the courtyard's
-  torches, the whole horse at the field's start, from stage 0's (`world/horse.c`), a tower and a gate at the right end of both bosses'
-  grounds, and smoke and flames that move (`world/smoke.c`).
+  torches, the whole horse at the field's start, from stage 0's (`world/horse.c`), the courtyard's two gatehouses, a tower and a gate at
+  the bridge's right end, and smoke and flames that move (`world/smoke.c`).
 - The original left ground out between two of its rooms: 96 dots between the field and the town, where the town's first house is a
-  burning ruin over the field's hill, and a plume of smoke with flames at its foot stands between the two skies; and 128 between the
-  street and the courtyard, where the courtyard's wall comes to a broken end in the street's fire and the red sky goes over into the
-  night. He walks across both himself.
+  burning ruin over the field's hill, and a plume of smoke stands between the two skies, its flames on a bank of the hill's own earth
+  that moves with the ground they are on; and 128 between the street and the courtyard, where a gatehouse of the courtyard's stone
+  stands between the red sky and the night. He walks across both himself.
 - The floors of two rooms that meet are one floor in the world: the field stands 8 dots higher than the town's rooms do, and the
   courtyard 24, by which the view glides on the way.
-- The gates open as he touches them and stay open; only the one between the shaft and the bridge shuts behind him.
-- The wyvern's fight is not penned into one screen: he has the whole courtyard, and it follows him.
+- The gates open as he touches them and stay open; only the two into the bosses' grounds, the courtyard's and the bridge's, shut behind
+  him. At the far end of both is a gate that never opens: the stage ends there.
+- **A boss waits for him.** Seen from the room before, neither moves: the wyvern's flight past the castle, and the serpent's rise, begin
+  once he is in and the gate has shut (`world_fight_waits`).
+- The wyvern's fight is not penned into one screen: he has the whole courtyard between its gates, and it follows him and is never left
+  behind out of the picture. The original clears the far castle's objects as it shuts the screen; here they stay, for he can go back to
+  where they are seen, so the right gatehouse's dome keeps its greener colours.
+- **The music is the room's he is in** (`world/world_music.c`): it fades out as he leaves and the other's fades in, and a piece he comes
+  back to goes on from where it was. The courtyard's own plays until the wyvern has flown by, then fades into the boss's in the
+  original's time.
+- What stands on a far layer is placed by that layer's own pace across the whole width, so the courtyard's castle, trees and pillars
+  keep together.
+- A flash of an item crash covers every room in the picture.
 - The red sky's colours glow from one to the next (`video/glow.c`). The original changes them at once, several times a second, which
   over so much sky is a hard flicker.
 - The field's end scene (stage 2's kind $48, which kills the enemies, fades and walks him out) is idle: he walks into the town

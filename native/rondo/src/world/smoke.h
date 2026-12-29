@@ -19,7 +19,7 @@ const uint16_t *smoke_right(void);
    the one's sky goes over into the other's. */
 #define JOIN_WIDTH 96
 #define JOIN_SMOKE_HEIGHT 176
-#define JOIN_FLAMES_HEIGHT 48
+#define JOIN_FLAMES_HEIGHT 62           /* down to the foot of the bank they burn on (stage1_art.c) */
 const uint16_t *join_smoke(void);
 const uint16_t *join_flames(void);
 

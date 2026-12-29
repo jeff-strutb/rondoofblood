@@ -154,6 +154,7 @@ typedef enum MessageKind {
     MSG_RESET,                          /* the driver as at power-on: all of its state cleared (what the original's RAM was at start) */
     MSG_INIT,                           /* SoundInit */
     MSG_COMMAND,                        /* a command of the driver (SoundCommand): `command`, with the stage and character */
+    MSG_MUSIC_FADE,                     /* the driver's music fades out, a step every `on` frames */
     MSG_PAUSE,                          /* the game's pause went on or off: `on` */
     MSG_SOUND_LOADED,                   /* the sound the game loaded for the voices is the sample `sample` */
     MSG_VOICE_PLAY,                     /* play `sample` whole at rate code `rate` (ad_cplay) */
@@ -179,12 +180,15 @@ typedef struct AudioMessage {
 #define SOUND_BYTES 0x10000u            /* a loaded sound's bytes: each fills the unit's 64 KB, so a voice's 16-bit place is in it */
 #define ADPCM_VOICE 0                   /* the sample voice the ADPCM plays on */
 
+#define FADE_STEPS 19                   /* the steps in which the music fades out */
+
 typedef struct Driver {
     Channel ch[DRIVER_CHANNELS];
     uint8_t channels_on;                /* a bit for each channel that plays */
     uint8_t last_command;               /* the last command taken that started something (SoundCommandIn) */
     uint8_t fading;                     /* 0 not fading; 1 up while the music fades */
-    uint8_t fade_step;
+    uint8_t fade_step;                  /* the frames to its next step, */
+    uint8_t fade_step_frames;           /* of so many each */
     bool paused;                        /* the game's pause as the driver last saw it */
     bool pause_asked;                   /* the game's pause now: the driver follows it at its next frame */
     bool second_balance;                /* the second balance table: command $FD */

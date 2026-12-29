@@ -207,8 +207,8 @@ const uint16_t *smoke_right(void)
 
 #define JOIN_THINS 72                   /* over the canvas's last line: from here on the smoke is lost in the sky */
 #define JOIN_GONE 160
-#define ROOF_FROM 46                    /* from here on the town's roof is under the flames */
-#define ROOF_LINES 2                    /* and its own edge is seen below them */
+#define ROOF_FROM 52                    /* from here on the town's roof is under the flames */
+#define ROOF_LINES 8                    /* so far over the canvas's last line, and its own edge is seen below them */
 #define ROOF_BURNS 60                   /* from here on its fire is before the smoke, whose foot covers all of the line between the skies */
 
 /* It stands nearly upright and hardly spreads: its billows are its outline on both sides, clear of the canvas's. */
@@ -239,6 +239,11 @@ const uint16_t *join_smoke(void)
 enum { FLAME_INNER = 0xF2, FLAME_OUTER = 0xF4 };
 #define LICK_FRAMES 5                   /* a tongue stands so long before it leaps to another height */
 
+/* How high over the canvas's last line the ground under them is, for each four dots: the bank of earth, which stands before them, and the
+   roof. */
+static const uint8_t fire_ground[] = { 1, 3, 5, 7, 8, 9, 10, 9, 9, 11, 11, 10, 8 };
+#define ROOTS 6                         /* they go down so far behind the bank's edge */
+
 /* A tongue of flame: where it stands, how high it may leap, how wide its foot is. The first ones are alone in the grass; towards the town
    they grow together. */
 static const struct {
@@ -247,6 +252,11 @@ static const struct {
     { 5, 5, 2 }, { 13, 8, 3 }, { 19, 6, 3 }, { 25, 13, 4 }, { 31, 10, 4 }, { 36, 19, 5 }, { 42, 16, 5 }, { 47, 27, 6 }, { 53, 20, 6 },
     { 59, 28, 6 }, { 66, 21, 6 }, { 73, 25, 6 }, { 80, 18, 6 }, { 88, 20, 5 },
 };
+
+static int ground_under(int x)
+{
+    return x < ROOF_FROM ? fire_ground[x / 4] : ROOF_LINES;
+}
 
 const uint16_t *join_flames(void)
 {
@@ -261,16 +271,18 @@ const uint16_t *join_flames(void)
     for (unsigned i = 0; i < sizeof tongues / sizeof tongues[0]; i++) {
         unsigned r = scatter(i * 131u + now), slow = scatter(i * 57u + now / 3u);
         int high = tongues[i].high * (int)(10u + slow % 5u + r % 3u) / 16, bend = (int)(slow >> 8) % 5 - 1;
+        int ground = ground_under(tongues[i].x);
 
-        for (int up = 0; up < high; up++) {
+        for (int line = ground > ROOTS ? ground - ROOTS : 0; line < ground + high && line < JOIN_FLAMES_HEIGHT; line++) {
+            int up = line > ground ? line - ground : 0;
             int half = tongues[i].half * (high - up) * (high + up / 2) / (high * high);
             int middle = tongues[i].x + bend * up * up / (high * high + 1) + (((up + (int)now) / 3) & 1);
 
             for (int x = middle - half; x <= middle + half; x++) {
                 bool inner = up < high * 5 / 8 && x > middle - half && x < middle + half;
-                uint16_t *dot = &dots[(JOIN_FLAMES_HEIGHT - 1 - up) * JOIN_WIDTH + x];
+                uint16_t *dot = &dots[(JOIN_FLAMES_HEIGHT - 1 - line) * JOIN_WIDTH + x];
 
-                if (x < 0 || x >= JOIN_WIDTH || up >= JOIN_FLAMES_HEIGHT || (x >= ROOF_FROM && up < ROOF_LINES))
+                if (x < 0 || x >= JOIN_WIDTH || (x >= ROOF_FROM && line < ROOF_LINES))
                     continue;
                 if (inner)
                     *dot = (uint16_t)(FLAME_INNER + (((unsigned)x + (unsigned)up / 2u) & 1u));
@@ -278,8 +290,8 @@ const uint16_t *join_flames(void)
                     *dot = (uint16_t)(FLAME_OUTER + ((unsigned)(x + up) / 2u) % 3u);
             }
         }
-        if (r % 7u == 0 && high + 6 < JOIN_FLAMES_HEIGHT && tongues[i].x + bend < JOIN_WIDTH)      /* a spark flies off it */
-            dots[(JOIN_FLAMES_HEIGHT - 6 - high) * JOIN_WIDTH + tongues[i].x + bend] = FLAME_INNER;
+        if (r % 7u == 0 && ground + high + 6 < JOIN_FLAMES_HEIGHT && tongues[i].x + bend < JOIN_WIDTH)      /* a spark flies off it */
+            dots[(JOIN_FLAMES_HEIGHT - 6 - ground - high) * JOIN_WIDTH + tongues[i].x + bend] = FLAME_INNER;
     }
     return dots;
 }

@@ -14,6 +14,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "system/state.h"
+
 /* Whether the stage being played is a joined map now. */
 bool world_joined(void);
 /* A stage has started (or started again after a death): if it is one of a joined map's, the room it starts in is the player's and the
@@ -46,6 +48,14 @@ uint8_t world_ground(int x, int y);
 /* Whether the player is where a way leads down out of his room, or up: the ground goes on there past its bottom or its top. */
 bool world_way_down(void);
 bool world_way_up(void);
+
+/* Whether the player is in the room whose turn it is; true where the stage is not joined. */
+bool world_room_is_his(void);
+/* Whether the fight of that room has to wait: he is not shut in with it yet, or `boss` stands further out than the original's
+   screen would have brought it in. */
+bool world_fight_waits(const Object *boss);
+/* How far the bars of the map's gate `passage` are down, in dots: 0 they are up. */
+int world_bars_down(unsigned passage);
 
 /* The other rooms in sight, a frame each: after the player's room has had its own. */
 void world_rooms_frame(void);

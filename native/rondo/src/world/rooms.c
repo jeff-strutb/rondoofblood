@@ -43,21 +43,21 @@ static const Room stage1_rooms[STAGE1_ROOMS] = {
 
 #define ANY_HEIGHT -0x4000, 0x4000
 #define FLOOR_Y (ROW + 0xB8)            /* the town's floors at its ends, the street's and the courtyard's, all one in the world */
-#define SOLID 0x03
+#define TOWER_WIDTH 96                  /* a gatehouse is so wide */
 #define DOOR 64                         /* a gate's height */
 #define HALL_FLOOR (2 * ROW + 0xD0)
 #define BRIDGE_FLOOR (ROW + 0x80)
 #define REACHES 48                      /* how far above and below a gate's own height the way through it is his: a jump in it is in it */
 
 static const Passage stage1_passages[] = {
-    { ROOM_FIELD, ROOM_TOWN_WEST, false, false, 1024 + FIELD_JOIN / 2, ANY_HEIGHT, 1024 - 32, TOWN_X + 32, { 0, 0, 0, 0 } },
-    { ROOM_TOWN_EAST, ROOM_CORRIDOR, true, false, STREET_X, ANY_HEIGHT, STREET_X, STREET_X,
+    [PASSAGE_FIELD_TOWN] = { ROOM_FIELD, ROOM_TOWN_WEST, false, false, 1024 + FIELD_JOIN / 2, ANY_HEIGHT, 1024 - 32, TOWN_X + 32, { 0, 0, 0, 0 } },
+    [PASSAGE_TOWN_STREET] = { ROOM_TOWN_EAST, ROOM_CORRIDOR, true, false, STREET_X, ANY_HEIGHT, STREET_X, STREET_X,
       { STREET_X - 16, FLOOR_Y - DOOR, STREET_X + 8, FLOOR_Y } },
-    { ROOM_CORRIDOR, ROOM_COURTYARD, false, false, COURTYARD_X - COURT_JOIN / 2, ANY_HEIGHT, COURTYARD_X - COURT_JOIN - 64, COURTYARD_X + 64,
-      { 0, 0, 0, 0 } },
-    { ROOM_TOWN_LOWER, ROOM_SHAFT, true, false, STREET_X, HALL_FLOOR - DOOR - REACHES, HALL_FLOOR + REACHES, STREET_X - 64, STREET_X + 64,
+    [PASSAGE_STREET_COURTYARD] = { ROOM_CORRIDOR, ROOM_COURTYARD, false, true, COURTYARD_X, ANY_HEIGHT, COURTYARD_X - COURT_JOIN - 64, COURTYARD_X + 64,
+      { COURTYARD_X - 16, -ROW, COURTYARD_X, FLOOR_Y } },
+    [PASSAGE_HALL_SHAFT] = { ROOM_TOWN_LOWER, ROOM_SHAFT, true, false, STREET_X, HALL_FLOOR - DOOR - REACHES, HALL_FLOOR + REACHES, STREET_X - 64, STREET_X + 64,
       { STREET_X - 16, HALL_FLOOR - DOOR, STREET_X + 8, HALL_FLOOR } },
-    { ROOM_SHAFT, ROOM_BRIDGE, true, true, STREET_X + 256, BRIDGE_FLOOR - DOOR - REACHES, BRIDGE_FLOOR, STREET_X + 256, STREET_X + 256,
+    [PASSAGE_SHAFT_BRIDGE] = { ROOM_SHAFT, ROOM_BRIDGE, true, true, STREET_X + 256, BRIDGE_FLOOR - DOOR - REACHES, BRIDGE_FLOOR, STREET_X + 256, STREET_X + 256,
       { STREET_X + 240, BRIDGE_FLOOR - DOOR, STREET_X + 256, BRIDGE_FLOOR } },
 };
 
@@ -72,8 +72,8 @@ static const Drop stage1_drops[] = {
 };
 
 static const Ground stage1_grounds[] = {
-    { { 1024, FLOOR_Y + 8, TOWN_X, FLOOR_Y + 32 }, SOLID },
-    { { COURTYARD_X - COURT_JOIN, FLOOR_Y, COURTYARD_X, FLOOR_Y + 32 }, SOLID },
+    { { 1024, FLOOR_Y + 8, TOWN_X, FLOOR_Y + 32 }, GROUND_SOLID },
+    { { COURTYARD_X - COURT_JOIN, FLOOR_Y, COURTYARD_X, FLOOR_Y + 32 }, GROUND_SOLID },
 };
 
 /* ---- the scenery past the rooms' edges ----
@@ -122,28 +122,15 @@ static const Piece shaft_right[] = {
 /* The sky over the street, where the courtyard's view is higher. */
 static const Piece street_over[] = { { 64, 4, 160, 28, 216, 32, 1, 1 } };
 static const Blend street_over_blend = { .backdrop = true, .fade_from = 0x100 - 176, .fade_to = 0x100 - 24, .fade_down = true };
-/* Out of the street into the courtyard: the street's paving runs on to the cobbles, its fire sinks before the courtyard's first pillar, and
-   the red of the sky goes over into the night. */
-#define TOWER_X 80                      /* the leaning tower stands here in the join, before the night */
+/* Between the street and the courtyard stands a gatehouse of the courtyard's own stone. The burning street goes on to it on the one side, the
+   night begins behind it on the other, and each keeps the pace of its own distances. */
 static const Piece street_sky[] = { { 224, 28, 16, 28, 216, 32, 1, 1 } };
 static const Piece street_on[] = { { 224, 55, 16, 5, 206, 55, 8, 5 } };
-static const Piece court_night[] = { { -32, 38, 32, 10, 8, 38, 8, 10 } };     /* the clouds over it drift, and go on by themselves */
-static const Piece court_cobbles[] = { { -6, 26, 6, 2, 2, 26, 6, 2 }, { -6, 28, 6, 2, 2, 26, 6, 2 } };
-static const int16_t cobble_edge[] = { -30, -22, -34, -26, -40, -28, -36, -44 };
-static const Blend dusk_blend = { .map_goes_on = true, .backdrop = true, .fade_from = -128, .fade_to = -16 };
-static const Blend night_blend = { .map_goes_on = true, .backdrop = true, .fade_from = -64, .fade_to = -2 };
-/* The courtyard's wall comes to a broken end in the street's fire. */
-static const Piece court_wall[] = {
-    { -32, 48, 32, 10, 4, 48, 8, 10 }, { -32, 16, 32, 10, 4, 16, 8, 10 }, { 0, 48, 48, 10, 0, 48, 48, 10 }, { 0, 16, 48, 10, 0, 16, 48, 10 },
-};
-static const int16_t wall_edge[] = { -8, -8, -11, -16, -14, -22, -27, -24, -33, -30, -38, -35, -42, -46, -41, -50, -47, -54, -58, -62 };
-static const Blend wall_blend = { .edge = wall_edge, .edge_lines = 4, .edge_count = COUNT(wall_edge), .edge_y = 128 };
 static const Blend street_blend = { .map_goes_on = true };
-static const Blend cobble_blend = { .edge = cobble_edge, .edge_lines = 4, .edge_count = COUNT(cobble_edge), .edge_y = 208 };
 /* The courtyard's sky and the wall far behind it hardly move, and the original drew no more of them than its own screen came to see. */
 static const Piece court_far[] = {
     { 40, 38, 40, 6, 8, 38, 8, 6 }, { -32, 38, 32, 6, 8, 38, 8, 6 },
-    { 56, 44, 7, 4, 0, 44, 7, 4 }, { 48, 44, 32, 4, 8, 44, 8, 4 }, { -23, 44, 7, 4, 0, 44, 7, 4 }, { -32, 44, 32, 4, 8, 44, 8, 4 },
+    { 48, 44, 32, 4, 8, 44, 8, 4 }, { -32, 44, 32, 4, 8, 44, 8, 4 },
 };
 static const Piece court_under[] = { { 0, 28, 128, 2, 2, 26, 8, 2 }, { 0, 30, 128, 1, 5, 26, 8, 1 } };
 /* The bridge's last pier is half a one: the other half is at its beginning, and the bridge goes on from it. The far shore's trees go on to
@@ -151,17 +138,22 @@ static const Piece court_under[] = { { 0, 28, 128, 2, 2, 26, 8, 2 }, { 0, 30, 12
 static const Piece bridge_on[] = {
     { 96, 16, 32, 8, 32, 16, 32, 8 }, { 80, 24, 40, 3, 72, 24, 8, 3 }, { 0, 24, 32, 3, 32, 24, 8, 3 },
 };
-/* Where the courtyard and the bridge end for him, a tower stands: the original has only its screen's edge there. The bridge's is of the same
-   stone as the one it leads out of; the courtyard's is of the wall's own bricks, with a barred window high in it. */
-#define TOWER_WIDTH 96
-static const Piece court_tower[] = {
-    { 96, 26, 12, 2, 2, 26, 6, 2 },
-    { 96, 0, 2, 26, 44, 18, 2, 8 }, { 106, 0, 2, 26, 44, 18, 2, 8 },
-    { 101, 7, 2, 4, 53, 22, 2, 4 },
-    { 98, 0, 8, 19, 56, 21, 8, 2 }, { 98, 19, 8, 7, 56, 19, 8, 7 },
-};
+/* A gatehouse, its first column at `at`: brick at its corners, a barred window in its wall, and a ledge; and under it the dark archway
+   through it, higher than he can jump. */
+#define GATE_WALL(at) \
+    { (at), 0, 1, 12, 44, 18, 1, 8 }, { (at) + 1, 0, 1, 12, 44, 18, 1, 8 }, { (at) + 10, 0, 1, 12, 44, 18, 1, 8 }, { (at) + 11, 0, 1, 12, 44, 18, 1, 8 }, \
+    { (at) + 5, 4, 2, 4, 53, 22, 2, 4 }, { (at) + 2, 0, 8, 11, 56, 21, 8, 2 }, { (at) + 2, 11, 8, 1, 56, 18, 8, 1 }, { (at), 12, 12, 1, 56, 19, 4, 1 }
+#define GATE_ARCH(at) \
+    { (at), 13, 2, 2, 45, 18, 2, 2 }, { (at) + 2, 13, 8, 2, 47, 18, 2, 2 }, { (at) + 10, 13, 2, 2, 49, 18, 2, 2 }, \
+    { (at), 15, 1, 11, 45, 20, 1, 1 }, { (at) + 1, 15, 10, 11, 46, 20, 1, 1 }, { (at) + 11, 15, 1, 11, 50, 20, 1, 1 }
+/* He goes through the first one: its wall stands before him, and so does the stone of the arch (stage1_art.c). */
+static const Piece court_gate_wall[] = { GATE_WALL(-TOWER_WIDTH / 8) };
+static const Piece court_gate_way[] = { GATE_ARCH(-TOWER_WIDTH / 8) };
+/* Where the courtyard and the bridge end for him the original has only its screen's edge: there stands another gatehouse, whose gate nobody
+   opens, and on the bridge a tower of the same stone as the one it leads out of. */
+static const Piece court_tower[] = { { 96, 26, 12, 2, 2, 26, 6, 2 }, GATE_WALL(96), GATE_ARCH(96) };
 static const Piece bridge_tower[] = {
-    { 96, 16, 2, 12, 30, 20, 2, 2 }, { 106, 0, 2, 28, 30, 20, 2, 2 }, { 96, 0, 4, 8, 28, 0, 4, 4 }, { 96, 8, 4, 8, 28, 8, 4, 8 }, { 98, 0, 8, 28, 28, 0, 4, 4 },
+    { 96, 16, 2, 12, 30, 20, 2, 2 }, { 106, 0, 2, 28, 30, 20, 2, 2 }, { 96, 0, 4, 8, 28, 0, 4, 4 }, { 96, 8, 4, 8, 30, 8, 1, 1 }, { 98, 0, 8, 28, 28, 0, 4, 4 },
 };
 
 #define PIECES(table) table, COUNT(table), NULL, ROOM_NONE, false
@@ -186,12 +178,9 @@ static const Fill stage1_fills[] = {
     { ROOM_BRIDGE, PART_BELOW, false, 0x100, 0, 512 + SIDE, ROW, PIECES(bridge_on) },
     { ROOM_CORRIDOR, PART_ABOVE, true, 0x200, 0x100 - ROW, 1280, ROW, BLENDED(street_over, street_over_blend) },
     { ROOM_CORRIDOR, PART_ABOVE, true, 0x700, 0x100 - 24, COURT_JOIN, ROW + 24, PIECES(street_sky) },
-    { ROOM_COURTYARD, PART_ABOVE, false, -COURT_JOIN, 0, COURT_JOIN, 128, BLENDED(court_night, dusk_blend) },
     { ROOM_CORRIDOR, PART_ABOVE, false, 0x700, 0x100, COURT_JOIN, ROW, BLENDED(street_on, street_blend) },
-    { ROOM_COURTYARD, PART_ABOVE, false, -COURT_JOIN, 0, COURT_JOIN, 128, BLENDED(court_night, night_blend) },
-    { ROOM_CORRIDOR, PART_ABOVE, false, 0x700 + TOWER_X, 0x100, 32, ROW, BLENDED(street_on, street_blend) },
-    { ROOM_COURTYARD, PART_ABOVE, false, -COURT_JOIN, 0, COURT_JOIN, ROW, BLENDED(court_wall, wall_blend) },
-    { ROOM_COURTYARD, PART_ABOVE, true, -COURT_JOIN, 0, COURT_JOIN, ROW + 24, BLENDED(court_cobbles, cobble_blend) },
+    { ROOM_COURTYARD, PART_ABOVE, true, -TOWER_WIDTH, ROW - 16 - BARS_HEIGHT, TOWER_WIDTH, BARS_HEIGHT, PIECES(court_gate_way) },
+    { ROOM_COURTYARD, PART_ABOVE, true, -TOWER_WIDTH, 0, TOWER_WIDTH, ROW - 16 - BARS_HEIGHT, IN_FRONT(court_gate_wall) },
     { ROOM_COURTYARD, PART_ABOVE, false, 0, 0, 768 + SIDE, ROW, PIECES(court_far) },
     { ROOM_COURTYARD, PART_ABOVE, true, 0, ROW, 768 + SIDE, 24, PIECES(court_under) },
     { ROOM_COURTYARD, PART_ABOVE, true, 768, 0, TOWER_WIDTH, ROW, IN_FRONT(court_tower) },

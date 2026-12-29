@@ -161,7 +161,7 @@ static unsigned cell_texel(const uint16_t (*words)[TILE_WORDS], unsigned cell, u
 }
 
 void compose_sprite(const npce_sprite *s, int dx, int dy, const uint16_t (*words)[TILE_WORDS],
-                    const uint32_t palette[PALETTE_COLOURS], const bool shown[PICTURE_HEIGHT_MAX], PictureBox but)
+                    const uint32_t palette[PALETTE_COLOURS], const bool shown[PICTURE_HEIGHT_MAX], PictureBox within)
 {
     const uint32_t *colours = palette + SPRITE_PALETTES + (s->palette & 15u) * 16u;
     int left = s->x + dx, top = s->y + dy;
@@ -187,7 +187,7 @@ void compose_sprite(const npce_sprite *s, int dx, int dy, const uint16_t (*words
             unsigned from_x = (unsigned)(s->hflip ? s->width - 1 - x : x), t;
             uint8_t *m;
 
-            if (at_x < 0 || at_x >= width || (at_x >= but.x0 && at_x < but.x1 && at_y >= but.y0 && at_y < but.y1))
+            if (at_x < 0 || at_x >= width || at_x < within.x0 || at_x >= within.x1 || at_y < within.y0 || at_y >= within.y1)
                 continue;
             m = &mark[at_y * width + at_x];
             if (*m & SPRITE_TAKEN)

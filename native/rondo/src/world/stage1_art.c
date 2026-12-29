@@ -2,10 +2,39 @@
  * stage1_art.c: the pictures drawn for the joins of stage 1's rooms (rooms.h): what is broken, burning or overgrown where one of the
  * original's rooms goes over into the next. Drawn in the rooms' own colours, which burn and fade with them.
  */
+#include <string.h>
+
 #include "world/smoke.h"
 #include "world/stage1_art.h"
+#include "world/world.h"
 
 #define GATE_PALETTE 1                  /* the original's sprite palette for its gates */
+
+/* The bank the fire between the field and the town burns on: the hill's own earth and grass, thrown up over the far ridge. It goes with the
+   ground and not with the ridge, and so does the fire. */
+static const uint8_t fire_bank_colours[] = { 0x11, 0x13, 0x14, 0x19, 0x1A, 0x41, 0x42, 0x43 };
+static const char *const fire_bank[] = {
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "....................................eddebde.................",
+    ".......................aeda........abcccbbcde...............",
+    "....................eddcbccdeddaedaaccbbccbbcdd.............",
+    "..................edcccbccbbccccbccbbbbaabbccccaab..........",
+    ".............ddebdcbccbabbbcccbbccbbfffffffbbcbcbcab........",
+    "...........aecccbbbcbaaffffbbaaabbbfffffgffffaabcab.........",
+    "..........aabcbbccbbfffgffgffffffffgggfggfggfffba...........",
+    "........edcbcbbaabffgffghfgfgffffffgghfghfgfgfgfffab........",
+    "......dabcbbbffffffgghhhfggfgfgffffgghhhfggfgfgfffffab......",
+    "....edccccbfffgffffgfghgfggfgfgffffgfghgfggfgfgffffab.......",
+    "..edccbbbbffffgffffgffhgffgfgfgffffgffhgffgfgfgffffgfab.....",
+    "bdcbccaaffgfgggfffgfffhgffgfgggfffgfffhgffgfgggfffgfffhab...",
+};
 
 static const uint8_t ruin_fire_colours[] = { 0xF2, 0xF6, 0xFE, 0xFF };
 static const char *const ruin_fire[] = {
@@ -1129,40 +1158,6 @@ static const char *const paving_grass[] = {
     "..............................................",
 };
 
-static const uint8_t wall_rubble_colours[] = { 0x11, 0x12, 0x13, 0x14, 0x15, 0x17, 0x18 };
-static const char *const wall_rubble[] = {
-    "..........................................................................",
-    "..........................................................................",
-    "..........................................................................",
-    ".............................................................gggggggggg...",
-    "............................................................ggcccccfggfg..",
-    "............................................................gccccccffgfg..",
-    "...........................................................ggdddddggggggg.",
-    "...............................................gggggggg....ggddddgbbbbbceg",
-    "..............................................ggbbbbbegggggggggddgcccccceg",
-    "..............................................gbbbbbbeegcccccdfgfgcccccceg",
-    "..............................................gcccccceegddddddfgfgeeeeeeeg",
-    "..............................................gcccccceegdddgggggggggggeeeg",
-    "..............................................geeeeeeeegffggggggggaaaeggg.",
-    "...................................gggggggg...ggeeggggggggggbbbbeggcceg...",
-    "..........................ggggggggggaaaaaegg...ggggggggggggggbbbeegcceg...",
-    ".........................ggcccccfggagggggggg.gggggggbbbbbegggccceeggggggg.",
-    ".........................gccccccffgggcccccfgggccccgbbbbbggggggggggggggbceg",
-    "......................gggggggggggggggcccccggggggdggccccggdddddfggbbbegcceg",
-    ".....................gggggggggggggggggdddgccccdfgggcgggggggdddffgcccegcceg",
-    ".....................ggdddddggccggggggggdgdddddfggggbbbbbcegeeffgeeeegeeeg",
-    "...gggggggggggggggggggggddddgccggaaaaaegggdddddfggggccccccegggggggggggggg.",
-    "..gccggdddggcccccfggccfgggggggggaaaaaaeeggffffffg.ggggggggggggggg.........",
-    "ggggggddddgccccccffgggggggggggggcccccceeggffffffg..ggaaaggggggaeg.........",
-    "aggggggggggddddddffgccccefgggggggggggggggggggggg...ggccgddddefgeg.........",
-    "gggggggbeggddddddffggeeeefggddddgccccfgbbbbeg.......geegeeeeefgeg.........",
-    "gccccfgceggddddddffggeeeefggeeeegeeeefgcccceg.......ggggeeeeefggg.........",
-    "gddddfgeeggffffffffggfffffggffffgfffffgeeeeeg..........gffffffg...........",
-    "gfffffggggggffffffgggfffffggggggggggggggggggg...........gggggg............",
-    "ggggggg....ggggggggggggggg................................................",
-    "..........................................................................",
-};
-
 /* The gate at the bridge's far end, shut: the one it leads out of, seen from its other side, in that gate's own sprite colours. */
 static const uint8_t bridge_gate_colours[] = { 1, 10, 11, 12, 14 };
 static const char *const bridge_gate[] = {
@@ -1232,16 +1227,164 @@ static const char *const bridge_gate[] = {
     "..dabbadaa..",
 };
 
+/* The stone round the archway he comes into the courtyard by, as it stands before him: the arch in the courtyard's own wall, drawn wider. */
+#define ARCH_WIDTH 96
+#define COURT_FLOOR 208                 /* the line the courtyard's floor begins at */
+static const uint8_t court_arch_colours[] = { 0x11, 0x12, 0x13, 0x14, 0x16, 0x17, 0x18 };
+static const char *const court_arch[] = {
+    "gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg",
+    "gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg",
+    "ggcgccccgcccccgggccgccccccccgccggccgccccccccgccggccgccccccccgccggccgccccccccgccgggcccccgccccgcgg",
+    "ggegdddegdeeggcccbbgbbbbbbbbgbbccbbgbbbbbbbbgbbccbbgbbbbbbbbgbbccbbgbbbbbbbbgbbcccggeedgedddgegg",
+    "ggfgdeefgegggcbbbddgddddddddgddbbddgddddddddgddbbddgddddddddgddbbddgddddddddgddbbbcgggegfeedgfgg",
+    "ggggggggggdcgbdddeegeeeeeeeegeeddeegeeeeeeeegeeddeegeeeeeeeegeeddeegeeeeeeeegeedddbgcdgggggggggg",
+    "ggcccgegdcbbgdeeeffgffffffffgffeeffgffffffffgffeeffgffffffffgffeeffgffffffffgffeeedgbbcdgegcccgg",
+    "ggeeeggdcbddegfffggggggggggggggffggggggggggggggffggggggggggggggffggggggggggggggfffgeddbcdggeeegg",
+    "ggeefgdcbdeeff....................................................................ffeedbcdgfeegg",
+    "ggggggcbdeff........................................................................ffedbcgggggg",
+    "ggegdcgdef............................................................................fedgcdgegg",
+    "ggfgcbdgf..............................................................................fgdbcgfgg",
+    "gggcbdef................................................................................fedbcggg",
+    "gggcbdf..................................................................................fdbcggg",
+    "ggcbdef..................................................................................fedbcgg",
+    "ggcbdef..................................................................................fedbcgg",
+    "gfgdef....................................................................................fedgfg",
+    "gcbgef....................................................................................fegbcg",
+    "gcadgf....................................................................................fgdacg",
+    "gcbde......................................................................................edbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gfgdef....................................................................................fedgfg",
+    "gcbgef....................................................................................fegbcg",
+    "gcadgf....................................................................................fgdacg",
+    "gcbde......................................................................................edbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gfgdef....................................................................................fedgfg",
+    "gcbgef....................................................................................fegbcg",
+    "gcadgf....................................................................................fgdacg",
+    "gcbde......................................................................................edbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gfgdef....................................................................................fedgfg",
+    "gcbgef....................................................................................fegbcg",
+    "gcadgf....................................................................................fgdacg",
+    "gcbde......................................................................................edbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gfgdef....................................................................................fedgfg",
+    "gcbgef....................................................................................fegbcg",
+    "gcadgf....................................................................................fgdacg",
+    "gcbde......................................................................................edbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gfgdef....................................................................................fedgfg",
+    "gcbgef....................................................................................fegbcg",
+    "gcadgf....................................................................................fgdacg",
+    "gcbde......................................................................................edbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gfgdef....................................................................................fedgfg",
+    "gcbgef....................................................................................fegbcg",
+    "gcadgf....................................................................................fgdacg",
+    "gcbde......................................................................................edbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gfgdef....................................................................................fedgfg",
+    "gcbgef....................................................................................fegbcg",
+    "gcadgf....................................................................................fgdacg",
+    "gcbde......................................................................................edbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gfgdef....................................................................................fedgfg",
+    "gcbgef....................................................................................fegbcg",
+    "gcadgf....................................................................................fgdacg",
+    "gcbde......................................................................................edbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gfgdef....................................................................................fedgfg",
+    "gcbgef....................................................................................fegbcg",
+    "gcadgf....................................................................................fgdacg",
+    "gcbde......................................................................................edbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gfgdef....................................................................................fedgfg",
+    "gcbgef....................................................................................fegbcg",
+    "gcadgf....................................................................................fgdacg",
+    "gcbde......................................................................................edbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gcbdef....................................................................................fedbcg",
+    "gcbdef....................................................................................fedbcg",
+};
+
+/* The bars of the courtyard's two gates, of the same iron as the ones in its windows. */
+#define BARS_WIDTH 12
+#define BARS_REPEAT 32                  /* the lines the iron goes on in, as the bridge's gate ends */
+#define BARS_TEETH 24                   /* so much of them hangs in the arch while they are up */
+static const uint8_t iron_colours[] = { 0x28, 0x29, 0x2A, 0x2B, 0x2C };
+
+/* The gate `down` dots down: its lower end in the canvas's first lines. */
+static const uint16_t *bars(int down)
+{
+    static uint16_t dots[BARS_WIDTH * BARS_HEIGHT];
+
+    memset(dots, 0, sizeof dots);
+    for (int y = 0; y < down; y++)
+        for (int x = 0; x < BARS_WIDTH; x++) {
+            char letter = bridge_gate[2 * BARS_REPEAT - 1 - (down - 1 - y) % BARS_REPEAT][x];
+
+            if (letter != '.')
+                dots[y * BARS_WIDTH + x] = iron_colours[letter - 'a'];
+        }
+    return dots;
+}
+
+static const uint16_t *bars_behind_him(void)
+{
+    int down = world_bars_down(PASSAGE_STREET_COURTYARD);
+
+    return bars(down < BARS_TEETH ? BARS_TEETH : down);
+}
+
+static const uint16_t *bars_shut(void)
+{
+    return bars(BARS_HEIGHT);
+}
+
 const Drawing stage1_drawings[STAGE1_DRAWINGS] = {
     { ROOM_TOWN_UPPER, PART_ABOVE, -SMOKE_WIDTH, 0, SMOKE_WIDTH, SMOKE_HEIGHT, 1, 1, 0, 0, 0, 0, smoke_left, false },
     { ROOM_TOWN_UPPER, PART_ABOVE, 0x400, 0, SMOKE_WIDTH, SMOKE_HEIGHT, 1, 1, 0, 0, 0, 0, smoke_right, false },
     { ROOM_TOWN_UPPER, PART_ABOVE, -JOIN_WIDTH, 281 - JOIN_SMOKE_HEIGHT, JOIN_WIDTH, JOIN_SMOKE_HEIGHT, 1, 1, 0, 0, 0, 0, join_smoke, false },
-    { ROOM_TOWN_UPPER, PART_ABOVE, -JOIN_WIDTH, 282 - JOIN_FLAMES_HEIGHT, JOIN_WIDTH, JOIN_FLAMES_HEIGHT, 1, 1, 0, 0, 0, 0, join_flames, false },
+    { ROOM_TOWN_UPPER, PART_ABOVE, -JOIN_WIDTH, 288 - JOIN_FLAMES_HEIGHT, JOIN_WIDTH, JOIN_FLAMES_HEIGHT, 1, 1, 0, 0, 0, 0, join_flames, false },
+    { ROOM_FIELD, PART_ABOVE, 1024, 52, 60, 20, 1, 1, fire_bank, fire_bank_colours, 0, 0, 0, false },
     { ROOM_FIELD, PART_ABOVE, HORSE_X, HORSE_Y, HORSE_WIDTH, HORSE_HEIGHT, 1, 1, 0, 0, horse_dots, HORSE_PALETTE, 0, false },
     { ROOM_TOWN_WEST, PART_ABOVE, -72, 280, 64, 160, 4, 6, ruin_fire, ruin_fire_colours, 0, 0, 0, false },
     { ROOM_TOWN_WEST, PART_ABOVE, -64, 329, 64, 104, 4, 6, window_fire, window_fire_colours, 0, 0, 0, false },
     { ROOM_TOWN_WEST, PART_ABOVE, -78, 424, 44, 26, 1, 1, ruin_rubble, ruin_rubble_colours, 0, 0, 0, false },
     { ROOM_FIELD, PART_ABOVE, 1064, 191, 46, 24, 1, 1, paving_grass, paving_grass_colours, 0, 0, 0, false },
     { ROOM_BRIDGE, PART_BELOW, 768 + 6, 64, 12, 64, 1, 1, bridge_gate, bridge_gate_colours, 0, GATE_PALETTE, 0, true },
-    { ROOM_COURTYARD, PART_ABOVE, -88, 180, 74, 30, 1, 1, wall_rubble, wall_rubble_colours, 0, 0, 0, false },
+    { ROOM_COURTYARD, PART_ABOVE, -ARCH_WIDTH, COURT_FLOOR - BARS_HEIGHT, ARCH_WIDTH, BARS_HEIGHT, 1, 1, court_arch, court_arch_colours, 0, 0, 0, true },
+    { ROOM_COURTYARD, PART_ABOVE, -14, COURT_FLOOR - BARS_HEIGHT, BARS_WIDTH, BARS_HEIGHT, 1, 1, 0, 0, 0, 0, bars_behind_him, false },
+    { ROOM_COURTYARD, PART_ABOVE, 768 + 2, COURT_FLOOR - BARS_HEIGHT, BARS_WIDTH, BARS_HEIGHT, 1, 1, 0, 0, 0, 0, bars_shut, true },
 };

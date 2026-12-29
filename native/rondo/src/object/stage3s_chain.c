@@ -15,6 +15,7 @@
 #include "system/fault.h"
 #include "system/progress.h"
 #include "video/video.h"
+#include "world/world.h"
 
 #define HEAD 0x10u                      /* the slot the head is in, which its segments and pieces read */
 #define CHAIN_END 0x27u                 /* the head and its segments: slots $10 to $26 */
@@ -132,7 +133,11 @@ static void edge_debris(unsigned slot)
 static void rise(unsigned slot)
 {
     Object *o = &g.objects[slot];
-    FrameStep step = object_play_list(slot, stage3s_chain_list(CHAIN_LIST_RISE));
+    FrameStep step;
+
+    if (o->anim_step == 0 && o->anim_timer == 0 && world_fight_waits(o))
+        return;
+    step = object_play_list(slot, stage3s_chain_list(CHAIN_LIST_RISE));
 
     if (step == FRAME_LIST_ENDED) {
         o->hitbox_on = HIT_ON;

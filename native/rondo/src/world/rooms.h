@@ -41,11 +41,12 @@ typedef struct WorldBox {
 typedef struct Passage {
     uint8_t left, right;
     bool gated;
-    bool shuts;                         /* the gate shuts behind him: what is past it does not let him back */
+    bool shuts;                         /* the gate shuts behind him: what is past it does not let him back. One that is not `gated` has no gate
+                                           of the original's: it stands open till then, and its bars come down */
     int x;                              /* where the one room's ground ends and the other's begins to be his */
     int y0, y1;                         /* the player's own height, in the world, where the way is: elsewhere the rooms are walls to each other */
     int slope_x0, slope_x1;             /* where the picture's height goes over from the one's to the other's as he walks */
-    WorldBox opening;                   /* what the gate opens in the wall */
+    WorldBox opening;                   /* what the gate opens in the wall, or the bars close */
 } Passage;
 
 /* A way up and down between two rooms one above the other: a stair, or a pit. */
@@ -119,6 +120,12 @@ typedef struct RoomMap {
 
 enum { ROOM_FIELD, ROOM_TOWN_WEST, ROOM_TOWN_UPPER, ROOM_TOWN_EAST, ROOM_TOWN_LOWER, ROOM_CORRIDOR, ROOM_COURTYARD, ROOM_SHAFT, ROOM_BRIDGE,
        STAGE1_ROOMS };
+
+/* The ways across it, in the table's order. */
+enum { PASSAGE_FIELD_TOWN, PASSAGE_TOWN_STREET, PASSAGE_STREET_COURTYARD, PASSAGE_HALL_SHAFT, PASSAGE_SHAFT_BRIDGE };
+
+#define BARS_HEIGHT 104                 /* the courtyard's gates, and the bars in them (stage1_art.c) */
+#define GROUND_SOLID 0x03               /* what the terrain's values say of a wall or a floor (object/terrain_grid.h) */
 
 /* The map the stage belongs to; NULL when it is not joined. */
 const RoomMap *room_map_of(StageId stage);

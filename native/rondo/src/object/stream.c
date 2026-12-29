@@ -63,6 +63,8 @@ static uint16_t stream_scroll_x(void)
     return world_joined() ? (uint16_t)world_level_x(scroll_level_x(0)) : scroll_level_x(0);
 }
 
+#define FAR_LAYERS 3                    /* the scroll entries that are each half as fast as the one before (system/stage_camera_modes.c) */
+
 typedef struct Axis {
     uint16_t scroll;
     int8_t speed;
@@ -80,6 +82,17 @@ static Axis level_axis_scroll(void)
         a.speed = g.speed_x[0];
     }
     return a;
+}
+
+/* How far along the screen the record's object stands. What is of the far scenery goes at that scenery's pace, half as fast for each layer
+   further back: a picture that is wider than the original's sees it earlier, and nearer by all that it is slower. */
+static int along_screen(const StreamRecord *r, int scroll)
+{
+    int along = (int)r->position - scroll, band = r->flags & OBJ_SCROLL_BAND_MASK, first = VIEW_SCREEN_WIDTH + VIEW_REACH;
+
+    if (!world_joined() || band > FAR_LAYERS || along <= first)
+        return along;
+    return first + ((along - first) >> band);
 }
 
 /*
@@ -106,7 +119,7 @@ static void place_object(const StreamRecord *r, unsigned slot)
 
         if (g.level_axis != AXIS_HEIGHT_FIXED)
             across = (uint16_t)(across - scroll_px_in_screen_signed(g.scroll_y[0]));
-        object_set_px_x(o, (uint16_t)(r->position - scroll_x));
+        object_set_px_x(o, (uint16_t)along_screen(r, (int16_t)scroll_x));
         object_set_px_y(o, across);
     } else {
         scroll_y = scroll_level_y(0);

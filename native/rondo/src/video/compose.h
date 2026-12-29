@@ -45,9 +45,9 @@ void compose_background(PictureBox box, const ComposeLine lines[PICTURE_HEIGHT_M
                         const ComposeTiles *tiles, const uint32_t palette[PALETTE_COLOURS], const Blend *blend, int level_x, int level_y);
 /* Dots over the picture: `dots` the box's, row by row, each an entry of the palette; 0 leaves what is there. */
 void compose_dots(PictureBox box, const uint16_t *dots, const uint32_t palette[PALETTE_COLOURS]);
-/* A sprite with the room's words and colours; lines[y] false: no sprite of the room shows at line y; and none of it inside `but`. */
+/* A sprite with the room's words and colours; lines[y] false: no sprite of the room shows at line y; and only what of it is inside `within`. */
 void compose_sprite(const npce_sprite *sprite, int dx, int dy, const uint16_t (*words)[TILE_WORDS],
-                    const uint32_t palette[PALETTE_COLOURS], const bool shown[PICTURE_HEIGHT_MAX], PictureBox but);
+                    const uint32_t palette[PALETTE_COLOURS], const bool shown[PICTURE_HEIGHT_MAX], PictureBox within);
 /* The picture as it stands: width * height colours, 0xAARRGGBB, rows top first. */
 const uint32_t *compose_picture(void);
 

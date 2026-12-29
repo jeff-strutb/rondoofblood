@@ -14,6 +14,7 @@
 #include "system/channels.h"
 #include "system/fault.h"
 #include "video/video.h"
+#include "world/world.h"
 
 #define FOLLOWER_A 0x11u
 #define FOLLOWER_B 0x12u
@@ -23,7 +24,10 @@
 #define RUNNER_SLOT 0x13u
 #define KIND_PIECE 0x9E
 #define KIND_PICKUP 0x22
+#define STATE_WALK 3
 #define STATE_DEAD 5
+#define BAND_LEFT 0x38                  /* the middle of the screen, where it fights */
+#define BAND_RIGHT 0xC8
 #define DEAD_FLAG 0x80u                 /* hit_status bit 7 */
 #define LIST_CHANNEL 5
 #define LIST_KIND LIST_KIND_ONCE
@@ -57,7 +61,7 @@ static bool off_band(const Object *o)
 {
     uint16_t x = object_px_x(o);
 
-    return x < 0x38 || x >= 0xC8;               /* a pixel from the second screen on is far past $C8 */
+    return x < BAND_LEFT || x >= BAND_RIGHT;   /* a pixel from the second screen on is far past $C8 */
 }
 
 /* ---- state 0 and 1: the start ---- */
@@ -76,6 +80,8 @@ static void start(unsigned slot)
 /* @routine 05CB:209: the wait, then the next state. */
 static void count_wait(unsigned slot)
 {
+    if (!world_room_is_his())
+        return;
     if (--own(slot)->count == 0)
         g.objects[slot].state++;
 }
@@ -108,7 +114,7 @@ static void enter(unsigned slot)
         o->substate++;
         break;
     case 2:                             /* @routine 05CB:296: waits for the scroll's level screen 2 */
-        if (g.x_hi_screen[0] != 2)
+        if (g.x_hi_screen[0] != 2 || world_fight_waits(o))
             break;
         b->count = 0x60;
         o->substate++;
@@ -139,6 +145,8 @@ static void enter(unsigned slot)
         o->vx = (int16_t)0xFF20;
         o->vy = 0x0200;
         restart_list(o);
+        if (world_joined())             /* till here he was in the far sky; the original's screen no longer moves in the fight, this one does */
+            o->scroll_band &= (uint8_t)~OBJ_SCROLL_BAND_MASK;
         o->substate++;
         break;
     case 6:                             /* @routine 05CB:344: falls to Y $40; the stage's music again and the boss gauge on */
@@ -491,6 +499,18 @@ static void dead(unsigned slot)
     }
 }
 
+/* In a joined map the player can run from the fight. The original's screen stood still for it, and he never had to look for the boss: here it
+   goes with the picture where it would be left behind out of the middle of it. */
+static void keep_up(Object *o)
+{
+    int x = object_px_x_signed(o), went = g.speed_x[0];
+
+    if (!world_joined() || o->state < STATE_WALK || o->state >= STATE_DEAD)
+        return;
+    if ((went > 0 && x < BAND_LEFT) || (went < 0 && x >= BAND_RIGHT))
+        object_set_px_x(o, (uint16_t)(x + went));
+}
+
 /*
  * @routine 05CB:13F BossFrameRoutinesC
  * @routine 05CB:1A9 FlagThenHitsCompare
@@ -507,6 +527,7 @@ void stage2s_kind_24(unsigned slot)
     uint8_t list;
 
     own(slot)->frames++;
+    keep_up(o);
     if ((o->hit_status & DEAD_FLAG) != 0 && o->state < STATE_DEAD) {
         o->state = STATE_DEAD;
         o->substate = 0;

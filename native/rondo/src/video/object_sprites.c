@@ -134,7 +134,9 @@ void object_sprites_write(void)
 
         if (shows && (o->sprite_attr & SKIP_ALTERNATE_FRAMES))
             shows = ((object ^ g.frame_tick) & 1u) != 0;
-        sprites_put_on_screen(object >= OBJECT_END_ENEMY);
+        /* the bands are the level's objects' alone: the player's things have other uses for the byte */
+        sprites_put_where(object >= OBJECT_END_ENEMY ? STANDS_ON_SCREEN
+                          : object >= OBJECT_FIRST_ENEMY && (o->scroll_band & OBJ_SCROLL_BAND_MASK) != 0 ? STANDS_FAR : STANDS_IN_ROOM);
         if (shows && emit_object(object, &room)) {
             keep_last_entry();          /* the room ran out: the 64th was written */
             return;

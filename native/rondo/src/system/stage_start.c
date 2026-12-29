@@ -427,6 +427,11 @@ static void start_sound(uint8_t command)
     sound_play(command);
 }
 
+void stage_music_enter(void)
+{
+    start_sound(0x5A);
+}
+
 static void music_by_stage(void)                    /* a stage of $80 or more: $80 itself nothing, else the music stopped and $5A */
 {
     if (stage_equal(g.stage, STAGE_SECRET_FIRST))

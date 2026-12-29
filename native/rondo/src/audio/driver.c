@@ -28,7 +28,7 @@
 #define MUSIC_CHANNELS 0x3F             /* the six PSG channels' bits */
 #define EFFECT_CHANNEL_BITS 0xC0
 #define FADE_STEP_FRAMES 0x10
-#define FADE_END 0x14
+#define FADE_END (1 + FADE_STEPS)
 
 static Driver driver;
 static VoiceNow voice_now;              /* the sample voice's last play, for save states (development aid) */
@@ -101,12 +101,13 @@ static void stop_all(Driver *d)
  * @routine 0053:274 SoundStartFade
  * WHAT IT DOES: Starts the music fading out, unless it already is.
  */
-static void start_fade(Driver *d)
+static void start_fade(Driver *d, uint8_t step_frames)
 {
     if (d->fading != 0)
         return;
     d->fading = 1;
-    d->fade_step = FADE_STEP_FRAMES;
+    d->fade_step = step_frames;
+    d->fade_step_frames = step_frames;
 }
 
 /*
@@ -246,7 +247,7 @@ static void take_command(Driver *d, const AudioMessage *m)
         stop_all(d);
         return;
     case COMMAND_FADE:
-        start_fade(d);
+        start_fade(d, FADE_STEP_FRAMES);
         return;
     case COMMAND_ALT_BALANCE:
         d->second_balance = true;
@@ -311,7 +312,7 @@ static void fade_step(Driver *d)
         return;
     if (--d->fade_step != 0)
         return;
-    d->fade_step = FADE_STEP_FRAMES;
+    d->fade_step = d->fade_step_frames;
     if (++d->fading != FADE_END)
         return;
     d->fading = 0;
@@ -431,6 +432,9 @@ void music_tick(void)
                 break;
             dev_psg_command(m.command);
             take_command(d, &m);
+            break;
+        case MSG_MUSIC_FADE:
+            start_fade(d, m.on);
             break;
         case MSG_PAUSE:
             d->pause_asked = m.on != 0;

@@ -230,6 +230,15 @@ void sound_fade_music(void)
     sound_play(0xFE);                   /* SoundCommand $FE */
 }
 
+void sound_fade_music_in(unsigned frames)
+{
+    AudioMessage m = { 0 };
+
+    m.kind = MSG_MUSIC_FADE;
+    m.on = (uint8_t)(frames <= FADE_STEPS ? 1u : frames / FADE_STEPS);
+    send(&m);
+}
+
 void sound_balance(bool second_table)
 {
     sound_play(second_table ? 0xFD : 0xFC);   /* SoundCommand $FD or $FC */
@@ -293,6 +302,30 @@ static npce_track track_file(const char *asset)
     return tracks[free_slot].track;
 }
 
+/* The track `entry` played from `place` of its file, or from its start where that is further on: whether there is one. */
+static bool track_play(unsigned entry, bool repeat, uint64_t place)
+{
+    CdTrack t;
+    npce_track file;
+    uint64_t from;
+
+    g.cd_track = (uint8_t)entry;
+    if (!cd_track(entry, &t))
+        return false;
+    file = track_file(t.asset);
+    if (file.id == 0)
+        return false;
+    from = (uint64_t)t.start_frame * TRACK_FRAMES_PER_DISC_FRAME;
+    npce_track_play(file, place > from ? place : from, repeat, from);
+    snprintf(track_now.asset, sizeof track_now.asset, "%s", t.asset);
+    track_now.from = from;
+    track_now.repeat = repeat;
+    track_game_held = false;            /* a play cancels the drive's pause */
+    if (track_run_held)
+        npce_track_pause(1);            /* played while the game is paused: held until it goes on (DEPARTURES.md, entry 6) */
+    return true;
+}
+
 /*
  * @routine 0048:743 CdPlayOnce
  * @routine 0048:74D CdPlayRepeat
@@ -302,26 +335,26 @@ static npce_track track_file(const char *asset)
  */
 void music_track(unsigned entry, bool repeat)
 {
-    CdTrack t;
-    npce_track file;
-    uint64_t from;
-
     dev_record_event(repeat ? DEV_RECORD_TRACK_REPEAT : DEV_RECORD_TRACK_ONCE, (uint8_t)entry);
-    g.cd_track = (uint8_t)entry;
-    if (!cd_track(entry, &t))
-        return;
-    file = track_file(t.asset);
-    if (file.id == 0)
-        return;
-    from = (uint64_t)t.start_frame * TRACK_FRAMES_PER_DISC_FRAME;
-    npce_track_play(file, from, repeat, from);
-    snprintf(track_now.asset, sizeof track_now.asset, "%s", t.asset);
-    track_now.from = from;
-    track_now.repeat = repeat;
-    track_game_held = false;            /* a play cancels the drive's pause */
-    if (track_run_held)
-        npce_track_pause(1);            /* played while the game is paused: held until it goes on (DEPARTURES.md, entry 6) */
-    music_fade(MUSIC_FADE_CANCEL);
+    if (track_play(entry, repeat, 0))
+        music_fade(MUSIC_FADE_CANCEL);
+}
+
+void music_track_fades(uint32_t ms)
+{
+    track_fade(0, ms);
+}
+
+uint64_t music_track_place(void)
+{
+    return npce_track_read().frame;
+}
+
+void music_track_goes_on(uint64_t place, uint32_t ms)
+{
+    track_volume(0);
+    if (track_play(g.cd_track, true, place))
+        track_fade(VOLUME_FULL, ms);
 }
 
 /*

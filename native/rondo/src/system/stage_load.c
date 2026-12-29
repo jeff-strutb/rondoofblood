@@ -20,6 +20,7 @@
 #include "video/video.h"
 #include "world/place.h"
 #include "world/world.h"
+#include "world/world_music.h"
 
 #define SCENE_MENU_A 4
 #define SCENE_MENU_B 6
@@ -164,7 +165,7 @@ void stage_entered_on_foot(StageId from)
     stage_mark_passed(from);
     tally_scene_loaded(scene_number());
     sounds_load();
-    stage_music_start();
+    world_music_goes_over(g.stage);
 }
 
 /*

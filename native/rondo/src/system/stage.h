@@ -42,6 +42,8 @@ uint8_t stage_start_flags(StageId stage);
 void stage_entered_on_foot(StageId from);
 /* The music a stage starts with once its load has chosen its track. */
 void stage_music_start(void);
+/* The music that a stage of $80 or more is entered to, over what is still heard. */
+void stage_music_enter(void);
 /* The stage marked as visited, or as reached, and the save slot with it (stage_modes.c). */
 void stage_mark_passed(StageId from);
 /* From the object core: binds its table readers to the banks the stage's scenes filled; called once the load is done. */

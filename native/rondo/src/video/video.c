@@ -59,8 +59,8 @@ static unsigned sprite_count;
 static npce_sprite sprite_shown_list[SPRITE_LIST_WIDE];
 static unsigned sprite_shown_count;
 /* Which of each list stand on the screen itself (the status bar), not in the room: they stay when the view leaves the room's camera. */
-static bool sprite_on_screen[SPRITE_LIST_WIDE], sprite_shown_on_screen[SPRITE_LIST_WIDE];
-static bool putting_on_screen;
+static uint8_t sprite_where[SPRITE_LIST_WIDE], sprite_shown_where[SPRITE_LIST_WIDE];     /* SpriteStands */
+static SpriteStands putting_where;
 
 /* The display: on, the picture shows the layer and the sprites; off, the whole picture is the border colour (palette entry 256).
    display_off turns it off and it stays off; it comes on when the game's display delay (g.display_delay) runs out (display_delay_count). */
@@ -405,16 +405,16 @@ void sprites_clear(void)
     sprite_count = 0;
 }
 
-void sprites_put_on_screen(bool on)
+void sprites_put_where(SpriteStands where)
 {
-    putting_on_screen = on;
+    putting_where = where;
 }
 
 void sprite_put(npce_sprite sprite)
 {
     if (sprite_count < (view_margin() != 0 ? SPRITE_LIST_WIDE : SPRITE_LIST_MAX)) {
         sprite.tiles = cells16;
-        sprite_on_screen[sprite_count] = putting_on_screen;
+        sprite_where[sprite_count] = (uint8_t)putting_where;
         sprite_list[sprite_count++] = sprite;
     }
 }
@@ -501,7 +501,7 @@ void video_frame_start(void)
     g.band_y[0] = g.scroll_y[0];
     split_plan_begin(g.raster_effect_now, g.raster_line);
     memcpy(sprite_shown_list, sprite_list, sprite_count * sizeof sprite_list[0]);    /* the sprite table's DMA at the blank */
-    memcpy(sprite_shown_on_screen, sprite_on_screen, sizeof sprite_on_screen);
+    memcpy(sprite_shown_where, sprite_where, sizeof sprite_where);
     sprite_shown_count = sprite_count;
 }
 
@@ -817,19 +817,34 @@ void video_room_background(PictureBox box, int dx, int dy)
     compose_background(box, lines, NULL, &texels, colours_now, NULL, 0, 0);
 }
 
-void video_room_sprites(int dx, int dy, PictureBox but)
+void video_screen_sprites(void)
+{
+    const PictureBox all = { 0, 0, VIEW_SCREEN_WIDTH + 2 * view_shown(), PICTURE_HEIGHT_MAX };
+
+    composed_art();
+    for (unsigned i = 0; i < sprite_shown_count; i++)
+        if (sprite_shown_where[i] == STANDS_ON_SCREEN)
+            compose_sprite(&sprite_shown_list[i], view_shown(), 0, (const uint16_t (*)[TILE_WORDS])(const void *)tile_store, colours_now,
+                           sprites_shown, all);
+}
+
+void video_room_sprites(int dx, int dy, PictureBox far)
 {
     bool shown[PICTURE_HEIGHT_MAX];
     int margin = view_shown();
+    const PictureBox all = { 0, 0, VIEW_SCREEN_WIDTH + 2 * margin, PICTURE_HEIGHT_MAX };
     int map_x[PICTURE_HEIGHT_MAX], map_y[PICTURE_HEIGHT_MAX];
 
     composed_art();
     split_plan_lines(PICTURE_HEIGHT_MAX, map_x, map_y, sprites_shown);
     for (int y = 0; y < PICTURE_HEIGHT_MAX; y++)
         shown[y] = y + dy < 0 || y + dy >= PICTURE_HEIGHT_MAX || sprites_shown[y + dy];     /* past the room's screen nothing hides them */
-    for (unsigned i = 0; i < sprite_shown_count; i++)
-        compose_sprite(&sprite_shown_list[i], sprite_shown_on_screen[i] ? margin : -dx, sprite_shown_on_screen[i] ? 0 : -dy,
-                       (const uint16_t (*)[TILE_WORDS])(const void *)tile_store, colours_now, sprite_shown_on_screen[i] ? sprites_shown : shown, but);
+    for (unsigned i = 0; i < sprite_shown_count; i++) {
+        bool on_screen = sprite_shown_where[i] == STANDS_ON_SCREEN;
+
+        compose_sprite(&sprite_shown_list[i], on_screen ? margin : -dx, on_screen ? 0 : -dy, (const uint16_t (*)[TILE_WORDS])(const void *)tile_store,
+                       colours_now, on_screen ? sprites_shown : shown, sprite_shown_where[i] == STANDS_FAR ? far : all);
+    }
 }
 
 /* ---- the tiles and colours of the player's own things and the status bar, the same in every room ---- */
@@ -879,7 +894,7 @@ static void draw_composed(int height)
         world_draw(height);
     } else {
         video_room_background((PictureBox){ 0, 0, width, height }, -margin, 0);
-        video_room_sprites(-margin, 0, (PictureBox){ 0, 0, 0, 0 });
+        video_room_sprites(-margin, 0, (PictureBox){ 0, 0, width, height });
     }
     send_composed(width, height);
 }
@@ -962,6 +977,6 @@ void video_place_parts(void)
     place_part(&sprite_count, sizeof sprite_count);
     place_part(&sprite_shown_list, sizeof sprite_shown_list);
     place_part(&sprite_shown_count, sizeof sprite_shown_count);
-    place_part(&sprite_on_screen, sizeof sprite_on_screen);
-    place_part(&sprite_shown_on_screen, sizeof sprite_shown_on_screen);
+    place_part(&sprite_where, sizeof sprite_where);
+    place_part(&sprite_shown_where, sizeof sprite_shown_where);
 }

@@ -103,7 +103,13 @@ void palette_load_packed(uint16_t first, const uint8_t *blocks);
 void sprites_clear(void);                               /* ex_satclr: the list empty */
 /* ex_sprput: one more, if the list holds fewer than 64. The sprite's `tiles` is the game's cells. */
 void sprite_put(npce_sprite sprite);
-void sprites_put_on_screen(bool on);                    /* the ones put while on stand on the screen, not in the room: the status bar */
+/* Where the ones put from now on stand. */
+typedef enum SpriteStands {
+    STANDS_IN_ROOM,                     /* in the room's level, as he does */
+    STANDS_FAR,                         /* in the scenery far behind it, which has a pace of its own */
+    STANDS_ON_SCREEN                    /* on the screen, not in the room: the status bar */
+} SpriteStands;
+void sprites_put_where(SpriteStands where);
 /* The frame's list as it stands, and its length (for the lockstep record, system/dev_record.c). */
 unsigned sprite_list_read(const npce_sprite **list);
 
@@ -162,8 +168,10 @@ void video_room_scenery(PictureBox box, int dx, int dy, int level_x, int level_y
 /* Dots drawn over the scenery: `dots` the box's, row by row, each an entry of the room's palette; 0 where nothing is. */
 void video_room_dots(PictureBox box, const uint16_t *dots);
 #define SPRITE_COLOUR(palette, colour) (256u + (palette) * 16u + (colour))      /* the entry of a sprite palette's colour */
-/* None of them inside `but`, another room's own picture. */
-void video_room_sprites(int dx, int dy, PictureBox but);
+/* Those of its far scenery only inside `far`, where that scenery is seen. */
+void video_room_sprites(int dx, int dy, PictureBox far);
+/* What stands on the screen itself, the status bar, once more over what has been laid over it since: scenery that stands before the rooms. */
+void video_screen_sprites(void);
 /* The tiles the status bar's code writes are the player's: marked while it runs, and taken along to the next room. */
 void video_shared_writing(bool on);
 void video_shared_tiles_keep(void);

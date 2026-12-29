@@ -50,6 +50,8 @@ void sound_stop_all(void);
 void sound_command_stop(void);
 /* SoundCommand $FE: the music fades out. */
 void sound_fade_music(void);
+/* The same in about so many frames: a joined map's, where one room's music goes over into the next one's (world/world_music.c). */
+void sound_fade_music_in(unsigned frames);
 /* SoundCommand $FD or $FC: the second or the first balance table. */
 void sound_balance(bool second_table);
 /* @routine 0053:233 SoundInit: starts the driver. */
@@ -67,6 +69,11 @@ void music_track_again(void);
 /* @routine 0048:79E CdSearchTrack: makes `entry` the track asked for, so that music_track_again plays it.
    There is no seek: a play starts at once. */
 void music_track_select(unsigned entry);
+/* A joined map's track, which he walks away from and comes back to: it fades out over `ms`; where it is now, in its file's frames; the
+   track asked for goes on from such a place, repeating, and fades in. */
+void music_track_fades(uint32_t ms);
+uint64_t music_track_place(void);
+void music_track_goes_on(uint64_t place, uint32_t ms);
 /* The drive's pause (cd_pause): the track holds where it is. A play goes on from the start of its track. */
 void music_pause(void);
 /* The fader (cd_fade), as the fade port took it in bits: bit 3 started a fade (clear: cancel one, the volume full again), bit 2 made it

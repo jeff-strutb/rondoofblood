@@ -29,6 +29,7 @@
 #include "world/place.h"
 #include "world/rooms.h"
 #include "world/world.h"
+#include "world/world_music.h"
 
 #define PLACE_SETTLED (PLACE_COUNT - 1) /* the player's first room with its start's fade done: what the next room's art follows */
 #define PLACE_BEFORE (PLACE_COUNT - 2)  /* the place that keeps the art as it was before the stage's scenes were loaded */
@@ -55,6 +56,10 @@
 #define CLIMB_LAST 8
 #define SUB_STEP_LEAVE 3
 #define GATE_OPEN_STEP 2                /* g.exit_step: the room's gate may open (object/gate.c) */
+#define BARS_FALL 6                     /* its bars come down so many dots a frame, faster as they go */
+#define BARS_SOUND 0x71u                /* and stand with the sound of the original's gates */
+#define FLASH_SLOT 3                    /* the script slot of the flash of his item crash (system/stage_effects.c) */
+#define KIND_FLASH 5
 #define CHANNEL_DOOR 6                  /* the list channel a door starts the next room's art on: the next room has its own here */
 
 static const RoomMap *map;              /* NULL: the stage is not joined */
@@ -80,6 +85,7 @@ static unsigned turn;                   /* the room whose turn it is */
 static bool settling;                   /* the camera is not where he would have it since its limits changed */
 static bool open_were[2];               /* on which sides the map had opened them: where the original moves its own, its own camera follows */
 static bool past_edge;                  /* he has gone on through ground the original's view stops before */
+static uint8_t bars_down[MAP_PASSAGES]; /* how far the bars of a gate without one of the original's have come down */
 static int was_x, was_y;                /* his place in the world as the last frame left it, in 256ths of a dot */
 
 bool world_joined(void)
@@ -508,6 +514,9 @@ uint8_t world_ground(int x, int y)
     for (unsigned i = 0; i < map->passage_count; i++)
         if (map->passages[i].gated && open_now[i] && in_box(&map->passages[i].opening, wx, wy))
             return 0;
+    for (unsigned i = 0; i < map->passage_count; i++)
+        if (map->passages[i].shuts && !map->passages[i].gated && !open_now[i] && in_box(&map->passages[i].opening, wx, wy))
+            return GROUND_SOLID;
     if (level_x >= r->level_x && level_x < r->level_x + r->width
         && ((y >= r->level_y && y < r->level_y + r->height) || !drop_at(turn, wx, y >= r->level_y)))
         return terrain_value_at(level_x, y);
@@ -666,7 +675,9 @@ void world_stage_started(void)
         if (g.objects[slot].kind != 0 && !world_room_has(object_px_x_signed(&g.objects[slot]) + camera_level_x()))
             object_clear(slot);
     for (unsigned i = 0; i < map->passage_count; i++)
-        open_now[i] = !map->passages[i].gated;
+        open_now[i] = !map->passages[i].gated && !(map->passages[i].shuts && map->passages[i].right == here);
+    for (unsigned i = 0; i < map->passage_count; i++)
+        bars_down[i] = open_now[i] ? 0 : BARS_HEIGHT;
     keep(here);
     awake[here] = true;
     ready[here] = true;
@@ -693,6 +704,7 @@ void world_stage_started(void)
     open_sides(min, max, open_were);
     was_x = player_x();
     was_y = player_y() * DOT;
+    world_music_starts(g.stage);
     world_picture_starts();
 }
 
@@ -733,12 +745,18 @@ static void visit(unsigned number, int x, int y)
 {
     int down = camera_y(here), step, step_down = 0;
 
+    ScriptSlot flash = g.script_slots[FLASH_SLOT];
+
     his.random = g.random;
     memcpy(his.colours, g.saved_colours, sizeof his.colours);
     memcpy(his.marks, g.raster_marks, sizeof his.marks);
     memcpy(his.marked, g.raster_marked, sizeof his.marked);
     g.random = others_random;
     bring(number);
+    if (flash.kind == KIND_FLASH && flash.rounds == 1) {        /* the flash of his item crash has just begun: it is over all that is seen */
+        flash.rounds = 0;
+        g.script_slots[FLASH_SLOT] = flash;
+    }
     sound_hold(!same_stage(number, here));              /* the voices in memory are his stage's */
     step = camera_step_to(x - camera_x_exact(number), CAMERA_STRIDE * 2 * DOT);
     if (g.level_axis == 1)
@@ -944,7 +962,7 @@ static bool in_scenery(unsigned number)
 }
 
 /* The other rooms in sight, their backgrounds or their sprites. */
-static void draw_others(int left, int top, bool sprites, PictureBox but)
+static void draw_others(int left, int top, bool sprites)
 {
     for (unsigned i = 0; i < map->count; i++) {
         if (i == here || !awake[i])
@@ -952,7 +970,7 @@ static void draw_others(int left, int top, bool sprites, PictureBox but)
         turn_begins();
         bring(i);
         if (sprites)
-            video_room_sprites(left - shown_x[i], top - shown_y[i], but);
+            video_room_sprites(left - shown_x[i], top - shown_y[i], box_of(i, left, top));
         else if (!in_scenery(i))
             video_room_background(box_of(i, left, top), left - shown_x[i], top - shown_y[i]);
         keep(i);
@@ -975,19 +993,20 @@ void world_draw(int height)
         but.x1 = box_of(here, left, top).x1;
     keep(here);
     draw_scenery(left, top);
-    draw_others(left, top, false, but);
+    draw_others(left, top, false);
     draw_fills(left, top, LAID_OVER);
     bring(here);
     if (!in_scenery(here))
         video_room_background(box_of(here, left, top), dx, dy);
     if (but.x1 != 0)
         video_room_background(but, dx, dy);
-    video_room_sprites(dx, dy, (PictureBox){ 0, 0, 0, 0 });
+    video_room_sprites(dx, dy, box_of(here, left, top));
     keep(here);
-    draw_others(left, top, true, but);
+    draw_others(left, top, true);
     draw_fills(left, top, LAID_IN_FRONT);
     draw_drawings(left, top, true);
     bring(here);
+    video_screen_sprites();
 }
 
 /* ---- the player from room to room ---- */
@@ -1064,6 +1083,8 @@ static void gates_shut(void)
         if (!p->shuts || !open_now[i] || p->right != here || player_x() / DOT < p->x + VIEW_SCREEN_WIDTH / 2)
             continue;
         open_now[i] = false;
+        if (!p->gated)
+            continue;
         keep(here);
         bring(p->left);
         gate = gate_of_room();
@@ -1072,6 +1093,40 @@ static void gates_shut(void)
         keep(p->left);
         bring(here);
     }
+}
+
+/* The bars of the gates that have none of the original's come down. */
+static void bars_fall(void)
+{
+    for (unsigned i = 0; i < map->passage_count; i++) {
+        if (open_now[i] || map->passages[i].gated || bars_down[i] == BARS_HEIGHT)
+            continue;
+        bars_down[i] = (uint8_t)(bars_down[i] + BARS_FALL + bars_down[i] / BARS_FALL);
+        if (bars_down[i] < BARS_HEIGHT)
+            continue;
+        bars_down[i] = BARS_HEIGHT;
+        sound_play(BARS_SOUND);
+    }
+}
+
+int world_bars_down(unsigned passage)
+{
+    return bars_down[passage];
+}
+
+bool world_room_is_his(void)
+{
+    return !map || turn == here;
+}
+
+bool world_fight_waits(const Object *boss)
+{
+    if (!map)
+        return false;
+    for (unsigned i = 0; i < map->passage_count; i++)
+        if (map->passages[i].shuts && map->passages[i].right == turn && open_now[i])
+            return true;
+    return turn != here || object_px_x_signed(boss) >= VIEW_SCREEN_WIDTH + VIEW_REACH;
 }
 
 /* He stands at a shut gate from the other side and goes on: it opens for him. */
@@ -1175,7 +1230,9 @@ void world_play_frame_ends(void)
             hand_over((unsigned)to);
         gates_shut();
         gate_from_behind();
+        world_music_frame();
     }
+    bars_fall();
     view_goes_on();
     was_x = player_x();
     was_y = player_y() * DOT;

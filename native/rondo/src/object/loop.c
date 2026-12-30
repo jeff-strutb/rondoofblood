@@ -7,10 +7,12 @@
 #include "data/object_data.h"
 #include "data/object_tables.h"
 #include "object/object.h"
+#include "object/residents.h"
 #include "object/stage10_g4.h"
 #include "system/channels.h"
 #include "system/dev_state.h"
 #include "system/fault.h"
+#include "system/progress.h"
 #include "video/view.h"
 #include "world/place.h"
 
@@ -122,6 +124,7 @@ void objects_run_with(const ObjectStage *stage)
     run_again_from = -1;
     for (unsigned slot = OBJECT_FIRST_ENEMY; slot < OBJECT_END; slot++) {
         Object *o = &g.objects[slot];
+        bool stays;
 
         if (o->kind == 0)
             continue;
@@ -136,12 +139,17 @@ void objects_run_with(const ObjectStage *stage)
                 scroll_axis(&o->x, g.speed_x[band]);
                 scroll_axis(&o->y, g.speed_y[band]);
             }
+            stays = resident_stays(o, stage->tables);
             if ((o->loop_flags & FLAG_NOT_CLEARED_FAR_OFF) == 0
-                && ((view_reach() == VIEW_REACH ? past_edge(o->x) : past_side(o)) || past_edge(o->y))) {
+                && ((!stays && (view_reach() == VIEW_REACH ? past_edge(o->x) : past_side(o))) || past_edge(o->y))) {
+                if (stays)
+                    (void)record_object_event(slot);    /* it fell out of the level: it does not stand at its place again */
                 object_clear(slot);
                 continue;
             }
             object_hit(slot, stage->tables);
+            if (stays && resident_rests(o))
+                continue;
             if ((o->loop_flags & FLAG_HELD_OUTSIDE_WINDOW) != 0 && !in_hold_window(o))
                 continue;
             if (o->hurt_timer != 0) {

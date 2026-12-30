@@ -10,6 +10,7 @@
 #include "data/stage2_c_tables.h"
 #include "math/math.h"
 #include "object/object.h"
+#include "object/residents.h"
 #include "object/stage2_c.h"
 #include "system/fault.h"
 #include "system/progress.h"
@@ -68,7 +69,7 @@ static void drip_from_body(unsigned slot)
     int found;
     unsigned pick;
 
-    if ((g.wave_counter & 0x03u) != 0)
+    if ((g.wave_counter & 0x03u) != 0 || resident_unseen(body))
         return;
     found = object_find_free_loose();
     if (found < 0)
@@ -95,7 +96,7 @@ static void splash_beside_body(unsigned slot)
     int found;
     int across, down;                           /* signed offsets, -8 to +7 */
 
-    if ((g.wave_counter & 0x07u) != 0x06)
+    if ((g.wave_counter & 0x07u) != 0x06 || resident_unseen(body))
         return;
     found = object_find_free_loose();
     if (found < 0)
@@ -198,7 +199,7 @@ static void aim_flying_head(unsigned slot)
     AngleVelocity velocity;
 
     flying_head_parts(slot);
-    if (o->substate == 0x02 || (g.pad_pressed & 0x02u) == 0) {
+    if (o->substate == 0x02 || (g.pad_pressed & 0x02u) == 0 || resident_waits(body)) {
         place_flying_body(slot);
         return;
     }

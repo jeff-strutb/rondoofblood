@@ -152,15 +152,24 @@ Places where the native port deliberately does not do what the record does. Ther
   into the hole when only its upper block is gone. Here he goes on through, and the view with him.
 - **The picture is as wide as the window is**, from 4 to 3 (the original's 256 dots) out to 32 to 9 (684, 214 more on each side;
   `video/view.h`). The middle 256 are the original's picture for the place he stands in, dot for dot.
-- An object is placed, and lives, by the picture's edge and not by the original screen's. In a wide window an enemy further off is
-  awake earlier, and one that flies in comes from the picture's edge, so the enemies' moves differ from the original's there.
+- **An enemy is one enemy for the whole stage** (`object/residents.c`). It stands in its place, drawn, from the start, and does nothing
+  until he is as near as the original would have had him to bring it in (its place within 64 dots of the original's 256), or hits it:
+  the same at every width of the window. One he leaves behind rests where it was once it is out of the picture, and is neither cleared
+  nor put back fresh; one he has beaten stays beaten. The original placed them at its screen's edge and cleared them behind him.
+- The field's skeletons are eight, each in a place of its own (`Dweller`, `world/rooms.c`), at the distances the original's came in by.
+  The original makes a new one ahead of him for as long as he walks right.
+- What flies in (the medusa heads) comes from the picture's edge, and any other object is placed and lives by it.
+- Nothing stands on what the original's memory holds under a room: an enemy that falls into the water is gone, as he would be. In the
+  original's the next floor's ceiling is there, out of sight, and a skeleton walked on it.
 - What the picture shows past a room's own level goes on from that level's own tiles (`Fill`, `Piece` and `Blend`, `world/rooms.h`),
   with pictures drawn for it in the rooms' own colours (`Drawing`, `world/stage1_art.c`): fires in the shapes of the courtyard's
-  torches, the whole horse at the field's start, from stage 0's (`world/horse.c`), the courtyard's two gatehouses, a tower and a gate at
+  torches, the whole horse at the field's start, from stage 0's (`world/horse.c`), the courtyard's two gatehouses, their ways
+  through as high as the original's own gates, a tower and a gate at
   the bridge's right end, and smoke and flames that move (`world/smoke.c`).
-- The original left ground out between two of its rooms: 96 dots between the field and the town, where the town's first house is a
-  burning ruin over the field's hill, and a plume of smoke stands between the two skies, its flames on a bank of the hill's own earth
-  that moves with the ground they are on; and 128 between the street and the courtyard, where a gatehouse of the courtyard's stone
+- The original left ground out between two of its rooms: 96 dots between the field and the town, where the town's first house
+  burns: it stands higher than the ones after it, its end and its top broken away, with the flames on its walls and the smoke between the
+  two skies, so that the field's ridge, which passes at half the ground's pace, goes behind it and nothing burns in the grass; and 128
+  between the street and the courtyard, where a gatehouse of the courtyard's stone
   stands between the red sky and the night. He walks across both himself.
 - The floors of two rooms that meet are one floor in the world: the field stands 8 dots higher than the town's rooms do, and the
   courtyard 24, by which the view glides on the way.
@@ -175,7 +184,7 @@ Places where the native port deliberately does not do what the record does. Ther
   back to goes on from where it was. The courtyard's own plays until the wyvern has flown by, then fades into the boss's in the
   original's time.
 - What stands on a far layer is placed by that layer's own pace across the whole width, so the courtyard's castle, trees and pillars
-  keep together.
+  keep together. The burning city behind the field goes on past both the ends the original drew of it.
 - A flash of an item crash covers every room in the picture.
 - The red sky's colours glow from one to the next (`video/glow.c`). The original changes them at once, several times a second, which
   over so much sky is a hard flicker.

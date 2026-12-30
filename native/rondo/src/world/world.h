@@ -43,6 +43,8 @@ void world_camera_settles(void);
 int world_level_x(int place);
 /* Whether what stands at `x` in the level is in the room whose turn it is; true for all of it where the map is not joined. */
 bool world_room_has(int x);
+/* Whether a room that comes alive again is only being brought to where he is: nothing in it begins on the way. */
+bool world_travels(void);
 /* What the ground is at a place of the level of the room whose turn it is: its own, or the next room's where the place is past its end. */
 uint8_t world_ground(int x, int y);
 /* Whether the player is where a way leads down out of his room, or up: the ground goes on there past its bottom or its top. */

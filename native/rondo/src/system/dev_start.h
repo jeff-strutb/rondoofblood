@@ -40,6 +40,10 @@ void dev_walk(uint32_t update);
 /* RONDO_DEV_CAMERA=update,x,y: true at that update, when the camera of the player's room goes to that place of the level. */
 bool dev_camera_put(int *x, int *y);
 
+/* RONDO_DEV_CAST: each frame, every enemy of a joined map's rooms that are alive, for a room whose camera stands at `x`, `y` of the world. */
+bool dev_cast_wanted(void);
+void dev_cast(unsigned room, int x, int y);
+
 /* The sub-mode's step set as a given update begins, when RONDO_DEV_SUB_STEP asks (a development aid). */
 void dev_sub_step(uint32_t update);
 #else
@@ -51,6 +55,8 @@ static inline void dev_start_random(void) {}
 static inline bool dev_original_rooms(void) { return false; }
 static inline bool dev_original_colours(void) { return false; }
 static inline bool dev_camera_put(int *x, int *y) { (void)x; (void)y; return false; }
+static inline bool dev_cast_wanted(void) { return false; }
+static inline void dev_cast(unsigned room, int x, int y) { (void)room; (void)x; (void)y; }
 static inline void dev_walk(uint32_t update) { (void)update; }
 static inline void dev_sub_step(uint32_t update) { (void)update; }
 #endif

@@ -101,6 +101,12 @@ typedef struct Drawing {
     bool in_front;                      /* over the scenery that stands before the rooms */
 } Drawing;
 
+/* An enemy that stands in a room besides those of the original's records. */
+typedef struct Dweller {
+    uint8_t room, kind;
+    int level_x, level_y;
+} Dweller;
+
 typedef struct RoomMap {
     const StageId *stages;
     unsigned stage_count;
@@ -116,6 +122,8 @@ typedef struct RoomMap {
     unsigned fill_count;
     const Drawing *drawings;
     unsigned drawing_count;
+    const Dweller *dwellers;
+    unsigned dweller_count;
 } RoomMap;
 
 enum { ROOM_FIELD, ROOM_TOWN_WEST, ROOM_TOWN_UPPER, ROOM_TOWN_EAST, ROOM_TOWN_LOWER, ROOM_CORRIDOR, ROOM_COURTYARD, ROOM_SHAFT, ROOM_BRIDGE,
@@ -124,7 +132,7 @@ enum { ROOM_FIELD, ROOM_TOWN_WEST, ROOM_TOWN_UPPER, ROOM_TOWN_EAST, ROOM_TOWN_LO
 /* The ways across it, in the table's order. */
 enum { PASSAGE_FIELD_TOWN, PASSAGE_TOWN_STREET, PASSAGE_STREET_COURTYARD, PASSAGE_HALL_SHAFT, PASSAGE_SHAFT_BRIDGE };
 
-#define BARS_HEIGHT 104                 /* the courtyard's gates, and the bars in them (stage1_art.c) */
+#define BARS_HEIGHT 64                  /* the courtyard's gates, as high as the original's own, and the bars in them (stage1_art.c) */
 #define GROUND_SOLID 0x03               /* what the terrain's values say of a wall or a floor (object/terrain_grid.h) */
 
 /* The map the stage belongs to; NULL when it is not joined. */

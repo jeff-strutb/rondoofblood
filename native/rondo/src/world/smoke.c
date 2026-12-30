@@ -207,21 +207,32 @@ const uint16_t *smoke_right(void)
 
 #define JOIN_THINS 72                   /* over the canvas's last line: from here on the smoke is lost in the sky */
 #define JOIN_GONE 160
-#define ROOF_FROM 52                    /* from here on the town's roof is under the flames */
-#define ROOF_LINES 8                    /* so far over the canvas's last line, and its own edge is seen below them */
-#define ROOF_BURNS 60                   /* from here on its fire is before the smoke, whose foot covers all of the line between the skies */
+#define ROOFS 320                       /* the line of the town's level that the roofs after it begin at: under the flames' last one */
+#define ROOF_EDGE 8                     /* their own edge is so high over it */
+#define SMOKE_FOOT 313                  /* and the one under the smoke's */
+
+const int16_t house_crest[HOUSE_CREST_COUNT] = {
+    284, 282, 278, 274, 274, 276, 272, 274, 276, 274, 278, 282, 280, 284, 288, 292,
+    290, 294, 300, 298, 302, 306, 304, 308, 312, 314, 312, 316, 320, 320, 320, 320,
+};
+
+/* The first line of the wall at a dot of the canvas; past its broken end what is left of it, for the smoke does not come up beside it. */
+static int wall_top(int x)
+{
+    int column = (x - JOIN_WIDTH - HOUSE_CREST_X) / HOUSE_CREST_DOTS;
+
+    return house_crest[x < JOIN_WIDTH + HOUSE_CREST_X ? 0 : least(column, HOUSE_CREST_COUNT - 1)];
+}
 
 /* It stands nearly upright and hardly spreads: its billows are its outline on both sides, clear of the canvas's. */
 static const Column join_columns[] = { { 52, 13, 44, 6000, 1, JOIN_SMOKE_HEIGHT, true } };
 
-/* How high the roof's flames hide its foot, for each two dots from ROOF_BURNS on: tongues, not a line. */
-static const uint8_t roof_flames[] = {
-    4, 9, 14, 20, 23, 18, 15, 13, 15, 18, 21, 17, 14, 16, 19, 22, 18, 14,
-};
+/* How high the flames hide its foot, for each two dots: tongues, not a line. */
+static const uint8_t flames_hide[] = { 4, 7, 11, 14, 12, 8, 6, 9, 13, 16, 12, 9, 7, 10, 14, 10 };
 
 static int whole_join(int x, int height)
 {
-    if (x >= ROOF_BURNS && height < roof_flames[(x - ROOF_BURNS) / 2])
+    if (SMOKE_FOOT - height > wall_top(x) - (int)flames_hide[x / 2 % (int)sizeof flames_hide])
         return 0;
     return height > JOIN_THINS ? (JOIN_GONE - height) * 16 / (JOIN_GONE - JOIN_THINS) : 16;
 }
@@ -239,23 +250,29 @@ const uint16_t *join_smoke(void)
 enum { FLAME_INNER = 0xF2, FLAME_OUTER = 0xF4 };
 #define LICK_FRAMES 5                   /* a tongue stands so long before it leaps to another height */
 
-/* How high over the canvas's last line the ground under them is, for each four dots: the bank of earth, which stands before them, and the
-   roof. */
-static const uint8_t fire_ground[] = { 1, 3, 5, 7, 8, 9, 10, 9, 9, 11, 11, 10, 8 };
-#define ROOTS 6                         /* they go down so far behind the bank's edge */
+#define ROOTS 4                         /* so far down over the wall's broken edge they reach at the most */
 
-/* A tongue of flame: where it stands, how high it may leap, how wide its foot is. The first ones are alone in the grass; towards the town
-   they grow together. */
+/* A tongue of flame: where it stands, how high it may leap, how wide its foot is. */
 static const struct {
     uint8_t x, high, half;
 } tongues[] = {
-    { 5, 5, 2 }, { 13, 8, 3 }, { 19, 6, 3 }, { 25, 13, 4 }, { 31, 10, 4 }, { 36, 19, 5 }, { 42, 16, 5 }, { 47, 27, 6 }, { 53, 20, 6 },
-    { 59, 28, 6 }, { 66, 21, 6 }, { 73, 25, 6 }, { 80, 18, 6 }, { 88, 20, 5 },
+    { 35, 10, 3 }, { 39, 18, 4 }, { 44, 27, 5 }, { 49, 17, 4 }, { 54, 28, 5 }, { 59, 14, 4 }, { 64, 25, 5 }, { 69, 13, 4 }, { 74, 21, 5 },
+    { 79, 12, 4 }, { 84, 18, 5 }, { 89, 9, 4 }, { 93, 6, 3 },
 };
 
 static int ground_under(int x)
 {
-    return x < ROOF_FROM ? fire_ground[x / 4] : ROOF_LINES;
+    int ground = ROOFS - wall_top(x);
+
+    return ground < ROOF_EDGE ? ROOF_EDGE : ground;
+}
+
+/* How far they lick down over the wall's edge: it is not the same anywhere, and nothing where the whole roofs begin. */
+static int roots_at(int x)
+{
+    int left = (JOIN_WIDTH - 8 - x) / 3, bite = (int)(scatter((unsigned)x / 3u) % (ROOTS + 1u));
+
+    return left <= 0 ? 0 : least(left, bite);
 }
 
 const uint16_t *join_flames(void)
@@ -282,7 +299,7 @@ const uint16_t *join_flames(void)
                 bool inner = up < high * 5 / 8 && x > middle - half && x < middle + half;
                 uint16_t *dot = &dots[(JOIN_FLAMES_HEIGHT - 1 - line) * JOIN_WIDTH + x];
 
-                if (x < 0 || x >= JOIN_WIDTH || (x >= ROOF_FROM && line < ROOF_LINES))
+                if (x < 0 || x >= JOIN_WIDTH || line < ground_under(x) - roots_at(x))
                     continue;
                 if (inner)
                     *dot = (uint16_t)(FLAME_INNER + (((unsigned)x + (unsigned)up / 2u) & 1u));

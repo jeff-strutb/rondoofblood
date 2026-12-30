@@ -12,6 +12,7 @@
 #include "object/stage2.h"
 #include "object/stage2_a.h"
 #include "system/progress.h"
+#include "video/view.h"
 
 #define PAIRS_END (OBJECT_FIRST_LOOSE + 6u) /* kind $21 starts its kind $22 object in a free pair of the first six loose places */
 #define HIT_BREAK 5u                    /* a hit of this much or more breaks the object */
@@ -153,6 +154,10 @@ void stage2_kind_21(unsigned slot)
     Object *o = &g.objects[slot];
     unsigned at;
 
+    if (view_margin() != 0) {           /* a joined map has as many of them standing in the field, once (world/rooms.c) */
+        object_clear(slot);
+        return;
+    }
     if (o->state == 0) {
         object_load_record(slot);
     } else {

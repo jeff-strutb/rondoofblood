@@ -12,6 +12,7 @@
 #include "system/mode.h"
 #include "system/stage.h"
 #include "system/state.h"
+#include "world/world.h"
 
 
 static int read_number(const char *name, int fallback)
@@ -172,4 +173,22 @@ void dev_walk(uint32_t update)
         fprintf(stderr, "where %u mode %u/%u section %u entry %u camera %d,%d player %d,%d state %u health %u stage %u%u\n", update, g.game_mode, g.game_sub_mode,
                 g.section_index, g.section_entry, (int)scroll_level_x(0), (int)scroll_level_y(0), (int16_t)object_px_x(o),
                 (int16_t)object_px_y(o), o->state, g.player_health, g.stage.level, g.stage.secret);
+}
+
+bool dev_cast_wanted(void)
+{
+    return getenv("RONDO_DEV_CAST") != NULL;
+}
+
+void dev_cast(unsigned room, int x, int y)
+{
+    for (unsigned i = OBJECT_FIRST_ENEMY; i < OBJECT_SLOTS; i++) {
+        const Object *o = &g.objects[i];
+
+        if (o->kind != 0)
+            fprintf(stderr, "cast %u room %u slot %02X kind %02X event %02X state %u/%u at %d,%d screen %d,%d frame %02X met %u box %u health %u in %u\n", walked,
+                    room, i, o->kind, o->event_id, o->state, o->substate, x + (int16_t)object_px_x(o), y + (int16_t)object_px_y(o),
+                    (int16_t)object_px_x(o), (int16_t)object_px_y(o), (unsigned)o->frame, o->met, o->hitbox_on, o->health,
+                    world_ground(scroll_level_x(0) + (int16_t)object_px_x(o), scroll_level_y(0) + (int16_t)object_px_y(o)));
+    }
 }

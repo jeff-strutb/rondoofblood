@@ -20,6 +20,7 @@
 
 #include "object/stage2_a_big_own.h"   /* its own state's view: BigOne */
 #include "video/view.h"
+#include "world/world.h"
 
 #define BIG_CLOCK(o) (OBJECT_OWN(BigOne, o)->clock)
 #define PIECE_PLACE(o) (OBJECT_OWN(BigOne, o)->piece_place)
@@ -414,7 +415,7 @@ static void state_4(unsigned slot, Object *o)
         o->substate++;
         break;
     case 1:
-        if (!view_shows_x(object_px_x_signed(o)) || object_px_x_signed(o) >= (int)(o->start_arg & 0x0Fu) * 0x10)
+        if (world_travels() || !view_shows_x(object_px_x_signed(o)) || object_px_x_signed(o) >= (int)(o->start_arg & 0x0Fu) * 0x10)
             break;
         draw_tile_script(o, (uint8_t)(((o->start_arg & 0x70u) >> 4) + 1u), 0);
         object_clear(slot + 1u);

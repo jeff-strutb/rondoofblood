@@ -101,6 +101,7 @@ typedef struct Object {
     uint8_t hitbox_half_h;              /* $3A38 its half height */
     uint8_t invuln_timer;               /* $3A90 frames it is not hit-tested after a damaging hit */
     uint8_t saved_attr;                 /* $3AE8 sprite_attr saved over a hit's flash */
+    bool met;                           /* a joined map's: he has come near enough for it to begin (object/residents.h) */
 } Object;
 
 /* The hitbox centres of the first HITBOX_SLOTS slots, as the hit tests make them each frame: the object's pixel plus the

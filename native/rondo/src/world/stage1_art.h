@@ -7,7 +7,7 @@
 #include "world/horse.h"
 #include "world/rooms.h"
 
-#define STAGE1_DRAWINGS 14
+#define STAGE1_DRAWINGS 20
 
 extern const Drawing stage1_drawings[STAGE1_DRAWINGS];
 

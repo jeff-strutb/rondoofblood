@@ -293,6 +293,13 @@ static int camera_level_y(void)
     return (int)(g.y_hi_screen[0] * 256u) + (int)scroll_px_in_screen(g.scroll_y[0]);
 }
 
+static bool travelling;
+
+bool world_travels(void)
+{
+    return travelling;
+}
+
 /* The room's camera taken along to level place `x`, `y`, frame by frame and unheard, as if the player had walked it there: what belongs to a
    room begins at its start or on the way (its scenery's keepers, its lists, its enemies), and is there or gone by the original's rules. */
 static void travel(int x, int y)
@@ -300,6 +307,8 @@ static void travel(int x, int y)
     int far, far_y;
 
     sound_hold(true);
+    travelling = true;
+    (void)objects_run();                /* what has only been placed begins, and goes with the level from here on */
     for (int frames = 0; frames < TRAVEL_FRAMES; frames++) {
         far = camera_step_to(x - camera_level_x(), CAMERA_STRIDE);
         far_y = g.level_axis == 1 ? camera_step_to(y - camera_level_y(), CAMERA_STRIDE) : 0;
@@ -311,6 +320,7 @@ static void travel(int x, int y)
         (void)objects_run();
         room_sprites();
     }
+    travelling = false;
     sound_hold(false);
     scroll_speeds_clear();
     g.step_x[0] = 0;
@@ -517,6 +527,8 @@ uint8_t world_ground(int x, int y)
     for (unsigned i = 0; i < map->passage_count; i++)
         if (map->passages[i].shuts && !map->passages[i].gated && !open_now[i] && in_box(&map->passages[i].opening, wx, wy))
             return GROUND_SOLID;
+    if (y >= r->level_y + r->height && !drop_at(turn, wx, true))        /* the original's next floor lies hidden there: nothing stands on it */
+        return 0;
     if (level_x >= r->level_x && level_x < r->level_x + r->width
         && ((y >= r->level_y && y < r->level_y + r->height) || !drop_at(turn, wx, y >= r->level_y)))
         return terrain_value_at(level_x, y);
@@ -586,6 +598,26 @@ static unsigned place_before(unsigned number)
     return number - 1 == here ? PLACE_SETTLED : number - 1;
 }
 
+#define FIRST_DWELLER (OBJECT_FIRST_ENEMY + 1u)    /* the slots they have: no record of their rooms has these */
+
+/* The enemies the map itself has in the room whose turn it is, each at its place. */
+static void dwellers_stand(void)
+{
+    unsigned slot = FIRST_DWELLER;
+
+    for (unsigned i = 0; i < map->dweller_count; i++) {
+        const Dweller *d = &map->dwellers[i];
+        Object *o = &g.objects[slot];
+
+        if (d->room != turn)
+            continue;
+        object_clear(slot++);
+        o->kind = d->kind;
+        object_set_px_x(o, (uint16_t)(d->level_x - camera_level_x()));
+        object_set_px_y(o, (uint16_t)(d->level_y - camera_level_y()));
+    }
+}
+
 /* The stage's room `number` made from nothing, over the art of the room before it as play would leave it. */
 static void make_ready(unsigned number)
 {
@@ -610,6 +642,7 @@ static void make_ready(unsigned number)
     sound_hold(true);
     object_stream_full_walk();
     sound_hold(false);
+    dwellers_stand();
     art_settles();                      /* its art comes in; its objects wait till it is seen */
     keep(number);
     ready[number] = true;
@@ -674,6 +707,7 @@ void world_stage_started(void)
     for (unsigned slot = OBJECT_FIRST_ENEMY; slot < OBJECT_END_ENEMY; slot++)   /* placed before the map was: another room's go */
         if (g.objects[slot].kind != 0 && !world_room_has(object_px_x_signed(&g.objects[slot]) + camera_level_x()))
             object_clear(slot);
+    dwellers_stand();
     for (unsigned i = 0; i < map->passage_count; i++)
         open_now[i] = !map->passages[i].gated && !(map->passages[i].shuts && map->passages[i].right == here);
     for (unsigned i = 0; i < map->passage_count; i++)
@@ -1209,6 +1243,22 @@ bool world_leads_on(uint8_t entry)
     return map && room_of_entry(map, g.stage, entry) >= 0;
 }
 
+/* A development aid: every enemy of the rooms that are alive, where it stands in the world. */
+static void dev_cast_said(void)
+{
+    if (!dev_cast_wanted())
+        return;
+    keep(here);
+    for (unsigned i = 0; i < map->count; i++) {
+        if (i != here && !awake[i])
+            continue;
+        bring(i);
+        dev_cast(i, camera_x(i), camera_y(i));
+        keep(i);
+    }
+    bring(here);
+}
+
 void world_play_frame_ends(void)
 {
     int to_x, to_y;
@@ -1222,6 +1272,7 @@ void world_play_frame_ends(void)
         travel(to_x, to_y);
         memcpy(g.objects, player, sizeof player);
     }
+    dev_cast_said();
     gate_tended();
     if (g.game_sub_mode == 1 && g.sub_step == 0 && !g.dying) {
         int to = room_come_into();

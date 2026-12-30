@@ -153,14 +153,14 @@ static bool slot_free(unsigned slot, uint8_t kind)
     return g.objects[slot].kind == 0 && ((kind & 0x7Fu) != KIND_PAIRED || g.objects[slot + 2u].kind == 0);
 }
 
-/* The record's object in a picture wider than the original's could be: it is there once, and where the slot it is to have is still that of
-   one that the original would have let go by now, it has another of the same sixteen. */
-static void place_in_wide_view(const StreamRecord *r)
+/* The record's object in a joined map: it is there once, and where the slot it is to have is still that of one that the original would have
+   let go by now, it has another of the same sixteen. */
+static void place_in_map(const StreamRecord *r)
 {
     unsigned first = r->slot / SLOTS_ALIKE * SLOTS_ALIKE;
 
     for (unsigned slot = OBJECT_FIRST_ENEMY; slot < OBJECT_END_ENEMY; slot++)
-        if (g.objects[slot].kind != 0 && g.objects[slot].event_id == r->event)
+        if (g.objects[slot].kind != 0 && g.objects[slot].event_id == r->event && g.objects[slot].kind == r->kind)
             return;
     if (g.objects[r->slot].kind == 0) {
         place_object(r, r->slot);
@@ -197,8 +197,8 @@ static void run_record(const StreamRecord *r)
 
     if (g.event_flags[r->event >> 3] & (1u << (r->event & 7)))
         return;
-    if (view_reach() > VIEW_REACH && (r->handler == HANDLER_SPAWN_IF_FREE || r->handler == HANDLER_SPAWN_IF_OTHER)) {
-        place_in_wide_view(r);
+    if (world_joined() && (r->handler == HANDLER_SPAWN_IF_FREE || r->handler == HANDLER_SPAWN_IF_OTHER)) {
+        place_in_map(r);
         return;
     }
     if (window_changed && r->handler != HANDLER_SPAWN_IF_FREE && r->handler != HANDLER_SPAWN_IF_OTHER)

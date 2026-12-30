@@ -15,11 +15,18 @@
 const uint16_t *smoke_left(void);
 const uint16_t *smoke_right(void);
 
-/* Where the field ends and the town begins the fire has eaten its way out into the grass, and the smoke of it stands before the place where
-   the one's sky goes over into the other's. */
+/* Where the field ends and the town begins the town's first house burns: its flames stand on what is left of its walls, and its smoke before
+   the place where the one's sky goes over into the other's. */
 #define JOIN_WIDTH 96
 #define JOIN_SMOKE_HEIGHT 176
-#define JOIN_FLAMES_HEIGHT 62           /* down to the foot of the bank they burn on (stage1_art.c) */
+#define JOIN_FLAMES_HEIGHT 84           /* down to the roofs of the houses after it */
+
+/* The broken top of the burning house, which goes down to those roofs: the first line of its wall in the town's level, for each two dots. */
+#define HOUSE_CREST_X (-64)
+#define HOUSE_CREST_DOTS 2
+#define HOUSE_CREST_COUNT 32
+extern const int16_t house_crest[HOUSE_CREST_COUNT];
+
 const uint16_t *join_smoke(void);
 const uint16_t *join_flames(void);
 

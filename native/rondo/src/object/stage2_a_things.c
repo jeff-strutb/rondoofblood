@@ -8,6 +8,7 @@
 #include "data/stage2_a_tables.h"
 #include "math/math.h"
 #include "object/object.h"
+#include "object/residents.h"
 #include "object/stage2.h"
 #include "object/stage2_a.h"
 #include "system/fault.h"
@@ -142,7 +143,7 @@ static void attacks(unsigned slot, Object *o)
             break;
         sound_play(0x25);
         number = 0;
-        for (piece = 0x51; piece < 0x57; piece++) {
+        for (piece = 0x51; piece < (view_margin() != 0 ? OBJECT_END_ENEMY : 0x57); piece++) {     /* those past it are the screen's, not a room's */
             if (g.objects[piece].kind != 0)
                 continue;
             object_clear(piece);
@@ -247,7 +248,10 @@ void stage2_kind_24(unsigned slot)
 {
     Object *o = &g.objects[slot];
 
-    THING_CLOCK(o)++;
+    if (o->state != 1 || !resident_waits(o))    /* while it waits for him its attack does not come nearer */
+        THING_CLOCK(o)++;
+    else if ((THING_CLOCK(o) & 0x3F) == 0)
+        THING_CLOCK(o) = 1;
     set_hitbox_by_frame(o);
     state_3_when_hit(o);
     switch (o->state) {

@@ -6,6 +6,7 @@
 #include "audio/audio.h"
 #include "data/stage2_a_tables.h"
 #include "object/object.h"
+#include "object/residents.h"
 #include "object/stage2.h"
 #include "object/stage2_a.h"
 #include "system/fault.h"
@@ -13,10 +14,12 @@
 
 #define HEIGHT_PROBE 4u                 /* the probe the walker asks the ground with */
 #define HEIGHT_PROBE_BLOCK 6u           /* and the block */
+#define FRAME_STANDS 1u
 #define STATE_HURT 6u                   /* the state a hit sends it to */
 
 #include "object/stage2_a_walker_own.h"   /* its own state's views: Stage2Walker, BouncingBlock */
 #include "video/view.h"
+#include "world/world.h"
 
 #define WALK_CLOCK(o) (OBJECT_OWN(Stage2Walker, o)->clock)
 #define WALK_SIDE(o) (OBJECT_OWN(Stage2Walker, o)->side)
@@ -221,7 +224,7 @@ static void state_4(unsigned slot, Object *o)
         o->substate++;
         break;
     case 1:
-        if (!view_shows_x(object_px_x_signed(o)) || object_px_x_signed(o) >= (int)(o->start_arg & 0x0Fu) * 0x10)
+        if (world_travels() || !view_shows_x(object_px_x_signed(o)) || object_px_x_signed(o) >= (int)(o->start_arg & 0x0Fu) * 0x10)
             break;
         draw_tile_script(o, (uint8_t)(((o->start_arg & 0x70u) >> 4) + 1u), 0);
         object_clear(slot + 1u);
@@ -247,6 +250,17 @@ static void state_4(unsigned slot, Object *o)
         fault("state_4 (kind $22)", "substate", o->substate, 3);
         break;
     }
+}
+
+/* On guard, back and forth: it turns every $100 frames. */
+static void walk_to_and_fro(unsigned slot, Object *o)
+{
+    if (WALK_CLOCK(o) == 0)
+        WALK_SIDE(o) ^= 0x01;
+    if (object_play_list(slot, stage2_a_list(S2A_LIST_WALK_NEAR)) != FRAME_CHANGED)
+        return;
+    o->vx = stage2_a_walk_near_speed(WALK_SIDE(o));
+    object_apply_velocity_x(slot);
 }
 
 /*
@@ -280,12 +294,7 @@ static void state_5(unsigned slot, Object *o)
             o->substate++;
             break;
         }
-        if (WALK_CLOCK(o) == 0)
-            WALK_SIDE(o) ^= 0x01;
-        if (object_play_list(slot, stage2_a_list(S2A_LIST_WALK_NEAR)) != FRAME_CHANGED)
-            break;
-        o->vx = stage2_a_walk_near_speed(WALK_SIDE(o));
-        object_apply_velocity_x(slot);
+        walk_to_and_fro(slot, o);
         break;
     }
     case 2:
@@ -357,6 +366,24 @@ static void state_6(unsigned slot, Object *o)
     }
 }
 
+/* A joined map's: seen from further off than the original shows, it stands at its place till he is near: the one with the barrel goes to and
+   fro with it as it does till he is there. */
+static bool stands_waiting(unsigned slot, Object *o)
+{
+    if ((o->state != 1 && o->state != 5) || !resident_waits(o))
+        return false;
+    if (o->state == 5) {
+        if (o->substate != 1)
+            return false;
+        walk_to_and_fro(slot, o);
+        return true;
+    }
+    (void)object_stop_on_landing(slot, HEIGHT_PROBE, true, false);
+    o->vx = 0;
+    o->frame = FRAME_STANDS;
+    return true;
+}
+
 /*
  * @routine 051B:2E7 CountCheckThenByState051B
  * @routine 051B:350 JumpByPhaseTable051B350
@@ -371,6 +398,8 @@ void stage2_kind_22(unsigned slot)
 
     WALK_CLOCK(o)++;
     state_six_on_status_bit_7(o);
+    if (stands_waiting(slot, o))
+        return;
     switch (o->state) {
     case 0: load_then_state_by_kind_byte(slot, o); break;
     case 1:                                     /* 051B:350 JumpByPhaseTable051B350 */

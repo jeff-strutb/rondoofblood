@@ -15,6 +15,7 @@
 #include "player/player_terrain.h"
 #include "system/channels.h"
 #include "system/fault.h"
+#include "world/world.h"
 
 enum {
     SCRIPT_SLOT_PLAYER = 7,             /* the script slot of the player's own scripts */
@@ -304,7 +305,7 @@ static void after_hit(void)
         g.held = 0;
         player_start_hit_script(SCRIPT_END);
     }
-    if (object_px_y(o) >= BELOW_THE_MAP * 0x100) {
+    if (object_px_y(o) >= BELOW_THE_MAP * 0x100 && !world_goes_on_above()) {
         g.pad_held &= PAD_DIRECTIONS;
         g.pad_pressed &= PAD_DIRECTIONS;
     }

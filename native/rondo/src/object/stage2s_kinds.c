@@ -39,10 +39,6 @@ void stage2s_kind_20(unsigned slot)
 #define CLEAR_FIRST 0x10u
 #define CLEAR_END 0x54u
 #define KEEP_CD_PLAYING 0x10u           /* stage_flags bit 4 */
-#define LEADER 0x10u                    /* the boss's slot */
-#define KIND_BOSS 0x24
-#define BOSS_COMES 2                    /* its state as it comes on, and the step of it that follows its flight past the castle (stage2s_boss.c) */
-#define BOSS_FLOWN_BY 3
 
 /*
  * @routine 05CC:498 LoadRecordThenClearEnemiesAtScreen2
@@ -56,20 +52,7 @@ void stage2s_kind_21(unsigned slot)
         (void)object_load_record(slot);
         return;
     }
-    if (world_joined()) {               /* the whole courtyard is his to fight in: its gates shut him in, and the far castle stays at its own pace */
-        const Object *boss = &g.objects[LEADER];
-        bool comes = boss->kind == KIND_BOSS && boss->state <= BOSS_COMES;
-
-        if (comes && (boss->state < BOSS_COMES || boss->substate < BOSS_FLOWN_BY))
-            return;                     /* the music plays until the dragon has flown by and turns on him */
-        if (comes) {
-            g.stage_flags |= KEEP_CD_PLAYING;
-            sound_fade_music();
-        }
-        object_clear(slot);
-        return;
-    }
-    if (g.x_hi_screen[0] != OPEN_SCREEN)
+    if (g.x_hi_screen[0] != OPEN_SCREEN || !world_room_is_his())
         return;
     g.scroll_x_min_screen = OPEN_SCREEN;
     for (unsigned other = CLEAR_FIRST; other < CLEAR_END; other++) {
@@ -86,6 +69,7 @@ void stage2s_kind_21(unsigned slot)
 
 /* ---- kind $26: a follower of slot $10 ---- */
 
+#define LEADER 0x10u
 #define FOLLOWER_FIRST 0x11u
 #define FOLLOWER_START_VY 0x1A00        /* 26 pixels a frame, whole */
 #define SUB_MODE_STILL 4                /* the sub-mode it does nothing in */

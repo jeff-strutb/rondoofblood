@@ -19,6 +19,7 @@
 #include "data/maria_hurt_tables.h"
 #include "player/maria_hurt.h"
 #include "player/player_internal.h"
+#include "world/world.h"
 
 #define KNOCK_FORWARD(o) (OBJECT_OWN(PlayerOwn, o)->knock_forward)     /* the hit knocks her the way she faces */
 
@@ -339,7 +340,7 @@ static bool floor_under_or_below(bool read_first)
         maria_read_columns();
     if (maria_floor_check(NULL))
         return true;
-    object_add_px_y_in_screen(o, 1);
+    world_player_moves_y(o, 1);
     maria_read_columns();
     return maria_floor_check(NULL);
 }
@@ -514,7 +515,7 @@ static void hurt_thrown(void)
         if (maria_floor_check(&column) && !maria_solid_under_column(column)) {
             uint8_t animation;
 
-            object_add_px_y_in_screen(o, -(int)g.column_row[column]);
+            world_player_moves_y(o, -(int)g.column_row[column]);
             o->vy = 0;
             maria_replace_slots_one_two_kind5();
             if (ANIMATION_TIMER(o) == ANIMATION_STOPPED) {

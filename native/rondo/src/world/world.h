@@ -15,6 +15,7 @@
 #include <stdint.h>
 
 #include "system/state.h"
+#include "world/world.h"
 
 /* Whether the stage being played is a joined map now. */
 bool world_joined(void);
@@ -50,14 +51,18 @@ uint8_t world_ground(int x, int y);
 /* Whether the player is where a way leads down out of his room, or up: the ground goes on there past its bottom or its top. */
 bool world_way_down(void);
 bool world_way_up(void);
+/* Whether another room of the map lies over the player's where he is: the screen's top is no end for him there. */
+bool world_goes_on_above(void);
+/* Puts the player `dy` dots lower. The original counts the row in its screen alone: where the map goes on over it he may be past its top. */
+void world_player_moves_y(Object *o, int dy);
 
 /* Whether the player is in the room whose turn it is; true where the stage is not joined. */
 bool world_room_is_his(void);
 /* Whether the fight of that room has to wait: he is not shut in with it yet, or `boss` stands further out than the original's
    screen would have brought it in. */
 bool world_fight_waits(const Object *boss);
-/* How far the bars of the map's gate `passage` are down, in dots: 0 they are up. */
-int world_bars_down(unsigned passage);
+/* How far the bars of the map's own gate `portcullis` are down, in dots: 0 they are up. */
+int world_bars_down(unsigned portcullis);
 
 /* The other rooms in sight, a frame each: after the player's room has had its own. */
 void world_rooms_frame(void);

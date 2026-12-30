@@ -17,6 +17,7 @@
 #include "player/player_internal.h"
 #include "player/player_state.h"
 #include "system/fault.h"
+#include "world/world.h"
 
 enum {
     FRAME_AIR_ATTACK_END = 0x12,        /* the frame he shows when an attack in the air ends */
@@ -391,7 +392,7 @@ void player_land_on_marked(void)
 {
     Object *o = richter();
 
-    object_add_px_y_in_screen(o, -(int)g.column_row[0]);
+    world_player_moves_y(o, -(int)g.column_row[0]);
     land_on_mark();
 }
 
@@ -405,7 +406,7 @@ void player_land_on_marked_feet(uint8_t row)
 {
     Object *o = richter();
 
-    object_add_px_y_in_screen(o, (int)(MARKED_LIFT - row));
+    world_player_moves_y(o, (int)(MARKED_LIFT - row));
     land_on_mark();
 }
 

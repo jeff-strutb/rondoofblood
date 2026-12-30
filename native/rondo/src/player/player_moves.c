@@ -13,6 +13,7 @@
 #include "player/player_state.h"
 #include "player/player_terrain.h"
 #include "system/fault.h"
+#include "world/world.h"
 
 enum {
     FACING_RIGHT = 0,
@@ -138,7 +139,7 @@ void player_lift_three(void)
     Object *o = richter();
     uint16_t y = (uint16_t)(object_px_y(o) - LIFT_STEP);
 
-    object_set_px_y(o, y >= 0xFF00u ? 0 : y);   /* past the top (a high byte of $FF) it stops at 0 */
+    object_set_px_y(o, y >= 0xFF00u && !world_goes_on_above() ? 0 : y);     /* past the top (a high byte of $FF) it stops at 0 */
 }
 
 /*

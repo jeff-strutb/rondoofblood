@@ -5,8 +5,10 @@
  * The whip is made while he attacks: it takes his place and facing, shows the animation his state gives it, and is emptied when
  * the animation ends or his attack does. Held down long enough it charges and flashes.
  */
+#include <stdlib.h>
 #include "player/maria_objects.h"
 #include "player/player_objects_internal.h"
+#include "world/world.h"
 
 enum {
     WHIP_HIT_KIND = 5,                  /* the hit the whip gives (the stage's hit-handler index) */
@@ -35,6 +37,8 @@ static void whip_spark(unsigned slot)
     x = ((g.stage_hit_report[2] + g.stage_hit_report[0]) >> 1);
     x = (x + g.stage_hit_report[0]) >> 1;
     y = ((g.stage_hit_report[3] + g.stage_hit_report[1]) >> 1);
+    if (world_goes_on_above() && abs(g.stage_hit_report[3] - g.stage_hit_report[1]) >= 0x80)
+        y = 0;                          /* the one is over the screen's top, the other under it */
     if (g.objects[SLOT_SPARK].kind != 0)
         return;
     spark = slot + 1;

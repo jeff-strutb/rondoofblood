@@ -12,6 +12,7 @@
 #include "system/fault.h"
 #include "system/progress.h"
 #include "video/view.h"
+#include "world/world.h"
 
 #define HIT_TEST_LAST_SLOT 0x57u        /* the objects the hit test runs on, from here down to OBJECT_FIRST_ENEMY */
 #define HITBOX_FIRST_SIDE_BIT 0x80u     /* hitbox_on bit 7: tests the first other-side slot only, else the last */
@@ -125,6 +126,12 @@ static bool within(int a, int b, uint8_t reach)
     return abs(a - b) < reach;
 }
 
+/* On the first screen down; or over its top, where the map goes on over it and he may have jumped there. */
+static bool in_reach_down(uint16_t y)
+{
+    return y < 0x100 || ((int16_t)y < 0 && world_goes_on_above());
+}
+
 void hit_test_object(unsigned slot, HitHandler (*handler_of)(uint8_t kind))
 {
     Object *o = &g.objects[slot];
@@ -143,7 +150,7 @@ void hit_test_object(unsigned slot, HitHandler (*handler_of)(uint8_t kind))
         return;
     y = (uint16_t)(object_px_y(o) + o->hitbox_dy);
     spot.y_in_screen = (uint8_t)y;
-    if (y >= 0x100)
+    if (!in_reach_down(y))
         return;
     start = (o->hitbox_on & HITBOX_FIRST_SIDE_BIT) ? 0 : OTHER_SIDE_LAST_SLOT;
     for (unsigned n = 0; n <= start && !found; n++) {
@@ -153,7 +160,7 @@ void hit_test_object(unsigned slot, HitHandler (*handler_of)(uint8_t kind))
         other = start - n;
         t = &g.objects[other];
         if (t->hitbox_on == 0 || !view_shows_x((int16_t)g.hitbox_pos.x[other])
-            || (g.hitbox_pos.y[other] >= 0x100 && !elsewhere))
+            || (!in_reach_down(g.hitbox_pos.y[other]) && !elsewhere))
             continue;
         wide = (uint8_t)(o->hitbox_half_w + t->hitbox_half_w);
         tall = (uint8_t)(o->hitbox_half_h + t->hitbox_half_h);

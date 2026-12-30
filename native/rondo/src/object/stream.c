@@ -85,14 +85,15 @@ static Axis level_axis_scroll(void)
 }
 
 /* How far along the screen the record's object stands. What is of the far scenery goes at that scenery's pace, half as fast for each layer
-   further back: a picture that is wider than the original's sees it earlier, and nearer by all that it is slower. */
+   further back: a picture that is wider than the original's sees it earlier, and nearer by all that it is slower. It is told as the layer's own
+   scroll is, dot for dot: what stands there is one picture with the background it is before. */
 static int along_screen(const StreamRecord *r, int scroll)
 {
     int along = (int)r->position - scroll, band = r->flags & OBJ_SCROLL_BAND_MASK, first = VIEW_SCREEN_WIDTH + VIEW_REACH;
 
     if (!world_joined() || band > FAR_LAYERS || along <= first)
         return along;
-    return first + ((along - first) >> band);
+    return first + (((int)r->position - first) >> band) - (scroll >> band);
 }
 
 /*
@@ -361,6 +362,26 @@ static unsigned reach_now(void)
     return g.level_axis == AXIS_VERTICAL ? VIEW_REACH : (unsigned)view_reach();
 }
 
+#define KIND_PICTURE 0xA0u              /* it only stands there, a picture: nothing begins with it */
+
+/* What of the far scenery the picture sees already, though the level is not yet come to its place: a wide picture sees far ahead there. */
+static void far_scenery_comes(int scroll)
+{
+    int edge = VIEW_SCREEN_WIDTH + (int)reach_now();
+
+    if (g.level_axis == AXIS_VERTICAL || !section_has_records())
+        return;
+    for (unsigned i = 0; record_at(i)->position != END_MARK; i++) {
+        const StreamRecord *r = record_at(i);
+        int band = r->flags & OBJ_SCROLL_BAND_MASK;
+
+        if (band != 0 && band <= FAR_LAYERS && r->kind == KIND_PICTURE
+            && (r->handler == HANDLER_SPAWN_IF_FREE || r->handler == HANDLER_SPAWN_IF_OTHER) && (int)r->position - scroll > edge
+            && along_screen(r, scroll) <= edge)
+            run_record(r);
+    }
+}
+
 /* The full walk of a joined map's room: over all that the picture reaches of it, and nothing before its start. */
 static void walk_window(int scroll)
 {
@@ -373,6 +394,7 @@ static void walk_window(int scroll)
         walk_lines((uint16_t)first, true, (uint16_t)(first - (before < 0 ? 0 : before) + 1));
     if (before < 0)
         g.level_stream = 0;             /* the first of it is what comes next from the left */
+    far_scenery_comes(scroll);
 }
 
 /*
@@ -419,6 +441,8 @@ void object_stream_scroll_step(void)
     }
     if (a.speed == 0)
         return;
+    if (world_joined())
+        far_scenery_comes((int16_t)scroll);
     if (a.speed >= 0) {
         int16_t edge = (int16_t)(scroll + VIEW_SCREEN_WIDTH + reach_now());
 

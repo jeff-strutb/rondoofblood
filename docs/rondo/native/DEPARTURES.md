@@ -146,8 +146,13 @@ Places where the native port deliberately does not do what the record does. Ther
 - **Every room in the picture is played.** Its enemies move, hit and are hit, and its walls and floors hold, wherever he stands; no
   old room edge is a line in the play. The player is never walked, stopped or frozen between two rooms, and there is no fade: he goes
   over in the middle of a step, a jump or a blow, and the view follows him as it does everywhere else.
-- The one place where the view differs from the original's: in the last half screen before an old open room end the original's view
-  stops, and this one goes on following him.
+- The view differs from the original's in two places. In the last half screen before an old open room end the original's view stops,
+  and this one goes on following him. On the two stairs down from the upper street it stands still: the original's follows him the way
+  the stair goes, and its fade hides that the room below has the view back where it was.
+- **He jumps his full height under another room, and the view goes with him.** The original stops him at the top of its screen, as on the
+  landings under the upper street. Where the map goes on over the screen he goes on, no nearer than 40 dots to the picture's top: the view
+  rises with him dot for dot and comes down with him (`view_goes_on`, `world_goes_on_above` in `world/world.c`), and where he stands it is
+  the original's again. He hits and is hit there as anywhere.
 - In the lower hall the original's view stays shut until the wall is broken away whole, and he stops at the screen's edge if he climbs
   into the hole when only its upper block is gone. Here he goes on through, and the view with him.
 - **The picture is as wide as the window is**, from 4 to 3 (the original's 256 dots) out to 32 to 9 (684, 214 more on each side;
@@ -163,28 +168,32 @@ Places where the native port deliberately does not do what the record does. Ther
   original's the next floor's ceiling is there, out of sight, and a skeleton walked on it.
 - What the picture shows past a room's own level goes on from that level's own tiles (`Fill`, `Piece` and `Blend`, `world/rooms.h`),
   with pictures drawn for it in the rooms' own colours (`Drawing`, `world/stage1_art.c`): fires in the shapes of the courtyard's
-  torches, the whole horse at the field's start, from stage 0's (`world/horse.c`), the courtyard's two gatehouses, their ways
-  through as high as the original's own gates, a tower and a gate at
+  torches, the whole horse at the field's start, from stage 0's (`world/horse.c`), the courtyard's gates, a tower and a gate at
   the bridge's right end, and smoke and flames that move (`world/smoke.c`).
 - The original left ground out between two of its rooms: 96 dots between the field and the town, where the town's first house
   burns: it stands higher than the ones after it, its end and its top broken away, with the flames on its walls and the smoke between the
   two skies, so that the field's ridge, which passes at half the ground's pace, goes behind it and nothing burns in the grass; and 128
-  between the street and the courtyard, where a gatehouse of the courtyard's stone
-  stands between the red sky and the night. He walks across both himself.
+  between the street and the courtyard. There the gate stands in the middle, as much of the one as of the other: the courtyard's wall
+  goes on past it and lies broken in the street, lit by the fire, the cobbles run out between the paving stones, and
+  its tower parts the two skies (`join_*` in `world/stage1_art.c`). The view changes height only inside the join. He
+  walks across both himself, but not back into the street: a portcullis comes down behind him, and is down if he starts again there.
 - The floors of two rooms that meet are one floor in the world: the field stands 8 dots higher than the town's rooms do, and the
   courtyard 24, by which the view glides on the way.
-- The gates open as he touches them and stay open; only the two into the bosses' grounds, the courtyard's and the bridge's, shut behind
-  him. At the far end of both is a gate that never opens: the stage ends there.
-- **A boss waits for him.** Seen from the room before, neither moves: the wyvern's flight past the castle, and the serpent's rise, begin
-  once he is in and the gate has shut (`world_fight_waits`).
-- The wyvern's fight is not penned into one screen: he has the whole courtyard between its gates, and it follows him and is never left
-  behind out of the picture. The original clears the far castle's objects as it shuts the screen; here they stay, for he can go back to
-  where they are seen, so the right gatehouse's dome keeps its greener colours.
+- The gates open as he touches them and stay open; only the one onto the bridge shuts behind him.
+- **The wyvern is fought between two portcullises.** They stand on either side of the screen the original shuts him in, 256 dots wide.
+  The first is open until he is through it and comes down behind him; the other never opens, and neither does the gate at the bridge's
+  far end: the stage ends there. They stand clear of that screen, so at the original's width it looks as it did.
+- **The yard's three gates are towers of its own wall**, put together dot for dot from the original's gatehouse and the wall beside it: the
+  brick posts and courses, the rubble, the moulding, the battlements, and the iron of the wall's windows. They are built as the way out of
+  the town's house is: the tower ends over his head, the way under it is open, and he goes through from side to side. The portcullis hangs
+  raised in it and drops once he is past.
+- **A boss waits for him.** Seen from the room before, neither moves. The wyvern's flight past the castle begins once he is in the
+  courtyard, and its attack, like the serpent's rise, once the gate has shut behind him (`world_fight_waits`).
 - **The music is the room's he is in** (`world/world_music.c`): it fades out as he leaves and the other's fades in, and a piece he comes
-  back to goes on from where it was. The courtyard's own plays until the wyvern has flown by, then fades into the boss's in the
-  original's time.
+  back to goes on from where it was. The courtyard's own fades into the boss's as the original's does.
 - What stands on a far layer is placed by that layer's own pace across the whole width, so the courtyard's castle, trees and pillars
-  keep together. The burning city behind the field goes on past both the ends the original drew of it.
+  keep together. A wide picture sees such a piece long before the level comes to its place: it is there from then on, and does not
+  appear in the open. The burning city behind the field goes on past both the ends the original drew of it.
 - A flash of an item crash covers every room in the picture.
 - The red sky's colours glow from one to the next (`video/glow.c`). The original changes them at once, several times a second, which
   over so much sky is a hard flicker.

@@ -49,11 +49,20 @@
 #define CATCH_UP_MOST (3 * DOT)         /* the most a camera that is behind him gains on him in a frame, and never more than he moves */
 #define VIEW_EASE 8                     /* the picture's height goes an eighth of what is left in a frame, */
 #define VIEW_FASTEST 8                  /* and no more than so many dots */
+#define VIEW_OVER_HIM 40                /* he jumps no nearer to the picture's top than this where the map goes on over it: the picture goes with him */
 #define CLIMBED_OUT 6                   /* he is over the top of the lower room at this height on its screen */
 #define FALLEN_OUT (ROOM_ROWS + 8)      /* and out of the upper one's bottom at this */
 #define KIND_NUMBER 0x7F                /* an object's kind without its mark */
 #define CLIMB_FIRST 5                   /* his states on a stair, and hers (player/player_internal.h, maria_internal.h) */
 #define CLIMB_LAST 8
+#define STANDS_BELOW 3                  /* below this he stands, walks or crouches */
+#define JUMPS 3
+#define FALLS 4
+#define IS_HURT 9
+#define LANDS 10
+#define JUMPS_B 11
+#define JUMPS_C 12
+#define SLIDES_IN_AIR 14                /* hers alone */
 #define SUB_STEP_LEAVE 3
 #define GATE_OPEN_STEP 2                /* g.exit_step: the room's gate may open (object/gate.c) */
 #define BARS_FALL 6                     /* its bars come down so many dots a frame, faster as they go */
@@ -69,9 +78,12 @@ static bool awake[PLACE_COUNT];         /* the room is alive: its objects are in
 static bool ready[PLACE_COUNT];
 static int shown_x[PLACE_COUNT], shown_y[PLACE_COUNT];     /* each room's camera in the world, as the picture shows it */
 static int stands_y[PLACE_COUNT];       /* the height in the world each room's camera was kept at */
+static int stands_min[PLACE_COUNT], stands_max[PLACE_COUNT];    /* and the limits it was kept with along its level */
 static uint8_t stands_before[PLACE_COUNT];      /* whether he is shown before the room's background or behind it, as behind the lower hall's railing */
 static int view_y;                      /* how far below the camera of the player's room the picture stands: along the world the two are one */
 static int view_shown_y;
+static int view_rest;                   /* where it stands by itself, without his jumps */
+static int stood_high = VIEW_OVER_HIM;  /* how far under the picture's top he last stood */
 
 /* What the original keeps for a stage as long as it is played: each of the map's stages has its own. */
 static struct {
@@ -84,8 +96,10 @@ static bool open_now[MAP_PASSAGES];     /* the way is open: free ground always, 
 static unsigned turn;                   /* the room whose turn it is */
 static bool settling;                   /* the camera is not where he would have it since its limits changed */
 static bool open_were[2];               /* on which sides the map had opened them: where the original moves its own, its own camera follows */
+static bool on_stair, on_stair_were;    /* a stair holds it, and did a frame ago */
 static bool past_edge;                  /* he has gone on through ground the original's view stops before */
-static uint8_t bars_down[MAP_PASSAGES]; /* how far the bars of a gate without one of the original's have come down */
+static bool bars_fell[MAP_PORTCULLISES];        /* he is through the map's own gate: it is shut */
+static uint8_t bars_down[MAP_PORTCULLISES];     /* and its bars have come so far down */
 static int was_x, was_y;                /* his place in the world as the last frame left it, in 256ths of a dot */
 
 bool world_joined(void)
@@ -156,10 +170,10 @@ static int camera_x_exact(unsigned number)
     return camera_x(number) * DOT + (int)scroll_fraction(g.scroll_x[0]);
 }
 
+/* A level that goes along has a height too: a blow of the golem's puts the picture a few dots down, and there it stays, as in the original. */
 static int camera_y(unsigned number)
 {
-    return room(number)->world_y + (int)(g.y_hi_screen[0] * 256u) - room(number)->level_y
-        + (g.level_axis == 1 ? (int)scroll_px_in_screen(g.scroll_y[0]) : 0);
+    return room(number)->world_y + (int)(g.y_hi_screen[0] * 256u) - room(number)->level_y + (int)scroll_px_in_screen(g.scroll_y[0]);
 }
 
 static void keep(unsigned number)
@@ -168,6 +182,8 @@ static void keep(unsigned number)
 
     place_keep(number);
     stands_y[number] = camera_y(number);
+    stands_min[number] = (int)g.scroll_x_min_screen * 256;
+    stands_max[number] = g.scroll_x_max;
     stands_before[number] = the_player()->sprite_flip;
     memcpy(event_flags[stage][room(number)->events % EVENT_GROUPS], g.event_flags, sizeof g.event_flags);
     stage_kept[stage].pieces_broken = g.pieces_broken;
@@ -402,8 +418,36 @@ static bool way_open(const Passage *p, int y)
     return open_now[p - map->passages] && y >= p->y0 && y < p->y1;
 }
 
-/* The camera's limits in the player's room, in its level: the original's own, but none on a side where the way is open. A fight that has
-   shut the camera in keeps it. */
+/* On a stair down from the street the view would follow him the way the stair goes and then come back, for the room below may hold its own
+   camera: it goes no further there than it is already, or than the room below will have it. */
+static bool stair_holds(int at, int *min, int *max)
+{
+    int x = player_x() / DOT, y = player_y();
+
+    for (unsigned i = 0; i < map->drop_count; i++) {
+        const Drop *d = &map->drops[i];
+        const Room *lower = room(d->lower);
+        const StageEntryRecord *own;
+        int below_min, below_max, apart;
+
+        if (!d->stair || d->upper != here || x < d->x0 || x >= d->x1 || y <= d->top)
+            continue;
+        own = system_entry_record(stage_of(d->lower), lower->entry);
+        below_min = ready[d->lower] ? stands_min[d->lower] : own->x_min_screen * 256;
+        below_max = ready[d->lower] ? stands_max[d->lower] : own->x_max_screen * 256;
+        apart = lower->world_x - lower->level_x - (room(here)->world_x - room(here)->level_x);
+        below_min = below_min + apart < at ? below_min + apart : at;
+        below_max = below_max + apart > at ? below_max + apart : at;
+        *min = below_min > *min ? below_min : *min;
+        *max = below_max < *max ? below_max : *max;
+        return true;
+    }
+    return false;
+}
+
+/* The camera's limits in the player's room, in its level: the original's own, but none on a side where the way is open, where
+   they were at the room's end from the start or have been let out to it (the lower hall's, by its broken wall). A fight that has shut the
+   camera in keeps it. */
 static void limits_now(int *min, int *max)
 {
     int end = room(here)->level_x + room(here)->width - VIEW_SCREEN_WIDTH, at = camera_x_exact(here) / DOT + room(here)->level_x - room(here)->world_x;
@@ -417,9 +461,9 @@ static void limits_now(int *min, int *max)
 
         if (!way_open(p, y))
             continue;
-        if (p->right == here && g.scroll_x_min_screen == own->x_min_screen)
+        if (p->right == here && (g.scroll_x_min_screen == own->x_min_screen || g.scroll_x_min_screen * 256 <= room(here)->level_x))
             *min = -OPEN_END;
-        if (p->left == here && scroll_limit_screen(g.scroll_x_max) == own->x_max_screen)
+        if (p->left == here && (scroll_limit_screen(g.scroll_x_max) == own->x_max_screen || g.scroll_x_max >= end))
             *max = OPEN_END;
     }
     /* The original stops its view at a screen's end until a wall is broken away whole, and him at its edge even if he stands in the hole. */
@@ -431,6 +475,7 @@ static void limits_now(int *min, int *max)
         past_edge = false;
     if (past_edge)
         *max = end;
+    on_stair = stair_holds(at, min, max);
 }
 
 /* Whether the map has opened the camera's limits on a side, for world_camera_settles. */
@@ -449,27 +494,32 @@ bool world_camera_limits(int *min, int *max)
 }
 
 /* His camera is where the original would have it wherever its limits are the original's and have not just changed. When they change with him
-   off its middle (a gate has opened before him) it has to come after him: as he moves, by no more than he does, never by itself. */
+   off its middle (a gate has opened before him) it has to come after him: as he moves, by no more than he does, never by itself,
+   and never the other way from the one he goes. */
 void world_camera_settles(void)
 {
     Object *o = the_player();
-    int min, max, at, want, moved, extra;
+    int min, max, at, want, across, moved, extra;
     bool open[2];
 
     if (!map)
         return;
     limits_now(&min, &max);
     open_sides(min, max, open);
-    if (open[0] != open_were[0] || open[1] != open_were[1])
+    if (open[0] != open_were[0] || open[1] != open_were[1] || on_stair != on_stair_were)
         settling = true;
+    on_stair_were = on_stair;
     memcpy(open_were, open, sizeof open_were);
     at = camera_x_exact(here) + g.step_x[0];
-    moved = abs(at + (int)(int16_t)object_px_x(o) * DOT + (int)(uint8_t)o->x - was_x) + abs(player_y() * DOT - was_y);
+    across = at + (int)(int16_t)object_px_x(o) * DOT + (int)(uint8_t)o->x - was_x;
+    moved = abs(across) + abs(player_y() * DOT - was_y);
     if (!settling)
         return;
     at += (room(here)->level_x - room(here)->world_x) * DOT;
     want = at + (int)(int16_t)object_px_x(o) * DOT + (int)(uint8_t)o->x - VIEW_SCREEN_WIDTH / 2 * DOT;
     want = want < min * DOT ? min * DOT : want > max * DOT ? max * DOT : want;
+    if ((want > at && across < 0) || (want < at && across > 0))
+        return;
     extra = camera_step_to(want - at, moved < CATCH_UP_MOST ? moved : CATCH_UP_MOST);
     g.step_x[0] = (int16_t)(g.step_x[0] + extra);
     o->x = (o->x - (uint32_t)extra) & OBJ_POS_MASK;
@@ -487,6 +537,11 @@ static bool in_box(const WorldBox *box, int x, int y)
 static bool beside(unsigned a, unsigned b)      /* whether the two are of one part of the map */
 {
     return (room(a)->parts & room(b)->parts) != 0;
+}
+
+static bool is_through(const Portcullis *p)
+{
+    return beside(p->room, here) && player_x() / DOT >= p->through_x;
 }
 
 /* Whether the ground past the room's top, or past its bottom, at `x` is another room's: only where a way leads up or down there. */
@@ -511,6 +566,30 @@ bool world_way_up(void)
     return map && drop_at(here, player_x() / DOT, false);
 }
 
+bool world_goes_on_above(void)
+{
+    int x;
+
+    if (!map || g.game_mode != MODE_STAGE)
+        return false;
+    x = player_x() / DOT;
+    for (unsigned i = 0; i < map->count; i++) {
+        const Room *r = room(i);
+
+        if (i != here && ready[i] && beside(i, here) && r->world_y + r->height == room(here)->world_y && x >= r->world_x && x < r->world_x + r->width)
+            return true;
+    }
+    return false;
+}
+
+void world_player_moves_y(Object *o, int dy)
+{
+    if (world_goes_on_above())
+        object_set_px_y(o, (uint16_t)(object_px_y(o) + dy));
+    else
+        object_add_px_y_in_screen(o, dy);
+}
+
 uint8_t world_ground(int x, int y)
 {
     const Room *r;
@@ -524,8 +603,8 @@ uint8_t world_ground(int x, int y)
     for (unsigned i = 0; i < map->passage_count; i++)
         if (map->passages[i].gated && open_now[i] && in_box(&map->passages[i].opening, wx, wy))
             return 0;
-    for (unsigned i = 0; i < map->passage_count; i++)
-        if (map->passages[i].shuts && !map->passages[i].gated && !open_now[i] && in_box(&map->passages[i].opening, wx, wy))
+    for (unsigned i = 0; i < map->portcullis_count; i++)
+        if (in_box(&map->portcullises[i].wall, wx, wy) || (bars_fell[i] && in_box(&map->portcullises[i].opening, wx, wy)))
             return GROUND_SOLID;
     if (y >= r->level_y + r->height && !drop_at(turn, wx, true))        /* the original's next floor lies hidden there: nothing stands on it */
         return 0;
@@ -701,7 +780,8 @@ void world_stage_started(void)
     memset(stage_kept, 0, sizeof stage_kept);
     for (unsigned i = 0; i < map->stage_count; i++)
         stage_kept[i].flags = stage_start_flags(map->stages[i]);
-    view_y = view_shown_y = 0;
+    view_y = view_shown_y = view_rest = 0;
+    stood_high = VIEW_OVER_HIM;
     turn = here;
     settling = false;
     for (unsigned slot = OBJECT_FIRST_ENEMY; slot < OBJECT_END_ENEMY; slot++)   /* placed before the map was: another room's go */
@@ -709,9 +789,11 @@ void world_stage_started(void)
             object_clear(slot);
     dwellers_stand();
     for (unsigned i = 0; i < map->passage_count; i++)
-        open_now[i] = !map->passages[i].gated && !(map->passages[i].shuts && map->passages[i].right == here);
-    for (unsigned i = 0; i < map->passage_count; i++)
-        bars_down[i] = open_now[i] ? 0 : BARS_HEIGHT;
+        open_now[i] = !map->passages[i].gated;
+    for (unsigned i = 0; i < map->portcullis_count; i++) {      /* one he starts past, as after a death, is shut */
+        bars_fell[i] = is_through(&map->portcullises[i]);
+        bars_down[i] = bars_fell[i] ? BARS_HEIGHT : 0;
+    }
     keep(here);
     awake[here] = true;
     ready[here] = true;
@@ -877,6 +959,15 @@ static PictureBox box_of(unsigned number, int left, int top)
     return (PictureBox){ r->world_x - left, r->world_y - top, r->world_x + r->width - left, r->world_y + r->height - top };
 }
 
+/* And where the sprites of its far scenery are seen: they are one picture with the background, which goes on behind the gate it ends at. */
+static PictureBox far_box_of(unsigned number, int left, int top)
+{
+    PictureBox box = box_of(number, left, top);
+
+    box.x0 -= room(number)->far_before;
+    return box;
+}
+
 /* ---- the scenery past the rooms' edges ---- */
 
 static const Piece *piece_at(const Fill *fill, int column, int row)
@@ -924,7 +1015,7 @@ static const uint16_t *drawing_dots(const Drawing *d)
     return dots;
 }
 
-static void draw_drawings(int left, int top, bool in_front)
+static void draw_drawings(int left, int top, DrawingLaid laid)
 {
     for (unsigned i = 0; i < map->drawing_count; i++) {
         const Drawing *d = &map->drawings[i];
@@ -932,7 +1023,7 @@ static void draw_drawings(int left, int top, bool in_front)
         int x = r->world_x + d->level_x - r->level_x - left, y = r->world_y + d->level_y - r->level_y - top;
         PictureBox box = { x, y, x + d->width, y + d->height };
 
-        if (d->in_front != in_front || (d->parts & room(here)->parts) == 0 || !ready[d->room] || box.x1 <= 0 || box.x0 >= VIEW_SCREEN_WIDTH + 2 * view_shown()
+        if (d->laid != laid || (d->parts & room(here)->parts) == 0 || !ready[d->room] || box.x1 <= 0 || box.x0 >= VIEW_SCREEN_WIDTH + 2 * view_shown()
             || box.y1 <= 0 || box.y0 >= ROOM_ROWS)
             continue;
         turn_begins();
@@ -977,7 +1068,7 @@ static void draw_fills(int left, int top, Laid laid)
 static void draw_scenery(int left, int top)
 {
     draw_fills(left, top, LAID_UNDER);
-    draw_drawings(left, top, false);
+    draw_drawings(left, top, DRAWN_UNDER);
 }
 
 /* Whether scenery draws the whole room, its own background with it. */
@@ -1004,7 +1095,7 @@ static void draw_others(int left, int top, bool sprites)
         turn_begins();
         bring(i);
         if (sprites)
-            video_room_sprites(left - shown_x[i], top - shown_y[i], box_of(i, left, top));
+            video_room_sprites(left - shown_x[i], top - shown_y[i], far_box_of(i, left, top));
         else if (!in_scenery(i))
             video_room_background(box_of(i, left, top), left - shown_x[i], top - shown_y[i]);
         keep(i);
@@ -1034,11 +1125,14 @@ void world_draw(int height)
         video_room_background(box_of(here, left, top), dx, dy);
     if (but.x1 != 0)
         video_room_background(but, dx, dy);
-    video_room_sprites(dx, dy, box_of(here, left, top));
+    keep(here);
+    draw_drawings(left, top, DRAWN_ON);
+    bring(here);
+    video_room_sprites(dx, dy, far_box_of(here, left, top));
     keep(here);
     draw_others(left, top, true);
     draw_fills(left, top, LAID_IN_FRONT);
-    draw_drawings(left, top, true);
+    draw_drawings(left, top, DRAWN_IN_FRONT);
     bring(here);
     video_screen_sprites();
 }
@@ -1055,16 +1149,19 @@ static void hand_over(unsigned to)
 
     keep(here);
     video_shared_tiles_keep();
+    video_screen_sprites_keep();
     if (!awake[to])
         wakes(to, x, y);
     visit(to, x, y);                    /* its frame, which his own room has had */
     bring(to);
     video_shared_tiles_bring();
+    video_screen_sprites_bring();
     had_frame[from] = true;
     here = to;
     down -= camera_y(to);
     player_shift(0, down);
     view_y += down;
+    view_rest += down;
     view_shown_y += shown - shown_y[to];
     if (section_changes)
         g.restart_entry = stage_section_order(g.stage, g.section_index);
@@ -1079,6 +1176,21 @@ static bool climbing(void)
     uint8_t state = the_player()->state;
 
     return state >= CLIMB_FIRST && state <= CLIMB_LAST;
+}
+
+/* Whether the ground holds him. */
+static bool stands(void)
+{
+    uint8_t state = the_player()->state;
+
+    return state < STANDS_BELOW || state == LANDS;
+}
+
+static bool in_the_air(void)
+{
+    uint8_t state = the_player()->state;
+
+    return state == JUMPS || state == FALLS || state == IS_HURT || state == JUMPS_B || state == JUMPS_C || state == SLIDES_IN_AIR;
 }
 
 /* The room he has come into, by the ways that lead out of the one he is in. */
@@ -1101,7 +1213,7 @@ static int room_come_into(void)
             continue;
         if (d->upper == here && on_screen >= FALLEN_OUT)
             return d->lower;
-        if (d->lower == here && d->stair && on_screen < CLIMBED_OUT && climbing())
+        if (d->lower == here && d->stair && on_screen < CLIMBED_OUT && (climbing() || stands()))
             return d->upper;
     }
     return -1;
@@ -1117,8 +1229,6 @@ static void gates_shut(void)
         if (!p->shuts || !open_now[i] || p->right != here || player_x() / DOT < p->x + VIEW_SCREEN_WIDTH / 2)
             continue;
         open_now[i] = false;
-        if (!p->gated)
-            continue;
         keep(here);
         bring(p->left);
         gate = gate_of_room();
@@ -1129,11 +1239,15 @@ static void gates_shut(void)
     }
 }
 
-/* The bars of the gates that have none of the original's come down. */
+/* The map's own gates come down behind him. */
 static void bars_fall(void)
 {
-    for (unsigned i = 0; i < map->passage_count; i++) {
-        if (open_now[i] || map->passages[i].gated || bars_down[i] == BARS_HEIGHT)
+    for (unsigned i = 0; i < map->portcullis_count; i++) {
+        const Portcullis *p = &map->portcullises[i];
+
+        if (is_through(p))
+            bars_fell[i] = true;
+        if (!bars_fell[i] || bars_down[i] == BARS_HEIGHT)
             continue;
         bars_down[i] = (uint8_t)(bars_down[i] + BARS_FALL + bars_down[i] / BARS_FALL);
         if (bars_down[i] < BARS_HEIGHT)
@@ -1143,9 +1257,9 @@ static void bars_fall(void)
     }
 }
 
-int world_bars_down(unsigned passage)
+int world_bars_down(unsigned portcullis)
 {
-    return bars_down[passage];
+    return bars_down[portcullis];
 }
 
 bool world_room_is_his(void)
@@ -1159,6 +1273,9 @@ bool world_fight_waits(const Object *boss)
         return false;
     for (unsigned i = 0; i < map->passage_count; i++)
         if (map->passages[i].shuts && map->passages[i].right == turn && open_now[i])
+            return true;
+    for (unsigned i = 0; i < map->portcullis_count; i++)
+        if (map->portcullises[i].room == turn && !bars_fell[i])
             return true;
     return turn != here || object_px_x_signed(boss) >= VIEW_SCREEN_WIDTH + VIEW_REACH;
 }
@@ -1215,19 +1332,39 @@ static int view_wanted(void)
 
         if ((d->upper != here && d->lower != here) || x < d->x0 || x >= d->x1)
             continue;
-        if (d->stair ? climbing() : d->upper == here && y > room(here)->world_y + ROOM_ROWS - VIEW_REACH)
-            return between(y, d->stair ? d->top : 0, d->stair ? d->landing : 1, room(d->upper)->world_y, room(d->lower)->world_y);
+        if (d->stair && climbing())
+            return between(y, d->top, d->landing, room(d->upper)->world_y, room(d->lower)->world_y);
+        if (d->upper == here && y > room(here)->world_y + ROOM_ROWS - VIEW_REACH)
+            return room(d->lower)->world_y;
     }
     return own;
 }
 
-/* The picture's height goes on to where it is to be, softly. */
+/* The part of the way `far` that the picture goes in a frame. */
+static int view_step(int far)
+{
+    return camera_step_to(far > 0 ? (far + VIEW_EASE - 1) / VIEW_EASE : -((-far + VIEW_EASE - 1) / VIEW_EASE), VIEW_FASTEST);
+}
+
+/* The picture's height goes on to where it is to be, softly. In a jump it goes with him, dot for dot, up into the room over his and down again:
+   where he stands it is the room's own. */
 static void view_goes_on(void)
 {
-    int far = view_wanted() - camera_y(here) - view_y;
-    int step = far > 0 ? (far + VIEW_EASE - 1) / VIEW_EASE : -((-far + VIEW_EASE - 1) / VIEW_EASE);
+    int high = player_y() - camera_y(here);      /* his height on his room's own screen */
+    int lifted = view_rest - view_y;            /* what is left of the last jump: he has come down higher up than he was */
 
-    view_y += camera_step_to(step, VIEW_FASTEST);
+    view_rest += view_step(view_wanted() - camera_y(here) - view_rest);
+    view_y = view_rest;
+    if (in_the_air()) {
+        if (world_goes_on_above() && high - stood_high < view_y)
+            view_y = high - stood_high;
+    } else {
+        if (lifted > 0)
+            view_y -= lifted + view_step(-lifted);
+        stood_high = VIEW_OVER_HIM;
+        if (stands() && high - view_rest < VIEW_OVER_HIM)
+            stood_high = high - view_rest;
+    }
 }
 
 bool world_takes_way_out(void)

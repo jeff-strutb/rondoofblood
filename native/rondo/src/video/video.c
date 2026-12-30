@@ -817,6 +817,29 @@ void video_room_background(PictureBox box, int dx, int dy)
     compose_background(box, lines, NULL, &texels, colours_now, NULL, 0, 0);
 }
 
+/* The status bar goes with him from the room he leaves to the one he comes into. */
+static npce_sprite bar_kept[SPRITE_LIST_WIDE];
+static unsigned bar_kept_count;
+
+void video_screen_sprites_keep(void)
+{
+    bar_kept_count = 0;
+    for (unsigned i = 0; i < sprite_shown_count; i++)
+        if (sprite_shown_where[i] == STANDS_ON_SCREEN)
+            bar_kept[bar_kept_count++] = sprite_shown_list[i];
+}
+
+void video_screen_sprites_bring(void)
+{
+    for (unsigned i = 0; i < sprite_shown_count; i++)
+        if (sprite_shown_where[i] == STANDS_ON_SCREEN)
+            return;                     /* it has its own */
+    for (unsigned i = 0; i < bar_kept_count && sprite_shown_count < SPRITE_LIST_WIDE; i++) {
+        sprite_shown_where[sprite_shown_count] = STANDS_ON_SCREEN;
+        sprite_shown_list[sprite_shown_count++] = bar_kept[i];
+    }
+}
+
 void video_screen_sprites(void)
 {
     const PictureBox all = { 0, 0, VIEW_SCREEN_WIDTH + 2 * view_shown(), PICTURE_HEIGHT_MAX };

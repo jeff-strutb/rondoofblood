@@ -533,7 +533,7 @@ static void player_move_y(void)
     Object *o = richter();
 
     object_apply_velocity_y(PLAYER_SLOT);
-    if (object_above_screen(o) && g.may_leave_top == 0)     /* his whole pixel Y is negative: the screens above the map */
+    if (object_above_screen(o) && g.may_leave_top == 0 && !world_goes_on_above())       /* his whole pixel Y is negative: the screens above the map */
         player_at_top();
 }
 

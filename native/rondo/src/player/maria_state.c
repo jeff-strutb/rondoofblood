@@ -16,6 +16,7 @@
 #include "player/maria_state.h"
 #include "system/fault.h"
 #include "system/wait.h"
+#include "world/world.h"
 
 enum {
     HIT_KINDS = 0x07,
@@ -46,7 +47,7 @@ void maria_state_dispatch(void)
 {
     Object *o = maria();
 
-    if (object_y_screen(o) == BELOW_THE_MAP) {
+    if (object_y_screen(o) == BELOW_THE_MAP && !world_goes_on_above()) {
         g.pad_held &= PAD_DIRECTIONS;
         g.pad_pressed &= PAD_DIRECTIONS;
     }

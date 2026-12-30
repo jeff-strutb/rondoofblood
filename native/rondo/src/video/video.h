@@ -172,6 +172,8 @@ void video_room_dots(PictureBox box, const uint16_t *dots);
 void video_room_sprites(int dx, int dy, PictureBox far);
 /* What stands on the screen itself, the status bar, once more over what has been laid over it since: scenery that stands before the rooms. */
 void video_screen_sprites(void);
+void video_screen_sprites_keep(void);         /* the status bar's, when the player goes from a room into another */
+void video_screen_sprites_bring(void);
 /* The tiles the status bar's code writes are the player's: marked while it runs, and taken along to the next room. */
 void video_shared_writing(bool on);
 void video_shared_tiles_keep(void);

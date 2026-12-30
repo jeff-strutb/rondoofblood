@@ -8,6 +8,7 @@
 #include "player/maria_e2.h"
 #include "player/maria_objects_internal.h"
 #include "system/fault.h"
+#include "world/world.h"
 
 /* The flash of kinds 1 and 2 (her companions): the rows it has risen, and its index into the companion offsets tables. */
 #define COMPANION_ROWS(o) (MARIA_OBJECT_OWN(o)->companion_rows)
@@ -80,7 +81,10 @@ static void companion_kind1(unsigned slot)
         index = COMPANION_INDEX(o);
         /* Y: the low byte only, as the original wrote it; state 0 set the whole Y (her whole Y plus the offset, so the screen number is 1
            when she is low on the screen) and the fraction, and both stay: run-time state, kept by the named operation */
-        object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(she) + maria_companion_y_offset(index) - COMPANION_ROWS(o)));
+        if (world_goes_on_above())      /* she may be over the screen's top */
+            object_set_px_y(o, (uint16_t)(object_px_y(she) + (int8_t)maria_companion_y_offset(index) - COMPANION_ROWS(o)));
+        else
+            object_set_px_y_in_screen(o, (uint8_t)(object_px_y_in_screen(she) + maria_companion_y_offset(index) - COMPANION_ROWS(o)));
         COMPANION_ROWS(o)++;
         if (!maria_object_animation_wait(slot))
             return;

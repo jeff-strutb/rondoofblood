@@ -17,6 +17,7 @@
 #define PART_BELOW 0x02u
 
 #define MAP_PASSAGES 8                  /* the most of its ways across */
+#define MAP_PORTCULLISES 2              /* the most of its own gates */
 #define MAP_STAGES 3                    /* the most of the original's stages in one map */
 
 #define ROOM_NONE 0xFF
@@ -30,6 +31,7 @@ typedef struct Room {
     int level_x, level_y;               /* its first dot in the original's level */
     int width, height;
     int world_x, world_y;               /* where that dot stands in the world */
+    int far_before;                     /* so far before its first dot its far scenery is still seen */
 } Room;
 
 /* A box of the world, from its first dots to one past its last. */
@@ -41,13 +43,20 @@ typedef struct WorldBox {
 typedef struct Passage {
     uint8_t left, right;
     bool gated;
-    bool shuts;                         /* the gate shuts behind him: what is past it does not let him back. One that is not `gated` has no gate
-                                           of the original's: it stands open till then, and its bars come down */
+    bool shuts;                         /* the gate shuts behind him: what is past it does not let him back */
     int x;                              /* where the one room's ground ends and the other's begins to be his */
     int y0, y1;                         /* the player's own height, in the world, where the way is: elsewhere the rooms are walls to each other */
     int slope_x0, slope_x1;             /* where the picture's height goes over from the one's to the other's as he walks */
-    WorldBox opening;                   /* what the gate opens in the wall, or the bars close */
+    WorldBox opening;                   /* what the gate opens in the wall */
 } Passage;
+
+/* A gate of the map's own inside a room, on the way to a fight: it stands open until he is through, and its bars come down behind him. */
+typedef struct Portcullis {
+    uint8_t room;
+    WorldBox wall;                      /* the wall over the way through it */
+    WorldBox opening;                   /* what the bars close */
+    int through_x;                      /* from here on he is through */
+} Portcullis;
 
 /* A way up and down between two rooms one above the other: a stair, or a pit. */
 typedef struct Drop {
@@ -86,6 +95,12 @@ typedef struct Fill {
     bool in_front;                      /* it stands before everything in the rooms: what goes past its edge goes behind it */
 } Fill;
 
+typedef enum DrawingLaid {
+    DRAWN_UNDER,                        /* under the rooms' own backgrounds, with the scenery past their edges */
+    DRAWN_ON,                           /* on them, behind all that is in the rooms */
+    DRAWN_IN_FRONT                      /* before all that is in them, and the scenery that stands there */
+} DrawingLaid;
+
 /* A picture drawn for a joined map, in the colours of one of its rooms, over the scenery it is laid with. */
 typedef struct Drawing {
     uint8_t room;
@@ -98,7 +113,7 @@ typedef struct Drawing {
     const uint8_t *(*sprite_dots)(void);        /* in place of the rows: dots of a sprite palette, row by row, 0 where nothing is */
     uint8_t sprite_palette;
     const uint16_t *(*made)(void);      /* in place of both: a background colour for each dot, 0 where nothing is */
-    bool in_front;                      /* over the scenery that stands before the rooms */
+    uint8_t laid;                       /* DrawingLaid */
 } Drawing;
 
 /* An enemy that stands in a room besides those of the original's records. */
@@ -114,6 +129,8 @@ typedef struct RoomMap {
     unsigned count;
     const Passage *passages;
     unsigned passage_count;
+    const Portcullis *portcullises;
+    unsigned portcullis_count;
     const Drop *drops;
     unsigned drop_count;
     const Ground *grounds;
@@ -132,7 +149,15 @@ enum { ROOM_FIELD, ROOM_TOWN_WEST, ROOM_TOWN_UPPER, ROOM_TOWN_EAST, ROOM_TOWN_LO
 /* The ways across it, in the table's order. */
 enum { PASSAGE_FIELD_TOWN, PASSAGE_TOWN_STREET, PASSAGE_STREET_COURTYARD, PASSAGE_HALL_SHAFT, PASSAGE_SHAFT_BRIDGE };
 
+/* The map's own gates, in its table's order. */
+enum { PORTCULLIS_STREET, PORTCULLIS_FIGHT };
+
 #define BARS_HEIGHT 64                  /* the courtyard's gates, as high as the original's own, and the bars in them (stage1_art.c) */
+#define GATE_WIDTH 40                   /* a gate from its one side to its other, and so wide is the way under it */
+#define GATE_BAR 12                     /* its portcullis, seen from the side as he is */
+#define COURT_WIDTH 768
+#define COURT_BEFORE 32                 /* the yard goes on so far before its first dot, up to the gate that parts it from the street */
+#define COURT_FIGHT_X (COURT_WIDTH - 256)       /* the screen the original shuts him in for the fight: the gates stand on either side of it */
 #define GROUND_SOLID 0x03               /* what the terrain's values say of a wall or a floor (object/terrain_grid.h) */
 
 /* The map the stage belongs to; NULL when it is not joined. */

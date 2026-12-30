@@ -20,6 +20,7 @@
 #include "player/player_hurt.h"
 #include "player/player_internal.h"
 #include "player/player_state.h"
+#include "world/world.h"
 
 enum {
     /* the objects Richter's overlay keeps beside him, slots 1 and 2 */
@@ -374,7 +375,7 @@ static bool floor_under_or_below(bool read_first)
         player_read_columns();
     if (player_floor_check(NULL))
         return true;
-    object_add_px_y_in_screen(o, 1);
+    world_player_moves_y(o, 1);
     player_read_columns();
     return player_floor_check(NULL);
 }
@@ -467,7 +468,7 @@ static void hurt_thrown(void)
         player_animation_tick();
         return;
     }
-    object_add_px_y_in_screen(o, -(int)g.column_row[column]);
+    world_player_moves_y(o, -(int)g.column_row[column]);
     o->vy = 0;
     player_replace_slots_one_two();
     if (ANIMATION_TIMER(o) == ANIMATION_STOPPED) {

@@ -10,6 +10,7 @@
  */
 #include "player/player_objects_internal.h"
 #include "system/fault.h"
+#include "world/world.h"
 
 enum {
     COMPANIONS_END = 3,                 /* slots 1 and 2 */
@@ -58,7 +59,10 @@ static void companion_kind1(unsigned slot)
         index = COMPANION_PLACE(o);
         /* RichterCompanionKind1, state 1: Y's low byte alone is written (his Y low byte plus the offset less the rise, wrapping in the
            byte); the screen number state 0 gave it and the fraction stay, as the part operation keeps them */
-        object_set_px_y_in_screen(o, (uint8_t)((uint8_t)-COMPANION_RISE(o) + player_companion_place_y(index) + object_px_y_in_screen(him)));
+        if (world_goes_on_above())      /* he may be over the screen's top */
+            object_set_px_y(o, (uint16_t)(object_px_y(him) + (int8_t)player_companion_place_y(index) - COMPANION_RISE(o)));
+        else
+            object_set_px_y_in_screen(o, (uint8_t)((uint8_t)-COMPANION_RISE(o) + player_companion_place_y(index) + object_px_y_in_screen(him)));
         COMPANION_RISE(o)++;
         if (!player_object_animation_wait(slot))
             return;

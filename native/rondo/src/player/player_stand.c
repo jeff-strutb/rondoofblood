@@ -19,6 +19,7 @@
 #include "player/player_state.h"
 #include "player/player_terrain.h"
 #include "system/fault.h"
+#include "world/world.h"
 
 enum {
     FACING_RIGHT = 0,
@@ -353,7 +354,7 @@ void player_state_walk(void)
 
     player_read_columns();
     if (!player_floor_check(NULL)) {
-        object_add_px_y_in_screen(o, 1);
+        world_player_moves_y(o, 1);
         player_read_columns();
         if (!player_floor_check(NULL)) {
             player_to_fall();

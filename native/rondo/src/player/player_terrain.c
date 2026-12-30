@@ -69,6 +69,11 @@ TerrainPoint player_read_below(uint8_t x, uint8_t dy)
 
     if (world_way_down())               /* the ground goes on under the screen */
         return stage_tile_read(x, (uint16_t)(object_px_y(richter()) + dy));
+    if (object_above_screen(richter()) && world_goes_on_above()) {      /* he has jumped over its top: only a stair's ground is there */
+        if (object_px_y_signed(richter()) + dy < 0 && !world_way_up())
+            return nothing_read(x, row);
+        return stage_tile_read(x, (uint16_t)(object_px_y(richter()) + dy));
+    }
     if (sum > FIRST_SCREEN_LAST_ROW)
         return nothing_read(x, row);
     return stage_tile_read(x, row);
@@ -221,7 +226,7 @@ PlayerWallProbe player_wall(uint8_t side)
         column = WALL_FIRST_STANDING;
     for (; column < WALL_COLUMNS; column++) {
         int16_t lift = player_wall_lift(column);
-        uint16_t y = (uint16_t)(object_px_y(o) + lift);
+        uint16_t y = (uint16_t)((object_above_screen(o) && world_goes_on_above() ? 0 : object_px_y(o)) + lift);  /* over the screen's top the walls go on */
         TerrainPoint point = read_if_on_page(x, y);
 
         if (point.answer & WALL_BIT) {
@@ -333,7 +338,7 @@ static bool lift_out_of_floor(uint8_t depth)
      * is above the top of the map. */
     int16_t y = (int16_t)(object_px_y(o) - (int16_t)(int8_t)depth);
 
-    if (y < 0) {
+    if (y < 0 && !world_goes_on_above()) {
         object_set_px_y(o, TOP_OF_MAP_Y);
         return true;
     }

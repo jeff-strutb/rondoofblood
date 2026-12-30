@@ -17,6 +17,7 @@
 #include "player/maria_internal.h"
 #include "player/maria_twins.h"
 #include "player/player_camera_internal.h"
+#include "world/world.h"
 
 enum {
     ANIM_LANDED = 0x10, ANIM_SECOND_JUMP = 0x0C, ANIM_SECOND_JUMP_UP = 0x14, ANIM_HOVER = 0x11,
@@ -238,12 +239,12 @@ static void ledge_hold(int8_t (*nudge_x)(unsigned), int8_t (*nudge_y)(unsigned),
     uint8_t pose;
 
     object_add_px_x_in_screen(o, nudge_x(column));
-    object_add_px_y_in_screen(o, nudge_y(column));     /* the original set the Y low byte to its sum with the table's byte */
+    world_player_moves_y(o, nudge_y(column));     /* the original set the Y low byte to its sum with the table's byte */
     pose = maria_ledge_hold_at();
     maria_ledge_pose((uint8_t)(pose + pose_base));
     if (maria_ledge_floor_below() != 0)
         return;
-    object_add_px_y_in_screen(o, -nudge_y(column));
+    world_player_moves_y(o, -nudge_y(column));
 }
 
 /* The ledge ahead: nudged by the pixel column 0 read across its tile, held, posed, and set back when nothing is below. */
@@ -305,7 +306,7 @@ void maria_land_on_marked_feet(uint8_t row)
 {
     Object *o = maria();
 
-    object_add_px_y_in_screen(o, (int)(8 - row));
+    world_player_moves_y(o, (int)(8 - row));
     land_on_mark();
 }
 
@@ -318,7 +319,7 @@ void maria_land_on_marked(void)
 {
     Object *o = maria();
 
-    object_add_px_y_in_screen(o, -(int)g.column_row[0]);
+    world_player_moves_y(o, -(int)g.column_row[0]);
     land_on_mark();
 }
 

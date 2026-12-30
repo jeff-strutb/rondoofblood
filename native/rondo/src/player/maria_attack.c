@@ -19,6 +19,7 @@
 #include "player/maria_internal.h"
 #include "player/maria_twins.h"
 #include "system/fault.h"
+#include "world/world.h"
 
 enum {
     SLOT_ATTACK = 3, SLOT_ATTACK_SECOND = 4, SLOT_ITEM = 5, SLOT_ITEM_SECOND = 8, SLOT_ITEM4_EXTRA = 9, SLOT_SEQUENCE = 15,
@@ -524,7 +525,7 @@ void maria_lift_three(void)
     Object *o = maria();
     int16_t y = (int16_t)(object_px_y(o) - LIFT_ROWS);
 
-    if (y >= -0x100 && y < 0)           /* the original puts a Y whose high byte is $FF back to 0 */
+    if (y >= -0x100 && y < 0 && !world_goes_on_above())     /* the original puts a Y whose high byte is $FF back to 0 */
         y = 0;
     object_set_px_y(o, (uint16_t)y);
 }

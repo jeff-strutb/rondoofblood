@@ -22,6 +22,7 @@
 #include "player/maria_internal.h"
 #include "player/maria_state.h"
 #include "system/fault.h"
+#include "world/world.h"
 
 /* The kind $9A objects of the burst: the value they were given, and their number in the burst (0 to 5). */
 #define BURST_VALUE(o) (MARIA_OBJECT_OWN(o)->burst_value)
@@ -75,7 +76,7 @@ void maria_state_walk(void)
 
     maria_read_columns();
     if (!maria_floor_check(NULL)) {
-        object_add_px_y_in_screen(o, 1);
+        world_player_moves_y(o, 1);
         maria_read_columns();
         if (!maria_floor_check(NULL)) {
             maria_to_fall();

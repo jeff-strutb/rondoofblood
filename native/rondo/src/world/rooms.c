@@ -27,25 +27,25 @@ static const StageId stage1_stages[] = {
 #define FIELD_Y (ROW - 8)               /* its floor is 8 dots lower on the screen than the town's: in the world the two are one */
 #define STREET_X (TOWN_X + 1024)
 #define COURTYARD_X (STREET_X + 1280 + COURT_JOIN)
+#define COURT_FAR (COURT_BEFORE + GATE_WIDTH - 8)       /* the yard's wall and sky are seen up to the pier in the gate where the wall ends, */
+#define COURT_UNDER (COURT_BEFORE + 8)  /* and its cobbles up to the broken ones there */
 #define COURTYARD_Y (ROW - 24)          /* its floor is 24 dots lower on the screen than the street's end */
 #define SHAFT_HEIGHT (256 + ROW)
 
 static const Room stage1_rooms[STAGE1_ROOMS] = {
-    [ROOM_FIELD] = { STAGE1_TOWN, PART_ABOVE, 0, 0, 0, 0x000, 0x000, 1024, ROW, 0, FIELD_Y },
-    [ROOM_TOWN_WEST] = { STAGE1_TOWN, PART_ABOVE, 1, 1, 1, 0x000, 0x100, 256, ROW, TOWN_X, ROW },
-    [ROOM_TOWN_UPPER] = { STAGE1_TOWN, PART_ABOVE, 1, 1, 3, 0x000, 0x000, 1024, ROW, TOWN_X, 0 },
-    [ROOM_TOWN_EAST] = { STAGE1_TOWN, PART_ABOVE, 1, 1, 5, 0x100, 0x100, 768, ROW, TOWN_X + 256, ROW },
-    [ROOM_TOWN_LOWER] = { STAGE1_TOWN, PART_ABOVE | PART_BELOW, 1, 1, 7, 0x000, 0x200, 1024, ROW, TOWN_X, 2 * ROW },
-    [ROOM_CORRIDOR] = { STAGE1_TOWN, PART_ABOVE, 2, 2, 2, 0x200, 0x100, 1280, ROW, STREET_X, ROW },
-    [ROOM_COURTYARD] = { STAGE1_COURTYARD, PART_ABOVE, 0, 0, 0, 0x000, 0x000, 768, ROW, COURTYARD_X, COURTYARD_Y },
-    [ROOM_SHAFT] = { STAGE1_UNDER, PART_BELOW, 0, 0, 0, 0x000, 0x000, 256, SHAFT_HEIGHT, STREET_X, ROW },
-    [ROOM_BRIDGE] = { STAGE1_UNDER, PART_BELOW, 0, 1, 1, 0x100, 0x000, 512, ROW, STREET_X + 256, ROW },
+    [ROOM_FIELD] = { STAGE1_TOWN, PART_ABOVE, 0, 0, 0, 0x000, 0x000, 1024, ROW, 0, FIELD_Y, 0 },
+    [ROOM_TOWN_WEST] = { STAGE1_TOWN, PART_ABOVE, 1, 1, 1, 0x000, 0x100, 256, ROW, TOWN_X, ROW, 0 },
+    [ROOM_TOWN_UPPER] = { STAGE1_TOWN, PART_ABOVE, 1, 1, 3, 0x000, 0x000, 1024, ROW, TOWN_X, 0, 0 },
+    [ROOM_TOWN_EAST] = { STAGE1_TOWN, PART_ABOVE, 1, 1, 5, 0x100, 0x100, 768, ROW, TOWN_X + 256, ROW, 0 },
+    [ROOM_TOWN_LOWER] = { STAGE1_TOWN, PART_ABOVE | PART_BELOW, 1, 1, 7, 0x000, 0x200, 1024, ROW, TOWN_X, 2 * ROW, 0 },
+    [ROOM_CORRIDOR] = { STAGE1_TOWN, PART_ABOVE, 2, 2, 2, 0x200, 0x100, 1280, ROW, STREET_X, ROW, 0 },
+    [ROOM_COURTYARD] = { STAGE1_COURTYARD, PART_ABOVE, 0, 0, 0, 0x000, 0x000, COURT_WIDTH, ROW, COURTYARD_X, COURTYARD_Y, COURT_FAR },
+    [ROOM_SHAFT] = { STAGE1_UNDER, PART_BELOW, 0, 0, 0, 0x000, 0x000, 256, SHAFT_HEIGHT, STREET_X, ROW, 0 },
+    [ROOM_BRIDGE] = { STAGE1_UNDER, PART_BELOW, 0, 1, 1, 0x100, 0x000, 512, ROW, STREET_X + 256, ROW, 0 },
 };
 
 #define ANY_HEIGHT -0x4000, 0x4000
 #define FLOOR_Y (ROW + 0xB8)            /* the town's floors at its ends, the street's and the courtyard's, all one in the world */
-#define TOWER_WIDTH 64                  /* a gatehouse is so wide, */
-#define TOWER_WALL (ROW - 16 - BARS_HEIGHT - 8)     /* and its wall so high over the arch in it */
 #define BRIDGE_TOWER_WIDTH 96
 #define DOOR 64                         /* a gate's height */
 #define HALL_FLOOR (2 * ROW + 0xD0)
@@ -56,13 +56,25 @@ static const Passage stage1_passages[] = {
     [PASSAGE_FIELD_TOWN] = { ROOM_FIELD, ROOM_TOWN_WEST, false, false, 1024 + FIELD_JOIN / 2, ANY_HEIGHT, 1024 - 32, TOWN_X + 32, { 0, 0, 0, 0 } },
     [PASSAGE_TOWN_STREET] = { ROOM_TOWN_EAST, ROOM_CORRIDOR, true, false, STREET_X, ANY_HEIGHT, STREET_X, STREET_X,
       { STREET_X - 16, FLOOR_Y - DOOR, STREET_X + 8, FLOOR_Y } },
-    [PASSAGE_STREET_COURTYARD] = { ROOM_CORRIDOR, ROOM_COURTYARD, false, true, COURTYARD_X, ANY_HEIGHT, COURTYARD_X - COURT_JOIN - 64, COURTYARD_X + 64,
-      { COURTYARD_X - 16, FLOOR_Y - BARS_HEIGHT, COURTYARD_X, FLOOR_Y } },
+    [PASSAGE_STREET_COURTYARD] = { ROOM_CORRIDOR, ROOM_COURTYARD, false, false, COURTYARD_X, ANY_HEIGHT, COURTYARD_X - COURT_JOIN, COURTYARD_X,
+      { 0, 0, 0, 0 } },
     [PASSAGE_HALL_SHAFT] = { ROOM_TOWN_LOWER, ROOM_SHAFT, true, false, STREET_X, HALL_FLOOR - DOOR - REACHES, HALL_FLOOR + REACHES, STREET_X - 64, STREET_X + 64,
       { STREET_X - 16, HALL_FLOOR - DOOR, STREET_X + 8, HALL_FLOOR } },
     [PASSAGE_SHAFT_BRIDGE] = { ROOM_SHAFT, ROOM_BRIDGE, true, true, STREET_X + 256, BRIDGE_FLOOR - DOOR - REACHES, BRIDGE_FLOOR, STREET_X + 256, STREET_X + 256,
       { STREET_X + 240, BRIDGE_FLOOR - DOOR, STREET_X + 256, BRIDGE_FLOOR } },
 };
+
+#define FIGHT_X (COURTYARD_X + COURT_FIGHT_X)
+
+/* A gate that ends at `x`. He is through when he is clear of the bars. */
+#define GATE_BEFORE(room, x) { room, { (x) - GATE_WIDTH, -ROW, (x), FLOOR_Y - BARS_HEIGHT }, \
+                               { (x) - GATE_WIDTH, FLOOR_Y - BARS_HEIGHT, (x), FLOOR_Y }, (x) + 18 }
+
+static const Portcullis stage1_portcullises[] = {
+    [PORTCULLIS_STREET] = GATE_BEFORE(ROOM_CORRIDOR, COURTYARD_X - COURT_BEFORE),
+    [PORTCULLIS_FIGHT] = GATE_BEFORE(ROOM_COURTYARD, FIGHT_X),
+};
+_Static_assert(COUNT(stage1_portcullises) <= MAP_PORTCULLISES, "the map has more gates of its own than are kept");
 
 #define STANDS 22                       /* his own place is so far above the ground he stands on */
 
@@ -77,7 +89,6 @@ static const Drop stage1_drops[] = {
 static const Ground stage1_grounds[] = {
     { { 1024, FLOOR_Y + 8, TOWN_X, FLOOR_Y + 32 }, GROUND_SOLID },
     { { COURTYARD_X - COURT_JOIN, FLOOR_Y, COURTYARD_X, FLOOR_Y + 32 }, GROUND_SOLID },
-    { { COURTYARD_X - TOWER_WIDTH, -ROW, COURTYARD_X, FLOOR_Y - BARS_HEIGHT }, GROUND_SOLID },     /* the gatehouse's wall, over the way through it */
 };
 
 /* ---- the scenery past the rooms' edges ----
@@ -135,8 +146,8 @@ static const Piece shaft_right[] = {
 /* The sky over the street, where the courtyard's view is higher. */
 static const Piece street_over[] = { { 64, 4, 160, 28, 216, 32, 1, 1 } };
 static const Blend street_over_blend = { .backdrop = true, .fade_from = 0x100 - 176, .fade_to = 0x100 - 24, .fade_down = true };
-/* Between the street and the courtyard stands a gatehouse of the courtyard's own stone. The burning street goes on to it on the one side, the
-   night begins behind it on the other, and each keeps the pace of its own distances. */
+/* Between the street and the courtyard stands a gate, a tower of the castle's stone (stage1_art.c). The burning street goes on to it on
+   the one side, the night begins behind it on the other, and each keeps the pace of its own distances. */
 static const Piece street_sky[] = { { 224, 28, 16, 28, 216, 32, 1, 1 } };
 static const Piece street_on[] = { { 224, 55, 16, 5, 206, 55, 8, 5 } };
 static const Blend street_blend = { .map_goes_on = true };
@@ -144,29 +155,18 @@ static const Blend street_blend = { .map_goes_on = true };
 static const Piece court_far[] = {
     { 40, 38, 40, 6, 8, 38, 8, 6 }, { -32, 38, 32, 6, 8, 38, 8, 6 },
     { 48, 44, 32, 4, 8, 44, 8, 4 }, { -32, 44, 32, 4, 8, 44, 8, 4 },
+    { -32, 16, 32, 10, 8, 16, 16, 10 }, { -32, 26, 32, 2, 8, 26, 8, 2 },
+    { -32, 0, 32, 1, 8, 0, 8, 1 }, { 96, 0, 32, 1, 8, 0, 8, 1 },         /* the picture's first line goes with the ground */
 };
-static const Piece court_under[] = { { 0, 28, 128, 2, 2, 26, 8, 2 }, { 0, 30, 128, 1, 5, 26, 8, 1 } };
+static const Piece court_under[] = { { -8, 28, 136, 2, 2, 26, 8, 2 }, { -8, 30, 136, 1, 5, 26, 8, 1 } };
 /* The bridge's last pier is half a one: the other half is at its beginning, and the bridge goes on from it. The far shore's trees go on to
    the right, and the haze over the sea to the left. */
 static const Piece bridge_on[] = {
     { 96, 16, 32, 8, 32, 16, 32, 8 }, { 80, 24, 40, 3, 72, 24, 8, 3 }, { 0, 24, 32, 3, 32, 24, 8, 3 },
 };
-/* A gatehouse, its first column at `at`: brick at its corners, a barred window in its wall, and a ledge; and under it the dark archway
-   through it, as high as the original's own gates. */
-#define GATE_WALL(at) \
-    { (at), 0, 1, 16, 44, 18, 1, 8 }, { (at) + 1, 0, 1, 16, 44, 18, 1, 8 }, { (at) + 6, 0, 1, 16, 44, 18, 1, 8 }, { (at) + 7, 0, 1, 16, 44, 18, 1, 8 }, \
-    { (at) + 3, 6, 2, 4, 53, 22, 2, 4 }, { (at) + 2, 0, 4, 15, 56, 21, 4, 2 }, { (at) + 2, 15, 4, 1, 56, 18, 4, 1 }, { (at), 16, 8, 1, 56, 19, 4, 1 }
-#define GATE_ARCH(at) \
-    { (at), 17, 2, 2, 45, 18, 2, 2 }, { (at) + 2, 17, 4, 2, 47, 18, 2, 2 }, { (at) + 6, 17, 2, 2, 49, 18, 2, 2 }, \
-    { (at), 19, 1, 7, 45, 20, 1, 1 }, { (at) + 1, 19, 6, 7, 46, 20, 1, 1 }, { (at) + 7, 19, 1, 7, 50, 20, 1, 1 }
-/* He goes through the first one: its wall stands before him, and so does the stone of the arch (stage1_art.c). */
-static const Piece court_gate_wall[] = { GATE_WALL(-TOWER_WIDTH / 8) };
-static const Piece court_gate_way[] = { GATE_ARCH(-TOWER_WIDTH / 8) };
-/* Where the courtyard and the bridge end for him the original has only its screen's edge: there stands another gatehouse, whose gate nobody
-   opens, and on the bridge a tower of the same stone as the one it leads out of. */
-static const Piece court_tower[] = { { 96, 26, 8, 2, 2, 26, 6, 2 }, GATE_WALL(96), GATE_ARCH(96) };
+/* Where the bridge ends for him the original has only its screen's edge: a tower stands there, of the same stone as the one it leads out of. */
 static const Piece bridge_tower[] = {
-    { 96, 16, 2, 12, 30, 20, 2, 2 }, { 106, 0, 2, 28, 30, 20, 2, 2 }, { 96, 0, 4, 8, 28, 0, 4, 4 }, { 96, 8, 4, 8, 30, 8, 1, 1 }, { 98, 0, 8, 28, 28, 0, 4, 4 },
+    { 96, 16, 2, 12, 30, 20, 2, 2 }, { 106, 0, 2, 28, 30, 20, 2, 2 }, { 96, 0, 3, 8, 28, 0, 4, 4 }, { 96, 8, 3, 8, 30, 8, 1, 1 }, { 98, 0, 8, 28, 28, 0, 4, 4 },
 };
 
 #define PIECES(table) table, COUNT(table), NULL, ROOM_NONE, false
@@ -191,11 +191,8 @@ static const Fill stage1_fills[] = {
     { ROOM_CORRIDOR, PART_ABOVE, true, 0x200, 0x100 - ROW, 1280, ROW, BLENDED(street_over, street_over_blend) },
     { ROOM_CORRIDOR, PART_ABOVE, true, 0x700, 0x100 - 24, COURT_JOIN, ROW + 24, PIECES(street_sky) },
     { ROOM_CORRIDOR, PART_ABOVE, false, 0x700, 0x100, COURT_JOIN, ROW, BLENDED(street_on, street_blend) },
-    { ROOM_COURTYARD, PART_ABOVE, true, -TOWER_WIDTH, TOWER_WALL, TOWER_WIDTH, BARS_HEIGHT + 8, PIECES(court_gate_way) },
-    { ROOM_COURTYARD, PART_ABOVE, true, -TOWER_WIDTH, 0, TOWER_WIDTH, TOWER_WALL, IN_FRONT(court_gate_wall) },
-    { ROOM_COURTYARD, PART_ABOVE, false, 0, 0, 768 + SIDE, ROW, PIECES(court_far) },
-    { ROOM_COURTYARD, PART_ABOVE, true, 0, ROW, 768 + SIDE, 24, PIECES(court_under) },
-    { ROOM_COURTYARD, PART_ABOVE, true, 768, 0, TOWER_WIDTH, ROW, IN_FRONT(court_tower) },
+    { ROOM_COURTYARD, PART_ABOVE, false, -COURT_FAR, 0, COURT_FAR + COURT_WIDTH + SIDE, ROW, PIECES(court_far) },
+    { ROOM_COURTYARD, PART_ABOVE, true, -COURT_UNDER, ROW, COURT_UNDER + COURT_WIDTH + SIDE, 24, PIECES(court_under) },
     { ROOM_BRIDGE, PART_BELOW, true, 768, 0, BRIDGE_TOWER_WIDTH, ROW, IN_FRONT(bridge_tower) },
 };
 
@@ -210,7 +207,7 @@ static const Dweller stage1_dwellers[] = {
 };
 
 static const RoomMap stage1_map = { stage1_stages, COUNT(stage1_stages), stage1_rooms, STAGE1_ROOMS, stage1_passages,
-                                    COUNT(stage1_passages), stage1_drops, COUNT(stage1_drops), stage1_grounds, COUNT(stage1_grounds),
+                                    COUNT(stage1_passages), stage1_portcullises, COUNT(stage1_portcullises), stage1_drops, COUNT(stage1_drops), stage1_grounds, COUNT(stage1_grounds),
                                     stage1_fills, COUNT(stage1_fills), stage1_drawings, STAGE1_DRAWINGS, stage1_dwellers, COUNT(stage1_dwellers) };
 
 const RoomMap *room_map_of(StageId stage)
